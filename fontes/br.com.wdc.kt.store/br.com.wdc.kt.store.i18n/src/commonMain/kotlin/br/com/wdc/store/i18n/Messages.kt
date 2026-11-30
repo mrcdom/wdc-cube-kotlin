@@ -16,13 +16,16 @@ class Messages(val language: Language) {
 
     private val catalog = catalogOf(language)
 
-    /** The text of [key], with each `{name}` replaced by the argument of that name (left as it is when not given). */
+    /**
+     * The text of [key], with each `{name}` replaced by the argument of that name (left as it is when not given; an
+     * argument given as `null` shows as nothing).
+     */
     fun text(key: String, args: Map<String, Any?> = emptyMap()): String {
         val pattern = catalog[key] ?: catalogOf(Language.Default)[key] ?: return key
         if (args.isEmpty()) return pattern
         return PLACEHOLDER.replace(pattern) { match ->
             val name = match.groupValues[1]
-            if (args.containsKey(name)) args[name].toString() else match.value
+            if (args.containsKey(name)) args[name]?.toString().orEmpty() else match.value
         }
     }
 

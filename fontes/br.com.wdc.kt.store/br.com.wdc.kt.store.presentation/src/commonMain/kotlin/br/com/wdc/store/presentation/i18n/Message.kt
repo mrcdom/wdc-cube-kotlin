@@ -10,7 +10,7 @@ import br.com.wdc.framework.cube.ScopeValue
  */
 class Message(val key: String, val args: Map<String, String> = emptyMap()) : ScopeValue {
 
-    constructor(key: String, vararg args: Pair<String, Any?>) : this(key, args.associate { (name, value) -> name to value.toString() })
+    constructor(key: String, vararg args: Pair<String, Any?>) : this(key, args.associate { (name, value) -> name to (value?.toString() ?: "") })
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()

@@ -21,6 +21,8 @@ class MessagesTest {
         assertEquals("01/02/2003", messages.text("format.date", "month" to "01", "day" to "02", "year" to 2003))
         assertEquals("{month}/02/2003", messages.text("format.date", "day" to "02", "year" to 2003))
         assertEquals("no.such.key", messages.text("no.such.key"))
+        // an argument given as null shows as nothing, not as "null"
+        assertEquals("/02/2003", messages.text("format.date", "month" to null, "day" to "02", "year" to 2003))
     }
 
     @Test
