@@ -137,7 +137,11 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
      */
     var maxLimit: Int? = DEFAULT_MAX_LIMIT
 
-    /** Documentation of each operation; the default describes the contract above. */
+    /**
+     * Documentation of each operation, for the OpenAPI document. Default: none — each route appears with only its verb
+     * and path as the summary and a `200 OK`, without request body, response schema or errors. Set it to describe
+     * them (`rpc.doc = { op -> { accepts<…>(); returns<…>(200); response(404) } }`).
+     */
     var doc: (Operation) -> (OperationDoc.() -> Unit)? = { null }
 
     /** The id in the insert response. Default: a number if it is a number, text otherwise, `-1` if there is none. */
