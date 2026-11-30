@@ -16,16 +16,22 @@ fun interface Mask {
         /** The character that replaces what a mask hides. */
         const val FILL: Char = '*'
 
-        /** Keeps the first [n] characters and hides the rest (`"jdoe"` → `"j***"`). */
-        fun keepFirst(n: Int): Mask = Mask { value ->
-            val kept = minOf(n, value.length)
-            value.take(kept) + FILL.toString().repeat(value.length - kept)
+        /** Keeps the first [n] characters and hides the rest (`"jdoe"` → `"j***"`). [n] can't be negative. */
+        fun keepFirst(n: Int): Mask {
+            require(n >= 0) { "A mask keeps zero or more characters, not $n" }
+            return Mask { value ->
+                val kept = minOf(n, value.length)
+                value.take(kept) + FILL.toString().repeat(value.length - kept)
+            }
         }
 
-        /** Keeps the last [n] characters and hides the rest (`"12345678909"` → `"*********09"`). */
-        fun keepLast(n: Int): Mask = Mask { value ->
-            val kept = minOf(n, value.length)
-            FILL.toString().repeat(value.length - kept) + value.takeLast(kept)
+        /** Keeps the last [n] characters and hides the rest (`"12345678909"` → `"*********09"`). [n] can't be negative. */
+        fun keepLast(n: Int): Mask {
+            require(n >= 0) { "A mask keeps zero or more characters, not $n" }
+            return Mask { value ->
+                val kept = minOf(n, value.length)
+                FILL.toString().repeat(value.length - kept) + value.takeLast(kept)
+            }
         }
     }
 }
