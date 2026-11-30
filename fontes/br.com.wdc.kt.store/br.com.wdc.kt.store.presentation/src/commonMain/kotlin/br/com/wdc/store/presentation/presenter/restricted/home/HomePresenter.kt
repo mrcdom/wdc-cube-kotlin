@@ -7,10 +7,13 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorProductCodeNotFound
+import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
+import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
+import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
@@ -214,22 +217,22 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     private fun alertProductNotFound() {
         scope.errorCode = 3
-        scope.errorMessage = Message(MessageKeys.ErrorProductCodeNotFound)
+        scope.errorMessage = Message.errorProductCodeNotFound()
     }
 
     private fun alertPurchaseNotFound() {
         scope.errorCode = 5
-        scope.errorMessage = Message(MessageKeys.ErrorReceiptCodeNotFound)
+        scope.errorMessage = Message.errorReceiptCodeNotFound()
     }
 
     private fun alertProductIdRequired() {
         scope.errorCode = 6
-        scope.errorMessage = Message(MessageKeys.ErrorProductCodeRequired)
+        scope.errorMessage = Message.errorProductCodeRequired()
     }
 
     private fun alertPurchaseIdRequired() {
         scope.errorCode = 7
-        scope.errorMessage = Message(MessageKeys.ErrorReceiptCodeRequired)
+        scope.errorMessage = Message.errorReceiptCodeRequired()
     }
 
     // :: Slots

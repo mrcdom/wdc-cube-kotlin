@@ -7,8 +7,13 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.exception.OfflineException
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorConnectionFailed
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
+import br.com.wdc.store.presentation.i18n.errorSessionExpired
+import br.com.wdc.store.presentation.i18n.errorTooManySignIns
+import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
+import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -51,31 +56,31 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
 
     private fun alertUserOrPasswordNotRecognize() {
         scope.errorCode = 1
-        scope.errorMessage = Message(MessageKeys.ErrorUserOrPasswordNotRecognized)
+        scope.errorMessage = Message.errorUserOrPasswordNotRecognized()
     }
 
     private fun alertDatabaseIsOffline() {
         scope.errorCode = 4
-        scope.errorMessage = Message(MessageKeys.ErrorDatabaseOffline)
+        scope.errorMessage = Message.errorDatabaseOffline()
     }
 
     private fun alertTooManyAttempts(retryAfterSeconds: Long?) {
         scope.errorCode = 6
         scope.errorMessage = if (retryAfterSeconds != null) {
-            Message(MessageKeys.ErrorTooManySignInsSeconds, "seconds" to retryAfterSeconds)
+            Message.errorTooManySignInsSeconds(seconds = retryAfterSeconds)
         } else {
-            Message(MessageKeys.ErrorTooManySignIns)
+            Message.errorTooManySignIns()
         }
     }
 
     private fun alertSessionExpired() {
         scope.errorCode = 7
-        scope.errorMessage = Message(MessageKeys.ErrorSessionExpired)
+        scope.errorMessage = Message.errorSessionExpired()
     }
 
     private fun alertConnectionError(caught: Throwable) {
         scope.errorCode = 5
-        scope.errorMessage = Message(MessageKeys.ErrorConnectionFailed)
+        scope.errorMessage = Message.errorConnectionFailed()
     }
 
     // :: User Actions

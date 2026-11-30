@@ -164,7 +164,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     private fun alertPurchaseOfEmptyCart() {
         scope.errorCode = 3
-        scope.errorMessage = Message(MessageKeys.ErrorEmptyCartPurchase) // the view repaints; several changes in a row still cost one paint
+        scope.errorMessage = Message.errorEmptyCartPurchase() // the view repaints; several changes in a row still cost one paint
     }
 }
 ```
@@ -1127,7 +1127,7 @@ private suspend fun onEnter() {
             }
         } catch (e: Exception) {
             app.presenterScope.launch {
-                scope.errorMessage = Message(MessageKeys.ErrorUnexpectedWithCause, "cause" to e.message)
+                scope.errorMessage = Message.errorUnexpectedWithCause(cause = e.message ?: e::class.simpleName.orEmpty())
                 scope.loading = false
             }
         }

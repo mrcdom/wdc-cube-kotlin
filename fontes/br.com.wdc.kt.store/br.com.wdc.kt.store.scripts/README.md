@@ -20,7 +20,7 @@ This module is responsible for the whole lifecycle of the database schema:
 | `Migration_NNNN_*` | Individual migration scripts with numbered steps |
 | `GenerateJooqSchema` | Generates the jOOQ classes of `:store-persistence` from the `DBCreate` DDL |
 | `GenerateDesignTokens` | `:store-design`'s `tokens.json` → `StoreTokens.kt`, the TypeScript client's `tokens.ts` and the landing page's `tokens.css` (`./gradlew :store-scripts:generateDesignTokens`; `DesignTokensTest` fails while they are stale) |
-| `GenerateMessages` | `:store-i18n`'s `messages.<language>.json` → `StoreMessages.kt` and the TypeScript client's `messages.ts` (`./gradlew :store-scripts:generateMessages`; `MessagesCatalogTest` fails while they are stale) |
+| `GenerateMessages` | `:store-i18n`'s `messages.<language>.json` → `StoreMessages.kt`, the presentation's `StoreMessageFactories.kt` and the TypeScript client's `messages.ts` (`./gradlew :store-scripts:generateMessages`; `MessagesCatalogTest` fails while they are stale) |
 
 ## How It Works
 

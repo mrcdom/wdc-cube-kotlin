@@ -328,7 +328,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
             app.startSession(subject) // the user and the session's tokens, kept between runs
             HomeKeys(app).flip()
         } else {
-            scope.errorMessage = Message(MessageKeys.ErrorUserOrPasswordNotRecognized) // a key; the view translates it
+            scope.errorMessage = Message.errorUserOrPasswordNotRecognized() // a key; the view translates it
         }
     }
 
@@ -495,7 +495,7 @@ graph TB
 Errors are handled at **two levels**:
 
 1. **In the Presenter** — expected errors (failed login, database offline) are handled with friendly messages in the presenter's scope
-2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to `Message(MessageKeys.ErrorUnexpectedWithCause, "cause" to …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
+2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
 
 ```kotlin
 // Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() })
@@ -504,9 +504,9 @@ private suspend fun onBuy() {
         val purchaseId = cart.commit(app.subject!!)
         ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
     } catch (caught: InvalidCartItemException) {
-        scope.errorMessage = Message(MessageKeys.ErrorItemQuantityBelowOne)
+        scope.errorMessage = Message.errorItemQuantityBelowOne()
     } catch (caught: OfflineException) {
-        scope.errorMessage = Message(MessageKeys.ErrorDatabaseOfflineRetry)
+        scope.errorMessage = Message.errorDatabaseOfflineRetry()
     }
 }
 

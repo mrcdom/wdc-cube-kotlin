@@ -43,7 +43,7 @@ class LoginViewIos(app: IosNativeRootPresenter, scope: LoginScope) : AbstractVie
 
     // Change guards
     private var lastLoading: Boolean? = null
-    private var lastError: Message? = Message("")
+    private var lastError: Any? = Unit // not drawn yet: differs from any message, null included
 
     private val actions = LoginActions(this).also { retainForGC(it) }
 
