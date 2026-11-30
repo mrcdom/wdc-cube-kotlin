@@ -177,9 +177,9 @@ export class FlushRequestContext {
     }
 
     socket.onclose = (event: CloseEvent) => {
-      // Server sent close code 4001: session is invalid, reload the page
+      // the host does not know this session: a new page, with the session the host plants with it
       if (event.code === 4001) {
-        window.location.reload()
+        app.sessionInvalid()
         return
       }
       handleDisconnect(event)
@@ -205,8 +205,9 @@ export class FlushRequestContext {
       }
 
       // the first message on this socket answers the hello: the requests that waited can go
-      if (me.helloSent) {
+      if (me.helloSent && !me.helloAnswered) {
         me.helloAnswered = true
+        app.sessionAccepted()
       }
 
       if (response.ping) {

@@ -31,6 +31,9 @@ class RemoteBridge {
 
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
+
+        /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
+        private const val RELOADED_KEY = "app_reloaded_for_session"
     }
 
     /**
@@ -165,7 +168,7 @@ class RemoteBridge {
     private fun send(vsid: String, eventId: Int, silent: Boolean) {
         if (outdated) {
             // the alert's OK: a new page brings a client the host speaks to
-            if (vsid == BROWSER_VSID && eventId == 1) window.location.reload()
+            if (vsid == BROWSER_VSID && eventId == 1) reloadPage()
             return
         }
         val form = formMap
@@ -185,6 +188,30 @@ class RemoteBridge {
         val alert: dynamic = js("({ id: -1 })")
         alert.args = arrayOf(outdatedMessage)
         viewMap[BROWSER_VSID]?.set("alertMessage", alert)
+    }
+
+    /** Reloads the page (the conformance runner stands in for it). */
+    internal var reloadPage: () -> Unit = { window.location.reload() }
+
+    /**
+     * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
+     * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+     * refused too, the page stops and tells the user, instead of reloading forever.
+     */
+    internal fun sessionInvalid() {
+        sessionStorage.removeItem("app_id")
+        if (sessionStorage.getItem(RELOADED_KEY) != null) {
+            sessionStorage.removeItem(RELOADED_KEY)
+            markOutdated()
+            return
+        }
+        sessionStorage.setItem(RELOADED_KEY, "1")
+        reloadPage()
+    }
+
+    /** The host accepted this page's session: a later refusal may reload it again. */
+    internal fun sessionAccepted() {
+        sessionStorage.removeItem(RELOADED_KEY)
     }
 
     /** Ciphers a sensitive value (a password) with the session's key, for [setFormField]. */

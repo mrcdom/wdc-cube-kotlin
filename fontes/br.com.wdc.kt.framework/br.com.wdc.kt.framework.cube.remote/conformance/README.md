@@ -37,13 +37,17 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 A vsid is `<vid>:<instance>`: the vid names the client component that draws that kind of scope (12 hex digits, declared by the scope class), the instance numbers the view in the session.
 
+### The session
+
+The session id travels in the socket's path (`/dispatcher/<id>`). The host gives it to the page with the page itself (a cookie, `app_id`, read once), and the page keeps it in the tab, so that a reload finds the same session. A host that does not accept the id — it did not make it, or its signing key changed — closes the socket with code **4001**. The client then forgets the id it kept and reloads, to take the one the host gives with the new page; if that one is refused too, before the host answered a handshake, the client stops and tells the user the page is out of date (the same alert as for the version), instead of reloading forever.
+
 ### The version
 
 The host answers a handshake with a version it does not speak — or with none — and any message before an accepted handshake with `{"requestId": …, "error": "unsupported-protocol", "protocols": [1]}`, and reads nothing in it. The client then sends nothing more, does not reconnect, and tells the user the page is out of date (the browser's alert, `{"id": -1, "args": ["This page is out of date. Reload it to continue."]}`; its OK reloads the page). That text is the client's default: an application may supply its own (translated); the fixtures check the default. The version goes up only when the wire changes in a way the other side cannot read.
 
 ## The fixtures
 
-`host/*.json` are for hosts: messages to send, and the answers to expect. `client/*.json` are for clients: messages to receive, what the user does, and what to expect. Each file is `{"description": "…", "steps": [ … ]}`, run in order, on a new session.
+`host/*.json` are for hosts: messages to send, and the answers to expect. `client/*.json` are for clients: messages to receive, what the user does, and what to expect. Each file is `{"description": "…", "steps": [ … ]}`, run in order, on a new session (a client fixture, on a new tab).
 
 ### Host steps
 
@@ -61,7 +65,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 | Step | What the runner does |
 |---|---|
-| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. |
+| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. |
 | `{"expectSent": {…}}` | The next message the client sends must match. The browser's keep-alives are left out: the runner removes the event `7b32e816a191:0:2` from every message (a client may send it at any time, alone or merged with other requests), and skips a message left with nothing but its `requestId`. For the same reason a client fixture captures request ids instead of naming them. |
 | `{"expectNothingSent": true}` | The client sends nothing (other than keep-alives) for a while. |
 | `{"receive": {…}}` | The host's message arrives. |
@@ -70,6 +74,8 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
 | `{"expectOutdated": true}` | The client knows the host refused its version. |
+| `{"closeSocket": <code>}` | The host closes the socket with that code. |
+| `{"expectReload": true}` | Whether the client asked the browser to reload the page since the last `start` (the runner stands in for the reload). |
 
 ### Matching
 

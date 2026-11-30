@@ -74,6 +74,9 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   let client: ScopeCoordinator | null = null
   let socket: FakeWebSocket | null = null
   let seen = 0
+  let reloaded = false
+  // a new tab
+  sessionStorage.clear()
 
   const nextSent = async () => {
     for (let attempt = 0; attempt < 250; attempt++) {
@@ -92,7 +95,12 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         window.location.hash = step.start.hash
         sessionStorage.removeItem('app_id')
         const before = FakeWebSocket.opened.length
+        client?.onStop()
         client = new ScopeCoordinator()
+        client.reloadPage = () => {
+          reloaded = true
+        }
+        reloaded = false
         client.onStart()
         for (let attempt = 0; attempt < 250 && FakeWebSocket.opened.length === before; attempt++) await delay(20)
         if (FakeWebSocket.opened.length === before) throw new Error('the client opened no socket')
@@ -122,6 +130,12 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
       } else if (step.expectNoView) {
         const vsid = matcher.substitute(step.expectNoView) as string
         if (client!.viewMap.has(vsid)) throw new Error(`the view ${vsid} is still there`)
+      } else if (step.closeSocket !== undefined) {
+        socket!.readyState = FakeWebSocket.CLOSED
+        socket!.onclose!(new CloseEvent('close', { code: step.closeSocket }))
+        await delay(50)
+      } else if (step.expectReload !== undefined) {
+        if (reloaded !== step.expectReload) throw new Error(`expected reload = ${step.expectReload}`)
       } else if (step.expectOutdated !== undefined) {
         if (client!.outdated !== step.expectOutdated) throw new Error(`expected outdated = ${step.expectOutdated}`)
       } else {

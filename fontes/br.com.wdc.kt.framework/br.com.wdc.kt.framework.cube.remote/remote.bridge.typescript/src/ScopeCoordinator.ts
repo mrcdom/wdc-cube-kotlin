@@ -10,6 +10,9 @@ import { FlushRequestContext } from './FlushRequestContext.js'
 import { ReconnectController } from './ReconnectController.js'
 import { ViewGarbageCollector } from './ViewGarbageCollector.js'
 
+/** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
+const RELOADED_KEY = 'app_reloaded_for_session'
+
 const Cookie = new CookieConstructor()
 
 /**
@@ -178,11 +181,35 @@ export class ScopeCoordinator {
     }
   }
 
+  /** Reloads the page (the conformance runner stands in for it). */
+  reloadPage: () => void = () => window.location.reload()
+
+  /**
+   * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
+   * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+   * refused too, the page stops and tells the user, instead of reloading forever.
+   */
+  sessionInvalid() {
+    sessionStorage.removeItem('app_id')
+    if (sessionStorage.getItem(RELOADED_KEY)) {
+      sessionStorage.removeItem(RELOADED_KEY)
+      this.markOutdated()
+      return
+    }
+    sessionStorage.setItem(RELOADED_KEY, '1')
+    this.reloadPage()
+  }
+
+  /** The host accepted this page's session: a later refusal may reload it again. */
+  sessionAccepted() {
+    sessionStorage.removeItem(RELOADED_KEY)
+  }
+
   submit(vsid: string, eventId: number) {
     if (this.outdated) {
       // the alert's OK: a new page brings a client the host speaks to
       if (vsid === BROWSER_VSID && eventId === 1) {
-        window.location.reload()
+        this.reloadPage()
       }
       return
     }

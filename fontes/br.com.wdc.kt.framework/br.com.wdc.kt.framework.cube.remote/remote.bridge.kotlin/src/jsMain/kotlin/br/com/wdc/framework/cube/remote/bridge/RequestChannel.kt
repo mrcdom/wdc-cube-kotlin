@@ -131,8 +131,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
         ws.onerror = { disconnected(it) }
         ws.onclose = { event ->
-            // the host says the session is not valid: a new page starts a new one
-            if ((event as CloseEvent).code == SESSION_INVALID) window.location.reload() else disconnected(event)
+            // the host does not know this session: a new page, with the session the host plants with it
+            if ((event as CloseEvent).code == SESSION_INVALID) bridge.sessionInvalid() else disconnected(event)
         }
         ws.onmessage = { event -> receive(JSON.parse((event as MessageEvent).data as String)) }
     }
@@ -162,7 +162,10 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         // the first message on this socket answers the hello: the requests that waited can go
-        if (helloSent) helloAnswered = true
+        if (helloSent && !helloAnswered) {
+            helloAnswered = true
+            bridge.sessionAccepted()
+        }
 
         val requestId = (response.requestId as Number).toInt()
         if (response.ping == true) {
