@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.javalin
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import io.javalin.config.JavalinConfig
 import io.javalin.websocket.WsCloseContext
@@ -39,7 +40,7 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
         try {
             val sessionId = ctx.pathParam("id")
             handlerOf(sessionId).onConnectOpen(ctx)
-            LOG.debug("WebSocket dispatcher connected for session: {}", sessionId)
+            LOG.debug("WebSocket dispatcher connected for session: {}", RemoteAppSecurity.logName(sessionId))
         } catch (e: Exception) {
             LOG.error("Error during WebSocket connect", e)
             try {

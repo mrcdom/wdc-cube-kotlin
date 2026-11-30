@@ -115,7 +115,7 @@ class RemoteApplicationSupport(
             browser.release()
         } finally {
             registry?.forget(this)
-            LOG.info("Session released: {}", id)
+            LOG.info("Session released: {}", RemoteAppSecurity.logName(id))
         }
     }
 
@@ -251,7 +251,7 @@ class RemoteApplicationSupport(
 
         val version = CoerceUtils.asInteger(request["protocol"], null)
         protocolAccepted = version != null && version in RemoteProtocol.SUPPORTED
-        if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", id, version, RemoteProtocol.SUPPORTED)
+        if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", RemoteAppSecurity.logName(id), version, RemoteProtocol.SUPPORTED)
         pendingProtocol = protocolAccepted
         return protocolAccepted
     }
@@ -282,7 +282,7 @@ class RemoteApplicationSupport(
             pendingServerKey = try {
                 dataSecurity.handshake(clientKey)
             } catch (e: Exception) {
-                LOG.warn("Session {}: the handshake failed ({})", id, e.message)
+                LOG.warn("Session {}: the handshake failed ({})", RemoteAppSecurity.logName(id), e.message)
                 null
             }
         }

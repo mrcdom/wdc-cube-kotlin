@@ -49,7 +49,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
                 try {
                     listener(id)
                 } catch (e: Exception) {
-                    LOG.error("Telling that session {} was created", id, e)
+                    LOG.error("Telling that session {} was created", RemoteAppSecurity.logName(id), e)
                 }
             }
         }
@@ -77,7 +77,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
             runBlocking { session.safeGo(path) }
         } catch (caught: Exception) {
             // not registered yet: releasing it does not touch the map being filled
-            LOG.error("Starting session {}", id, caught)
+            LOG.error("Starting session {}", RemoteAppSecurity.logName(id), caught)
             app.release()
             throw caught
         }
@@ -187,7 +187,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
             try {
                 session.flushDirtyViews()
             } catch (e: Exception) {
-                LOG.error("Flushing session {}", session.id, e)
+                LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
             }
         }
     }

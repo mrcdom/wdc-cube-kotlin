@@ -52,5 +52,11 @@ object RemoteAppSecurity {
         return parts.size == 2 && parts[0].isNotEmpty() && verify(parts[0], parts[1])
     }
 
+    /**
+     * How a session id appears in a log: the first characters of its random part. The id is what lets a socket take
+     * the session, so it never goes to a log whole; this is enough to tell sessions apart.
+     */
+    fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
+
     private fun hmac(data: ByteArray): ByteArray = Mac.getInstance(ALGORITHM).apply { init(key) }.doFinal(data)
 }

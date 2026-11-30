@@ -29,6 +29,7 @@ public final class br/com/wdc/framework/cube/remote/BrowserScope$Companion {
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
 	public final fun isSessionId (Ljava/lang/String;)Z
+	public final fun logName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun newSessionId ()Ljava/lang/String;
 	public final fun sign (Ljava/lang/String;)Ljava/lang/String;
 	public final fun useKey ([B)V

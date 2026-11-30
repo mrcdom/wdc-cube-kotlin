@@ -52,6 +52,8 @@ When an instance stops, what it held in memory is gone: its remote view sessions
 
 ## What to change for a real deployment
 
+- **Keeping the remote session ids out of the logs.** The session id is the last segment of the WebSocket's path, and whoever has it can open a socket to the session and take it. The hosts log only its first characters (`RemoteAppSecurity.logName`); the proxy's access log must not keep the path either: the compose setup's `nginx.conf` turns the access log off for `/dispatcher/`.
+
 - **Limiting requests per address at the proxy**, where every instance's traffic passes, with nginx's `limit_req` as the compose setup's `nginx.conf` does. Behind a proxy, every client also reaches the backend from the proxy's address, so the backend's own per-address limit counts them all together: raise `security.auth.requestsPerMinute`, or set it to `0`, and let the proxy limit.
 
 See also: [security-architecture.md](security-architecture.md) (sessions, limits), [architecture-react.md](architecture-react.md) (the remote view's sessions), [architecture-persistence.md](architecture-persistence.md) (remote transactions).
