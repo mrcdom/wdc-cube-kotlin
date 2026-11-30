@@ -16,6 +16,8 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -205,10 +207,16 @@ class RemoteApplicationSupport(
 
     // :: Protocol
 
+    /**
+     * One message at a time per session: a client message and its answer ([sendResponse]), or a flush of what changed
+     * outside one ([flushDirtyViews]). The flush only tries it, so that a slow action holds back its own session,
+     * not the flush of every other.
+     */
+    private val messageLock = ReentrantLock()
+
     /** Runs a client message — the secret, what the user typed, the events — and answers it. */
-    @Synchronized
     @Throws(IOException::class)
-    fun sendResponse(request: Map<String, Any?>) {
+    fun sendResponse(request: Map<String, Any?>) = messageLock.withLock {
         try {
             if (!acceptProtocol(request)) {
                 refuse(request)
@@ -221,17 +229,27 @@ class RemoteApplicationSupport(
         }
     }
 
-    /** Sends the views that changed outside a client message (the registry's flush). */
-    @Synchronized
+    /**
+     * Sends the views that changed outside a client message (the registry's flush). While the session is busy with a
+     * message, it waits for the next flush: the answer to that message may carry them anyway.
+     */
     fun flushDirtyViews() {
-        if (dirtyViewMap.isEmpty() || !protocolAccepted) return
-        val ws = wsSession ?: return
+        if (!messageLock.tryLock()) {
+            registry?.markDirty(this)
+            return
+        }
+        try {
+            if (dirtyViewMap.isEmpty() || !protocolAccepted) return
+            val ws = wsSession ?: return
 
-        val views = takeDirtyViews()
-        if (views.isEmpty()) return
+            val views = takeDirtyViews()
+            if (views.isEmpty()) return
 
-        doUpdateHistory()
-        ws.sendText(answer(lastRequestId, isPing = false, views))
+            doUpdateHistory()
+            ws.sendText(answer(lastRequestId, isPing = false, views))
+        } finally {
+            messageLock.unlock()
+        }
     }
 
     /** Whether a handshake with a version this host speaks was accepted: before it, nothing is read. */
