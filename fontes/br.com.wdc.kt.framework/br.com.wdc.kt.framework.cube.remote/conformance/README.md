@@ -14,7 +14,7 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 | `ping` | handshake, keep-alive | `true`: the host answers even if nothing changed. |
 | `clientKey` | handshake | The client's ephemeral ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | handshake | The version the client speaks: `1`. |
-| `path` | handshake | The page's address (its hash). |
+| `path` | handshake | The page's address (its hash). A host that makes the session on this message — the client reconnected to a session the host no longer has — goes there, if the address carries the host's signature. |
 | `event` | events | A list of `<vsid>:<code>`: the view instance and the code of its action. The same event twice in one message runs once. |
 | `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the session key (AES-256-GCM, a random 12-byte IV in front, Base64). |
 

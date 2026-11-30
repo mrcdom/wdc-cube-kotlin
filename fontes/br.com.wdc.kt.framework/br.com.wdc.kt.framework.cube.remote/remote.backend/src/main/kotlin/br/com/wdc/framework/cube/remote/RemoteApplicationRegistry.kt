@@ -19,6 +19,18 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
 
+        /**
+         * Where the client is, by its first message: the browser's start event's `p.path`, or else the handshake's
+         * `path` — a client that reconnects to a session this host no longer has (released, or made on another
+         * instance) sends only the handshake, and must not lose its place. Only a signed address is followed.
+         */
+        internal fun initialPath(request: Map<String, Any?>): String? {
+            @Suppress("UNCHECKED_CAST")
+            val form = request[RemoteBrowserPresenter.VSID] as? Map<String, Any?>
+            return (form?.get("p.path") as? String)?.takeIf { it.isNotBlank() }
+                ?: (request["path"] as? String)?.takeIf { it.isNotBlank() }
+        }
+
         /** How often the changes made outside a client message go out. */
         const val FLUSH_INTERVAL_MS = 50L
     }
@@ -38,8 +50,8 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     val activeSessionCount: Int get() = apps.size
 
     /**
-     * The session [id], made on its first message ([request]): the browser's start event says where the client is
-     * (`p.path`), and the application goes there before answering.
+     * The session [id], made on its first message ([request]): the application goes where the client is before
+     * answering ([initialPath]).
      */
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
         var created = false
@@ -71,10 +83,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         val session = app.remote
         check(session.id == id) { "The application of session $id says it is ${session.id}" }
         try {
-            @Suppress("UNCHECKED_CAST")
-            val path = ((request[RemoteBrowserPresenter.VSID] as? Map<String, Any?>)?.get("p.path") as? String)
-                ?.takeIf { it.isNotBlank() }
-            runBlocking { session.safeGo(path) }
+            runBlocking { session.safeGo(initialPath(request)) }
         } catch (caught: Exception) {
             // not registered yet: releasing it does not touch the map being filled
             LOG.error("Starting session {}", RemoteAppSecurity.logName(id), caught)
