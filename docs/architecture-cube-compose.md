@@ -575,11 +575,11 @@ private suspend fun onEnter() {
             app.startSession(subject)
             HomeKeys(app).flip()
         } else {
-            alertUserOrPasswordNotRecognize()  // scope.errorMessage = Message(MessageKeys.ErrorUserOrPasswordNotRecognized)
+            alertUserOrPasswordNotRecognize()  // scope.errorMessage = Message.errorUserOrPasswordNotRecognized()
         }
     } catch (caught: Exception) {
         scope.loading = false
-        alertConnectionError(caught)  // scope.errorMessage = Message(MessageKeys.ErrorConnectionFailed)
+        alertConnectionError(caught)  // scope.errorMessage = Message.errorConnectionFailed()
     }
 }
 ```

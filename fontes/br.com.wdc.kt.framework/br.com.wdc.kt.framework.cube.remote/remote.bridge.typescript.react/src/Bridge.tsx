@@ -40,6 +40,11 @@ const bridge = new (class {
     coordinator().outdatedMessage = text
   }
 
+  /** The text of the alert shown when the browser can't secure the session (no HTTPS), in the user's language. */
+  setInsecureMessage(text: string) {
+    coordinator().insecureMessage = text
+  }
+
   submit(vsid: string, eventId: number) {
     coordinator().submit(vsid, eventId)
   }
@@ -48,12 +53,12 @@ const bridge = new (class {
     coordinator().submitSilent(vsid, eventId)
   }
 
-  async cipher(value: string) {
-    return coordinator().dataSecurity.b64Cipher(value)
-  }
-
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
-    coordinator().setFormField(vsid, fieldName, fieldValue)
+  /**
+   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
+   * session's key, ciphered when its request goes out.
+   */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
+    coordinator().setFormField(vsid, fieldName, fieldValue, secret)
   }
 
   registerView(viewId: string, factory: IViewFactory) {

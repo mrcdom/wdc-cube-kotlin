@@ -1,0 +1,14 @@
+{
+  "description": "A browser without Web Crypto (a page served on plain HTTP) can't secure the session, and a host refuses a handshake without a key: the client sends nothing, does not reconnect, and tells the user, in the browser's alert, that the page needs a secure connection.",
+  "steps": [
+    { "start": { "hash": "", "noWebCrypto": true } },
+    { "expectNothingSent": true },
+    { "expectOutdated": true },
+    {
+      "expectScope": {
+        "vsid": "7b32e816a191:0",
+        "scope": { "alertMessage": { "id": -1, "args": ["This page needs a secure connection (HTTPS) to work."] } }
+      }
+    }
+  ]
+}

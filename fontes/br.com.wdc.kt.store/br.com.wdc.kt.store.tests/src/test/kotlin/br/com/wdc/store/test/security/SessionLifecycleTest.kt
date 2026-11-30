@@ -6,8 +6,8 @@ import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.SessionListener
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
@@ -199,7 +199,7 @@ class AppSessionLifecycleTest {
         assertNull(storage.getString(RootPresenter.SUBJECT_KEY))
         assertNull(storage.getString(RootPresenter.AUTH_STATE_KEY))
         assertEquals("the saved cart", storage.getString(HomePresenter.CART_KEY))
-        assertEquals(Message(MessageKeys.ErrorSessionExpired), login.scope.errorMessage)
+        assertEquals(Message.errorSessionExpired(), login.scope.errorMessage)
         assertNull(app.scope.errorMessage, "no unexpected-error alert")
     }
 

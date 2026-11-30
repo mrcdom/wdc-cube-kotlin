@@ -7,8 +7,6 @@ import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
 import mui.icons.material.LocalMall
 import mui.material.Alert
 import mui.material.Avatar
@@ -37,8 +35,6 @@ import web.html.HTMLInputElement
 // :: Events of the login view
 private const val ON_ENTER = 1
 
-private val loginScope = MainScope()
-
 /**
  * The sign-in: the user name goes as typed and the password ciphered with the session's key, both as form fields
  * (`userName`, `password`) that the server syncs into the login scope before it runs the event.
@@ -54,15 +50,15 @@ val LoginView = FC<RemoteViewProps> { props ->
     val emitOnEnter: () -> Unit = {
         val userName = userNameRef.current?.value ?: ""
         val password = passwordRef.current?.value ?: ""
-        loginScope.launch {
-            try {
-                bridge.setFormField(props.vsid, "userName", userName)
-                bridge.setFormField(props.vsid, "password", bridge.cipher(password))
-                bridge.submit(props.vsid, ON_ENTER)
-            } catch (e: Throwable) {
-                console.error("Sign-in: the password could not be ciphered", e)
-            }
-        }
+        bridge.setFormField(props.vsid, "userName", userName)
+        // a secret: the bridge ciphers it with the session's key when the request goes out
+        bridge.setFormField(
+            vsid = props.vsid,
+            fieldName = "password",
+            fieldValue = password,
+            secret = true,
+        )
+        bridge.submit(props.vsid, ON_ENTER)
     }
 
     val onPasswordKeyDown: KeyboardEventHandler<HTMLDivElement> = { e ->

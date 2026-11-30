@@ -2,6 +2,7 @@
   "browser.connectingInMinutes": "Connecting in {minutes}m {seconds}s...",
   "browser.connectingInSeconds": "Connecting in {seconds}s...",
   "browser.connectingNow": "Connecting now...",
+  "browser.insecure": "This page needs a secure connection (HTTPS) to work.",
   "browser.missingHomeContent": "Missing content for the home page",
   "browser.notConnected": "Not connected.",
   "browser.outdated": "This page is out of date. Reload it to continue.",

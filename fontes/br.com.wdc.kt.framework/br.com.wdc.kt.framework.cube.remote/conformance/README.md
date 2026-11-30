@@ -10,13 +10,13 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | A number, growing; the host answers up to the last one it read. The handshake carries the last one the client saw answered (`-1` at first). |
+| `requestId` | always | A number, growing. The handshake carries the last one the client saw answered (`-1` on a new page). The host runs a request once: a message whose `requestId` is not above the last one it ran (the client sends anew, on a new socket, what it saw no answer to) is not read. |
 | `ping` | handshake, keep-alive | `true`: the host answers even if nothing changed. |
 | `clientKey` | handshake | The client's ephemeral ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | handshake | The version the client speaks: `1`. |
-| `path` | handshake | The page's address (its hash). |
+| `path` | handshake | The page's address (its hash). A host that makes the session on this message — the client reconnected to a session the host no longer has — goes there, if the address carries the host's signature. |
 | `event` | events | A list of `<vsid>:<code>`: the view instance and the code of its action. The same event twice in one message runs once. |
-| `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the session key (AES-256-GCM, a random 12-byte IV in front, Base64). |
+| `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the key of the socket they go on (AES-256-GCM, a random 12-byte IV in front, Base64): a value sent again on a new socket is ciphered again. |
 
 The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake.
 
@@ -26,7 +26,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | The last client request read. |
+| `requestId` | always | The last client request run; to a handshake, the higher of that and the handshake's own (`-1` to a new page): the client drops its queue up to there and sends the rest again. |
 | `ping` | answer to a ping | `true`. |
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |
@@ -37,13 +37,21 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 A vsid is `<vid>:<instance>`: the vid names the client component that draws that kind of scope (12 hex digits, declared by the scope class), the instance numbers the view in the session.
 
+### The session
+
+The session id travels in the socket's path (`/dispatcher/<id>`). The host gives it to the page with the page itself (a cookie, `app_id`, read once), and the page keeps it in the tab, so that a reload finds the same session. A host that does not accept the id — it did not make it, or its signing key changed — closes the socket with code **4001**. The client then forgets the id it kept and reloads, to take the one the host gives with the new page; if that one is refused too, before the host answered a handshake, the client stops and tells the user the page is out of date (the same alert as for the version), instead of reloading forever.
+
+### A secure connection
+
+The handshake needs Web Crypto, which browsers give only to secure pages (HTTPS, or `localhost`). Without it the client cannot make its key, and a host refuses a handshake without one: the client sends nothing, does not reconnect, and tells the user the page needs a secure connection (the browser's alert, `{"id": -1, "args": ["This page needs a secure connection (HTTPS) to work."]}`; an application may supply its own text).
+
 ### The version
 
 The host answers a handshake with a version it does not speak — or with none — and any message before an accepted handshake with `{"requestId": …, "error": "unsupported-protocol", "protocols": [1]}`, and reads nothing in it. The client then sends nothing more, does not reconnect, and tells the user the page is out of date (the browser's alert, `{"id": -1, "args": ["This page is out of date. Reload it to continue."]}`; its OK reloads the page). That text is the client's default: an application may supply its own (translated); the fixtures check the default. The version goes up only when the wire changes in a way the other side cannot read.
 
 ## The fixtures
 
-`host/*.json` are for hosts: messages to send, and the answers to expect. `client/*.json` are for clients: messages to receive, what the user does, and what to expect. Each file is `{"description": "…", "steps": [ … ]}`, run in order, on a new session.
+`host/*.json` are for hosts: messages to send, and the answers to expect. `client/*.json` are for clients: messages to receive, what the user does, and what to expect. Each file is `{"description": "…", "steps": [ … ]}`, run in order, on a new session (a client fixture, on a new tab).
 
 ### Host steps
 
@@ -61,7 +69,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 | Step | What the runner does |
 |---|---|
-| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. |
+| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP. |
 | `{"expectSent": {…}}` | The next message the client sends must match. The browser's keep-alives are left out: the runner removes the event `7b32e816a191:0:2` from every message (a client may send it at any time, alone or merged with other requests), and skips a message left with nothing but its `requestId`. For the same reason a client fixture captures request ids instead of naming them. |
 | `{"expectNothingSent": true}` | The client sends nothing (other than keep-alives) for a while. |
 | `{"receive": {…}}` | The host's message arrives. |
@@ -69,7 +77,9 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"fire": {"vsid", "event"}}` | The user fired a view's event. |
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
-| `{"expectOutdated": true}` | The client knows the host refused its version. |
+| `{"expectOutdated": true}` | The client stopped: the host refused its version, or the browser can't secure the session. |
+| `{"closeSocket": <code>}` | The host closes the socket with that code. |
+| `{"expectReload": true}` | Whether the client asked the browser to reload the page since the last `start` (the runner stands in for the reload). |
 
 ### Matching
 

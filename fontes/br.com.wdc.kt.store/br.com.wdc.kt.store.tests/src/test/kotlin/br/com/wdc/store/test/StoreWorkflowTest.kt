@@ -1,7 +1,11 @@
 package br.com.wdc.store.test
 
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
+import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
+import br.com.wdc.store.presentation.i18n.errorUnexpected
+import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -38,9 +42,9 @@ class StoreWorkflowTest : BasePresentationTest() {
         gotoRestricted()
         val log = br.com.wdc.framework.commons.log.Log.getLogger("StoreWorkflowTest")
         app.alertUnexpectedError(log, "Unexpected error", IllegalStateException("connection refused"))
-        assertEquals(Message(MessageKeys.ErrorUnexpectedWithCause, "cause" to "connection refused"), app.getRootView()!!.scope.errorMessage)
+        assertEquals(Message.errorUnexpectedWithCause(cause = "connection refused"), app.getRootView()!!.scope.errorMessage)
         app.alertUnexpectedError(log, "Unexpected error", IllegalStateException())
-        assertEquals(Message(MessageKeys.ErrorUnexpected), app.getRootView()!!.scope.errorMessage)
+        assertEquals(Message.errorUnexpected(), app.getRootView()!!.scope.errorMessage)
     }
 
     @Test
@@ -81,7 +85,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         restrictedView.getPurchasesPanelScope().onOpenReceipt(9_999_999L)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         assertEquals(5, home.scope.errorCode, "receipt not found")
-        assertEquals(Message(MessageKeys.ErrorReceiptCodeNotFound), home.scope.errorMessage)
+        assertEquals(Message.errorReceiptCodeNotFound(), home.scope.errorMessage)
     }
 
     @Test
@@ -92,7 +96,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val cartView = CartViewMock.cast(home.contentView)
         cartView.scope.onBuy()
         assertEquals(3, cartView.scope.errorCode)
-        assertEquals(Message(MessageKeys.ErrorEmptyCartPurchase), cartView.scope.errorMessage)
+        assertEquals(Message.errorEmptyCartPurchase(), cartView.scope.errorMessage)
     }
 
     @Test
@@ -205,7 +209,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
         assertTrue(cartView.scope.errorCode == 1, "Invalid quantity indication")
-        assertEquals(Message(MessageKeys.ErrorItemQuantityBelowOne), cartView.scope.errorMessage)
+        assertEquals(Message.errorItemQuantityBelowOne(), cartView.scope.errorMessage)
         cartView.scope.errorCode = 0
 
         updatesBefore = cartView.updates

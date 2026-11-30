@@ -6,8 +6,10 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.domain.exception.OfflineException
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorCartNotAvailable
+import br.com.wdc.store.presentation.i18n.errorInvalidQuantityFormat
+import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -101,16 +103,16 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     private fun alertDatabaseNotAvailable() {
         scope.errorCode = 1
-        scope.errorMessage = Message(MessageKeys.ErrorCartNotAvailable)
+        scope.errorMessage = Message.errorCartNotAvailable()
     }
 
     private fun alertCartItemWidthLessThanOneItem() {
         scope.errorCode = 2
-        scope.errorMessage = Message(MessageKeys.ErrorQuantityAtLeastOne)
+        scope.errorMessage = Message.errorQuantityAtLeastOne()
     }
 
     private fun errorInvalidQuantity() {
         scope.errorCode = 3
-        scope.errorMessage = Message(MessageKeys.ErrorInvalidQuantityFormat)
+        scope.errorMessage = Message.errorInvalidQuantityFormat()
     }
 }

@@ -31,6 +31,12 @@ class RemoteBridge {
 
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
+
+        /** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
+        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
+
+        /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
+        private const val RELOADED_KEY = "app_reloaded_for_session"
     }
 
     /**
@@ -150,10 +156,13 @@ class RemoteBridge {
 
     // :: Events
 
-    /** Sets what the user typed in a field of [vsid]'s form; it goes with the next event. */
-    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
+    /**
+     * Sets what the user typed in a field of [vsid]'s form; it goes with the next event. A [secret] value (a password)
+     * travels ciphered with the session's key: it is ciphered when its request goes out, with the key of that socket.
+     */
+    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?, secret: Boolean = false) {
         if (formMap[vsid] == undefined) formMap[vsid] = js("({})")
-        formMap[vsid][fieldName] = fieldValue
+        formMap[vsid][fieldName] = if (secret) SecretValue(fieldValue?.toString() ?: "") else fieldValue
     }
 
     /** Sends the event [eventId] of [vsid], with the form data set since the last one; the browser's are silent. */
@@ -165,7 +174,7 @@ class RemoteBridge {
     private fun send(vsid: String, eventId: Int, silent: Boolean) {
         if (outdated) {
             // the alert's OK: a new page brings a client the host speaks to
-            if (vsid == BROWSER_VSID && eventId == 1) window.location.reload()
+            if (vsid == BROWSER_VSID && eventId == 1) reloadPage()
             return
         }
         val form = formMap
@@ -179,16 +188,50 @@ class RemoteBridge {
      */
     var outdatedMessage: String = OUTDATED_MESSAGE
 
+    /**
+     * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): [INSECURE_MESSAGE]
+     * (English) unless the application gives it in the user's language.
+     */
+    var insecureMessage: String = INSECURE_MESSAGE
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
-    internal fun markOutdated() {
+    internal fun markOutdated() = stop(outdatedMessage)
+
+    /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
+    internal fun markInsecure() = stop(insecureMessage)
+
+    /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
+    private fun stop(message: String) {
         outdated = true
         val alert: dynamic = js("({ id: -1 })")
-        alert.args = arrayOf(outdatedMessage)
+        alert.args = arrayOf(message)
         viewMap[BROWSER_VSID]?.set("alertMessage", alert)
     }
 
-    /** Ciphers a sensitive value (a password) with the session's key, for [setFormField]. */
-    suspend fun cipher(value: String): String = dataSecurity.b64Cipher(value)
+    /** Reloads the page (the conformance runner stands in for it). */
+    internal var reloadPage: () -> Unit = { window.location.reload() }
+
+    /**
+     * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
+     * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+     * refused too, the page stops and tells the user, instead of reloading forever.
+     */
+    internal fun sessionInvalid() {
+        sessionStorage.removeItem("app_id")
+        if (sessionStorage.getItem(RELOADED_KEY) != null) {
+            sessionStorage.removeItem(RELOADED_KEY)
+            markOutdated()
+            return
+        }
+        sessionStorage.setItem(RELOADED_KEY, "1")
+        reloadPage()
+    }
+
+    /** The host accepted this page's session: a later refusal may reload it again. */
+    internal fun sessionAccepted() {
+        sessionStorage.removeItem(RELOADED_KEY)
+    }
+
 }
 
 /** The page's cookies: the session id the host planted, read once and removed (`path=/`). */

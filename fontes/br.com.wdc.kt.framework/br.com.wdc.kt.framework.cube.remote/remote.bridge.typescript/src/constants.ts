@@ -13,6 +13,9 @@ export const PROTOCOL_VERSION = 1
 /** What the user is told when the host does not speak this client's version. */
 export const OUTDATED_MESSAGE = 'This page is out of date. Reload it to continue.'
 
+/** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
+export const INSECURE_MESSAGE = 'This page needs a secure connection (HTTPS) to work.'
+
 // Keepalive interval to prevent "Idle Timeout" errors
 // Reduced to 15 seconds to ensure WebSocket stays active while page is open
 export const KEEP_ALIVE_INTERVAL = 15 * 1000

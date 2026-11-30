@@ -367,6 +367,10 @@ class DataPolicyTest {
         assertEquals("j***", Mask.keepFirst(1).apply("jdoe"))
         assertEquals("*********09", Mask.keepLast(2).apply("12345678909"))
         assertEquals("ab", Mask.keepFirst(5).apply("ab"))
+        assertEquals("**", Mask.keepFirst(0).apply("ab"))
+        // a negative count fails where the policy is declared, not on the first row read
+        assertFailsWith<IllegalArgumentException> { Mask.keepFirst(-1) }
+        assertFailsWith<IllegalArgumentException> { Mask.keepLast(-1) }
     }
 
     // :: Security off

@@ -70,6 +70,10 @@ class ClientConformanceTest {
         val matcher = FixtureMatcher()
         var bridge: RemoteBridge? = null
         var seen = 0
+        var reloaded = false
+        // a new tab, with Web Crypto even if the last fixture failed without it
+        js("sessionStorage.clear()")
+        js("delete globalThis.crypto.subtle")
         val steps = fixture.steps.unsafeCast<Array<dynamic>>()
         for ((index, step) in steps.withIndex()) {
             try {
@@ -78,7 +82,16 @@ class ClientConformanceTest {
                         window.location.hash = step.start.hash as String
                         js("sessionStorage.removeItem('app_id')")
                         val before = socketCount()
-                        bridge = RemoteBridge().also { it.start() }
+                        bridge?.stop()
+                        if (step.start.noWebCrypto == true) {
+                            // as on a page served on plain HTTP; the fixture's end gives it back
+                            js("Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })")
+                        }
+                        reloaded = false
+                        bridge = RemoteBridge().also {
+                            it.reloadPage = { reloaded = true }
+                            it.start()
+                        }
                         // the bridge opens its socket from a coroutine: wait for it
                         repeat(250) { if (socketCount() == before) delay(20) }
                         if (socketCount() == before) fail("the client opened no socket")
@@ -116,6 +129,17 @@ class ClientConformanceTest {
                         val vsid = matcher.substitute(step.expectNoView) as String
                         if (bridge!!.viewMap[vsid] != null) fail("the view $vsid is still there")
                     }
+                    step.closeSocket != undefined -> {
+                        val init: dynamic = js("({})")
+                        init.code = step.closeSocket
+                        val socket = socket()
+                        socket.readyState = 3
+                        socket.onclose(js("new CloseEvent('close', init)"))
+                        delay(50)
+                    }
+                    step.expectReload != undefined -> if (reloaded != (step.expectReload == true)) {
+                        fail("expected reload = ${step.expectReload}")
+                    }
                     step.expectOutdated != undefined -> if (bridge!!.outdated != (step.expectOutdated == true)) {
                         fail("expected outdated = ${step.expectOutdated}")
                     }
@@ -126,6 +150,7 @@ class ClientConformanceTest {
             }
         }
         bridge?.stop()
+        js("delete globalThis.crypto.subtle")
     }
 
     // :: The fake socket

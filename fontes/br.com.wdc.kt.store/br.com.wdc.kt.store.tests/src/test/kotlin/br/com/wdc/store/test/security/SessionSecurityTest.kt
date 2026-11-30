@@ -17,12 +17,15 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
-/** Sessions on the server: the refresh token's window and the private key stored encrypted. */
+/** Sessions on the server: the refresh token's window and single use, and the private key stored encrypted. */
 class SessionSecurityTest {
 
     companion object {
@@ -63,6 +66,42 @@ class SessionSecurityTest {
         clock.now = clock.now.plus(Duration.ofDays(7)).plus(Duration.ofMinutes(31))
         assertNull(cache.refresh(second!!.refreshToken), "past its window, the refresh token is refused")
         assertNull(storedPrivateKey(second.sessionId), "and its session is gone")
+    }
+
+    /** Runs [refresh] on [callers] threads at once and returns what each got. */
+    private fun <T> together(callers: Int, refresh: (Int) -> T): List<T> {
+        val pool = Executors.newFixedThreadPool(callers)
+        try {
+            val start = CountDownLatch(1)
+            val results = (0 until callers).map { i -> pool.submit<T> { start.await(); refresh(i) } }
+            start.countDown()
+            return results.map { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun aRefreshToken_isSpentOnce_evenByCallsThatArriveTogether() {
+        val cache = cache()
+        val first = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))
+
+        val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
+
+        assertEquals(1, sessions.size, "one call spends the token; the others get nothing")
+        assertNull(storedPrivateKey(first.sessionId), "the old session is gone")
+        assertNotNull(storedPrivateKey(sessions.single().sessionId), "and only the winner's new one is there")
+    }
+
+    @Test
+    fun aRefreshToken_isSpentOnce_acrossInstances() {
+        val instances = listOf(cache(), cache())
+        val first = instances[0].createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))
+
+        // the second instance knows the session only from the database
+        val sessions = together(8) { i -> instances[i % 2].refresh(first.refreshToken) }.filterNotNull()
+
+        assertEquals(1, sessions.size, "the database decides: one instance spends the token")
     }
 
     @Test

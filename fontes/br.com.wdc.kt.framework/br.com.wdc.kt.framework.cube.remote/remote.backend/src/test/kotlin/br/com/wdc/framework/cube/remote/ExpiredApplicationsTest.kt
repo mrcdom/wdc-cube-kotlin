@@ -56,6 +56,16 @@ class ExpiredApplicationsTest {
     private fun newApp(id: String) = registry.getOrCreate(id, emptyMap()).also { ids += id }
 
     @Test
+    fun aNewSession_goesWhereTheClientIs_byTheStartEvent_orElseByTheHandshake() {
+        val start = mapOf(RemoteBrowserPresenter.VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
+        assertEquals("#cart?sign=a", RemoteApplicationRegistry.initialPath(start))
+        // a client reconnecting to a session this host no longer has sends only its handshake
+        assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "#home?sign=b")))
+        assertNull(RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "")))
+        assertNull(RemoteApplicationRegistry.initialPath(emptyMap()))
+    }
+
+    @Test
     fun theRegistry_makesOneApplicationPerSession() {
         val app = newApp("one-per-session")
         assertSame(app, registry.getOrCreate("one-per-session", emptyMap()))

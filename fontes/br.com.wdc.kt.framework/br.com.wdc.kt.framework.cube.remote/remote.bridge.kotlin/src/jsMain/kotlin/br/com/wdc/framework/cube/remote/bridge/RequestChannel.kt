@@ -7,6 +7,7 @@ import org.w3c.dom.MessageEvent
 import org.w3c.dom.WebSocket
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -35,11 +36,14 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
     /**
      * Whether the hello (with the handshake's `clientKey`) went out on the current socket, and whether the host answered
-     * it. Requests wait for the answer, which says up to which request the host already has: sent before it, they
-     * could reach a host that has not taken the handshake, or go twice.
+     * it. Requests wait for the answer, which says up to which request the host already ran: sent before it, they
+     * could reach a host that has not taken the handshake. The host runs a request once, so one sent again is harmless.
      */
     private var helloSent = false
     private var helloAnswered = false
+
+    /** The last message going out: each waits for the one before it, and for its secrets to be ciphered. */
+    private var sending: Job? = null
 
     init {
         val onBack: (dynamic) -> Unit = { if (!document.asDynamic().hidden.unsafeCast<Boolean>()) keepAliveNow() }
@@ -85,8 +89,33 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         if (hasData) {
-            ws.send(JSON.stringify(message))
+            send(ws, message)
             if (userRequestIds.isNotEmpty()) setSubmitting(true)
+        }
+    }
+
+    /**
+     * Sends [message] on [ws] after the messages before it, with its secrets ciphered with that socket's key. If the
+     * socket is gone by then, it is not sent: its requests stay queued, and go again after the next handshake.
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    private fun send(ws: WebSocket, message: dynamic) {
+        val before = sending
+        sending = GlobalScope.launch {
+            before?.join()
+            try {
+                for (key in js("Object.keys")(message).unsafeCast<Array<String>>()) {
+                    if (key == "event" || key == "requestId") continue
+                    val fields = message[key]
+                    for (name in js("Object.keys")(fields).unsafeCast<Array<String>>()) {
+                        val value: Any? = fields[name]
+                        if (value is SecretValue) fields[name] = bridge.dataSecurity.b64Cipher(value.text)
+                    }
+                }
+                if (socket === ws && ws.readyState == WebSocket.OPEN) ws.send(JSON.stringify(message))
+            } catch (e: Throwable) {
+                console.error("Remote bridge: a request could not be sent", e)
+            }
         }
     }
 
@@ -116,7 +145,18 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             keepAliveNow()
             // the hello goes first, with this connection's public key: the host answers with its own
             GlobalScope.launch {
-                val clientKey = bridge.dataSecurity.startHandshake()
+                val clientKey = try {
+                    bridge.dataSecurity.startHandshake()
+                } catch (e: Throwable) {
+                    // without Web Crypto (a page on plain HTTP) the session can't be secured, and the host refuses a
+                    // handshake without a key: stop, and tell the user why
+                    console.warn("Remote bridge: no Web Crypto, the session cannot be secured", e)
+                    bridge.markInsecure()
+                    stopKeepAliveChecks()
+                    setSubmitting(false)
+                    ws.close()
+                    return@launch
+                }
                 if (socket === ws && ws.readyState == WebSocket.OPEN) {
                     val hello: dynamic = js("({ ping: true })")
                     hello.requestId = lastProcessedId
@@ -131,8 +171,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
         ws.onerror = { disconnected(it) }
         ws.onclose = { event ->
-            // the host says the session is not valid: a new page starts a new one
-            if ((event as CloseEvent).code == SESSION_INVALID) window.location.reload() else disconnected(event)
+            // the host does not know this session: a new page, with the session the host plants with it
+            if ((event as CloseEvent).code == SESSION_INVALID) bridge.sessionInvalid() else disconnected(event)
         }
         ws.onmessage = { event -> receive(JSON.parse((event as MessageEvent).data as String)) }
     }
@@ -162,13 +202,14 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         // the first message on this socket answers the hello: the requests that waited can go
-        if (helloSent) helloAnswered = true
+        if (helloSent && !helloAnswered) {
+            helloAnswered = true
+            bridge.sessionAccepted()
+        }
 
         val requestId = (response.requestId as Number).toInt()
-        if (response.ping == true) {
-            lastSentRequestId = requestId
-            lastProcessedId = requestId
-        }
+        // the answer to the hello says the last request the host ran: the ones after it go again
+        if (response.ping == true) lastSentRequestId = requestId
         for (i in lastProcessedId + 1..requestId) {
             requests.remove(i)
             userRequestIds -= i

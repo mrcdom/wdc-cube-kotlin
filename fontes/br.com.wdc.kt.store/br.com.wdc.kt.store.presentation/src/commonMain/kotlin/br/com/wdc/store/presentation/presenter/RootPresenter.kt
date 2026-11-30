@@ -12,8 +12,9 @@ import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.SessionListener
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorUnexpected
+import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
@@ -87,9 +88,10 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     }
 
     /** What the user sees for an unexpected error, in their language: that it happened, and the cause's message. */
-    protected fun unexpectedError(e: Throwable): Message =
-        if (e.message.isNullOrBlank()) Message(MessageKeys.ErrorUnexpected)
-        else Message(MessageKeys.ErrorUnexpectedWithCause, "cause" to e.message)
+    protected fun unexpectedError(e: Throwable): Message {
+        val cause = e.message
+        return if (cause.isNullOrBlank()) Message.errorUnexpected() else Message.errorUnexpectedWithCause(cause = cause)
+    }
 
     /** The diagnostic text of an unexpected error, for the log: what failed, and the cause's message when there is one. */
     protected fun errorText(message: String, e: Throwable): String =

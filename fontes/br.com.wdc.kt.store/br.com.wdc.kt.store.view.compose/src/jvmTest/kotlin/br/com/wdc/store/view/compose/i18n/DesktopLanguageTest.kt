@@ -4,8 +4,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
+import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
@@ -38,11 +39,11 @@ class DesktopLanguageTest {
     fun restoreLocale() = Locale.setDefault(savedLocale)
 
     private fun loginWithError() = LoginScope().also {
-        it.errorMessage = Message(MessageKeys.ErrorTooManySignInsSeconds, mapOf("seconds" to "30"))
+        it.errorMessage = Message.errorTooManySignInsSeconds(seconds = "30")
     }
 
     private fun emptyCartWithError() = CartScope().also {
-        it.errorMessage = Message(MessageKeys.ErrorEmptyCartPurchase)
+        it.errorMessage = Message.errorEmptyCartPurchase()
     }
 
     @Test

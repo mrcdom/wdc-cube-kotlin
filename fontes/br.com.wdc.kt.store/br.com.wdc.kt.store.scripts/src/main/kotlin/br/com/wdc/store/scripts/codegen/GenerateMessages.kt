@@ -10,10 +10,13 @@ import java.nio.file.Path
  *
  * - `StoreMessages.kt`, in `:store-i18n`: the languages ([Language]), each language's catalog, the keys
  *   (`MessageKeys`) and one typed accessor per key on `Messages`, with a parameter per placeholder;
+ * - `StoreMessageFactories.kt`, in `:store-presentation`: one factory of `Message` per key on `Message.Companion`,
+ *   with a parameter per placeholder (`Message.errorTooManySignInsSeconds(seconds)`): what the presenters use, so a
+ *   missing or misspelled argument does not compile;
  * - `messages.ts`, in the TypeScript remote client: the same, for TypeScript.
  *
  * The first language file is `en-US`, the default. Every language must have the same keys, and each key the same
- * placeholders ([check]). The results are versioned: run `./gradlew :store-scripts:generateMessages` after changing a
+ * placeholders ([check]), and two keys can't make the same Kotlin name. The results are versioned: run `./gradlew :store-scripts:generateMessages` after changing a
  * catalog, and commit what changes. `MessagesCatalogTest` fails while they are out of sync.
  */
 object GenerateMessages {
@@ -60,6 +63,10 @@ object GenerateMessages {
                 if (placeholders(text) != expected) problems += "$tag: $key has ${placeholders(text)}, $DEFAULT has $expected"
             }
         }
+        // `a.bC` and `aB.c` would make the same accessor
+        reference.keys.groupBy(::accessor).filterValues { it.size > 1 }.forEach { (name, keys) ->
+            problems += "${keys.joinToString(" and ")} both make $name"
+        }
         return problems
     }
 
@@ -71,6 +78,10 @@ object GenerateMessages {
             GenerateDesignTokens.Output(
                 storeDir.resolve("br.com.wdc.kt.store.i18n/src/commonMain/kotlin/br/com/wdc/store/i18n/StoreMessages.kt"),
                 kotlin(catalogs),
+            ),
+            GenerateDesignTokens.Output(
+                storeDir.resolve("br.com.wdc.kt.store.presentation/src/commonMain/kotlin/br/com/wdc/store/presentation/i18n/StoreMessageFactories.kt"),
+                kotlinFactories(catalogs),
             ),
             GenerateDesignTokens.Output(
                 storeDir.resolve("br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/src/scripts/messages.ts"),
@@ -143,6 +154,24 @@ object GenerateMessages {
             appendLine("private val ${enumName(tag)}Catalog: Map<String, String> = mapOf(")
             for ((key, text) in catalog) appendLine("    \"$key\" to ${kotlinString(text)},")
             appendLine(")")
+        }
+    }
+
+    private fun kotlinFactories(catalogs: Map<String, Map<String, String>>): String = buildString {
+        val reference = catalogs.getValue(DEFAULT)
+        appendLine("// $HEADER")
+        appendLine("package br.com.wdc.store.presentation.i18n")
+        appendLine()
+        appendLine("import br.com.wdc.store.i18n.MessageKeys")
+        for (key in reference.keys) {
+            val params = placeholders(reference.getValue(key)).toList()
+            val constant = "MessageKeys.${accessor(key).replaceFirstChar { it.uppercase() }}"
+            appendLine()
+            appendLine("/** ${reference.getValue(key).replace("*/", "* /")} */")
+            val signature = params.joinToString(", ") { "$it: Any" }
+            val call = if (params.isEmpty()) "Message($constant)"
+            else "Message($constant, mapOf(${params.joinToString(", ") { "\"$it\" to $it.toString()" }}))"
+            appendLine("fun Message.Companion.${accessor(key)}($signature): Message = $call")
         }
     }
 

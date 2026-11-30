@@ -16,6 +16,8 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -84,6 +86,13 @@ class RemoteApplicationSupport(
     /** The ids of the views released since the last message: the client drops them. */
     private val releasedViews = ConcurrentLinkedQueue<String>()
     private var lastRequestId: Long = 0L
+
+    /**
+     * The last client request this session ran. A request is run once: one that comes again — sent before a socket
+     * dropped and sent anew on the next — is not read again, and the handshake's answer tells the client up to where
+     * it can drop its queue. A handshake with `-1` is a new page, which counts from the start again.
+     */
+    private var processedRequestId: Long = -1L
     private var historyDirty: Boolean = false
 
     /** The address the client shows, signed: sent with each answer as "uri". */
@@ -115,7 +124,7 @@ class RemoteApplicationSupport(
             browser.release()
         } finally {
             registry?.forget(this)
-            LOG.info("Session released: {}", id)
+            LOG.info("Session released: {}", RemoteAppSecurity.logName(id))
         }
     }
 
@@ -205,10 +214,16 @@ class RemoteApplicationSupport(
 
     // :: Protocol
 
+    /**
+     * One message at a time per session: a client message and its answer ([sendResponse]), or a flush of what changed
+     * outside one ([flushDirtyViews]). The flush only tries it, so that a slow action holds back its own session,
+     * not the flush of every other.
+     */
+    private val messageLock = ReentrantLock()
+
     /** Runs a client message — the secret, what the user typed, the events — and answers it. */
-    @Synchronized
     @Throws(IOException::class)
-    fun sendResponse(request: Map<String, Any?>) {
+    fun sendResponse(request: Map<String, Any?>) = messageLock.withLock {
         try {
             if (!acceptProtocol(request)) {
                 refuse(request)
@@ -221,17 +236,27 @@ class RemoteApplicationSupport(
         }
     }
 
-    /** Sends the views that changed outside a client message (the registry's flush). */
-    @Synchronized
+    /**
+     * Sends the views that changed outside a client message (the registry's flush). While the session is busy with a
+     * message, it waits for the next flush: the answer to that message may carry them anyway.
+     */
     fun flushDirtyViews() {
-        if (dirtyViewMap.isEmpty() || !protocolAccepted) return
-        val ws = wsSession ?: return
+        if (!messageLock.tryLock()) {
+            registry?.markDirty(this)
+            return
+        }
+        try {
+            if (dirtyViewMap.isEmpty() || !protocolAccepted) return
+            val ws = wsSession ?: return
 
-        val views = takeDirtyViews()
-        if (views.isEmpty()) return
+            val views = takeDirtyViews()
+            if (views.isEmpty()) return
 
-        doUpdateHistory()
-        ws.sendText(answer(lastRequestId, isPing = false, views))
+            doUpdateHistory()
+            ws.sendText(answer(lastRequestId, isPing = false, views))
+        } finally {
+            messageLock.unlock()
+        }
     }
 
     /** Whether a handshake with a version this host speaks was accepted: before it, nothing is read. */
@@ -251,7 +276,7 @@ class RemoteApplicationSupport(
 
         val version = CoerceUtils.asInteger(request["protocol"], null)
         protocolAccepted = version != null && version in RemoteProtocol.SUPPORTED
-        if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", id, version, RemoteProtocol.SUPPORTED)
+        if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", RemoteAppSecurity.logName(id), version, RemoteProtocol.SUPPORTED)
         pendingProtocol = protocolAccepted
         return protocolAccepted
     }
@@ -278,13 +303,24 @@ class RemoteApplicationSupport(
     }
 
     private suspend fun dispatch(request: Map<String, Any?>) {
-        CoerceUtils.asString(request["clientKey"])?.takeIf { it.isNotBlank() }?.let { clientKey ->
+        val requestId = CoerceUtils.asLong(request["requestId"], null)
+        val clientKey = CoerceUtils.asString(request["clientKey"])?.takeIf { it.isNotBlank() }
+        if (clientKey != null) {
             pendingServerKey = try {
                 dataSecurity.handshake(clientKey)
             } catch (e: Exception) {
-                LOG.warn("Session {}: the handshake failed ({})", id, e.message)
+                LOG.warn("Session {}: the handshake failed ({})", RemoteAppSecurity.logName(id), e.message)
                 null
             }
+            // a new page counts its requests from the start
+            if (requestId == -1L) processedRequestId = -1L
+            return
+        }
+
+        // a request already run (sent again after a socket dropped) is not read again
+        if (requestId != null) {
+            if (requestId <= processedRequestId) return
+            processedRequestId = requestId
         }
 
         // what the user typed, before the events
@@ -328,7 +364,8 @@ class RemoteApplicationSupport(
     }
 
     private fun respond(request: Map<String, Any?>) {
-        val requestId = CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId
+        // up to the last request run: to a handshake, what the client may drop from its queue
+        val requestId = maxOf(CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId, processedRequestId)
         lastRequestId = requestId
         val isPing = CoerceUtils.asBoolean(request["ping"], false) == true
 

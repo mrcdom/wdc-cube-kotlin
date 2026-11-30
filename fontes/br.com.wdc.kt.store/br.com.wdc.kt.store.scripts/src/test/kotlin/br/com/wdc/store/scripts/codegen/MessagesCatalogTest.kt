@@ -19,6 +19,12 @@ class MessagesCatalogTest {
     }
 
     @Test
+    fun twoKeys_thatMakeTheSameKotlinName_areRefused() {
+        val catalogs = mapOf(GenerateMessages.DEFAULT to mapOf("a.bC" to "one", "aB.c" to "two"))
+        assertEquals(listOf("a.bC and aB.c both make aBC"), GenerateMessages.check(catalogs))
+    }
+
+    @Test
     fun theGeneratedFiles_matchTheCatalogs() {
         for (output in GenerateMessages.generate(storeDir)) {
             val committed = if (Files.exists(output.path)) Files.readString(output.path) else ""

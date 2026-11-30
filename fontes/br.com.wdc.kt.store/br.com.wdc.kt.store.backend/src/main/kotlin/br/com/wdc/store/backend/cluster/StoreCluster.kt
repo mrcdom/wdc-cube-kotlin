@@ -1,6 +1,7 @@
 package br.com.wdc.store.backend.cluster
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.store.persistence.rest.ProductImageCache
 import br.com.wdc.store.persistence.security.SessionEvents
@@ -56,7 +57,7 @@ class StoreCluster(val mesh: ClusterMesh) {
     /** Tells the remote view sessions made here, and lets go of the ones made elsewhere. Closing stops it. */
     fun shareRemoteSessions(registry: RemoteApplicationRegistry): AutoCloseable {
         mesh.on(REMOTE_SESSION_MADE) { id ->
-            if (registry.releaseIdle(id)) LOG.debug("Remote session {} moved to another instance: released here", id)
+            if (registry.releaseIdle(id)) LOG.debug("Remote session {} moved to another instance: released here", RemoteAppSecurity.logName(id))
         }
         return registry.onCreated { mesh.publish(REMOTE_SESSION_MADE, it) }
     }

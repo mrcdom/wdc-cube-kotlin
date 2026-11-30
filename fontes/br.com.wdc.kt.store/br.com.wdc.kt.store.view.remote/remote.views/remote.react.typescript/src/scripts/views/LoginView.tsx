@@ -163,12 +163,13 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
 
   // :: Emissors
 
-  readonly emitOnEnter = async () => {
+  readonly emitOnEnter = () => {
     const { vsid } = this
     const userName = this.usrInputRef.current?.value ?? ''
     const password = this.pwdInputRef.current?.value ?? ''
     bridge.setFormField(vsid, 'userName', userName)
-    bridge.setFormField(vsid, 'password', await bridge.cipher(password))
+    // a secret: the bridge ciphers it with the session's key when the request goes out
+    bridge.setFormField(vsid, 'password', password, true)
     bridge.submit(vsid, ON_ENTER)
   }
 

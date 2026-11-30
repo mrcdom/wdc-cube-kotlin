@@ -69,7 +69,7 @@ internal class DispatcherHandler(
             this.activeWsSessionId = ctx.sessionId()
             this.wsSession = JavalinWebSocketConnection(ctx)
 
-            LOG.debug("WebSocket connection established for session: {} (wsId: {})", appId, activeWsSessionId)
+            LOG.debug("WebSocket connection established for session: {} (wsId: {})", RemoteAppSecurity.logName(appId), activeWsSessionId)
         } catch (e: Exception) {
             LOG.error("Error during WebSocket connection open", e)
             try {
@@ -131,11 +131,11 @@ internal class DispatcherHandler(
             if (app != null) {
                 app.remote.wsSession = null
                 if (!app.keepsSessionWithoutConnection()) {
-                    LOG.debug("Releasing non-authenticated session: {}", appId)
+                    LOG.debug("Releasing non-authenticated session: {}", RemoteAppSecurity.logName(appId))
                     app.release()
                 }
             }
-            LOG.debug("WebSocket connection closed for session: {}", appId)
+            LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(appId))
 
             onClosed()
         } catch (e: Exception) {
@@ -151,7 +151,7 @@ internal class DispatcherHandler(
             if (app != null && error != null) {
                 app.alertUnexpectedError(LOG, "Connection error", error)
             } else {
-                LOG.warn("WebSocket error for session {}: {}", appId, error?.message, error)
+                LOG.warn("WebSocket error for session {}: {}", RemoteAppSecurity.logName(appId), error?.message, error)
             }
         } catch (e: Exception) {
             LOG.error("Error in WebSocket error handler", e)

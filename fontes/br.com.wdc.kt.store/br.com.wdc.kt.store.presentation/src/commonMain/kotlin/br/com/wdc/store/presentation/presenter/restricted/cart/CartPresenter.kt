@@ -9,8 +9,13 @@ import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.domain.exception.OfflineException
-import br.com.wdc.store.i18n.MessageKeys
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
+import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
+import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
+import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
+import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
@@ -167,37 +172,37 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     private fun alertThereIsItemWhichValueIsLessThanOne() {
         scope.errorCode = 1
-        scope.errorMessage = Message(MessageKeys.ErrorItemQuantityBelowOne)
+        scope.errorMessage = Message.errorItemQuantityBelowOne()
         clearErrorAfterDelay()
     }
 
     private fun alertProductNotFound() {
         scope.errorCode = 2
-        scope.errorMessage = Message(MessageKeys.ErrorProductNotInDatabase)
+        scope.errorMessage = Message.errorProductNotInDatabase()
         clearErrorAfterDelay()
     }
 
     private fun alertPurchaseOfEmptyCart() {
         scope.errorCode = 3
-        scope.errorMessage = Message(MessageKeys.ErrorEmptyCartPurchase)
+        scope.errorMessage = Message.errorEmptyCartPurchase()
         clearErrorAfterDelay()
     }
 
     private fun alertDatabaseOffline() {
         scope.errorCode = 4
-        scope.errorMessage = Message(MessageKeys.ErrorDatabaseOfflineRetry)
+        scope.errorMessage = Message.errorDatabaseOfflineRetry()
         clearErrorAfterDelay()
     }
 
     private fun errorMalformedProductId() {
         scope.errorCode = 5
-        scope.errorMessage = Message(MessageKeys.ErrorMalformedProductCode)
+        scope.errorMessage = Message.errorMalformedProductCode()
         clearErrorAfterDelay()
     }
 
     private fun errorMalformedQuantity() {
         scope.errorCode = 6
-        scope.errorMessage = Message(MessageKeys.ErrorMalformedQuantity)
+        scope.errorMessage = Message.errorMalformedQuantity()
         clearErrorAfterDelay()
     }
 }

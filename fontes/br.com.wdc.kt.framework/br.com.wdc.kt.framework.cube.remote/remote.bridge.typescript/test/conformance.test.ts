@@ -74,6 +74,10 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   let client: ScopeCoordinator | null = null
   let socket: FakeWebSocket | null = null
   let seen = 0
+  let reloaded = false
+  // a new tab, with Web Crypto even if the last fixture failed without it
+  sessionStorage.clear()
+  delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 
   const nextSent = async () => {
     for (let attempt = 0; attempt < 250; attempt++) {
@@ -92,7 +96,16 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         window.location.hash = step.start.hash
         sessionStorage.removeItem('app_id')
         const before = FakeWebSocket.opened.length
+        client?.onStop()
+        if (step.start.noWebCrypto) {
+          // as on a page served on plain HTTP; the fixture's end gives it back
+          Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })
+        }
         client = new ScopeCoordinator()
+        client.reloadPage = () => {
+          reloaded = true
+        }
+        reloaded = false
         client.onStart()
         for (let attempt = 0; attempt < 250 && FakeWebSocket.opened.length === before; attempt++) await delay(20)
         if (FakeWebSocket.opened.length === before) throw new Error('the client opened no socket')
@@ -122,6 +135,12 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
       } else if (step.expectNoView) {
         const vsid = matcher.substitute(step.expectNoView) as string
         if (client!.viewMap.has(vsid)) throw new Error(`the view ${vsid} is still there`)
+      } else if (step.closeSocket !== undefined) {
+        socket!.readyState = FakeWebSocket.CLOSED
+        socket!.onclose!(new CloseEvent('close', { code: step.closeSocket }))
+        await delay(50)
+      } else if (step.expectReload !== undefined) {
+        if (reloaded !== step.expectReload) throw new Error(`expected reload = ${step.expectReload}`)
       } else if (step.expectOutdated !== undefined) {
         if (client!.outdated !== step.expectOutdated) throw new Error(`expected outdated = ${step.expectOutdated}`)
       } else {
@@ -132,6 +151,7 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
     }
   }
   client?.onStop()
+  delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 }
 
 describe('client conformance fixtures', () => {

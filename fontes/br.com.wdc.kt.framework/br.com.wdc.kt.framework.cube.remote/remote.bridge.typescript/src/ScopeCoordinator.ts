@@ -3,12 +3,16 @@ import * as LangUtils from './utils/LangUtils.js'
 import CookieConstructor from 'universal-cookie'
 
 import type { FormMapType } from './types.js'
-import { NOOP_VOID, CAUTHED, BROWSER_VSID, OUTDATED_MESSAGE } from './constants.js'
+import { NOOP_VOID, CAUTHED, BROWSER_VSID, INSECURE_MESSAGE, OUTDATED_MESSAGE } from './constants.js'
+import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
 import { ReconnectController } from './ReconnectController.js'
 import { ViewGarbageCollector } from './ViewGarbageCollector.js'
+
+/** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
+const RELOADED_KEY = 'app_reloaded_for_session'
 
 const Cookie = new CookieConstructor()
 
@@ -168,21 +172,61 @@ export class ScopeCoordinator {
    */
   outdatedMessage: string = OUTDATED_MESSAGE
 
+  /**
+   * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): {@link INSECURE_MESSAGE}
+   * (English) unless the application gives it in the user's language.
+   */
+  insecureMessage: string = INSECURE_MESSAGE
+
   /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
   markOutdated() {
+    this.stop(this.outdatedMessage)
+  }
+
+  /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
+  markInsecure() {
+    this.stop(this.insecureMessage)
+  }
+
+  /** This page can't go on ({@link outdated}): nothing more is sent, and the alert's OK reloads it. */
+  private stop(message: string) {
     this.outdated = true
     const browser = this.viewMap.get(BROWSER_VSID)
     if (browser) {
-      browser.getScope().alertMessage = { id: -1, args: [this.outdatedMessage] }
+      browser.getScope().alertMessage = { id: -1, args: [message] }
       browser.forceUpdate()
     }
+  }
+
+  /** Reloads the page (the conformance runner stands in for it). */
+  reloadPage: () => void = () => window.location.reload()
+
+  /**
+   * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
+   * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+   * refused too, the page stops and tells the user, instead of reloading forever.
+   */
+  sessionInvalid() {
+    sessionStorage.removeItem('app_id')
+    if (sessionStorage.getItem(RELOADED_KEY)) {
+      sessionStorage.removeItem(RELOADED_KEY)
+      this.markOutdated()
+      return
+    }
+    sessionStorage.setItem(RELOADED_KEY, '1')
+    this.reloadPage()
+  }
+
+  /** The host accepted this page's session: a later refusal may reload it again. */
+  sessionAccepted() {
+    sessionStorage.removeItem(RELOADED_KEY)
   }
 
   submit(vsid: string, eventId: number) {
     if (this.outdated) {
       // the alert's OK: a new page brings a client the host speaks to
       if (vsid === BROWSER_VSID && eventId === 1) {
-        window.location.reload()
+        this.reloadPage()
       }
       return
     }
@@ -201,13 +245,17 @@ export class ScopeCoordinator {
     this.contextExchanger.submit(oldFormMap, vsid, eventId, true)
   }
 
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+  /**
+   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
+   * session's key: it is ciphered when its request goes out, with the key of that socket.
+   */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = fieldValue
+    formData[fieldName] = secret ? new SecretValue(String(fieldValue)) : fieldValue
   }
 
   readonly assureContextExchangerIsConnected = () => {

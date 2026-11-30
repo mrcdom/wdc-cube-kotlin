@@ -7,10 +7,15 @@ import br.com.wdc.framework.cube.ScopeValue
  * A text a view shows, by its key in the catalog (`:store-i18n`, `MessageKeys`) and the values of its placeholders.
  * The presentation does not know the user's language: each view translates the message with its own `Messages`
  * (on the remote views, the browser does; the message goes as `{"key": …, "args": {…}}`).
+ *
+ * A message is made by its factory, generated from the catalog with a parameter per placeholder
+ * (`Message.errorTooManySignInsSeconds(seconds)`, in `StoreMessageFactories.kt`): a missing or misspelled argument
+ * does not compile.
  */
-class Message(val key: String, val args: Map<String, String> = emptyMap()) : ScopeValue {
+class Message internal constructor(val key: String, val args: Map<String, String> = emptyMap()) : ScopeValue {
 
-    constructor(key: String, vararg args: Pair<String, Any?>) : this(key, args.associate { (name, value) -> name to value.toString() })
+    /** Where the generated factories live (`Message.cartTitle()`…). */
+    companion object {}
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
