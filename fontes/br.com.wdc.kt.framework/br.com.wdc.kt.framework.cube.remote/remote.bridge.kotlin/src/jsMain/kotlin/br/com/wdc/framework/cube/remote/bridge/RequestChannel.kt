@@ -116,7 +116,18 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             keepAliveNow()
             // the hello goes first, with this connection's public key: the host answers with its own
             GlobalScope.launch {
-                val clientKey = bridge.dataSecurity.startHandshake()
+                val clientKey = try {
+                    bridge.dataSecurity.startHandshake()
+                } catch (e: Throwable) {
+                    // without Web Crypto (a page on plain HTTP) the session can't be secured, and the host refuses a
+                    // handshake without a key: stop, and tell the user why
+                    console.warn("Remote bridge: no Web Crypto, the session cannot be secured", e)
+                    bridge.markInsecure()
+                    stopKeepAliveChecks()
+                    setSubmitting(false)
+                    ws.close()
+                    return@launch
+                }
                 if (socket === ws && ws.readyState == WebSocket.OPEN) {
                     val hello: dynamic = js("({ ping: true })")
                     hello.requestId = lastProcessedId

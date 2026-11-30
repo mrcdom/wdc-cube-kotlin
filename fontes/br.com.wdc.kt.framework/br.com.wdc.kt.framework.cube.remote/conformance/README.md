@@ -41,6 +41,10 @@ A vsid is `<vid>:<instance>`: the vid names the client component that draws that
 
 The session id travels in the socket's path (`/dispatcher/<id>`). The host gives it to the page with the page itself (a cookie, `app_id`, read once), and the page keeps it in the tab, so that a reload finds the same session. A host that does not accept the id — it did not make it, or its signing key changed — closes the socket with code **4001**. The client then forgets the id it kept and reloads, to take the one the host gives with the new page; if that one is refused too, before the host answered a handshake, the client stops and tells the user the page is out of date (the same alert as for the version), instead of reloading forever.
 
+### A secure connection
+
+The handshake needs Web Crypto, which browsers give only to secure pages (HTTPS, or `localhost`). Without it the client cannot make its key, and a host refuses a handshake without one: the client sends nothing, does not reconnect, and tells the user the page needs a secure connection (the browser's alert, `{"id": -1, "args": ["This page needs a secure connection (HTTPS) to work."]}`; an application may supply its own text).
+
 ### The version
 
 The host answers a handshake with a version it does not speak — or with none — and any message before an accepted handshake with `{"requestId": …, "error": "unsupported-protocol", "protocols": [1]}`, and reads nothing in it. The client then sends nothing more, does not reconnect, and tells the user the page is out of date (the browser's alert, `{"id": -1, "args": ["This page is out of date. Reload it to continue."]}`; its OK reloads the page). That text is the client's default: an application may supply its own (translated); the fixtures check the default. The version goes up only when the wire changes in a way the other side cannot read.
@@ -65,7 +69,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 | Step | What the runner does |
 |---|---|
-| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. |
+| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP. |
 | `{"expectSent": {…}}` | The next message the client sends must match. The browser's keep-alives are left out: the runner removes the event `7b32e816a191:0:2` from every message (a client may send it at any time, alone or merged with other requests), and skips a message left with nothing but its `requestId`. For the same reason a client fixture captures request ids instead of naming them. |
 | `{"expectNothingSent": true}` | The client sends nothing (other than keep-alives) for a while. |
 | `{"receive": {…}}` | The host's message arrives. |
@@ -73,7 +77,7 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"fire": {"vsid", "event"}}` | The user fired a view's event. |
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
-| `{"expectOutdated": true}` | The client knows the host refused its version. |
+| `{"expectOutdated": true}` | The client stopped: the host refused its version, or the browser can't secure the session. |
 | `{"closeSocket": <code>}` | The host closes the socket with that code. |
 | `{"expectReload": true}` | Whether the client asked the browser to reload the page since the last `start` (the runner stands in for the reload). |
 

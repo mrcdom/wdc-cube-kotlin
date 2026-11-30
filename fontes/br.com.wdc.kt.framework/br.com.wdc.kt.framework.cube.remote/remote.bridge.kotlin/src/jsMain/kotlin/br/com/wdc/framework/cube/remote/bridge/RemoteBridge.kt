@@ -32,6 +32,9 @@ class RemoteBridge {
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
 
+        /** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
+        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
+
         /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
         private const val RELOADED_KEY = "app_reloaded_for_session"
     }
@@ -182,11 +185,23 @@ class RemoteBridge {
      */
     var outdatedMessage: String = OUTDATED_MESSAGE
 
+    /**
+     * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): [INSECURE_MESSAGE]
+     * (English) unless the application gives it in the user's language.
+     */
+    var insecureMessage: String = INSECURE_MESSAGE
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
-    internal fun markOutdated() {
+    internal fun markOutdated() = stop(outdatedMessage)
+
+    /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
+    internal fun markInsecure() = stop(insecureMessage)
+
+    /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
+    private fun stop(message: String) {
         outdated = true
         val alert: dynamic = js("({ id: -1 })")
-        alert.args = arrayOf(outdatedMessage)
+        alert.args = arrayOf(message)
         viewMap[BROWSER_VSID]?.set("alertMessage", alert)
     }
 

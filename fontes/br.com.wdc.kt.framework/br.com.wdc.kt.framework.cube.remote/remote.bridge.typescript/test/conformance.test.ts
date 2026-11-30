@@ -75,8 +75,9 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   let socket: FakeWebSocket | null = null
   let seen = 0
   let reloaded = false
-  // a new tab
+  // a new tab, with Web Crypto even if the last fixture failed without it
   sessionStorage.clear()
+  delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 
   const nextSent = async () => {
     for (let attempt = 0; attempt < 250; attempt++) {
@@ -96,6 +97,10 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         sessionStorage.removeItem('app_id')
         const before = FakeWebSocket.opened.length
         client?.onStop()
+        if (step.start.noWebCrypto) {
+          // as on a page served on plain HTTP; the fixture's end gives it back
+          Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })
+        }
         client = new ScopeCoordinator()
         client.reloadPage = () => {
           reloaded = true
@@ -146,6 +151,7 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
     }
   }
   client?.onStop()
+  delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 }
 
 describe('client conformance fixtures', () => {

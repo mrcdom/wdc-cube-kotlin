@@ -71,8 +71,9 @@ class ClientConformanceTest {
         var bridge: RemoteBridge? = null
         var seen = 0
         var reloaded = false
-        // a new tab
+        // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
+        js("delete globalThis.crypto.subtle")
         val steps = fixture.steps.unsafeCast<Array<dynamic>>()
         for ((index, step) in steps.withIndex()) {
             try {
@@ -82,6 +83,10 @@ class ClientConformanceTest {
                         js("sessionStorage.removeItem('app_id')")
                         val before = socketCount()
                         bridge?.stop()
+                        if (step.start.noWebCrypto == true) {
+                            // as on a page served on plain HTTP; the fixture's end gives it back
+                            js("Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })")
+                        }
                         reloaded = false
                         bridge = RemoteBridge().also {
                             it.reloadPage = { reloaded = true }
@@ -145,6 +150,7 @@ class ClientConformanceTest {
             }
         }
         bridge?.stop()
+        js("delete globalThis.crypto.subtle")
     }
 
     // :: The fake socket

@@ -166,9 +166,13 @@ export class FlushRequestContext {
         .startHandshake()
         .then(sendHello)
         .catch((error) => {
-          // Without Web Crypto (an insecure context, for instance), the session goes on with nothing to cipher with.
-          CAUTHED(error)
-          sendHello()
+          // without Web Crypto (a page on plain HTTP) the session can't be secured, and the host refuses a handshake
+          // without a key: stop, and tell the user why
+          console.warn('Remote bridge: no Web Crypto, the session cannot be secured', error)
+          app.markInsecure()
+          me.stopKeepAliveChecks()
+          me.setSubmitting(false)
+          socket.close()
         })
     }
 

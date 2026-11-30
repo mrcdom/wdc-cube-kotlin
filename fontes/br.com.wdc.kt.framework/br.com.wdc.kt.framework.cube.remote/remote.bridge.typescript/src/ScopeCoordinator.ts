@@ -3,7 +3,7 @@ import * as LangUtils from './utils/LangUtils.js'
 import CookieConstructor from 'universal-cookie'
 
 import type { FormMapType } from './types.js'
-import { NOOP_VOID, CAUTHED, BROWSER_VSID, OUTDATED_MESSAGE } from './constants.js'
+import { NOOP_VOID, CAUTHED, BROWSER_VSID, INSECURE_MESSAGE, OUTDATED_MESSAGE } from './constants.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
@@ -171,12 +171,28 @@ export class ScopeCoordinator {
    */
   outdatedMessage: string = OUTDATED_MESSAGE
 
+  /**
+   * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): {@link INSECURE_MESSAGE}
+   * (English) unless the application gives it in the user's language.
+   */
+  insecureMessage: string = INSECURE_MESSAGE
+
   /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
   markOutdated() {
+    this.stop(this.outdatedMessage)
+  }
+
+  /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
+  markInsecure() {
+    this.stop(this.insecureMessage)
+  }
+
+  /** This page can't go on ({@link outdated}): nothing more is sent, and the alert's OK reloads it. */
+  private stop(message: string) {
     this.outdated = true
     const browser = this.viewMap.get(BROWSER_VSID)
     if (browser) {
-      browser.getScope().alertMessage = { id: -1, args: [this.outdatedMessage] }
+      browser.getScope().alertMessage = { id: -1, args: [message] }
       browser.forceUpdate()
     }
   }

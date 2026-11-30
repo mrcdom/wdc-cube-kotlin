@@ -12,6 +12,9 @@ fun Message.Companion.browserConnectingInSeconds(seconds: Any): Message = Messag
 /** Connecting now... */
 fun Message.Companion.browserConnectingNow(): Message = Message(MessageKeys.BrowserConnectingNow)
 
+/** This page needs a secure connection (HTTPS) to work. */
+fun Message.Companion.browserInsecure(): Message = Message(MessageKeys.BrowserInsecure)
+
 /** Missing content for the home page */
 fun Message.Companion.browserMissingHomeContent(): Message = Message(MessageKeys.BrowserMissingHomeContent)
 

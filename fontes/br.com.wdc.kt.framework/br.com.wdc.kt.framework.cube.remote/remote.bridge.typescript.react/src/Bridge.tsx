@@ -40,6 +40,11 @@ const bridge = new (class {
     coordinator().outdatedMessage = text
   }
 
+  /** The text of the alert shown when the browser can't secure the session (no HTTPS), in the user's language. */
+  setInsecureMessage(text: string) {
+    coordinator().insecureMessage = text
+  }
+
   submit(vsid: string, eventId: number) {
     coordinator().submit(vsid, eventId)
   }
