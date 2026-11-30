@@ -156,10 +156,13 @@ class RemoteBridge {
 
     // :: Events
 
-    /** Sets what the user typed in a field of [vsid]'s form; it goes with the next event. */
-    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
+    /**
+     * Sets what the user typed in a field of [vsid]'s form; it goes with the next event. A [secret] value (a password)
+     * travels ciphered with the session's key: it is ciphered when its request goes out, with the key of that socket.
+     */
+    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?, secret: Boolean = false) {
         if (formMap[vsid] == undefined) formMap[vsid] = js("({})")
-        formMap[vsid][fieldName] = fieldValue
+        formMap[vsid][fieldName] = if (secret) SecretValue(fieldValue?.toString() ?: "") else fieldValue
     }
 
     /** Sends the event [eventId] of [vsid], with the form data set since the last one; the browser's are silent. */
@@ -229,8 +232,6 @@ class RemoteBridge {
         sessionStorage.removeItem(RELOADED_KEY)
     }
 
-    /** Ciphers a sensitive value (a password) with the session's key, for [setFormField]. */
-    suspend fun cipher(value: String): String = dataSecurity.b64Cipher(value)
 }
 
 /** The page's cookies: the session id the host planted, read once and removed (`path=/`). */

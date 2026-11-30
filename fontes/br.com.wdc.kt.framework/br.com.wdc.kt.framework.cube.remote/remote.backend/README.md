@@ -60,7 +60,7 @@ ShopRemoteApplication.REGISTRY.startCleanup(executor)    // releases the session
 
 ## The protocol, in short
 
-- **Client → server**: `{requestId, clientKey?, protocol?, ping?, event: ["<vsid>:<code>", …], "<vsid>": {form data}}`. The form data of a view is synced into its scope before the events run. The handshake carries the `clientKey` and the `protocol` version (`RemoteProtocol.VERSION`, 1); nothing is read before a handshake with a version the host speaks.
+- **Client → server**: `{requestId, clientKey?, protocol?, ping?, event: ["<vsid>:<code>", …], "<vsid>": {form data}}`. The form data of a view is synced into its scope before the events run. The handshake carries the `clientKey` and the `protocol` version (`RemoteProtocol.VERSION`, 1); nothing is read before a handshake with a version the host speaks. A request runs once: one whose `requestId` is not above the last one run (sent again after a reconnection) is not read; the answer to a handshake carries the last one run, and a handshake with `-1` (a new page) starts the count again.
 - **Server → client**: `{requestId, ping?, serverKey?, protocol?, uri, scopes: [{id, …fields, "<name>ViewId", "<name>ViewIds"}], releasedViews?: [vsid, …]}`. A scope inside a scope goes as the id of its view; a view created while writing goes in the same message. A client the host cannot talk to gets `{requestId, error: "unsupported-protocol", protocols: [1]}`.
 
 The full specification, and the shared fixtures, are in [conformance/](../conformance/README.md).

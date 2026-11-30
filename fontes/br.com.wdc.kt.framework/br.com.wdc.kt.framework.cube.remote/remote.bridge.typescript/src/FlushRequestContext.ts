@@ -1,6 +1,7 @@
 import type { ScopeCoordinator } from './ScopeCoordinator.js'
 import type { BrowserScope, FormMapType } from './types.js'
 import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL, PROTOCOL_VERSION } from './constants.js'
+import { SecretValue } from './SecretValue.js'
 
 export class FlushRequestContext {
   private readonly app: ScopeCoordinator
@@ -13,8 +14,8 @@ export class FlushRequestContext {
   socket: WebSocket | null
   /**
    * Whether the hello (with the handshake's `clientKey`) went out on the current socket, and whether the host answered
-   * it. Requests wait for the answer, which says up to which request the host already has: sent before it, they could
-   * reach a host that has not taken the handshake, or go twice.
+   * it. Requests wait for the answer, which says up to which request the host already ran: sent before it, they could
+   * reach a host that has not taken the handshake. The host runs a request once, so one sent again is harmless.
    */
   private helloSent = false
   private helloAnswered = false
@@ -27,6 +28,8 @@ export class FlushRequestContext {
   private submittingTimer = 0
   private submittingTimeout = 0
   private userRequestIds = new Set<number>()
+  /** The messages going out, one after the other: each waits for its secrets to be ciphered. */
+  private sending: Promise<void> = Promise.resolve()
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -102,12 +105,36 @@ export class FlushRequestContext {
       }
 
       if (hasData) {
-        socket.send(JSON.stringify(requestObj))
+        this.send(socket, requestObj)
         if (this.userRequestIds.size > 0) {
           this.setSubmitting(true)
         }
       }
     }
+  }
+
+  /**
+   * Sends [message] on [socket] after the messages before it, with its secrets ciphered with that socket's key. If the
+   * socket is gone by then, it is not sent: its requests stay queued, and go again after the next handshake.
+   */
+  private send(socket: WebSocket, message: Record<string, unknown>) {
+    const app = this.app
+    this.sending = this.sending
+      .then(async () => {
+        for (const [key, formData] of Object.entries(message)) {
+          if (key === 'event' || key === 'requestId' || !formData || typeof formData !== 'object') continue
+          const fields = formData as Record<string, unknown>
+          for (const [name, value] of Object.entries(fields)) {
+            if (value instanceof SecretValue) {
+              fields[name] = await app.dataSecurity.b64Cipher(value.text)
+            }
+          }
+        }
+        if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify(message))
+        }
+      })
+      .catch(CAUTHED)
   }
 
   open(url: string) {
@@ -214,9 +241,9 @@ export class FlushRequestContext {
         app.sessionAccepted()
       }
 
+      // the answer to the hello says the last request the host ran: the ones after it go again
       if (response.ping) {
         me.lastSentRequestId = response.requestId
-        me.lastProcessedId = response.requestId
       }
 
       for (let i = me.lastProcessedId + 1; i <= response.requestId; i++) {

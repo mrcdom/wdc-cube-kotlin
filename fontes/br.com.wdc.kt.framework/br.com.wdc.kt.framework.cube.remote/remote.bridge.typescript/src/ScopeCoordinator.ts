@@ -4,6 +4,7 @@ import CookieConstructor from 'universal-cookie'
 
 import type { FormMapType } from './types.js'
 import { NOOP_VOID, CAUTHED, BROWSER_VSID, INSECURE_MESSAGE, OUTDATED_MESSAGE } from './constants.js'
+import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
@@ -244,13 +245,17 @@ export class ScopeCoordinator {
     this.contextExchanger.submit(oldFormMap, vsid, eventId, true)
   }
 
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+  /**
+   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
+   * session's key: it is ciphered when its request goes out, with the key of that socket.
+   */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = fieldValue
+    formData[fieldName] = secret ? new SecretValue(String(fieldValue)) : fieldValue
   }
 
   readonly assureContextExchangerIsConnected = () => {

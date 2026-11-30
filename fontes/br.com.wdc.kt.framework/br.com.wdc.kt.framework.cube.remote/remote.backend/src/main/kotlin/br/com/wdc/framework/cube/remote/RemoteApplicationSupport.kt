@@ -86,6 +86,13 @@ class RemoteApplicationSupport(
     /** The ids of the views released since the last message: the client drops them. */
     private val releasedViews = ConcurrentLinkedQueue<String>()
     private var lastRequestId: Long = 0L
+
+    /**
+     * The last client request this session ran. A request is run once: one that comes again — sent before a socket
+     * dropped and sent anew on the next — is not read again, and the handshake's answer tells the client up to where
+     * it can drop its queue. A handshake with `-1` is a new page, which counts from the start again.
+     */
+    private var processedRequestId: Long = -1L
     private var historyDirty: Boolean = false
 
     /** The address the client shows, signed: sent with each answer as "uri". */
@@ -296,13 +303,24 @@ class RemoteApplicationSupport(
     }
 
     private suspend fun dispatch(request: Map<String, Any?>) {
-        CoerceUtils.asString(request["clientKey"])?.takeIf { it.isNotBlank() }?.let { clientKey ->
+        val requestId = CoerceUtils.asLong(request["requestId"], null)
+        val clientKey = CoerceUtils.asString(request["clientKey"])?.takeIf { it.isNotBlank() }
+        if (clientKey != null) {
             pendingServerKey = try {
                 dataSecurity.handshake(clientKey)
             } catch (e: Exception) {
                 LOG.warn("Session {}: the handshake failed ({})", RemoteAppSecurity.logName(id), e.message)
                 null
             }
+            // a new page counts its requests from the start
+            if (requestId == -1L) processedRequestId = -1L
+            return
+        }
+
+        // a request already run (sent again after a socket dropped) is not read again
+        if (requestId != null) {
+            if (requestId <= processedRequestId) return
+            processedRequestId = requestId
         }
 
         // what the user typed, before the events
@@ -346,7 +364,8 @@ class RemoteApplicationSupport(
     }
 
     private fun respond(request: Map<String, Any?>) {
-        val requestId = CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId
+        // up to the last request run: to a handshake, what the client may drop from its queue
+        val requestId = maxOf(CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId, processedRequestId)
         lastRequestId = requestId
         val isPing = CoerceUtils.asBoolean(request["ping"], false) == true
 

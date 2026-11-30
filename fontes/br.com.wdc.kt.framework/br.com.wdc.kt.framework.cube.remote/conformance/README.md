@@ -10,13 +10,13 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | A number, growing; the host answers up to the last one it read. The handshake carries the last one the client saw answered (`-1` at first). |
+| `requestId` | always | A number, growing. The handshake carries the last one the client saw answered (`-1` on a new page). The host runs a request once: a message whose `requestId` is not above the last one it ran (the client sends anew, on a new socket, what it saw no answer to) is not read. |
 | `ping` | handshake, keep-alive | `true`: the host answers even if nothing changed. |
 | `clientKey` | handshake | The client's ephemeral ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | handshake | The version the client speaks: `1`. |
 | `path` | handshake | The page's address (its hash). A host that makes the session on this message — the client reconnected to a session the host no longer has — goes there, if the address carries the host's signature. |
 | `event` | events | A list of `<vsid>:<code>`: the view instance and the code of its action. The same event twice in one message runs once. |
-| `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the session key (AES-256-GCM, a random 12-byte IV in front, Base64). |
+| `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the key of the socket they go on (AES-256-GCM, a random 12-byte IV in front, Base64): a value sent again on a new socket is ciphered again. |
 
 The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake.
 
@@ -26,7 +26,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | The last client request read. |
+| `requestId` | always | The last client request run; to a handshake, the higher of that and the handshake's own (`-1` to a new page): the client drops its queue up to there and sends the rest again. |
 | `ping` | answer to a ping | `true`. |
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |

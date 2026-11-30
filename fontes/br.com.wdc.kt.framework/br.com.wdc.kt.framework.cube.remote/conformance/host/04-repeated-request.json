@@ -1,0 +1,40 @@
+{
+  "description": "A request runs once. One sent again — the client sends anew, on a new socket, what it saw no answer to — is not read again, and gets no answer of its own. The handshake of the same page says the last request the client saw answered; the host answers with the last one it ran, so the client drops those from its queue. A handshake with -1 is a new page, which counts from the start again.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": {
+        "requestId": -1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "id": "${counter}", "count": 0 }
+        ]
+      }
+    },
+    {
+      "send": { "requestId": 0, "event": ["${counter}:1"] },
+      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 1 }] }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:1"] },
+      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 2 }] }
+    },
+    {
+      "send": { "requestId": 0, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": { "requestId": 1, "ping": true }
+    },
+    { "send": { "requestId": 1, "event": ["${counter}:1"] }, "expectNothing": true },
+    {
+      "send": { "requestId": 2, "event": ["${counter}:1"] },
+      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 3 }] }
+    },
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": { "requestId": -1, "ping": true }
+    },
+    {
+      "send": { "requestId": 0, "event": ["${counter}:1"] },
+      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 4 }] }
+    }
+  ]
+}

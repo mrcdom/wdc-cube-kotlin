@@ -75,7 +75,7 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
     const { scope } = this
     // ... draw the scope; on submit:
     // bridge.setFormField(this.vsid, 'userName', userName)
-    // bridge.setFormField(this.vsid, 'password', await bridge.cipher(password))
+    // bridge.setFormField(this.vsid, 'password', password, true)   // a secret: ciphered when it goes out
     // bridge.submit(this.vsid, ON_ENTER)
   }
 }
@@ -95,11 +95,11 @@ The default export, `bridge`:
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
 | `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, binding }` |
 | `holdView(vsid)` | Hook: keeps a view the component does not draw from being collected |
-| `setFormField(vsid, name, value)` | Queues a value for the next event of that view |
+| `setFormField(vsid, name, value, secret?)` | Queues a value for the next event of that view. A `secret` (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
-| `cipher(text)` | Encrypts a sensitive value with the key of the current socket (ECDH handshake, AES-GCM, Base64, a new random IV per value); waits for the handshake if it has not completed |
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
+| `setInsecureMessage(text)` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the session needs (English by default) |
 | `connect()` | Reconnects now, without waiting for the backoff |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |

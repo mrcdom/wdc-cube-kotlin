@@ -16,7 +16,7 @@ bridge.mounted(vsid)          // … and bridge.unmounted(binding) when it leave
 
 // what the user does
 bridge.setFormField(vsid, "userName", userName)
-bridge.setFormField(vsid, "password", bridge.cipher(password))   // suspend
+bridge.setFormField(vsid, "password", password, secret = true)  // ciphered when it goes out
 bridge.submit(vsid, 1)
 
 bridge.start()                // the handshake, then the address in the page's hash
