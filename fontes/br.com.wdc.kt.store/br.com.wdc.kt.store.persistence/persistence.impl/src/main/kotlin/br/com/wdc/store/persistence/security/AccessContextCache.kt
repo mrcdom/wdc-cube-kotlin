@@ -112,6 +112,21 @@ class AccessContextCache(
             return null
         }
 
+        // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
+        // arrive together, here or on two instances; the loser gets nothing (as with a token already spent)
+        val spent = sessionStore.consume(
+            sessionId = sessionId!!,
+            refreshToken = refreshToken,
+        )
+        bySessionId.remove(sessionId)
+        refreshTokenIndex.remove(refreshToken)
+        if (!spent) {
+            LOG.info("Refresh token already spent for user: {} ({})", existing.userName, existing.userId)
+            return null
+        }
+        // the old session ends here and, through the events, on the other instances
+        events.sessionEnded(sessionId)
+
         val newSessionId = UUID.randomUUID().toString()
         val newRefreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
@@ -119,12 +134,6 @@ class AccessContextCache(
         val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
         val ctx = AccessContext(newSessionId, existing.userId, existing.userName, existing.roles,
             generateRsaKeyPair(), expiresAt, newRefreshToken, intentSignSecret)
-
-        // Remove old session, here and, through the events, on the other instances
-        bySessionId.remove(sessionId)
-        refreshTokenIndex.remove(refreshToken)
-        sessionStore.deleteBySessionId(sessionId!!)
-        events.sessionEnded(sessionId)
 
         // Add new session
         bySessionId[newSessionId] = ctx

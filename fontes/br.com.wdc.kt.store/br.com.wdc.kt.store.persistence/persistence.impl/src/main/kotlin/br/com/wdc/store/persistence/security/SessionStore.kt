@@ -136,6 +136,16 @@ class SessionStore(jwtSecret: String) {
     fun findByRefreshToken(refreshToken: String): AccessContext? =
         dsl().selectFrom(EN_USER_SESSION).where(EN_USER_SESSION.REFRESH_TOKEN.eq(refreshToken)).fetchOne()?.let(::mapRow)
 
+    /**
+     * Spends a refresh token: deletes its session, if it is still there with that token. `true` for the one caller
+     * that deleted it — the database settles two refreshes with the same token, on this instance or on another.
+     */
+    fun consume(sessionId: String, refreshToken: String): Boolean =
+        dsl().deleteFrom(EN_USER_SESSION)
+            .where(EN_USER_SESSION.SESSION_ID.eq(sessionId))
+            .and(EN_USER_SESSION.REFRESH_TOKEN.eq(refreshToken))
+            .execute() == 1
+
     fun deleteBySessionId(sessionId: String) {
         dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).execute()
     }

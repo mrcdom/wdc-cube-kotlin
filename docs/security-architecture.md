@@ -114,7 +114,7 @@ The login is SCRAM-SHA-256 (RFC 5802, RFC 7677), the scheme PostgreSQL uses. The
 | Token | Form | Lifetime | Where it lives |
 |-------|------|----------|----------------|
 | Access token | JWT, HS256 signed with `security.jwt.secret`; claims `sid` (session id), `sub` (user id), `usr` (login), `iat`, `exp` | 30 minutes | Client memory and the app's session storage (`RestAuthenticationService.writeAuthState`; see below) |
-| Refresh token | Random UUID, one per session | **Rotated** on each refresh: a new session id, refresh token and RSA key pair | Server; the app's session storage |
+| Refresh token | Random UUID, one per session | **Rotated** on each refresh: a new session id, refresh token and RSA key pair. Spent once: the old session's row is deleted on the condition that it still has that token, so of two refreshes with the same token, even on two instances, only one gets a new session | Server; the app's session storage |
 
 **Where an app keeps its session.** The tokens and the intent signing key survive a restart of the app in its `SessionStorage`, which is protected on each platform: on **iOS**, the Keychain (`IosPersistentSessionStorage`: generic-password items readable only on this device after its first unlock, left out of backups); on **Android**, `SharedPreferences` with every value AES-256-GCM-encrypted under a key that lives in the Android Keystore and never leaves it (`AndroidPersistentSessionStorage`; a value that does not decrypt reads as absent). The **web** apps use the browser's `sessionStorage`, which a script running in the page can read — see the limitations. The desktop app keeps the session only in memory.
 
