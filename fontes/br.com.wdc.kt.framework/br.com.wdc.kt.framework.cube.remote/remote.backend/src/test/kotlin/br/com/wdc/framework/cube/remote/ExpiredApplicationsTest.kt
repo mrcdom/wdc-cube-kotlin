@@ -5,10 +5,14 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
+import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -101,5 +105,70 @@ class ExpiredApplicationsTest {
         newApp("still-alive")
         registry.removeExpireds()
         assertNotNull(registry.get("still-alive"))
+    }
+
+    @Test
+    fun aSession_isPastItsLifeOnlyAfterItsLastMoment() {
+        val app = newApp("its-last-moment")
+        app.remote.expireMoment = 1_000
+
+        assertFalse(app.remote.isExpired(1_000))
+        assertTrue(app.remote.isExpired(1_001))
+    }
+
+    @Test
+    fun theCleanup_releasesWhatExpired_withoutBeingAsked() {
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        try {
+            val cleanup = registry.startCleanup(
+                executor = executor,
+                intervalSeconds = 1,
+            )
+            cleanup.use {
+                newApp("cleaned-up").remote.expireMoment = 0
+
+                val deadline = System.currentTimeMillis() + 5_000
+                while (registry.get("cleaned-up") != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+                assertNull(registry.get("cleaned-up"))
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    /** An application that cannot go anywhere: its first navigation fails. */
+    private class StuckApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+        var released = false
+
+        override val remote = RemoteApplicationSupport(
+            id = id,
+            app = this,
+            vids = mapOf(TestRemoteApplication.PageScope::class to "0123456789ab"),
+            content = TestRemoteApplication.PageScope(),
+        )
+
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
+            throw IllegalStateException("nowhere to go")
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) = Unit
+
+        override fun release() {
+            released = true
+            remote.release()
+            super.release()
+        }
+    }
+
+    @Test
+    fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
+        val made = ArrayList<StuckApplication>()
+        val stuck = RemoteApplicationRegistry { id -> StuckApplication(id).also { made += it } }
+
+        val failure = assertFailsWith<IllegalStateException> { stuck.getOrCreate("fails-to-start", emptyMap()) }
+
+        assertEquals("nowhere to go", failure.message)
+        assertTrue(made.single().released)
+        assertNull(stuck.get("fails-to-start"))
+        assertEquals(0, stuck.activeSessionCount)
     }
 }

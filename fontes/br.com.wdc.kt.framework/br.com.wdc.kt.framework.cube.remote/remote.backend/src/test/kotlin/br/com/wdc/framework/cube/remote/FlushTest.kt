@@ -6,10 +6,12 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** The registry's flush: what changed outside a client message goes out, one busy session holding back no other. */
 class FlushTest {
@@ -81,5 +83,57 @@ class FlushTest {
         // and a change in B still goes out
         b.page.changed()
         assertNotNull(toB.poll(2, TimeUnit.SECONDS), "B's change went out while A was busy")
+    }
+
+    @Test
+    fun aChangeMadeWhileItsSessionWasBusy_goesOutOnceTheSessionIsFree() {
+        val toA = LinkedBlockingQueue<String>()
+        val busy = CountDownLatch(1)
+        val firstAnswer = AtomicBoolean(true)
+        // the socket does not take the first answer until told to
+        val a = newApp("flush-later", object : WebSocketConnection {
+            override fun sendText(text: String) {
+                if (firstAnswer.compareAndSet(true, false)) {
+                    busy.countDown()
+                    release.await()
+                }
+                toA += text
+            }
+        })
+        val answering = thread(isDaemon = true) { hello(a) }
+        assertTrue(busy.await(5, TimeUnit.SECONDS))
+
+        registry.startFlushing()
+        // the flush finds the session busy, more than once
+        a.page.changed()
+        Thread.sleep(200)
+
+        release.countDown()
+        answering.join(5_000)
+        assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the answer the socket held")
+        val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change did not wait for another one")
+        assertTrue("0123456789ab:1" in flushed, flushed)
+    }
+
+    @Test
+    fun afterAFlush_theSessionStillAnswersItsClient() {
+        val toA = LinkedBlockingQueue<String>()
+        val a = newApp("flush-then-message", object : WebSocketConnection {
+            override fun sendText(text: String) {
+                toA += text
+            }
+        })
+        hello(a)
+        toA.clear()
+
+        registry.startFlushing()
+        a.page.changed()
+        assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change went out in a flush")
+
+        // the flush is over: a message of the client is not kept waiting for it
+        val answering = thread(isDaemon = true) { a.remote.sendResponse(mapOf("requestId" to 1.0, "ping" to true)) }
+        answering.join(5_000)
+        val answer = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the client's message was answered")
+        assertTrue("\"ping\":true" in answer, answer)
     }
 }

@@ -45,3 +45,29 @@ tasks.named("check") { dependsOn(testPostgres) }
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("propertyTries").orNull?.let { systemProperty("store.test.property.tries", it) }
 }
+
+// Mutation testing (PIT), run by mutation.sh through PIT's command line: not part of the build. These two tasks only
+// write down the classpaths the script needs.
+val pitest: Configuration by configurations.creating
+dependencies {
+    pitest("org.pitest:pitest-command-line:1.30.2")
+    pitest("org.pitest:pitest-junit5-plugin:1.2.3")
+    pitest("org.junit.platform:junit-platform-launcher:${libs.versions.junit.jupiter.get()}")
+    // what a module's own tests need at run time and this module's do not: the Swagger UI page of framework-rest
+    pitest(libs.swagger.ui)
+}
+
+tasks.register("mutationClasspath") {
+    description = "Writes the test classpath and PIT's own, for mutation.sh."
+    dependsOn(tasks.named("testClasses"))
+    val tests = sourceSets["test"].runtimeClasspath
+    val tool: FileCollection = pitest
+    val testsFile = layout.buildDirectory.file("mutation/test-classpath.txt")
+    val toolFile = layout.buildDirectory.file("mutation/pit-classpath.txt")
+    inputs.files(tests, tool)
+    outputs.files(testsFile, toolFile)
+    doLast {
+        testsFile.get().asFile.writeText(tests.files.joinToString("\n"))
+        toolFile.get().asFile.writeText(tool.files.joinToString("\n"))
+    }
+}

@@ -53,6 +53,28 @@ class ResourceCallTest {
         }
     }
 
+    private class CounterStart(private val counter: Counter, private val tx: RecordingTransactions) : ResourceCreate<Boolean>({ tx }) {
+        override suspend fun create(): Boolean {
+            counter.value = 1
+            return tx.inside
+        }
+    }
+
+    private class CounterSet(private val counter: Counter, private val tx: RecordingTransactions, private val to: Int) :
+        ResourceSave<Boolean>({ tx }) {
+        override suspend fun save(): Boolean {
+            counter.value = to
+            return tx.inside
+        }
+    }
+
+    private class CounterReset(private val counter: Counter, private val tx: RecordingTransactions) : ResourceDelete<Boolean>({ tx }) {
+        override suspend fun delete(): Boolean {
+            counter.value = 0
+            return tx.inside
+        }
+    }
+
     @Test
     fun aWrite_runsInsideATransaction_openedByRun() = runTest {
         val tx = RecordingTransactions()
@@ -76,5 +98,35 @@ class ResourceCallTest {
         val counter = Counter()
         assertFalse(CounterIncrement(counter, null, by = 1).run())
         assertEquals(1, counter.value)
+    }
+
+    @Test
+    fun everyWriteVerb_runsItsOwnMethod_insideATransaction() = runTest {
+        val tx = RecordingTransactions()
+        val counter = Counter()
+
+        val created = CounterStart(
+            counter = counter,
+            tx = tx,
+        ).run()
+        assertTrue(created, "create ran inside the transaction")
+        assertEquals(1, counter.value)
+
+        val saved = CounterSet(
+            counter = counter,
+            tx = tx,
+            to = 9,
+        ).run()
+        assertTrue(saved, "save ran inside the transaction")
+        assertEquals(9, counter.value)
+
+        val deleted = CounterReset(
+            counter = counter,
+            tx = tx,
+        ).run()
+        assertTrue(deleted, "delete ran inside the transaction")
+        assertEquals(0, counter.value)
+
+        assertEquals(3, tx.opened, "one transaction each")
     }
 }

@@ -5,6 +5,8 @@ import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions
 import br.com.wdc.framework.persistence.transaction.TransactionScope
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import br.com.wdc.framework.rest.RestApi
+import br.com.wdc.framework.rest.security.BearerAuthenticator
+import br.com.wdc.framework.rest.security.SimplePrincipal
 import br.com.wdc.framework.rest.testing.RestTestServer
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -194,6 +196,39 @@ class RestTransactionsTest {
             assertEquals(429, refused.status)
             assertEquals("1", refused.header("Retry-After"))
             for (txId in listOf("inner", "outer")) client.header("X-Tx-Id", txId).post("/api/tx/rollback")
+        }
+    }
+
+    @Test
+    fun theTurnIsTheUsers_whateverTheClient_andEachAnonymousClientHasItsOwn() {
+        val quick = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions(queueWaitMs = 300))
+        val api = RestApi {
+            security {
+                authenticator = BearerAuthenticator { token -> SimplePrincipal(token) }
+                permitAll("/api/tx/**")
+            }
+            transactions {
+                service = TransactionServiceImpl { dataSource }
+                coordinator = quick
+            }
+            RemoteTransactionRoutes.register(this, transactions)
+        }
+        RestTestServer(api).use { server ->
+            val desktop = server.client().bearer("u1").header("X-Client-Id", "desktop")
+            val web = server.client().bearer("u1").header("X-Client-Id", "web")
+            assertEquals(200, desktop.post("/api/tx/begin", """{"txId":"from-desktop"}""").status)
+            // another client header does not get the same user a second transaction of their own
+            assertEquals(429, web.post("/api/tx/begin", """{"txId":"from-web"}""").status)
+
+            // callers with no user are told apart by the client, and one does not take the turn of another
+            val anonymousA = server.client().header("X-Client-Id", "a")
+            val anonymousB = server.client().header("X-Client-Id", "b")
+            assertEquals(200, anonymousA.post("/api/tx/begin", """{"txId":"from-a"}""").status)
+            assertEquals(200, anonymousB.post("/api/tx/begin", """{"txId":"from-b"}""").status)
+
+            desktop.header("X-Tx-Id", "from-desktop").post("/api/tx/rollback")
+            anonymousA.header("X-Tx-Id", "from-a").post("/api/tx/rollback")
+            anonymousB.header("X-Tx-Id", "from-b").post("/api/tx/rollback")
         }
     }
 

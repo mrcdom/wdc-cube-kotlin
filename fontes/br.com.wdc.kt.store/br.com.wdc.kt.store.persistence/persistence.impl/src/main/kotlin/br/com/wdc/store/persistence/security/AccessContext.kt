@@ -5,7 +5,6 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.store.domain.security.SecurityContext
 import java.security.KeyPair
 import java.security.PrivateKey
-import java.security.PublicKey
 import java.time.Instant
 import java.util.Base64
 
@@ -22,12 +21,8 @@ class AccessContext(
 
     override val privateKey: PrivateKey get() = rsaKeyPair.private
 
-    val publicKey: PublicKey get() = rsaKeyPair.public
-
     override val publicKeyBase64: String
         get() = Base64.getEncoder().encodeToString(rsaKeyPair.public.encoded)
-
-    val isExpired: Boolean get() = Instant.now().isAfter(expiresAt)
 
     override fun writeExternal(out: ExtensibleObjectOutput) {
         out.beginObject()
@@ -43,6 +38,6 @@ class AccessContext(
     }
 
     override fun readExternal(input: ExtensibleObjectInput) {
-        throw UnsupportedOperationException("AccessContext cannot be deserialized; use SimpleSecurityContext instead")
+        throw UnsupportedOperationException("An AccessContext is made by the server, not read")
     }
 }

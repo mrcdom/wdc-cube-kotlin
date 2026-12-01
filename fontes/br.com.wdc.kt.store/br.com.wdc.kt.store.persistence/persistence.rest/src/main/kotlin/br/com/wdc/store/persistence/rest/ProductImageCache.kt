@@ -16,6 +16,9 @@ object ProductImageCache {
     // Key: "id" for the original, "id_size" for a resized one
     private val images = ConcurrentHashMap<String, ByteArray>()
 
+    // The keys in the order they were first kept (one dropped meanwhile is skipped when its turn to go comes)
+    private val order = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
     private val listeners = CopyOnWriteArrayList<(productId: Long) -> Unit>()
 
     internal operator fun get(key: String): ByteArray? = images[key]
@@ -32,10 +35,14 @@ object ProductImageCache {
 
     /** Keeps the image read, unless a drop came after [generation] — then what was read may be the old one. */
     internal fun put(key: String, bytes: ByteArray, generation: Long) {
-        if (images.size >= MAX_SIZE || drops.get() != generation) return
-        images[key] = bytes
+        if (drops.get() != generation) return
+        if (images.put(key, bytes) == null) order.add(key)
         // a drop came between the check and the put
         if (drops.get() != generation) images.remove(key, bytes)
+        // full: the oldest go, so that what is asked for now is still kept. (It used to stop keeping anything: the
+        // size of an image is the caller's to choose, and two hundred sizes asked once left every later request to
+        // be read and resized again.)
+        while (images.size > MAX_SIZE) images.remove(order.poll() ?: break)
     }
 
     /** The image of [productId] changed here: drops it and tells the listeners. */
@@ -47,14 +54,20 @@ object ProductImageCache {
     /** Drops the image of [productId], original and resized, without telling anyone. */
     fun evict(productId: Long) {
         drops.incrementAndGet()
-        images.keys.removeIf { it == "$productId" || it.startsWith("${productId}_") }
+        val ofTheProduct = { key: String -> key == "$productId" || key.startsWith("${productId}_") }
+        images.keys.removeIf(ofTheProduct)
+        order.removeIf(ofTheProduct)
     }
 
     /** Drops every image. */
     fun clear() {
         drops.incrementAndGet()
         images.clear()
+        order.clear()
     }
+
+    /** How many images are kept. */
+    internal val size: Int get() = images.size
 
     /** Calls [listener] with the product whose image changed on this instance. Closing the result stops it. */
     fun onChanged(listener: (productId: Long) -> Unit): AutoCloseable {

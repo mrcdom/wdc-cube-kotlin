@@ -369,6 +369,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
                 return wellFormed(result)
             }
             if (c == '\\') break // has escapes, use slow path
+            if (c < ' ') throw syntaxError("Control character in a string")
             pos++
         }
 
@@ -391,14 +392,21 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
                         't' -> sb.append('\t')
                         'u' -> {
                             if (pos + 4 > source.length) throw syntaxError("Unterminated unicode escape")
-                            val hex = source.substring(pos, pos + 4)
-                            pos += 4
-                            sb.append(hex.toInt(16).toChar())
+                            // four hex digits and nothing else: toInt(16) alone would take a sign
+                            var code = 0
+                            repeat(4) {
+                                val digit = source[pos++].digitToIntOrNull(16) ?: throw syntaxError("Invalid unicode escape")
+                                code = code * 16 + digit
+                            }
+                            sb.append(code.toChar())
                         }
                         else -> throw syntaxError("Invalid escape: '\\$escaped'")
                     }
                 }
-                else -> sb.append(c)
+                else -> {
+                    if (c < ' ') throw syntaxError("Control character in a string")
+                    sb.append(c)
+                }
             }
         }
         throw syntaxError("Unterminated string")

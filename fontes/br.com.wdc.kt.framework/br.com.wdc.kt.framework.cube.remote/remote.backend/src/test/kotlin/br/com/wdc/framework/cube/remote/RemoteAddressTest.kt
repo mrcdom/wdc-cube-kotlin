@@ -1,0 +1,205 @@
+package br.com.wdc.framework.cube.remote
+
+import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.AbstractCubePresenter
+import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Scope
+import com.google.gson.JsonParser
+import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** A remote application with two places, each showing the book its address names. */
+internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BOOK)), RemoteApplication {
+
+    class PageScope : Scope() {
+        var showing: String? by field(null)
+
+        /** Derived from [showing], once per paint cycle. */
+        var title: String? by field(null)
+    }
+
+    private class PlacePresenter(app: LibraryApplication, private val name: String) :
+        AbstractCubePresenter<LibraryApplication>(app) {
+
+        private var book: Long? = null
+
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+            book = intent.getParameterAsLong("bk-id")
+            app.page.showing = if (book == null) name else "$name $book"
+            return true
+        }
+
+        override fun publishParameters(intent: CubeIntent) {
+            intent.setParameter(
+                name = "bk-id",
+                value = book,
+            )
+        }
+
+        override fun commitComputedState() {
+            app.page.title = app.page.showing?.uppercase()
+        }
+    }
+
+    companion object {
+        val SHELF = CubeTreePlace.ROOT.child("shelf") { app: LibraryApplication ->
+            PlacePresenter(
+                app = app,
+                name = "shelf",
+            )
+        }
+        val BOOK = CubeTreePlace.ROOT.child("book") { app: LibraryApplication ->
+            PlacePresenter(
+                app = app,
+                name = "book",
+            )
+        }
+
+        const val PAGE = "ad0123456789:1"
+    }
+
+    val page = PageScope()
+
+    override val remote = RemoteApplicationSupport(
+        id = id,
+        app = this,
+        vids = mapOf(PageScope::class to "ad0123456789"),
+        content = page,
+    )
+
+    override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+        remote.browser.alertUnexpectedError(message)
+    }
+
+    override fun updateHistory() = remote.updateHistory()
+
+    override fun release() {
+        remote.release()
+        super.release()
+    }
+}
+
+/** The address a remote client shows: signed by the host, and followed back only with that signature. */
+class RemoteAddressTest {
+
+    init {
+        JsonOutputFactory.installCommon()
+        JsonInputFactory.installCommon()
+    }
+
+    private val registry = RemoteApplicationRegistry(::LibraryApplication)
+    private val sent = ArrayList<String>()
+    private val app = registry.getOrCreate("address-test", emptyMap()) as LibraryApplication
+    private var requests = 0
+
+    init {
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {
+                sent += text
+            }
+        }
+        app.remote.sendResponse(
+            mapOf(
+                "requestId" to 0.0,
+                "ping" to true,
+                "protocol" to RemoteProtocol.VERSION,
+                "clientKey" to newClientKey(),
+            ),
+        )
+    }
+
+    @AfterTest
+    fun release() = app.release()
+
+    private fun newClientKey(): String {
+        val pair = java.security.KeyPairGenerator.getInstance("EC")
+            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
+    }
+
+    /** A message that is always answered (a ping), with [more] in it. */
+    private fun send(more: Map<String, Any?> = emptyMap()) {
+        requests++
+        app.remote.sendResponse(mapOf("requestId" to requests.toDouble(), "ping" to true) + more)
+    }
+
+    /** The browser went back or forward to [address]: -2 on the browser's view. */
+    private fun historyChangedTo(address: String) {
+        val browser = RemoteBrowserPresenter.VSID
+        send(mapOf("event" to listOf("$browser:-2"), browser to mapOf("p.path" to address)))
+    }
+
+    private fun goTo(address: String) {
+        runBlocking { app.flip(address) }
+    }
+
+    private fun lastAnswer() = JsonParser.parseString(sent.last()).asJsonObject
+
+    private fun addressOfTheLastAnswer(): String = lastAnswer()["uri"].asString
+
+    @Test
+    fun anAddressTheHostSigned_isFollowed_whenTheBrowserGoesBackToIt() {
+        goTo("book?bk-id=7")
+        send()
+        val bookAddress = addressOfTheLastAnswer()
+        assertTrue(bookAddress.startsWith("book?bk-id=7&sign="), bookAddress)
+        goTo("shelf")
+        send()
+        assertEquals("shelf", app.page.showing)
+        assertTrue(addressOfTheLastAnswer().startsWith("shelf?sign="), addressOfTheLastAnswer())
+
+        historyChangedTo(bookAddress)
+
+        assertEquals("book 7", app.page.showing)
+        assertEquals(bookAddress, addressOfTheLastAnswer())
+    }
+
+    @Test
+    fun anAddressTheHostDidNotSign_isNotFollowed_andTheClientGetsBackTheOneItIsAt() {
+        goTo("book?bk-id=7")
+        send()
+        val bookAddress = addressOfTheLastAnswer()
+        val signature = bookAddress.substringAfter("sign=")
+
+        // made up, with none, with another book under this address's signature, and another place under it
+        for (forged in listOf("shelf?sign=forged", "shelf", "book?bk-id=8&sign=$signature", "shelf?sign=$signature")) {
+            historyChangedTo(forged)
+
+            assertEquals("book 7", app.page.showing, forged)
+            assertEquals(bookAddress, addressOfTheLastAnswer(), forged)
+        }
+    }
+
+    @Test
+    fun theDerivedFields_areComputedBeforeTheScopesGoOut() {
+        goTo("book?bk-id=7")
+        send()
+
+        val page = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
+            .first { it["id"].asString == LibraryApplication.PAGE }
+        assertEquals("book 7", page["showing"].asString)
+        assertEquals("BOOK 7", page["title"].asString, "of this very paint cycle")
+    }
+
+    @Test
+    fun aViewChangedByADerivedField_goesOutOnce_notAgainInTheNextAnswer() {
+        goTo("book?bk-id=7")
+        send()
+        val withThePage = lastAnswer()["scopes"].asJsonArray.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE }
+        assertEquals(true, withThePage)
+
+        // nothing changed since: the page must not come again (the derived field marked it dirty while it was
+        // already taken for the answer before, and it stayed marked)
+        send()
+        val again = lastAnswer()["scopes"]?.asJsonArray?.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE } ?: false
+        assertEquals(false, again)
+    }
+}

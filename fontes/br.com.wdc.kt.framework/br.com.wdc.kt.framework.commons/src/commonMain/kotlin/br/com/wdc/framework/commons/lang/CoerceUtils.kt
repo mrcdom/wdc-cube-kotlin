@@ -61,12 +61,34 @@ object CoerceUtils {
         else -> throw IllegalArgumentException(errorMessage(v))
     }
 
+    /**
+     * [v] as a whole number between [min] and [max], or a [NumberFormatException]: a number with a fraction, or out of
+     * the range, is refused instead of being cut to fit (`4294967297` is not the `Int` 1, nor `2.9` the 2).
+     */
+    private fun whole(v: Number, min: Long, max: Long): Long {
+        val value = when (v) {
+            is Double, is Float -> {
+                val d = v.toDouble()
+                // 2^63 as a Double: the first value past Long
+                if (d.isNaN() || d != kotlin.math.floor(d) || d < -9.223372036854775808E18 || d >= 9.223372036854775808E18) {
+                    throw NumberFormatException(errorMessage(v))
+                }
+                d.toLong()
+            }
+            is Byte, is Short, is Int, is Long -> v.toLong()
+            // another kind of number (a BigInteger, a BigDecimal): by its text
+            else -> v.toString().toLongOrNull() ?: throw NumberFormatException(errorMessage(v))
+        }
+        if (value < min || value > max) throw NumberFormatException(errorMessage(v))
+        return value
+    }
+
     // :: Byte
 
     fun asByte(v: Any?, defaultValue: Byte? = null): Byte? = when (v) {
         null -> defaultValue
         is Byte -> v
-        is Number -> v.toByte()
+        is Number -> whole(v, Byte.MIN_VALUE.toLong(), Byte.MAX_VALUE.toLong()).toByte()
         is String -> if (v.isEmpty()) defaultValue else v.toByte()
         is Boolean -> if (v) 1 else 0
         else -> throw NumberFormatException(errorMessage(v))
@@ -77,7 +99,7 @@ object CoerceUtils {
     fun asShort(v: Any?, defaultValue: Short? = null): Short? = when (v) {
         null -> defaultValue
         is Short -> v
-        is Number -> v.toShort()
+        is Number -> whole(v, Short.MIN_VALUE.toLong(), Short.MAX_VALUE.toLong()).toShort()
         is String -> if (v.isEmpty()) defaultValue else v.toShort()
         is Boolean -> if (v) 1 else 0
         else -> throw NumberFormatException(errorMessage(v))
@@ -88,7 +110,7 @@ object CoerceUtils {
     fun asInteger(v: Any?, defaultValue: Int? = null): Int? = when (v) {
         null -> defaultValue
         is Int -> v
-        is Number -> v.toInt()
+        is Number -> whole(v, Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
         is String -> if (v.isEmpty()) defaultValue else v.toInt()
         is Boolean -> if (v) 1 else 0
         else -> throw NumberFormatException(errorMessage(v))
@@ -110,7 +132,7 @@ object CoerceUtils {
     fun asLong(v: Any?, defaultValue: Long? = null): Long? = when (v) {
         null -> defaultValue
         is Long -> v
-        is Number -> v.toLong()
+        is Number -> whole(v, Long.MIN_VALUE, Long.MAX_VALUE)
         is String -> if (v.isEmpty()) defaultValue else v.toLong()
         is Boolean -> if (v) 1L else 0L
         else -> throw NumberFormatException(errorMessage(v))

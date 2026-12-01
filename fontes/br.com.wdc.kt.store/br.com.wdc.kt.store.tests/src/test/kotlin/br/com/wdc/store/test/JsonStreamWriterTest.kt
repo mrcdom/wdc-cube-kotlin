@@ -426,6 +426,15 @@ class JsonStreamWriterTest {
         assertEquals(expected, w.result())
     }
 
+    @Test
+    fun numbersGivenAsNumber_areSeparatedLikeAnyOtherValue() {
+        val w = JsonStreamWriter()
+        w.beginObject().name("list").beginArray()
+        w.value(1 as Number).value(2.5 as Number).value(null as Number?)
+        w.endArray().name("count").value(3L as Number).endObject()
+        assertEquals("""{"list":[1,2.5,null],"count":3}""", w.result())
+    }
+
     // ── What JSON cannot hold is refused ──
 
     @Test

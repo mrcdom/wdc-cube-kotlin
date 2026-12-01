@@ -61,6 +61,9 @@ subprojects {
 
     tasks.withType<Test> {
         useJUnitPlatform()
+        // what JUnit only warns about when it discovers the tests fails the run: a test method that returns a value
+        // (`fun x() = runBlocking { assertFailsWith… }` returns the exception) is otherwise left out without a word
+        systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
     }
 
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink>().configureEach {

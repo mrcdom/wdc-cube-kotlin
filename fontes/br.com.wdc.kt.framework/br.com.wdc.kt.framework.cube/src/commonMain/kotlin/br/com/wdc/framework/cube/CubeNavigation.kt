@@ -168,7 +168,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             try {
                 app.applyParameters(sourceIntent, false, false)
             } catch (otherCaught: Exception) {
-                LOG.debug("Restoring source state of the application: ${caught.message}")
+                LOG.debug("Restoring source state of the application: ${otherCaught.message}")
                 caught.addSuppressed(otherCaught)
             }
             val presenterIds = curPresenterMap.keys.sorted().toList()
@@ -182,7 +182,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                         LOG.debug("Missing presenter for ID=$presenterId")
                     }
                 } catch (otherCaught: Exception) {
-                    LOG.debug("Restoring source state: ${caught.message}")
+                    LOG.debug("Restoring source state: ${otherCaught.message}")
                     caught.addSuppressed(otherCaught)
                 }
             }

@@ -54,6 +54,19 @@ class JsonQueryUnitTest {
         assertEquals("2024-01-15T10:30:00.250Z", published("2024-01-15T12:30:00.25+02:00"))
     }
 
+    @Test
+    fun parseJson_skipsATokenOfTheWrongKind_inEveryScalarType() {
+        val book = library.bookQuery.parseJson(
+            """{"catalog":5,"released":7,"published":true,"cover":1,"price":"12","title":"T"}"""
+        )
+        assertNull(book.catalog)
+        assertNull(book.released)
+        assertNull(book.published)
+        assertNull(book.cover)
+        assertNull(book.price)
+        assertEquals("T", book.title, "and what follows is still read")
+    }
+
     // :: Enum with its own text in the column
 
     @Test
@@ -82,6 +95,17 @@ class JsonQueryUnitTest {
         assertTrue(query.projectsBeyond(Book(id = 1L, title = "~"), setOf("id")))
         assertTrue(query.projectsBeyond(Book(id = 1L, author = Author()), setOf("id")))
         assertFalse(query.projectsBeyond(Book(id = 1L, title = "~"), setOf("id", "title")))
+    }
+
+    @Test
+    fun associationKeyField_isProjectedOnlyWhenTheAssociationIsAskedFor() {
+        // a repository builds its UPDATE from the fields the projection asks for: an association nobody asked for stays out
+        val key = library.couponQuery.fields().single { it.name == "author.id" }
+        assertFalse(key.projected(Coupon()))
+        assertTrue(key.projected(Coupon(author = Author())))
+
+        assertNull(key.get(Coupon()))
+        assertEquals(7L, key.get(Coupon(author = Author(id = 7L))))
     }
 
     @Test
