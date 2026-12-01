@@ -61,9 +61,12 @@
 # cors.allowAll = false
 
 [security]
-# JWT secret. With it, /api/repo and /api/tx require authentication and /api/auth exists.
-# Without it, the API is OPEN — development only.
+# JWT secret. With it, /api/repo and /api/tx require authentication and /api/auth exists. Without it, the backend
+# refuses to start, unless insecure = true below.
 # jwt.secret = "a-long-random-secret"
+
+# Starts without jwt.secret: the API is then OPEN to anyone, with no sign-in and no data policy — a local run only.
+# insecure = false
 
 # Refresh token validity, in days, counted from the end of the access token it came with.
 # refresh.token.ttl.days = 7

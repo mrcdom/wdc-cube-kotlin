@@ -56,6 +56,7 @@ class BusinessContext(private val config: AppConfig) {
     }
 
     fun start() {
+        requireSecurityOrInsecure()
         try {
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
@@ -122,6 +123,19 @@ class BusinessContext(private val config: AppConfig) {
         } catch (e: Exception) {
             throw IllegalStateException("Failed to initialize the store backend context", e)
         }
+    }
+
+    /**
+     * Without `security.jwt.secret` there is no sign-in and no data policy: the REST API would serve anyone everything.
+     * The backend starts that way only when `security.insecure = true` says it is a local run.
+     */
+    private fun requireSecurityOrInsecure() {
+        if (!StoreConfig.jwtSecret.isNullOrBlank()) return
+        check(config.getBoolean("security.insecure", false)) {
+            "security.jwt.secret is not set: the REST API would answer without authentication. " +
+                "Set it, or set security.insecure = true for a local run only"
+        }
+        LOG.warn("security.insecure: the REST API answers without authentication or data policy")
     }
 
     /**
