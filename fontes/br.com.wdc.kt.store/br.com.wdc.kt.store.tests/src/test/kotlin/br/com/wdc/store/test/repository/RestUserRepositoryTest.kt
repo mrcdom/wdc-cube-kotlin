@@ -10,6 +10,8 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import br.com.wdc.framework.domain.exception.InvalidRequestException
+import kotlin.test.assertFailsWith
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -63,6 +65,16 @@ class RestUserRepositoryTest : AbstractUserRepositoryTest() {
         assertNull(repo().fetchById(user.id!!)!!.password)
         assertTrue(StoredPasswords.matches(storedPassword(user.id!!), "other"))
         assertFalse(StoredPasswords.matches(storedPassword(user.id!!), "s3cret"))
+    }
+
+    @Test
+    fun aBlankPassword_isRefused() = runBlocking {
+        for (blank in listOf("", "   ")) {
+            assertFailsWith<InvalidRequestException>(blank) {
+                repo().insert(User().apply { userName = "blank"; password = blank; name = "Blank" })
+            }
+        }
+        assertEquals(0, repo().count(UserCriteria().withUserName("blank")))
     }
 
     /** The password column as the server stored it, read by the server-side repository (fixed width: padded). */

@@ -7,6 +7,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.store.domain.security.ScramVerifier
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
@@ -22,6 +23,7 @@ import org.jooq.impl.DSL
 class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
     override suspend fun insert(bean: User, projection: User?): Boolean {
+        if (projection == null || projection.password != null) bean.password?.let(::requireVerifier)
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_USER)
         return QUERY.insert(bean, projection)
@@ -40,8 +42,11 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             step.set(EN_USER.USERNAME, newBean.userName)
             hasChanges = true
         }
-        if (changed(newBean, base, prj) { it.password }) {
-            step.set(EN_USER.PASSWORD, newBean.password)
+        // no value never clears the password (the column requires one): it is left as it is
+        val password = newBean.password
+        if (password != null && changed(newBean, base, prj) { it.password }) {
+            requireVerifier(password)
+            step.set(EN_USER.PASSWORD, password)
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.name }) {
@@ -56,6 +61,17 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             return false
         }
         return step.where(EN_USER.ID.eq(id)).execute() > 0
+    }
+
+    /**
+     * The repository stores verifiers only ([ScramVerifier]): a password as typed, or anything else, would be kept in
+     * the clear — or be a login no one can use. Whoever has the password makes its verifier first
+     * (`PasswordVerifiers.fromPassword`), as the REST API does.
+     */
+    private fun requireVerifier(password: String) {
+        if (ScramVerifier.parse(password) == null) {
+            throw InvalidRequestException("The password is stored as its SCRAM verifier, never as it is typed")
+        }
     }
 
     override suspend fun delete(criteria: UserCriteria): Int {
