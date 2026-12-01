@@ -381,7 +381,7 @@ open class br.com.wdc.framework.domain.exception/TransactionConflictException : 
 }
 
 open class br.com.wdc.framework.domain.exception/TransactionLimitExceededException : br.com.wdc.framework.domain.exception/TooManyRequestsException { // br.com.wdc.framework.domain.exception/TransactionLimitExceededException|null[0]
-    constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/TransactionLimitExceededException.<init>|<init>(kotlin.String){}[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ...) // br.com.wdc.framework.domain.exception/TransactionLimitExceededException.<init>|<init>(kotlin.String;kotlin.Long?){}[0]
 }
 
 open class br.com.wdc.framework.domain.exception/UnauthenticatedException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/UnauthenticatedException|null[0]
