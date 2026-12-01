@@ -21,8 +21,9 @@ public final class br/com/wdc/framework/jooq/DataGuard$Companion {
 	public final fun check (Lorg/jooq/Query;)V
 	public final fun decimal (D)Ljava/math/BigDecimal;
 	public final fun isOn (Lorg/jooq/DSLContext;)Z
+	public final fun timestamp (Lkotlin/time/Instant;)Ljava/time/LocalDateTime;
 	public final fun translating (ZLkotlin/jvm/functions/Function0;)Ljava/lang/Object;
-	public final fun violationOf (Ljava/sql/SQLException;)Lbr/com/wdc/framework/domain/exception/ConstraintViolationException;
+	public final fun violationOf (Ljava/sql/SQLException;)Lbr/com/wdc/framework/domain/exception/InvalidRequestException;
 }
 
 public final class br/com/wdc/framework/jooq/JsonChildQueryBuilder {

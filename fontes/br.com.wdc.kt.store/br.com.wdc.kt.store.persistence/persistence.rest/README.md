@@ -20,7 +20,7 @@ Each controller configures the `RepositoryRpc` of its entity, which reads and wr
 
 - **A purchase is a receipt**: once written, only an ADMIN changes it or its items.
 - **The password is write-only**: in no read grant; projecting it is refused (403, naming `password`), with security on or off. On insert and update it is stored as a SCRAM-SHA-256 verifier with a fresh salt (`PasswordVerifiers.fromPassword`, in `beforeInsert`/`beforeUpdate`, after the policy's check): encrypted with the session's RSA key when there is a session (otherwise 400), as typed without security.
-- **The price of an item is the server's**: the repository reads the product's in the INSERT; an update that touches the price or the product gets the current one (`ItemPrices`, in `beforeUpdate`).
+- **The price of an item is the server's**: the item repository takes the product's on every insert, and on an update that touches the price or the product — in process as through the API.
 - **Default shapes**, for a read without a projection (security on): a purchase is its receipt (date, buyer's name, items with quantity, price and the product's name and price); an item is its quantity, price and product (name and price); a user or a product, every field the role reads. Without security, the repository's own fields.
 - Projecting, filtering or sorting by a field the caller's roles do not read is 403, naming it; the alternative groups of a criteria (`anyOf`) are refused (400).
 - The security context carries the user's **role names** (`Role.ADMIN`, `CUSTOMER`, `MANAGER`); roles carry no permissions of their own.

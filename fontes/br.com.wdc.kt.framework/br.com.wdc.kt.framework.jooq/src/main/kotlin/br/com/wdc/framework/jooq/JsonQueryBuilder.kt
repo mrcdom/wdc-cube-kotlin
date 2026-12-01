@@ -228,7 +228,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         column: (T) -> Field<out LocalDateTime?>,
     ) = scalar(
         fn, getter, setter, INSTANT_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
-        toColumn = { LocalDateTime.ofEpochSecond(it.epochSeconds, it.nanosecondsOfSecond, ZoneOffset.UTC) },
+        toColumn = { DataGuard.timestamp(it) },
     ) {
         parseInstant(it.nextString())
     }

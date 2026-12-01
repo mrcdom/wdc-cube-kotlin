@@ -11,8 +11,8 @@ import br.com.wdc.store.persistence.rest.security.PurchaseItemDataPolicy
 
 /**
  * Purchase item REST endpoints: the repository RPC, read and written with the [PurchaseItemCodec] — the same one
- * the client uses. Access is decided by [PurchaseItemDataPolicy]. The price is the server's: the repository reads it
- * before the INSERT, and an update that touches the price or the product gets the product's current one ([ItemPrices]).
+ * the client uses. Access is decided by [PurchaseItemDataPolicy]. The price is the server's: the repository takes it
+ * from the product on every insert, and on an update that touches the price or the product.
  */
 internal object PurchaseItemApiController {
 
@@ -31,8 +31,6 @@ internal object PurchaseItemApiController {
         )
         rpc.policy = PurchaseItemDataPolicy.POLICY
         rpc.doc = { op -> RepositoryApiDocs.rpcDoc("purchase-item", op) }
-        // a transformation, after the policy's check
-        rpc.beforeUpdate = { data, _ -> ItemPrices.applyTo(data) }
         rpc.register(routes)
     }
 }

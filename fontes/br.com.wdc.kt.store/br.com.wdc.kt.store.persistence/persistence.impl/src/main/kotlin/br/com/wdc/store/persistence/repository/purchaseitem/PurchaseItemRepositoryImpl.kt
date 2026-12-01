@@ -40,7 +40,8 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             step.set(EN_PURCHASEITEM.PURCHASEID, newBean.purchaseId)
             hasChanges = true
         }
-        if (changed(newBean, base, prj) { it.productId }) {
+        val productChanged = changed(newBean, base, prj) { it.productId }
+        if (productChanged) {
             step.set(EN_PURCHASEITEM.PRODUCTID, newBean.productId)
             hasChanges = true
         }
@@ -49,8 +50,14 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             step.set(EN_PURCHASEITEM.AMOUNT, newBean.amount)
             hasChanges = true
         }
-        if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PURCHASEITEM.PRICE, newBean.price?.let(DataGuard::decimal))
+        // The price is the product's, here too: an update that touches the price or the product takes it from the
+        // product the row ends up with, on every path — in process as through the API. The value sent is not used,
+        // but it is read: one no column holds is refused.
+        val priceChanged = changed(newBean, base, prj) { it.price }
+        if (priceChanged) newBean.price?.let(DataGuard::decimal)
+        if (productChanged || priceChanged) {
+            val productId = if (productChanged) DSL.`val`(newBean.productId) else EN_PURCHASEITEM.PRODUCTID
+            step.set(EN_PURCHASEITEM.PRICE, DSL.field(DSL.select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(productId))))
             hasChanges = true
         }
         if (!hasChanges) {
@@ -124,10 +131,13 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             }
             .build()
 
-        /** Every ordering by a non-unique field breaks ties by the key. */
+        /**
+         * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in
+         * whatever order the database finds them, and a slice of that (`offset`, `limit`) is no page of anything.
+         */
         fun orderingOf(t: EnPurchaseitem, criteria: Any?): List<SortField<*>> {
-            val c = criteria as? PurchaseItemCriteria ?: return emptyList()
-            return when (c.orderBy ?: return emptyList()) {
+            val c = criteria as? PurchaseItemCriteria ?: return listOf(t.ID.asc())
+            return when (c.orderBy ?: return listOf(t.ID.asc())) {
                 OrderBy.OLDEST_FIRST -> listOf(t.ID.asc())
                 OrderBy.NEWEST_FIRST -> listOf(t.ID.desc())
                 OrderBy.MOST_EXPENSIVE_FIRST -> listOf(t.PRICE.desc(), t.ID.asc())
@@ -147,6 +157,9 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
          */
         internal fun insertRow(bean: PurchaseItem, projection: PurchaseItem?): Boolean {
             bean.amount?.let(::checkAmount)
+            // the price given is replaced by the product's, but it is still read: one no number holds is a malformed
+            // request here as it is on the wire, where JSON cannot carry it
+            bean.price?.let(DataGuard::decimal)
             bean.price = productPrice(bean.productId)
             projection?.let { if (it.price == null) it.price = ProjectionValues.f64 }
             if (bean.id == null) bean.id = BaseRepositoryImpl.dsl().nextval(SQ_PURCHASEITEM)

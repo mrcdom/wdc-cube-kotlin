@@ -126,10 +126,13 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             .addStr("roles", { it.roles }, { b, v -> b.roles = v }, { it.ROLES })
             .build()
 
-        /** Every ordering by a non-unique field breaks ties by the key. */
+        /**
+         * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in
+         * whatever order the database finds them, and a slice of that (`offset`, `limit`) is no page of anything.
+         */
         fun orderingOf(t: EnUser, criteria: Any?): List<SortField<*>> {
-            val c = criteria as? UserCriteria ?: return emptyList()
-            return when (c.orderBy ?: return emptyList()) {
+            val c = criteria as? UserCriteria ?: return listOf(t.ID.asc())
+            return when (c.orderBy ?: return listOf(t.ID.asc())) {
                 OrderBy.OLDEST_FIRST -> listOf(t.ID.asc())
                 OrderBy.NEWEST_FIRST -> listOf(t.ID.desc())
                 OrderBy.NAME_A_TO_Z -> listOf(t.NAME.asc(), t.ID.asc())
