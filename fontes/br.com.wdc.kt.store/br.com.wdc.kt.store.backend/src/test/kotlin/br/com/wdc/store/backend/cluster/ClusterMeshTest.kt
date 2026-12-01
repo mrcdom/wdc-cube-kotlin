@@ -46,6 +46,7 @@ class ClusterMeshTest {
             firstRetry = Duration.ofMillis(100),
             maxRetry = Duration.ofMillis(500),
             ping = Duration.ofMillis(500),
+            handshake = Duration.ofMillis(600),
         )
     }
 
@@ -137,5 +138,81 @@ class ClusterMeshTest {
         assertEquals("ws://store-b:8080/mesh", ClusterMesh.peerUri("ws://store-b:8080/mesh").toString())
         assertFailsWith<IllegalArgumentException> { ClusterMesh.peerUri("http://store-b:8080") }
         assertTrue(ClusterKey.from("x").contentEquals(ClusterKey.from("x")))
+    }
+
+    // :: Connections that say nothing, or lie
+
+    /** A server at a peer's address that answers each connection with [hello] (or nothing), and counts them. */
+    private fun fakePeer(hello: ((connection: Int) -> String?)): Pair<Javalin, AtomicInteger> {
+        val connections = AtomicInteger()
+        val server = Javalin.create { config ->
+            config.routes.ws(ClusterMesh.PATH) { ws ->
+                ws.onConnect { ctx -> hello(connections.incrementAndGet())?.let(ctx::send) }
+            }
+        }.start("127.0.0.1", 0)
+        return server to connections
+    }
+
+    @Test
+    fun aPeerThatGoesSilentInTheHandshake_isGivenUpOn_andTriedAgain() {
+        val a = node()
+        val (silent, connections) = fakePeer { null }
+        try {
+            a.mesh.start(listOf("ws://127.0.0.1:${silent.port()}"))
+            // it waited forever on the first connection
+            waitFor("a second attempt") { connections.get() >= 2 }
+            assertEquals(0, a.mesh.readyLinks)
+        } finally {
+            silent.stop()
+        }
+    }
+
+    @Test
+    fun aPeerThatClaimsThisInstancesName_isNotTakenForThisInstance() {
+        val a = node()
+        // before the proof anyone may claim a name; a link that believed it would stop for good
+        val (impostor, connections) = fakePeer { """{"protocol":1,"node":"${a.mesh.nodeId}","challenge":"not-one-of-ours"}""" }
+        try {
+            a.mesh.start(listOf("ws://127.0.0.1:${impostor.port()}"))
+            waitFor("the link keeps trying") { connections.get() >= 3 }
+        } finally {
+            impostor.stop()
+        }
+    }
+
+    @Test
+    fun aConnectionThatDoesNotProveTheKeyInTime_isClosed() {
+        val a = node()
+        val closed = java.util.concurrent.LinkedBlockingQueue<Int>()
+        java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+            .buildAsync(java.net.URI("${a.address}${ClusterMesh.PATH}"), object : java.net.http.WebSocket.Listener {
+                override fun onClose(webSocket: java.net.http.WebSocket, statusCode: Int, reason: String): java.util.concurrent.CompletionStage<*>? {
+                    closed += statusCode
+                    return null
+                }
+            }).get(5, java.util.concurrent.TimeUnit.SECONDS)
+        // it gets the challenge, and says nothing
+        assertEquals(ClusterMesh.CLOSE_REFUSED, closed.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(emptySet(), a.mesh.connectedPeers)
+    }
+
+    @Test
+    fun publishingWhileTheMeshCloses_goesNowhere_andFailsNoOne() {
+        val a = node()
+        val b = node()
+        a.mesh.start(listOf(b.address))
+        waitFor("connected") { a.mesh.readyLinks == 1 }
+        a.mesh.close()
+        // a session renewed while the backend stops tells the mesh: it must not throw into that renewal
+        a.mesh.publish("test", "too late")
+        Thread.sleep(200)
+        assertEquals(emptyList(), b.received)
+    }
+
+    @Test
+    fun aPeersName_goesToTheLogPrintable_andShort() {
+        assertEquals("node-1", ClusterMesh.loggable("node-1"))
+        assertEquals("a?b??c", ClusterMesh.loggable("a\nb\u001B\u0000c"))
+        assertEquals(67, ClusterMesh.loggable("x".repeat(500)).length)
     }
 }
