@@ -7,6 +7,10 @@ import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.testing.RestTestServer
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,8 +54,18 @@ class RestTransactionsTest {
             mapOf("ok" to true)
         }
         get("/rows") { call -> call.inRemoteTransaction { idsInCurrentTxOrCommitted() } }
+        post("/slow/{id}", transactional = true) { call ->
+            slowStarted.countDown()
+            slowMayEnd.await(10, TimeUnit.SECONDS)
+            insert(call.pathInt("id"))
+            mapOf("written" to slowRuns.incrementAndGet())
+        }
         RemoteTransactionRoutes.register(this, transactions)
     }
+
+    private val slowStarted = CountDownLatch(1)
+    private val slowMayEnd = CountDownLatch(1)
+    private val slowRuns = AtomicInteger()
 
     private val server = RestTestServer(api)
 
@@ -88,7 +102,7 @@ class RestTransactionsTest {
     @Test
     fun remoteTransaction_joinsTheWrites_andTheClientDecides() {
         val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin").json().asJsonObject["txId"].asString
+        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
         client.header("X-Tx-Id", txId)
         assertEquals(200, client.post("/rows/5").status)
         assertEquals(200, client.post("/rows/6").status)
@@ -107,7 +121,7 @@ class RestTransactionsTest {
     @Test
     fun readWithTheHeader_seesTheTransactionsOwnWrites() {
         val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin").json().asJsonObject["txId"].asString
+        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
         client.header("X-Tx-Id", txId)
         client.post("/rows/5")
 
@@ -121,7 +135,7 @@ class RestTransactionsTest {
     @Test
     fun remoteTransaction_rollback_andForeignOwner() {
         val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin").json().asJsonObject["txId"].asString
+        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
         client.header("X-Tx-Id", txId)
         client.post("/rows/9")
         assertEquals(403, server.client().header("X-Client-Id", "intruso").header("X-Tx-Id", txId).post("/api/tx/commit").status)
@@ -132,5 +146,104 @@ class RestTransactionsTest {
         assertEquals(400, server.client().get("/api/tx/status").status, "status without X-Tx-Id")
         assertEquals("""{"status":"rolledback"}""", client.post("/api/tx/rollback").body)
         assertEquals(emptyList(), ids())
+    }
+
+    // :: The client names the transaction it begins
+
+    @Test
+    fun begin_takesTheClientsId_andTheSameBeginAgainIsTheSameTransaction() {
+        val client = server.client().header("X-Client-Id", "c1")
+        assertEquals(400, client.post("/api/tx/begin").status, "the client names the transaction")
+        assertEquals(400, client.post("/api/tx/begin", """{"txId":"not a token"}""").status)
+
+        assertEquals("""{"txId":"tx-1"}""", client.post("/api/tx/begin", """{"txId":"tx-1"}""").body)
+        // the answer was lost, and the client asks again
+        assertEquals("""{"txId":"tx-1"}""", client.post("/api/tx/begin", """{"txId":"tx-1"}""").body)
+        // someone else's id, and an id already finished
+        assertEquals(409, server.client().header("X-Client-Id", "c2").post("/api/tx/begin", """{"txId":"tx-1"}""").status)
+        client.header("X-Tx-Id", "tx-1").post("/api/tx/rollback")
+        assertEquals(409, client.header("X-Tx-Id", null).post("/api/tx/begin", """{"txId":"tx-1"}""").status)
+    }
+
+    @Test
+    fun aBeginWhoseAnswerWasLost_isRolledBackByItsId_evenBeforeItArrives() {
+        val client = server.client().header("X-Client-Id", "c1")
+        assertEquals("""{"status":"rolledback"}""", client.header("X-Tx-Id", "lost").post("/api/tx/rollback").body)
+        assertEquals(409, client.header("X-Tx-Id", null).post("/api/tx/begin", """{"txId":"lost"}""").status, "the begin arriving late")
+        // a write of that client is not held back by a transaction nobody will finish
+        assertEquals(200, client.post("/rows/1").status)
+    }
+
+    @Test
+    fun aSecondBeginOfTheSameCaller_waitsItsTurn_andOneBesideTheFirstDoesNot() {
+        val quick = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions(queueWaitMs = 300))
+        val api = RestApi {
+            transactions {
+                service = TransactionServiceImpl { dataSource }
+                coordinator = quick
+            }
+            RemoteTransactionRoutes.register(this, transactions)
+        }
+        RestTestServer(api).use { server ->
+            val client = server.client().header("X-Client-Id", "c1")
+            assertEquals(200, client.post("/api/tx/begin", """{"txId":"outer"}""").status)
+            // a requiresNew names the transaction it is opened beside
+            assertEquals(200, client.post("/api/tx/begin", """{"txId":"inner","parentTxId":"outer"}""").status)
+            // one of its own waits for the turn, and gives up with the seconds to wait
+            val refused = client.post("/api/tx/begin", """{"txId":"another"}""")
+            assertEquals(429, refused.status)
+            assertEquals("1", refused.header("Retry-After"))
+            for (txId in listOf("inner", "outer")) client.header("X-Tx-Id", txId).post("/api/tx/rollback")
+        }
+    }
+
+    // :: A write is carried out once per call
+
+    @Test
+    fun theSameCallAgain_getsTheFirstAnswer_andIsNotCarriedOutTwice() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-1")
+        val first = client.post("/rows/1")
+        // the HTTP client sent it again: its connection dropped before the response
+        val copy = client.post("/rows/1")
+        assertEquals(200, first.status)
+        assertEquals(200, copy.status, "carried out twice, it would fail on the key")
+        assertEquals(first.body, copy.body)
+        assertEquals(listOf(1, 1001), ids())
+
+        // the id is the caller's: the same one from another caller is another call
+        assertEquals(200, server.client().header("X-Client-Id", "c2").header("X-Request-Id", "call-1").post("/rows/2").status)
+        assertEquals(listOf(1, 2, 1001, 1002), ids())
+        // without an id, or without a caller to tell apart, a call runs as it comes
+        assertEquals(500, server.client().header("X-Client-Id", "c1").post("/rows/1").status)
+        assertEquals(500, server.client().header("X-Request-Id", "call-1").post("/rows/1").status)
+        assertEquals(400, client.header("X-Request-Id", "x".repeat(65)).post("/rows/3").status)
+    }
+
+    @Test
+    fun aWriteThatFailed_leftNothingBehind_andTheSameCallAgainIsCarriedOut() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-2")
+        assertEquals(500, client.post("/rows/3?fail=1").status)
+        assertEquals(emptyList(), ids())
+        assertEquals(200, client.post("/rows/3").status)
+        assertEquals(listOf(3, 1003), ids())
+    }
+
+    @Test
+    fun aCopyThatArrivesWhileTheFirstRuns_waitsForItsAnswer() {
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            fun call() = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-3").post("/slow/7")
+            val first = executor.submit<String> { call().body }
+            assertEquals(true, slowStarted.await(5, TimeUnit.SECONDS))
+            val copy = executor.submit<String> { call().body }
+            Thread.sleep(150)
+            slowMayEnd.countDown()
+            assertEquals("""{"written":1}""", first.get(5, TimeUnit.SECONDS))
+            assertEquals("""{"written":1}""", copy.get(5, TimeUnit.SECONDS))
+            assertEquals(1, slowRuns.get())
+        } finally {
+            slowMayEnd.countDown()
+            executor.shutdownNow()
+        }
     }
 }

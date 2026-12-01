@@ -208,7 +208,8 @@ public class br/com/wdc/framework/domain/exception/TransactionConflictException 
 }
 
 public class br/com/wdc/framework/domain/exception/TransactionLimitExceededException : br/com/wdc/framework/domain/exception/TooManyRequestsException {
-	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public class br/com/wdc/framework/domain/exception/UnauthenticatedException : java/lang/RuntimeException {

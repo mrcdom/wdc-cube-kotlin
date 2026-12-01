@@ -155,7 +155,7 @@ class AfterCommitTest {
     fun remoteTransaction_runsTasksOnCommit_andDiscardsOnRollback() {
         val coordinator = RemoteTransactionCoordinatorImpl({ db.dataSource }, RemoteTransactionOptions.defaults()) { 0L }
 
-        val committed = coordinator.begin(null)
+        val committed = coordinator.open(null)
         coordinator.resume(committed, null)
         try {
             runBlocking { tx.required { db.insertInCurrentTx(1); tx.afterCommit { ran += "commit:${db.ids()}" } } }
@@ -166,7 +166,7 @@ class AfterCommitTest {
         coordinator.commit(committed, null)
         assertEquals(listOf("commit:[1]"), ran)
 
-        val rolledBack = coordinator.begin(null)
+        val rolledBack = coordinator.open(null)
         coordinator.resume(rolledBack, null)
         try {
             runBlocking { tx.required { tx.afterCommit { ran += "rollback" } } }

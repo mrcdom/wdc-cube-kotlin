@@ -7,7 +7,7 @@ package br.com.wdc.framework.persistence.transaction
  * server keeps the physical transaction open between calls, identified by a `txId`, and rebinds it to the
  * thread serving each request.
  *
- * - [begin] — opens a transaction, keeps it suspended and returns its `txId`;
+ * - [begin] — opens a transaction under the `txId` the client chose, and keeps it suspended;
  * - [resume] / [suspend] — bind/unbind the transaction on the current thread (around each request that
  *   carries the `txId`);
  * - [commit] / [rollback] — finish and remove from the registry.
@@ -22,18 +22,21 @@ package br.com.wdc.framework.persistence.transaction
 interface RemoteTransactionCoordinator {
 
     /**
-     * Opens a (suspended) transaction and returns its opaque identifier.
+     * Opens a (suspended) transaction under [txId], an id **the client chose**: a begin whose answer is lost leaves no
+     * transaction the client cannot name and roll back. The same begin again (same id, same owner) is the transaction
+     * already open; an id another owner holds, or one already finished, is refused
+     * (`TransactionConflictException`); one that is not 1 to [MAX_TX_ID_LENGTH] letters, digits or `-`,
+     * `InvalidRequestException`.
      *
      * @param ownerKey opaque owner key (revalidated on following operations); `null` = no owner
+     * @param quotaKey who answers for the limits — the user, when the owner is finer (user + client instance): it has
+     *   few transactions of its own open at once, and its other begins wait their turn or are refused
+     *   (`TransactionLimitExceededException`). `null` = not limited
+     * @param parentTxId the open transaction this one is opened beside (a `requiresNew` inside it): of the same owner,
+     *   it waits for no turn, and is one at a time per transaction
+     * @return [txId]
      */
-    fun begin(ownerKey: String?): String
-
-    /**
-     * Like [begin], with the per-owner open cap counted by [quotaKey] instead of [ownerKey]. Useful when the
-     * owner is finer than whoever answers for the cap: owner = user + client instance, cap = user. Without
-     * support in the implementation, falls back to [begin] (the cap stays per owner).
-     */
-    fun begin(ownerKey: String?, quotaKey: String?): String = begin(ownerKey)
+    fun begin(txId: String, ownerKey: String?, quotaKey: String? = ownerKey, parentTxId: String? = null): String
 
     /** Rebinds the transaction to the current thread. Fails if unknown, already in use, or if [ownerKey] differs. */
     fun resume(txId: String, ownerKey: String?)
@@ -54,8 +57,9 @@ interface RemoteTransactionCoordinator {
     /**
      * State of the transaction for the caller, disambiguating a lost finish response.
      *
-     * @return `"open"` (registered and alive), `"committed"`/`"rolledback"` (finished, within retention) or
-     *         `"unknown"` (never existed or retention expired). Validates [ownerKey].
+     * @return `"open"` (registered and alive, or being finished: its outcome is not recorded yet),
+     *         `"committed"`/`"rolledback"` (finished, within retention) or `"unknown"` (never existed or retention
+     *         expired). Validates [ownerKey].
      */
     fun status(txId: String, ownerKey: String?): String
 
@@ -71,4 +75,9 @@ interface RemoteTransactionCoordinator {
      * of broken header propagation, which would otherwise autocommit outside the transaction.
      */
     fun hasOpenTransactionForOwner(ownerKey: String?): Boolean
+
+    companion object {
+        /** The longest transaction id accepted (a UUID has 36 characters). */
+        const val MAX_TX_ID_LENGTH = 64
+    }
 }

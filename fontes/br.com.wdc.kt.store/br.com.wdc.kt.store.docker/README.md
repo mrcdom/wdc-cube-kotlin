@@ -6,7 +6,7 @@ Two backend instances behind nginx, as [running-several-instances.md](../../../d
 |---|---|---|
 | `postgres` | PostgreSQL 17, the shared database | — |
 | `store-a`, `store-b` | the backend, on its mesh (`cluster.peers`) | 8081, 8082 (direct, for checks) |
-| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`) and the `/api/auth` limit per address | **8080** |
+| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`) and the limits per address of `/api/auth` and of `/api/tx/begin` | **8080** |
 | `prometheus` | scrapes both instances' `/metrics` with the management token | 9090 |
 
 ## Running it

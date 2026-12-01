@@ -23,6 +23,10 @@ import br.com.wdc.framework.rest.RequestContext
  * without a [coordinator] refuses the header (400)**, in reads and writes: the client believes it is in a
  * transaction, and a write made outside it could not be undone.
  *
+ * **A write is carried out once per call**: the client names each call ([requestHeader]), and a copy of one already
+ * carried out — an HTTP client sends a call again on its own when the connection drops before the response — gets the
+ * first one's answer ([once], [IdempotentWrites]).
+ *
  * A read is not `transactional`, but it may join the client's remote transaction ([joinRemote]): with the header,
  * it sees what that transaction already wrote and is not blocked by the rows it locked.
  */
@@ -54,6 +58,15 @@ class RestTransactions {
     var clientHeader: String = "X-Client-Id"
 
     var refuseWritesOutsideOpenTransaction: Boolean = true
+
+    /** The id the client gives each call; a `transactional` route carries a write out once per owner and id. */
+    var requestHeader: String = "X-Request-Id"
+
+    /**
+     * The answers of the writes carried out, for the copies of the same call ([IdempotentWrites]). `null` = every
+     * call is carried out as it comes.
+     */
+    var idempotentWrites: IdempotentWrites? = IdempotentWrites()
 
     /**
      * The opaque key of the remote transactions' owner, in separate namespaces so an anonymous caller can't pass
@@ -94,6 +107,16 @@ class RestTransactions {
         } finally {
             coordinator.suspend(txId)
         }
+    }
+
+    /**
+     * Runs [write] once for the request: a copy of the same call — same owner ([ownerKey]) and [requestHeader] — gets
+     * the answer of the first, without being carried out. It is what a `transactional` route goes through, around
+     * [run]; a call without the header, or without an owner key, runs as it comes.
+     */
+    suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
+        val writes = idempotentWrites ?: return write()
+        return writes.once(ownerKey(request), request.header(requestHeader), write)
     }
 
     /** Runs [block] in the transaction that fits the request (see the class). */

@@ -22,9 +22,12 @@ const val TX_HEADER = "X-Tx-Id"
 /** Header that identifies the client instance. */
 const val CLIENT_HEADER = "X-Client-Id"
 
-/** A new identifier for a transport instance. */
+/** Header with the id of one call: the server carries a write out once per id, however many times it arrives. */
+const val REQUEST_HEADER = "X-Request-Id"
+
+/** A new identifier: of a transport instance, of a call, of a remote transaction. */
 @OptIn(ExperimentalUuidApi::class)
-internal fun newClientId(): String = Uuid.random().toString()
+internal fun newId(): String = Uuid.random().toString()
 
 /**
  * The remote transaction of a coroutine, for the calls of one client: it goes with the coroutine that opened it
