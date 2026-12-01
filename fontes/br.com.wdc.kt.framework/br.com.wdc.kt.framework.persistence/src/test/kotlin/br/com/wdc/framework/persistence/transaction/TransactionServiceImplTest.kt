@@ -195,6 +195,7 @@ class TransactionServiceImplTest {
         tx.required {
             assertFailsWith<TransactionNotAllowedException> { tx.never { } }
         }
+        Unit // a test method that returns a value (the exception) is not run by JUnit
     }
 
     @Test

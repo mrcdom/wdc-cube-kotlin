@@ -512,6 +512,7 @@ class CubeNavigationTest {
         nav.step(TestPlace.ROOT).step(selfRedirecting)
 
         assertThrows(AssertionError::class.java) { runBlocking { nav.execute(CubeIntent()) } }
+        Unit // a test method that returns a value (the exception) is not run by JUnit
     }
 
     // ---------------------------------------------------------------

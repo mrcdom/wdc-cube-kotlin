@@ -241,8 +241,9 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchImage_nonExistent_isNotFound_notNoImage() = runBlocking {
+    fun fetchImage_nonExistent_isNotFound_notNoImage() {
         // by HTTP it was a 500, and the client took a 404 for "no image" (204)
+        // (a block body: a test method that returns a value — here, the exception — is not run by JUnit)
         assertThrows(NotFoundException::class.java) {
             runBlocking { repo().fetchImage(Long.MAX_VALUE) }
         }
