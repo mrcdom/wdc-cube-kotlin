@@ -3,6 +3,11 @@ package br.com.wdc.framework.cube.util
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeIntent
 
+/**
+ * Reads a query string into the parameters of a [CubeIntent]: `+` is a space, `%XX` sequences are UTF-8 bytes, a name
+ * repeated makes a list, and a name without `=` is ignored — what [QueryStringBuilder] writes, read back the
+ * same.
+ */
 object QueryStringParser {
 
     private val logger = Log.getLogger("QueryStringParser")

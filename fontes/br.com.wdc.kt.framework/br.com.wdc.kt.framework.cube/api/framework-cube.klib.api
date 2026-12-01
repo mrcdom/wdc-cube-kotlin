@@ -166,7 +166,7 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
 final class br.com.wdc.framework.cube.util/QueryStringBuilder { // br.com.wdc.framework.cube.util/QueryStringBuilder|null[0]
     constructor <init>() // br.com.wdc.framework.cube.util/QueryStringBuilder.<init>|<init>(){}[0]
 
-    final fun append(kotlin.collections/Map<kotlin/String, kotlin/Any>) // br.com.wdc.framework.cube.util/QueryStringBuilder.append|append(kotlin.collections.Map<kotlin.String,kotlin.Any>){}[0]
+    final fun append(kotlin.collections/Map<kotlin/String, kotlin/Any?>) // br.com.wdc.framework.cube.util/QueryStringBuilder.append|append(kotlin.collections.Map<kotlin.String,kotlin.Any?>){}[0]
     final fun toString(): kotlin/String // br.com.wdc.framework.cube.util/QueryStringBuilder.toString|toString(){}[0]
 
     final object Companion // br.com.wdc.framework.cube.util/QueryStringBuilder.Companion|null[0]
