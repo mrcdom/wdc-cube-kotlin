@@ -561,17 +561,22 @@ class RemoteTransactionRestTest {
     @Test
     fun whenTheAnswerOfTheBeginIsLost_theClientRollsItBack_andNoTransactionIsLeftOpen() = runBlocking {
         // a network that carries the begin to the server and loses its answer
+        var failure = ""
         val lossy = object : HttpTransport by env.transport {
             override suspend fun postJson(path: String, body: String): String {
                 val answer = env.transport.postJson(path, body)
-                if (path == "/api/tx/begin") throw BusinessException("Network error: POST $path")
+                if (path == "/api/tx/begin") throw BusinessException(failure)
                 return answer
             }
         }
         val ran = ArrayList<String>()
-        assertFailsWith<BusinessException> { RestTransactionService(lossy).required { ran += "block" } }
+        // no answer at all, and a proxy's answer in place of the server's: neither tells whether it was opened
+        for (lost in listOf("Network error: POST /api/tx/begin", "HTTP 502")) {
+            failure = lost
+            assertFailsWith<BusinessException> { RestTransactionService(lossy).required { ran += "block" } }
+            assertEquals(0, RemoteTransactions.COORDINATOR.get().stats().openNow, "rolled back by the id the client chose: $lost")
+        }
         assertEquals(emptyList<String>(), ran, "the block does not run without its transaction")
-        assertEquals(0, RemoteTransactions.COORDINATOR.get().stats().openNow, "rolled back by the id the client chose")
         // so the client's next write is not held back by a transaction it could not name
         val after = product("after-lost-begin")
         assertTrue(env.productRepo.insert(after))

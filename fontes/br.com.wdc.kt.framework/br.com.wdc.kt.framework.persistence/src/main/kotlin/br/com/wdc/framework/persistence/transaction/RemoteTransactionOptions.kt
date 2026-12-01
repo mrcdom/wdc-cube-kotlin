@@ -9,7 +9,8 @@ package br.com.wdc.framework.persistence.transaction
  *                              holding a connection indefinitely
  * @property outcomeRetentionMs window in which the outcome of a finished transaction is remembered, to make
  *                              commit/rollback idempotent
- * @property maxOpen            global cap of open remote transactions (each one holds a connection)
+ * @property maxOpen            global cap of open remote transactions (each one holds a connection): keep it under
+ *                              the pool's size, for the rest of the system ([fromConfig] derives it from the pool)
  * @property maxOpenPerOwner    cap of open remote transactions per quota key, those beside another included — it
  *                              bounds a chain of `requiresNew`
  * @property reapIntervalMs     interval of the periodic sweep of expired transactions
@@ -20,8 +21,8 @@ package br.com.wdc.framework.persistence.transaction
  *                              refused (429)
  * @property queueWaitMs        how long a begin waits for its turn before it is refused (429)
  * @property maxNestedPerTransaction transactions beside an open one (`requiresNew`) it may have open at once
- * @property maxRetainedOutcomes outcomes kept for idempotency at most: a rollback of an id never begun records none
- *                              past it
+ * @property maxRetainedOutcomes rollbacks of ids never begun recorded at most (within the retention): past it, such
+ *                              a rollback answers the id as unknown
  */
 data class RemoteTransactionOptions(
     val idleTimeoutMs: Long = DEFAULT_IDLE_TIMEOUT_MS,
@@ -40,8 +41,11 @@ data class RemoteTransactionOptions(
         const val DEFAULT_IDLE_TIMEOUT_MS = 5_000L
         const val DEFAULT_MAX_LIFETIME_MS = 30_000L
         const val DEFAULT_OUTCOME_RETENTION_MS = 300_000L
-        const val DEFAULT_MAX_OPEN = 128
-        const val DEFAULT_MAX_OPEN_PER_OWNER = 16
+        /** The default pool ([DEFAULT_POOL_SIZE]) less the reserve ([DEFAULT_RESERVED_CONNECTIONS]). */
+        const val DEFAULT_MAX_OPEN = 10
+
+        /** One of its own and a short chain of `requiresNew` beside it. */
+        const val DEFAULT_MAX_OPEN_PER_OWNER = 4
         const val DEFAULT_REAP_INTERVAL_MS = 1_000L
         const val DEFAULT_MAX_OPEN_PER_PRINCIPAL = 1
         const val DEFAULT_MAX_QUEUED_PER_PRINCIPAL = 4
@@ -62,7 +66,7 @@ data class RemoteTransactionOptions(
          * Reads from the configuration under `<prefix>database.remoteTransaction.*`; durations in **seconds**
          * (like `database.pool.connectionTimeoutSeconds`). Missing key → default, except `maxOpen`: without it, the
          * pool's size (`<prefix>database.pool.maxSize`) less `reservedConnections` — the remote transactions never take
-         * the connections the rest of the system needs.
+         * the connections the rest of the system needs (but at least 1: a pool no larger than the reserve keeps none).
          *
          * @param getInt integer read from the configuration: `(key, default) -> value`
          */

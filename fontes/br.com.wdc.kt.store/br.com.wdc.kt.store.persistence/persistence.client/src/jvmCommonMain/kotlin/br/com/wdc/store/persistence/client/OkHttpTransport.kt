@@ -28,7 +28,7 @@ import kotlin.coroutines.resumeWithException
 class OkHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
 
     private companion object {
-        /** How long an idle connection is kept: under the server's idle timeout (Jetty's 30 seconds). */
+        /** How long an idle connection is kept: under a server's idle timeout (Jetty's default is 30 seconds). */
         const val IDLE_CONNECTION_SECONDS = 20L
     }
 

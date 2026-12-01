@@ -644,6 +644,26 @@ class RemoteTransactionCoordinatorImplTest {
     }
 
     @Test
+    fun aChainOfTransactionsBesideEachOther_isBoundedByTheUsersTotal() {
+        val coordinator = coordinator() // maxOpenPerOwner = 4
+        var parent = coordinator.open("user:1")
+        val chain = arrayListOf(parent)
+        repeat(3) { i -> parent = coordinator.begin("beside-$i", "user:1", "user:1", parent).also(chain::add) }
+        // each waits for no turn, but the user's transactions in all are few: no chain takes the pool
+        assertFailsWith<TransactionLimitExceededException> { coordinator.begin("one-too-many", "user:1", "user:1", parent) }
+        assertEquals(4, db.acquired.get())
+        chain.reversed().forEach { coordinator.rollback(it, "user:1") }
+    }
+
+    @Test
+    fun theBoundOnRollbacksOfIdsNeverBegun_doesNotCountTheOutcomesOfRealTransactions() {
+        val coordinator = coordinator(RemoteTransactionOptions(maxRetainedOutcomes = 1))
+        repeat(3) { coordinator.open("user:1").also { coordinator.commit(it, "user:1") } }
+        coordinator.rollback("lost", "user:1")
+        assertEquals("rolledback", coordinator.status("lost", "user:1"))
+    }
+
+    @Test
     fun whileOneRunsBesideIt_aTransactionIsNotIdle() {
         val coordinator = coordinator(RemoteTransactionOptions(idleTimeoutMs = 1_000, maxLifetimeMs = 10_000))
         val outer = coordinator.open("user:1")

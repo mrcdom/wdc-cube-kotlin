@@ -7,6 +7,8 @@ import br.com.wdc.framework.domain.transaction.TransactionNotAllowedException
 import br.com.wdc.framework.domain.transaction.TransactionRequiredException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.domain.transaction.TransactionSystemException
+import br.com.wdc.framework.domain.exception.TransactionConflictException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -124,8 +126,8 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
     /**
      * Requests the commit. A server response (success or refusal) is final. A transport failure does not tell
      * what happened — the commit may have arrived and the response been lost —: the client asks for the outcome
-     * (`GET /api/tx/status`) before deciding. Committed: success. Still open: roll back and fail. Rolled back,
-     * unknown or no answer: fail.
+     * (`GET /api/tx/status`) before deciding ([settledAsCommitted]). Committed: success. Still open: roll back and
+     * fail. Rolled back, unknown or no answer: fail.
      */
     private suspend fun commit() {
         try {
@@ -135,12 +137,32 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
                 rollbackQuietly() // refused: a rollback of the same txId is accepted or harmless
                 throw e
             }
-            when (remoteStatus()) {
-                "committed" -> return
-                "open" -> rollbackQuietly()
-            }
+            if (settledAsCommitted()) return
             throw e
         }
+    }
+
+    /**
+     * What became of a commit that got no answer: `true` if the server committed. A transaction still open is rolled
+     * back; one the server is finishing right now (it says open, and refuses the rollback) is asked about again, a few
+     * times — its outcome is about to be recorded.
+     */
+    private suspend fun settledAsCommitted(): Boolean {
+        repeat(STATUS_ATTEMPTS) {
+            when (remoteStatus()) {
+                "committed" -> return true
+                "open" -> try {
+                    transport.postJson("/api/tx/rollback", "{}")
+                    return false // rolled back
+                } catch (refused: Throwable) {
+                    // 409: being finished, or already committed — the status tells which; anything else: give up
+                    if (refused !is TransactionConflictException) return false
+                    delay(STATUS_WAIT_MS)
+                }
+                else -> return false
+            }
+        }
+        return false
     }
 
     /** The outcome of the current transaction on the server, or `null` if not even that could be learned. */
@@ -180,10 +202,9 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
         val response = try {
             outside { transport.postJson("/api/tx/begin", body) }
         } catch (e: Throwable) {
-            if (!e.isHttpAnswer()) {
-                // no answer: it may have been opened
-                withContext(RemoteTransactionElement(transport, chosen, null)) { rollbackQuietly() }
-            }
+            // no answer, or one that does not tell (a proxy's 502): it may have been opened. Rolling back an id the
+            // server refused, or never saw, is harmless
+            withContext(RemoteTransactionElement(transport, chosen, null)) { rollbackQuietly() }
             throw e
         }
         val input = JsonInputFactory.createStringInput(response).input
@@ -201,6 +222,8 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
 
     private companion object {
         const val PARTICIPANT_FAILED = "The transaction was rolled back: a call inside it failed."
+        const val STATUS_ATTEMPTS = 10
+        const val STATUS_WAIT_MS = 200L
     }
 
     /** An active remote transaction. */

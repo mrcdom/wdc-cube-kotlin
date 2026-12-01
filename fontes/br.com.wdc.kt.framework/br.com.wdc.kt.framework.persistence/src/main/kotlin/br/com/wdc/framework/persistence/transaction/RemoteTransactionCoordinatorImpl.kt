@@ -64,6 +64,9 @@ class RemoteTransactionCoordinatorImpl(
     /** Outcome of finished transactions, retained for `outcomeRetentionMs` for idempotency. */
     private val outcomes = ConcurrentHashMap<String, Finalized>()
 
+    /** How many of the [outcomes] are rollbacks of ids never begun here. */
+    private val neverBegun = AtomicLong()
+
     private val begunCount = AtomicLong()
     private val committedCount = AtomicLong()
     private val rolledBackCount = AtomicLong()
@@ -85,7 +88,16 @@ class RemoteTransactionCoordinatorImpl(
         // beside an open transaction (requiresNew): no turn to wait for, one at a time; otherwise the quota key's turn
         val parent = parentTxId?.let { claimNested(it, ownerKey) }
         val turnKey = if (parent == null) quotaKey else null
-        if (turnKey != null) awaitTurn(turnKey)
+        if (turnKey != null) {
+            awaitTurn(turnKey)
+            // the wait may have been long: the caps again, now that the turn is this begin's
+            try {
+                enforceLimits(quotaKey)
+            } catch (e: TransactionLimitExceededException) {
+                giveBack(turnKey, null)
+                throw e
+            }
+        }
         val scope = try {
             val ds = dataSource() ?: throw TransactionSystemException("DataSource not initialized for the remote coordinator")
             TransactionScope.open(ds) // owner, with no thread owner: born suspended
@@ -99,6 +111,14 @@ class RemoteTransactionCoordinatorImpl(
             giveBack(turnKey, parent)
             rollbackQuietly(entry)
             if (alreadyBegun(txId, ownerKey)) return txId
+            throw TransactionConflictException("Remote transaction id already finished: $txId")
+        }
+        if (outcomes.containsKey(txId)) {
+            // rolled back by its id between the check and the registration: the client gave this begin up
+            if (registry.remove(txId, entry)) {
+                giveBack(turnKey, parent)
+                rollbackQuietly(entry)
+            }
             throw TransactionConflictException("Remote transaction id already finished: $txId")
         }
         trackOwner(ownerKey, quotaKey)
@@ -405,11 +425,21 @@ class RemoteTransactionCoordinatorImpl(
     /** Repetition: the transaction is no longer open. Idempotent if the previous outcome matches the request. */
     private fun finishAlreadyFinalized(txId: String, ownerKey: String?, rollback: Boolean) {
         var prior = outcomes[txId]
-        if (prior == null && rollback && ownerKey != null && outcomes.size < options.maxRetainedOutcomes) {
+        if (prior == null && rollback && ownerKey != null && neverBegun.get() < options.maxRetainedOutcomes) {
             // A rollback of an id never begun here: the client rolls back a begin whose answer it lost, and the begin
             // never arrived — or has not yet. The id is recorded as rolled back, so a begin arriving late is refused
             // instead of opening a transaction nobody will finish.
-            prior = outcomes.putIfAbsent(txId, Finalized(false, ownerKey, clock())) ?: return
+            prior = outcomes.putIfAbsent(txId, Finalized(false, ownerKey, clock(), neverBegun = true))
+            if (prior == null) {
+                neverBegun.incrementAndGet()
+                // the begin registered meanwhile: it sees this outcome and gives up, or is already there to roll back
+                if (registry.containsKey(txId)) {
+                    // it is a transaction after all: rolled back as one, with its outcome recorded as such
+                    if (outcomes.remove(txId) != null) neverBegun.decrementAndGet()
+                    finish(txId, ownerKey, rollback = true)
+                }
+                return
+            }
         }
         if (prior == null) throw unknown(txId)
         verifyOwner(prior.owner, ownerKey)
@@ -474,7 +504,9 @@ class RemoteTransactionCoordinatorImpl(
         }
         if (outcomes.isNotEmpty()) {
             val outcomeDeadline = now - options.outcomeRetentionMs
-            outcomes.entries.removeIf { it.value.at < outcomeDeadline }
+            outcomes.entries.removeIf { (_, outcome) ->
+                (outcome.at < outcomeDeadline).also { gone -> if (gone && outcome.neverBegun) neverBegun.decrementAndGet() }
+            }
         }
     }
 
@@ -533,7 +565,13 @@ class RemoteTransactionCoordinatorImpl(
     private enum class Finish { NOW, DEFERRED, ALREADY }
 
     /** Retained outcome of a finished transaction. */
-    private class Finalized(val committed: Boolean, val owner: String?, val at: Long)
+    private class Finalized(
+        val committed: Boolean,
+        val owner: String?,
+        val at: Long,
+        /** Recorded by a rollback of an id never begun here; these are the ones bounded (`maxRetainedOutcomes`). */
+        val neverBegun: Boolean = false,
+    )
 
     private companion object {
         val LOG = Log.getLogger("RemoteTransactionCoordinatorImpl")

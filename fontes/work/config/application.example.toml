@@ -58,8 +58,8 @@
 # Transactions opened beside an open one (requiresNew), which wait for no turn: this many at once per transaction,
 # and a user's transactions in all, those included.
 # remoteTransaction.maxNestedPerTransaction = 1
-# remoteTransaction.maxOpenPerOwner = 16
-# Rollbacks of ids never begun here (a begin whose answer was lost) recorded at most.
+# remoteTransaction.maxOpenPerOwner = 4
+# Rollbacks of ids never begun here (a begin whose answer was lost) recorded at most, at any one time.
 # remoteTransaction.maxRetainedOutcomes = 10000
 # How often abandoned transactions are looked for (rolled back once past the times above).
 # remoteTransaction.reapIntervalSeconds = 1
