@@ -3,6 +3,7 @@ package br.com.wdc.store.persistence.security
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.security.AuthResult
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.ChallengeResult
@@ -125,6 +126,13 @@ class AuthenticationServiceImpl(
 
     override suspend fun logout(refreshToken: String) {
         cache.removeByRefreshToken(refreshToken)
+    }
+
+    override suspend fun endSessionsOf(userId: Long) {
+        val ended = cache.endSessionsOf(userId)
+        if (ended.isEmpty()) return
+        // a read under way may put one back, from a row its transaction still saw: once the change commits, again
+        StoreTransactions.BEAN.getOrNull()?.afterCommit { cache.endSessions(ended) }
     }
 
     /** The sessions this instance holds in memory now. */
