@@ -772,6 +772,19 @@ public final class br/com/wdc/framework/rest/testing/TestResponse {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/rest/transaction/IdempotentWrites {
+	public static final field Companion Lbr/com/wdc/framework/rest/transaction/IdempotentWrites$Companion;
+	public static final field MAX_ID_LENGTH I
+	public fun <init> ()V
+	public fun <init> (JIJLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (JIJLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getSize ()I
+	public final fun once (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/rest/transaction/IdempotentWrites$Companion {
+}
+
 public final class br/com/wdc/framework/rest/transaction/RemoteTransactionRoutes {
 	public static final field INSTANCE Lbr/com/wdc/framework/rest/transaction/RemoteTransactionRoutes;
 	public final fun register (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/rest/transaction/RestTransactions;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
@@ -783,20 +796,25 @@ public final class br/com/wdc/framework/rest/transaction/RestTransactions {
 	public final fun getClientHeader ()Ljava/lang/String;
 	public final fun getCoordinator ()Lbr/com/wdc/framework/persistence/transaction/RemoteTransactionCoordinator;
 	public final fun getCoordinatorSource ()Lkotlin/jvm/functions/Function0;
+	public final fun getIdempotentWrites ()Lbr/com/wdc/framework/rest/transaction/IdempotentWrites;
 	public final fun getOwnerKey ()Lkotlin/jvm/functions/Function1;
 	public final fun getQuotaKey ()Lkotlin/jvm/functions/Function1;
 	public final fun getRefuseWritesOutsideOpenTransaction ()Z
+	public final fun getRequestHeader ()Ljava/lang/String;
 	public final fun getService ()Lbr/com/wdc/framework/domain/transaction/TransactionService;
 	public final fun getServiceSource ()Lkotlin/jvm/functions/Function0;
 	public final fun getTxHeader ()Ljava/lang/String;
 	public final fun joinRemote (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun once (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun run (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setClientHeader (Ljava/lang/String;)V
 	public final fun setCoordinator (Lbr/com/wdc/framework/persistence/transaction/RemoteTransactionCoordinator;)V
 	public final fun setCoordinatorSource (Lkotlin/jvm/functions/Function0;)V
+	public final fun setIdempotentWrites (Lbr/com/wdc/framework/rest/transaction/IdempotentWrites;)V
 	public final fun setOwnerKey (Lkotlin/jvm/functions/Function1;)V
 	public final fun setQuotaKey (Lkotlin/jvm/functions/Function1;)V
 	public final fun setRefuseWritesOutsideOpenTransaction (Z)V
+	public final fun setRequestHeader (Ljava/lang/String;)V
 	public final fun setService (Lbr/com/wdc/framework/domain/transaction/TransactionService;)V
 	public final fun setServiceSource (Lkotlin/jvm/functions/Function0;)V
 	public final fun setTxHeader (Ljava/lang/String;)V

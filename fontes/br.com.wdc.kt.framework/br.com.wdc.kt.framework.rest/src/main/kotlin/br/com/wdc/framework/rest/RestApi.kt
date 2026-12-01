@@ -157,7 +157,12 @@ class RestApi private constructor(builder: Builder) {
                     request.principal?.let { rateLimiter?.check(it) }
                     authorize(route, request, urlPublic)
                     val call = RestCall(request, this@RestApi)
-                    val result = if (route.transactional) transactions.run(request) { route.handler(call) } else route.handler(call)
+                    val result = if (route.transactional) {
+                        // a write is carried out once per call: a copy gets the first one's answer
+                        transactions.once(request) { transactions.run(request) { route.handler(call) } }
+                    } else {
+                        route.handler(call)
+                    }
                     render(ctx, result)
                 } catch (e: Throwable) {
                     failure = e
