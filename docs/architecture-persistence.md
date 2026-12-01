@@ -270,8 +270,8 @@ There are two implementations, and the use case doesn't know which one it is usi
 
 A REST client that needs several atomic writes opens a transaction on the server:
 
-1. `POST /api/tx/begin` → `{ "txId": "…" }`
-2. Subsequent writes carry the `X-Tx-Id` header and join the same physical transaction.
+1. `POST /api/tx/begin` with `{ "txId": "…" }`, an id **the client made** (a UUID) → the same `{ "txId": "…" }`
+2. Subsequent calls carry the `X-Tx-Id` header and join the same physical transaction.
 3. `POST /api/tx/commit` or `POST /api/tx/rollback` ends it. `GET /api/tx/status` tells what happened, for whoever lost the response.
 
 `RestTransactionService` does this under `required { }`. On the server, a coordinator keeps the open transactions and applies the safeguards:
@@ -279,10 +279,13 @@ A REST client that needs several atomic writes opens a transaction on the server
 - **Owner.** The transaction belongs to whoever opened it — the authenticated user **and** the client instance (`X-Client-Id`), or, without security, just the `X-Client-Id` — and no one else may use it (403). The same user on two clients (desktop and web) doesn't block themselves.
 - **Lost header.** A write **without** `X-Tx-Id` from someone who has an open transaction is refused (409), instead of committing on its own outside the transaction.
 - **Failing request.** The write runs as a participant in the remote transaction: if it fails halfway, the transaction is doomed, and the commit rolls it back and responds 409, instead of committing the partial write.
-- **Abandonment.** An idle transaction is rolled back by the server, by a sweep that runs every 15 seconds (`remoteTransaction.reapIntervalSeconds` in `[database]`) and on every `begin`; there are caps on open transactions, in total and per user (429). An unknown or already rolled-back `txId` responds 410.
+- **One at a time per user.** Each open transaction holds a pooled connection, so a user has one of its own at a time, whatever `X-Client-Id` it sends: another `begin` waits its turn, in order, for up to 10 seconds (4 may wait), and past that gets 429 with `Retry-After`. A `requiresNew` inside an open transaction names it (`parentTxId`), waits for no turn, and is one at a time beside each transaction (409 for a second). In total, the open transactions never take the whole pool: the cap is the pool's size less a reserve of 10 connections ([ADR 0025](adr/0025-one-remote-transaction-per-user-at-a-time.md)).
+- **Abandonment.** A transaction without a call for 5 seconds, or open for 30, is rolled back by the server, by a sweep that runs every second (`remoteTransaction.*` in `[database]`) and on every `begin`. An unknown or already rolled-back `txId` responds 410.
+- **Lost begin.** The client names the transaction, so a `begin` whose answer is lost is rolled back by that id — even before it arrives: the rollback of an id never begun is recorded, and the begin arriving late is refused (409). The same `begin` again is the transaction already open ([ADR 0024](adr/0024-a-call-is-carried-out-once.md)).
 - **In use.** A rollback requested while a request is using the transaction takes effect immediately, but the connection only closes when the request finishes; a commit at that moment is a conflict (409).
 - **Repetition.** Repeating the same outcome is harmless; asking for the opposite is a conflict (409).
-- **Lost response.** If the commit fails in transport (timeout, dropped connection), the client asks for the `status` before deciding: committed is success, open is rolled back.
+- **Lost response.** If the commit fails in transport (timeout, dropped connection), the client asks for the `status` before deciding: committed is success, open is rolled back. A transaction being finished answers `open` until its outcome is recorded, never `unknown`.
+- **A write is carried out once.** Every call of the client carries `X-Request-Id`, a new id per call. The server keeps the answer of a write that succeeded, per caller and id, for two minutes (`IdempotentWrites`, in `framework-rest`): the same call again — an HTTP client sends one again on its own when its connection drops before the response — gets that answer instead of writing twice. The JVM and Android transport (`OkHttpTransport`) sends each call once.
 
 Two limits to keep in mind:
 

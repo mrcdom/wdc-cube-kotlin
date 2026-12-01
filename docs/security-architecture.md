@@ -313,7 +313,7 @@ In the Compose web view, every navigation in the address is signed with HMAC-SHA
 
 ## Remote transactions
 
-A REST client can make several calls atomic (`/api/tx/begin`, `commit`, `rollback`, `status`, with the `X-Tx-Id` header). A transaction belongs to whoever opened it — `user:<id>/client:<X-Client-Id>` when authenticated, the `X-Client-Id` alone without security — and no one else may use it (403); an unknown or expired one answers 410; the cap on open transactions counts per user. The policies check each call inside the transaction like any other: a row created earlier in it is seen by the row checks. Details: [Persistence architecture — Remote transaction](architecture-persistence.md#remote-transaction).
+A REST client can make several calls atomic (`/api/tx/begin`, `commit`, `rollback`, `status`, with the `X-Tx-Id` header). A transaction belongs to whoever opened it — `user:<id>/client:<X-Client-Id>` when authenticated, the `X-Client-Id` alone without security — and no one else may use it (403); an unknown or expired one answers 410. Each open one holds a database connection, so they cannot be used to starve the rest of the API: a user has **one at a time**, whatever `X-Client-Id` it sends (another begin waits its turn a few seconds, then gets 429), a transaction lives 30 seconds at most and 5 without a call, and all of them together leave a reserve of the pool's connections free ([ADR 0025](adr/0025-one-remote-transaction-per-user-at-a-time.md)). The policies check each call inside the transaction like any other: a row created earlier in it is seen by the row checks. Details: [Persistence architecture — Remote transaction](architecture-persistence.md#remote-transaction).
 
 ---
 
