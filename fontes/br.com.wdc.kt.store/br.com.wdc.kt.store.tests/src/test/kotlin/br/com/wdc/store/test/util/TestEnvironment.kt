@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.util
 
+import br.com.wdc.store.persistence.rest.ProductImageCache
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -70,5 +71,7 @@ class TestEnvironment(
         database.dataSource.connection.use { connection ->
             DBCreate().withConnection(connection).withReset().run()
         }
+        // the server's image cache is static and keyed by product id, and the ids repeat after a reset
+        ProductImageCache.clear()
     }
 }

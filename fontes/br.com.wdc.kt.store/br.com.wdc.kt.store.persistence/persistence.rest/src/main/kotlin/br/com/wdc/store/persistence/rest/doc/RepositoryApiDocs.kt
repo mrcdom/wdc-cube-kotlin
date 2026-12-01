@@ -114,6 +114,11 @@ object RepositoryApiDocs {
                 "name" to string("Product name."),
                 "price" to number("Current price."),
                 "description" to string("Long description (may contain HTML)."),
+                "image" to mapOf(
+                    "type" to "string", "format" to "byte",
+                    "description" to "The image, in Base64 — only when a projection asks for it (the default leaves it out). " +
+                        "Empty is no image. It is also read and written through `/api/repo/product/{id}/image`.",
+                ),
             ),
             "Every role reads the catalog; `ADMIN` and `MANAGER` create, update and delete products, image included.",
         ),

@@ -23,6 +23,7 @@ import org.jooq.impl.DSL
 class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     override suspend fun insert(bean: Product, projection: Product?): Boolean {
+        if (bean.image?.isEmpty() == true) bean.image = null // an empty image is no image
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_PRODUCT)
         return QUERY.insert(bean, projection)
@@ -49,7 +50,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.image }) {
-            step.set(EN_PRODUCT.IMAGE, newBean.image)
+            step.set(EN_PRODUCT.IMAGE, newBean.image?.takeIf { it.isNotEmpty() }) // an empty image is no image
             hasChanges = true
         }
         if (!hasChanges) {
@@ -88,8 +89,10 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         return product.image
     }
 
+    /** An empty [image] is no image: the column goes back to `NULL`, and [fetchImage] answers `null`. */
     override suspend fun updateImage(productId: Long, image: ByteArray): Boolean =
-        dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image).where(EN_PRODUCT.ID.eq(productId)).execute() > 0
+        dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image.takeIf { it.isNotEmpty() })
+            .where(EN_PRODUCT.ID.eq(productId)).execute() > 0
 
     /** The criteria's projection, with the id ensured; without one, the default. */
     private fun projectionFrom(criteria: ProductCriteria): Product {

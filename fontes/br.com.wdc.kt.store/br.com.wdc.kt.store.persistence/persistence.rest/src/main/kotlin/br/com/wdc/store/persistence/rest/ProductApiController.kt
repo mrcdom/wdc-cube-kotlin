@@ -48,12 +48,26 @@ internal object ProductApiController {
         )
         rpc.policy = ProductDataPolicy.POLICY
         rpc.doc = { op -> RepositoryApiDocs.rpcDoc("product", op) }
+        // an update that writes the image clears it from the cache, after the commit, as the image endpoint does
+        rpc.beforeUpdate = { data, _ ->
+            val id = data.entity.id
+            if (id != null && data.projection.image != null) imageChanged(id)
+        }
         rpc.register(routes)
 
         routes.get("/api/repo/product/{id}/image", doc = RepositoryApiDocs.imageDoc("get")) { fetchImage(it) }
         routes.put("/api/repo/product/{id}/image", doc = RepositoryApiDocs.imageDoc("put")) {
             updateImage(it)
         }
+    }
+
+    /**
+     * The product's image changed: clear it from the cache only after commit — clearing earlier would let a GET in
+     * between (which reads the committed, old image) put it back. In a remote transaction, the commit is the client's.
+     */
+    private suspend fun imageChanged(id: Long) {
+        val transactions = StoreTransactions.BEAN.getOrNull()
+        if (transactions == null) ProductImageCache.changed(id) else transactions.afterCommit { ProductImageCache.changed(id) }
     }
 
     private fun imageId(call: RestCall): Long = call.path("id").toLongOrNull() ?: throw InvalidRequestException("Invalid product ID")
@@ -129,10 +143,7 @@ internal object ProductApiController {
             ) { _, projection -> repo().fetchById(id, projection) }
             val success = call.inTransaction {
                 val updated = repo().updateImage(id, imageBytes)
-                // Only after commit: clearing earlier would let a GET in between (which reads the committed, old
-                // image) put it back in the cache. In a remote transaction, the commit is the client's.
-                val transactions = StoreTransactions.BEAN.getOrNull()
-                if (transactions == null) ProductImageCache.changed(id) else transactions.afterCommit { ProductImageCache.changed(id) }
+                imageChanged(id)
                 updated
             }
             return mapOf("success" to success)

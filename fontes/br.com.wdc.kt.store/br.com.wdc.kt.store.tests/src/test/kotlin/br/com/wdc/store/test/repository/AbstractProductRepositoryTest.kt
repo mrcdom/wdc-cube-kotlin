@@ -258,6 +258,29 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
+    fun theImage_travelsInTheEntity_whenWrittenOrAskedFor() = runBlocking {
+        val product = Product().apply { name = "With photo"; price = 3.5; description = "d"; image = byteArrayOf(1, 2, 3) }
+        assertTrue(repo().insert(product))
+        assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchImage(product.id!!))
+
+        val withImage = Product().apply { id = ProjectionValues.i64; image = ProjectionValues.bin }
+        assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchById(product.id!!, withImage)!!.image)
+        assertNull(repo().fetchById(product.id!!)!!.image, "the default projection leaves it out")
+
+        assertTrue(repo().update(Product().apply { id = product.id; image = byteArrayOf(9) }, null, withImage))
+        assertArrayEquals(byteArrayOf(9), repo().fetchImage(product.id!!))
+    }
+
+    @Test
+    fun anEmptyImage_isNoImage() = runBlocking {
+        assertTrue(repo().updateImage(tape, ByteArray(0)))
+        assertNull(repo().fetchImage(tape))
+        val product = Product().apply { name = "Empty photo"; price = 1.0; description = "d"; image = ByteArray(0) }
+        assertTrue(repo().insert(product))
+        assertNull(repo().fetchImage(product.id!!))
+    }
+
+    @Test
     fun insertedProduct_hasNoImage() = runBlocking {
         val product = Product().apply { name = "No photo"; price = 1.0; description = "d" }
         repo().insert(product)
