@@ -1,5 +1,6 @@
 package com.example.tasks.persistence
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonQuery
@@ -25,13 +26,19 @@ class TaskRepositoryImpl : TaskRepository {
     override suspend fun count(criteria: TaskCriteria): Int =
         dsl.selectCount().from(TASK).where(conditions(TASK, criteria)).fetchOne()!!.value1()
 
-    override suspend fun fetch(criteria: TaskCriteria, offset: Int, limit: Int): List<TaskEntity> =
-        QUERY.fetchToList(criteria.projection ?: ownFieldsProjection()) { table, query ->
-            val step = query.where(conditions(table, criteria))
-            step.orderBy(orderingOf(table, criteria))
-            if (limit > 0) step.limit(limit)
-            if (offset > 0) step.offset(offset)
-        }
+    /** Within [RowCap]: no negative slice, at most 1000 rows, and a query without limit that would bring more is refused. */
+    override suspend fun fetch(criteria: TaskCriteria, offset: Int, limit: Int): List<TaskEntity> {
+        val queryLimit = RowCap.queryLimit(offset, limit)
+        return RowCap.fetched(
+            requestedLimit = limit,
+            rows = QUERY.fetchToList(criteria.projection ?: ownFieldsProjection()) { table, query ->
+                val step = query.where(conditions(table, criteria))
+                step.orderBy(orderingOf(table, criteria))
+                step.limit(queryLimit)
+                if (offset > 0) step.offset(offset)
+            },
+        )
+    }
 
     /** Writes the fields the projection marks (all with a value, without one) and reads the new id back into [bean]. */
     override suspend fun insert(bean: TaskEntity, projection: TaskEntity?): Boolean = QUERY.insert(bean, projection)

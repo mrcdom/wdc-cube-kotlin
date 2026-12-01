@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.client
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.InputCoerceUtils
@@ -29,6 +30,7 @@ abstract class HttpReadOnlyRepository<E, C, K>(
     override suspend fun count(criteria: C): Int = readCount(postCriteria("count", criteria))
 
     override suspend fun fetch(criteria: C, offset: Int, limit: Int): List<E> {
+        RowCap.checkSlice(offset, limit) // as the repository on the server: refused here, without a round trip
         val response = postCriteria("fetch", criteria) { out ->
             if (offset > 0) out.name("offset").value(offset.toLong())
             if (limit > 0) out.name("limit").value(limit.toLong())
@@ -41,6 +43,7 @@ abstract class HttpReadOnlyRepository<E, C, K>(
     }
 
     override suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
+        RowCap.checkPage(page, pageSize)
         val response = postCriteria("fetch-page", criteria) { out ->
             if (page > 0) out.name("page").value(page.toLong())
             if (pageSize > 0) out.name("pageSize").value(pageSize.toLong())

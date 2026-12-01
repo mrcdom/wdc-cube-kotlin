@@ -468,4 +468,14 @@ final object br.com.wdc.framework.domain.projection/ProjectionValues { // br.com
     final fun <#A1: kotlin/Any?> singletonList(#A1, kotlin/Any?, kotlin/Int? = ..., kotlin/Int? = ...): br.com.wdc.framework.domain.projection/ProjectionList<#A1> // br.com.wdc.framework.domain.projection/ProjectionValues.singletonList|singletonList(0:0;kotlin.Any?;kotlin.Int?;kotlin.Int?){0§<kotlin.Any?>}[0]
 }
 
+final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.framework.domain.repository/RowCap|null[0]
+    final const val MAX_ROWS // br.com.wdc.framework.domain.repository/RowCap.MAX_ROWS|{}MAX_ROWS[0]
+        final fun <get-MAX_ROWS>(): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.MAX_ROWS.<get-MAX_ROWS>|<get-MAX_ROWS>(){}[0]
+
+    final fun <#A1: kotlin/Any?> fetched(kotlin/Int, kotlin.collections/List<#A1>): kotlin.collections/List<#A1> // br.com.wdc.framework.domain.repository/RowCap.fetched|fetched(kotlin.Int;kotlin.collections.List<0:0>){0§<kotlin.Any?>}[0]
+    final fun checkPage(kotlin/Int, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.checkPage|checkPage(kotlin.Int;kotlin.Int){}[0]
+    final fun checkSlice(kotlin/Int, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.checkSlice|checkSlice(kotlin.Int;kotlin.Int){}[0]
+    final fun queryLimit(kotlin/Int, kotlin/Int): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.queryLimit|queryLimit(kotlin.Int;kotlin.Int){}[0]
+}
+
 final inline fun <#A: kotlin/Any?, #B: kotlin/Any> br.com.wdc.framework.domain.codec/ref(kotlin/Function0<#A>, #B?, kotlin/Function2<#A, #B, kotlin/Unit>): #A? // br.com.wdc.framework.domain.codec/ref|ref(kotlin.Function0<0:0>;0:1?;kotlin.Function2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any>}[0]

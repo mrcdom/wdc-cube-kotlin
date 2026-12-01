@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.repository.user
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.jooq.CriterionTranslator
@@ -67,13 +68,18 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     override suspend fun count(criteria: UserCriteria): Int =
         dsl().selectCount().from(EN_USER).where(conditions(EN_USER, criteria)).fetchOne()!!.value1()
 
-    override suspend fun fetch(criteria: UserCriteria, offset: Int, limit: Int): List<User> =
-        QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
-            val step = q.where(conditions(t, criteria))
-            step.orderBy(orderingOf(t, criteria))
-            if (limit > 0) step.limit(limit)
-            if (offset > 0) step.offset(offset)
-        }
+    override suspend fun fetch(criteria: UserCriteria, offset: Int, limit: Int): List<User> {
+        val queryLimit = RowCap.queryLimit(offset, limit)
+        return RowCap.fetched(
+            requestedLimit = limit,
+            rows = QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
+                val step = q.where(conditions(t, criteria))
+                step.orderBy(orderingOf(t, criteria))
+                step.limit(queryLimit)
+                if (offset > 0) step.offset(offset)
+            },
+        )
+    }
 
     /** The criteria's projection, with the id ensured; without one, the default. */
     private fun projectionFrom(criteria: UserCriteria): User {

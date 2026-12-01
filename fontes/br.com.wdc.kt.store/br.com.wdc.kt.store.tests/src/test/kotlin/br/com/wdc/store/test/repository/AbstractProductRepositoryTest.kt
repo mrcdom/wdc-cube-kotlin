@@ -294,6 +294,16 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
+    fun aSliceTheRepositoryDoesNotTake_isRefused_theSameInProcessAndThroughRest() = runBlocking {
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = -1) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = -1) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = 1001) }
+        assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = 0, pageSize = 0) }
+        assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = -1, pageSize = 2) }
+        assertEquals(4, repo().fetch(byIdAsc(), limit = 1000).size)
+    }
+
+    @Test
     fun insert_textWithHalfASurrogatePair_isRefused_andTheTableStillReads() = runBlocking {
         // H2 would store it and then fail every JSON read of the row: the whole listing of products
         assertFailsWith<InvalidRequestException> {

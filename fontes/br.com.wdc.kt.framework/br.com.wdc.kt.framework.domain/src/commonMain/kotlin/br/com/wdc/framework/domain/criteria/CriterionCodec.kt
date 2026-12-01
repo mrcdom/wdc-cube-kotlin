@@ -209,13 +209,17 @@ object CriterionCodec {
      * `null`, text (`"10"`), a boolean, a fraction — is refused ([InvalidRequestException], 400 in the API): a value
      * of the wrong type is refused, not interpreted, as the C# version does. A number not given is left out.
      */
-    fun readSliceNumber(input: ExtensibleObjectInput, name: String): Int = when (input.peek()) {
-        SerializationToken.NUMBER -> try {
-            input.nextInt()
-        } catch (_: NumberFormatException) {
-            throw InvalidRequestException("'$name' must be an integer")
+    fun readSliceNumber(input: ExtensibleObjectInput, name: String): Int {
+        val value = when (input.peek()) {
+            SerializationToken.NUMBER -> try {
+                input.nextInt()
+            } catch (_: NumberFormatException) {
+                throw InvalidRequestException("'$name' must be an integer")
+            }
+            else -> throw InvalidRequestException("'$name' must be an integer")
         }
-        else -> throw InvalidRequestException("'$name' must be an integer")
+        if (value < 0) throw InvalidRequestException("'$name' must not be negative")
+        return value
     }
 
     /** Reads a value that is not the JSON `null`; a reader that makes nothing of it means a malformed request. */

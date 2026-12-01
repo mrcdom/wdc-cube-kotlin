@@ -1,10 +1,10 @@
 package br.com.wdc.store.persistence.security
 
+import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import org.jooq.DSLContext
-import org.jooq.exception.DataAccessException
 import org.jooq.impl.DSL
 import java.security.MessageDigest
 import java.time.Clock
@@ -82,8 +82,8 @@ class LoginThrottle(
                     .set(EN_LOGIN_FAILURE.LAST_FAILURE, now)
                     .execute()
                 return
-            } catch (_: DataAccessException) {
-                // another instance inserted it first: update it
+            } catch (_: ConstraintViolationException) {
+                // another instance inserted it first (the data guard says so): update it
             }
         }
     }
