@@ -1,0 +1,203 @@
+package br.com.wdc.store.test.presentation
+
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
+import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
+import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
+import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.viewimpl.CartViewMock
+import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
+import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
+import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
+import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
+import br.com.wdc.store.test.util.TestEnvironment
+import br.com.wdc.store.test.util.TestEnvironmentExtension
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+
+/**
+ * The home's purchases panel: which page of the user's statement it shows, as the view tells how many purchases it
+ * fits, the user turns the page and the address asks for one. The seed gives admin two purchases.
+ */
+class HomePurchasesPanelTest {
+
+    companion object {
+        private val env = TestEnvironment("wedocode-store-home-purchases")
+
+        @JvmField
+        @RegisterExtension
+        val envExtension = TestEnvironmentExtension(env)
+    }
+
+    private val app = RootPresenterMock()
+
+    @AfterEach
+    fun tearDown() {
+        app.release()
+    }
+
+    private fun home() = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+
+    private fun panel(): PurchasesPanelScope = home().getPurchasesPanelScope()
+
+    private suspend fun signInAsAdmin() {
+        LoginKeys(app).flip()
+        val login = LoginViewMock.cast(app.getRootView()!!.contentView)
+        login.scope.userName = "admin"
+        login.scope.password = "admin"
+        login.scope.onEnter()
+        home()
+    }
+
+    private val seededPurchases get() = setOf(DBReset.ADMIN_FIRST_PURCHASE_ID, DBReset.ADMIN_SECOND_PURCHASE_ID)
+
+    @Test
+    fun untilTheViewTellsItsCapacity_nothingIsLoaded_andTheFirstCapacityKeepsThePageOfTheAddress() {
+        runBlocking {
+            signInAsAdmin()
+            HomeKeys(app).apply { purchasesPage = 1 }.flip()
+
+            val panel = panel()
+            assertEquals(1, panel.page, "the page the address asked for")
+            assertTrue(panel.purchases.isEmpty(), "how many fit is not known yet")
+            assertEquals(0, panel.totalCount)
+
+            panel.onItemSizeCapacityChanged(1)
+
+            assertEquals(1, panel.pageSize)
+            assertEquals(1, panel.page, "the first capacity does not turn the page")
+            assertEquals(2, panel.totalCount)
+            val onTheSecondPage = panel.purchases.single().id
+
+            // a view that now fits more starts over: the page it was on means something else
+            panel.onItemSizeCapacityChanged(2)
+
+            assertEquals(2, panel.pageSize)
+            assertEquals(0, panel.page)
+            assertEquals(seededPurchases, panel.purchases.map { it.id }.toSet())
+            assertEquals(onTheSecondPage, panel.purchases[1].id, "the same order, cut in pages")
+        }
+    }
+
+    @Test
+    fun onceTheCapacityIsKnown_thePageOfAnAddress_isLoaded_evenWhenTheAddressIsOfAPlaceInsideTheHome() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+            assertEquals(0, panel().page)
+            val onTheFirstPage = panel().purchases.single().id
+
+            // the address of a product, with the page of the panel behind it
+            ProductKeys(app).apply {
+                productId = DBReset.WILSON_BALL_ID
+                purchasesPage = 1
+            }.flip()
+
+            assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
+            assertEquals(1, panel().page)
+            val onTheSecondPage = panel().purchases.single().id
+            assertEquals(seededPurchases, setOf(onTheFirstPage, onTheSecondPage))
+
+            // and an address without a page is the first one (a navigation made inside the app starts from the
+            // address it is at, page included: the page is taken out)
+            HomeKeys(app).apply { purchasesPage = 0 }.flip()
+
+            assertEquals(0, panel().page)
+            assertEquals(onTheFirstPage, panel().purchases.single().id)
+        }
+    }
+
+    @Test
+    fun aPageJustPastTheEnd_isTheLastOne_withItsPurchases() {
+        runBlocking {
+            signInAsAdmin()
+            val panel = panel()
+
+            // two purchases, one per page: pages 0 and 1
+            panel.onItemSizeCapacityChanged(1)
+            panel.onPageChange(2)
+            assertEquals(1, panel.page)
+            assertEquals(1, panel.purchases.size)
+
+            // two purchases, two per page: page 0 alone
+            panel.onItemSizeCapacityChanged(2)
+            panel.onPageChange(1)
+            assertEquals(0, panel.page)
+            assertEquals(2, panel.purchases.size)
+            assertEquals(2, panel.totalCount)
+        }
+    }
+
+    @Test
+    fun aPageOrACapacityThatDidNotCome_orIsBelowTheFirst_isTheFirst() {
+        runBlocking {
+            signInAsAdmin()
+            val panel = panel()
+
+            panel.onItemSizeCapacityChanged(null)
+            assertEquals(1, panel.pageSize, "a view fits one purchase at least")
+            assertEquals(1, panel.purchases.size)
+
+            panel.onPageChange(1)
+            assertEquals(1, panel.page)
+            panel.onPageChange(null)
+            assertEquals(0, panel.page)
+
+            panel.onPageChange(1)
+            panel.onPageChange(-3)
+            assertEquals(0, panel.page)
+            assertEquals(1, panel.purchases.size)
+
+            panel.onItemSizeCapacityChanged(-5)
+            assertEquals(1, panel.pageSize)
+        }
+    }
+
+    @Test
+    fun eachPurchaseOfThePanel_showsItsDate_itsTotal_andWhatWasBought() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(10)
+
+            val shown = panel().purchases
+            assertEquals(seededPurchases, shown.map { it.id }.toSet())
+            for (info in shown) {
+                val purchase = env.purchaseRepo.fetchById(info.id)!!
+                val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(info.id))
+                assertEquals(purchase.buyDate!!.toEpochMilliseconds(), info.date, "purchase ${info.id}")
+                assertEquals(items.sumOf { it.price!! * it.amount!! }, info.total, 1e-9, "purchase ${info.id}")
+                assertEquals(items.size, info.items.size, "one name per item: ${info.items}")
+                assertTrue(info.items.none { it.isBlank() }, "${info.items}")
+            }
+            // the most recent first
+            assertTrue(shown[0].date >= shown[1].date, "${shown.map { it.date }}")
+        }
+    }
+
+    @Test
+    fun afterBuying_thePanelIsBackOnItsFirstPage_withTheNewPurchaseOnTop() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+            panel().onPageChange(1)
+            assertEquals(1, panel().page)
+
+            home().getProductsPanelScope().onOpenProduct(DBReset.THREAD_SEAL_TAPE_ID)
+            ProductViewMock.cast(home().contentView).scope.onAddToCart(2)
+            CartViewMock.cast(home().contentView).scope.onBuy()
+            ReceiptViewMock.cast(home().contentView)
+
+            val panel = panel()
+            assertEquals(0, panel.page)
+            assertEquals(3, panel.totalCount)
+            assertFalse(panel.purchases.single().id in seededPurchases, "the purchase just made is the most recent")
+        }
+    }
+}

@@ -3,6 +3,7 @@ package br.com.wdc.store.persistence.rest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** An image read before a change is not put back in the cache after it. */
@@ -46,5 +47,23 @@ class ProductImageCacheTest {
             ProductImageCache.put("7", old, generation)
             assertNull(ProductImageCache["7"])
         }
+    }
+
+    @Test
+    fun whenFull_theOldestGo_andWhatIsAskedForNowIsStillKept() {
+        // the size of an image is the caller's to choose: many sizes asked once must not leave the cache keeping nothing
+        val generation = ProductImageCache.generation()
+        for (size in 1..300) ProductImageCache.put("7_$size", old, generation)
+
+        assertEquals(200, ProductImageCache.size)
+        assertNull(ProductImageCache["7_1"], "the first ones went")
+        assertContentEquals(old, ProductImageCache["7_300"], "the latest is kept")
+
+        // an image dropped meanwhile does not count as one to go
+        ProductImageCache.evict(7)
+        assertEquals(0, ProductImageCache.size)
+        val after = ProductImageCache.generation()
+        for (size in 1..200) ProductImageCache.put("8_$size", new, after)
+        assertContentEquals(new, ProductImageCache["8_1"])
     }
 }

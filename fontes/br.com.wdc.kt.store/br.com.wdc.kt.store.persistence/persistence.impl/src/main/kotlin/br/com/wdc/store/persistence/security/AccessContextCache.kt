@@ -181,24 +181,20 @@ class AccessContextCache(
         return ctx
     }
 
+    private fun accessExpired(ctx: AccessContext): Boolean = clock.instant().isAfter(ctx.expiresAt)
+
     fun getBySessionId(sessionId: String): AccessContext? {
         // Try in-memory cache first
+        // An access token past its time answers for nothing, but the session stays: its refresh token is still good
+        // for its own window. (The token itself is accepted through the whole second it expires in, and the session
+        // expires at an instant inside that second: ending the session here signed out a user who called just then.)
         var ctx = bySessionId[sessionId]
-        if (ctx != null) {
-            if (ctx.isExpired) {
-                removeBySessionId(sessionId)
-                return null
-            }
-            return ctx
-        }
+        if (ctx != null) return ctx.takeUnless(::accessExpired)
 
         // Fall back to DB (e.g. after server restart, or a session made on another instance)
         val droppedBefore = dropped.get()
         ctx = sessionStore.findBySessionId(sessionId) ?: return null
-        if (ctx.isExpired) {
-            sessionStore.deleteBySessionId(sessionId)
-            return null
-        }
+        if (accessExpired(ctx)) return null
 
         // Load intentSignSecret (SessionStore doesn't store it)
         val intentSignSecret = intentSecretStore.getOrCreate(ctx.userId!!)

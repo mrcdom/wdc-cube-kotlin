@@ -7,7 +7,6 @@ import br.com.wdc.framework.rest.policy.RowScope
 import br.com.wdc.framework.rest.security.RestPrincipal
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
-import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.security.Role
@@ -60,11 +59,8 @@ object PurchaseItemDataPolicy {
     }
 
     /**
-     * The items of the requester's own purchases.
-     *
-     * A read fetches `purchase.user` for the check. A new item may come with its purchase by key only — sent on its
-     * own to `purchase-item/insert` —, and then the owner of that purchase is looked up (inside the write's transaction:
-     * it sees a purchase opened in it and not yet committed).
+     * The items of the requester's own purchases. Only reads use it — a customer's new items come inside their new
+     * purchase ([IN_A_NEW_PURCHASE]) —, and a read fetches `purchase.user` for the check.
      */
     object OWN : RowScope<PurchaseItem, PurchaseItemCriteria> {
         override fun restrict(group: PurchaseItemCriteria, requester: RestPrincipal) {
@@ -72,13 +68,7 @@ object PurchaseItemDataPolicy {
         }
 
         override suspend fun covers(row: PurchaseItem, requester: RestPrincipal): Boolean {
-            val purchase = row.purchase ?: return false
-            var owner = purchase.user?.id
-            if (owner == null && purchase.user == null && purchase.id != null) {
-                owner = PurchaseRepository.BEAN.get()
-                    .fetchById(purchase.id!!, Purchase().apply { id = PV.i64; user = User().apply { id = PV.i64 } })
-                    ?.user?.id
-            }
+            val owner = row.purchase?.user?.id
             return owner != null && owner == requester.userId()
         }
 

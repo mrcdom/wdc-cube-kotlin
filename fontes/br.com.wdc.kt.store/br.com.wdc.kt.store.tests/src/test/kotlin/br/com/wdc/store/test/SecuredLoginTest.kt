@@ -1,14 +1,12 @@
 package br.com.wdc.store.test
 
 import br.com.wdc.store.domain.user.UserRepository
-import br.com.wdc.store.domain.security.SecurityContextHolder
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -25,11 +23,6 @@ class SecuredLoginTest {
         @JvmField
         @RegisterExtension
         val envExtension = TestEnvironmentExtension(env)
-    }
-
-    @AfterEach
-    fun tearDown() {
-        SecurityContextHolder.clear()
     }
 
     private fun login(userName: String, password: String = userName) = runBlocking {

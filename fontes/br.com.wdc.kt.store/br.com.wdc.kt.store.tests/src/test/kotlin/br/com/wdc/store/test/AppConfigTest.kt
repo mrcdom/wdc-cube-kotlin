@@ -1,0 +1,149 @@
+package br.com.wdc.store.test
+
+import br.com.wdc.store.domain.config.AppConfig
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The configuration file: sections, quoted values, lists on one line, and the default for whatever is not there. */
+class AppConfigTest {
+
+    private fun configOf(content: String): AppConfig {
+        val file = Files.createTempFile("application", ".toml")
+        try {
+            Files.writeString(file, content)
+            return AppConfig.load(file)
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun aKey_isReadUnderItsSection_andBeforeAnySectionByItsNameAlone() {
+        val config = configOf(
+            """
+            # a comment
+            name = "store"
+
+            [ server ]
+              port = 9123
+            host=example.org
+            # another comment
+            [security]
+            jwt.secret = "a=b"
+            """.trimIndent(),
+        )
+
+        assertEquals("store", config.get("name"))
+        assertEquals("9123", config.get("server.port"))
+        assertEquals("example.org", config.get("server.host"))
+        assertEquals("a=b", config.get("security.jwt.secret"), "the value starts after the first equals sign")
+        assertNull(config.get("port"))
+        assertNull(config.get("server.name"))
+    }
+
+    @Test
+    fun quotes_areTakenOffAValue_onlyWhenTheyEncloseIt() {
+        val config = configOf(
+            """
+            [text]
+            empty = ""
+            one = "
+            open = "left
+            inner = say "hi" now
+            """.trimIndent(),
+        )
+
+        assertEquals("", config.get("text.empty"))
+        assertEquals("\"", config.get("text.one"), "one quote alone encloses nothing")
+        assertEquals("\"left", config.get("text.open"))
+        assertEquals("say \"hi\" now", config.get("text.inner"))
+    }
+
+    @Test
+    fun aLineThatIsNoAssignment_isSkipped() {
+        val config = configOf("[server]\n= 5\njust words\nport = 1\n")
+
+        assertNull(config.get("server."), "a line without a key defines nothing")
+        assertNull(config.get("server.just words"))
+        assertEquals("1", config.get("server.port"))
+    }
+
+    @Test
+    fun whatIsNotThere_orDoesNotRead_takesTheDefault() {
+        val config = configOf("[server]\nport = 9123\nworkers = many\nopen = TRUE\nclosed = yes\nhost = example.org\n")
+
+        assertEquals(9123, config.getInt("server.port", 8080))
+        assertEquals(8080, config.getInt("server.missing", 8080))
+        assertEquals(4, config.getInt("server.workers", 4), "not a number")
+
+        assertTrue(config.getBoolean("server.open", false), "true in any case")
+        assertFalse(config.getBoolean("server.closed", true), "only true is true")
+        assertTrue(config.getBoolean("server.missing", true))
+        assertFalse(config.getBoolean("server.missing", false))
+
+        val host = config.get(
+            key = "server.host",
+            defaultValue = "localhost",
+        )
+        assertEquals("example.org", host)
+        val missing = config.get(
+            key = "server.missing",
+            defaultValue = "localhost",
+        )
+        assertEquals("localhost", missing)
+    }
+
+    @Test
+    fun aList_isReadFromOneLine_andAValueOutsideBracketsIsAListOfOne() {
+        val config = configOf(
+            """
+            [cluster]
+            peers = [ "ws://a:1/cluster", "ws://b:2/cluster" ,, "" ]
+            one = "ws://only:1/cluster"
+            bare = [a, b]
+            none = []
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("ws://a:1/cluster", "ws://b:2/cluster"), config.getList("cluster.peers"), "empty items are left out")
+        assertEquals(listOf("ws://only:1/cluster"), config.getList("cluster.one"))
+        assertEquals(listOf("a", "b"), config.getList("cluster.bare"))
+        assertEquals(emptyList(), config.getList("cluster.none"))
+        assertEquals(emptyList(), config.getList("cluster.missing"))
+    }
+
+    @Test
+    fun anOverride_changesTheCopy_notTheConfigurationItCameFrom() {
+        val config = configOf("[server]\nport = 9123\n")
+
+        val changed = config
+            .withOverride(
+                key = "server.port",
+                value = "1",
+            )
+            .withOverride(
+                key = "server.host",
+                value = "example.org",
+            )
+
+        assertEquals(1, changed.getInt("server.port", 8080))
+        assertEquals("example.org", changed.get("server.host"))
+        assertEquals(9123, config.getInt("server.port", 8080))
+        assertNull(config.get("server.host"))
+    }
+
+    @Test
+    fun withoutAFile_everythingTakesItsDefault() {
+        val missing = Files.createTempDirectory("no-config").resolve("application.toml")
+
+        val config = AppConfig.load(missing)
+
+        assertEquals(8080, config.getInt("server.port", 8080))
+        assertEquals(emptyList(), config.getList("cluster.peers"))
+        assertNull(AppConfig.empty().get("server.port"))
+    }
+}
