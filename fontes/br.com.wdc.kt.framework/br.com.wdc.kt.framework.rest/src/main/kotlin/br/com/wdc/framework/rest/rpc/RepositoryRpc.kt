@@ -132,6 +132,12 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
     var beforeUpdate: suspend (ModelCodec.UpdateData<E>, RequestContext) -> Unit = { _, _ -> }
 
     /**
+     * Before delete, inside the transaction, with the criteria already restricted to what the caller may delete (by
+     * the [policy] or [scope]): what goes with the rows — what refers to them, what must be told.
+     */
+    var beforeDelete: suspend (C, RequestContext) -> Unit = { _, _ -> }
+
+    /**
      * Most rows a query returns (`fetch`, `fetch-page`); `null` = no cap. A `limit` or `pageSize` above it is refused
      * (400). A `fetch` without `limit` that would bring more rows is refused too, instead of cut short: the client
      * pages it with `limit` and `offset`.
@@ -276,6 +282,7 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
         val criteria = readFetchRequest(call).criteria
         val access = access(call)
         if (access != null) access.restrictDelete(asCriteria(criteria)) else scope(criteria, call.request)
+        beforeDelete(criteria, call.request)
         return RawJson.field("count", writable().delete(criteria).toLong())
     }
 

@@ -9,7 +9,6 @@ import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
-import kotlin.time.Clock
 
 /**
  * The checkout: the purchase of [userId] with one item per cart entry, in one transaction (the purchase and its items
@@ -25,7 +24,7 @@ class PurchaseCreate(private val userId: Long, private val cartItems: List<CartI
         // built without apply: inside it, Purchase's own userId would shadow this call's
         val purchase = Purchase()
         purchase.user = User().also { it.id = userId }
-        purchase.buyDate = Clock.System.now()
+        // no date: a purchase is dated when it is recorded, by the repository
         purchase.items = cartItems.mapTo(ArrayList()) { item ->
             if (item.quantity < 1) throw InvalidCartItemException()
             PurchaseItem().also {

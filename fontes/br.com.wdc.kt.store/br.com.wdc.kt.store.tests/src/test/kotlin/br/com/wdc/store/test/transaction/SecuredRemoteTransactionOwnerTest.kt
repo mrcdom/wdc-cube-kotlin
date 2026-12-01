@@ -9,7 +9,6 @@ import br.com.wdc.store.persistence.client.RestTransactionService
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -30,7 +29,7 @@ class SecuredRemoteTransactionOwnerTest {
     @AfterEach
     fun signOut() = env.logout()
 
-    private fun purchase() = Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.FULANO_ID } }
+    private fun purchase() = Purchase().apply { user = User().apply { id = DBReset.FULANO_ID } }
 
     @Test
     fun sameUser_inAnotherClient_writesWhileTheFirstHasAnOpenTransaction() = runBlocking {

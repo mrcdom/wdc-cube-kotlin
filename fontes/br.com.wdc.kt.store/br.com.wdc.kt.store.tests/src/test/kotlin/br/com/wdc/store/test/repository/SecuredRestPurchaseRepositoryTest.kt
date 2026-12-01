@@ -13,6 +13,8 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -53,11 +55,10 @@ class SecuredRestPurchaseRepositoryTest {
         purchaseId?.let { purchase = Purchase().apply { id = it } }
     }
 
-    /** A purchase by fulano, with one item, made by himself. */
+    /** A purchase by fulano, with one item, made by himself — as a checkout sends it: no date, the server's. */
     private suspend fun fulanoBuys(): Purchase {
         env.loginAs("fulano")
         val purchase = Purchase().apply {
-            buyDate = Clock.System.now()
             user = User().apply { id = DBReset.FULANO_ID }
             items = mutableListOf(newItem(DBReset.FLASH_DRIVE_2GB_ID))
         }
@@ -90,15 +91,13 @@ class SecuredRestPurchaseRepositoryTest {
 
         // on someone else's behalf, or on no one's: refused
         val forAdmin = Purchase().apply {
-            buyDate = Clock.System.now()
             user = User().apply { id = DBReset.ADMIN_ID }
             items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID))
         }
         assertHttp(403) { purchases().insert(forAdmin) }
-        assertHttp(403) { purchases().insert(Purchase().apply { buyDate = Clock.System.now() }) }
+        assertHttp(403) { purchases().insert(Purchase()) }
         // the price is the server's: a customer does not send it
         val priced = Purchase().apply {
-            buyDate = Clock.System.now()
             user = User().apply { id = DBReset.FULANO_ID }
             items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID).apply { price = 0.01 })
         }
@@ -106,7 +105,6 @@ class SecuredRestPurchaseRepositoryTest {
         assertTrue(e.message!!.startsWith("HTTP 403") && "[price]" in e.message!!, e.message)
         // the buyer is written by its key only
         val renamed = Purchase().apply {
-            buyDate = Clock.System.now()
             user = User().apply { id = DBReset.FULANO_ID; name = "Someone Else" }
         }
         assertHttp(403) { purchases().insert(renamed) }
@@ -198,19 +196,21 @@ class SecuredRestPurchaseRepositoryTest {
     }
 
     @Test
-    fun customer_addsItemsToTheirOwnPurchases_butChangesNothingOnce_written() = runBlocking {
+    fun customer_addsItemsOnlyWithTheirNewPurchase_andChangesNothingOnceWritten() = runBlocking {
         val own = fulanoBuys()
 
-        val extra = newItem(DBReset.COFFEE_MAKER_ID, own.id)
-        assertTrue(items().insert(extra))
-        assertEquals(2, items().count(PurchaseItemCriteria()))
-        // a purchase is a receipt: not even its buyer changes it
-        assertHttp(403) { items().update(PurchaseItem().apply { id = extra.id; amount = 3 }, null, PurchaseItem().apply { amount = ProjectionValues.i32 }) }
+        // a purchase is a receipt: not even its buyer adds a line to it, or changes it
+        assertHttp(403) { items().insert(newItem(DBReset.COFFEE_MAKER_ID, own.id)) }
+        assertEquals(1, items().count(PurchaseItemCriteria()))
+        val ownItem = items().fetch(PurchaseItemCriteria()).single()
+        assertHttp(403) { items().update(PurchaseItem().apply { id = ownItem.id; amount = 3 }, null, PurchaseItem().apply { amount = ProjectionValues.i32 }) }
         assertHttp(403) { purchases().update(Purchase().apply { id = own.id; buyDate = Clock.System.now() }, null, Purchase().apply { buyDate = ProjectionValues.instant }) }
-        assertEquals(1, items().fetchById(extra.id!!)!!.amount)
 
         // the administrator does
         env.loginAs("admin")
+        val extra = newItem(DBReset.COFFEE_MAKER_ID, own.id)
+        assertTrue(items().insert(extra))
+        assertEquals(1, items().fetchById(extra.id!!)!!.amount)
         assertTrue(items().update(PurchaseItem().apply { id = extra.id; amount = 3 }, null, PurchaseItem().apply { amount = ProjectionValues.i32 }))
         assertEquals(3, items().fetchById(extra.id!!)!!.amount)
         assertTrue(purchases().update(Purchase().apply { id = own.id; buyDate = Clock.System.now() }, null, Purchase().apply { buyDate = ProjectionValues.instant }))
@@ -274,10 +274,61 @@ class SecuredRestPurchaseRepositoryTest {
         assertEquals(listOf(bought.id), purchases().fetch(PurchaseCriteria()).map { it.id })
         assertEquals(1, items().count(PurchaseItemCriteria()))
         assertHttp(403) {
-            purchases().insert(Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = manager.id } })
+            purchases().insert(Purchase().apply { user = User().apply { id = manager.id } })
         }
         assertHttp(403) { items().insert(newItem(DBReset.WILSON_BALL_ID, bought.id)) }
         assertHttp(403) { purchases().delete(PurchaseCriteria().withPurchaseId(bought.id)) }
+    }
+
+    @Test
+    fun customer_cannotDateAPurchase_theServerDoes() = runBlocking {
+        env.loginAs("fulano")
+        val backdated = Purchase().apply {
+            buyDate = Instant.parse("2020-01-01T00:00:00Z")
+            user = User().apply { id = DBReset.FULANO_ID }
+            items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID))
+        }
+        val e = assertThrows(RuntimeException::class.java) { runBlocking { purchases().insert(backdated) } }
+        assertTrue(e.message!!.startsWith("HTTP 403") && "[buyDate]" in e.message!!, e.message)
+
+        val before = Clock.System.now()
+        val own = fulanoBuys()
+        val dated = purchases().fetchById(own.id!!, Purchase().apply { buyDate = ProjectionValues.instant })!!.buyDate!!
+        assertTrue(dated >= before - 1.seconds && dated <= Clock.System.now() + 1.seconds, "recorded now: $dated")
+    }
+
+    @Test
+    fun aNewRowsKey_isAssignedByTheServer() = runBlocking {
+        env.loginAs("fulano")
+        val withAKey = Purchase().apply {
+            id = 900_000L
+            user = User().apply { id = DBReset.FULANO_ID }
+            items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID))
+        }
+        assertHttp(400) { purchases().insert(withAKey) }
+        val itemWithAKey = Purchase().apply {
+            user = User().apply { id = DBReset.FULANO_ID }
+            items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID).apply { id = 900_000L })
+        }
+        assertHttp(400) { purchases().insert(itemWithAKey) }
+
+        env.loginAs("admin")
+        assertHttp(400) { env.userRepo.insert(User().apply { id = 900_000L; userName = "planted"; name = "Planted"; roles = "CUSTOMER" }) }
+        assertEquals(2, purchases().count(PurchaseCriteria()))
+    }
+
+    @Test
+    fun aLineOfNoUnits_isRefused() = runBlocking {
+        env.loginAs("fulano")
+        for (units in listOf(0, -50)) {
+            val purchase = Purchase().apply {
+                user = User().apply { id = DBReset.FULANO_ID }
+                items = mutableListOf(newItem(DBReset.COFFEE_MAKER_ID).apply { amount = units })
+            }
+            assertHttp(400) { purchases().insert(purchase) }
+        }
+        env.loginAs("admin")
+        assertEquals(2, purchases().count(PurchaseCriteria()))
     }
 
     @Test

@@ -16,6 +16,8 @@ import br.com.wdc.store.persistence.repository.BaseRepositoryImpl
 import br.com.wdc.store.persistence.scheme.sequences.SQ_USER
 import br.com.wdc.store.persistence.scheme.tables.EnUser
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -78,6 +80,10 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         if (criteria.criterions().none { it.isSet() }) {
             throw InvalidRequestException("user delete requires at least one criteria field set")
         }
+        // what belongs to the user goes with it: the sessions and the intent signing secret refer to its row
+        val users = DSL.select(EN_USER.ID).from(EN_USER).where(conditions(EN_USER, criteria))
+        dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.USERID.`in`(users)).execute()
+        dsl().deleteFrom(EN_USER_INTENT_SECRET).where(EN_USER_INTENT_SECRET.USERID.`in`(users)).execute()
         return dsl().deleteFrom(EN_USER).where(conditions(EN_USER, criteria)).execute()
     }
 

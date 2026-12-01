@@ -453,6 +453,18 @@ abstract class AbstractProductRepositoryTest {
     // :: delete
 
     @Test
+    fun aDescription_keepsOnlyTheAllowedMarkup_whenWrittenAndWhenChanged() = runBlocking {
+        val hostile = "<p>Hi <b>there</b></p><script>alert(1)</script><img src=x onerror=alert(1)><a href=\"javascript:alert(1)\">x</a>"
+        val product = Product().apply { name = "Markup"; price = 1.0; description = hostile }
+        assertTrue(repo().insert(product))
+        val description = Product().apply { this.description = ProjectionValues.str }
+        assertEquals("<p>Hi <b>there</b></p><a rel=\"nofollow\">x</a>", repo().fetchById(product.id!!, description)!!.description)
+
+        assertTrue(repo().update(Product().apply { id = product.id; this.description = "<ul><li onclick=\"x()\">one</li></ul>" }, null, description))
+        assertEquals("<ul><li>one</li></ul>", repo().fetchById(product.id!!, description)!!.description)
+    }
+
+    @Test
     fun delete_byCriteria() = runBlocking {
         val keyboard = Product().apply { name = "Keyboard"; price = 80.0; description = "d" }
         val mouse = Product().apply { name = "Mouse"; price = 40.0; description = "d" }

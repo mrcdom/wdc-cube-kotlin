@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.repository.purchase
 
+import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.jooq.CriterionTranslator
@@ -24,13 +25,20 @@ import kotlin.time.toJavaInstant
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
+import kotlin.time.Clock
 
 class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
-    /** Writes the purchase and, in cascade, the items that come with it. */
-    /** Inserts the purchase and, if it went in, the items it carries (each with the item's default projection). */
+    /**
+     * Inserts the purchase and, if it went in, the items it carries (each with the item's default projection). A
+     * purchase without a date is dated now, when it is recorded: the date written goes into the projection too.
+     */
     override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
         if (bean.id == null) bean.id = dsl().nextval(SQ_PURCHASE)
+        if (bean.buyDate == null) {
+            bean.buyDate = Clock.System.now()
+            projection?.buyDate = ProjectionValues.instant
+        }
         val inserted = QUERY.insert(bean, projection)
 
         if (inserted) {

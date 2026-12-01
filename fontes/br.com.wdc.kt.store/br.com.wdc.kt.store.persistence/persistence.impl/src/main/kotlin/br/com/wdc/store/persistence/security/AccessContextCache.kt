@@ -8,7 +8,16 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
+/**
+ * The users' sessions: kept in the database ([SessionStore]), so that any backend instance answers for a session made
+ * on another, and held in memory here for speed. A copy in memory is let go of when the session ends here, and when
+ * another instance says it ended there ([SessionEvents]).
+ *
+ * A read that goes to the database runs alongside the ends: one that read a session before it ended must not put it
+ * back. Every letting go counts ([dropped]); a read holds what it found only if nothing was let go of meanwhile.
+ */
 class AccessContextCache(
     val jwtSecret: String,
     private val intentSecretStore: IntentSecretStore,
@@ -37,6 +46,9 @@ class AccessContextCache(
     private val bySessionId = ConcurrentHashMap<String, AccessContext>()
     private val refreshTokenIndex = ConcurrentHashMap<String, String>() // refreshToken → sessionId
 
+    /** How many times a copy was let go of: a read from the database holds its result only if this did not change. */
+    private val dropped = AtomicLong()
+
     val accessTokenTtl: Duration get() = ACCESS_TOKEN_TTL
 
     init {
@@ -51,13 +63,30 @@ class AccessContextCache(
     /** Drops [sessionId] from memory only: it ended elsewhere, which already took it out of the database. */
     private fun forget(sessionId: String) {
         SecurityMeters.endedElsewhere.increment()
-        bySessionId.remove(sessionId)?.let { refreshTokenIndex.remove(it.refreshToken) }
+        drop(sessionId)
+    }
+
+    /** Lets go of the copy of [sessionId] held here, if any. Counts for the reads under way ([getBySessionId]). */
+    private fun drop(sessionId: String) {
+        dropped.incrementAndGet()
+        bySessionId.remove(sessionId)?.let { refreshTokenIndex.remove(it.refreshToken, sessionId) }
+    }
+
+    private fun hold(ctx: AccessContext) {
+        bySessionId[ctx.sessionId] = ctx
+        refreshTokenIndex[ctx.refreshToken] = ctx.sessionId
+    }
+
+    /** Lets go of this very copy, if it is still the one held. */
+    private fun release(ctx: AccessContext) {
+        if (bySessionId.remove(ctx.sessionId, ctx)) refreshTokenIndex.remove(ctx.refreshToken, ctx.sessionId)
     }
 
     /** The sessions held in memory now. */
     val liveSessions: Int get() = bySessionId.size
 
     private fun forgetAll() {
+        dropped.incrementAndGet()
         bySessionId.clear()
         refreshTokenIndex.clear()
         LOG.info("Session cache cleared: notices of ended sessions may have been missed")
@@ -72,15 +101,18 @@ class AccessContextCache(
 
         val ctx = AccessContext(sessionId, userId, userName, roles, keyPair, expiresAt, refreshToken, intentSignSecret)
 
-        bySessionId[sessionId] = ctx
-        refreshTokenIndex[refreshToken] = sessionId
-
+        hold(ctx)
         sessionStore.save(ctx)
 
         LOG.info("Session created for user: {} ({}) sessionId={}", userName, userId, sessionId)
         return ctx
     }
 
+    /**
+     * Renews a session: a new one, with a new refresh token and a new key, and the user's roles and login **as stored
+     * now** — a renewal does not carry the ones signed in with. `null` if the refresh token is unknown, already spent
+     * or past its window, or the user no longer exists (the session then ends).
+     */
     fun refresh(refreshToken: String): AccessContext? {
         // Try in-memory first, fall back to DB
         var sessionId = refreshTokenIndex[refreshToken]
@@ -112,13 +144,20 @@ class AccessContextCache(
             return null
         }
 
+        // the user as stored now: a deleted user renews nothing
+        val (userName, roles) = sessionStore.currentUser(existing.userId!!) ?: run {
+            removeBySessionId(existing.sessionId)
+            LOG.info("Session of a user that no longer exists ended: ({})", existing.userId)
+            return null
+        }
+
         // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
         // arrive together, here or on two instances; the loser gets nothing (as with a token already spent)
         val spent = sessionStore.consume(
             sessionId = sessionId!!,
             refreshToken = refreshToken,
         )
-        bySessionId.remove(sessionId)
+        drop(sessionId)
         refreshTokenIndex.remove(refreshToken)
         if (!spent) {
             LOG.info("Refresh token already spent for user: {} ({})", existing.userName, existing.userId)
@@ -132,15 +171,13 @@ class AccessContextCache(
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
 
         val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
-        val ctx = AccessContext(newSessionId, existing.userId, existing.userName, existing.roles,
+        val ctx = AccessContext(newSessionId, existing.userId, userName, roles,
             generateRsaKeyPair(), expiresAt, newRefreshToken, intentSignSecret)
 
-        // Add new session
-        bySessionId[newSessionId] = ctx
-        refreshTokenIndex[newRefreshToken] = newSessionId
+        hold(ctx)
         sessionStore.save(ctx)
 
-        LOG.info("Session refreshed for user: {} ({}) newSessionId={}", existing.userName, existing.userId, newSessionId)
+        LOG.info("Session refreshed for user: {} ({}) newSessionId={}", userName, existing.userId, newSessionId)
         return ctx
     }
 
@@ -155,7 +192,8 @@ class AccessContextCache(
             return ctx
         }
 
-        // Fall back to DB (e.g. after server restart)
+        // Fall back to DB (e.g. after server restart, or a session made on another instance)
+        val droppedBefore = dropped.get()
         ctx = sessionStore.findBySessionId(sessionId) ?: return null
         if (ctx.isExpired) {
             sessionStore.deleteBySessionId(sessionId)
@@ -170,40 +208,60 @@ class AccessContextCache(
             ctx.refreshToken, intentSignSecret
         )
 
-        // Cache it in memory
-        bySessionId[sessionId] = ctx
-        refreshTokenIndex[ctx.refreshToken] = sessionId
+        // held only if nothing was let go of since the read: an end that came meanwhile may be this session's
+        if (dropped.get() == droppedBefore) {
+            hold(ctx)
+            // and one that came between the check and the hold still wins
+            if (dropped.get() != droppedBefore) release(ctx)
+        }
         return ctx
     }
 
     fun removeBySessionId(sessionId: String) {
-        val ctx = bySessionId.remove(sessionId)
-        if (ctx != null) {
-            refreshTokenIndex.remove(ctx.refreshToken)
-        }
+        drop(sessionId)
         sessionStore.deleteBySessionId(sessionId)
         events.sessionEnded(sessionId)
         LOG.info("Session removed: sessionId={}", sessionId)
     }
 
+    /**
+     * Ends the session of [refreshToken] (a sign-out). The database says whether the token is a session's current one:
+     * a copy held here may be older — a token spent since, here or on another instance — and is let go of.
+     */
     fun removeByRefreshToken(refreshToken: String): Boolean {
-        val sessionId = refreshTokenIndex[refreshToken]
-        if (sessionId != null) {
-            removeBySessionId(sessionId)
-            return true
-        }
-
-        // Try DB (session might not be in memory cache)
-        val ctx = sessionStore.findByRefreshToken(refreshToken)
-        if (ctx != null) {
+        val stored = sessionStore.findByRefreshToken(refreshToken)
+        if (stored == null) {
+            refreshTokenIndex[refreshToken]?.let(::drop)
+            refreshTokenIndex.remove(refreshToken)
+            // a row this server cannot restore (older format, another secret) still ends
             sessionStore.deleteByRefreshToken(refreshToken)
-            // not in this instance's memory, but perhaps in another's
-            events.sessionEnded(ctx.sessionId!!)
-            LOG.info("Session removed from DB: refreshToken={}", refreshToken)
-            return true
+            return false
         }
+        removeBySessionId(stored.sessionId)
+        return true
+    }
 
-        return false
+    /**
+     * Ends every session of the user — here, in the database, and on the other instances —, so that no token decides
+     * with what the user no longer is. The rows go in the caller's transaction, if there is one.
+     *
+     * @return the ids of the sessions ended
+     */
+    fun endSessionsOf(userId: Long): Set<String> {
+        val ids = LinkedHashSet(sessionStore.sessionIdsOf(userId))
+        bySessionId.values.filter { it.userId == userId }.mapTo(ids) { it.sessionId }
+        sessionStore.deleteByUser(userId)
+        endSessions(ids)
+        if (ids.isNotEmpty()) LOG.info("Sessions of user {} ended: {}", userId, ids.size)
+        return ids
+    }
+
+    /** Lets go of the copies of [sessionIds] and tells the other instances: they ended. */
+    fun endSessions(sessionIds: Collection<String>) {
+        for (sessionId in sessionIds) {
+            drop(sessionId)
+            events.sessionEnded(sessionId)
+        }
     }
 
     /** Drops the sessions whose refresh token can no longer be used, from memory and from the database. */

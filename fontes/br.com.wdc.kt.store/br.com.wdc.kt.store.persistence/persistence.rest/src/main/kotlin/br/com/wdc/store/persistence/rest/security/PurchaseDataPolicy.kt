@@ -17,7 +17,8 @@ import br.com.wdc.store.domain.user.User
  * changes it.
  *
  * - **ADMIN** reads every purchase, creates, updates and deletes them.
- * - **CUSTOMER** reads and creates its own purchases — a purchase on someone else's behalf is refused.
+ * - **CUSTOMER** reads and creates its own purchases — a purchase on someone else's behalf is refused, and so is a
+ *   date: the repository dates a purchase when it records it.
  * - **MANAGER** reads its own purchases.
  *
  * What a read asks inside `user` goes through [UserDataPolicy], and inside `items` through [PurchaseItemDataPolicy];
@@ -77,7 +78,8 @@ object PurchaseDataPolicy {
         grant(Role.CUSTOMER.name) {
             rows(OWN)
             read(Purchase::buyDate, Purchase::user, Purchase::items)
-            create(Purchase::buyDate, Purchase::user, Purchase::items)
+            // the buyer and the items: the date is the server's, as in a checkout
+            create(Purchase::user, Purchase::items)
         }
         grant(Role.MANAGER.name) {
             rows(OWN)

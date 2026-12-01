@@ -2,6 +2,8 @@ package br.com.wdc.store.persistence.security
 
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.domain.security.Role
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
@@ -145,6 +147,25 @@ class SessionStore(jwtSecret: String) {
             .where(EN_USER_SESSION.SESSION_ID.eq(sessionId))
             .and(EN_USER_SESSION.REFRESH_TOKEN.eq(refreshToken))
             .execute() == 1
+
+    /** The ids of the user's sessions. */
+    fun sessionIdsOf(userId: Long): List<String> =
+        dsl().select(EN_USER_SESSION.SESSION_ID).from(EN_USER_SESSION)
+            .where(EN_USER_SESSION.USERID.eq(userId))
+            .fetch(EN_USER_SESSION.SESSION_ID)
+            .filterNotNull()
+
+    /** Deletes every session of the user. */
+    fun deleteByUser(userId: Long) {
+        dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.USERID.eq(userId)).execute()
+    }
+
+    /** The user's login and role names as stored now; `null` when there is no such user. */
+    fun currentUser(userId: Long): Pair<String, Set<String>>? =
+        dsl().select(EN_USER.USERNAME, EN_USER.ROLES).from(EN_USER)
+            .where(EN_USER.ID.eq(userId))
+            .fetchOne()
+            ?.let { row -> row.value1()!! to Role.names(Role.parse(row.value2())) }
 
     fun deleteBySessionId(sessionId: String) {
         dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).execute()

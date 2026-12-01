@@ -24,6 +24,7 @@ Root Gradle project containing all modules of the WDC Store application.
 # Build the React client bundle the backend serves (not versioned; again after changing the client)
 (cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript && npm install && npm run build)
 
-# Run backend
+# Run backend — once before: copy work/config/application.example.toml to work/config/application.toml and set
+# security.jwt.secret in it (without it the backend does not start, unless security.insecure = true, local only)
 ./gradlew :backend:run
 ```

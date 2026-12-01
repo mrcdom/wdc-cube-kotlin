@@ -2,9 +2,11 @@ package br.com.wdc.store.persistence.rest
 
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.rest.RequestContext
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.rpc.RepositoryRpc
+import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCodec
 import br.com.wdc.store.domain.user.UserCriteria
@@ -26,6 +28,9 @@ import javax.crypto.Cipher
  * verifier with a fresh salt ([PasswordVerifiers]), which the login checks and which does not let anyone sign in:
  * with security on it must come encrypted with the session's RSA key (otherwise 400); without security there is no
  * key, and it comes as typed.
+ *
+ * **Sessions follow the user**: a change of the user's roles or login, or the user's deletion, ends the user's sessions
+ * on every instance ([AuthenticationService.endSessionsOf]) — a token never decides with what the user no longer is.
  */
 internal object UserApiController {
 
@@ -47,8 +52,32 @@ internal object UserApiController {
         rpc.doc = { op -> RepositoryApiDocs.rpcDoc("user", op) }
         // transformations, after the policy's check: the password is stored as its verifier
         rpc.beforeInsert = { user, request -> storablePassword(user, request) }
-        rpc.beforeUpdate = { data, request -> storablePassword(data.entity, request) }
+        rpc.beforeUpdate = { data, request ->
+            storablePassword(data.entity, request)
+            // what the user's sessions decide with changes: they end, and a new sign-in carries the new roles
+            val id = data.entity.id
+            if (id != null && (data.projection.roles != null || data.projection.userName != null)) endSessionsOf(id)
+        }
+        rpc.beforeDelete = { criteria, _ -> endSessionsOfDeleted(criteria) }
         rpc.register(routes)
+    }
+
+    private suspend fun endSessionsOf(userId: Long) {
+        AuthenticationService.BEAN.getOrNull()?.endSessionsOf(userId)
+    }
+
+    /** A deleted user's sessions end with the user — and must, before it: they refer to the user's row. */
+    private suspend fun endSessionsOfDeleted(criteria: UserCriteria) {
+        if (AuthenticationService.BEAN.getOrNull() == null) return
+        if (criteria.criterions().none { it.isSet() }) return // the repository refuses such a delete
+        val asked = criteria.projection
+        criteria.withProjection(User().apply { id = ProjectionValues.i64 })
+        val users = try {
+            repo().fetch(criteria)
+        } finally {
+            criteria.withProjection(asked)
+        }
+        for (user in users) endSessionsOf(user.id!!)
     }
 
     /**

@@ -26,6 +26,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         if (bean.image?.isEmpty() == true) bean.image = null // an empty image is no image
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_PRODUCT)
+        bean.description = ProductDescriptions.sanitized(bean.description)
         return QUERY.insert(bean, projection)
     }
 
@@ -46,7 +47,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.description }) {
-            step.set(EN_PRODUCT.DESCRIPTION, newBean.description)
+            step.set(EN_PRODUCT.DESCRIPTION, ProductDescriptions.sanitized(newBean.description))
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.image }) {

@@ -17,8 +17,9 @@ import br.com.wdc.store.domain.user.User
  * Who may do what with the purchase items through the REST API.
  *
  * - **ADMIN** reads every item, creates, updates and deletes them.
- * - **CUSTOMER** reads the items of its own purchases, and creates items in them — without a price: the price of an
- *   item is the price of its product when it is created, read by the repository before the INSERT.
+ * - **CUSTOMER** reads the items of its own purchases, and creates items only with the purchase they belong to (a
+ *   checkout) — without a price: the price of an item is the price of its product when it is created, read by the
+ *   repository before the INSERT. A stored purchase is a receipt: no line is added to it.
  * - **MANAGER** reads the items of its own purchases.
  *
  * What a read asks inside `purchase` goes through [PurchaseDataPolicy], and inside `product` through
@@ -87,6 +88,25 @@ object PurchaseItemDataPolicy {
         override fun toString(): String = "OWN"
     }
 
+    /**
+     * The items of a purchase being created with them — a checkout sends the purchase and its items at once, and the
+     * purchase's own policy decides whose it is. A stored purchase is a receipt: no line is added to it, so this scope
+     * reaches no stored row.
+     */
+    object IN_A_NEW_PURCHASE : RowScope<PurchaseItem, PurchaseItemCriteria> {
+        override fun restrict(group: PurchaseItemCriteria, requester: RestPrincipal) {
+            group.purchaseItemId.isIn(emptyList())
+        }
+
+        // inside a new purchase, which has no key yet: an item sent on its own names a stored one
+        override suspend fun covers(row: PurchaseItem, requester: RestPrincipal): Boolean =
+            row.purchase != null && row.purchase?.id == null
+
+        override fun projection(): PurchaseItem? = null
+
+        override fun toString(): String = "IN_A_NEW_PURCHASE"
+    }
+
     val POLICY: DataPolicy<PurchaseItem, PurchaseItemCriteria> = DataPolicy(PURCHASE_ITEM) {
         grant(Role.ADMIN.name) {
             read(PurchaseItem::amount, PurchaseItem::price, PurchaseItem::purchase, PurchaseItem::product)
@@ -97,6 +117,9 @@ object PurchaseItemDataPolicy {
         grant(Role.CUSTOMER.name) {
             rows(OWN)
             read(PurchaseItem::amount, PurchaseItem::price, PurchaseItem::purchase, PurchaseItem::product)
+        }
+        grant(Role.CUSTOMER.name) {
+            rows(IN_A_NEW_PURCHASE)
             create(PurchaseItem::amount, PurchaseItem::purchase, PurchaseItem::product)
         }
         grant(Role.MANAGER.name) {

@@ -318,7 +318,7 @@ Errors come back as `{"error": "…"}`:
 
 | Status | When |
 |---|---|
-| 400 | Invalid request: unknown `orderBy`, a malformed criterion (values that do not fit the operator, a value that does not read), `limit`/`offset`/`page`/`pageSize` that are not JSON integers or are negative, `limit` or `pageSize` above 1000 or a `fetch` without `limit` that would bring more than 1000 rows, `delete` without a filter, `update` without an id, an `anyOf` key in the criteria, an item without a product, of an unknown product or with a quantity below 1, a password that does not decrypt with the session key or is blank, a body with content after the JSON document, text with half of a surrogate pair or a number that is not finite, a constraint the data refuses (a required field without a value, a reference to a row that does not exist, a value already taken), `X-Tx-Id` missing on `/api/tx` commit, rollback or status |
+| 400 | Invalid request: unknown `orderBy`, a malformed criterion (values that do not fit the operator, a value that does not read), `limit`/`offset`/`page`/`pageSize` that are not JSON integers or are negative, `limit` or `pageSize` above 1000 or a `fetch` without `limit` that would bring more than 1000 rows, `delete` without a filter, `update` without an id, an `anyOf` key in the criteria, the key of a new row (or of a row of its collections), an item without a product, of an unknown product or with a quantity below 1, a password that does not decrypt with the session key or is blank, a body with content after the JSON document, text with half of a surrogate pair or a number that is not finite, a constraint the data refuses (a required field without a value, a reference to a row that does not exist, a value already taken), `X-Tx-Id` missing on `/api/tx` commit, rollback or status |
 | 401 | Missing or invalid token (with security enabled). A path with no route responds 404, with or without a token |
 | 403 | Refused by the data policy, with the fields at fault named in the message (`not allowed to read user fields [password]`): a field the caller's roles do not read, filter or sort by; an operation no role allows; a write of a field not granted; a row created for someone else; an update or delete by a role that does not update or delete the entity |
 | 404 | Not found: `fetch-by-id` or `GET {id}` of a row that doesn't exist or that the caller doesn't reach, the image of a product that doesn't exist, or an update of a row the caller's update grants do not reach and they cannot read either (told the same way as a missing row; no WDC Store role has such a grant today) |
@@ -354,7 +354,7 @@ Errors come back as `{"error": "…"}`:
 
 The whole model — authentication, sessions, trust boundaries, limitations — is in [Security architecture](security-architecture.md). This section covers what the persistence layer does.
 
-With `security.jwt.secret` configured, the backend requires `Authorization: Bearer` across the whole API, except `/api/auth`, reading a product image, and `/openapi.json`. Without the secret, the API is open and `/api/auth` doesn't exist: this is the development mode, and the mode of tests that don't deal with security.
+With `security.jwt.secret` configured, the backend requires `Authorization: Bearer` across the whole API, except `/api/auth`, reading a product image, and `/openapi.json`. Without the secret, the backend refuses to start unless `security.insecure = true` says it is a local run: then the API is open and `/api/auth` doesn't exist — the mode of local development and of the tests that don't deal with security.
 
 ### Data policies
 
@@ -364,8 +364,8 @@ With `security.jwt.secret` configured, the backend requires `Authorization: Bear
 |---|---|---|---|
 | `user` | reads every user (login, name, roles — never the password), creates, updates, deletes | reads their own user | reads their own user in full, the others by name with the login masked (`fulano` → `f*****`) |
 | `product` | reads, creates, updates, deletes (image included) | reads the catalog | as ADMIN |
-| `purchase` | reads every purchase, creates, updates (date, buyer), deletes | reads and creates their own purchases — for themselves only | reads their own purchases |
-| `purchase-item` | reads, creates, updates, deletes | reads the items of their own purchases, adds items to them without a price | reads the items of their own purchases |
+| `purchase` | reads every purchase, creates, updates (date, buyer), deletes | reads and creates their own purchases — for themselves only, without a date | reads their own purchases |
+| `purchase-item` | reads, creates, updates, deletes | reads the items of their own purchases; creates items only with a new purchase, without a price | reads the items of their own purchases |
 
 ```kotlin
 val POLICY: DataPolicy<Purchase, PurchaseCriteria> = DataPolicy(PURCHASE) {
@@ -378,7 +378,7 @@ val POLICY: DataPolicy<Purchase, PurchaseCriteria> = DataPolicy(PURCHASE) {
     grant(Role.CUSTOMER.name) {
         rows(OWN)                                       // group.userId.eq(me) as criteria; row.user.id == me in memory
         read(Purchase::buyDate, Purchase::user, Purchase::items)
-        create(Purchase::buyDate, Purchase::user, Purchase::items)
+        create(Purchase::user, Purchase::items)         // the date is the server's
     }
     grant(Role.MANAGER.name) {
         rows(OWN)
@@ -391,15 +391,21 @@ How the policies decide:
 
 - **Allow-wins, per row.** A user gets the grants of all their roles, but each returned row shows only what the grants **that reach that row** allow — as it is, masked, or nothing. A MANAGER sees their own login in full and the others' masked.
 - **Reading** (`fetch`, `fetch-page`, `fetch-by-id`, `GET {id}`, `count`): the rows of scoped grants are added to the criteria as alternative groups (`anyOf`), so another user's purchase is not found and not counted. A projected field no grant reads is **refused with 403, naming it** — never quietly trimmed. **Filtering or sorting by a field counts as reading it**, and takes a grant that reads it as it is (not masked).
-- **Relations follow their own entity's policy.** What a projection asks inside `purchase.user` goes through `UserDataPolicy`, inside `purchase.items` through `PurchaseItemDataPolicy`, inside `item.product` through `ProductDataPolicy`. A relation is written by its key only; the items sent with a new purchase are checked as new items of that purchase.
+- **Relations follow their own entity's policy.** What a projection asks inside `purchase.user` goes through `UserDataPolicy`, inside `purchase.items` through `PurchaseItemDataPolicy`, inside `item.product` through `ProductDataPolicy`. A relation is written by its key only; the items sent with a new purchase are checked as new items of that purchase. The rows of a collection asked by key only (`"items": []`) are restricted by their policy too.
 - **Default shapes.** A read without a projection, with security on, gets the entity's default shape cut to the role — never refused: a purchase is its receipt (date, buyer's name, items with quantity, price, and the product's name and price); an item is its quantity, price, and product (name and price); a user or a product, every field the role reads. Without security, the repository's own default (`ownFieldsProjection()`).
-- **Creating**: one grant must allow every field sent and reach the new row. The server **does not force the owner**: a purchase for someone else, or without a user, is 403 for a CUSTOMER.
+- **Creating**: the new row and the rows of its collections come without their key — the server assigns it; one sent is 400, with or without security. One grant must allow every field sent and reach the new row. The server **does not force the owner**: a purchase for someone else, or without a user, is 403 for a CUSTOMER. A CUSTOMER creates items only inside the purchase they come with (`IN_A_NEW_PURCHASE`): a stored purchase, their own included, takes no new line.
 - **Updating**: one grant must reach the stored row, allow every changed field, and still reach the row after the change (an owner cannot hand a row to someone else). A caller with no update grant on the entity gets 403. One whose update grants do not reach the row gets **404 when they cannot read it either** — the same answer as a missing row — and **403 when they can**. Purchases and items are updated only by ADMIN, over every row, so a CUSTOMER or MANAGER update of them is always 403, their own purchase included: a purchase is a receipt, only an ADMIN changes it or its items.
 - **Deleting**: only the rows of the grants that delete; without a delete grant, 403.
 - **Masks** (`Mask.keepFirst`, `Mask.keepLast`) apply to text fields; a masked field cannot be filtered, sorted by, or written by the grant that masks it.
 - **`anyOf` is server side only**: the policies use it to restrict rows; in a request, the key is refused (400).
 
 **The password is write-only.** It is declared `writeOnly` in the user's description: no grant reads it, so projecting it — directly or through `purchase.user` — is 403 (`[password]`), **with security on or off**, and it never comes back in a response. It is accepted when writing a user and **stored as a SCRAM-SHA-256 verifier** with a fresh salt (`PasswordVerifiers.fromPassword`), the form the login checks, so a user created through the API can log in: the `beforeInsert`/`beforeUpdate` hooks of `UserApiController` turn it, after the policy's check. With security on, it must come encrypted with the session's RSA public key (the `publicKey` of the login response; `RestAuthClient.encryptPassword` on the client): one that does not decrypt is refused with 400, never stored as it came. Without security there is no key, and the password comes as typed.
+
+**The date of a purchase is the server's.** The purchase repository dates a purchase that comes without one when it records it (UTC, like every `TIMESTAMP` here); the checkout (`PurchaseCreate`) sends none, and a CUSTOMER that sends one is refused (403, `[buyDate]`). A caller in process, or an ADMIN, may still state when a purchase was made.
+
+**A product's description keeps only the basic markup.** The product repository cleans it on insert and update with jsoup (`ProductDescriptions`, `Safelist.basic()`): scripts, event handlers, images and `javascript:` links are dropped. Text with half of a surrogate pair goes on as it came, for the data guard to refuse.
+
+**A user's sessions follow the user.** Deleting a user deletes, first, its sessions and intent signing secret (`UserRepositoryImpl.delete`; both refer to the user's row). Through the API, a change of a user's roles or login, or the user's deletion, also ends the user's sessions on every instance (`UserApiController`, through `AuthenticationService.endSessionsOf`, in the `beforeUpdate` and `beforeDelete` hooks).
 
 **The price of a purchase item is the server's.** On insert, alone or inside a purchase, the item repository (`PurchaseItemRepositoryImpl`) reads the product's current price itself, right before each `INSERT`, inside the caller's transaction — on every path: through the API, and in process (the remote view's checkout, the desktop). A CUSTOMER that sends a price is refused (403, `[price]`: the field is not in their create grant). An item without a product, or of one that does not exist, is refused with 400, and so is a quantity below 1. Through the API, an update that writes the price or the product also gets the product's current price (`ItemPrices`, in `PurchaseItemApiController`'s `beforeUpdate`, after the policy's check).
 

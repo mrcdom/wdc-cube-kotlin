@@ -208,6 +208,19 @@ class EntityDescriptor<E : Any, C : Criteria>(
         }
     }
 
+    /** Clears the write-only fields of [row] and of the rows it relates — a read with security off. */
+    internal fun clearWriteOnly(row: E, seen: MutableSet<Any>) {
+        if (!seen.add(row)) return
+        for (field in fields.values) {
+            val value = field.get(row) ?: continue
+            when (field.kind) {
+                Kind.VALUE -> if (field.writeOnly) field.clear(row)
+                Kind.RELATION -> field.targetEntity().clearWriteOnly(value, seen)
+                Kind.COLLECTION -> for (child in value as List<*>) if (child != null) field.targetEntity().clearWriteOnly(child, seen)
+            }
+        }
+    }
+
     /** Clears every field of [row] but the key — a related row read by its key only. */
     internal fun keepKeyOnly(row: E) {
         for (field in fields.values) if (field !== key) field.clear(row)
