@@ -27,10 +27,10 @@ The folder layout is described in [`fontes/work/README.md`](../../work/README.md
 
 ## Configuration
 
-The backend reads `config/application.toml` in the work directory. Without the file, it starts with the defaults: H2 in `data/` and **no security**. [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
+The backend reads `config/application.toml` in the work directory. It needs `security.jwt.secret`; every other key has a default (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
 
 - **Database** — H2 (default) or PostgreSQL, chosen by the `url`; connection pool; remote transactions.
-- **Security** — with `security.jwt.secret`, the API requires authentication. Without it, it stays open: development only.
+- **Security** — with `security.jwt.secret`, the API requires authentication. Without it, the backend refuses to start, unless `security.insecure = true`: then the API is open, for a local run only.
 - **Server** — port and CORS.
 - **Management** — with `management.token`, the metrics at `/metrics` (see below).
 - **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.

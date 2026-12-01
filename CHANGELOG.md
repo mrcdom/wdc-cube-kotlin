@@ -16,6 +16,7 @@ Ten modules. Breaking changes; see the [0.5.0 release notes](fontes/br.com.wdc.k
 - **`framework-commons`:** `RSA` removed (textbook RSA, unsafe); the JSON reader and writer refuse what is no JSON (content after the document, half of a surrogate pair, NaN).
 - **Repositories:** the row cap (`RowCap`, 1000) is part of the contract, the same in-process and through REST; `DataGuard` (jOOQ) refuses values no column can hold and turns a constraint violation into `ConstraintViolationException` (400).
 - **`framework-cube`:** `CubeIntent` keeps non-ASCII parameters (it uses `QueryStringBuilder`/`QueryStringParser` again).
+- **Data policies:** a new row and its children come without their key (400); a collection asked by key only goes through the related policy; with security off, write-only fields are cleared in related rows too; `RepositoryRpc.beforeDelete`.
 - **All:** the public API is checked (Kotlin ABI validation) and documented (Dokka in the javadoc jars).
 
 ## [0.4.0] — 2026-11-15
