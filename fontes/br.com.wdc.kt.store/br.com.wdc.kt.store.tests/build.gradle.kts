@@ -4,6 +4,9 @@ dependencies {
     testImplementation(project(":persistence-rest"))
     testImplementation(project(":store-scripts"))
     testImplementation(project(":store-presentation"))
+    // the remote host, for the hostile input and fault injection properties over the remote channel
+    testImplementation(project(":view-remote-host"))
+    testImplementation(project(":framework-cube-remote-backend-javalin"))
 
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)

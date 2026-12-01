@@ -134,26 +134,24 @@ internal object ProductApiController {
         return out.toByteArray()
     }
 
+    /**
+     * What goes wrong here answers with its own status, like any other route's: a refusal of the policy, an unknown
+     * product, a remote transaction that is unknown or in use. (A catch-all turned every one of them it did not list
+     * into a 500 — the 410 of an unknown `X-Tx-Id` among them.)
+     */
     private suspend fun updateImage(call: RestCall): Any? {
         val id = imageId(call)
-        try {
-            val imageBytes = call.bodyBytes()
-            // an update of the image field, by the product policy
-            ProductDataPolicy.POLICY.accessFor(call.request.principal).checkUpdate(
-                Product().apply { this.id = id; image = imageBytes },
-                Product().apply { image = ProjectionValues.bin },
-            ) { _, projection -> repo().fetchById(id, projection) }
-            val success = call.inTransaction {
-                val updated = repo().updateImage(id, imageBytes)
-                imageChanged(id)
-                updated
-            }
-            return mapOf("success" to success)
-        } catch (e: Exception) {
-            // transaction and access refusals answer with their own status
-            if (e is TransactionConflictException || e is TransactionLimitExceededException || e is AccessDeniedException || e is NotFoundException) throw e
-            LOG.error("Updating product image", e)
-            return RestResponse.status(500, mapOf("error" to "Failed to update image"))
+        val imageBytes = call.bodyBytes()
+        // an update of the image field, by the product policy
+        ProductDataPolicy.POLICY.accessFor(call.request.principal).checkUpdate(
+            Product().apply { this.id = id; image = imageBytes },
+            Product().apply { image = ProjectionValues.bin },
+        ) { _, projection -> repo().fetchById(id, projection) }
+        val success = call.inTransaction {
+            val updated = repo().updateImage(id, imageBytes)
+            imageChanged(id)
+            updated
         }
+        return mapOf("success" to success)
     }
 }
