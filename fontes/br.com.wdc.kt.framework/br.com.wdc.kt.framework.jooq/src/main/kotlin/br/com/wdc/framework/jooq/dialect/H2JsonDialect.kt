@@ -1,5 +1,6 @@
 package br.com.wdc.framework.jooq.dialect
 
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonDialect
 import br.com.wdc.framework.jooq.JsonFieldEntry
 import br.com.wdc.framework.jooq.JsonFieldType
@@ -97,10 +98,13 @@ object H2JsonDialect : JsonDialect {
         val sql = insert.getSQL(ParamType.INDEXED)
         val binds = insert.bindValues
         val generated = HashMap<String, Any?>()
+        // straight JDBC, past jOOQ's listeners: the data guard, when the DSLContext has one, is applied here by hand
+        val guarded = DataGuard.isOn(dsl)
+        if (guarded) DataGuard.check(insert)
         val count = dsl.connectionResult { connection ->
-            connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { statement ->
+            DataGuard.translating(guarded) { connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS) }.use { statement ->
                 binds.forEachIndexed { i, value -> statement.setObject(i + 1, value) }
-                val count = statement.executeUpdate()
+                val count = DataGuard.translating(guarded) { statement.executeUpdate() }
                 if (count > 0) {
                     statement.generatedKeys.use { keys ->
                         if (keys.next()) {

@@ -29,3 +29,9 @@ open class NotFoundException(message: String) : BusinessException(message)
 
 /** The operation required the server and it is not reachable. */
 open class OfflineException(cause: Throwable?) : BusinessException(cause)
+
+/**
+ * The data refuses the change: a reference to a row that does not exist (or a row still referenced), a required field
+ * without a value, a value already taken. The request is wrong — the REST layer returns 400.
+ */
+open class ConstraintViolationException(message: String) : InvalidRequestException(message)

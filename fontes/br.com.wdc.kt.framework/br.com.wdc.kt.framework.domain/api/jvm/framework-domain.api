@@ -181,6 +181,10 @@ public final class br/com/wdc/framework/domain/exception/BusinessException$Compa
 	public final fun wrap (Ljava/lang/String;Ljava/lang/Exception;)Lbr/com/wdc/framework/domain/exception/BusinessException;
 }
 
+public class br/com/wdc/framework/domain/exception/ConstraintViolationException : br/com/wdc/framework/domain/exception/InvalidRequestException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
 public class br/com/wdc/framework/domain/exception/InvalidRequestException : br/com/wdc/framework/domain/exception/BusinessException {
 	public fun <init> (Ljava/lang/String;)V
 }

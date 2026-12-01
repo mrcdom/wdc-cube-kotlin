@@ -1,6 +1,7 @@
 package br.com.wdc.store.persistence
 
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import br.com.wdc.store.domain.StoreTransactions
@@ -21,6 +22,7 @@ import org.jooq.SQLDialect
 import org.jooq.conf.RenderNameCase
 import org.jooq.conf.Settings
 import org.jooq.impl.DSL
+import org.jooq.impl.DefaultConfiguration
 
 /**
  * Bootstrap of the Store persistence over jOOQ: binds the module to the DataSource the composition root
@@ -52,7 +54,16 @@ object StoreRepositoryBootstrap {
         }
 
         // Inside a transaction the queries use the scope's connection; outside one, a standalone one in autocommit.
-        StoreDSLContext.BEAN.set(DSL.using(TransactionAwareConnectionProvider(dataSource), dialect, settings))
+        // Every statement goes through the data guard: values no column can hold, and constraint violations as 400.
+        StoreDSLContext.BEAN.set(
+            DSL.using(
+                DefaultConfiguration()
+                    .set(TransactionAwareConnectionProvider(dataSource))
+                    .set(dialect)
+                    .set(settings)
+                    .set(DataGuard()),
+            ),
+        )
         StoreTransactions.BEAN.set(TransactionServiceImpl { dataSource })
         UserRepository.BEAN.set(UserRepositoryImpl())
         ProductRepository.BEAN.set(ProductRepositoryImpl())

@@ -10,6 +10,21 @@ public final class br/com/wdc/framework/jooq/CriterionTranslator {
 	public final fun translateAny (Ljava/util/List;Lbr/com/wdc/framework/domain/criteria/Criterion;)Lorg/jooq/Condition;
 }
 
+public final class br/com/wdc/framework/jooq/DataGuard : org/jooq/ExecuteListener {
+	public static final field Companion Lbr/com/wdc/framework/jooq/DataGuard$Companion;
+	public fun <init> ()V
+	public fun exception (Lorg/jooq/ExecuteContext;)V
+	public fun executeStart (Lorg/jooq/ExecuteContext;)V
+}
+
+public final class br/com/wdc/framework/jooq/DataGuard$Companion {
+	public final fun check (Lorg/jooq/Query;)V
+	public final fun decimal (D)Ljava/math/BigDecimal;
+	public final fun isOn (Lorg/jooq/DSLContext;)Z
+	public final fun translating (ZLkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public final fun violationOf (Ljava/sql/SQLException;)Lbr/com/wdc/framework/domain/exception/ConstraintViolationException;
+}
+
 public final class br/com/wdc/framework/jooq/JsonChildQueryBuilder {
 	public final fun dsl ()Lorg/jooq/SelectJoinStep;
 	public final fun getChildTable ()Ljava/lang/Object;

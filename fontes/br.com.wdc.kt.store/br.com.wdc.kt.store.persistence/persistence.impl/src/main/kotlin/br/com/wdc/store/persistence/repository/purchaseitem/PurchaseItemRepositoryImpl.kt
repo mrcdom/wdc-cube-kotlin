@@ -3,6 +3,7 @@ package br.com.wdc.store.persistence.repository.purchaseitem
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.jooq.CriterionTranslator
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
@@ -18,7 +19,6 @@ import br.com.wdc.store.persistence.scheme.tables.EnPurchaseitem
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
-import java.math.BigDecimal
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -49,7 +49,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PURCHASEITEM.PRICE, newBean.price?.let(BigDecimal::valueOf))
+            step.set(EN_PURCHASEITEM.PRICE, newBean.price?.let(DataGuard::decimal))
             hasChanges = true
         }
         if (!hasChanges) {
@@ -167,7 +167,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
                     CriterionTranslator.translate(t.PURCHASEID, criteria.purchaseId),
                     CriterionTranslator.translate(t.PRODUCTID, criteria.productId),
                     CriterionTranslator.translate(t.AMOUNT, criteria.amount),
-                    CriterionTranslator.translate(t.PRICE, criteria.price) { BigDecimal.valueOf(it) },
+                    CriterionTranslator.translate(t.PRICE, criteria.price) { DataGuard.decimal(it) },
                     existsPurchaseOfUser(t, criteria, purchaseAlias),
                     CriterionTranslator.anyOf(criteria.anyOf) { conditions(t, it, purchaseAlias) },
                 )

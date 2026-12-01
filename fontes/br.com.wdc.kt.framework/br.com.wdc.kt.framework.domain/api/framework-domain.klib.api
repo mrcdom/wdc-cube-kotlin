@@ -353,6 +353,10 @@ open class br.com.wdc.framework.domain.exception/BusinessException : kotlin/Runt
     }
 }
 
+open class br.com.wdc.framework.domain.exception/ConstraintViolationException : br.com.wdc.framework.domain.exception/InvalidRequestException { // br.com.wdc.framework.domain.exception/ConstraintViolationException|null[0]
+    constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/ConstraintViolationException.<init>|<init>(kotlin.String){}[0]
+}
+
 open class br.com.wdc.framework.domain.exception/InvalidRequestException : br.com.wdc.framework.domain.exception/BusinessException { // br.com.wdc.framework.domain.exception/InvalidRequestException|null[0]
     constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/InvalidRequestException.<init>|<init>(kotlin.String){}[0]
 }

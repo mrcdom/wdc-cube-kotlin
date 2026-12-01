@@ -1,6 +1,7 @@
 package com.example.tasks.persistence
 
 import br.com.wdc.framework.commons.util.AtomicRef
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import com.example.tasks.data.TaskCriteria
@@ -17,6 +18,7 @@ import java.time.Duration
 import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
+import org.jooq.impl.DefaultConfiguration
 
 /**
  * The database the tasks live in, and what reaches it: a pool of connections (Agroal), the `DSLContext` the repository
@@ -45,7 +47,15 @@ object TaskDatabase {
             throw e
         }
 
-        DSL_CONTEXT.set(DSL.using(TransactionAwareConnectionProvider(dataSource), SQLDialect.H2))
+        // the data guard: values no column can hold are refused, and a constraint violation is the request's fault (400)
+        DSL_CONTEXT.set(
+            DSL.using(
+                DefaultConfiguration()
+                    .set(TransactionAwareConnectionProvider(dataSource))
+                    .set(SQLDialect.H2)
+                    .set(DataGuard()),
+            ),
+        )
         TaskTransactions.BEAN.set(TransactionServiceImpl { dataSource })
         TaskRepository.BEAN.set(TaskRepositoryImpl())
 
