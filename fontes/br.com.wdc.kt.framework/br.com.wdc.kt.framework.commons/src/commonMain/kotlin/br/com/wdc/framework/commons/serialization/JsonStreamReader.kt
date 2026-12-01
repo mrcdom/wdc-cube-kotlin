@@ -31,6 +31,9 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         private const val PEEKED_NAME = 9
         private const val PEEKED_NUMBER = 10
         private const val PEEKED_EOF = 11
+
+        /** 2^63: the first whole number a Long cannot hold. */
+        private const val LONG_LIMIT = 9.223372036854775808E18
     }
 
     private var pos = 0
@@ -57,6 +60,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         if (p != PEEKED_END_OBJECT) throw illegalState("END_OBJECT", p)
         stackSize--
         peeked = PEEKED_NONE
+        valueRead()
     }
 
     override fun beginArray() {
@@ -72,6 +76,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         if (p != PEEKED_END_ARRAY) throw illegalState("END_ARRAY", p)
         stackSize--
         peeked = PEEKED_NONE
+        valueRead()
     }
 
     override fun hasNext(): Boolean {
@@ -113,14 +118,15 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             else -> throw illegalState("STRING", p)
         }
         peeked = PEEKED_NONE
+        valueRead()
         return result
     }
 
     override fun nextBoolean(): Boolean {
         val p = ensurePeeked()
         return when (p) {
-            PEEKED_TRUE -> { consumeLiteral("true"); peeked = PEEKED_NONE; true }
-            PEEKED_FALSE -> { consumeLiteral("false"); peeked = PEEKED_NONE; false }
+            PEEKED_TRUE -> { consumeLiteral("true"); peeked = PEEKED_NONE; valueRead(); true }
+            PEEKED_FALSE -> { consumeLiteral("false"); peeked = PEEKED_NONE; valueRead(); false }
             else -> throw illegalState("BOOLEAN", p)
         }
     }
@@ -130,6 +136,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         if (p != PEEKED_NULL) throw illegalState("NULL", p)
         consumeLiteral("null")
         peeked = PEEKED_NONE
+        valueRead()
         return null
     }
 
@@ -141,6 +148,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             else -> throw illegalState("NUMBER", p)
         }
         peeked = PEEKED_NONE
+        valueRead()
         return raw.toDouble()
     }
 
@@ -152,10 +160,12 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             else -> throw illegalState("NUMBER", p)
         }
         peeked = PEEKED_NONE
+        valueRead()
         return raw.toLongOrNull() ?: run {
+            // a whole number written with a fraction or an exponent; out of range is refused, never clamped
             val d = raw.toDouble()
             val l = d.toLong()
-            if (d == l.toDouble()) l
+            if (d >= -LONG_LIMIT && d < LONG_LIMIT && d == l.toDouble()) l
             else throw NumberFormatException("Expected long but was $raw at position $pos")
         }
     }
@@ -168,6 +178,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             else -> throw illegalState("NUMBER", p)
         }
         peeked = PEEKED_NONE
+        valueRead()
         return raw.toIntOrNull() ?: run {
             val d = raw.toDouble()
             val i = d.toInt()
@@ -181,6 +192,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         if (p == PEEKED_NULL) {
             consumeLiteral("null")
             peeked = PEEKED_NONE
+            valueRead()
             return null
         }
         val raw = when (p) {
@@ -189,6 +201,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             else -> throw illegalState("NUMBER", p)
         }
         peeked = PEEKED_NONE
+        valueRead()
         return if ('.' in raw || 'e' in raw || 'E' in raw) {
             raw.toDouble()
         } else {
@@ -219,6 +232,17 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             }
             peeked = PEEKED_NONE
         } while (depth > 0)
+        valueRead()
+    }
+
+    /**
+     * Called when a value has been read whole. At the top level that is the document: only whitespace may follow it
+     * (`{"a":1}{"a":2}` or `012` is no JSON document, and reading the first value alone would take it for one).
+     */
+    private fun valueRead() {
+        if (stackSize != 1) return
+        skipWhitespace()
+        if (pos < source.length) throw syntaxError("Unexpected content after the document")
     }
 
     // ── State machine ──
@@ -342,7 +366,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             if (c == '"') {
                 val result = source.substring(start, pos)
                 pos++ // consume closing quote
-                return result
+                return wellFormed(result)
             }
             if (c == '\\') break // has escapes, use slow path
             pos++
@@ -353,7 +377,7 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
         while (pos < source.length) {
             val c = source[pos++]
             when (c) {
-                '"' -> return sb.toString()
+                '"' -> return wellFormed(sb.toString())
                 '\\' -> {
                     if (pos >= source.length) throw syntaxError("Unterminated escape sequence")
                     when (val escaped = source[pos++]) {
@@ -378,6 +402,27 @@ class JsonStreamReader(private val source: String) : ExtensibleObjectInput {
             }
         }
         throw syntaxError("Unterminated string")
+    }
+
+    /**
+     * Refuses a text with half of a surrogate pair (`"\ud800"`): it is no Unicode text, it cannot be written as UTF-8,
+     * and a database may store it and then fail on every read of the row.
+     */
+    private fun wellFormed(text: String): String {
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c.isHighSurrogate()) {
+                if (i + 1 >= text.length || !text[i + 1].isLowSurrogate()) {
+                    throw syntaxError("Half of a surrogate pair in a string")
+                }
+                i += 2
+                continue
+            }
+            if (c.isLowSurrogate()) throw syntaxError("Half of a surrogate pair in a string")
+            i++
+        }
+        return text
     }
 
     private fun readRawNumber(): String {

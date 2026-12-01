@@ -425,4 +425,29 @@ class JsonStreamWriterTest {
         val expected = """{"id":123,"name":"Test Product","price":29.99,"active":true,"description":null,"tags":["electronics","sale"],"metadata":{"created":"2026-01-01","views":1000}}"""
         assertEquals(expected, w.result())
     }
+
+    // ── What JSON cannot hold is refused ──
+
+    @Test
+    fun numbersJsonCannotHold_areRefused() {
+        for (n in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(n) }
+            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(n as Number) }
+        }
+        assertThrows<IllegalArgumentException> { JsonStreamWriter().value(Float.NaN as Number) }
+    }
+
+    @Test
+    fun halfOfASurrogatePair_isRefused() {
+        for (text in listOf("\uD800", "a\uDC00", "\uD83Dx", "x\uDE00\uD83D")) {
+            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(text) }
+        }
+    }
+
+    @Test
+    fun anEmoji_goesAndComesBack() {
+        val w = JsonStreamWriter()
+        w.value("a\uD83D\uDE00b")
+        assertEquals("a\uD83D\uDE00b", br.com.wdc.framework.commons.serialization.JsonStreamReader(w.result()).nextString())
+    }
 }
