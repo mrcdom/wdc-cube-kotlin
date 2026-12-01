@@ -9,8 +9,10 @@
 #   ./mutation.sh 'br.com.wdc.framework.jooq.*'    # the classes matching the globs (comma separated)
 #
 # Report: build/pit-reports/index.html (and mutations.csv). The generated properties (*Properties) stay out: their
-# random samples would kill a mutant one run and not the next. PIT_THREADS sets the threads (default 6);
-# PIT_TESTS narrows the tests that run (default br.com.wdc.*).
+# random samples would kill a mutant one run and not the next. The test that starts a PostgreSQL server stays out too:
+# PIT kills a test process that takes too long, and the server it started would stay. PIT_THREADS sets the threads
+# (default 6);
+# PIT_TESTS narrows the tests that run (default br.com.wdc.*); PIT_SKIP_BUILD=1 skips the compilation.
 #
 # Kotlin compiles to more bytecode than its source shows (null checks, the state machine of a suspend function, default
 # arguments), and PIT mutates bytecode: a mutant that survives in a line with none of the logic it names is one of
@@ -22,8 +24,9 @@ FONTES_DIR="$(cd "$TESTS_DIR/../.." && pwd)"
 TARGETS="${1:-br.com.wdc.*}"
 
 cd "$FONTES_DIR"
-# the classes of every module for the JVM, their tests', and the two classpaths written down
-./gradlew -q :store-tests:mutationClasspath testClasses jvmTestClasses
+# the classes of every module for the JVM, their tests', and the two classpaths written down (PIT_SKIP_BUILD=1 runs
+# on what is already compiled)
+[ -n "${PIT_SKIP_BUILD:-}" ] || ./gradlew -q :store-tests:mutationClasspath testClasses jvmTestClasses
 
 CLASSPATH=""
 MUTABLE=()
@@ -70,7 +73,7 @@ cd "$TESTS_DIR"
   --sourceDirs "$(join "${SOURCES[@]}")" \
   --targetClasses "$TARGETS" \
   --targetTests "${PIT_TESTS:-br.com.wdc.*}" \
-  --excludedTestClasses '*Properties' \
+  --excludedTestClasses '*Properties,*PostgresJsonQueryTest' \
   --excludedClasses "$GENERATED" \
   --threads "${PIT_THREADS:-6}" \
   --outputFormats HTML,CSV \

@@ -58,6 +58,31 @@ class CriterionCodecTest {
     }
 
     @Test
+    fun roundTrip_boolean_keepsFalse() {
+        val source = SampleCriteria()
+        source.active.eq(false)
+        val json = jsonObject {
+            CriterionCodec.write(
+                out = it,
+                name = "active",
+                criterion = source.active,
+                valueWriter = CriterionCodec.BOOL_OUT,
+            )
+        }
+        assertEquals("""{"active":{"p":[{"o":"EQ","v":[false]}]}}""", json)
+
+        // "not active" must not arrive as "active": the filter would select the opposite rows
+        val target = SampleCriteria()
+        CriterionCodec.read(
+            input = readerAtField(json),
+            criterion = target.active,
+            valueReader = CriterionCodec.BOOL_IN,
+        )
+        assertEquals(Operator.EQ, target.active.predicates.single().operator)
+        assertEquals(listOf<Boolean?>(false), target.active.predicates.single().values)
+    }
+
+    @Test
     fun roundTrip_text_keepsWildcards() {
         val source = SampleCriteria()
         source.name.containing("ca\"fé")

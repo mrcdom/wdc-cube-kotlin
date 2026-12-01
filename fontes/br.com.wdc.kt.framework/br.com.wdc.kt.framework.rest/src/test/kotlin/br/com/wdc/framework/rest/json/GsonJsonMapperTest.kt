@@ -1,5 +1,6 @@
 package br.com.wdc.framework.rest.json
 
+import com.google.gson.JsonParseException
 import com.google.gson.TypeAdapter
 import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
@@ -9,13 +10,16 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.time.ZonedDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class GsonJsonMapperTest {
 
@@ -98,6 +102,28 @@ class GsonJsonMapperTest {
         val mapper = GsonJsonMapper()
         assertEquals(LocalDateTime.of(2026, 1, 2, 15, 0), mapper.fromJson<AtHolder>("""{"at":"2026-01-02T12:00:00-03:00"}""").at)
         assertEquals(LocalDateTime.of(2026, 1, 2, 12, 0), mapper.fromJson<AtHolder>("""{"at":"2026-01-02T12:00:00Z"}""").at)
+    }
+
+    data class Clock(val opens: LocalTime, val meeting: ZonedDateTime)
+
+    data class LegacyHolder(val at: Date)
+
+    @Test
+    fun timesAndZonedDates_followIso_andWhatIsNoDateIsAParseError() {
+        val mapper = GsonJsonMapper()
+        val value = Clock(
+            opens = LocalTime.of(9, 30),
+            meeting = ZonedDateTime.of(LocalDateTime.of(2026, 9, 27, 9, 0), ZoneOffset.ofHours(-3)),
+        )
+        val json = mapper.toJson(value)
+        assertEquals("""{"opens":"09:30:00","meeting":"2026-09-27T09:00:00-03:00"}""", json)
+        assertEquals(value, mapper.fromJson<Clock>(json))
+
+        // the request's fault, said as such: not whatever the date parser throws
+        assertFailsWith<JsonParseException> { mapper.fromJson<DayHolder>("""{"d":"27/09/2026"}""") }
+        assertFailsWith<JsonParseException> { mapper.fromJson<AtHolder>("""{"at":"soon"}""") }
+        assertFailsWith<JsonParseException> { mapper.fromJson<LegacyHolder>("""{"at":"soon"}""") }
+        assertFailsWith<JsonParseException> { mapper.fromJson<Clock>("""{"opens":"25:00","meeting":"2026-09-27T09:00:00-03:00"}""") }
     }
 
     @Test

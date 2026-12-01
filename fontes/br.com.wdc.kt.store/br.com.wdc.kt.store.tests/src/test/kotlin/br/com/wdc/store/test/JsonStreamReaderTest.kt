@@ -968,6 +968,77 @@ class JsonStreamReaderTest {
         assertEquals(1000L, JsonStreamReader("1e3").nextLong())
     }
 
+    @Test
+    fun contentAfterATopLevelValue_isRefused_whateverReadIt() {
+        assertThrows<IllegalStateException> { JsonStreamReader("[1] x").apply { beginArray(); nextInt() }.endArray() }
+        assertThrows<IllegalStateException> { JsonStreamReader("false x").nextBoolean() }
+        assertThrows<IllegalStateException> { JsonStreamReader("1.5 x").nextDouble() }
+        assertThrows<IllegalStateException> { JsonStreamReader("7 x").nextNumber() }
+        assertThrows<IllegalStateException> { JsonStreamReader("null x").nextNumber() }
+    }
+
+    // ── Whole numbers at the limits of their types ──
+
+    @Test
+    fun wholeNumbers_keepTheirType_upToItsLimits() {
+        // an Int as long as it fits, a Long from the first value that does not
+        val largestInt: Number? = JsonStreamReader("2147483647").nextNumber()
+        val smallestInt: Number? = JsonStreamReader("-2147483648").nextNumber()
+        val aboveInt: Number? = JsonStreamReader("2147483648").nextNumber()
+        val belowInt: Number? = JsonStreamReader("-2147483649").nextNumber()
+        assertTrue(largestInt is Int && largestInt == Int.MAX_VALUE, "$largestInt")
+        assertTrue(smallestInt is Int && smallestInt == Int.MIN_VALUE, "$smallestInt")
+        assertTrue(aboveInt is Long && aboveInt == 2147483648L, "$aboveInt")
+        assertTrue(belowInt is Long && belowInt == -2147483649L, "$belowInt")
+
+        // the smallest Long, written with an exponent, is still a Long; one step beyond either end is refused
+        assertEquals(Long.MIN_VALUE, JsonStreamReader("-9.223372036854775808E18").nextLong())
+        assertThrows<NumberFormatException> { JsonStreamReader("9.223372036854775808E18").nextLong() }
+        assertThrows<NumberFormatException> { JsonStreamReader("-9.3E18").nextLong() }
+    }
+
+    // ── Malformed text is a syntax error, wherever it stops ──
+
+    @Test
+    fun anEmptyArray_mayHoldWhitespace() {
+        for (json in listOf("[ ]", "[\n\t]")) {
+            val r = JsonStreamReader(json)
+            r.beginArray()
+            assertFalse(r.hasNext(), json)
+            r.endArray()
+        }
+    }
+
+    @Test
+    fun aDocumentCutShort_isASyntaxError() {
+        // the reader answers with its own error, never with an index out of the text
+        assertThrows<IllegalStateException> { JsonStreamReader("[").apply { beginArray() }.hasNext() }
+        for (json in listOf("\"a\\n", "\"a\\", "\"\\u12", "\"abc")) {
+            assertThrows<IllegalStateException>(json) { JsonStreamReader(json).nextString() }
+        }
+        for (json in listOf("1e", "1e+", "1.", "-")) {
+            assertThrows<IllegalStateException>(json) { JsonStreamReader(json).nextDouble() }
+        }
+    }
+
+    @Test
+    fun aLiteral_mustBeSpelledWhole() {
+        for (json in listOf("tru", "txyz", "fals", "falsy", "nul", "nope", "[tru]", "[nul]")) {
+            assertThrows<IllegalStateException>(json) { readWhole(json) }
+        }
+    }
+
+    @Test
+    fun false_readsAsText_andIsSkipped() {
+        assertEquals("false", JsonStreamReader("false").nextString())
+
+        val r = JsonStreamReader("[false,1]")
+        r.beginArray()
+        r.skipValue()
+        assertEquals(1, r.nextInt())
+        r.endArray()
+    }
+
     private fun readWhole(json: String) {
         val r = JsonStreamReader(json)
         when (r.peek()) {
@@ -977,5 +1048,27 @@ class JsonStreamReaderTest {
             SerializationToken.NULL -> r.nextNull<Any>()
             else -> r.nextString()
         }
+    }
+
+    @Test
+    fun aUnicodeEscape_isFourHexDigits_andNothingElse() {
+        assertEquals("A", JsonStreamReader("\"\\u0041\"").nextString())
+        assertEquals("\u00e9", JsonStreamReader("\"\\u00E9\"").nextString())
+        // a sign was taken as part of the number, and a letter that is no digit failed as a number, not as JSON
+        for (json in listOf("\"\\u+041\"", "\"\\u-041\"", "\"\\uZZZZ\"", "\"\\u 041\"", "\"\\u00g1\"")) {
+            assertThrows<IllegalStateException>(json) { JsonStreamReader(json).nextString() }
+        }
+    }
+
+    @Test
+    fun aControlCharacter_insideAString_mustBeEscaped() {
+        assertEquals("a\nb", JsonStreamReader("\"a\\nb\"").nextString())
+        for (raw in listOf("\n", "\t", "\u0000", "\u001f")) {
+            // alone, and after an escape (the reader takes another path once it has seen one)
+            assertThrows<IllegalStateException> { JsonStreamReader("\"a${raw}b\"").nextString() }
+            assertThrows<IllegalStateException> { JsonStreamReader("\"\\\\a${raw}b\"").nextString() }
+        }
+        // the first character that needs no escape
+        assertEquals("a b", JsonStreamReader("\"a b\"").nextString())
     }
 }

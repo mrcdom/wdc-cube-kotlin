@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.ClientInputException
 import com.google.gson.JsonParser
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -343,5 +344,61 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 2.0, "ping" to true, RemoteBrowserPresenter.VSID to mapOf("x" to 1.0)))
         assertEquals(listOf("Unexpected error"), app.alerts)
         assertEquals(2, lastAnswer()["requestId"].asInt, "the message was answered")
+    }
+
+    // :: What brings the views again
+
+    /** The ids of the scopes the last answer carries. */
+    private fun scopesOfTheLastAnswer(): List<String> =
+        lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }
+
+    @Test
+    fun aPageThatStarts_orNamesAViewTheHostNoLongerHas_getsEveryViewAgain_thoughNoneChanged() {
+        val browser = RemoteBrowserPresenter.VSID
+        val everyView = setOf(browser, "0123456789ab:1")
+        hello()
+        send(mapOf("requestId" to 1.0, "ping" to true))
+        assertTrue(!lastAnswer().has("scopes"), "nothing changed since the handshake")
+
+        // -1 on the browser's view: the page started (again), where its address says
+        send(mapOf("requestId" to 2.0, "event" to listOf("$browser:-1"), browser to mapOf("p.path" to "")))
+        assertEquals(2, lastAnswer()["requestId"].asInt)
+        assertEquals(everyView, scopesOfTheLastAnswer().toSet())
+
+        // an event of a view released long ago: the client lost track of what is on screen
+        send(mapOf("requestId" to 3.0, "event" to listOf("0123456789ab:9:1")))
+        assertEquals(3, lastAnswer()["requestId"].asInt)
+        assertEquals(everyView, scopesOfTheLastAnswer().toSet())
+        assertEquals(emptyList<String>(), app.alerts)
+    }
+
+    @Test
+    fun whenAViewDoesNotTakeWhatWasTyped_itIsDrawnAgainAsItIs() {
+        val page = "0123456789ab:1"
+        hello()
+
+        // the client's mistake: discarded, no alert, and the client gets the view as the host has it
+        app.page.onSync { throw ClientInputException("not what this view takes") }
+        send(mapOf("requestId" to 1.0, page to mapOf("x" to 1.0)))
+        assertEquals(1, lastAnswer()["requestId"].asInt)
+        assertEquals(listOf(page), scopesOfTheLastAnswer())
+        assertEquals(emptyList<String>(), app.alerts)
+
+        // the application's own failure: told in the alert, and the view goes along
+        app.page.onSync { error("the application's own failure") }
+        send(mapOf("requestId" to 2.0, page to mapOf("x" to 1.0)))
+        assertEquals(setOf(RemoteBrowserPresenter.VSID, page), scopesOfTheLastAnswer().toSet())
+        assertEquals(listOf("Unexpected error"), app.alerts)
+    }
+
+    @Test
+    fun theKeepAliveOfAnOpenPage_givesTheSessionMoreLife() {
+        hello()
+        app.remote.expireMoment = 0
+
+        // 2 on the browser's view: the page is still open
+        send(mapOf("requestId" to 1.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:2")))
+
+        assertTrue(app.remote.expireMoment > System.currentTimeMillis())
     }
 }

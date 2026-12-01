@@ -94,6 +94,57 @@ class SecurityTest {
     }
 
     @Test
+    fun hasAnyRole_refusesACallerWithNoneOfTheRoles() {
+        assertEquals(403, customer().get("/admin-prefixed").status)
+        assertEquals("""{"message":"Access denied."}""", customer().get("/admin-prefixed").body)
+        assertEquals("admin", admin().get("/admin-prefixed").body)
+    }
+
+    @Test
+    fun combinedRules_askForACredential_onlyWhenNoSideLetsAnAnonymousCallerPass() {
+        val open = AccessRules.permitAll
+        val signedIn = AccessRules.authenticated
+        assertTrue((open and signedIn).requiresAuthentication)
+        assertTrue((signedIn and open).requiresAuthentication)
+        assertFalse((open and open).requiresAuthentication)
+        assertFalse((open or signedIn).requiresAuthentication, "the open side may let an anonymous caller pass")
+        assertFalse((signedIn or open).requiresAuthentication)
+        assertTrue((signedIn or signedIn).requiresAuthentication)
+    }
+
+    @Test
+    fun anAnonymousCaller_refusedByARuleThatAsksNoCredential_isForbidden_notUnauthenticated() {
+        // with the default statuses the two refusals differ: 401 asks the client to sign in, 403 says it would not help
+        val api = RestApi {
+            security { authenticator = BearerAuthenticator { token -> users[token] } }
+            get("/closed", rule = AccessRules.denyAll, public = true) { _ -> "never" }
+            get("/private") { _ -> "private" }
+        }
+        RestTestServer(api).use { server ->
+            assertEquals(403, server.client().get("/closed").status)
+            assertEquals(403, server.client().bearer("t-admin").get("/closed").status)
+            assertEquals(401, server.client().get("/private").status)
+            assertEquals("private", server.client().bearer("t-admin").get("/private").body)
+        }
+    }
+
+    @Test
+    fun aRefusedCredentialOnAPublicRoute_isRejected_whenTheApplicationAsksForIt() {
+        val api = RestApi {
+            security {
+                authenticator = BearerAuthenticator { token -> users[token] }
+                rejectInvalidCredentialsOnPublicRoutes = true
+            }
+            get("/open", public = true) { call -> call.principal?.id ?: "anonymous" }
+        }
+        RestTestServer(api).use { server ->
+            assertEquals(401, server.client().bearer("bogus").get("/open").status)
+            assertEquals("anonymous", server.client().get("/open").body)
+            assertEquals("1", server.client().bearer("t-admin").get("/open").body)
+        }
+    }
+
+    @Test
     fun ruleOverPathParameters() {
         assertEquals("20", customer().get("/store/20").body)
         assertEquals(403, customer().get("/store/10").status)

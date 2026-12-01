@@ -1,11 +1,17 @@
 package br.com.wdc.framework.commons.util
 
+/**
+ * Actions to run later, the last pushed first — what a start-up registers to undo itself at shutdown.
+ *
+ * Every action runs, also when one before it failed: the first failure is thrown once all have run, with the others
+ * suppressed in it. (An action that fails must not keep the ones under it — closing a pool, say — from running.)
+ */
 class Defer : AutoCloseable {
 
-    private var actionStack: () -> Unit = {}
+    private var actions = ArrayList<() -> Unit>()
 
     fun push(action: () -> Unit) {
-        actionStack = join(action, actionStack)
+        actions.add(action)
     }
 
     override fun close() {
@@ -13,22 +19,22 @@ class Defer : AutoCloseable {
     }
 
     fun run() {
-        try {
-            actionStack()
-        } finally {
-            actionStack = {}
+        val toRun = actions
+        actions = ArrayList()
+        var failure: Throwable? = null
+        for (i in toRun.indices.reversed()) {
+            try {
+                toRun[i]()
+            } catch (e: Throwable) {
+                if (failure == null) failure = e else failure.addSuppressed(e)
+            }
         }
+        failure?.let { throw it }
     }
 
+    /** Takes over the actions of [other], which run before the ones already here. */
     fun absorb(other: Defer) {
-        actionStack = join(other.actionStack, actionStack)
-        other.actionStack = {}
-    }
-
-    private companion object {
-        fun join(a: () -> Unit, b: () -> Unit): () -> Unit = {
-            a()
-            b()
-        }
+        actions.addAll(other.actions)
+        other.actions = ArrayList()
     }
 }

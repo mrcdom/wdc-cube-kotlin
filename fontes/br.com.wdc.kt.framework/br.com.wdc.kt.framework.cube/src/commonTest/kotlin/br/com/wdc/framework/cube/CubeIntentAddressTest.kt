@@ -2,6 +2,8 @@ package br.com.wdc.framework.cube
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** An intent's address is read back the same: what [CubeIntent.toString] writes, [CubeIntent.parse] reads. */
 class CubeIntentAddressTest {
@@ -37,5 +39,103 @@ class CubeIntentAddressTest {
     @Test
     fun withoutParameters_theAddressIsThePlace() {
         assertEquals("home", CubeIntent.parse("home").toString())
+    }
+
+    @Test
+    fun aList_repeatsTheName_andComesBackAsAList() {
+        val intent = CubeIntent.parse("place")
+        intent.setParameter(
+            name = "tag",
+            value = listOf("a", null, "b c"),
+        )
+        intent.setParameter(
+            name = "n",
+            value = arrayOf<Any?>(1, null, 2),
+        )
+        assertEquals("place?tag=a&tag=b+c&n=1&n=2", intent.toString(), "an element that is null is left out")
+
+        val back = CubeIntent.parse(intent.toString())
+        assertEquals(listOf("a", "b c"), back.getParameterValue("tag"))
+        assertEquals(listOf("1", "2"), back.getParameterValue("n"))
+
+        // with nothing to write, the address is the place alone
+        val empty = CubeIntent.parse("place")
+        empty.setParameter(
+            name = "tag",
+            value = listOf<String?>(null),
+        )
+        assertEquals("place", empty.toString())
+    }
+
+    @Test
+    fun whatAnAddressTakesAsIs_isNotEscaped_andTheRestGoesByItsUtf8Bytes() {
+        // the address is what the host signs and the browser shows: its exact text matters, not only the round trip
+        val intent = CubeIntent.parse("place")
+        intent.setParameter(
+            name = "q",
+            value = "AZaz09-_.*",
+        )
+        assertEquals("place?q=AZaz09-_.*", intent.toString())
+
+        // the characters right outside each range, a space and one that takes two bytes
+        intent.setParameter(
+            name = "q",
+            value = "@[`{/:~ é",
+        )
+        assertEquals("place?q=%40%5B%60%7B%2F%3A%7E+%C3%A9", intent.toString())
+    }
+
+    @Test
+    fun anEscape_isReadWithHexDigitsOfEitherCase() {
+        assertEquals("JOjo9", CubeIntent.parse("place?q=%4A%4F%6a%6f%39").getParameterValue("q"))
+        assertEquals("ï", CubeIntent.parse("place?q=%C3%AF").getParameterValue("q"))
+        assertEquals("ï", CubeIntent.parse("place?q=%c3%af").getParameterValue("q"))
+    }
+
+    @Test
+    fun anEscapeCutShort_losesNeitherItsParameterNorTheOthers() {
+        val atTheEnd = CubeIntent.parse("place?x=1&q=100%")
+        assertEquals("1", atTheEnd.getParameterValue("x"))
+        assertEquals("100", atTheEnd.getParameterValue("q"))
+
+        val oneDigit = CubeIntent.parse("place?x=1&q=a%4")
+        assertEquals("1", oneDigit.getParameterValue("x"))
+        assertEquals("a4", oneDigit.getParameterValue("q"))
+
+        // a character of two bytes whose second byte never came whole
+        val halfACharacter = CubeIntent.parse("place?x=1&q=%C3%A")
+        assertEquals("1", halfACharacter.getParameterValue("x"))
+        assertNotNull(halfACharacter.getParameterValue("q"))
+    }
+
+    @Test
+    fun aNumberThatDoesNotRead_isTheDefault_orNone() {
+        // an id comes from the address, which anyone can type: what is no number is as good as absent
+        val intent = CubeIntent.parse("place?id=7&page=x")
+        assertEquals(7L, intent.getParameterAsLong("id"))
+        assertEquals(7, intent.getParameterAsInteger("id"))
+        assertNull(intent.getParameterAsLong("page"))
+        assertNull(intent.getParameterAsInteger("page"))
+        assertNull(intent.getParameterAsLong("absent"))
+        assertNull(intent.getParameterAsInteger("absent"))
+
+        val longOrDefault = intent.getParameterAsLong(
+            name = "page",
+            defaultValue = 3L,
+        )
+        assertEquals(3L, longOrDefault)
+        val intOrDefault = intent.getParameterAsInteger(
+            name = "page",
+            defaultValue = 3,
+        )
+        assertEquals(3, intOrDefault)
+    }
+
+    @Test
+    fun removingAParameter_givesWhatItHeld_andTheAddressNoLongerCarriesIt() {
+        val intent = CubeIntent.parse("place?sign=abc&x=1")
+        assertEquals("abc", intent.removeParameter("sign"))
+        assertNull(intent.removeParameter("sign"))
+        assertEquals("place?x=1", intent.toString())
     }
 }

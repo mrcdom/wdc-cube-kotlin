@@ -11,9 +11,11 @@ import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import io.javalin.Javalin
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.WebSocket
+import java.nio.channels.ClosedChannelException
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
@@ -37,14 +39,15 @@ class DispatcherControllerTest {
         JsonInputFactory.installCommon()
     }
 
-    /** A session that outlives its connection, as a signed-in user's does. */
-    private class TestApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    /** A session that outlives its connection, as a signed-in user's does — or does not, as a visitor's. */
+    private class TestApplication(id: String, private val outlivesItsConnection: Boolean) :
+        CubeApplication(emptyList()), RemoteApplication {
         class PageScope : Scope()
 
         override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope())
         val alerts = CopyOnWriteArrayList<String>()
 
-        override fun keepsSessionWithoutConnection() = true
+        override fun keepsSessionWithoutConnection() = outlivesItsConnection
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
             alerts += message
@@ -58,7 +61,15 @@ class DispatcherControllerTest {
         }
     }
 
-    private val registry = RemoteApplicationRegistry(::TestApplication)
+    /** Whether the sessions made from now on outlive their connection. */
+    private var outlivesItsConnection = true
+
+    private val registry = RemoteApplicationRegistry { id ->
+        TestApplication(
+            id = id,
+            outlivesItsConnection = outlivesItsConnection,
+        )
+    }
     private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
     private val sessionId = RemoteAppSecurity.newSessionId()
 
@@ -205,5 +216,52 @@ class DispatcherControllerTest {
             }
         }).get(5, TimeUnit.SECONDS)
         assertEquals(4001, closed.poll(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun aSessionThatDoesNotOutliveItsConnection_isReleasedWhenItsSocketCloses() {
+        outlivesItsConnection = false
+        val client = Client()
+        client.hello()
+        assertNotNull(client.next())
+        val session = assertNotNull(app())
+
+        client.close()
+
+        waitUntil("the session is released") { app() == null }
+        assertTrue(session.remote.browserView.released)
+    }
+
+    @Test
+    fun eachMessageHandled_isToldToTheRegistry_withHowLongItTook_andThatItDidNotFail() {
+        val told = CopyOnWriteArrayList<Pair<Long, Boolean>>()
+        registry.onMessage { nanos, failed -> told += nanos to failed }.use {
+            val client = Client()
+            client.hello()
+            assertNotNull(client.next())
+            client.send("""{"requestId":0,"ping":true}""")
+            assertNotNull(client.next())
+            // told after the answer went out
+            waitUntil("both messages were told") { told.size == 2 }
+
+            for ((nanos, failed) in told) {
+                assertTrue(nanos in 0..TimeUnit.SECONDS.toNanos(5), "took $nanos ns")
+                assertTrue(!failed)
+            }
+            client.close()
+        }
+    }
+
+    @Test
+    fun aFailureOfTheSocketItself_isToldApartFromOneOfTheSession() {
+        // the client went away: routine, and its user gets no alert once back
+        assertTrue(DispatcherHandler.isDisconnection(IOException("Broken pipe")))
+        assertTrue(DispatcherHandler.isDisconnection(RuntimeException("writing", ClosedChannelException())))
+        assertTrue(DispatcherHandler.isDisconnection(IOException("Sending response", IOException("Connection reset"))))
+
+        // what failed while the session answered comes wrapped in an IOException that is not the socket's
+        assertTrue(!DispatcherHandler.isDisconnection(IOException("Sending response", IllegalStateException("the application's own"))))
+        assertTrue(!DispatcherHandler.isDisconnection(IllegalStateException("the application's own")))
+        assertTrue(!DispatcherHandler.isDisconnection(null))
     }
 }

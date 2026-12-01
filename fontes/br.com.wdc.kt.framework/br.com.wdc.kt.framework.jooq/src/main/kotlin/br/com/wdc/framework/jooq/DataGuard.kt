@@ -15,7 +15,7 @@ import kotlin.time.Instant
 
 /**
  * What every statement of a repository goes through, whoever calls it — a presenter in the server or the REST API.
- * Install it on the `DSLContext` (`DefaultConfiguration().set(DataGuard())`, or [DataGuard.configure]):
+ * Install it on the `DSLContext` (`DefaultConfiguration().set(DataGuard())`):
  *
  * - a value no column can hold is refused before the statement runs ([InvalidRequestException]): text with half of a
  *   surrogate pair, which a database may store and then fail to read back (H2 does: every listing of the table fails

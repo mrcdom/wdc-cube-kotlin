@@ -553,6 +553,9 @@ class RemoteApplicationSupport(
         } catch (e: Exception) {
             LOG.error("commitComputedState", e)
         }
+        // a derived field may have changed a view already taken for this message: it goes now, as it is, and not
+        // again in the next one
+        views.forEach { dirtyViewMap.remove(it.instanceId) }
         val written = HashSet<String>()
         var pending = views
         while (pending.isNotEmpty()) {

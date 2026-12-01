@@ -65,6 +65,29 @@ class SessionTakenOverTest {
     fun anUnknownSession_isNothingToRelease() {
         assertFalse(registry.releaseIdle("unknown"))
     }
+
+    @Test
+    fun aSessionMadeHere_isToldAsSoonAsItIsMade_andNotWhenItIsOnlyFound() {
+        val created = ArrayList<String>()
+        registry.onCreated { created += it }.use {
+            newApp("told-at-once")
+            assertEquals(listOf("told-at-once"), created)
+
+            newApp("told-at-once")
+            assertEquals(listOf("told-at-once"), created)
+        }
+    }
+
+    @Test
+    fun aSessionLetGoOfForBeingIdle_isReleased_notOnlyForgotten() {
+        val app = newApp("idle-with-views")
+        assertFalse(app.remote.browserView.released)
+
+        assertTrue(registry.releaseIdle("idle-with-views"))
+
+        assertTrue(app.remote.browserView.released)
+        assertTrue(app.remote.liveViews().isEmpty(), "its views no longer hear their scopes")
+    }
 }
 
 /** The transport tells the registry of each message it handled ([RemoteApplicationRegistry.messageHandled]). */

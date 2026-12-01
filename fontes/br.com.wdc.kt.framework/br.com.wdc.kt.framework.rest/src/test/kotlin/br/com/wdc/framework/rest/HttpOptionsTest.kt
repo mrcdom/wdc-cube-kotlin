@@ -111,6 +111,69 @@ class HttpOptionsTest {
     }
 
     @Test
+    fun cors_theServersOwnOrigin_isItsHostAndPort_andOnlyThat() {
+        // with every origin allowed, the headers tell a cross-origin request from one of the server's own
+        RestTestServer(api { cors { anyOrigin() } }).use { server ->
+            fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
+            assertNull(allowOrigin(server.baseUrl), "the server's own origin is not a CORS request")
+            assertEquals("*", allowOrigin("http://127.0.0.1:${server.port - 1}"), "another port is another origin")
+            assertEquals("*", allowOrigin("http://localhost:${server.port}"), "and so is another host on the same port")
+            assertEquals("*", allowOrigin("http://127.0.0.1"), "without a port, the origin is on the scheme's own")
+        }
+    }
+
+    @Test
+    fun cors_aWildcardReachesSubdomainsOnly_andTheDefaultPortMayBeWritten() {
+        RestTestServer(api { cors { allowOrigins("https://*.apps.example", "https://ok.example") } }).use { server ->
+            fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
+            assertEquals("https://a.b.apps.example", allowOrigin("https://a.b.apps.example"))
+            assertNull(allowOrigin("https://evilapps.example"), "a name that merely ends like the domain is not its subdomain")
+            assertNull(allowOrigin("https://apps.example.evil.test"))
+            assertNull(allowOrigin("http://a.apps.example"), "the scheme is part of the origin")
+            assertNull(allowOrigin("https://a.apps.example:8443"), "and so is the port")
+
+            assertEquals("https://ok.example:443", allowOrigin("https://ok.example:443"), "the scheme's own port, written out")
+            assertNull(allowOrigin("https://ok.example:8443"))
+            assertNull(allowOrigin("https://ok.example.evil.test"))
+        }
+    }
+
+    @Test
+    fun cors_thePreflightAnswersWhatWasAsked_andCredentialsGoOnlyWhenAllowed() {
+        fun preflight(server: RestTestServer, vararg asked: Pair<String, String>) =
+            server.client().send("OPTIONS", "/small", extraHeaders = mapOf("Origin" to "https://ok.example", *asked))
+
+        RestTestServer(api { cors { allowOrigins("https://ok.example"); allowCredentials = true; maxAge = 0 } }).use { server ->
+            val both = preflight(server, "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone")
+            assertEquals("DELETE", both.header("Access-Control-Allow-Methods"))
+            assertEquals("X-Timezone", both.header("Access-Control-Allow-Headers"))
+            assertEquals("0", both.header("Access-Control-Max-Age"), "zero is an age too: do not cache")
+            assertEquals("true", both.header("Access-Control-Allow-Credentials"))
+
+            val methodOnly = preflight(server, "Access-Control-Request-Method" to "PUT")
+            assertEquals("PUT", methodOnly.header("Access-Control-Allow-Methods"))
+            assertNull(methodOnly.header("Access-Control-Allow-Headers"))
+            assertEquals("0", methodOnly.header("Access-Control-Max-Age"))
+
+            assertEquals("true", server.client().header("Origin", "https://ok.example").get("/small").header("Access-Control-Allow-Credentials"))
+        }
+        RestTestServer(api { cors { allowOrigins("https://ok.example") } }).use { server ->
+            val answer = preflight(server, "Access-Control-Request-Method" to "PUT")
+            assertEquals("https://ok.example", answer.header("Access-Control-Allow-Origin"))
+            assertNull(answer.header("Access-Control-Max-Age"), "no age unless one is configured")
+            assertNull(answer.header("Access-Control-Allow-Credentials"))
+        }
+        // reflecting the caller's origin is how "any origin" goes with credentials
+        RestTestServer(api { cors { reflectClientOrigin = true; allowCredentials = true } }).use { server ->
+            val response = server.client().header("Origin", "https://anywhere.example").get("/small")
+            assertEquals("https://anywhere.example", response.header("Access-Control-Allow-Origin"))
+            assertEquals("true", response.header("Access-Control-Allow-Credentials"))
+        }
+        // and CORS turned on with nothing allowed is a mistake in the configuration
+        assertFailsWith<IllegalArgumentException> { RestTestServer(api { cors { } }).close() }
+    }
+
+    @Test
     fun cors_anyOriginWithCredentials_isAConfigurationError() {
         assertFailsWith<IllegalArgumentException> {
             RestTestServer(api { cors { anyOrigin(); allowCredentials = true } }).close()

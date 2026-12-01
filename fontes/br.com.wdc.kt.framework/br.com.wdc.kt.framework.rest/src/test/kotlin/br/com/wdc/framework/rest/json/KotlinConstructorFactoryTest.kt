@@ -1,7 +1,12 @@
 package br.com.wdc.framework.rest.json
 
 import com.google.gson.JsonParseException
+import com.google.gson.TypeAdapter
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import com.google.gson.stream.JsonWriter
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,7 +45,63 @@ class KotlinConstructorFactoryTest {
 
     class TransientRequired(val id: Long, @Transient val tenant: String)
 
+    /** Reads only text: handed a null, it fails. */
+    class Shout : TypeAdapter<String>() {
+        override fun write(out: JsonWriter, value: String?) {
+            out.value(value?.uppercase())
+        }
+
+        override fun read(input: JsonReader): String = input.nextString().uppercase()
+    }
+
+    /** Handles the null itself. */
+    class OrBlank : TypeAdapter<String>() {
+        override fun write(out: JsonWriter, value: String?) {
+            out.value(value)
+        }
+
+        override fun read(input: JsonReader): String {
+            if (input.peek() == JsonToken.NULL) {
+                input.nextNull()
+                return ""
+            }
+            return input.nextString()
+        }
+    }
+
+    data class Adapted(
+        @JsonAdapter(Shout::class) val code: String?,
+        @JsonAdapter(OrBlank::class, nullSafe = false) val label: String?,
+    )
+
     private val mapper = GsonJsonMapper(JsonOptions.springDefaults())
+
+    @Test
+    fun aMissingField_andANullOne_areToldApart_byTheirJsonName() {
+        val missing = assertFailsWith<JsonParseException> { mapper.fromJson<Order>("""{"id":7}""") }
+        assertEquals("Missing required field 'customer'", missing.message)
+        val nulled = assertFailsWith<JsonParseException> { mapper.fromJson<Order>("""{"id":7,"customer":null}""") }
+        assertEquals("Field 'customer' must not be null", nulled.message)
+
+        assertEquals("Missing required field 'customer_name'", assertFailsWith<JsonParseException> { mapper.fromJson<Named>("{}") }.message)
+        assertEquals(
+            "Field 'customer_name' must not be null",
+            assertFailsWith<JsonParseException> { mapper.fromJson<Named>("""{"customerName":null}""") }.message,
+        )
+    }
+
+    @Test
+    fun nullElements_amongObjects_areRead() {
+        val read = mapper.fromJson<List<Order?>>("""[null,{"id":1,"customer":"Ana"},null,{"id":2,"customer":"Bia"}]""")
+        assertEquals(listOf(null, Order(1, "Ana", null), null, Order(2, "Bia", null)), read)
+    }
+
+    @Test
+    fun fieldAdapter_seesANull_onlyIfItIsNotNullSafe() {
+        assertEquals(Adapted("AB", "x"), mapper.fromJson<Adapted>("""{"code":"ab","label":"x"}"""))
+        // null safe (the default): the null never reaches the adapter; otherwise the adapter answers for it
+        assertEquals(Adapted(null, ""), mapper.fromJson<Adapted>("""{"code":null,"label":null}"""))
+    }
 
     @Test
     fun transientParameters_areNotReadFromJson() {

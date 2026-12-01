@@ -314,4 +314,21 @@ class TransactionServiceImplTest {
         assertEquals(listOf(1, 2), db.ids())
         assertEquals(2, db.acquired.get())
     }
+
+    // :: The block's result
+
+    @Test
+    fun everyPropagation_returnsWhatTheBlockReturned() {
+        runBlocking {
+            assertEquals("new", tx.requiresNew { "new" })
+            assertEquals("outside", tx.notSupported { "outside" })
+            assertEquals("alone", tx.supports { "alone" })
+            tx.required {
+                assertEquals("joined", tx.mandatory { "joined" })
+                assertEquals("supported", tx.supports { "supported" })
+                assertEquals("beside", tx.requiresNew { "beside" })
+                assertEquals("suspended", tx.notSupported { "suspended" })
+            }
+        }
+    }
 }
