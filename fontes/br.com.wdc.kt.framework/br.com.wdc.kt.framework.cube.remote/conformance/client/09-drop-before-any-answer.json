@@ -1,0 +1,55 @@
+{
+  "description": "A page says in its handshake whether it is a new one. It is, until the host answers one of its handshakes: a socket that drops before that is followed by another handshake of a new page — none of the page's requests went out. After that it is not, even while it has seen no request answered (-1): when its socket drops before any answer, the next handshake says so, and the host answers with the last request it ran. The client takes the host's word: what it had queued up to there is done, and does not go again.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "newPage": true, "protocol": 1 } },
+    { "closeSocket": 1006 },
+
+    { "expectReconnect": true },
+    { "expectSent": { "ping": true, "requestId": -1, "newPage": true, "clientKey": "$string", "protocol": 1 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "event": ["7b32e816a191:0:-1"] } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:fire", "event": ["c0ffee000001:1:1"] } },
+    { "closeSocket": 1006 },
+
+    { "expectReconnect": true },
+    {
+      "expectSent": {
+        "ping": true,
+        "requestId": -1,
+        "newPage": false,
+        "clientKey": "$string",
+        "protocol": 1,
+        "event": "$absent"
+      }
+    },
+    {
+      "receive": {
+        "requestId": "${fire}",
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 1, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectNothingSent": true },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 1 } } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "event": ["c0ffee000001:1:1"] } }
+  ]
+}

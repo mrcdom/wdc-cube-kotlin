@@ -27,6 +27,7 @@
   "common.ok": "OK",
   "common.total": "Total:",
   "error.cartNotAvailable": "O carrinho não está disponível. Aguarde um momento e tente de novo.",
+  "error.cartPricesChanged": "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
   "error.connectionFailed": "Não foi possível falar com o servidor. Verifique sua conexão.",
   "error.databaseOffline": "O banco de dados está fora do ar!",
   "error.databaseOfflineRetry": "O banco de dados está fora do ar no momento. Aguarde um momento e tente de novo.",

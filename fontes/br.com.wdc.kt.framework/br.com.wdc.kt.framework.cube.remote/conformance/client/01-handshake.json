@@ -1,8 +1,17 @@
 {
-  "description": "A client starts with the handshake — its key and version, on a new socket — and sends nothing else before the host answers it. Then the requests that waited go out (the browser's start, with the page's address), and the scopes the answer brought are the client's.",
+  "description": "A client starts with the handshake — its key and version, and that its page is a new one, on a new socket — and sends nothing else before the host answers it. Then the requests that waited go out (the browser's start, with the page's address), and the scopes the answer brought are the client's.",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "ping": true, "requestId": -1, "clientKey": "$string", "protocol": 1, "event": "$absent" } },
+    {
+      "expectSent": {
+        "ping": true,
+        "requestId": -1,
+        "newPage": true,
+        "clientKey": "$string",
+        "protocol": 1,
+        "event": "$absent"
+      }
+    },
     { "expectNothingSent": true },
     {
       "receive": {

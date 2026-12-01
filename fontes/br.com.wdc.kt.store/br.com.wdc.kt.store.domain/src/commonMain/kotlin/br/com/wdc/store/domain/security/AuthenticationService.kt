@@ -29,7 +29,7 @@ interface AuthenticationService {
 
     /**
      * Ends every session of the user, on every server instance, so that no token decides with what the user no longer
-     * is: called when the user's roles or login change, and when the user is deleted. A client keeps no one else's
+     * is: called when the user's roles, login or password change, and when the user is deleted. A client keeps no one else's
      * sessions: there, it does nothing.
      */
     suspend fun endSessionsOf(userId: Long) {}

@@ -59,7 +59,10 @@ class RestTransactions {
 
     var refuseWritesOutsideOpenTransaction: Boolean = true
 
-    /** The id the client gives each call; a `transactional` route carries a write out once per owner and id. */
+    /**
+     * The id the client gives each call; a `transactional` route carries a write out once per owner, id, method and
+     * address.
+     */
     var requestHeader: String = "X-Request-Id"
 
     /**
@@ -110,13 +113,25 @@ class RestTransactions {
     }
 
     /**
-     * Runs [write] once for the request: a copy of the same call — same owner ([ownerKey]) and [requestHeader] — gets
-     * the answer of the first, without being carried out. It is what a `transactional` route goes through, around
-     * [run]; a call without the header, or without an owner key, runs as it comes.
+     * Runs [write] once for the request: a copy of the same call — same owner ([ownerKey]), same [requestHeader],
+     * same method and same address — gets the answer of the first, without being carried out. It is what a
+     * `transactional` route goes through, around [run]; a call without the header, or without an owner key, runs as
+     * it comes.
+     *
+     * The address is the one the client sent — the path of the request, not the pattern of the route, and the query
+     * string with it: `/orders/1` and `/orders/2` are two writes, and so are `/orders/1?force=true` and `/orders/1`.
+     * A copy an HTTP client sends by itself is the same request to the letter; anything else with the same id is
+     * another call, and is carried out.
      */
     suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
         val writes = idempotentWrites ?: return write()
-        return writes.once(ownerKey(request), request.header(requestHeader), write)
+        val query = request.http.queryString()?.takeIf { it.isNotEmpty() }
+        return writes.once(
+            ownerKey = ownerKey(request),
+            requestId = request.header(requestHeader),
+            call = request.method + " " + request.path + (query?.let { "?$it" } ?: ""),
+            write = write,
+        )
     }
 
     /** Runs [block] in the transaction that fits the request (see the class). */

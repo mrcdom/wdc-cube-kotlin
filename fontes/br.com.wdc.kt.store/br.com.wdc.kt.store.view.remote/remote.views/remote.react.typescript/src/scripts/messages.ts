@@ -34,6 +34,7 @@ export type MessageKey =
   | 'common.ok'
   | 'common.total'
   | 'error.cartNotAvailable'
+  | 'error.cartPricesChanged'
   | 'error.connectionFailed'
   | 'error.databaseOffline'
   | 'error.databaseOfflineRetry'
@@ -111,6 +112,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'common.ok': 'OK',
     'common.total': 'Total:',
     'error.cartNotAvailable': 'The cart is not available. Please wait a moment and try again.',
+    'error.cartPricesChanged': 'The prices have changed. Check the new total and buy again to confirm.',
     'error.connectionFailed': 'Failed to communicate with the server. Check your connection.',
     'error.databaseOffline': 'The database is offline!',
     'error.databaseOfflineRetry': 'The database is currently offline. Please wait a moment and try again.',
@@ -187,6 +189,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'common.ok': 'OK',
     'common.total': 'Total:',
     'error.cartNotAvailable': 'O carrinho não está disponível. Aguarde um momento e tente de novo.',
+    'error.cartPricesChanged': 'Os preços mudaram. Confira o novo total e compre de novo para confirmar.',
     'error.connectionFailed': 'Não foi possível falar com o servidor. Verifique sua conexão.',
     'error.databaseOffline': 'O banco de dados está fora do ar!',
     'error.databaseOfflineRetry': 'O banco de dados está fora do ar no momento. Aguarde um momento e tente de novo.',

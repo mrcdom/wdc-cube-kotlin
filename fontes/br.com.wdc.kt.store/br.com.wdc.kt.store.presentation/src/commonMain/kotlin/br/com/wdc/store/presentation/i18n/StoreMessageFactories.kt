@@ -87,6 +87,9 @@ fun Message.Companion.commonTotal(): Message = Message(MessageKeys.CommonTotal)
 /** The cart is not available. Please wait a moment and try again. */
 fun Message.Companion.errorCartNotAvailable(): Message = Message(MessageKeys.ErrorCartNotAvailable)
 
+/** The prices have changed. Check the new total and buy again to confirm. */
+fun Message.Companion.errorCartPricesChanged(): Message = Message(MessageKeys.ErrorCartPricesChanged)
+
 /** Failed to communicate with the server. Check your connection. */
 fun Message.Companion.errorConnectionFailed(): Message = Message(MessageKeys.ErrorConnectionFailed)
 

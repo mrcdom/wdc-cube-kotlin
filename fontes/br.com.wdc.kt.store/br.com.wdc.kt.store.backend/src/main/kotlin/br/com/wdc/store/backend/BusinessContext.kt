@@ -127,10 +127,15 @@ class BusinessContext(private val config: AppConfig) {
 
     /**
      * Without `security.jwt.secret` there is no sign-in and no data policy: the REST API would serve anyone everything.
-     * The backend starts that way only when `security.insecure = true` says it is a local run.
+     * The backend starts that way only when `security.insecure = true` says it is a local run. A secret that is set
+     * has to be one ([JwtSecretRule]): too short, or the example's text, and the backend does not start either.
      */
-    private fun requireSecurityOrInsecure() {
-        if (!StoreConfig.jwtSecret.isNullOrBlank()) return
+    internal fun requireSecurityOrInsecure() {
+        val jwtSecret = StoreConfig.jwtSecret
+        if (!jwtSecret.isNullOrBlank()) {
+            JwtSecretRule.require(jwtSecret)
+            return
+        }
         check(config.getBoolean("security.insecure", false)) {
             "security.jwt.secret is not set: the REST API would answer without authentication. " +
                 "Set it, or set security.insecure = true for a local run only"

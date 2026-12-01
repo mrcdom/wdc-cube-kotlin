@@ -5,8 +5,9 @@ package br.com.wdc.framework.cube.remote
  * scopes, released views). It goes up only when the wire changes in a way an older side cannot read.
  *
  * The client sends its version in the handshake (`"protocol": 1`, with its `clientKey`); the host answers with the
- * version it speaks (with its `serverKey`). A handshake with a version the host does not speak — or with none — and any
- * message before an accepted handshake are answered with [UNSUPPORTED] and the versions the host speaks:
+ * version it speaks (with its `serverKey`). The handshake may also say whether the page is a new one (`"newPage"`,
+ * optional: a field added without a new version, since a side that does not know it loses nothing it had). A handshake
+ * with a version the host does not speak — or with none — and any message before an accepted handshake are answered with [UNSUPPORTED] and the versions the host speaks:
  * `{"requestId": …, "error": "unsupported-protocol", "protocols": [1]}`. The client then tells the user the page is out
  * of date. A message that is not one of the protocol's ([malformed]) is discarded. The shared conformance fixtures (`conformance/` of the remote framework) describe it message by message.
  */
@@ -24,7 +25,11 @@ object RemoteProtocol {
     /** The largest request id: the largest integer every client represents exactly (a JavaScript number's). */
     const val MAX_REQUEST_ID = (1L shl 53) - 1
 
-    /** The `requestId` of the handshake of a new page, which counts its requests from the start. */
+    /**
+     * The `requestId` of the handshake of a page that saw no request answered. Such a page is a new one, which counts
+     * its requests from the start, unless its handshake says otherwise (`"newPage": false`: it made requests on a
+     * socket that dropped before any answer, and they may have run).
+     */
     const val NEW_PAGE = -1L
 
     /**
@@ -48,7 +53,7 @@ object RemoteProtocol {
     /**
      * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId` is an
      * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings, whose `ping` is
-     * a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
+     * a boolean, whose `newPage` is a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
      * line in the log — it is not a failure of the host, and nothing the user did.
      */
     fun malformed(request: Map<String, Any?>?): String? {
@@ -61,6 +66,7 @@ object RemoteProtocol {
         val event = request["event"]
         if (event != null && (event !is List<*> || event.any { it !is String })) return "its event is not a list of strings"
         if (request.containsKey("ping") && request["ping"] !is Boolean) return "its ping is not a boolean"
+        if (request.containsKey("newPage") && request["newPage"] !is Boolean) return "its newPage is not a boolean"
         return null
     }
 }

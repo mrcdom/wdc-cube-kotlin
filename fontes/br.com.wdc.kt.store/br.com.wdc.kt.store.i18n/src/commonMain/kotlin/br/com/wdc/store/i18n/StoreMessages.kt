@@ -50,6 +50,7 @@ object MessageKeys {
     const val CommonOk = "common.ok"
     const val CommonTotal = "common.total"
     const val ErrorCartNotAvailable = "error.cartNotAvailable"
+    const val ErrorCartPricesChanged = "error.cartPricesChanged"
     const val ErrorConnectionFailed = "error.connectionFailed"
     const val ErrorDatabaseOffline = "error.databaseOffline"
     const val ErrorDatabaseOfflineRetry = "error.databaseOfflineRetry"
@@ -181,6 +182,9 @@ fun Messages.commonTotal(): String = text(MessageKeys.CommonTotal)
 
 /** The cart is not available. Please wait a moment and try again. */
 fun Messages.errorCartNotAvailable(): String = text(MessageKeys.ErrorCartNotAvailable)
+
+/** The prices have changed. Check the new total and buy again to confirm. */
+fun Messages.errorCartPricesChanged(): String = text(MessageKeys.ErrorCartPricesChanged)
 
 /** Failed to communicate with the server. Check your connection. */
 fun Messages.errorConnectionFailed(): String = text(MessageKeys.ErrorConnectionFailed)
@@ -354,6 +358,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "common.ok" to "OK",
     "common.total" to "Total:",
     "error.cartNotAvailable" to "The cart is not available. Please wait a moment and try again.",
+    "error.cartPricesChanged" to "The prices have changed. Check the new total and buy again to confirm.",
     "error.connectionFailed" to "Failed to communicate with the server. Check your connection.",
     "error.databaseOffline" to "The database is offline!",
     "error.databaseOfflineRetry" to "The database is currently offline. Please wait a moment and try again.",
@@ -431,6 +436,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "common.ok" to "OK",
     "common.total" to "Total:",
     "error.cartNotAvailable" to "O carrinho não está disponível. Aguarde um momento e tente de novo.",
+    "error.cartPricesChanged" to "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
     "error.connectionFailed" to "Não foi possível falar com o servidor. Verifique sua conexão.",
     "error.databaseOffline" to "O banco de dados está fora do ar!",
     "error.databaseOfflineRetry" to "O banco de dados está fora do ar no momento. Aguarde um momento e tente de novo.",

@@ -133,6 +133,35 @@ class CartManager {
     }
 
     /**
+     * Brings the cart to what its products cost now ([prices], by product id): each item takes its product's current
+     * price, and an item whose product is not there — it no longer exists, and cannot be bought — leaves the cart.
+     * Answers the ids of the products that left.
+     */
+    fun reprice(prices: Map<Long, Double>): List<Long> {
+        val gone = ArrayList<Long>()
+        val it = cart.iterator()
+        while (it.hasNext()) {
+            val cartItem = it.next()
+            val price = prices[cartItem.id]
+            if (price == null) {
+                gone.add(cartItem.id)
+                it.remove()
+            } else {
+                cartItem.price = price
+            }
+        }
+
+        // the header counter and the cart kept for a reload hold quantities, not prices: they change only with an item
+        if (gone.isNotEmpty()) {
+            for (listener in ArrayList(changeListenerMap.values)) {
+                listener()
+            }
+        }
+
+        return gone
+    }
+
+    /**
      * Buys what is in the cart ([PurchaseCreate]), empties it and tells the listeners; answers the purchase id.
      * Once the purchase is recorded it is made, whatever a listener does: a listener that fails (the home reloading
      * its panels with the network gone) is logged, and the caller still gets the purchase — told of a failure, the

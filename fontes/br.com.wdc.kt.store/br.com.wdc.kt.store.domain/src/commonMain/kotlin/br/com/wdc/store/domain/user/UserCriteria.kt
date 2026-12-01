@@ -28,6 +28,14 @@ class UserCriteria : Criteria {
     fun hasUserName(): Boolean = userName.isSet()
     fun withUserName(value: String?): UserCriteria = if (value == null) this else userName.eq(value)
 
+    /**
+     * The login as a sign-in compares it ([LoginKey]): `withLogin("Admin ")` finds `admin`. [userName] is the login
+     * as it was written, compared exactly.
+     */
+    val loginKey = TextCriterion(this, "loginKey")
+    fun hasLoginKey(): Boolean = loginKey.isSet()
+    fun withLogin(value: String?): UserCriteria = if (value == null) this else loginKey.eq(LoginKey.of(value))
+
     val name = TextCriterion(this, "name")
     fun hasName(): Boolean = name.isSet()
     fun withName(value: String?): UserCriteria = if (value == null) this else name.eq(value)
@@ -36,7 +44,7 @@ class UserCriteria : Criteria {
     fun hasRoles(): Boolean = roles.isSet()
     fun withRoles(value: String?): UserCriteria = if (value == null) this else roles.eq(value)
 
-    override fun criterions(): List<Criterion<*, *>> = listOf(userId, userName, name, roles)
+    override fun criterions(): List<Criterion<*, *>> = listOf(userId, userName, loginKey, name, roles)
 
     /**
      * The alternative groups (see [Criteria.anyOf]): server-side only — the REST data policies restrict the rows a

@@ -4,7 +4,6 @@ import br.com.wdc.store.domain.security.AuthResult
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.store.persistence.security.SessionEvents
@@ -51,7 +50,6 @@ class SessionEventsTest {
         val instanceA = AuthenticationService.BEAN.get()
         PostgresSessionEvents(env.dataSource).start().use { events ->
             val instanceB = AuthenticationServiceImpl(
-                rawUserRepo = UserRepository.BEAN.get(),
                 jwtSecret = SECRET,
                 sessionEvents = events,
             )
@@ -75,7 +73,6 @@ class SessionEventsTest {
         // why the events exist: with none, B keeps the session in memory after A ended it
         val instanceA = AuthenticationService.BEAN.get()
         val instanceB = AuthenticationServiceImpl(
-            rawUserRepo = UserRepository.BEAN.get(),
             jwtSecret = SECRET,
             sessionEvents = SessionEvents.LOCAL,
         )

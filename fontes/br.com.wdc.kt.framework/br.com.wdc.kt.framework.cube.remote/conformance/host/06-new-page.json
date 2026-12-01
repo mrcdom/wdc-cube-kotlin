@@ -1,0 +1,54 @@
+{
+  "description": "A handshake may say whether its page is a new one (newPage). A page that made requests on a socket that dropped before any answer reached it still knows of no answer (-1), but says it is not new: the host keeps its count and answers with the last request it ran, so the page drops those from its queue, and one sent again is not run again. A page that says it is new — the first handshake of a page, repeated until one is answered; a reload keeps the session — counts from the start, whatever the page before ran. A newPage that is no boolean is no message of the protocol: discarded, unanswered.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1, "newPage": true },
+      "expect": {
+        "requestId": -1,
+        "ping": true,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "id": "${counter}", "count": 0 }
+        ]
+      }
+    },
+    {
+      "send": { "requestId": 0, "event": ["${counter}:1"] },
+      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 1 }] }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:1"] },
+      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 2 }] }
+    },
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1, "newPage": false },
+      "expect": {
+        "requestId": 1,
+        "ping": true,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "${counter}" },
+          { "id": "${counter}", "count": 2 }
+        ]
+      }
+    },
+    { "send": { "requestId": 0, "event": ["${counter}:1"] }, "expectNothing": true },
+    { "send": { "requestId": 1, "event": ["${counter}:1"] }, "expectNothing": true },
+    {
+      "send": { "requestId": 2, "event": ["${counter}:1"] },
+      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 3 }] }
+    },
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1, "newPage": "no" },
+      "expectNothing": true
+    },
+    { "send": { "requestId": 2, "event": ["${counter}:1"] }, "expectNothing": true },
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1, "newPage": true },
+      "expect": { "requestId": -1, "ping": true }
+    },
+    {
+      "send": { "requestId": 0, "event": ["${counter}:1"] },
+      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 4 }] }
+    }
+  ]
+}

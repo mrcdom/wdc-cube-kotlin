@@ -45,6 +45,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     private var helloSent = false
     private var helloAnswered = false
 
+    /**
+     * Whether the host answered a handshake of this page, on any of its sockets. Until then none of the page's requests
+     * went out, so the host has run none: the handshake says the page is new (`newPage`), and the host counts requests
+     * from the start — it may hold the count of the page before, when a reload kept the session. After it, the page
+     * says it is not new, even if it still saw no request answered: the ones it sent on a socket that dropped may
+     * have run, and the host answers with the last one that did.
+     */
+    private var pageAnswered = false
+
     /** The last message going out: each waits for the one before it, and for its secrets to be ciphered. */
     private var sending: Job? = null
 
@@ -169,6 +178,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 if (socket === ws && ws.readyState == WebSocket.OPEN) {
                     val hello: dynamic = js("({ ping: true })")
                     hello.requestId = lastProcessedId
+                    hello.newPage = !pageAnswered
                     hello.path = bridge.path
                     hello.clientKey = clientKey
                     hello.protocol = RemoteBridge.PROTOCOL_VERSION
@@ -191,7 +201,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 disconnected(event)
             }
         }
-        ws.onmessage = { event -> receive(JSON.parse((event as MessageEvent).data as String)) }
+        // a message of a socket this page already replaced says nothing about the one it has now: taken for its
+        // handshake's answer, it would open the queue before the host answered
+        ws.onmessage = { event -> if (socket === ws) receive(JSON.parse((event as MessageEvent).data as String)) }
     }
 
     private fun receive(response: dynamic) {
@@ -221,6 +233,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         // the first message on this socket answers the hello: the requests that waited can go
         if (helloSent && !helloAnswered) {
             helloAnswered = true
+            pageAnswered = true
             bridge.sessionAccepted()
         }
 

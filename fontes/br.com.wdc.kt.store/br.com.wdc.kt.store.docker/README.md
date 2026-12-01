@@ -12,7 +12,7 @@ Two backend instances behind nginx, as [running-several-instances.md](../../../d
 ## Running it
 
 ```bash
-cp .env.example .env    # fill in three secrets: openssl rand -hex 24
+cp .env.example .env    # fill in three secrets: openssl rand -hex 24 (a JWT secret under 32 bytes is refused)
 ./prepare.sh            # builds the backend and the web clients with Gradle, and stages them in build/context
 docker compose up -d --build --wait
 python3 check.py        # checks it end to end

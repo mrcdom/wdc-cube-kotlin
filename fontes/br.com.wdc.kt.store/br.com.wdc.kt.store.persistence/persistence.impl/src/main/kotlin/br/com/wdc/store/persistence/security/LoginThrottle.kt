@@ -3,6 +3,7 @@ package br.com.wdc.store.persistence.security
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -156,7 +157,8 @@ class LoginThrottle(
     }
 
     private fun key(userName: String): String {
-        val key = userName.trim().lowercase()
+        // by the login as a sign-in compares it: every way of typing one login is counted as that login
+        val key = LoginKey.of(userName)
         if (key.length <= MAX_KEY) return key
         val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
         return "#" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }

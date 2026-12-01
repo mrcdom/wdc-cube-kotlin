@@ -1066,8 +1066,9 @@ private suspend fun onRemove(productId: Long?) {
     }
 }
 
-// ✅ suspend — does I/O (cart.commit) and navigates (ReceiptKeys.flip)
+// ✅ suspend — does I/O (the prices read again, cart.commit) and navigates (ReceiptKeys.flip)
 private suspend fun onBuy() {
+    // … reads the current prices (ProductPricesQuery); a total other than the one shown is shown, not bought …
     val purchaseId = cart.commit(app.subject!!)  // ← suspend: persists the purchase
     ReceiptKeys(app).apply { this.purchaseId = purchaseId; purchaseMade = true }.flip()  // ← suspend: navigates
 }

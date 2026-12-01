@@ -113,12 +113,16 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
 
     /**
      * The handshake every socket starts with: the client's key and version; the host's key comes in the answer, and
-     * both derive the connection's key. [lastSeen] is the last request the client saw answered (`-1`: a new page).
+     * both derive the connection's key. [lastSeen] is the last request the client saw answered (`-1`: none).
+     * [newPage] is what the handshake says of the page: `true` when none of its requests went out yet (the host counts
+     * from the start), `false` when some did — a page that reconnects, even one that saw no answer —, and `null` to
+     * leave the field out, as a client from before it existed does.
      */
-    fun hello(lastSeen: Long = -1): JsonObject {
+    fun hello(lastSeen: Long = -1, newPage: Boolean? = lastSeen < 0): JsonObject {
         val pair: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val clientKey = Base64.getEncoder().encodeToString(pair.public.encoded)
-        send("""{"requestId":$lastSeen,"ping":true,"clientKey":"$clientKey","protocol":1}""")
+        val page = if (newPage == null) "" else ""","newPage":$newPage"""
+        send("""{"requestId":$lastSeen,"ping":true,"clientKey":"$clientKey","protocol":1$page}""")
         while (true) {
             val message = next() ?: error("the host did not answer the handshake")
             val answer = JsonParser.parseString(message).asJsonObject

@@ -95,6 +95,7 @@ class UserCodec : ModelCodec<User, UserCriteria> {
         CriterionCodec.refuseAnyOf(criteria)
         CriterionCodec.write(out, "userId", criteria.userId, CriterionCodec.LONG_OUT)
         CriterionCodec.write(out, "userName", criteria.userName, CriterionCodec.STRING_OUT)
+        CriterionCodec.write(out, "loginKey", criteria.loginKey, CriterionCodec.STRING_OUT)
         CriterionCodec.write(out, "name", criteria.name, CriterionCodec.STRING_OUT)
         CriterionCodec.write(out, "roles", criteria.roles, CriterionCodec.STRING_OUT)
         criteria.orderBy?.let { out.name("orderBy").value(it.name) }
@@ -104,6 +105,7 @@ class UserCodec : ModelCodec<User, UserCriteria> {
         when (fieldName) {
             "userId" -> CriterionCodec.read(input, criteria.userId, CriterionCodec.LONG_IN)
             "userName" -> CriterionCodec.read(input, criteria.userName, CriterionCodec.STRING_IN)
+            "loginKey" -> CriterionCodec.read(input, criteria.loginKey, CriterionCodec.STRING_IN)
             "name" -> CriterionCodec.read(input, criteria.name, CriterionCodec.STRING_IN)
             "roles" -> CriterionCodec.read(input, criteria.roles, CriterionCodec.STRING_IN)
             "orderBy" -> CriterionCodec.readOrderBy(input, UserCriteria.OrderBy.entries)?.let { criteria.withOrderBy(it) }

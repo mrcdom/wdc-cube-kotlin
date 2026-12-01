@@ -153,7 +153,7 @@ class RemoteApplicationSupport(
     /**
      * The last client request this session ran. A request is run once: one that comes again — sent before a socket
      * dropped and sent anew on the next — is not read again, and the handshake's answer tells the client up to where
-     * it can drop its queue. A handshake with `-1` is a new page, which counts from the start again.
+     * it can drop its queue. The handshake of a new page ([isNewPage]) counts from the start again.
      */
     private var processedRequestId: Long = -1L
     private var historyDirty: Boolean = false
@@ -446,7 +446,7 @@ class RemoteApplicationSupport(
                 null
             }
             // a new page counts its requests from the start
-            if ((request["requestId"] as? Number)?.toLong() == RemoteProtocol.NEW_PAGE) processedRequestId = -1L
+            if (isNewPage(request)) processedRequestId = -1L
             // a new connection gets every view again: what was sent to the one before may never have arrived (a send
             // to a socket that is going away fails without a word), and a new page has none
             updateAllViews()
@@ -518,6 +518,20 @@ class RemoteApplicationSupport(
         // the client named a view it should no longer have: it gets everything again
         if (viewNotFound) updateAllViews()
         return requestId != null
+    }
+
+    /**
+     * Whether the handshake [request] is of a page none of whose requests ran here: the session then counts requests
+     * from the start again (a page that reloads keeps its session, which may have run the requests of the page before).
+     *
+     * The page says so itself, in `newPage`. Without that field — a client from before it existed — a handshake that
+     * saw no request answered (`-1`) is taken for a new page; which is wrong for a page whose first requests ran but
+     * whose socket dropped before any answer reached it: counted from the start, its requests, sent again, would run
+     * again. With `newPage: false` the count is kept, and the answer tells that page the last request run.
+     */
+    private fun isNewPage(request: Map<String, Any?>): Boolean {
+        val stated = request["newPage"] as? Boolean
+        return stated ?: ((request["requestId"] as? Number)?.toDouble() == RemoteProtocol.NEW_PAGE.toDouble())
     }
 
     /** The id an answer to [request] carries: its own — a handshake's may be the new page's `-1` —, or the last one's. */

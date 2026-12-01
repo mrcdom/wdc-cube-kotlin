@@ -1,7 +1,7 @@
 # 0031. A sign-in attempt is counted before it is judged, and a session is made only with what the user is
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0018](0018-failed-sign-ins-in-the-database.md))
+- **Status:** Accepted (amends [0018](0018-failed-sign-ins-in-the-database.md)); what its last consequence left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md)
 
 ## Context
 

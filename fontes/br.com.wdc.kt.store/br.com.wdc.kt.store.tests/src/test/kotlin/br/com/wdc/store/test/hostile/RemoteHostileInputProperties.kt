@@ -184,6 +184,8 @@ class RemoteHostileInputProperties {
         val extra = Arb.element(
             "", "", "", "\"ping\":true", "\"ping\":\"yes\"", "\"protocol\":1,\"clientKey\":\"AAAA\"", "\"protocol\":2",
             "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"clientKey\":5", "\"path\":{}", "\"path\":\"home?sign=x\"",
+            "\"newPage\":true", "\"newPage\":\"yes\"", "\"protocol\":1,\"clientKey\":\"AAAA\",\"newPage\":false",
+            "\"protocol\":1,\"clientKey\":\"AAAA\",\"newPage\":1",
         ).bind()
         val parts = ArrayList<String>()
         if (id != null) parts += "\"requestId\":$id"

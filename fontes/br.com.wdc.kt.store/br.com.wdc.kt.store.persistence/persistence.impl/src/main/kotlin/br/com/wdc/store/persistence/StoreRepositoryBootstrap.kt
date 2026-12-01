@@ -93,7 +93,6 @@ object StoreRepositoryBootstrap {
     fun initializeSecurity(jwtSecret: String, refreshTokenTtlDays: Int = 7, cleanUp: Defer, events: SessionEvents? = null) {
         val sessionEvents = events ?: sessionEvents(cleanUp)
         val service = AuthenticationServiceImpl(
-            rawUserRepo = UserRepository.BEAN.get(),
             jwtSecret = jwtSecret,
             refreshTokenTtlDays = refreshTokenTtlDays,
             sessionEvents = sessionEvents,

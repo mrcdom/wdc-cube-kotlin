@@ -33,6 +33,8 @@ object UserDataPolicy {
         value(User::name, PV.str)
         value(User::roles, PV.str)
         criterion("userId", User::id)
+        // the login as a sign-in compares it: who may filter by the login may filter by it
+        criterion("loginKey", User::userName)
         orderings { c ->
             when (c.orderBy) {
                 null, UserCriteria.OrderBy.OLDEST_FIRST, UserCriteria.OrderBy.NEWEST_FIRST -> emptySet()

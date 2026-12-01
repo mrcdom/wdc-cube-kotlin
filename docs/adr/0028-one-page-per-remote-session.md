@@ -1,7 +1,7 @@
 # 0028. A remote session has one page, and a page is told when it is no longer the one
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md))
+- **Status:** Accepted (amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md)); its last consequence — the case left open — is closed by [0032](0032-a-page-says-whether-it-is-new.md)
 
 ## Context
 

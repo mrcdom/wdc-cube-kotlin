@@ -9,10 +9,12 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -240,10 +242,113 @@ class SchemaMigrationTest {
                 DBCreate().withConnection(legacy).run()
 
                 for (db in listOf(fresh, legacy)) {
-                    db.createStatement().use { it.execute("INSERT INTO EN_USER (ID, USERNAME, PASSWORD, NAME) VALUES (90, 'nobody', 'x', 'Nobody')") }
+                    db.createStatement().use { it.execute("INSERT INTO EN_USER (ID, USERNAME, USERNAME_KEY, PASSWORD, NAME) VALUES (90, 'nobody', 'nobody', 'x', 'Nobody')") }
                     assertEquals(listOf("CUSTOMER"), db.rows("SELECT ROLES FROM EN_USER WHERE ID = 90"))
                 }
             }
+        }
+    }
+
+    private fun Connection.addLegacyUser(id: Long, login: String) {
+        prepareStatement("INSERT INTO EN_USER (ID, USERNAME, PASSWORD, NAME, ROLES) VALUES (?, ?, 'x', ?, 'CUSTOMER')").use { ps ->
+            ps.setLong(1, id); ps.setString(2, login); ps.setString(3, login); ps.executeUpdate()
+        }
+    }
+
+    /** Every cause's message, down the chain: the runner wraps what a step throws. */
+    private fun Throwable.wholeMessage(): String = generateSequence(this) { it.cause }.mapNotNull { it.message }.joinToString(" <- ")
+
+    @Test
+    fun migration_givesEachLegacyUser_theKeyOfItsLogin_andTheDatabaseKeepsItUnique() {
+        newDatabase().use { legacy ->
+            legacy.createLegacySchema()
+            legacy.addLegacyUser(id = 0, login = "admin")
+            legacy.addLegacyUser(id = 1, login = "  Maria.Silva ")
+            legacy.addLegacyUser(id = 2, login = "ÉRICO")
+
+            DBCreate().withConnection(legacy).run()
+
+            // the logins stay as written; beside each, what a sign-in compares
+            assertEquals(
+                listOf("admin | admin", "  Maria.Silva  | maria.silva", "ÉRICO | érico"),
+                legacy.rows("SELECT USERNAME, USERNAME_KEY FROM EN_USER ORDER BY ID"),
+            )
+            val refused = assertFailsWith<SQLException> {
+                legacy.createStatement().use {
+                    it.execute("INSERT INTO EN_USER (ID, USERNAME, USERNAME_KEY, PASSWORD, NAME) VALUES (9, 'ADMIN', 'admin', 'x', 'Another')")
+                }
+            }
+            assertEquals("23505", refused.sqlState, "a value that is already taken")
+            // and no user is written without one
+            assertFailsWith<SQLException> {
+                legacy.createStatement().use { it.execute("INSERT INTO EN_USER (ID, USERNAME, PASSWORD, NAME) VALUES (9, 'new', 'x', 'New')") }
+            }
+        }
+    }
+
+    @Test
+    fun migration_stopsOnTwoLoginsThatAreTheSameToASignIn_namingThem_andChangesNothing() {
+        newDatabase().use { legacy ->
+            legacy.createLegacySchema()
+            legacy.addLegacyUser(id = 0, login = "admin")
+            legacy.addLegacyUser(id = 1, login = "fulano")
+            legacy.addLegacyUser(id = 2, login = "Admin ")
+            val users = legacy.rows("SELECT ID, USERNAME FROM EN_USER ORDER BY ID")
+
+            val stopped = assertFailsWith<SQLException> { DBCreate().withConnection(legacy).run() }
+
+            val message = stopped.wholeMessage()
+            assertTrue("'admin' (id 0) and 'Admin ' (id 2)" in message, message)
+            assertTrue("fulano" !in message, message)
+            // which of the two keeps the login is not for the migration to choose: both are as they were
+            assertEquals(users, legacy.rows("SELECT ID, USERNAME FROM EN_USER ORDER BY ID"))
+            assertTrue(legacy.columns().none { it.startsWith("EN_USER | USERNAME_KEY") }, legacy.columns().toString())
+            assertEquals(
+                listOf("0"),
+                legacy.rows("SELECT COUNT(*) FROM EN_MIGRATION_LOG WHERE SCRIPT_NAME = 'Migration_0012_UniqueLoginKey'"),
+            )
+
+            // one of them changed, the next start goes through
+            legacy.createStatement().use { it.execute("UPDATE EN_USER SET USERNAME = 'admin2' WHERE ID = 2") }
+            DBCreate().withConnection(legacy).run()
+            assertEquals(
+                listOf("admin", "fulano", "admin2"),
+                legacy.rows("SELECT USERNAME_KEY FROM EN_USER ORDER BY ID"),
+            )
+        }
+    }
+
+    @Test
+    fun migration_makesALegacyProductName_comparedAsWritten() {
+        newDatabase().use { legacy ->
+            legacy.createLegacySchema()
+            legacy.createStatement().use {
+                it.execute("INSERT INTO EN_PRODUCT (ID, NAME, PRICE, DESCRIPTION) VALUES (1, 'Wilson Ball', 1, 'd')")
+            }
+            // the column ignored case: the same filter had another answer on PostgreSQL
+            assertEquals(listOf("1"), legacy.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'wilson ball'"))
+
+            DBCreate().withConnection(legacy).run()
+
+            assertEquals(listOf("0"), legacy.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'wilson ball'"))
+            assertEquals(listOf("Wilson Ball"), legacy.rows("SELECT NAME FROM EN_PRODUCT WHERE NAME = 'Wilson Ball'"))
+            assertTrue(
+                legacy.columns().any { it.startsWith("EN_PRODUCT | NAME | CHARACTER VARYING | 1000000") && it.contains("| NO |") },
+                legacy.columns().toString(),
+            )
+        }
+    }
+
+    @Test
+    fun aNewDatabase_comparesAProductNameAsWritten_andSeedsEachUsersLoginKey() {
+        newDatabase().use { fresh ->
+            DBCreate().withConnection(fresh).run()
+            assertEquals(listOf("0"), fresh.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'wilson ball'"))
+            assertEquals(listOf("1"), fresh.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'Wilson Ball'"))
+            assertEquals(
+                listOf("admin | admin", "fulano | fulano", "beotrano | beotrano"),
+                fresh.rows("SELECT USERNAME, USERNAME_KEY FROM EN_USER ORDER BY ID"),
+            )
         }
     }
 

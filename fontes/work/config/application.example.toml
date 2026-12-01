@@ -74,7 +74,8 @@
 
 [security]
 # JWT secret. With it, /api/repo and /api/tx require authentication and /api/auth exists. Without it, the backend
-# refuses to start, unless insecure = true below.
+# refuses to start, unless insecure = true below. It must be a random value of at least 32 bytes — the output of
+# `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
 # Starts without jwt.secret: the API is then OPEN to anyone, with no sign-in and no data policy — a local run only.

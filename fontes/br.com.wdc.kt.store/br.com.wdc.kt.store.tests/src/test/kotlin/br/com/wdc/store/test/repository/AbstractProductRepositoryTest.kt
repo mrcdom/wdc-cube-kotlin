@@ -199,9 +199,39 @@ abstract class AbstractProductRepositoryTest {
         // wildcards are part of the value: without them, like is equality
         assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Tigre brand") }))
         assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Tigre brand%") }))
-        // like is case-sensitive (in the description; the name is a column that ignores case in H2)
+        // like is case-sensitive
         assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%tigre brand%") }))
         assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%tigre brand%") }))
+    }
+
+    @Test
+    fun aNameIsComparedAsWritten_andLeavingCaseAsideIsAskedFor() {
+        runBlocking {
+            // the same on H2 and on PostgreSQL: eq, isIn and like see the case of the name
+            assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.eq("wilson ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.isIn(listOf("Wilson Ball", "thread seal tape")) }))
+            assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.like("wilson%") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.like("Wilson%") }))
+            assertEquals(listOf<Long?>(coffeeMaker, ball, tape, flashDrive), ids(byIdAsc().also { it.name.ne("wilson ball") }))
+            // ilike, containing and startingWith do not
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.containing("SON B") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.startingWith("WILSON") }))
+        }
+    }
+
+    @Test
+    fun twoNamesThatDifferOnlyInCase_areTwoNames() {
+        runBlocking {
+            val shouting = Product().apply { name = "WILSON BALL"; price = 1.5; description = "another one" }
+            assertTrue(repo().insert(shouting))
+
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
+            assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().also { it.name.eq("WILSON BALL") }))
+            assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("WILSON BALL") }), "a delete by name takes that name only")
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
+        }
     }
 
     @Test

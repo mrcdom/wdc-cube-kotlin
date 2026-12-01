@@ -26,6 +26,14 @@ export class FlushRequestContext {
    */
   private helloSent = false
   private helloAnswered = false
+  /**
+   * Whether the host answered a handshake of this page, on any of its sockets. Until then none of the page's requests
+   * went out, so the host has run none: the handshake says the page is new (`newPage`), and the host counts requests
+   * from the start — it may hold the count of the page before, when a reload kept the session. After it, the page says
+   * it is not new, even if it still saw no request answered: the ones it sent on a socket that dropped may have run,
+   * and the host answers with the last one that did.
+   */
+  private pageAnswered = false
   requestMap = new Map<number, FormMapType>()
   lastSentRequestId = -1
   requestCount = 0
@@ -197,6 +205,7 @@ export class FlushRequestContext {
           JSON.stringify({
             ping: true,
             requestId: this.lastProcessedId,
+            newPage: !this.pageAnswered,
             path: app.path,
             clientKey,
             protocol: PROTOCOL_VERSION,
@@ -240,6 +249,9 @@ export class FlushRequestContext {
 
     // Log messages from the server
     socket.onmessage = (e) => {
+      // a message of a socket this page already replaced says nothing about the one it has now: taken for its
+      // handshake's answer, it would open the queue before the host answered
+      if (this.socket !== socket) return
       if (app.reconnectController.count > 0) {
         app.reconnectController.reset()
       }
@@ -260,6 +272,7 @@ export class FlushRequestContext {
       // the first message on this socket answers the hello: the requests that waited can go
       if (me.helloSent && !me.helloAnswered) {
         me.helloAnswered = true
+        me.pageAnswered = true
         app.sessionAccepted()
       }
 
