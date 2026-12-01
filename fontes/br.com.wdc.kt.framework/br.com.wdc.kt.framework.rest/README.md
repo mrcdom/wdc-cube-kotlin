@@ -236,7 +236,7 @@ openApi {
 
 **Reads join the client's remote transaction.** With `X-Tx-Id`, `count`, `fetch`, `fetch-page`, `fetch-by-id` and `GET {id}` run in it, as participants: they see what it already wrote and are not blocked by the rows it locked. Without the header, they run with no transaction. A handler of your own does the same with `call.inRemoteTransaction { … }`.
 
-**Queries have a cap**, `maxLimit` (1000 by default; `null` turns it off). A `limit` or `pageSize` above it is 400, and so is a `fetch` without `limit` that would bring more rows: it is refused, not cut short, so the client never takes a partial list for the whole one. Page with `limit` and `offset`, or with `fetch-page`.
+**Queries have a cap**, `maxLimit` (1000 by default; `null` turns it off). A `limit` or `pageSize` above it is 400, and so is a `fetch` without `limit` that would bring more rows: it is refused, not cut short, so the client never takes a partial list for the whole one. Page with `limit` and `offset`, or with `fetch-page`. The same rules are the repository's own contract (`RowCap`, in `framework-domain`): a repository that follows it refuses past the cap by itself, in-process too, and the RPC passes the slice through.
 
 `limit`, `offset`, `page` and `pageSize` are JSON integers: text, a boolean, a fraction or `null` is 400 — leave out what is not given.
 

@@ -13,7 +13,9 @@ Ten modules. Breaking changes; see the [0.5.0 release notes](fontes/br.com.wdc.k
 - **`framework-domain`:** resource calls (`ResourceQuery`, `ResourceCreate`/`Save`/`Update`/`Delete`); a criterion from the wire that does not hold together is refused (400), and so is a slice number (`limit`, `offset`, `page`, `pageSize`) that is not a JSON integer, `null` included.
 - **`framework-rest`:** data policies per role (rows, fields, writes); CORS of its own (same-origin requests pass; an origin not allowed gets no CORS headers instead of 400).
 - **`framework-persistence`:** remote transactions: a failing participant dooms it, unknown ones answer 410, owner = user + client, periodic cleanup.
-- **`framework-commons`:** `RSA` removed (textbook RSA, unsafe).
+- **`framework-commons`:** `RSA` removed (textbook RSA, unsafe); the JSON reader and writer refuse what is no JSON (content after the document, half of a surrogate pair, NaN).
+- **Repositories:** the row cap (`RowCap`, 1000) is part of the contract, the same in-process and through REST; `DataGuard` (jOOQ) refuses values no column can hold and turns a constraint violation into `ConstraintViolationException` (400).
+- **`framework-cube`:** `CubeIntent` keeps non-ASCII parameters (it uses `QueryStringBuilder`/`QueryStringParser` again).
 - **All:** the public API is checked (Kotlin ABI validation) and documented (Dokka in the javadoc jars).
 
 ## [0.4.0] — 2026-11-15
