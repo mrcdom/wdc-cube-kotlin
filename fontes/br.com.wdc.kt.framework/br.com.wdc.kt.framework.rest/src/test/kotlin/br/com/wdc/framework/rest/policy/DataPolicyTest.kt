@@ -208,7 +208,48 @@ class DataPolicyTest {
         assertEquals("Me", row.customer!!.name)
     }
 
+    @Test
+    fun aCollectionAskedByKeyOnly_isStillRestrictedByItsPolicy() = runBlocking {
+        val criteria = OrderCriteria().withProjection(Order().apply { lines = mutableListOf() })
+        val plan = ORDER_POLICY.accessFor(me("CLIENT")).prepareRead(criteria)
+
+        val fetched = criteria.projection!!.lines as ProjectionList<OrderLine>
+        assertEquals(1, (fetched.criteria as OrderLineCriteria).anyOf.size, "the lines' own policy restricts them")
+
+        val row = Order().apply {
+            id = 1L
+            customer = Customer().apply { id = ME }
+            lines = mutableListOf(OrderLine().apply { id = 10L; quantity = 2; order = Order().apply { id = 1L; customer = Customer().apply { id = ME } } })
+        }
+        plan.apply(row)
+        val line = row.lines!!.single()
+        assertEquals(10L, line.id)
+        assertNull(line.quantity, "by key only")
+        assertNull(line.order)
+        // and a role that reads no line is refused, as when it asks for a field of them
+        val noLines = DataPolicy(ORDER) { grant("R") { read(Order::status, Order::lines) } }
+        assertFailsWith<AccessDeniedException> {
+            noLines.accessFor(me("R")).prepareRead(OrderCriteria().withProjection(Order().apply { lines = mutableListOf() }))
+        }
+        Unit
+    }
+
     // :: Writing
+
+    @Test
+    fun aNewRowAndItsChildren_comeWithoutTheirKeys_withSecurityOrWithout() = runBlocking {
+        for (access in listOf(ORDER_POLICY.accessFor(me("CLIENT")), ORDER_POLICY.accessFor(null))) {
+            val e = assertFailsWith<InvalidRequestException> {
+                access.checkCreate(Order().apply { id = 99L; status = "new"; customer = Customer().apply { id = ME } })
+            }
+            assertTrue("assigned by the server" in e.message!!, e.message)
+            assertFailsWith<InvalidRequestException> {
+                val line = OrderLine().apply { id = 99L; quantity = 1 }
+                access.checkCreate(Order().apply { status = "new"; customer = Customer().apply { id = ME }; lines = mutableListOf(line) })
+            }
+        }
+        Unit
+    }
 
     @Test
     fun anUpdateThatMovesTheRowOutOfReach_isRefused() = runBlocking {
@@ -394,6 +435,12 @@ class DataPolicyTest {
             access.prepareRead(CustomerCriteria().withProjection(Customer().apply { secret = PV.str }))
         }
         assertTrue("[secret]" in e.message!!, e.message)
+
+        // in a related row too: the repository's default may go into relations
+        val order = Order().apply { id = 1L; customer = Customer().apply { id = 2L; name = "C"; secret = "digest" } }
+        ORDER_POLICY.accessFor(null).prepareRead(OrderCriteria()).apply(order)
+        assertEquals("C", order.customer!!.name)
+        assertNull(order.customer!!.secret)
 
         // writes are not checked
         access.checkCreate(Customer().apply { secret = "x" })

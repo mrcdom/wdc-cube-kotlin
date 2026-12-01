@@ -558,6 +558,7 @@ public final class br/com/wdc/framework/rest/rpc/RepositoryRpc {
 	public static final field DEFAULT_MAX_LIMIT I
 	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/domain/codec/ModelCodec;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public final fun getBasePath ()Ljava/lang/String;
+	public final fun getBeforeDelete ()Lkotlin/jvm/functions/Function3;
 	public final fun getBeforeInsert ()Lkotlin/jvm/functions/Function3;
 	public final fun getBeforeUpdate ()Lkotlin/jvm/functions/Function3;
 	public final fun getCodec ()Lbr/com/wdc/framework/domain/codec/ModelCodec;
@@ -577,6 +578,7 @@ public final class br/com/wdc/framework/rest/rpc/RepositoryRpc {
 	public final fun getWriteId ()Lkotlin/jvm/functions/Function2;
 	public final fun getWrites ()Z
 	public final fun register (Lbr/com/wdc/framework/rest/RestApi$Routes;)V
+	public final fun setBeforeDelete (Lkotlin/jvm/functions/Function3;)V
 	public final fun setBeforeInsert (Lkotlin/jvm/functions/Function3;)V
 	public final fun setBeforeUpdate (Lkotlin/jvm/functions/Function3;)V
 	public final fun setDoc (Lkotlin/jvm/functions/Function1;)V

@@ -25,14 +25,16 @@ import br.com.wdc.framework.rest.security.RestPrincipal
  *   a collection goes through the policy of that entity, row by row; the rows of a collection are restricted by it too.
  *   Without a projection, the entity's default shape, trimmed to what may be read.
  * - **Counting** ([restrictCount]): the same rows as reading.
- * - **Creating** ([checkCreate]): one grant must allow every field sent, and reach the new row; a relation is written
- *   by its key only, and each row of a collection is created through the policy of its entity.
+ * - **Creating** ([checkCreate]): the new row and its children come without their key (400); one grant must allow
+ *   every field sent, and reach the new row; a relation is written by its key only, and each row of a collection is
+ *   created through the policy of its entity.
  * - **Updating** ([checkUpdate]): one grant must reach the stored row, allow every changed field, and still reach the
  *   row after the change.
  * - **Deleting** ([restrictDelete]): only the rows of grants that delete, filtered by fields they read.
  *
- * Without a requester (security off) the writes are not checked and every row is reached; a read without a projection
- * keeps the repository's default, and the write-only fields are still refused and never returned.
+ * Without a requester (security off) the writes are not checked — but for the key of a new row, which the server
+ * always assigns — and every row is reached; a read without a projection keeps the repository's default, and the
+ * write-only fields are still refused and never returned, in the row or in the rows it relates.
  *
  * @param E the entity
  * @param C its criteria
@@ -71,8 +73,8 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
     fun prepareRead(criteria: C): ReadPlan<E> {
         val requested = entity.projection(criteria)
         if (requester == null && requested == null) {
-            val writeOnly = entity.fieldNames.map(entity::field).filter { it.writeOnly }
-            return ReadPlan { row -> row.also { r -> writeOnly.forEach { it.clear(r) } } }
+            // the repository's default may go into relations: a write-only field is cleared wherever it comes
+            return ReadPlan { row -> row.also { entity.clearWriteOnly(it, identitySet()) } }
         }
         val shape = if (requested != null) shape(requested, criteria, trim = false) else shape(entity.defaultShape(), criteria, trim = true)
         entity.setProjection(criteria, shape.fetch)
@@ -139,12 +141,13 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
                 Kind.COLLECTION -> {
                     val access = field.targetPolicy().accessFor(requester)
                     val list = inside as? List<*>
-                    val first = list?.firstOrNull()
                     if (trim && access.readsNothing()) {
                         unreadable.add(fieldName)
-                    } else if (first != null) {
+                    } else if (list != null) {
+                        // asked by key only (`"items": []`): the related policy still decides whether, and which, rows come
+                        val asked = list.firstOrNull() ?: field.targetEntity().projectionOf(emptySet())
                         val childCriteria = (list as? HasCriteria)?.criteria as? Criteria ?: field.targetEntity().newCriteria()
-                        val shape = access.shape(first, childCriteria, trim)
+                        val shape = access.shape(asked, childCriteria, trim)
                         val slice = list as? HasSlice
                         field.setRaw(fetch, ProjectionList(shape.fetch, childCriteria, slice?.limit, slice?.offset))
                         nested[fieldName] = shape
@@ -228,7 +231,23 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
      * this one.
      */
     suspend fun checkCreate(row: E) {
+        requireNoKeys(entity, row)
         if (requester != null) checkCreate(row, null)
+    }
+
+    /**
+     * A new row, and every row of its collections, comes without its key: the server assigns it. A key the client chose
+     * would be written as it came — planted ahead of the sequence it would fail every later insert, and whether it
+     * collides would tell the client which rows exist. The one create rule that holds with security off too.
+     */
+    private fun <T : Any> requireNoKeys(entity: EntityDescriptor<T, *>, row: T) {
+        if (entity.key.isSet(row)) throw InvalidRequestException("the key of a new ${entity.name} is assigned by the server")
+        for (fieldName in entity.fieldNames) {
+            val field = entity.field(fieldName)
+            if (field.kind != Kind.COLLECTION) continue
+            val children = field.get(row) as? List<*> ?: continue
+            for (child in children) if (child != null) requireNoKeys(field.targetEntity(), child)
+        }
     }
 
     /** @param owner the relation that points to the row this one is created inside, set by the owner's check */
