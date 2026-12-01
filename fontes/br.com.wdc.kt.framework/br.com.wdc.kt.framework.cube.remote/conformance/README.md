@@ -10,7 +10,7 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | A whole number from `0` to 2^53−1 (the largest every client represents exactly), growing. The handshake carries the last one the client saw answered (`-1` on a new page). The host runs a request once: a message whose `requestId` is not above the last one it ran (the client sends anew, on a new socket, what it saw no answer to) is not read. |
+| `requestId` | always | A whole number from `0` to 2^53−1 (the largest every client represents exactly), growing. The handshake carries the last one the client saw answered (`-1` on a new page). The host runs a request once: a message whose `requestId` is not above the last one it ran (the client sends anew, on a new socket, what it saw no answer to) is not read. A client whose handshake is answered with a `requestId` above every one it made — the host ran, under this session id, requests of another page — numbers its next request after that one. |
 | `ping` | handshake, keep-alive | `true`: the host answers even if nothing changed. |
 | `clientKey` | handshake | The client's ephemeral ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | handshake | The version the client speaks: `1`. |
@@ -18,7 +18,7 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 | `event` | events | A list of `<vsid>:<code>`: the view instance and the code of its action. The same event twice in one message runs once. |
 | `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the key of the socket they go on (AES-256-GCM, a random 12-byte IV in front, Base64): a value sent again on a new socket is ciphered again. |
 
-The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake.
+The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake. A socket that drops is one failed attempt, though a browser may tell it twice (an error, then the close); the client then connects again, and what it saw no answer to goes again once the new handshake is answered.
 
 The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `-2` the history changed (form `p.path`), `1` the alert's OK, `2` keep-alive.
 
@@ -26,7 +26,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | The last client request run; to a handshake, the higher of that and the handshake's own (`-1` to a new page): the client drops its queue up to there and sends the rest again. |
+| `requestId` | always | The last client request run; to a handshake, the higher of that and the handshake's own (`-1` to a new page): the client drops its queue up to there and sends the rest again. A request that brings an `event`, the first time it comes, is always answered — with its `requestId` alone when nothing changed: the client waits for the answer to what its user did. |
 | `ping` | answer to a ping | `true`. |
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |
@@ -44,11 +44,13 @@ None of it is a failure of the host, or anything the user did: the host writes a
 - **A message that is not one of the protocol's is discarded**, unread and unanswered: one that is no JSON object; one with no `requestId`, or with one that is no whole number in its range (`1e20` rounded to the largest id there is would make every later request look like a repeat; `-1` belongs to a handshake — a message with a `clientKey` — only); an `event` that is no list of strings; a `ping` that is no boolean; a `clientKey` that is no string. A `protocol` that is no number is a version the host does not speak, and is answered as one.
 - **An event the host cannot take is skipped**: a code that is no number, form data that is no object, a code no action of the view is bound to, a form value that does not convert to what the action reads, a ciphered value that does not decipher. For the last three the view is sent again as it is, so the client shows what the host has.
 - **A client that goes away** — its socket closes, fails under the host's answer, or times out — is no error either. What the host sent to a socket that was going away may never have arrived, so **the answer to every handshake carries every view** the session shows, changed or not.
-- **A connection is the session's from its handshake.** A message on a connection that has not sent one is answered with `unsupported-protocol`; one on a connection another replaced is not read.
+- **A connection is the session's from its handshake.** A message on a connection that has not sent one is answered with `unsupported-protocol` — and makes no session, when the host has none of that id; one on a connection another replaced is not read.
 
 ### The session
 
 The session id travels in the socket's path (`/dispatcher/<id>`). The host gives it to the page with the page itself (a cookie, `app_id`, read once), and the page keeps it in the tab, so that a reload finds the same session. A host that does not accept the id — it did not make it, or its signing key changed — closes the socket with code **4001**. The client then forgets the id it kept and reloads, to take the one the host gives with the new page; if that one is refused too, before the host answered a handshake, the client stops and tells the user the page is out of date (the same alert as for the version), instead of reloading forever.
+
+A session has one connection. A new socket of the same id takes the session over, and the host closes the one it replaces with code **4002** — to a page that reconnected, a socket it had already given up; to another page with the same id (a browser that duplicates a tab copies what the tab kept), the news that it lost the session. That page sends nothing more, does not reconnect and does not reload (which would take the session back, and so on), and tells the user (the browser's alert, `{"id": -1, "args": ["This page was opened in another tab or window. Reload it to continue here."]}`; an application may supply its own text).
 
 ### A secure connection
 
@@ -86,8 +88,10 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"fire": {"vsid", "event"}}` | The user fired a view's event. |
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
-| `{"expectOutdated": true}` | The client stopped: the host refused its version, or the browser can't secure the session. |
-| `{"closeSocket": <code>}` | The host closes the socket with that code. |
+| `{"expectOutdated": true}` | The client stopped: the host refused its version, the browser can't secure the session, or another connection took the session over. |
+| `{"closeSocket": <code>}` | The socket closes with that code (the host's, or `1006` for a connection that dropped). |
+| `{"socketError": true}` | The browser tells an error on the socket (before the close that follows a drop). |
+| `{"expectReconnect": true}` | The client opens a new socket (the runner waits a few seconds for it); the steps that follow are about that one. |
 | `{"expectReload": true}` | Whether the client asked the browser to reload the page since the last `start` (the runner stands in for the reload). |
 
 ### Matching

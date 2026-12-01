@@ -92,7 +92,11 @@ class AccessContextCache(
         LOG.info("Session cache cleared: notices of ended sessions may have been missed")
     }
 
-    fun createSession(userId: Long, userName: String, roles: Set<String>): AccessContext {
+    /**
+     * A session for a user who just proved who they are; `null` when the user's login or roles changed while it was
+     * being made (the sign-in is then to be done again).
+     */
+    fun createSession(userId: Long, userName: String, roles: Set<String>): AccessContext? {
         val keyPair = generateRsaKeyPair()
         val sessionId = UUID.randomUUID().toString()
         val refreshToken = UUID.randomUUID().toString()
@@ -103,9 +107,23 @@ class AccessContextCache(
 
         hold(ctx)
         sessionStore.save(ctx)
+        if (!stillWhatTheUserIs(ctx)) return null
 
         LOG.info("Session created for user: {} ({}) sessionId={}", userName, userId, sessionId)
         return ctx
+    }
+
+    /**
+     * Whether [ctx], just stored, carries the login and roles the user has now. The user was read before the session
+     * was made (and making its key takes a while): a change of roles or login that came in between ended the sessions
+     * it found, and this one was not there to be found. It ends here.
+     */
+    private fun stillWhatTheUserIs(ctx: AccessContext): Boolean {
+        val current = sessionStore.currentUser(ctx.userId!!)
+        if (current != null && current.first == ctx.userName && current.second == ctx.roles) return true
+        removeBySessionId(ctx.sessionId)
+        LOG.info("Session of user ({}) ended as it was made: the user changed meanwhile", ctx.userId)
+        return false
     }
 
     /**
@@ -151,31 +169,45 @@ class AccessContextCache(
             return null
         }
 
-        // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
-        // arrive together, here or on two instances; the loser gets nothing (as with a token already spent)
-        val spent = sessionStore.consume(
-            sessionId = sessionId!!,
-            refreshToken = refreshToken,
-        )
-        drop(sessionId)
-        refreshTokenIndex.remove(refreshToken)
-        if (!spent) {
-            LOG.info("Refresh token already spent for user: {} ({})", existing.userName, existing.userId)
-            return null
-        }
-        // the old session ends here and, through the events, on the other instances
-        events.sessionEnded(sessionId)
-
+        // The new session is made and stored first, and only then is the old token spent. A failure on the way
+        // (making the key, the database) leaves the old session as it was, to be renewed again; had the token been
+        // spent first, a hiccup here signed the user out.
         val newSessionId = UUID.randomUUID().toString()
         val newRefreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-
         val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
         val ctx = AccessContext(newSessionId, existing.userId, userName, roles,
             generateRsaKeyPair(), expiresAt, newRefreshToken, intentSignSecret)
+        sessionStore.save(ctx)
+
+        // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
+        // arrive together, here or on two instances; the loser gets nothing (as with a token already spent)
+        val spent = try {
+            sessionStore.consume(
+                sessionId = sessionId!!,
+                refreshToken = refreshToken,
+            )
+        } catch (failed: RuntimeException) {
+            sessionStore.deleteBySessionId(newSessionId)
+            throw failed
+        }
+        drop(sessionId)
+        refreshTokenIndex.remove(refreshToken)
+        if (!spent) {
+            sessionStore.deleteBySessionId(newSessionId)
+            LOG.info("Refresh token already spent for user: {} ({})", existing.userName, existing.userId)
+            return null
+        }
+        // the old session ends here and, through the events, on the other instances (a notice that fails is a
+        // notice missed, not a renewal that failed: the token is spent and the new session stands)
+        try {
+            events.sessionEnded(sessionId)
+        } catch (failed: RuntimeException) {
+            LOG.warn("Could not tell the other instances that session {} ended: {}", sessionId, failed.message)
+        }
 
         hold(ctx)
-        sessionStore.save(ctx)
+        if (!stillWhatTheUserIs(ctx)) return null
 
         LOG.info("Session refreshed for user: {} ({}) newSessionId={}", userName, existing.userId, newSessionId)
         return ctx
@@ -214,8 +246,11 @@ class AccessContextCache(
     }
 
     fun removeBySessionId(sessionId: String) {
+        // let go of before the row goes, so that it stops answering at once, and again after: a read that found the
+        // row in between would otherwise put the session back, with nothing left to take it out
         drop(sessionId)
         sessionStore.deleteBySessionId(sessionId)
+        drop(sessionId)
         events.sessionEnded(sessionId)
         LOG.info("Session removed: sessionId={}", sessionId)
     }

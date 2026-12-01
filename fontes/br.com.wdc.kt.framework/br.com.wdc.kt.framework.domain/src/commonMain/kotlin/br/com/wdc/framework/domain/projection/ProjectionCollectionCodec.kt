@@ -68,7 +68,7 @@ object ProjectionCollectionCodec {
     /**
      * Reads the envelope and returns the ready projection collection — shape, criteria and slice rehydrated.
      * A `limit` or `offset` that is not a JSON integer (`"10"`), or is negative, is refused ([InvalidRequestException], 400 in the API): the database would refuse
-     * the query and answer 500.
+     * the query and answer 500. So is a `limit` above the cap of a query (`RowCap.MAX_ROWS`).
      *
      * @param shapeReader    reads the shape of one item
      * @param criteriaReader reads the embedded criteria — whole object, `begin/endObject` included

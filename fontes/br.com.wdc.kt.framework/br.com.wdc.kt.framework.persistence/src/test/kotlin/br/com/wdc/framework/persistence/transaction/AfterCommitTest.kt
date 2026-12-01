@@ -7,7 +7,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 
 /** [TransactionServiceImpl.afterCommit] and the commit of a remote transaction. */
 class AfterCommitTest {
@@ -147,6 +155,80 @@ class AfterCommitTest {
         } finally {
             Log.setFactory(null)
         }
+    }
+
+    @Test
+    fun aTaskThatTimesOut_isNotAFailureOfTheCommittedCall_andTheNextOneStillRuns() {
+        val result = runBlocking {
+            tx.required {
+                tx.afterCommit { withTimeout(10) { awaitCancellation() } }
+                tx.afterCommit { ran += "next" }
+                "ok"
+            }
+        }
+        assertEquals("ok", result)
+        assertEquals(listOf("next"), ran)
+    }
+
+    // :: cancellation
+
+    @Test
+    fun aCallFromACoroutineAlreadyCancelled_returnsTheConnectionItTook() {
+        var blockRan = false
+        runBlocking {
+            val call = launch {
+                cancel()
+                tx.required { blockRan = true }
+            }
+            call.join()
+        }
+        assertFalse(blockRan)
+        assertEquals(0, db.openConnections.get(), "the connection of a block that never ran was kept")
+    }
+
+    @Test
+    fun aCallCancelledWhileItsBlockRan_stillRunsTheTasksOfWhatItCommitted() {
+        var returned = false
+        runBlocking {
+            lateinit var call: Job
+            call = launch {
+                tx.required {
+                    db.insertInCurrentTx(1)
+                    tx.afterCommit {
+                        yield() // a task that suspends is not cancelled halfway either
+                        ran += "task:${db.ids()}"
+                    }
+                    call.cancel() // from outside, with the block past its last suspension point
+                }
+                yield()
+                returned = true
+            }
+            call.join()
+            assertTrue(call.isCancelled)
+        }
+        assertFalse(returned, "the cancelled caller carried on")
+        assertEquals(listOf(1), db.ids())
+        assertEquals(listOf("task:[1]"), ran)
+    }
+
+    @Test
+    fun remoteTransaction_aTaskThatTimesOut_isNotAFailureOfTheCommit() {
+        val coordinator = RemoteTransactionCoordinatorImpl({ db.dataSource }, RemoteTransactionOptions.defaults()) { 0L }
+        val txId = coordinator.open(null)
+        coordinator.resume(txId, null)
+        try {
+            runBlocking {
+                tx.required {
+                    tx.afterCommit { withTimeout(10) { awaitCancellation() } }
+                    tx.afterCommit { ran += "next" }
+                }
+            }
+        } finally {
+            coordinator.suspend(txId)
+        }
+        coordinator.commit(txId, null)
+        assertEquals(listOf("next"), ran)
+        assertEquals("committed", coordinator.status(txId, null))
     }
 
     // :: remote transaction

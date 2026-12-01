@@ -113,6 +113,10 @@ class TransactionScope private constructor(
     /**
      * Ends the frame. Participant: no-op (the connection belongs to the owner). Owner: commits (or rolls back, if
      * marked or doomed), restores `autoCommit` and closes the connection.
+     *
+     * When neither the commit nor a rollback went through, the connection still holds the transaction: restoring
+     * `autoCommit` would commit it (JDBC commits on that change), and so may a pool on taking the connection back.
+     * It is discarded instead ([discard]), which leaves the database to roll back.
      */
     @Throws(SQLException::class)
     override fun close() {
@@ -126,6 +130,7 @@ class TransactionScope private constructor(
         if (CURRENT.get() === this) {
             CURRENT.remove()
         }
+        var settled = false
         try {
             if (rollbackOnly || failed) {
                 connection.rollback()
@@ -133,24 +138,61 @@ class TransactionScope private constructor(
                 connection.commit()
                 committed = true
             }
+            settled = true
         } catch (ex: SQLException) {
             try {
                 connection.rollback()
+                settled = true
             } catch (suppressed: SQLException) {
                 ex.addSuppressed(suppressed)
             }
             throw ex
         } finally {
-            try {
-                connection.autoCommit = oldAutoCommit
-            } catch (_: SQLException) {
-                // best effort
+            if (settled) {
+                try {
+                    connection.autoCommit = oldAutoCommit
+                } catch (_: SQLException) {
+                    // best effort
+                }
+            } else {
+                discard()
             }
             try {
                 connection.close()
             } catch (_: Exception) {
                 // best effort
             }
+        }
+    }
+
+    /**
+     * Ends a frame nobody is going to end — its block never ran —, rolling back; no-op if already closed. A failure
+     * to roll back is not reported: there is no result it would change.
+     */
+    internal fun abandon() {
+        if (closed) {
+            return
+        }
+        markFailed()
+        try {
+            close()
+        } catch (_: Exception) {
+            // best effort
+        }
+    }
+
+    /**
+     * Drops the physical connection with its transaction undecided: `abort` closes it without committing, also
+     * under a pool's wrapper. Where `abort` is not available, closing as it is — `autoCommit` still off — is what
+     * is left.
+     */
+    private fun discard() {
+        try {
+            connection.abort(Runnable::run)
+        } catch (_: Exception) {
+            // best effort: close() follows
+        } catch (_: LinkageError) {
+            // a driver older than JDBC 4.1 has no abort
         }
     }
 

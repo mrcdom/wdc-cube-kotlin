@@ -118,7 +118,10 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         return AutoCloseable { task.cancel(false) }
     }
 
-    /** Releases the applications past their life with no socket; one with a socket gets more life. */
+    /**
+     * Releases the applications past their life with no open socket; one with an open socket gets more life. A socket
+     * that closed counts as none, whether or not its close was told to the session.
+     */
     fun removeExpireds(now: Long = System.currentTimeMillis()) {
         for (app in apps.values) {
             val session = app.remote
@@ -218,11 +221,14 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         dirty[session.id] = session
     }
 
-    private fun sweep() {
-        if (dirty.isEmpty()) return
-        val snapshot = ArrayList(dirty.values)
-        dirty.clear()
-        for (session in snapshot) {
+    /**
+     * Flushes each session marked. A mark is taken one by one, right before its session is flushed: one made at any
+     * moment — while the others are flushed, or while its own session is — either goes in this sweep or stays for the
+     * next, and none is lost.
+     */
+    internal fun sweep() {
+        for (session in ArrayList(dirty.values)) {
+            if (!dirty.remove(session.id, session)) continue
             try {
                 session.flushDirtyViews()
             } catch (e: java.io.IOException) {

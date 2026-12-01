@@ -3,7 +3,9 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.log.Log
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplication) {
@@ -22,13 +24,22 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     private val steps: MutableList<CubePlace> = ArrayList()
     private var notInterrupted: Boolean = true
 
+    /**
+     * The navigation a presenter asked for while this one, having failed, was putting it back: it runs once this
+     * one is over. Only the last request stays.
+     */
+    private var followUp: FollowUp? = null
+
+    /** Whether this navigation is the follow-up of one that failed: when it fails too, it has no follow-up. */
+    private var isFollowUp: Boolean = false
+
     fun step(place: CubePlace): CubeNavigation<T> {
         steps.add(place)
         return this
     }
 
     suspend fun execute(targetIntent: CubeIntent): Boolean {
-        if (!join()) {
+        if (!join(targetIntent)) {
             return false
         }
         try {
@@ -83,7 +94,8 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 commit(nextPresenters)
             }
             return result
-        } catch (caught: Exception) {
+        } catch (caught: Throwable) {
+            // an Error too: whatever the failure, the slot is given back, or no navigation would ever run again
             if (notInterrupted) {
                 rollback(caught)
             }
@@ -103,21 +115,37 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
      *   `applyParameters`): it is a redirect — interrupts the current one and inherits the presenters it created.
      * - Requested from outside: waits for the current one to finish. Only the last request waits; an earlier one
      *   gives up (`false`), and the waiting one also gives up if the current one fails.
+     * - Requested by a presenter the current one, having failed, is putting back (a guard that no longer accepts
+     *   where the application was): it cannot wait for the current one, which only ends after that presenter
+     *   returns. It gives up for now (`false`) and runs when the current one is over ([rollback]).
      *
      * @return `false` when it gave up and must not navigate
      */
-    private suspend fun join(): Boolean {
+    private suspend fun join(targetIntent: CubeIntent): Boolean {
         val current = app.navigation
         if (current == null) {
             app.startNavigation(this)
             return true
         }
-        if (currentCoroutineContext()[Marker]?.navigation === current) {
-            current.interrupt()
-            if (current.reflowCount > 10) {
-                throw AssertionError("Navigation recursion detected")
+        val context = currentCoroutineContext()
+        if (context[Restoring]?.navigation === current) {
+            if (current.isFollowUp) {
+                // one follow-up per failure: a follow-up that fails and asks for another would never end
+                LOG.warn("Navigation to ${steps.lastOrNull()?.placeName} dropped: the one before it failed twice")
+            } else {
+                current.followUp = FollowUp(this, targetIntent)
             }
+            return false
+        }
+        if (context[Marker]?.navigation === current) {
+            // checked before interrupting: the current one, still whole, rolls back and gives the slot back
+            if (current.reflowCount > 10) {
+                throw IllegalStateException("Navigation recursion detected")
+            }
+            current.interrupt()
             reflowCount = current.reflowCount + 1
+            // a redirect of a follow-up is still that follow-up
+            isFollowUp = current.isFollowUp
             newPresenterMap.putAll(current.newPresenterMap)
             app.replaceNavigation(this)
             return true
@@ -162,38 +190,75 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
         companion object Key : CoroutineContext.Key<Marker>
     }
 
-    private suspend fun rollback(caught: Exception) {
-        try {
-            // Restore the application, then the original presenters
-            try {
-                app.applyParameters(sourceIntent, false, false)
-            } catch (otherCaught: Exception) {
-                LOG.debug("Restoring source state of the application: ${otherCaught.message}")
-                caught.addSuppressed(otherCaught)
-            }
-            val presenterIds = curPresenterMap.keys.sorted().toList()
-            for (i in presenterIds.indices) {
-                val presenterId = presenterIds[i]
-                try {
-                    val presenter = curPresenterMap[presenterId]
-                    if (presenter != null) {
-                        presenter.applyParameters(sourceIntent, false, i == presenterIds.size - 1)
-                    } else {
-                        LOG.debug("Missing presenter for ID=$presenterId")
-                    }
-                } catch (otherCaught: Exception) {
-                    LOG.debug("Restoring source state: ${otherCaught.message}")
-                    caught.addSuppressed(otherCaught)
-                }
-            }
+    /** Marks, in the coroutine context, the failed navigation that is putting the presenters back ([rollback]). */
+    private class Restoring(val navigation: CubeNavigation<*>) : AbstractCoroutineContextElement(Restoring) {
+        companion object Key : CoroutineContext.Key<Restoring>
+    }
 
-            // Release all created presenters (leaf-first)
-            if (newPresenterMap.isNotEmpty()) {
-                releasePresenters(newPresenterMap)
+    /** A navigation requested during a [rollback], with the intent it was to run with. */
+    private class FollowUp(val navigation: CubeNavigation<*>, val intent: CubeIntent)
+
+    /**
+     * Puts back what was there, releases what this navigation created and gives the slot back. A navigation a
+     * presenter asks for while it is put back (see [join]) runs after that, once: the failure of this navigation is
+     * still the one its caller gets, and a failure of the follow-up goes along with it, suppressed.
+     */
+    private suspend fun rollback(caught: Throwable) {
+        try {
+            try {
+                // a coroutine already cancelled cannot enter withContext: it restores what it can without the mark
+                if (currentCoroutineContext().isActive) {
+                    withContext(Restoring(this)) { restore(caught) }
+                } else {
+                    restore(caught)
+                }
+            } catch (cancelled: CancellationException) {
+                caught.addSuppressed(cancelled)
+            } finally {
+                // Release all created presenters (leaf-first)
+                if (newPresenterMap.isNotEmpty()) {
+                    releasePresenters(newPresenterMap)
+                }
             }
         } finally {
             app.updateHistory()
             app.endNavigation(success = false)
+        }
+
+        val next = followUp ?: return
+        followUp = null
+        if (caught is CancellationException) return
+        try {
+            next.navigation.isFollowUp = true
+            next.navigation.execute(next.intent)
+        } catch (otherCaught: Throwable) {
+            LOG.debug("Navigation requested while restoring: ${otherCaught.message}")
+            if (otherCaught !== caught) caught.addSuppressed(otherCaught)
+        }
+    }
+
+    /** Restores the application, then the original presenters; what fails here goes along with [caught]. */
+    private suspend fun restore(caught: Throwable) {
+        try {
+            app.applyParameters(sourceIntent, false, false)
+        } catch (otherCaught: Throwable) {
+            LOG.debug("Restoring source state of the application: ${otherCaught.message}")
+            if (otherCaught !== caught) caught.addSuppressed(otherCaught)
+        }
+        val presenterIds = curPresenterMap.keys.sorted().toList()
+        for (i in presenterIds.indices) {
+            val presenterId = presenterIds[i]
+            try {
+                val presenter = curPresenterMap[presenterId]
+                if (presenter != null) {
+                    presenter.applyParameters(sourceIntent, false, i == presenterIds.size - 1)
+                } else {
+                    LOG.debug("Missing presenter for ID=$presenterId")
+                }
+            } catch (otherCaught: Throwable) {
+                LOG.debug("Restoring source state: ${otherCaught.message}")
+                if (otherCaught !== caught) caught.addSuppressed(otherCaught)
+            }
         }
     }
 

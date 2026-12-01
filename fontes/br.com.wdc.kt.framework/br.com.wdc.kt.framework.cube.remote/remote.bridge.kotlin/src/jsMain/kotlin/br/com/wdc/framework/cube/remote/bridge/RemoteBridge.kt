@@ -35,13 +35,17 @@ class RemoteBridge {
         /** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
         const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
 
+        /** What the user is told when another connection took this page's session over (another tab with the same id). */
+        const val TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
+
         /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
         private const val RELOADED_KEY = "app_reloaded_for_session"
     }
 
     /**
-     * Whether the host refused this client's protocol version: the page is out of date. Nothing more is sent; the
-     * browser's alert says so, and its OK reloads the page.
+     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the
+     * browser can't secure the session, or another connection took the session over. Nothing more is sent; the
+     * browser's alert says why, and its OK reloads the page.
      */
     var outdated = false
         private set
@@ -194,8 +198,17 @@ class RemoteBridge {
      */
     var insecureMessage: String = INSECURE_MESSAGE
 
+    /**
+     * What the user is told when another connection took this page's session over (close code 4002: another tab with
+     * the same session id): [TAKEN_OVER_MESSAGE] (English) unless the application gives it in the user's language.
+     */
+    var takenOverMessage: String = TAKEN_OVER_MESSAGE
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
     internal fun markOutdated() = stop(outdatedMessage)
+
+    /** Another connection took the session over: stop, and tell the user through the browser's alert. */
+    internal fun markTakenOver() = stop(takenOverMessage)
 
     /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
     internal fun markInsecure() = stop(insecureMessage)

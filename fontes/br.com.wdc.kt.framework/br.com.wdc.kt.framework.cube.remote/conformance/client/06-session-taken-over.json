@@ -1,0 +1,33 @@
+{
+  "description": "Another connection took the session over — another page with the same session id, as a duplicated tab has — and the host closed this one with 4002: the client stops — it sends nothing more, does not reconnect and does not reload — and tells the user, in the browser's alert, that the page was opened somewhere else.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "protocol": 1 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "event": ["7b32e816a191:0:-1"] } },
+    { "closeSocket": 4002 },
+    { "expectReload": false },
+    { "expectOutdated": true },
+    {
+      "expectScope": {
+        "vsid": "7b32e816a191:0",
+        "scope": {
+          "alertMessage": { "id": -1, "args": ["This page was opened in another tab or window. Reload it to continue here."] }
+        }
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectNothingSent": true }
+  ]
+}

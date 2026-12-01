@@ -101,6 +101,27 @@ class ExpiredApplicationsTest {
     }
 
     @Test
+    fun pastItsLife_onASocketThatClosed_theApplicationIsReleased_asOneWithNoSocket() {
+        // the close of a socket may never be told to the session: it came before the socket was attached
+        val app = newApp("expired-on-a-closed-socket")
+        var open = true
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {}
+            override val isOpen: Boolean get() = open
+        }
+        app.remote.expireMoment = System.currentTimeMillis() - 1
+        registry.removeExpireds()
+        assertNotNull(registry.get("expired-on-a-closed-socket"), "open: its client is here")
+
+        open = false
+        app.remote.expireMoment = System.currentTimeMillis() - 1
+        registry.removeExpireds()
+
+        assertNull(registry.get("expired-on-a-closed-socket"))
+        assertNull(app.remote.wsSession)
+    }
+
+    @Test
     fun beforeItsLifeEnds_nothingHappens() {
         newApp("still-alive")
         registry.removeExpireds()

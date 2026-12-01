@@ -234,6 +234,17 @@ abstract class AbstractProductRepositoryTest {
     // :: image
 
     @Test
+    fun insert_leavesThePriceAsTheRowKeepsIt() {
+        runBlocking {
+            // the column keeps two decimal places: the bean says what a read of the row says, not what was sent
+            val product = Product().apply { name = "Rounded"; price = 2.676; description = "Three decimal places" }
+            assertTrue(repo().insert(product))
+            assertEquals(2.68, product.price)
+            assertEquals(product.price, repo().fetchById(product.id!!)!!.price)
+        }
+    }
+
+    @Test
     fun fetchImage_returnsNonNullForSeededProduct() = runBlocking {
         val image = repo().fetchImage(coffeeMaker)
         assertNotNull(image)

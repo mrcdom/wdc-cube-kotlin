@@ -123,7 +123,7 @@ class DataGuardTest {
         for (state in listOf("23502", "23503", "23505", "23506", "23514", "23000")) {
             assertTrue(of(state) is ConstraintViolationException, "$state: ${of(state)}")
         }
-        for (state in listOf("22001", "22003", "22021")) {
+        for (state in listOf("22001", "22003", "22021", "22025")) {
             val violation = of(state)
             assertTrue(violation != null && violation !is ConstraintViolationException, "$state: $violation")
         }

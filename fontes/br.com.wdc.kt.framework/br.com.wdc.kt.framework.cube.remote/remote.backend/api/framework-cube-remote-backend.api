@@ -170,6 +170,11 @@ public class br/com/wdc/framework/cube/remote/RemoteViewImpl {
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/WebSocketConnection {
+	public fun isOpen ()Z
 	public abstract fun sendText (Ljava/lang/String;)V
+}
+
+public final class br/com/wdc/framework/cube/remote/WebSocketConnection$DefaultImpls {
+	public static fun isOpen (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 }
 

@@ -10,7 +10,10 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The host's signatures: HMAC-SHA256 with a secret key that only the server holds. It signs what the client gets
  * back and must not forge — the session id ([newSessionId], checked by [isSessionId]) and the navigation addresses
- * ([sign]). Only the server signs and checks, so there is no key pair and nothing public.
+ * ([sign], [verify]). Only the server signs and checks, so there is no key pair and nothing public.
+ *
+ * Each of the two is signed in a domain of its own (a prefix in what the key signs): the signature of an address —
+ * which every client is handed — is never the signature of a session id, so no address makes an id the host accepts.
  *
  * Without [useKey], the key is random, made when the process starts: enough while the sessions live in this process
  * (a restart ends them anyway). Several instances behind one address need the same key: give each the same secret.
@@ -21,6 +24,10 @@ object RemoteAppSecurity {
 
     /** Bytes of the random part of a session id. */
     private const val SESSION_ID_BYTES = 32
+
+    /** What goes in front of a session id's random part, and of an address, in what the key signs. */
+    private const val SESSION_ID_DOMAIN = "sid:"
+    private const val ADDRESS_DOMAIN = "addr:"
 
     private val random = SecureRandom()
 
@@ -33,24 +40,29 @@ object RemoteAppSecurity {
         key = SecretKeySpec(secret.copyOf(), ALGORITHM)
     }
 
-    /** The signature of [text], in Base62. */
-    fun sign(text: String): String = Base62.encodeToString(hmac(text.toByteArray(StandardCharsets.UTF_8)))
+    /** The signature of the address [text], in Base62. It is no signature of a session id ([isSessionId]). */
+    fun sign(text: String): String = signature(ADDRESS_DOMAIN, text)
 
-    /** Whether [signature] is this host's signature of [text], compared in constant time. */
-    fun verify(text: String, signature: String): Boolean =
-        MessageDigest.isEqual(sign(text).toByteArray(StandardCharsets.UTF_8), signature.toByteArray(StandardCharsets.UTF_8))
+    /** Whether [signature] is this host's signature of the address [text] ([sign]), compared in constant time. */
+    fun verify(text: String, signature: String): Boolean = same(sign(text), signature)
 
     /** A new session id: a random part and its signature, `<random>.<signature>`, both Base62. */
     fun newSessionId(): String {
         val part = Base62.encodeToString(ByteArray(SESSION_ID_BYTES).also(random::nextBytes))
-        return "$part.${sign(part)}"
+        return "$part.${signature(SESSION_ID_DOMAIN, part)}"
     }
 
     /** Whether [id] is a session id this host made ([newSessionId]). */
     fun isSessionId(id: String): Boolean {
         val parts = id.split('.')
-        return parts.size == 2 && parts[0].isNotEmpty() && verify(parts[0], parts[1])
+        return parts.size == 2 && parts[0].isNotEmpty() && same(signature(SESSION_ID_DOMAIN, parts[0]), parts[1])
     }
+
+    private fun signature(domain: String, text: String): String =
+        Base62.encodeToString(hmac((domain + text).toByteArray(StandardCharsets.UTF_8)))
+
+    private fun same(expected: String, actual: String): Boolean =
+        MessageDigest.isEqual(expected.toByteArray(StandardCharsets.UTF_8), actual.toByteArray(StandardCharsets.UTF_8))
 
     /**
      * How a session id appears in a log: the first characters of its random part. The id is what lets a socket take

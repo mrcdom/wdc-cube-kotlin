@@ -21,6 +21,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     private companion object {
         const val KEEP_ALIVE_INTERVAL = 15_000
         const val SESSION_INVALID = 4001.toShort()
+
+        /** The close code of a socket another one took the session from: the page stops. */
+        const val TAKEN_OVER = 4002.toShort()
     }
 
     private var socket: WebSocket? = null
@@ -127,7 +130,13 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         val ws = WebSocket(url, arrayOf("wdc"))
         socket = ws
 
+        // the browser may tell the end of a socket twice — an error, then the close: it ends once
+        var ended = false
         fun disconnected(cause: Any?) {
+            if (ended) return
+            ended = true
+            // the end of a socket another one replaced says nothing of the connection
+            if (socket != null && socket !== ws) return
             socket = null
             bridge.isConnected = false
             stopKeepAliveChecks()
@@ -171,8 +180,16 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
         ws.onerror = { disconnected(it) }
         ws.onclose = { event ->
-            // the host does not know this session: a new page, with the session the host plants with it
-            if ((event as CloseEvent).code == SESSION_INVALID) bridge.sessionInvalid() else disconnected(event)
+            val code = (event as CloseEvent).code
+            if (code == SESSION_INVALID) {
+                // the host does not know this session: a new page, with the session the host plants with it
+                bridge.sessionInvalid()
+            } else {
+                // another connection took the session over (another tab with the same id): this page stops. A
+                // socket this page itself replaced is not told so
+                if (code == TAKEN_OVER && socket === ws) bridge.markTakenOver()
+                disconnected(event)
+            }
         }
         ws.onmessage = { event -> receive(JSON.parse((event as MessageEvent).data as String)) }
     }
@@ -209,7 +226,12 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         val requestId = (response.requestId as Number).toInt()
         // the answer to the hello says the last request the host ran: the ones after it go again
-        if (response.ping == true) lastSentRequestId = requestId
+        if (response.ping == true) {
+            lastSentRequestId = requestId
+            // the host ran, under this session, requests this page did not make (another page's): this page numbers
+            // its next one after them, or the host would take it for one already run
+            if (requestId >= requestCount) requestCount = requestId + 1
+        }
         for (i in lastProcessedId + 1..requestId) {
             requests.remove(i)
             userRequestIds -= i

@@ -19,7 +19,6 @@ import br.com.wdc.store.domain.security.JsCryptoProvider
 import br.com.wdc.store.nativeui.web.bridge.RenderSlot
 import br.com.wdc.store.nativeui.web.bridge.ScopeComponentsContext
 import br.com.wdc.store.nativeui.web.bridge.ViewUpdateScheduler
-import kotlinx.coroutines.launch
 import br.com.wdc.store.nativeui.web.theme.StoreTheme
 import br.com.wdc.store.nativeui.web.views.*
 import br.com.wdc.store.persistence.client.JsHttpTransport
@@ -127,7 +126,7 @@ fun main() {
     restoreAuthState(app)
 
     // Read initial path from URL hash, verify signature, or default to "public"
-    app.presenterScope.launch {
+    app.launchNavigation {
         val hash = getLocationHash()
         if (hash.isNotBlank()) {
             app.safeGo(hash)
@@ -140,15 +139,13 @@ fun main() {
     // As an action of the application: it waits for the one in progress (a purchase waiting on the network) instead
     // of navigating in the middle of it — which then went on and jumped to where it meant to go.
     window.addEventListener("hashchange", {
-        app.presenterScope.launch {
-            app.runAction {
-                val newHash = getLocationHash()
-                if (newHash != app.fragment) {
-                    if (newHash.isNotBlank()) {
-                        app.safeGo(newHash)
-                    } else {
-                        RootKeys(app).flip()
-                    }
+        app.launchNavigation {
+            val newHash = getLocationHash()
+            if (newHash != app.fragment) {
+                if (newHash.isNotBlank()) {
+                    app.safeGo(newHash)
+                } else {
+                    RootKeys(app).flip()
                 }
             }
         }

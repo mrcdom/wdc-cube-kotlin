@@ -46,6 +46,14 @@ class AppConfigTest {
     }
 
     @Test
+    fun aByteOrderMarkAtTheStartOfTheFile_isNotPartOfItsFirstLine() {
+        val config = configOf("\uFEFF[security]\njwt.secret = \"s3cret\"\n")
+
+        assertEquals("s3cret", config.get("security.jwt.secret"))
+        assertNull(config.get("jwt.secret"))
+    }
+
+    @Test
     fun quotes_areTakenOffAValue_onlyWhenTheyEncloseIt() {
         val config = configOf(
             """

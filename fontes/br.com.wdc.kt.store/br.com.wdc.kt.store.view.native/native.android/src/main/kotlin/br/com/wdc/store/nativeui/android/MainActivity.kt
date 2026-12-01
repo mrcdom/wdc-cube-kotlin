@@ -20,7 +20,6 @@ import br.com.wdc.store.persistence.client.OkHttpTransport
 import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
 import br.com.wdc.store.presentation.presenter.RootKeys
-import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -50,7 +49,7 @@ class MainActivity : AppCompatActivity() {
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
-        app.presenterScope.launch { RootKeys(app).flip() }
+        app.launchNavigation { RootKeys(app).flip() }
 
         // every other view is asked for by the view that holds its scope
         val root = app.viewOf(app.scope).also { this.root = it }

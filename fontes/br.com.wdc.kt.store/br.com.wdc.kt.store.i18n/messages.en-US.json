@@ -6,6 +6,7 @@
   "browser.missingHomeContent": "Missing content for the home page",
   "browser.notConnected": "Not connected.",
   "browser.outdated": "This page is out of date. Reload it to continue.",
+  "browser.takenOver": "This page was opened in another tab or window. Reload it to continue here.",
   "browser.tryNow": "Try now",
   "browser.unexpectedError": "An unexpected error occurred",
   "browser.uriNotReachable": "The URI {uri} is not reachable",

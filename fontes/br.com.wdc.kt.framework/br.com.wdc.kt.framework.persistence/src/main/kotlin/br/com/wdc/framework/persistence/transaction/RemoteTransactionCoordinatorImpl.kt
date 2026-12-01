@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -89,7 +90,13 @@ class RemoteTransactionCoordinatorImpl(
         val parent = parentTxId?.let { claimNested(it, ownerKey) }
         val turnKey = if (parent == null) quotaKey else null
         if (turnKey != null) {
-            awaitTurn(turnKey)
+            val turnTaken = awaitTurn(
+                quotaKey = turnKey,
+                txId = txId,
+                ownerKey = ownerKey,
+            )
+            // the same begin, sent again while the first waited: the first opened it meanwhile, and answers for both
+            if (!turnTaken) return txId
             // the wait may have been long: the caps again, now that the turn is this begin's
             try {
                 enforceLimits(quotaKey)
@@ -106,22 +113,35 @@ class RemoteTransactionCoordinatorImpl(
             throw e as? TransactionSystemException ?: TransactionSystemException("Failed to open remote transaction", e)
         }
         val entry = Entry(scope, ownerKey, quotaKey, turnKey, parent, clock())
+        // counted before anyone can find it: whoever finishes it, however soon, takes away a count that is there
+        trackOwner(ownerKey, quotaKey)
         if (outcomes.containsKey(txId) || registry.putIfAbsent(txId, entry) != null) {
             // the same id began (or finished) meanwhile, from another request: this one's transaction is not needed
-            giveBack(turnKey, parent)
+            retire(entry)
             rollbackQuietly(entry)
             if (alreadyBegun(txId, ownerKey)) return txId
             throw TransactionConflictException("Remote transaction id already finished: $txId")
         }
         if (outcomes.containsKey(txId)) {
-            // rolled back by its id between the check and the registration: the client gave this begin up
-            if (registry.remove(txId, entry)) {
-                giveBack(turnKey, parent)
+            // rolled back by its id between the check and the registration: the client gave this begin up. The
+            // rollback may have found the transaction and be ending it itself: only one of the two does
+            val endsHere = synchronized(entry) {
+                if (entry.finished) {
+                    false
+                } else {
+                    entry.finished = true
+                    true
+                }
+            }
+            if (endsHere) {
+                retire(entry)
                 rollbackQuietly(entry)
+                outcomes.putIfAbsent(txId, Finalized(false, ownerKey, clock())) // the id stays finished, whatever else
+                registry.remove(txId, entry)
             }
             throw TransactionConflictException("Remote transaction id already finished: $txId")
         }
-        trackOwner(ownerKey, quotaKey)
+        if (turnKey != null) announceBegun(turnKey)
         begunCount.incrementAndGet()
         LOG.debug("remote tx opened: {} (owner={}, open={})", txId, ownerKey, registry.size)
         return txId
@@ -161,8 +181,13 @@ class RemoteTransactionCoordinatorImpl(
      * Waits for the turn of [quotaKey]: one of its few transactions of their own. The begins wait in the order they
      * came, up to `maxQueuedPerPrincipal` at once and `queueWaitMs` each — past either, a 429 to try again. A user
      * opening transactions from as many clients as it likes still holds only its few connections.
+     *
+     * The same begin sent again (its answer was slow, or lost) may be waiting behind the first, for the turn the first
+     * is about to take — or took: once the first has opened [txId], this one stops waiting, without a turn.
+     *
+     * @return `true` with the turn taken; `false` if [txId] is the owner's transaction already open
      */
-    private fun awaitTurn(quotaKey: String) {
+    private fun awaitTurn(quotaKey: String, txId: String, ownerKey: String?): Boolean {
         while (true) {
             val turns = turnsByQuota.computeIfAbsent(quotaKey) { Turns() }
             turns.lock.lock()
@@ -170,27 +195,46 @@ class RemoteTransactionCoordinatorImpl(
                 if (turnsByQuota[quotaKey] !== turns) continue // let go of while this begin reached it: take the current one
                 if (turns.open < options.maxOpenPerPrincipal && turns.waiting == 0) {
                     turns.open++
-                    return
+                    return true
                 }
                 if (turns.waiting >= options.maxQueuedPerPrincipal) throw refusedTurn(quotaKey, "too many begins waiting")
                 turns.waiting++
+                var taken = false
                 try {
                     var left = TimeUnit.MILLISECONDS.toNanos(options.queueWaitMs)
                     while (turns.open >= options.maxOpenPerPrincipal) {
+                        if (alreadyBegun(txId, ownerKey)) return false
                         if (left <= 0) throw refusedTurn(quotaKey, "no turn within ${options.queueWaitMs} ms")
                         left = turns.freed.awaitNanos(left)
                     }
                     turns.open++
-                    return
+                    taken = true
+                    return true
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw refusedTurn(quotaKey, "interrupted while waiting")
                 } finally {
                     turns.waiting--
+                    if (!taken) {
+                        // it may have been woken for a turn it leaves without: the next one waiting takes it
+                        turns.freed.signal()
+                        if (turns.open == 0 && turns.waiting == 0) turnsByQuota.remove(quotaKey, turns)
+                    }
                 }
             } finally {
                 turns.lock.unlock()
             }
+        }
+    }
+
+    /** A transaction of [quotaKey] is open now: the begins waiting look whether it is theirs, sent before. */
+    private fun announceBegun(quotaKey: String) {
+        val turns = turnsByQuota[quotaKey] ?: return
+        turns.lock.lock()
+        try {
+            if (turns.waiting > 0) turns.freed.signalAll() // back to waiting in the order they were, if not theirs
+        } finally {
+            turns.lock.unlock()
         }
     }
 
@@ -206,7 +250,11 @@ class RemoteTransactionCoordinatorImpl(
     /** The quota key's turn, or the place beside the parent, back: the transaction that took it is over. */
     private fun giveBack(turnKey: String?, parent: Entry?) {
         if (parent != null) {
-            synchronized(parent) { parent.nested-- }
+            synchronized(parent) {
+                // it waited for the one beside it, which counts as use: idle only from now on
+                parent.lastUsedAt = clock()
+                parent.nested--
+            }
             return
         }
         val turns = turnKey?.let { turnsByQuota[it] } ?: return
@@ -220,8 +268,12 @@ class RemoteTransactionCoordinatorImpl(
         }
     }
 
-    /** A transaction leaves: its owner has one fewer, and its turn (or its place) goes back. */
+    /**
+     * A transaction leaves: its owner has one fewer, and its turn (or its place) goes back — once, whoever asks and
+     * however many times.
+     */
     private fun retire(entry: Entry) {
+        if (!entry.retired.compareAndSet(false, true)) return
         untrackOwner(entry)
         giveBack(entry.turnKey, entry.parent)
     }
@@ -267,15 +319,21 @@ class RemoteTransactionCoordinatorImpl(
     override fun rollback(txId: String, ownerKey: String?) = finish(txId, ownerKey, rollback = true)
 
     override fun status(txId: String, ownerKey: String?): String {
-        registry[txId]?.let { entry ->
-            verifyOwner(entry.owner, ownerKey)
-            return "open"
-        }
-        outcomes[txId]?.let { prior ->
-            verifyOwner(prior.owner, ownerKey)
-            return if (prior.committed) "committed" else "rolledback"
-        }
-        return "unknown"
+        // The outcome first: a transaction stays registered a while after it is recorded (its afterCommit tasks run
+        // meanwhile), and by then it is not open. And again last: it may have been recorded, and the transaction
+        // removed, between the two looks — never "unknown" for one that was there.
+        return outcomeOf(txId, ownerKey)
+            ?: registry[txId]?.let { entry ->
+                verifyOwner(entry.owner, ownerKey)
+                "open"
+            }
+            ?: outcomeOf(txId, ownerKey)
+            ?: "unknown"
+    }
+
+    private fun outcomeOf(txId: String, ownerKey: String?): String? = outcomes[txId]?.let { prior ->
+        verifyOwner(prior.owner, ownerKey)
+        if (prior.committed) "committed" else "rolledback"
     }
 
     override fun exists(txId: String?): Boolean = txId != null && registry.containsKey(txId)
@@ -398,7 +456,14 @@ class RemoteTransactionCoordinatorImpl(
             }
             // closes without rebinding to the thread: in JDBC the commit has no thread affinity (with JTA, rebind first)
             entry.scope.close() // owner: commit (or rollback if marked) and close the connection
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Not committed, as far as can be told: the scope rolled back, or dropped the connection. Recorded, so
+            // that the status does not say "unknown" of a transaction that was here, and its id does not open another.
+            // (A commit the database carried out and whose answer was lost on the way is the one case nobody here can
+            // tell from a commit that failed.)
+            outcomes[txId] = Finalized(false, entry.owner, clock())
+            rolledBackCount.incrementAndGet()
+            if (e is Error) throw e
             throw TransactionSystemException("Failed to finish remote transaction $txId", e)
         }
         outcomes[txId] = Finalized(!rollback, entry.owner, clock())
@@ -416,7 +481,13 @@ class RemoteTransactionCoordinatorImpl(
         if (tasks.isEmpty()) return
         val bound = TransactionScope.suspend()
         try {
-            runBlocking { AfterCommitTasks.runAll(tasks) }
+            runBlocking {
+                try {
+                    AfterCommitTasks.runAll(tasks)
+                } catch (_: CancellationException) {
+                    // a task's own (a timeout inside it): the commit is done, and its answer is a success
+                }
+            }
         } finally {
             TransactionScope.resume(bound)
         }
@@ -478,10 +549,11 @@ class RemoteTransactionCoordinatorImpl(
         if (registry.isNotEmpty()) {
             val idleDeadline = now - options.idleTimeoutMs
             for ((txId, entry) in registry) {
-                val idleExpired = entry.lastUsedAt < idleDeadline
+                // while one runs beside it, it waits for that one: not idle, however long that takes (within its
+                // lifetime). Asked before the time of its last use, which the one beside it sets on leaving
+                val idleExpired = !entry.hasNested() && entry.lastUsedAt < idleDeadline
                 val lifetimeExpired = (now - entry.createdAt) >= options.maxLifetimeMs
-                // while one runs beside it, it waits for that one: not idle, however long that takes (within its lifetime)
-                val reap = (lifetimeExpired || idleExpired && !entry.hasNested()) && synchronized(entry) {
+                val reap = (lifetimeExpired || idleExpired) && synchronized(entry) {
                     if (entry.finished || entry.inUse.get()) {
                         false
                     } else {
@@ -546,6 +618,9 @@ class RemoteTransactionCoordinatorImpl(
         fun hasNested(): Boolean = synchronized(this) { nested > 0 }
 
         val inUse = AtomicBoolean(false)
+
+        /** Its count and its turn (or place) were already given back. */
+        val retired = AtomicBoolean(false)
 
         /** Finished (or with deferred rollback): accepts no more requests. Touch only under the entry's lock. */
         var finished = false

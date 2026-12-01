@@ -144,19 +144,27 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
             return
         }
 
-        try {
-            val purchaseId = cart.commit(app.subject!!)
+        val purchaseId = try {
+            cart.commit(app.subject!!)
+        } catch (caught: InvalidCartItemException) {
+            alertThereIsItemWhichValueIsLessThanOne()
+            LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.errorMessage, caught)
+            return
+        } catch (caught: OfflineException) {
+            alertDatabaseOffline()
+            LOG.error("onBuy.alertDatabaseOffline: {}", scope.errorMessage, caught)
+            return
+        }
 
+        // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
+        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert).
+        try {
             ReceiptKeys(app).apply {
                 this.purchaseId = purchaseId
                 purchaseMade = true
             }.flip()
-        } catch (caught: InvalidCartItemException) {
-            alertThereIsItemWhichValueIsLessThanOne()
-            LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.errorMessage, caught)
-        } catch (caught: OfflineException) {
-            alertDatabaseOffline()
-            LOG.error("onBuy.alertDatabaseOffline: {}", scope.errorMessage, caught)
+        } finally {
+            syncRows()
         }
     }
 

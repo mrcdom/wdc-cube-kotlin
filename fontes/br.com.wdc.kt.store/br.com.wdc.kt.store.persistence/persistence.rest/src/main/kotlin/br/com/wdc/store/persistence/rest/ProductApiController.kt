@@ -53,6 +53,8 @@ internal object ProductApiController {
             val id = data.entity.id
             if (id != null && data.projection.image != null) imageChanged(id)
         }
+        // a deleted product's image goes from the cache with it: the route that serves it is public
+        rpc.beforeDelete = { criteria, _ -> imagesOfDeletedChanged(criteria) }
         rpc.register(routes)
 
         routes.get("/api/repo/product/{id}/image", doc = RepositoryApiDocs.imageDoc("get")) { fetchImage(it) }
@@ -68,6 +70,18 @@ internal object ProductApiController {
     private suspend fun imageChanged(id: Long) {
         val transactions = StoreTransactions.BEAN.getOrNull()
         if (transactions == null) ProductImageCache.changed(id) else transactions.afterCommit { ProductImageCache.changed(id) }
+    }
+
+    private suspend fun imagesOfDeletedChanged(criteria: ProductCriteria) {
+        if (criteria.criterions().none { it.isSet() }) return // the repository refuses such a delete
+        val asked = criteria.projection
+        criteria.withProjection(Product().apply { id = ProjectionValues.i64 })
+        val products = try {
+            repo().fetch(criteria)
+        } finally {
+            criteria.withProjection(asked)
+        }
+        for (product in products) imageChanged(product.id!!)
     }
 
     private fun imageId(call: RestCall): Long = call.path("id").toLongOrNull() ?: throw InvalidRequestException("Invalid product ID")

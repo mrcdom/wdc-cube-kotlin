@@ -32,5 +32,10 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted |
 | [0025](0025-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Accepted |
 | [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) | What a remote client gets wrong is discarded, not shown to its user | Accepted |
+| [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md) | The outcome of a remote commit is asked about whenever it is in doubt | Accepted |
+| [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted |
+| [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted |
+| [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted |
+| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -299,6 +299,40 @@ class DataPolicyTest {
     }
 
     @Test
+    fun anUpdateOfARowThatDoesNotExist_isNotFound_toWhoDoesNotUpdateEveryRow() = runBlocking {
+        // told apart from a row out of reach (404), "nothing changed" would say which keys exist
+        val own = policy { grant("R") { rows(OwnCustomer); read(Customer::name); update(Customer::name) } }
+        val change = Customer().apply { name = PV.str }
+        assertFailsWith<NotFoundException> {
+            own.accessFor(me("R")).checkUpdate(Customer().apply { id = 404L; name = "x" }, change) { _, _ -> null }
+        }
+        // who updates every row learns nothing from it: the update goes on and changes nothing
+        CUSTOMER_POLICY.accessFor(me("ADMIN")).checkUpdate(Customer().apply { id = 404L; name = "x" }, change) { _, _ -> null }
+    }
+
+    @Test
+    fun aRelationThatNamesNoRow_isNotANewOne() = runBlocking {
+        // an empty related row has no key and no fields: a scope that asks "is its owner a new row?" would say yes
+        val e = assertFailsWith<AccessDeniedException> {
+            LINE_POLICY.accessFor(me("CLIENT")).checkCreate(OrderLine().apply { quantity = 1; order = Order() })
+        }
+        assertTrue("names no row" in e.message!!, e.message)
+        assertFailsWith<AccessDeniedException> {
+            ORDER_POLICY.accessFor(me("ADMIN")).checkCreate(Order().apply { status = "new"; customer = Customer() })
+        }
+        Unit
+    }
+
+    @Test
+    fun aChildThatNamesAnotherOwner_isNotCheckedAsARowOfTheNewOne() = runBlocking {
+        // checked as a line of the new order and written into the one it names, it would land in someone else's
+        val line = OrderLine().apply { quantity = 1; order = Order().apply { id = 9L } }
+        val order = Order().apply { status = "new"; customer = Customer().apply { id = ME }; lines = mutableListOf(line) }
+        assertFailsWith<AccessDeniedException> { ORDER_POLICY.accessFor(me("CLIENT")).checkCreate(order) }
+        Unit
+    }
+
+    @Test
     fun aRoleThatDoesNotUpdate_orDelete_isRefused() {
         val access = CUSTOMER_POLICY.accessFor(me("CLIENT"))
         assertFailsWith<AccessDeniedException> {

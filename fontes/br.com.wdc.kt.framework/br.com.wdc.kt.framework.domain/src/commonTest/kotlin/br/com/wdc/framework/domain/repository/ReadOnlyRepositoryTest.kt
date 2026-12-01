@@ -63,6 +63,31 @@ class ReadOnlyRepositoryTest {
     }
 
     @Test
+    fun aPageFarPastTheLastRow_isEmpty_notSomePageNearTheStart() = runTest {
+        // 4,294,968 * 1000 wraps around an Int to 704: with enough rows, that page would bring the rows from 704 on
+        val offsets = ArrayList<Int>()
+        val many = object : ReadOnlyRepository<Int, Unit, Long> {
+            override suspend fun count(criteria: Unit): Int = 5_000
+            override suspend fun fetch(criteria: Unit, offset: Int, limit: Int): List<Int> {
+                offsets += offset
+                return (offset until minOf(offset + limit, 5_000)).toList()
+            }
+            override suspend fun fetchById(id: Long, projection: Int?): Int? = null
+            override fun ownFieldsProjection() = 0
+        }
+
+        val page = many.fetchPage(Unit, page = 4_294_968, pageSize = 1000)
+        assertEquals(emptyList(), page.items)
+        assertEquals(5_000, page.totalItems)
+        assertEquals(4_294_968, page.page)
+        assertEquals(emptyList(), offsets)
+
+        // the last page an Int offset reaches is still asked of the repository
+        assertEquals(emptyList(), many.fetchPage(Unit, page = 2_147_483, pageSize = 1000).items)
+        assertEquals(listOf(2_147_483_000), offsets)
+    }
+
+    @Test
     fun aFullRepository_isAlsoAReadOnlyOne() = runTest {
         val notes = NoteRepository(mutableListOf(Note(1), Note(2)))
         val asReader: ReadOnlyRepository<Note, Unit, Long> = notes

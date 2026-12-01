@@ -1,6 +1,10 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.framework.domain.exception.OfflineException
+import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
@@ -9,6 +13,7 @@ import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
+import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -23,6 +28,7 @@ import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -42,10 +48,42 @@ class CartRowsTest {
     }
 
     private val app = RootPresenterMock()
+    private val purchases: PurchaseRepository = PurchaseRepository.BEAN.get()
 
     @AfterEach
     fun tearDown() {
+        PurchaseRepository.BEAN.set(purchases)
         app.release()
+    }
+
+    /** The purchases' repository when the database goes away right after a purchase is recorded. */
+    private class GoneAfterAPurchase(
+        private val real: PurchaseRepository,
+        /** Whether the purchase just made can still be read (its receipt). */
+        private val receiptReads: Boolean,
+    ) : PurchaseRepository by real {
+        private var gone = false
+
+        override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean =
+            real.insert(bean, projection).also { gone = true }
+
+        override suspend fun fetchPage(criteria: PurchaseCriteria, page: Int, pageSize: Int): Page<Purchase> {
+            if (gone) throw OfflineException(null)
+            return real.fetchPage(
+                criteria = criteria,
+                page = page,
+                pageSize = pageSize,
+            )
+        }
+
+        override suspend fun fetch(criteria: PurchaseCriteria, offset: Int, limit: Int): List<Purchase> {
+            if (gone && !receiptReads) throw OfflineException(null)
+            return real.fetch(
+                criteria = criteria,
+                offset = offset,
+                limit = limit,
+            )
+        }
     }
 
     private fun home() = RestrictedViewMock.cast(app.getRootView()!!.contentView)
@@ -227,6 +265,77 @@ class CartRowsTest {
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
             assertNull(app.sessionStorage.getString(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
+        }
+    }
+
+    @Test
+    fun aPurchaseRecorded_isMade_evenWhenTheHomeCannotReloadItsPanelsAfterIt() {
+        runBlocking {
+            signInAsAdmin()
+            // the panel knows how many purchases it fits: the home reloads it after every purchase
+            home().getPurchasesPanelScope().onItemSizeCapacityChanged(5)
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            val before = purchases.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID))
+            val cart = cart()
+            PurchaseRepository.BEAN.set(
+                GoneAfterAPurchase(
+                    real = purchases,
+                    receiptReads = true,
+                ),
+            )
+
+            cart.onBuy()
+
+            assertEquals(before + 1, purchases.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)))
+            assertEquals(0, cart.errorCode, "nothing tells the user to try again: that would buy it all twice")
+            assertTrue(ReceiptViewMock.cast(home().contentView).scope.notifySuccess)
+            assertEquals(0, app.cart!!.getSize())
+            assertEquals(0, home().scope.cartItemCount)
+        }
+    }
+
+    @Test
+    fun whenTheReceiptOfAPurchaseJustMadeCannotBeShown_theCartOnScreenIsEmpty_andNothingSaysTryAgain() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            val before = purchases.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID))
+            val cart = cart()
+            PurchaseRepository.BEAN.set(
+                GoneAfterAPurchase(
+                    real = purchases,
+                    receiptReads = false,
+                ),
+            )
+
+            cart.onBuy()
+
+            assertEquals(before + 1, purchases.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)))
+            assertSame(cart, cart(), "the receipt could not be shown: still in the cart")
+            assertTrue(cart.rows.isEmpty(), "what was bought is no longer there to buy again")
+            assertEquals(0.0, cart.total, 1e-9)
+            assertNotEquals(4, cart.errorCode, "the purchase did not fail")
+            assertNotNull(app.scope.errorMessage, "the failure to show the receipt is told as what it is")
+        }
+    }
+
+    @Test
+    fun aRow_neverHoldsMoreThanTheMostACartTakes_howeverMuchIsAsked() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = Int.MAX_VALUE)
+            add(productId = DBReset.WILSON_BALL_ID, quantity = Int.MAX_VALUE)
+
+            val row = cart().rows.single()
+            assertEquals(CartManager.MAX_QUANTITY, row.quantity)
+            assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
+
+            row.onModifyQuantity(5)
+            row.onModifyQuantity(Int.MAX_VALUE)
+
+            assertEquals(CartManager.MAX_QUANTITY, row.quantity)
+            assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
+            assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
         }
     }
 }

@@ -3,7 +3,9 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
+import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
+import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.SessionListener
 import br.com.wdc.store.presentation.i18n.Message
@@ -11,6 +13,7 @@ import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
+import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.RootPresenterMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -201,6 +204,36 @@ class AppSessionLifecycleTest {
         assertEquals("the saved cart", storage.getString(HomePresenter.CART_KEY))
         assertEquals(Message.errorSessionExpired(), login.scope.errorMessage)
         assertNull(app.scope.errorMessage, "no unexpected-error alert")
+    }
+
+    @Test
+    fun aSessionLostWhileAScreenOpens_takesTheUserToTheLogin_andTheApplicationGoesOnWorking(): Unit = runBlocking {
+        signIn()
+        val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+        val products = ProductRepository.BEAN.get()
+        // the call that finds out: the client hears the session is lost, and the call fails
+        ProductRepository.BEAN.set(object : ProductRepository by products {
+            override suspend fun fetchById(id: Long, projection: Product?): Product? {
+                auth.listener!!.sessionLost()
+                throw UnauthenticatedException("HTTP 401")
+            }
+        })
+        try {
+            // the navigation fails, and what was there is put back with nobody signed in: the guard of the
+            // restricted area sends the user out, which must not wait for the very navigation that is ending
+            withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+        } finally {
+            ProductRepository.BEAN.set(products)
+        }
+
+        val login = untilTheLogin()
+        withTimeout(5_000) { while (login.scope.errorMessage != Message.errorSessionExpired()) delay(10) }
+        assertNull(app.subject)
+        assertNull(app.scope.errorMessage, "no unexpected-error alert")
+
+        // nothing is left waiting: the user signs in again
+        withTimeout(5_000) { signIn() }
+        assertNotNull(app.subject)
     }
 
     @Test

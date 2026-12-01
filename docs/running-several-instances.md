@@ -4,6 +4,8 @@ One backend instance needs nothing in this document. It is for putting several b
 
 The demo is tested with two instances behind nginx, in the compose setup of [`br.com.wdc.kt.store.docker`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md), on every push. What it does not exercise comes from reading what each part keeps and where.
 
+**Deploy every instance together when the framework changes what its key signs.** The id of a remote session is signed by the host; an instance of another version of the framework may sign it another way and refuse the ids of the others (the page reloads once, on close code 4001, and gets a new session from the instance it reaches).
+
 ## What every instance shares
 
 - **The database.** All the data, and also what makes a user's session outlive one instance: the sessions (`EN_USER_SESSION`), the intent signing secrets (`EN_USER_INTENT_SECRET`), the sign-in challenges in flight (`EN_AUTH_NONCE`: a challenge answered by one instance and the login sent to another find the same nonce, used up once) and the failed sign-ins per user (`EN_LOGIN_FAILURE`: attempts spread over the instances count as one). An instance that does not know a session reads it from there.

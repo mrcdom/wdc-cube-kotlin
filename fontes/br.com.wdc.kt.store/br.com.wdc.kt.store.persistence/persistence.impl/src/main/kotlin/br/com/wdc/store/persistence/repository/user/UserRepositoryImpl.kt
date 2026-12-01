@@ -24,8 +24,19 @@ import org.jooq.impl.DSL
 
 class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
+    /**
+     * A login longer than what a session and a sign-in challenge keep of it could be stored and never signed in with:
+     * it is refused here, where it would be written.
+     */
+    private fun requireLoginThatSignsIn(userName: String?) {
+        if (userName != null && userName.length > MAX_LOGIN_LENGTH) {
+            throw InvalidRequestException("The login is longer than $MAX_LOGIN_LENGTH characters")
+        }
+    }
+
     override suspend fun insert(bean: User, projection: User?): Boolean {
         if (projection == null || projection.password != null) bean.password?.let(::requireVerifier)
+        requireLoginThatSignsIn(bean.userName)
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_USER)
         return QUERY.insert(bean, projection)
@@ -33,14 +44,16 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
         val id = newBean.id ?: throw InvalidRequestException("user update requires the id")
-        // the default projection leaves out the password; to rewrite it, mark it in the projection (or pass the oldBean)
-        val prj = projection ?: ownFieldsProjection().apply { if (oldBean != null) password = ProjectionValues.str }
+        // without a projection, the password too: a field with a value is written, as through the API (the default
+        // projection of a read leaves the password out, but an update that carries one means to write it)
+        val prj = projection ?: ownFieldsProjection().apply { password = ProjectionValues.str }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) User() else null
 
         val step = dsl().update(EN_USER).set(EN_USER.ID, id)
         var hasChanges = false
         if (changed(newBean, base, prj) { it.userName }) {
+            requireLoginThatSignsIn(newBean.userName)
             step.set(EN_USER.USERNAME, newBean.userName)
             hasChanges = true
         }
@@ -113,6 +126,9 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
+        /** The width of the login in the tables a sign-in writes it to (`EN_USER_SESSION`, `EN_AUTH_NONCE`). */
+        const val MAX_LOGIN_LENGTH = 100
+
         val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)

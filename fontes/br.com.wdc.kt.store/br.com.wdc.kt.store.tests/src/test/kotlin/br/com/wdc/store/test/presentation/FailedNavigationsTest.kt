@@ -1,0 +1,186 @@
+package br.com.wdc.store.test.presentation
+
+import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.domain.exception.OfflineException
+import br.com.wdc.store.domain.product.Product
+import br.com.wdc.store.domain.product.ProductRepository
+import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
+import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
+import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
+import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
+import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
+import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
+import br.com.wdc.store.test.util.TestEnvironment
+import br.com.wdc.store.test.util.TestEnvironmentExtension
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+
+/**
+ * What a failure leaves of the application: whatever fails in a navigation — a screen that cannot open, a saved cart
+ * that cannot be read, a coroutine nobody guarded — the user is told, and the application goes on answering.
+ */
+class FailedNavigationsTest {
+
+    companion object {
+        private val env = TestEnvironment("wedocode-store-failed-navigations")
+
+        @JvmField
+        @RegisterExtension
+        val envExtension = TestEnvironmentExtension(env)
+    }
+
+    /** A session whose saved cart cannot be read the next [failures] times. */
+    private class FlakyCart(private val real: SessionStorage, var failures: Int) : SessionStorage by real {
+        override fun getString(key: String, defaultValue: String?): String? {
+            if (key == HomePresenter.CART_KEY && failures > 0) {
+                failures--
+                throw IllegalStateException("the saved cart cannot be read")
+            }
+            return real.getString(key, defaultValue)
+        }
+    }
+
+    private val session = JvmSessionStorage()
+    private val apps = ArrayList<RootPresenterMock>()
+    private val products: ProductRepository = ProductRepository.BEAN.get()
+
+    @AfterEach
+    fun tearDown() {
+        ProductRepository.BEAN.set(products)
+        apps.forEach { it.release() }
+    }
+
+    private fun newApp(storage: SessionStorage = session) = RootPresenterMock(storage).also { apps += it }
+
+    private fun home(app: RootPresenterMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+
+    private suspend fun enter(app: RootPresenterMock) {
+        LoginKeys(app).flip()
+        val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
+        login.userName = "admin"
+        login.password = "admin"
+        login.onEnter()
+    }
+
+    @Test
+    fun whenTheHomeFailsToOpenRightAfterSigningIn_theLoginDoesNotHang_andTheUserSignedInGetsToTheHome() {
+        runBlocking {
+            val app = newApp(
+                FlakyCart(
+                    real = session,
+                    failures = 1,
+                ),
+            )
+
+            // the login, put back with a user signed in, is no place to stay: its guard asks for the restricted
+            // area, which must not wait for the very navigation that is ending
+            withTimeout(5_000) { enter(app) }
+
+            assertNotNull(app.subject)
+            assertNotNull(home(app).scope.productsPanel, "the home opened on the second try")
+
+            // and the application goes on answering
+            withTimeout(5_000) { home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+            assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home(app).contentView).scope.product!!.id)
+        }
+    }
+
+    @Test
+    fun whenTheHomeKeepsFailing_theLoginSaysSo_andNothingIsLeftWaiting() {
+        runBlocking {
+            val storage = FlakyCart(
+                real = session,
+                failures = Int.MAX_VALUE,
+            )
+            val app = newApp(storage)
+
+            withTimeout(5_000) { enter(app) }
+
+            val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
+            assertEquals(5, login.errorCode)
+
+            storage.failures = 0
+            withTimeout(5_000) { login.onEnter() }
+            assertNotNull(home(app).scope.productsPanel)
+        }
+    }
+
+    @Test
+    fun aSavedCartWhoseProductsCannotBeRead_doesNotKeepTheUserOutOfTheHome() {
+        runBlocking {
+            val first = newApp()
+            enter(first)
+            home(first).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+            ProductViewMock.cast(home(first).contentView).scope.onAddToCart(2)
+            assertNotNull(session.getString(HomePresenter.CART_KEY))
+
+            // the application starts again (a page reload, the app reopened) with the database out of reach
+            ProductRepository.BEAN.set(object : ProductRepository by products {
+                override suspend fun fetchById(id: Long, projection: Product?): Product? = throw OfflineException(null)
+            })
+            val reopened = newApp()
+
+            RootKeys(reopened).flip()
+
+            assertEquals(0, home(reopened).scope.cartItemCount)
+            assertNotNull(session.getString(HomePresenter.CART_KEY), "the saved cart stays for when it can be read")
+        }
+    }
+
+    @Test
+    fun aNavigationTheApplicationStartsOnItsOwn_thatFails_isToldToTheUser_andTheNextOneStillRuns() {
+        runBlocking {
+            val app = newApp()
+            enter(app)
+
+            // an address of a receipt that does not exist, as the browser's history could bring
+            app.launchNavigation { app.flip("receipt?rc-id=999999") }.join()
+
+            assertNotNull(app.scope.errorMessage)
+            app.scope.errorMessage = null
+
+            // an Error is told too, not swallowed
+            app.launchNavigation { throw NotImplementedError("not there yet") }.join()
+
+            assertEquals(Message.errorUnexpectedWithCause(cause = "not there yet"), app.scope.errorMessage)
+            app.scope.errorMessage = null
+
+            var ran = false
+            app.launchNavigation { ran = true }.join()
+            assertTrue(ran)
+            assertNull(app.scope.errorMessage)
+        }
+    }
+
+    @Test
+    fun aCoroutineOfThePresentersThatFailsUnguarded_isToldToTheUser_andDoesNotStopTheOthers() {
+        runBlocking {
+            val app = newApp()
+            enter(app)
+
+            app.presenterScope.launch { app.flip("receipt?rc-id=999999") }.join()
+
+            assertNotNull(app.scope.errorMessage, "the failure nobody caught is the unexpected-error alert")
+
+            var ran = false
+            val next = app.presenterScope.launch { ran = true }
+            next.join()
+            assertTrue(ran, "the presenters' scope is still alive")
+            assertFalse(next.isCancelled)
+        }
+    }
+}

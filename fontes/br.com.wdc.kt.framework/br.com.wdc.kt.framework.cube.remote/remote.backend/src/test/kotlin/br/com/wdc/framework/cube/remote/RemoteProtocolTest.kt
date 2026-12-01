@@ -116,6 +116,52 @@ class RemoteProtocolTest {
         assertTrue(!lastAnswer().has("protocol"))
     }
 
+    @Test
+    fun aRequestWithAnEvent_isAnswered_evenWhenItsActionChangedNothing_once() {
+        hello()
+        val browser = RemoteBrowserPresenter.VSID
+        val before = sent.size
+
+        // 2 on the browser's view: the keep-alive, which changes nothing
+        send(mapOf("requestId" to 1.0, "event" to listOf("$browser:2")))
+
+        assertEquals(before + 1, sent.size, "the client waits for the answer to what its user did")
+        assertEquals(1, lastAnswer()["requestId"].asInt)
+        assertTrue(!lastAnswer().has("scopes") && !lastAnswer().has("ping"), sent.last())
+
+        // sent again (after a socket dropped), it is not run again, and gets no answer of its own
+        send(mapOf("requestId" to 1.0, "event" to listOf("$browser:2")))
+        // and a message with no event and no ping has nothing to be answered
+        send(mapOf("requestId" to 2.0))
+        assertEquals(before + 1, sent.size)
+    }
+
+    @Test
+    fun anAnswerThatCouldNotBeSent_takesNothingAwayFromTheNextOne() {
+        val got = ArrayList<String>()
+        var failing = true
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {
+                if (failing) throw java.io.IOException("Broken pipe")
+                got += text
+            }
+        }
+
+        // the answer to the handshake does not go out
+        kotlin.test.assertFailsWith<java.io.IOException> { hello() }
+
+        // the next answer on that connection still owes the client the host's key and version
+        failing = false
+        send(mapOf("requestId" to 1.0, "ping" to true))
+        val answer = JsonParser.parseString(got.single()).asJsonObject
+        assertTrue(answer.has("serverKey"), got.single())
+        assertEquals(RemoteProtocol.VERSION, answer["protocol"].asInt)
+
+        // and once it went out, it is owed no more
+        send(mapOf("requestId" to 2.0, "ping" to true))
+        assertTrue(!JsonParser.parseString(got.last()).asJsonObject.has("serverKey"))
+    }
+
     // :: The protocol's version
 
     @Test

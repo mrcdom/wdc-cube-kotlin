@@ -9,7 +9,10 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.repository.RowCap
+import kotlin.test.assertFailsWith
 import br.com.wdc.store.scripts.sgbd.DBReset
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -425,6 +428,90 @@ abstract class AbstractPurchaseRepositoryTest {
 
         assertEquals(listOf<Double?>(45.3), itemsOf(pv.singletonList(itemPrj(), expensiveFirst, limit = 1)))
         assertEquals(listOf<Double?>(2.67), itemsOf(pv.singletonList(itemPrj(), expensiveFirst, limit = 1, offset = 1)))
+    }
+
+    // :: A collection follows the row cap of a query
+
+    @Test
+    fun aPurchaseOfMoreItemsThanTheCap_isNotReadWithAllOfThem_norCutShort() {
+        runBlocking {
+            val pv = ProjectionValues
+            val count = RowCap.MAX_ROWS + 1
+            val purchase = Purchase().apply {
+                user = User().apply { id = DBReset.FULANO_ID }
+                items = MutableList(count) { PurchaseItem().apply { product = Product().apply { id = DBReset.THREAD_SEAL_TAPE_ID }; amount = 1 } }
+            }
+            assertTrue(repo().insert(purchase))
+            assertEquals(count, purchaseItemRepo().count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
+            fun itemPrj() = PurchaseItem().apply { id = pv.i64 }
+
+            // without a limit: refused, as a fetch of that many rows is — a list cut at the cap would look complete
+            assertFailsWith<InvalidRequestException> {
+                repo().fetchById(purchase.id!!, Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) })
+            }
+            // and one such purchase refuses the list it is in
+            assertFailsWith<InvalidRequestException> {
+                repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) }))
+            }
+
+            // sliced, the items are read page by page
+            val oldestFirst = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.OLDEST_FIRST)
+            val first = repo().fetchById(
+                id = purchase.id!!,
+                projection = Purchase().apply { id = pv.i64; items = pv.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS) },
+            )!!
+            assertEquals(RowCap.MAX_ROWS, first.items!!.size)
+            val rest = repo().fetchById(
+                id = purchase.id!!,
+                projection = Purchase().apply {
+                    id = pv.i64
+                    items = pv.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS, offset = RowCap.MAX_ROWS)
+                },
+            )!!
+            assertEquals(1, rest.items!!.size)
+            assertFalse(rest.items!![0].id in first.items!!.map { it.id })
+
+            // the other purchases, within the cap, are read as before
+            val seeded = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) })!!
+            assertEquals(2, seeded.items!!.size)
+        }
+    }
+
+    @Test
+    fun theItemsOfAPurchase_areNotAskedAgainFromEachItem() {
+        runBlocking {
+            val pv = ProjectionValues
+            // every item would bring all the items of its purchase: the square of the collection
+            val itemWithItsPurchasesItems = PurchaseItem().apply {
+                id = pv.i64
+                purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant; items = mutableListOf(PurchaseItem().apply { id = pv.i64 }) }
+            }
+            assertFailsWith<InvalidRequestException> {
+                purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))
+            }
+
+            // the item's purchase, without the items again, is read
+            val items = purchaseItemRepo().fetch(
+                PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(
+                    PurchaseItem().apply { id = pv.i64; this.purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant } },
+                ),
+            )
+            assertEquals(2, items.size)
+            assertTrue(items.all { it.purchase!!.buyDate != null })
+        }
+    }
+
+    @Test
+    fun insert_leavesTheDateAsTheRowKeepsIt() {
+        runBlocking {
+            // more precise than the column: the bean says what a read of the row says, not what was sent
+            val purchase = Purchase().apply {
+                buyDate = Instant.parse("2024-07-15T21:45:10.123456789Z")
+                user = User().apply { id = DBReset.FULANO_ID }
+            }
+            assertTrue(repo().insert(purchase))
+            assertEquals(repo().fetchById(purchase.id!!)!!.buyDate, purchase.buyDate)
+        }
     }
 
     private suspend fun ids(criteria: PurchaseCriteria): List<Long?> = repo().fetch(criteria).map { it.id }

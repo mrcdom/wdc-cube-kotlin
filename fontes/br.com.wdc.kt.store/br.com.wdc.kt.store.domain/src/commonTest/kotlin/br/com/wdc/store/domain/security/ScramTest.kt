@@ -46,8 +46,10 @@ class ScramTest {
     fun theClientRecognizesTheServer_byItsSignature() {
         val salt = ByteArray(ScramVerifier.SALT_SIZE) { (it * 7).toByte() }
         val digest = PasswordUtil.hashPassword("secret", platformCryptoProvider())
-        val verifier = scram.verifier(digest, salt, 64)
-        val challenge = ChallengeResult("nonce-1", Base64.encode(salt), 64, kotlin.time.Instant.DISTANT_FUTURE)
+        // the count of a real verifier: the client answers no challenge with fewer iterations
+        val iterations = ScramVerifier.DEFAULT_ITERATIONS
+        val verifier = scram.verifier(digest, salt, iterations)
+        val challenge = ChallengeResult("nonce-1", Base64.encode(salt), iterations, kotlin.time.Instant.DISTANT_FUTURE)
 
         val response = scram.respond("john", "secret", challenge)
         val authMessage = Scram.authMessage("john", "nonce-1")

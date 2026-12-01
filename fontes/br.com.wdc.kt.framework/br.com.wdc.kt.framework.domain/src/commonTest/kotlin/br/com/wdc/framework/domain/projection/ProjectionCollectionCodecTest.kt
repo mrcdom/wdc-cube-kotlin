@@ -154,6 +154,18 @@ class ProjectionCollectionCodecTest {
     }
 
     @Test
+    fun aLimitAboveTheCapOfAQuery_isRefused_onTheWireAndInProcess() {
+        val cap = br.com.wdc.framework.domain.repository.RowCap.MAX_ROWS
+        assertFailsWith<InvalidRequestException> {
+            ProjectionCollectionCodec.read(readerAtField("""{"items":{"shape":{},"limit":${cap + 1}}}"""), shapeReader, criteriaReader)
+        }
+        assertFailsWith<InvalidRequestException> { ProjectionList(Item(1L, 1.0), null, limit = cap + 1) }
+
+        val atTheCap = ProjectionCollectionCodec.read(readerAtField("""{"items":{"shape":{},"limit":$cap}}"""), shapeReader, criteriaReader)
+        assertEquals(cap, atTheCap.limit)
+    }
+
+    @Test
     fun isProjectionEnvelope_distinguishesObjectFromArray() {
         assertTrue(ProjectionCollectionCodec.isProjectionEnvelope(readerAtField("""{"items":{"shape":{}}}""")))
         assertFalse(ProjectionCollectionCodec.isProjectionEnvelope(readerAtField("""{"items":[{"id":1}]}""")))

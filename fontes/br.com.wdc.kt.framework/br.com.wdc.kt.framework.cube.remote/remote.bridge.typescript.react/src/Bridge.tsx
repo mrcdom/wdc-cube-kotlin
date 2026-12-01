@@ -45,6 +45,11 @@ const bridge = new (class {
     coordinator().insecureMessage = text
   }
 
+  /** The text of the alert shown when another tab or window took this page's session over, in the user's language. */
+  setTakenOverMessage(text: string) {
+    coordinator().takenOverMessage = text
+  }
+
   submit(vsid: string, eventId: number) {
     coordinator().submit(vsid, eventId)
   }

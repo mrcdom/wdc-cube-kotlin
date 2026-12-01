@@ -63,6 +63,43 @@ class LoginThrottleTest {
     }
 
     @Test
+    fun attemptsSentTogether_areHeldToTheSameCount_asOneAfterTheOther() {
+        // checked and counted in two steps, thirty attempts sent at once were all let through before any counted
+        val passed = java.util.concurrent.atomic.AtomicInteger()
+        val refused = java.util.concurrent.atomic.AtomicInteger()
+        val start = java.util.concurrent.CountDownLatch(1)
+        val threads = (1..30).map {
+            Thread.ofVirtual().start {
+                start.await()
+                try {
+                    LoginThrottle(clock = clock).attempt("fulano")
+                    passed.incrementAndGet()
+                } catch (_: TooManyRequestsException) {
+                    refused.incrementAndGet()
+                }
+            }
+        }
+        start.countDown()
+        threads.forEach { it.join() }
+
+        assertEquals(6, passed.get(), "the five free ones, and the one that starts the wait")
+        assertEquals(24, refused.get())
+    }
+
+    @Test
+    fun anAttempt_isCountedBeforeItIsJudged_andASuccessClearsIt() {
+        repeat(6) { throttle.attempt("fulano") }
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("fulano") }.retryAfterSeconds)
+        // a refused attempt is not counted: the wait does not grow by knocking
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("fulano") }.retryAfterSeconds)
+
+        clock.now = clock.now.plusSeconds(31)
+        throttle.attempt("fulano")
+        throttle.succeeded("fulano")
+        repeat(6) { throttle.attempt("fulano") }
+    }
+
+    @Test
     fun fiveFailuresAreFree_thenEachOneWaits_doublingTheWait() {
         repeat(5) { throttle.check("fulano"); throttle.failed("fulano") }
         throttle.check("fulano")
@@ -168,6 +205,15 @@ class ScramLoginTest {
         assertNotEquals(client().challenge("fulano").salt, ghost.salt)
 
         assertNull(client().login("ghost", "anything"), "refused like a wrong password")
+    }
+
+    @Test
+    fun aNameWrittenAnotherWay_tellsNothingAboutWhoExists(): Unit = runBlocking {
+        // the made-up salt came from the name trimmed and in lower case, and the user was looked up by the name as
+        // given: a space added changed the salt of a user that exists and not of one that does not
+        fun salt(name: String) = runBlocking { client().challenge(name).salt }
+        assertEquals(salt("ghost") == salt("ghost "), salt("fulano") == salt("fulano "))
+        assertEquals(salt("ghost") == salt("Ghost"), salt("fulano") == salt("Fulano"))
     }
 
     @Test

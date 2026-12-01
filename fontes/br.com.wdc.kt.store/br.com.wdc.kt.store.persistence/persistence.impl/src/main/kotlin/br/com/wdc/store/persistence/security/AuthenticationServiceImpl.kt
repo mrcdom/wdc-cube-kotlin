@@ -75,8 +75,9 @@ class AuthenticationServiceImpl(
     }
 
     override suspend fun login(userName: String, proof: String, nonce: String): AuthResult? {
+        // counted before it is judged: attempts sent together cannot all pass before any of them counts
         try {
-            throttle.check(userName)
+            throttle.attempt(userName)
         } catch (e: TooManyRequestsException) {
             SecurityMeters.throttled.increment()
             throw e
@@ -95,15 +96,16 @@ class AuthenticationServiceImpl(
         val proofOk = scram.verifyProof(verifier ?: decoyVerifier, authMessage, proofBytes)
 
         if (user == null || verifier == null || !nonceOk || !proofOk) {
-            throttle.failed(userName)
             SecurityMeters.refused.increment()
             LOG.warn("Login refused: {}", if (!nonceOk) "invalid, expired or foreign nonce" else "wrong credentials")
             return null
         }
         throttle.succeeded(userName)
-        SecurityMeters.signedIn.increment()
 
-        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles)))
+        // null: the user's roles or login changed while the session was being made — signed in with what the user
+        // no longer is, so not signed in
+        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles))) ?: return null
+        SecurityMeters.signedIn.increment()
         val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
 
@@ -130,9 +132,13 @@ class AuthenticationServiceImpl(
 
     override suspend fun endSessionsOf(userId: Long) {
         val ended = cache.endSessionsOf(userId)
-        if (ended.isEmpty()) return
-        // a read under way may put one back, from a row its transaction still saw: once the change commits, again
-        StoreTransactions.BEAN.getOrNull()?.afterCommit { cache.endSessions(ended) }
+        // Once the change commits, again, and by the user, not by the sessions found now: a read under way may put
+        // one of those back from a row its transaction still saw, and a sign-in or renewal that came before the
+        // commit made a session with what the user still was — which was not there to be found.
+        StoreTransactions.BEAN.getOrNull()?.afterCommit {
+            cache.endSessions(ended)
+            cache.endSessionsOf(userId)
+        }
     }
 
     /** The sessions this instance holds in memory now. */
@@ -158,7 +164,9 @@ class AuthenticationServiceImpl(
 
     /** A made-up salt for a user that does not exist: the same for the same name, unrelated to any real one. */
     private fun decoySalt(userName: String): ByteArray =
-        hmac(decoySaltKey, userName.trim().lowercase().toByteArray(StandardCharsets.UTF_8)).copyOf(ScramVerifier.SALT_SIZE)
+        // from the name exactly as the user is looked up by: a name normalised here and not there told an existing user
+        // from an unknown one (a space added changed the salt of the first and not of the second)
+        hmac(decoySaltKey, userName.toByteArray(StandardCharsets.UTF_8)).copyOf(ScramVerifier.SALT_SIZE)
 
     private fun hmac(key: ByteArray, data: ByteArray): ByteArray =
         Mac.getInstance(HMAC_ALGORITHM).apply { init(SecretKeySpec(key, HMAC_ALGORITHM)) }.doFinal(data)

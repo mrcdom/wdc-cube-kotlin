@@ -1,0 +1,33 @@
+{
+  "description": "A socket that drops — the browser may tell it twice, an error and then the close — is one failed attempt: the client shows it on the browser's scope, connects again, and starts the new socket with a handshake that carries the last request it saw answered. Once that is answered, what it saw no answer to goes again.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "protocol": 1 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "event": ["c0ffee000001:1:1"] } },
+
+    { "socketError": true },
+    { "closeSocket": 1006 },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "error": { "numAttempt": 1 } } } },
+
+    { "expectReconnect": true },
+    { "expectSent": { "ping": true, "requestId": "${start}", "clientKey": "$string", "protocol": 1, "event": "$absent" } },
+    { "expectNothingSent": true },
+    { "receive": { "requestId": "${start}", "ping": true, "serverKey": "$serverKey", "protocol": 1 } },
+    { "expectSent": { "event": ["c0ffee000001:1:1"] } }
+  ]
+}

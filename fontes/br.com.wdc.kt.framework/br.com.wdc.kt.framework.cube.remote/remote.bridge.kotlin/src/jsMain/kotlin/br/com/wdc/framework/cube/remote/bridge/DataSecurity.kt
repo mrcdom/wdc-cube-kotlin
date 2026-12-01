@@ -51,13 +51,15 @@ class DataSecurity {
 
     /** Ends the handshake with the host's public key ([serverKey]) for the session [sessionId]. */
     suspend fun completeHandshake(serverKey: String, sessionId: String) {
+        // the handshake this answer is of: a newer one may start (a reconnection) while its key is derived
+        val mine = privateKey ?: error("No handshake started")
         val algorithm: dynamic = js("({ name: 'ECDH', namedCurve: 'P-256' })")
         val serverPublic = subtle.importKey("spki", Base64.decode(serverKey).toUint8(), algorithm, false, arrayOf<String>())
             .unsafeCast<Promise<dynamic>>().await()
 
         val ecdh: dynamic = js("({ name: 'ECDH' })")
         ecdh.public = serverPublic
-        val shared = subtle.deriveBits(ecdh, privateKey ?: error("No handshake started"), 256)
+        val shared = subtle.deriveBits(ecdh, mine, 256)
             .unsafeCast<Promise<ArrayBuffer>>().await()
 
         val hkdfKey = subtle.importKey("raw", shared, "HKDF", false, arrayOf("deriveKey")).unsafeCast<Promise<dynamic>>().await()
@@ -67,6 +69,8 @@ class DataSecurity {
         val aes: dynamic = js("({ name: 'AES-GCM', length: 256 })")
         val derived = subtle.deriveKey(hkdf, hkdfKey, aes, false, arrayOf("encrypt", "decrypt"))
             .unsafeCast<Promise<dynamic>>().await()
+        // a newer handshake started meanwhile: this key is of a socket that is gone
+        if (privateKey !== mine) return
         privateKey = null
         if (key.isCompleted) key = CompletableDeferred()
         key.complete(derived)

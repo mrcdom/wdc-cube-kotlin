@@ -38,6 +38,9 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
         final fun <set-outdatedMessage>(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.outdatedMessage.<set-outdatedMessage>|<set-outdatedMessage>(kotlin.String){}[0]
     final var path // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.path|{}path[0]
         final fun <get-path>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.path.<get-path>|<get-path>(){}[0]
+    final var takenOverMessage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.takenOverMessage|{}takenOverMessage[0]
+        final fun <get-takenOverMessage>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.takenOverMessage.<get-takenOverMessage>|<get-takenOverMessage>(){}[0]
+        final fun <set-takenOverMessage>(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.takenOverMessage.<set-takenOverMessage>|<set-takenOverMessage>(kotlin.String){}[0]
 
     final fun bindingOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/ViewBinding // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.bindingOf|bindingOf(kotlin.String){}[0]
     final fun connect() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.connect|connect(){}[0]
@@ -63,6 +66,8 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
             final fun <get-OUTDATED_MESSAGE>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.OUTDATED_MESSAGE.<get-OUTDATED_MESSAGE>|<get-OUTDATED_MESSAGE>(){}[0]
         final const val PROTOCOL_VERSION // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.PROTOCOL_VERSION|{}PROTOCOL_VERSION[0]
             final fun <get-PROTOCOL_VERSION>(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.PROTOCOL_VERSION.<get-PROTOCOL_VERSION>|<get-PROTOCOL_VERSION>(){}[0]
+        final const val TAKEN_OVER_MESSAGE // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.TAKEN_OVER_MESSAGE|{}TAKEN_OVER_MESSAGE[0]
+            final fun <get-TAKEN_OVER_MESSAGE>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.TAKEN_OVER_MESSAGE.<get-TAKEN_OVER_MESSAGE>|<get-TAKEN_OVER_MESSAGE>(){}[0]
     }
 }
 

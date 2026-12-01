@@ -3,13 +3,16 @@ package br.com.wdc.framework.cube.remote
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicIntegerArray
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -113,6 +116,44 @@ class FlushTest {
         assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the answer the socket held")
         val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change did not wait for another one")
         assertTrue("0123456789ab:1" in flushed, flushed)
+    }
+
+    @Test
+    fun aChangeMadeWhileOtherSessionsAreFlushed_isNotLost() {
+        // each session's client counts what it gets; each change waits for its own flush before the next one
+        val flushes = AtomicIntegerArray(4)
+        val sessions = List(4) { i ->
+            newApp("sweep-$i", object : WebSocketConnection {
+                override fun sendText(text: String) {
+                    flushes.incrementAndGet(i)
+                }
+            }).also(::hello)
+        }
+        val done = AtomicBoolean(false)
+        val sweeping = thread(isDaemon = true) { while (!done.get()) registry.sweep() }
+        val lost = CopyOnWriteArrayList<String>()
+
+        val changing = sessions.mapIndexed { i, session ->
+            thread(isDaemon = true) {
+                repeat(20_000) { round ->
+                    val before = flushes.get(i)
+                    session.page.changed()
+                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+                    while (flushes.get(i) == before) {
+                        if (System.nanoTime() > deadline) {
+                            lost += "session $i, change $round"
+                            return@thread
+                        }
+                        Thread.onSpinWait()
+                    }
+                }
+            }
+        }
+        changing.forEach { it.join(60_000) }
+        done.set(true)
+        sweeping.join(5_000)
+
+        assertEquals(emptyList<String>(), lost.toList(), "a change that was marked is flushed")
     }
 
     @Test

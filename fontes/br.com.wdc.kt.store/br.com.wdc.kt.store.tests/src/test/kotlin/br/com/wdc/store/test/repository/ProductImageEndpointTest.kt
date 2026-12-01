@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -244,5 +245,20 @@ class ProductImageEndpointTest {
         val inner = etag!!.trim('"')
         assertEquals(200, get("$id/image", ifNoneMatch = "\"0000\", \"${inner.dropLast(1)}\"").statusCode())
         assertEquals(200, get("$id/image", ifNoneMatch = inner).statusCode(), "without its quotes")
+    }
+
+    @Test
+    fun theImageOfADeletedProduct_isGoneWithIt() {
+        val id = productWith(png(8, 8))
+        // served once, in two sizes: this instance keeps them
+        assertEquals(200, get("$id/image").statusCode())
+        assertEquals(200, get("$id/image?size=4").statusCode())
+
+        val deleted = runBlocking { env.productRepo.delete(ProductCriteria().withProductId(id)) }
+        assertEquals(1, deleted)
+
+        // the route is public: what was deleted must not keep being served to anyone who asks
+        assertEquals(404, get("$id/image").statusCode())
+        assertEquals(404, get("$id/image?size=4").statusCode())
     }
 }

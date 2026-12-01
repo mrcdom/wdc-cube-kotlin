@@ -6,8 +6,15 @@ import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.store.persistence.client.HttpTransport
 import br.com.wdc.store.persistence.client.RestTransactionService
+import br.com.wdc.framework.domain.exception.AccessDeniedException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -46,6 +53,7 @@ class LostCommitOutcomeTest {
         private var asked = 0
 
         override suspend fun postJson(path: String, body: String): String {
+            currentCoroutineContext().ensureActive() // as a real transport: a cancelled coroutine sends nothing
             calls += path.substringAfterLast('/')
             return when (path) {
                 "/api/tx/begin" -> {
@@ -60,6 +68,7 @@ class LostCommitOutcomeTest {
 
         override suspend fun getBytes(path: String): ByteArray? {
             check(path == "/api/tx/status") { "unexpected call: $path" }
+            currentCoroutineContext().ensureActive()
             calls += "status"
             val answer = statuses[minOf(asked, statuses.size - 1)]
             asked++
@@ -192,18 +201,111 @@ class LostCommitOutcomeTest {
     fun aRefusalByTheServerItself_isFinal_itsOutcomeIsNotAskedAbout() {
         runBlocking {
             val server = ScriptedServer().apply {
+                commit = { throw AccessDeniedException("HTTP 403: {\"error\":\"Access denied\"}") }
+                statuses = listOf(saying("committed"))
+            }
+            val service = RestTransactionService(server)
+            var afterCommitRan = false
+
+            assertFailsWith<AccessDeniedException> {
+                service.required { service.afterCommit { afterCommitRan = true } }
+            }
+
+            assertEquals(listOf("begin", "commit", "rollback"), server.calls, "the server answered: what it said is what happened")
+            assertFalse(afterCommitRan)
+        }
+    }
+
+    @Test
+    fun aCommitRefusedAsAConflict_mayBeBeingCarriedOutByItsOtherSending_andIsAskedAbout() {
+        runBlocking {
+            val server = ScriptedServer().apply {
+                // "being finished; try again": the commit arrived twice, and the first sending is committing
                 commit = conflict
                 statuses = listOf(saying("committed"))
             }
             val service = RestTransactionService(server)
             var afterCommitRan = false
 
-            assertFailsWith<TransactionConflictException> {
-                service.required { service.afterCommit { afterCommitRan = true } }
+            val result = service.required {
+                service.afterCommit { afterCommitRan = true }
+                "done"
             }
 
-            assertEquals(listOf("begin", "commit", "rollback"), server.calls, "the server answered: what it said is what happened")
-            assertFalse(afterCommitRan)
+            assertEquals("done", result)
+            assertEquals(listOf("begin", "commit", "status"), server.calls)
+            assertTrue(afterCommitRan, "it committed: the tasks waiting for the commit run")
+        }
+    }
+
+    @Test
+    fun aCommitRefusedAsAConflict_thatDidNotCommit_failsAsItWasRefused() {
+        runBlocking {
+            val cases = mapOf(
+                // doomed by a call that failed inside it: the server rolled it back
+                "rolledback" to listOf("begin", "commit", "status"),
+                // in use by a request still running: rolled back by the client
+                "open" to listOf("begin", "commit", "status", "rollback"),
+            )
+            for ((status, calls) in cases) {
+                val server = ScriptedServer().apply {
+                    commit = conflict
+                    statuses = listOf(saying(status))
+                }
+                val service = RestTransactionService(server)
+                var afterCommitRan = false
+
+                assertFailsWith<TransactionConflictException>(status) {
+                    service.required { service.afterCommit { afterCommitRan = true } }
+                }
+
+                assertEquals(calls, server.calls, status)
+                assertFalse(afterCommitRan, status)
+            }
+        }
+    }
+
+    // :: Cancellation
+
+    @Test
+    fun aBlockCancelledHalfway_stillSendsItsRollback() {
+        val server = ScriptedServer()
+        val service = RestTransactionService(server)
+        runBlocking {
+            lateinit var call: Job
+            call = launch {
+                service.required {
+                    call.cancel()
+                    yield() // the block learns it was cancelled
+                }
+            }
+            call.join()
+        }
+        // without it the server holds the transaction, and the user's turn, until it gives it up as abandoned
+        assertEquals(listOf("begin", "rollback"), server.calls)
+    }
+
+    @Test
+    fun aCommitCancelledBeforeItsAnswer_isSettledAllTheSame() {
+        for ((status, calls) in mapOf(
+            "open" to listOf("begin", "commit", "status", "rollback"),
+            "committed" to listOf("begin", "commit", "status"),
+        )) {
+            val server = ScriptedServer()
+            val service = RestTransactionService(server)
+            var afterCommitRan = false
+            runBlocking {
+                lateinit var call: Job
+                server.commit = {
+                    call.cancel()
+                    throw CancellationException("cancelled while waiting for the answer")
+                }
+                server.statuses = listOf(saying(status))
+                call = launch { service.required { service.afterCommit { afterCommitRan = true } } }
+                call.join()
+            }
+            assertEquals(calls, server.calls, status)
+            assertEquals(status == "committed", afterCommitRan, "the tasks of what was committed run: $status")
         }
     }
 
@@ -257,6 +359,27 @@ class LostCommitOutcomeTest {
             assertFalse("parentTxId" in server.begins[0], "the outer one is beside no other: ${server.begins[0]}")
             assertTrue("\"parentTxId\":\"$outerId\"" in server.begins[1], server.begins[1])
             assertFalse("\"txId\":\"$outerId\"" in server.begins[1], "an id of its own: ${server.begins[1]}")
+        }
+    }
+
+    @Test
+    fun aTransactionOpenedWhileAnotherIsSetAside_isBesideItToo() {
+        runBlocking {
+            val server = ScriptedServer()
+            val service = RestTransactionService(server)
+
+            service.required {
+                // set aside, the outer one still holds the user's turn on the server: unnamed, these would wait for it
+                service.notSupported {
+                    service.requiresNew { }
+                    service.required { }
+                }
+            }
+
+            assertEquals(listOf("begin", "begin", "commit", "begin", "commit", "commit"), server.calls)
+            val outerId = Regex("\"txId\":\"([^\"]+)\"").find(server.begins[0])!!.groupValues[1]
+            assertTrue("\"parentTxId\":\"$outerId\"" in server.begins[1], server.begins[1])
+            assertTrue("\"parentTxId\":\"$outerId\"" in server.begins[2], server.begins[2])
         }
     }
 

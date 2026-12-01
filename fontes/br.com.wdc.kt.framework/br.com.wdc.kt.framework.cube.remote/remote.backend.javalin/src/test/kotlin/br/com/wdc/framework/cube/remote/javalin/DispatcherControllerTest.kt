@@ -21,6 +21,8 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -64,7 +66,11 @@ class DispatcherControllerTest {
     /** Whether the sessions made from now on outlive their connection. */
     private var outlivesItsConnection = true
 
+    /** Runs when a session is about to be made: a test holds the making back with it. */
+    private var beforeMaking: () -> Unit = {}
+
     private val registry = RemoteApplicationRegistry { id ->
+        beforeMaking()
         TestApplication(
             id = id,
             outlivesItsConnection = outlivesItsConnection,
@@ -82,6 +88,9 @@ class DispatcherControllerTest {
     /** A client's socket: what the host sent it, in order. */
     private inner class Client : WebSocket.Listener {
         val received = LinkedBlockingQueue<String>()
+
+        /** The code the host closed this socket with. */
+        val closed = LinkedBlockingQueue<Int>()
         private val text = StringBuilder()
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
             .buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/$sessionId"), this).get(5, TimeUnit.SECONDS)
@@ -93,6 +102,11 @@ class DispatcherControllerTest {
                 text.setLength(0)
             }
             webSocket.request(1)
+            return null
+        }
+
+        override fun onClose(webSocket: WebSocket, statusCode: Int, reason: String): CompletionStage<*>? {
+            closed += statusCode
             return null
         }
 
@@ -109,7 +123,12 @@ class DispatcherControllerTest {
         fun next(): String? = received.poll(5, TimeUnit.SECONDS)
 
         fun close() {
-            socket.sendClose(WebSocket.NORMAL_CLOSURE, "").get(5, TimeUnit.SECONDS)
+            try {
+                socket.sendClose(WebSocket.NORMAL_CLOSURE, "").get(5, TimeUnit.SECONDS)
+            } catch (e: ExecutionException) {
+                // the host closed it first
+                if (e.cause !is IOException) throw e
+            }
         }
     }
 
@@ -203,6 +222,70 @@ class DispatcherControllerTest {
         val answer = assertNotNull(third.next())
         assertTrue("0123456789ab:1" in answer, answer)
         third.close()
+    }
+
+    @Test
+    fun aConnectionAnotherOneTakesTheSessionFrom_isClosed_andToldSo() {
+        val first = Client()
+        first.hello()
+        assertNotNull(first.next())
+
+        // another page with the same session id (a duplicated tab), or the same one connecting again
+        val second = Client()
+        second.hello()
+        assertNotNull(second.next())
+
+        assertEquals(4002, first.closed.poll(5, TimeUnit.SECONDS), "the page it was taken from stops, instead of going unheard")
+        assertNull(second.closed.poll(200, TimeUnit.MILLISECONDS))
+        second.close()
+    }
+
+    @Test
+    fun aHandshakeStillRunningWhenAnotherSocketTakesItsPlace_leavesNoSessionThatNeverExpires() {
+        // the first socket's handshake makes the session, and is held there
+        val making = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        beforeMaking = {
+            making.countDown()
+            goOn.await(5, TimeUnit.SECONDS)
+        }
+        val first = Client()
+        first.hello()
+        assertTrue(making.await(5, TimeUnit.SECONDS))
+
+        // meanwhile a second socket takes the session's place: the first one is closed
+        val second = Client()
+        assertEquals(4002, first.closed.poll(5, TimeUnit.SECONDS))
+
+        // the handshake goes on, and attaches a connection that is gone; then the second socket goes away too
+        goOn.countDown()
+        waitUntil("the handshake of the first socket ended") { app()?.remote?.wsSession != null }
+        second.close()
+
+        // no close will ever let go of that connection: the session expires all the same, as one with none does
+        waitUntil("the session is released once past its life") {
+            registry.removeExpireds(now = Long.MAX_VALUE)
+            app() == null
+        }
+    }
+
+    @Test
+    fun aMessageBeforeAnyHandshake_isRefused_andMakesNoSession() {
+        outlivesItsConnection = false
+        val client = Client()
+
+        client.send("""{"requestId":0,"event":["7b32e816a191:0:-1"],"7b32e816a191:0":{"p.path":"anywhere"},"path":"anywhere"}""")
+
+        val answer = assertNotNull(client.next())
+        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[1]""" in answer, answer)
+        assertNull(app(), "a connection that has not said who it is makes no session")
+
+        // its handshake does, and the session goes with the socket
+        client.hello()
+        assertTrue("serverKey" in assertNotNull(client.next()))
+        assertNotNull(app())
+        client.close()
+        waitUntil("the session is released") { app() == null }
     }
 
     @Test

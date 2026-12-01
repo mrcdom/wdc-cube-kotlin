@@ -31,20 +31,26 @@ class AfterCommitTasks {
 
     companion object {
         /**
-         * Runs the tasks in order. A failure goes to the log and doesn't stop the following ones: the commit has
-         * already happened, and rethrowing would make the caller think the write failed. Coroutine cancellation is
-         * rethrown.
+         * Runs the tasks in order. A failure — of any kind, an `Error` too — goes to the log and doesn't stop the
+         * following ones: the commit has already happened, and rethrowing would make the caller think the write
+         * failed.
+         *
+         * A cancellation coming out of a task does not stop the following ones either, and is rethrown once all have
+         * run. It may be the caller's coroutine being cancelled, or just the task's own (a timeout inside it): the
+         * caller, who knows which, decides whether it matters.
          */
         suspend fun runAll(tasks: List<suspend () -> Unit>) {
+            var cancellation: CancellationException? = null
             for (task in tasks) {
                 try {
                     task()
                 } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+                    if (cancellation == null) cancellation = e
+                } catch (e: Throwable) {
                     Log.getLogger("AfterCommitTasks").error("A task scheduled for after the commit failed", e)
                 }
             }
+            cancellation?.let { throw it }
         }
     }
 }

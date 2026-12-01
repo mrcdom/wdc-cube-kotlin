@@ -7,6 +7,8 @@ import br.com.wdc.framework.domain.transaction.TransactionRequiredException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.domain.transaction.TransactionSystemException
 import javax.sql.DataSource
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,7 +28,8 @@ import kotlinx.coroutines.withContext
  * without throwing.
  *
  * [afterCommit] stores the task in the owner of the physical transaction ([TransactionScope.afterCommit]); whoever
- * opened the owner runs it after the commit, with the connection already returned and no current transaction.
+ * opened the owner runs it after the commit, with the connection already returned and no current transaction — also
+ * when the caller's coroutine was cancelled while the block ran: what was committed is committed.
  *
  * **Coroutines.** `work` runs with the scope in the coroutine context ([TransactionScope.asContextElement]):
  * if it suspends and resumes on another thread, the current transaction goes along, with the same connection.
@@ -82,13 +85,32 @@ class TransactionServiceImpl(private val dataSource: () -> DataSource?) : Transa
         } catch (e: Exception) {
             throw TransactionSystemException(openFailure, e)
         }
-        val result = withTransaction(scope) { finish(scope, work) }
-        // committed and the connection is back in the pool: tasks run without a transaction, so as not to inherit one
-        val tasks = scope.takeAfterCommit()
-        if (tasks.isNotEmpty()) {
-            withTransaction(null) { AfterCommitTasks.runAll(tasks) }
+        try {
+            return withTransaction(scope) { finish(scope, work) }
+        } finally {
+            // a coroutine already cancelled never gets to run the block: nothing else would return the connection
+            scope.abandon()
+            // committed and the connection is back in the pool: tasks run without a transaction, so as not to inherit one
+            val tasks = scope.takeAfterCommit()
+            if (tasks.isNotEmpty()) {
+                runAfterCommit(tasks)
+            }
         }
-        return result
+    }
+
+    /**
+     * Runs the tasks of a transaction that committed, with no current transaction. The commit is done, whatever
+     * became of the caller since: they run even if its coroutine was cancelled meanwhile, and are not cancelled
+     * halfway.
+     */
+    private suspend fun runAfterCommit(tasks: List<suspend () -> Unit>) {
+        withContext(NonCancellable + TransactionScope.asContextElement(null)) {
+            try {
+                AfterCommitTasks.runAll(tasks)
+            } catch (_: CancellationException) {
+                // a task's own (a timeout inside it), since nothing cancels this context: not the caller's concern
+            }
+        }
     }
 
     /** Runs `work` as a participant of the ambient transaction. */

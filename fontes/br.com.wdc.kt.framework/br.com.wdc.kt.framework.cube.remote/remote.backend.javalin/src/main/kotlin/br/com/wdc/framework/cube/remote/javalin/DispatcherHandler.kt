@@ -20,11 +20,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One client session's connection: checks the session id on connect (its second half is the host's signature of the
- * first, [IndexHtmlController]), hands each message to the session's application — made on the first one — and, when
+ * first, [IndexHtmlController]), hands each message to the session's application — made on the first handshake — and, when
  * the socket closes, releases a session that does not outlive its connection.
  *
- * A client that reconnects replaces the connection, and the close of the old one may come after the new one's
- * connect: the handler is taken over ([takeOver]) and let go of ([onClose]) in one step each, under the controller's
+ * A client that reconnects replaces the connection — the one replaced is closed, told it was taken over —, and the
+ * close of the old one may come after the new one's connect: the handler is taken over ([takeOver]) and let go of ([onClose]) in one step each, under the controller's
  * map. Each message goes to the session with the connection it came on, and the session reads it only if that is its
  * connection — which a connection becomes with its handshake (`RemoteApplicationSupport.receive`).
  */
@@ -36,6 +36,9 @@ internal class DispatcherHandler(
     companion object {
         private val LOG = Log.getLogger("DispatcherHandler")
         internal const val CLOSE_SESSION_INVALID = 4001
+
+        /** The close code of a connection another one took the session from: its page stops, and does not reconnect. */
+        internal const val CLOSE_TAKEN_OVER = 4002
 
         private val GSON: Gson = GsonBuilder()
             .serializeNulls()
@@ -70,7 +73,7 @@ internal class DispatcherHandler(
 
     /** The connection the session is on, and its id: set when a connection takes the handler over, cleared when it closes. */
     @Volatile
-    private var wsSession: WebSocketConnection? = null
+    private var wsSession: JavalinWebSocketConnection? = null
 
     @Volatile
     private var activeWsSessionId: String? = null
@@ -78,13 +81,24 @@ internal class DispatcherHandler(
     /**
      * The connection [ctx] is the session's from now on (called under the controller's map). The one it replaces —
      * whose close may come late, or never — is let go of by the session at once: it must not stay attached, dead.
+     * And it is closed, with a code of its own ([CLOSE_TAKEN_OVER]): when it is another page's (a tab duplicated
+     * with its session id), that page is told it lost the session, instead of sending messages nobody reads.
      */
     @Synchronized
     fun takeOver(ctx: WsConnectContext) {
         val replaced = wsSession
         activeWsSessionId = ctx.sessionId()
         wsSession = JavalinWebSocketConnection(ctx)
-        if (replaced != null) registry.get(appId)?.remote?.detach(replaced)
+        if (replaced == null) return
+        registry.get(appId)?.remote?.detach(replaced)
+        try {
+            replaced.close(
+                code = CLOSE_TAKEN_OVER,
+                reason = "taken_over",
+            )
+        } catch (e: Exception) {
+            LOG.debug("Closing the connection replaced in session {}: {}", RemoteAppSecurity.logName(appId), e.message)
+        }
     }
 
     /** The handler's connection, if [wsId] is still it. */
@@ -143,6 +157,11 @@ internal class DispatcherHandler(
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
         while (true) {
             val existing = registry.get(appId)
+            if (existing == null && !handshake) {
+                // no session, and a connection that has not said who it is: it makes none, and goes nowhere
+                refuse(connection, request)
+                return true
+            }
             val app = existing ?: registry.getOrCreate(appId, request)
             using(app)
             app.remote.extendLife()
@@ -157,6 +176,19 @@ internal class DispatcherHandler(
             }
             Thread.sleep(2)
         }
+    }
+
+    /**
+     * The answer to a message that came before any handshake, when the host has no session of this id: the same a
+     * session gives a connection it cannot talk to yet — the versions the host speaks.
+     */
+    private fun refuse(connection: WebSocketConnection, request: Map<String, Any?>) {
+        val answer = linkedMapOf(
+            "requestId" to (RemoteProtocol.requestIdOf(request["requestId"]) ?: 0L),
+            "error" to RemoteProtocol.UNSUPPORTED,
+            "protocols" to RemoteProtocol.SUPPORTED,
+        )
+        connection.sendText(GSON.toJson(answer))
     }
 
     /**
@@ -205,11 +237,15 @@ internal class DispatcherHandler(
                 return
             }
 
-            val app = registry.get(appId)
-            // the application lets go of this connection only: one a reconnection attached meanwhile stays — and is
-            // released only if none attaches in the same instant
-            if (app != null && app.remote.detach(connection) && !app.keepsSessionWithoutConnection()) {
-                if (registry.releaseIfIdle(app)) LOG.debug("Released non-authenticated session: {}", RemoteAppSecurity.logName(appId))
+            val app = registry.get(appId) ?: return
+            // the application lets go of this connection only: one a reconnection attached meanwhile stays
+            app.remote.detach(connection)
+            // a session that does not outlive its connection goes with the handler's last one, even when that was
+            // not the one attached: the session may have been left on a socket that closed before (its handshake was
+            // still running when this one took its place), or never have had one. It is released only if no open
+            // connection holds it, in one step with one attaching
+            if (!app.keepsSessionWithoutConnection() && registry.releaseIfIdle(app)) {
+                LOG.debug("Released non-authenticated session: {}", RemoteAppSecurity.logName(appId))
             }
             LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(appId))
         } catch (e: Exception) {

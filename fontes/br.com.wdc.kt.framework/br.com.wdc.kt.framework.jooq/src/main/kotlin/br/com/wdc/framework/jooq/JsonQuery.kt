@@ -46,12 +46,17 @@ interface JsonQuery<B : Any, T : Table<*>> {
     /**
      * Builds the aggregated SELECT of a child collection, ordered and/or sliced.
      *
+     * The collection follows `RowCap`: a [limit] above the cap is refused; without a limit, a collection of more rows
+     * than the cap comes out as their count (a JSON number) instead of the array, which the reader of the collection
+     * refuses — see [JsonQueryBuilder.addBeanListField].
+     *
      * **The order is a function of the table**, not a ready list: the child table instance — with that query's
      * unique alias — only exists in here.
      *
      * @param order  translates the criterion into `ORDER BY`; `null` leaves the order to the database
      * @param limit  maximum rows, or `null`
      * @param offset rows to skip, or `null`
+     * @throws br.com.wdc.framework.domain.exception.InvalidRequestException if the limit is above the cap
      * @throws UnsupportedOperationException if there is an order and the dialect cannot order inside the aggregation
      * @throws IllegalStateException if there is a slice and the table has no simple primary key
      */
@@ -86,9 +91,10 @@ interface JsonQuery<B : Any, T : Table<*>> {
      *
      * The `INSERT` takes the fields that are table columns (not the derived ones) and that [projection] marks;
      * without a projection, those with a value in the bean. A field left out gets the column default. A given
-     * primary key always goes in; the identity column never does. Then every column that was not written, or was
-     * written null, comes back to the bean through the same mapping as the fetch: the identity, the defaults,
-     * what a trigger changed. What comes back null is not written to the bean (the mapping setters take no null).
+     * primary key always goes in; the identity column never does. Then every column comes back to the bean through
+     * the same mapping as the fetch: the identity, the defaults, what a trigger changed, and what was written, in the
+     * form the column keeps it (a number at the column's scale, a date at its precision) — the bean equals the next
+     * read of the row. What comes back null is not written to the bean (the mapping setters take no null).
      *
      * @param onConflictDoNothing discards the conflicting row (`ON CONFLICT DO NOTHING`) instead of failing. On H2
      *   jOOQ emulates it with a `MERGE` by the primary key: there, only a primary key conflict is discarded

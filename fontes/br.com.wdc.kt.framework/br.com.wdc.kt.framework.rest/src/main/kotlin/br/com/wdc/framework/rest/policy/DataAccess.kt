@@ -272,6 +272,10 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
             if (child == null) continue
             // the child belongs to the new row while it is checked; what the codec put there is given back after
             val previous = inverse.get(child)
+            // a child that names another owner would be checked as this row's and written as the other's
+            if (previous != null && previous !== row && entity.key.get(previous as E) != null) {
+                throw denied("${field.targetEntity().name}.${inverse.name} is the row it is created in")
+            }
             inverse.setRaw(child, row)
             try {
                 access.checkCreate(child, inverse.name)
@@ -285,8 +289,15 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
     private fun requireRelationsByKey(row: E, fields: Set<String>, owner: String?) {
         for (fieldName in fields) {
             val field = entity.field(fieldName)
-            if (field.kind == Kind.RELATION && fieldName != owner && field.targetEntity().fieldsSetIn(field.get(row)).isNotEmpty()) {
+            if (field.kind != Kind.RELATION || fieldName == owner) continue
+            val related = field.get(row)
+            if (field.targetEntity().fieldsSetIn(related).isNotEmpty()) {
                 throw denied("${entity.name}.$fieldName is written by its key only")
+            }
+            // a relation with neither key nor fields names no row: it is not "a new one", which only an owner's
+            // check makes of it
+            if (related != null && field.targetEntity().key.get(related) == null) {
+                throw denied("${entity.name}.$fieldName names no row")
             }
         }
     }
@@ -302,7 +313,8 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
      * @param row the new values, with the key
      * @param changes a projection of the changed fields
      * @param loader fetches the stored row by the key of [row], with the given projection; `null` when it does not
-     *   exist — then there is nothing to check, and the update changes nothing
+     *   exist — then there is nothing to check, and the update changes nothing (a requester who does not update every
+     *   row gets the 404 of a row out of reach)
      */
     suspend fun checkUpdate(row: E, changes: E, loader: suspend (row: E, projection: E) -> E?) {
         if (requester == null) return
@@ -316,7 +328,12 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
         val readers = grants.filter { it.reads }
         val scope = entity.projectionOf(emptySet())
         for (grant in updaters + readers) entity.merge(scope, grant.rows.projection())
-        val stored = loader(row, scope) ?: return
+        // No such row: there is nothing to change. A requester who updates only some rows is told so as for a row
+        // out of reach (404) — two different answers would tell which keys exist.
+        val stored = loader(row, scope) ?: run {
+            if (updaters.any { it.rows === AllRows }) return
+            throw NotFoundException("Not found")
+        }
 
         val reaching = updaters.filter { covers(it, stored) }
         if (reaching.isEmpty()) {

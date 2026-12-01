@@ -15,6 +15,12 @@ open class HomeKeys protected constructor(app: RootPresenter, intent: CubeIntent
         const val PREFIX = "hm"
 
         val PLACE: CubeTreePlace = RestrictedKeys.PLACE.child("home", ::HomePresenter)
+
+        /**
+         * The last page an address may ask for. An address is user input: far beyond any statement, and small
+         * enough for page × page size to stay an `Int`. A page past the end shows the last one that exists.
+         */
+        const val MAX_PURCHASES_PAGE = 1_000_000
     }
 
     private object P {
@@ -22,8 +28,10 @@ open class HomeKeys protected constructor(app: RootPresenter, intent: CubeIntent
         const val PURCHASES_PAGE = "$PREFIX-page"
     }
 
-    /** The page of the purchases panel: 0 or more; the first page (the default) leaves the address. */
+    /**
+     * The page of the purchases panel: 0 to [MAX_PURCHASES_PAGE]; the first page (the default) leaves the address.
+     */
     var purchasesPage: Int
-        get() = intent.getParameterAsInteger(P.PURCHASES_PAGE)?.takeIf { it > 0 } ?: 0
+        get() = intent.getParameterAsInteger(P.PURCHASES_PAGE)?.takeIf { it > 0 }?.coerceAtMost(MAX_PURCHASES_PAGE) ?: 0
         set(value) = intent.setParameter(P.PURCHASES_PAGE, value.takeIf { it > 0 })
 }

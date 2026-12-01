@@ -76,7 +76,7 @@ class SignInCleanupTest {
         userId = DBReset.FULANO_ID,
         userName = "fulano",
         roles = setOf("CUSTOMER"),
-    )
+    )!!
 
     private fun isStored(sessionId: String): Boolean =
         dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.SESSION_ID.eq(sessionId)) == 1

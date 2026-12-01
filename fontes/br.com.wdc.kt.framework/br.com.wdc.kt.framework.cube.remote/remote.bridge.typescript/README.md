@@ -25,7 +25,7 @@ src/
   ViewBinding.ts          # Holds one view's scope; calls its forceUpdate when a new scope arrives
   ViewGarbageCollector.ts # Drops views the server released or that left the screen
   types.ts                # BrowserScope, FormMapType
-  constants.ts            # Browser view id, keep-alive interval, PROTOCOL_VERSION, OUTDATED_MESSAGE
+  constants.ts            # Browser view id, keep-alive interval, PROTOCOL_VERSION, the alerts' default texts
   utils/
     Base64.ts             # Standard Base64 through btoa/atob; invalid input throws
     UTF8.ts               # TextEncoder/TextDecoder helpers
@@ -105,6 +105,7 @@ The view's lifecycle on the client:
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `baseWebSocketUrl` | The WebSocket base URL |
 | `outdatedMessage` | The text shown in the browser's alert when the host refuses the protocol version; English (`OUTDATED_MESSAGE`) by default, an application may give a translation |
+| `takenOverMessage` | The text shown in the browser's alert when another tab or window took the session over (close code `4002`); English (`TAKEN_OVER_MESSAGE`) by default, an application may give a translation |
 
 Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), `PROTOCOL_VERSION`, and the types `BrowserScope` and `FormMapType`.
 
@@ -118,6 +119,7 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - Browser view events: `-1` start (with `p.path`), `-2` history change, `2` keep-alive (every 15 s, and when the page becomes visible or focused). The other events of the browser view (such as dismissing the alert) are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
 - Close code `4001` means the session is no longer valid: the page reloads.
+- Close code `4002` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
 
 The full specification, and the shared fixtures, are in [conformance/](../conformance/README.md).
 

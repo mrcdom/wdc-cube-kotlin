@@ -1,8 +1,10 @@
 package br.com.wdc.store.test.security
 
+import kotlin.test.assertFailsWith
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContext
 import br.com.wdc.store.persistence.security.AccessContextCache
@@ -90,9 +92,14 @@ class SessionCacheTest {
         userId = userId,
         userName = userName,
         roles = roles,
-    )
+    )!!
 
     private fun dsl() = StoreDSLContext.BEAN.get()
+
+    /** The login and roles the user has in the database: a session is made only with what the user is. */
+    private fun storeUser(id: Long, login: String, roles: String) {
+        dsl().update(EN_USER).set(EN_USER.USERNAME, login).set(EN_USER.ROLES, roles).where(EN_USER.ID.eq(id)).execute()
+    }
 
     private fun isStored(sessionId: String): Boolean =
         dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.SESSION_ID.eq(sessionId)) == 1
@@ -125,6 +132,69 @@ class SessionCacheTest {
         assertNotNull(cache.getBySessionId(renewed.sessionId!!))
     }
 
+    // :: A session is made with what the user is
+
+    @Test
+    fun aSessionMadeWithWhatTheUserNoLongerIs_isNotMade() {
+        // the user was read, and their roles changed before the session was stored: the change ended the sessions it
+        // found, and this one was not there yet
+        val cache = cache()
+        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "fulano", roles = setOf("ADMIN")))
+        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "another-login", roles = setOf("CUSTOMER")))
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertEquals(0, cache.liveSessions)
+    }
+
+    @Test
+    fun aRenewalThatFailsToStoreTheNewSession_leavesTheOldOne_toBeRenewedAgain() {
+        val cache = cache()
+        val first = cache.signIn()
+        // the database fails once, as the new session is stored
+        var failed = false
+        withListener(object : org.jooq.ExecuteListener {
+            override fun executeStart(ctx: org.jooq.ExecuteContext) {
+                if (!failed && ctx.query() is org.jooq.Insert<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
+                    failed = true
+                    throw org.jooq.exception.DataAccessException("the database is away")
+                }
+            }
+        }) {
+            assertFailsWith<RuntimeException> { cache.refresh(first.refreshToken) }
+        }
+        assertTrue(failed)
+
+        assertNotNull(cache.refresh(first.refreshToken), "the token was not spent by the renewal that failed")
+    }
+
+    private fun withListener(listener: org.jooq.ExecuteListener, block: () -> Unit) {
+        val configuration = dsl().configuration()
+        val before = configuration.executeListenerProviders()
+        configuration.set(*before, org.jooq.impl.DefaultExecuteListenerProvider(listener))
+        try {
+            block()
+        } finally {
+            configuration.set(*before)
+        }
+    }
+
+    @Test
+    fun signingOut_whileACallReadsTheSession_doesNotPutItBack() {
+        val cache = cache()
+        val session = cache.signIn()
+        // a call on its way reads the session from the database just before its row goes
+        var read: AccessContext? = null
+        val listener = object : org.jooq.ExecuteListener {
+            override fun executeStart(ctx: org.jooq.ExecuteContext) {
+                if (read == null && ctx.query() is org.jooq.Delete<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
+                    read = cache.getBySessionId(session.sessionId)
+                }
+            }
+        }
+        withListener(listener) { cache.removeByRefreshToken(session.refreshToken) }
+        assertNotNull(read, "the read happened while the row was still there")
+        assertNull(cache.getBySessionId(session.sessionId), "answered from memory, with no row, until the token expired")
+    }
+
     // :: Renewal
 
     @Test
@@ -145,11 +215,13 @@ class SessionCacheTest {
     fun aRenewal_carriesTheLoginAndTheRolesStoredNow_andTheUsersIntentSecret() {
         val cache = cache()
         // signed in when the user had another login and other roles
+        storeUser(id = DBReset.ADMIN_ID, login = "the-login-before", roles = "CUSTOMER")
         val first = cache.signIn(
             userId = DBReset.ADMIN_ID,
             userName = "the-login-before",
             roles = setOf("CUSTOMER"),
         )
+        storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN")
 
         val second = assertNotNull(cache.refresh(first.refreshToken))
 
@@ -368,6 +440,7 @@ class SessionCacheTest {
     @Test
     fun aSessionReadFromTheDatabase_isTheOneThatWasStored() {
         val clock = TestClock()
+        storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN,MANAGER")
         val session = cache(clock).signIn(
             userId = DBReset.ADMIN_ID,
             userName = "admin",
@@ -388,6 +461,7 @@ class SessionCacheTest {
 
     @Test
     fun aSessionWithoutRoles_isRestoredWithoutRoles() {
+        storeUser(id = DBReset.FULANO_ID, login = "fulano", roles = "")
         val session = cache().signIn(roles = emptySet())
 
         val restored = assertNotNull(cache().getBySessionId(session.sessionId))

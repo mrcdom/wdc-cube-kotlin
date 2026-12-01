@@ -51,13 +51,24 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
     }
 
     @Test
-    fun update_defaultProjection_doesNotTouchThePassword() = runBlocking {
-        val before = repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password
+    fun update_withoutProjection_writesThePasswordItCarries_andLeavesItWhenItCarriesNone() {
+        runBlocking {
+            val before = repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password
 
-        val changes = User().apply { id = DBReset.FULANO_ID; userName = "fulano"; name = "Another Name"; roles = "CUSTOMER"; password = "must-not-be-written" }
-        assertTrue(repo().update(changes))
+            // no password in the bean: the stored one stays (the default projection of a read does not carry it)
+            assertTrue(repo().update(User().apply { id = DBReset.FULANO_ID; userName = "fulano"; name = "Another Name"; roles = "CUSTOMER" }))
+            assertEquals(before, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
 
-        assertEquals(before, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+            // a field with a value is written, as through the API: the same update means the same on both sides
+            assertTrue(repo().update(User().apply { id = DBReset.FULANO_ID; password = VERIFIER }))
+            assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+
+            // and what is not a verifier is refused here too, not silently left out
+            assertFailsWith<InvalidRequestException> {
+                repo().update(User().apply { id = DBReset.FULANO_ID; name = "Another Name"; password = "as-typed" })
+            }
+            assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+        }
     }
 
     @Test

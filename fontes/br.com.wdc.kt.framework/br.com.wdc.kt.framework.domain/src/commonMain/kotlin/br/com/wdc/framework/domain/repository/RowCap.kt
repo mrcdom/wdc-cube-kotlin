@@ -10,6 +10,9 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
  * that would bring more rows is refused too, instead of cut short: a list cut at the cap would look complete to whoever
  * shows it. The caller pages it with `limit` and `offset`, or with `fetchPage`.
  *
+ * The same holds for each **collection** a projection asks for (the items of a purchase): its `limit` is refused above
+ * the cap, and without a limit a collection of more rows than the cap is refused, for every row that has one.
+ *
  * An implementation of [ReadOnlyRepository.fetch] queries with [queryLimit] and returns through [fetched]; the default
  * [ReadOnlyRepository.fetchPage] checks the page with [checkPage]; a remote client checks before sending.
  */
