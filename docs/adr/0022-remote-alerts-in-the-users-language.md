@@ -1,7 +1,7 @@
 # 0022. The remote views' alerts in the user's language too
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English
+- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English; what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md)
 
 ## Context
 

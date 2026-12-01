@@ -56,20 +56,23 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
         var created = false
         val app = apps.computeIfAbsent(id) { create(id, request).also { created = true } }
-        if (created) {
-            for (listener in createdListeners) {
-                try {
-                    listener(id)
-                } catch (e: Exception) {
-                    LOG.error("Telling that session {} was created", RemoteAppSecurity.logName(id), e)
-                }
-            }
-        }
+        if (created) tellCreated(id)
         return app
     }
 
+    private fun tellCreated(id: String) {
+        for (listener in createdListeners) {
+            try {
+                listener(id)
+            } catch (e: Exception) {
+                LOG.error("Telling that session {} is here", RemoteAppSecurity.logName(id), e)
+            }
+        }
+    }
+
     /**
-     * Calls [listener] with the id of each session made here ([getOrCreate]). With several instances, a session made
+     * Calls [listener] with the id of each session made here ([getOrCreate]), and of each one whose client connected
+     * to it again ([arrived]). With several instances, a session made
      * here under an id another instance knows means the client moved here: that one can let go of its own
      * ([releaseIdle]). Closing the result stops it.
      */
@@ -120,7 +123,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         for (app in apps.values) {
             val session = app.remote
             if (!session.isExpired(now)) continue
-            if (session.wsSession == null) app.release() else session.extendLife()
+            if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
         }
     }
 
@@ -152,15 +155,42 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
      */
     fun releaseIdle(id: String): Boolean {
         val app = apps[id] ?: return false
-        if (app.remote.wsSession != null) return false
-        app.release()
+        return releaseIfIdle(app)
+    }
+
+    /**
+     * Releases [app] if no connection holds its session — in one step with a connection attaching
+     * ([RemoteApplicationSupport.claimIfIdle]), so neither a delayed notice, nor the cleanup, nor the close of an old
+     * socket takes the session from under a reconnection. The session leaves the registry at once: a client that
+     * comes while it is being released finds none, and gets a new one. `true` if it was released.
+     */
+    fun releaseIfIdle(app: RemoteApplication): Boolean {
+        val session = app.remote
+        if (!session.claimIfIdle()) return false
+        apps.remove(session.id, app)
+        try {
+            app.release()
+        } catch (e: Exception) {
+            LOG.error("Releasing session {}", RemoteAppSecurity.logName(session.id), e)
+        } finally {
+            dirty.remove(session.id, session)
+        }
         return true
+    }
+
+    /**
+     * The client of session [id], which this host already had, connected to it again: told to the same listeners as a
+     * session made here ([onCreated]) — with several instances, the others let go of their copy.
+     */
+    fun arrived(id: String) {
+        if (apps.containsKey(id)) tellCreated(id)
     }
 
     /** The session was released ([RemoteApplicationSupport.release]). */
     internal fun forget(session: RemoteApplicationSupport) {
-        dirty.remove(session.id)
-        apps.remove(session.id)
+        dirty.remove(session.id, session)
+        val app = apps[session.id]
+        if (app != null && app.remote === session) apps.remove(session.id, app)
     }
 
     // :: Flush
@@ -195,6 +225,9 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         for (session in snapshot) {
             try {
                 session.flushDirtyViews()
+            } catch (e: java.io.IOException) {
+                // its client went away under the flush: routine, and the next connection gets every view
+                LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
             } catch (e: Exception) {
                 LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
             }

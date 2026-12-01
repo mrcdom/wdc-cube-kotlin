@@ -33,13 +33,22 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
 
     private val handlers = ConcurrentHashMap<String, DispatcherHandler>()
 
-    private fun handlerOf(sessionId: String): DispatcherHandler =
-        handlers.computeIfAbsent(sessionId) { DispatcherHandler(it, registry) { handlers.remove(it) } }
-
     private fun onConnect(ctx: WsConnectContext) {
         try {
             val sessionId = ctx.pathParam("id")
-            handlerOf(sessionId).onConnectOpen(ctx)
+            // the id the page got from the host: a random part and the host's signature of it. A socket of any other
+            // id is closed before it takes a handler: it must not replace the connection of a session it is not of
+            if (sessionId.isBlank() || !RemoteAppSecurity.isSessionId(sessionId)) {
+                LOG.warn("WebSocket connection rejected: invalid session ID signature")
+                ctx.closeSession(DispatcherHandler.CLOSE_SESSION_INVALID, "reload_required")
+                return
+            }
+            // The connection takes the session's handler over in the same step that finds it: a close of the previous
+            // connection, coming at the same time, then sees it superseded and leaves the handler in place
+            val handler = handlers.compute(sessionId) { id, current ->
+                (current ?: DispatcherHandler(id, registry)).also { it.takeOver(ctx) }
+            }!!
+            handler.onConnectOpen(ctx)
             LOG.debug("WebSocket dispatcher connected for session: {}", RemoteAppSecurity.logName(sessionId))
         } catch (e: Exception) {
             LOG.error("Error during WebSocket connect", e)
@@ -53,7 +62,8 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
 
     private fun onMessage(ctx: WsMessageContext) {
         try {
-            handlerOf(ctx.pathParam("id")).onMessage(ctx)
+            // only a connection makes a handler: a message of one already closed finds none
+            handlers[ctx.pathParam("id")]?.onMessage(ctx)
         } catch (e: Throwable) {
             LOG.error("Error during WebSocket message", e)
         }
@@ -61,7 +71,7 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
 
     private fun onClose(ctx: WsCloseContext) {
         try {
-            handlers[ctx.pathParam("id")]?.onClose(ctx)
+            handlers[ctx.pathParam("id")]?.onClose(ctx, handlers)
         } catch (e: Exception) {
             LOG.warn("Error during WebSocket close", e)
         }

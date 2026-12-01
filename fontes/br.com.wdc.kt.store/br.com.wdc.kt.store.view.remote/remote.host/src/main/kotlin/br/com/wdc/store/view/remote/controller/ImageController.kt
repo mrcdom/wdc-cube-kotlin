@@ -1,6 +1,7 @@
 package br.com.wdc.store.view.remote.controller
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.store.domain.product.ProductRepository
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
@@ -18,11 +19,9 @@ class ImageController {
     }
 
     private fun handle(ctx: Context) {
-        val productId: Long
-        try {
-            productId = ctx.pathParam("productId").toLong()
-        } catch (e: Exception) {
-            LOG.error("Parsing productId from URL", e)
+        // what the address names is the client's to get wrong: no such number, no such product
+        val productId = ctx.pathParam("productId").toLongOrNull()
+        if (productId == null) {
             ctx.status(400)
             return
         }
@@ -30,6 +29,9 @@ class ImageController {
         val imageBytes: ByteArray?
         try {
             imageBytes = runBlocking { ProductRepository.BEAN.get().fetchImage(productId) }
+        } catch (_: NotFoundException) {
+            ctx.status(404)
+            return
         } catch (caught: Exception) {
             LOG.error("Processing image request", caught)
             ctx.status(500)

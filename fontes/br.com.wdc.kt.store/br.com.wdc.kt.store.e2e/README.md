@@ -22,7 +22,7 @@ npx playwright test                   # starts the backend on port 8091 (E2E_POR
 | `native-web.spec.ts` | The native web client (presenters in the browser, REST): sign in and fill the cart. |
 | `compose-web.spec.ts` | Compose web starts and draws (it paints on a canvas, so there is nothing to drive). |
 | `portuguese.spec.ts` | The native web client and both remote clients in pt-BR: the texts come from the Portuguese catalog, also those the host sends. |
-| `remote-alert.spec.ts` | A request the host cannot read shows the translated alert (code -3) in both remote clients, in en-US and pt-BR. |
+| `remote-alert.spec.ts` | The host's unexpected-error alert (code -3) is shown translated in both remote clients, in en-US and pt-BR (the test plays the host for that one message); what a client gets wrong raises no alert, and the session goes on. |
 
 Every login also checks that the fields say what they are (`autocomplete="username"`, a `password` field with
 `autocomplete="current-password"`), and every test fails on a script error in the page.

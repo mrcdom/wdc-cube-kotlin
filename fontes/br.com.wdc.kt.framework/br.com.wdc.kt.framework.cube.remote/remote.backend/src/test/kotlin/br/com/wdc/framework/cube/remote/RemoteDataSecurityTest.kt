@@ -135,4 +135,15 @@ class RemoteDataSecurityTest {
         assertTrue(RemoteAppSecurity.verify("home?pr-id=1", signature))
         assertFalse(RemoteAppSecurity.verify("home?pr-id=2", signature))
     }
+
+    @Test
+    fun whatDoesNotDecipher_isTheClientsMistake() {
+        val (host, client) = pair()
+        val good = client.cipher("fulano", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
+        for (bad in listOf("", "not base64 !!", "AAAA", good.dropLast(4), good.reversed())) {
+            kotlin.test.assertFailsWith<br.com.wdc.framework.cube.ClientInputException>(bad) { host.b64Decipher(bad) }
+        }
+        // before any handshake too
+        kotlin.test.assertFailsWith<br.com.wdc.framework.cube.ClientInputException> { RemoteDataSecurity("session-9").b64Decipher(good) }
+    }
 }

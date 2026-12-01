@@ -84,10 +84,13 @@ abstract class Scope {
         events[eventCode] = handler
     }
 
-    /** Runs the action bound to [eventCode], reading its values from [formData]. An unknown code is an error. */
+    /**
+     * Runs the action bound to [eventCode], reading its values from [formData]. A code no action is bound to is the
+     * client's mistake ([ClientInputException]).
+     */
     suspend fun dispatch(eventCode: Int, formData: Map<String, Any?>) {
         val handler = events[eventCode]
-            ?: throw IllegalArgumentException("${this::class.simpleName}: no action for event code $eventCode")
+            ?: throw ClientInputException("${this::class.simpleName}: no action for event code $eventCode")
         handler(formData)
     }
 

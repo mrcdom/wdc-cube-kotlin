@@ -35,10 +35,11 @@ fun main() {
     val app = WebTasksApp()
     PaintCycle.app = app
 
-    // the address in the page (a link, a reload, back and forward) is a navigation like any other
+    // the address in the page (a link, a reload, back and forward) is a navigation like any other — and an action
+    // like any other: it waits for the one in progress instead of navigating in the middle of it
     fun go(address: String) = app.presenterScope.launch {
         try {
-            if (address.isBlank()) RootKeys(app).flip() else app.flip(address)
+            app.runAction { if (address.isBlank()) RootKeys(app).flip() else app.flip(address) }
         } finally {
             PaintCycle.flush()
         }

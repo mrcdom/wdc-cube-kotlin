@@ -8,7 +8,7 @@ package br.com.wdc.framework.cube.remote
  * version it speaks (with its `serverKey`). A handshake with a version the host does not speak — or with none — and any
  * message before an accepted handshake are answered with [UNSUPPORTED] and the versions the host speaks:
  * `{"requestId": …, "error": "unsupported-protocol", "protocols": [1]}`. The client then tells the user the page is out
- * of date. The shared conformance fixtures (`conformance/` of the remote framework) describe it message by message.
+ * of date. A message that is not one of the protocol's ([malformed]) is discarded. The shared conformance fixtures (`conformance/` of the remote framework) describe it message by message.
  */
 object RemoteProtocol {
 
@@ -20,4 +20,47 @@ object RemoteProtocol {
 
     /** The `error` of the answer to a client whose version is not spoken here. */
     const val UNSUPPORTED = "unsupported-protocol"
+
+    /** The largest request id: the largest integer every client represents exactly (a JavaScript number's). */
+    const val MAX_REQUEST_ID = (1L shl 53) - 1
+
+    /** The `requestId` of the handshake of a new page, which counts its requests from the start. */
+    const val NEW_PAGE = -1L
+
+    /**
+     * The id of a request: a whole number from 0 to [MAX_REQUEST_ID]; anything else is no id (`null`). Rounding it
+     * instead would take `1e20` for the largest id there is, after which every request of the session would be
+     * discarded as a repeat.
+     */
+    fun requestIdOf(value: Any?): Long? {
+        val d = (value as? Number)?.toDouble() ?: return null
+        if (d < 0 || d > MAX_REQUEST_ID || d != Math.rint(d)) return null
+        return d.toLong()
+    }
+
+    /** The version a handshake states: a whole number, or `null` when it states none this host could speak. */
+    fun versionOf(value: Any?): Int? {
+        val d = (value as? Number)?.toDouble() ?: return null
+        if (d != Math.rint(d) || d < Int.MIN_VALUE || d > Int.MAX_VALUE) return null
+        return d.toInt()
+    }
+
+    /**
+     * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId` is an
+     * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings, whose `ping` is
+     * a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
+     * line in the log — it is not a failure of the host, and nothing the user did.
+     */
+    fun malformed(request: Map<String, Any?>?): String? {
+        if (request == null) return "not a JSON object"
+        if (request.containsKey("clientKey") && request["clientKey"] !is String) return "its clientKey is not a string"
+        val id = request["requestId"]
+        val handshake = (request["clientKey"] as? String)?.isNotBlank() == true
+        val newPage = handshake && (id as? Number)?.toDouble() == NEW_PAGE.toDouble()
+        if (!newPage && requestIdOf(id) == null) return "its requestId is not a whole number from 0 to 2^53-1"
+        val event = request["event"]
+        if (event != null && (event !is List<*> || event.any { it !is String })) return "its event is not a list of strings"
+        if (request.containsKey("ping") && request["ping"] !is Boolean) return "its ping is not a boolean"
+        return null
+    }
 }

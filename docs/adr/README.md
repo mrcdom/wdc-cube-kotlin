@@ -31,5 +31,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0023](0023-docker-compose-from-gradle-artifacts.md) | A compose setup with two instances, its image made from what Gradle built | Accepted |
 | [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted |
 | [0025](0025-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Accepted |
+| [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) | What a remote client gets wrong is discarded, not shown to its user | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
