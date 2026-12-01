@@ -1,0 +1,202 @@
+package br.com.wdc.store.test.hostile
+
+import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.store.presentation.presenter.open.login.LoginScope
+import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
+import br.com.wdc.store.test.util.HostErrorLog
+import br.com.wdc.store.test.util.RemoteChannelClient
+import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
+import br.com.wdc.store.test.util.TestEnvironment
+import br.com.wdc.store.test.util.TestEnvironmentExtension
+import br.com.wdc.store.view.remote.RemoteRootPresenter
+import io.javalin.Javalin
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.arbitrary
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.choice
+import io.kotest.property.arbitrary.choose
+import io.kotest.property.arbitrary.constant
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.filter
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.map
+import io.kotest.property.arbitrary.orNull
+import io.kotest.property.checkAll
+import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+
+/**
+ * The remote channel after a valid handshake, sent messages no client of this project writes — request ids of any
+ * type, events for views that exist and views that do not, with codes out of range, form data of any shape (the real
+ * parameter names, with values of any type, ciphered with the connection's key too), and text that is no object or no
+ * JSON: the session still answers a valid navigation, and the host logs no error.
+ */
+class RemoteHostileInputProperties {
+
+    companion object {
+        private val env = TestEnvironment("wedocode-store-hostile-remote")
+
+        @JvmField
+        @RegisterExtension
+        val envExtension = TestEnvironmentExtension(env)
+
+        private lateinit var host: Javalin
+        private val errors = HostErrorLog()
+
+        @JvmStatic
+        @BeforeAll
+        fun startHost() {
+            host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
+            errors.start()
+        }
+
+        @JvmStatic
+        @AfterAll
+        fun stopHost() {
+            errors.stop()
+            host.stop()
+        }
+
+        private val VIEW = Regex("\\\$V(\\d+)")
+        private val CIPHER = Regex("\\\$CIPHER:([a-z0-9]*)")
+
+        private val PARAMS = listOf(
+            "p.path", "p.productId", "p.quantity", "p.capacity", "p.page", "p.purchaseId", "userName", "password", "p.label",
+            "p", "", "__proto__",
+        )
+
+        private val PATHS = listOf(
+            "", "home", "public/login", "cart", "product?pr-id=1", "product?pr-id=abc", "product?pr-id=1&sign=AAAA",
+            "receipt?rc-id=1", "../../x", "?", "&&&", "%zz", "product?pr-id=${Long.MAX_VALUE}", "home?hm-page=-1",
+            "a".repeat(5000),
+        )
+    }
+
+    @Test
+    fun theSessionSurvives_andNothingFailsOnTheHost() {
+        runBlocking {
+            checkAll(PropTestConfig(iterations = HostileJson.TRIES), Arb.boolean(), messages) { signedIn, hostile ->
+                env.resetDatabase()
+                errors.take()
+                val client = RemoteChannelClient(host.port())
+                try {
+                    client.hello()
+                    var requestId = 0L
+                    client.send("""{"requestId":$requestId,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
+                    val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+                    if (signedIn) {
+                        requestId++
+                        client.send(
+                            """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}""",
+                        )
+                        client.awaitView(HomeScope.VID) ?: fail("the home never came: ${errors.take()}")
+                    }
+
+                    for (message in hostile) client.send(resolve(message, client, ++requestId))
+
+                    // a new handshake (a hostile one may have left the session refusing this client), then a navigation
+                    val last = 1_000_000_000_000L
+                    client.send("""{"requestId":${last - 1},"ping":true,"clientKey":"${newClientKey()}","protocol":1}""")
+                    client.send("""{"requestId":$last,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
+                    val answer = client.answerTo(last)
+                        ?: fail("the session no longer answers" + (if (client.closed.isDone) " (closed: ${client.closed.get()})" else "") + "\n" + shown(hostile))
+                    if (answer.has("error")) fail("the session refuses its client: $answer\n${shown(hostile)}")
+                    val logged = errors.take()
+                    if (logged.isNotEmpty()) fail("the host logged errors: $logged\n${shown(hostile)}")
+                } finally {
+                    client.close()
+                    RemoteRootPresenter.REGISTRY.get(client.sessionId)?.release()
+                }
+            }
+        }
+    }
+
+    private fun shown(messages: List<String>): String =
+        messages.joinToString("\n") { "  " + if (it.length > 400) it.substring(0, 400) + "…(${it.length})" else it }
+
+    private fun newClientKey(): String {
+        val pair = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
+    }
+
+    /**
+     * The placeholders of a generated message, at the moment it goes: `$V<n>` is the n-th view the host sent so far,
+     * `$R` the next request id, `$CIPHER:<text>` the text ciphered with the connection's key.
+     */
+    private fun resolve(message: String, client: RemoteChannelClient, requestId: Long): String {
+        val views = client.views.toList()
+        val withViews = VIEW.replace(message) { m -> if (views.isEmpty()) "none:0" else views[m.groupValues[1].toInt() % views.size] }
+        val withCiphers = CIPHER.replace(withViews) { m -> client.cipher(m.groupValues[1]) }
+        return withCiphers.replace("\$R", requestId.toString())
+    }
+
+    // :: Generators
+
+    private val vsids: Arb<String> = Arb.choose(
+        6 to Arb.int(0..40).map { "\$V$it" },
+        1 to Arb.choice(
+            Arb.element(BROWSER, "7b32e816a191:1", "a1b2c3d4e5f6:1", "a1b2c3d4e5f6:2", "b3c4d5e6f7a8:5", "c0ffee000001:3"),
+            Arb.list(Arb.element("0123456789abcdef:".toList()), 0..20).map { it.joinToString("") },
+            Arb.element("", ":", "::", "x:y:z", "7b32e816a191", "7b32e816a191:", ":0"),
+        ),
+    )
+
+    private val codes: Arb<String> = Arb.choice(
+        Arb.int(-3..6).map(Int::toString),
+        Arb.element("", "abc", "1.5", "99999999999", "-99999999999", "0x1", " 1"),
+    )
+
+    private val formData: Arb<String> = Arb.choice(
+        Arb.list(
+            arbitrary {
+                val value = Arb.choose(
+                    2 to Arb.element(PATHS).map(HostileJson::quote),
+                    1 to Arb.list(Arb.element("abcdefghijklmnopqrstuvwxyz0123456789".toList()), 0..10).map { "\"\$CIPHER:${it.joinToString("")}\"" },
+                    5 to HostileJson.values(2),
+                ).bind()
+                HostileJson.quote(Arb.element(PARAMS).bind()) + ":" + value
+            },
+            0..4,
+        ).map { it.joinToString(",", "{", "}") },
+        HostileJson.values(1),
+    )
+
+    private val requestIds: Arb<String> = Arb.choose(
+        6 to Arb.constant("\$R"),
+        1 to Arb.long(0L..50L).map(Long::toString),
+        1 to Arb.element("-1", "null", "\"7\"", "1.5", "true", "[]", "{}", "1e3", "1e20", "99999999999999999999", "9007199254740992"),
+    )
+
+    private val structured: Arb<String> = arbitrary {
+        val id = requestIds.orNull(0.2).bind()
+        val events = Arb.choice(
+            Arb.list(arbitrary { HostileJson.quote(vsids.bind() + ":" + codes.bind()) }, 0..3).map { it.joinToString(",", "[", "]") },
+            Arb.element("null", "\"x\"", "1", "[1,2]", "[null]", "{}", "[[]]"),
+        ).orNull(0.1).bind()
+        val forms = Arb.list(arbitrary { HostileJson.quote(vsids.bind()) + ":" + formData.bind() }, 0..2).bind()
+        val extra = Arb.element(
+            "", "", "", "\"ping\":true", "\"ping\":\"yes\"", "\"protocol\":1,\"clientKey\":\"AAAA\"", "\"protocol\":2",
+            "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"clientKey\":5", "\"path\":{}", "\"path\":\"home?sign=x\"",
+        ).bind()
+        val parts = ArrayList<String>()
+        if (id != null) parts += "\"requestId\":$id"
+        if (events != null) parts += "\"event\":$events"
+        parts += forms
+        if (extra.isNotEmpty()) parts += extra
+        parts.joinToString(",", "{", "}")
+    }
+
+    // within the socket's message size: above it the connection closes (1009), as the protocol has it
+    private val messages: Arb<List<String>> = Arb.list(
+        Arb.choose(8 to structured, 1 to HostileJson.notJson, 1 to HostileJson.values(1))
+            .filter { it.toByteArray(Charsets.UTF_8).size < 60_000 },
+        1..6,
+    )
+}
