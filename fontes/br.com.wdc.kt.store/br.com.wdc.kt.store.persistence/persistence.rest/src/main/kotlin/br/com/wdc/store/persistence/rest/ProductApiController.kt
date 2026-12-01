@@ -77,13 +77,15 @@ internal object ProductApiController {
         val size = call.query("size")?.toIntOrNull()?.coerceIn(16, 1024)
         val cacheKey = if (size != null) "${id}_$size" else "$id"
 
+        // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
+        val generation = ProductImageCache.generation()
         val resultBytes: ByteArray? = ProductImageCache[cacheKey] ?: try {
             val originalBytes = ProductImageCache["$id"] ?: repo().fetchImage(id)?.also { bytes ->
-                ProductImageCache.put("$id", bytes)
+                ProductImageCache.put("$id", bytes, generation)
             }
             if (originalBytes != null && size != null) {
                 val resized = resizeImage(originalBytes, size)
-                ProductImageCache.put(cacheKey, resized)
+                ProductImageCache.put(cacheKey, resized, generation)
                 resized
             } else {
                 originalBytes

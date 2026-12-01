@@ -22,6 +22,8 @@ import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -41,7 +43,11 @@ import javax.crypto.spec.SecretKeySpec
  * **What may be missed.** A message published while the connection to a peer is down waits for it (the last 1000),
  * and the peer, when the connection comes back, also takes it as having missed something ([onMissed]) and drops
  * what it holds: a message lost on a connection that broke before anyone noticed costs nothing.
- * An address that turns out to be this same instance (one list for every instance, each in it) is left alone.
+ * An address that turns out to be this same instance (one list for every instance, each in it) is left alone: an
+ * instance knows itself by a challenge it issued coming back to it, not by the name the other end gives.
+ *
+ * **A connection that says nothing.** Either end gives a connection the handshake time to prove the key, and closes
+ * it then: a peer that went silent holds no socket here, and no link waits on it forever.
  *
  * @param key the key every instance of the mesh shares
  * @param nodeId this instance's name in the mesh, new for each process
@@ -55,12 +61,14 @@ class ClusterMesh(
 
     /**
      * A dropped connection is opened again after [firstRetry], doubling up to [maxRetry]; each connection is pinged
-     * every [ping], and taken as dropped after three pings without an answer.
+     * every [ping], and taken as dropped after three pings without an answer. A connection has [handshake], from
+     * opening, until both ends proved the key — either end gives up on it then.
      */
     data class Timing(
         val firstRetry: Duration = Duration.ofSeconds(1),
         val maxRetry: Duration = Duration.ofSeconds(30),
         val ping: Duration = Duration.ofSeconds(20),
+        val handshake: Duration = Duration.ofSeconds(10),
     )
 
     companion object {
@@ -91,6 +99,12 @@ class ClusterMesh(
         }
 
         private fun random(): String = ByteArray(24).also(RANDOM::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+
+        /** What a peer named itself, as it may go to a log: printable characters only, and not too long. */
+        internal fun loggable(node: String): String {
+            val printable = node.replace(Regex("[^\\x20-\\x7E]"), "?")
+            return if (printable.length > 64) printable.substring(0, 64) + "..." else printable
+        }
 
         @Suppress("UNCHECKED_CAST")
         private fun parse(text: String): Map<String, Any?> = GSON.fromJson(text, Map::class.java) as Map<String, Any?>
@@ -145,7 +159,7 @@ class ClusterMesh(
         config.routes.ws(PATH) { ws ->
             ws.onConnect { ctx -> accept(ctx) }
             ws.onMessage { ctx -> receive(ctx) }
-            ws.onClose { ctx -> incoming.remove(ctx.sessionId())?.peer?.let { LOG.info("Peer {} disconnected", it) } }
+            ws.onClose { ctx -> incoming.remove(ctx.sessionId())?.peer?.let { LOG.info("Peer {} disconnected", loggable(it)) } }
             ws.onError { ctx -> incoming.remove(ctx.sessionId()) }
         }
     }
@@ -192,9 +206,28 @@ class ClusterMesh(
 
     private fun accept(ctx: WsConnectContext) {
         val challenge = random()
-        incoming[ctx.sessionId()] = Incoming(challenge)
+        val connection = Incoming(challenge)
+        incoming[ctx.sessionId()] = connection
         ctx.send(GSON.toJson(mapOf("protocol" to PROTOCOL, "node" to nodeId, "challenge" to challenge)))
+        // a connection that does not prove the key in time is closed: an unproven one holds a socket and nothing else
+        try {
+            pinger.schedule({
+                if (connection.peer == null && incoming.remove(ctx.sessionId(), connection)) {
+                    LOG.warn("Cluster connection closed: no proof of the key within {}", timing.handshake)
+                    try {
+                        ctx.closeSession(CLOSE_REFUSED, "refused")
+                    } catch (_: Exception) {
+                        // already gone
+                    }
+                }
+            }, timing.handshake.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // the mesh is closing
+        }
     }
+
+    /** Whether [challenge] is one this instance sent to a connection made to it — a connection to itself. */
+    private fun issuedHere(challenge: Any?): Boolean = challenge is String && incoming.values.any { it.challenge == challenge }
 
     private fun receive(ctx: WsMessageContext) {
         val connection = incoming[ctx.sessionId()] ?: return refuse(ctx, "unknown connection")
@@ -213,14 +246,14 @@ class ClusterMesh(
                 ctx.closeSession(CLOSE_SELF, "self")
                 return
             }
-            if (!proven(message["proof"], "client", connection.challenge, node)) return refuse(ctx, "wrong proof from $node")
-            val theirs = message["challenge"] as? String ?: return refuse(ctx, "no challenge from $node")
+            if (!proven(message["proof"], "client", connection.challenge, node)) return refuse(ctx, "wrong proof from ${loggable(node)}")
+            val theirs = message["challenge"] as? String ?: return refuse(ctx, "no challenge from ${loggable(node)}")
             connection.peer = node
             // while it could not reach this instance, it published nothing here: drop what may be stale before
             // answering, so that once the other end is ready, this one has already done it
             missedHandlers.forEach { runHandler("missed") { it() } }
             ctx.send(GSON.toJson(mapOf("proof" to prove("server", theirs, nodeId))))
-            LOG.info("Peer {} connected", node)
+            LOG.info("Peer {} connected", loggable(node))
             return
         }
 
@@ -272,6 +305,8 @@ class ClusterMesh(
 
         fun stop() {
             stopped = true
+            // a publish from now on waits in pending, and goes nowhere
+            synchronized(this) { ready = false }
             current?.socket?.abort()
             loop?.interrupt()
             sender.shutdownNow()
@@ -284,9 +319,10 @@ class ClusterMesh(
                 val connection = Connection()
                 current = connection
                 try {
-                    http.newWebSocketBuilder().buildAsync(uri, connection).get(10, TimeUnit.SECONDS)
-                    val code = connection.ended.get()
-                    if (code == CLOSE_SELF) {
+                    http.newWebSocketBuilder().buildAsync(uri, connection).get(timing.handshake.toMillis(), TimeUnit.MILLISECONDS)
+                    val code = endOf(connection)
+                    // only what this end concluded from a challenge of its own: a close code proves nothing
+                    if (connection.self) {
                         LOG.info("Cluster peer {} is this instance", uri)
                         return
                     }
@@ -312,16 +348,42 @@ class ClusterMesh(
             }
         }
 
+        /**
+         * How the connection ended. Until both ends proved the key it is given the handshake time: a peer that went
+         * silent in the middle of the handshake sends no close, and its connection would otherwise wait forever.
+         */
+        private fun endOf(connection: Connection): Int {
+            try {
+                return connection.ended.get(timing.handshake.toMillis(), TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+                if (!connection.wasReady) {
+                    LOG.warn("Cluster peer {}: no handshake within {}", uri, timing.handshake)
+                    connection.end(-1)
+                    return -1
+                }
+                return connection.ended.get() // ready: the pings watch it from here
+            }
+        }
+
         fun send(message: String) {
             synchronized(this) {
-                if (!ready) {
+                val connection = current
+                val ws = connection?.socket
+                if (!ready || connection == null || ws == null) {
                     pending.addLast(message)
                     if (pending.size > MAX_PENDING) pending.removeFirst()
                     return
                 }
-                val connection = current ?: return
-                val ws = connection.socket ?: return
-                sender.execute { transmit(connection, ws, message) }
+                submit { transmit(connection, ws, message) }
+            }
+        }
+
+        /** Hands [task] to the sender; when the link is stopping, it has nowhere to go. */
+        private fun submit(task: () -> Unit) {
+            try {
+                sender.execute(task)
+            } catch (_: RejectedExecutionException) {
+                // the link is stopping
             }
         }
 
@@ -345,7 +407,7 @@ class ClusterMesh(
                 connection.end(-1)
                 return
             }
-            sender.execute {
+            submit {
                 try {
                     ws.sendPing(ByteBuffer.allocate(0)).get(10, TimeUnit.SECONDS)
                 } catch (_: Exception) {
@@ -368,6 +430,10 @@ class ClusterMesh(
             @Volatile
             var wasReady = false
 
+            /** This end found the peer to be this very instance: it carried a challenge this instance issued. */
+            @Volatile
+            var self = false
+
             private var serverNode = ""
             private val text = StringBuilder()
 
@@ -378,6 +444,11 @@ class ClusterMesh(
 
             override fun onOpen(webSocket: WebSocket) {
                 socket = webSocket
+                if (current !== this || stopped || closed) {
+                    // it opened after its link gave up on it (the connect timed out) or stopped: nobody would close it
+                    webSocket.abort()
+                    return
+                }
                 webSocket.request(1)
             }
 
@@ -401,14 +472,20 @@ class ClusterMesh(
                 if (message["challenge"] != null) {
                     // the peer's challenge: prove the key, and challenge it in turn
                     serverNode = message["node"] as? String ?: ""
-                    if (serverNode == nodeId) return end(CLOSE_SELF)
+                    if (serverNode == nodeId) {
+                        // the name proves nothing — before the proof anyone may claim it; the challenge does: only a
+                        // connection to this very instance carries one it sent
+                        self = issuedHere(message["challenge"])
+                        return end(if (self) CLOSE_SELF else -1)
+                    }
+                    val theirs = message["challenge"] as? String ?: return end(-1)
                     val hello = mapOf(
                         "protocol" to PROTOCOL,
                         "node" to nodeId,
-                        "proof" to prove("client", message["challenge"] as String, nodeId),
+                        "proof" to prove("client", theirs, nodeId),
                         "challenge" to challenge,
                     )
-                    sender.execute { transmit(this, webSocket, GSON.toJson(hello)) }
+                    submit { transmit(this, webSocket, GSON.toJson(hello)) }
                 } else if (message["proof"] != null && !wasReady) {
                     if (!proven(message["proof"], "server", challenge, serverNode)) {
                         LOG.warn("Cluster peer {} did not prove the key", uri)
@@ -421,7 +498,7 @@ class ClusterMesh(
                         ready = true
                         while (pending.isNotEmpty()) {
                             val waiting = pending.removeFirst()
-                            sender.execute { transmit(this, webSocket, waiting) }
+                            submit { transmit(this, webSocket, waiting) }
                         }
                     }
                     Metrics.counter("store.cluster.connections").increment()
