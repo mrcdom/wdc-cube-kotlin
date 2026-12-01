@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 /**
  * The client's [TransactionService]: demarcates, over REST, a transaction that lives on the server.
  *
- * `required` opens the remote transaction (`POST /api/tx/begin` → `txId`); while the block runs, the transport
+ * `required` opens the remote transaction under an id made here (`POST /api/tx/begin` with `{"txId"}`); while the block runs, the transport
  * sends the `txId` in `X-Tx-Id` and writes join the same physical transaction on the server; at the end, `commit`
  * (normal return, unless `setRollbackOnly`) or `rollback` (exception). This is what makes several REST writes atomic.
  *
@@ -47,12 +47,15 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
 
     override suspend fun <T> required(work: suspend (TransactionContext) -> T): T {
         val existing = current()
-        return if (existing != null) participate(existing, work) else runInNewTx(work)
+        return if (existing != null) participate(existing, work) else runInNewTx(work, parentTxId = null)
     }
 
-    override suspend fun <T> requiresNew(work: suspend (TransactionContext) -> T): T =
+    override suspend fun <T> requiresNew(work: suspend (TransactionContext) -> T): T {
+        // beside the outer one, named to the server: it does not wait for the user's turn, which the outer one holds
+        val outer = current()?.txId
         // suspends the outer one: the block's calls do not carry its txId
-        outside { runInNewTx(work) }
+        return outside { runInNewTx(work, parentTxId = outer) }
+    }
 
     override suspend fun <T> mandatory(work: suspend (TransactionContext) -> T): T {
         val state = current() ?: throw TransactionRequiredException("mandatory: no active remote transaction")
@@ -93,8 +96,8 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
         }
     }
 
-    private suspend fun <T> runInNewTx(work: suspend (TransactionContext) -> T): T {
-        val state = TxState(remoteBegin())
+    private suspend fun <T> runInNewTx(work: suspend (TransactionContext) -> T, parentTxId: String?): T {
+        val state = TxState(remoteBegin(parentTxId))
         val result: T = withContext(RemoteTransactionElement(transport, state.txId, state)) {
             val value = try {
                 work(state)
@@ -164,18 +167,36 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
         }
     }
 
-    private suspend fun remoteBegin(): String {
-        val input = JsonInputFactory.createStringInput(transport.postJson("/api/tx/begin", "{}")).input
+    /**
+     * Opens the transaction under an id made here, so that a begin whose answer is lost leaves no transaction this
+     * client cannot name: it is rolled back by that id, and the block fails. The server records the rollback of an
+     * id it never saw, and refuses the begin if it arrives late.
+     *
+     * @param parentTxId the open transaction this one is opened beside (`requiresNew`)
+     */
+    private suspend fun remoteBegin(parentTxId: String?): String {
+        val chosen = newId()
+        val body = if (parentTxId == null) """{"txId":"$chosen"}""" else """{"txId":"$chosen","parentTxId":"$parentTxId"}"""
+        val response = try {
+            outside { transport.postJson("/api/tx/begin", body) }
+        } catch (e: Throwable) {
+            if (!e.isHttpAnswer()) {
+                // no answer: it may have been opened
+                withContext(RemoteTransactionElement(transport, chosen, null)) { rollbackQuietly() }
+            }
+            throw e
+        }
+        val input = JsonInputFactory.createStringInput(response).input
         var txId: String? = null
         input.beginObject()
         while (input.hasNext()) {
             if (input.nextName() == "txId") txId = input.nextString() else input.skipValue()
         }
         input.endObject()
-        if (txId.isNullOrBlank()) {
-            throw TransactionSystemException("begin response without txId")
+        if (txId != chosen) {
+            throw TransactionSystemException("begin answered another transaction id: $txId")
         }
-        return txId
+        return chosen
     }
 
     private companion object {

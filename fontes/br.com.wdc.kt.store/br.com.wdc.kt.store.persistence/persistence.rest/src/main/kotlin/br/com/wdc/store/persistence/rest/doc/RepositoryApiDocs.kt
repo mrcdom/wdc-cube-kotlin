@@ -41,8 +41,10 @@ object RepositoryApiDocs {
         `ProjectedCollection`, which filters, orders and slices the collection.
 
         **Transactions.** Every write is atomic. To make several writes atomic, open a remote
-        transaction (`POST /api/tx/begin`), send its `X-Tx-Id` on the writes and finish with
-        `commit` or `rollback`. Reads do not join the transaction.
+        transaction under an id of your own (`POST /api/tx/begin`), send it as `X-Tx-Id` on the calls
+        and finish with `commit` or `rollback`. A user has one such transaction at a time: its other
+        begins wait their turn a moment, then get 429. Send `X-Request-Id`, a new id per call: a write
+        is carried out once per id, so a call your HTTP client sends again is not made twice.
 
         **Security.** When the server has a JWT secret, `/api/repo` and `/api/tx` require
         `Authorization: Bearer <accessToken>` (the product image is public to read) and `/api/auth`
@@ -194,7 +196,7 @@ object RepositoryApiDocs {
                 "totalItems" to mapOf("type" to "integer", "format" to "int32", "description" to "Rows matching the criteria, across all pages."),
             )
         }
-        schemas["TransactionStarted"] = obj("A remote transaction.", "txId" to string("Send it back in `X-Tx-Id`."))
+        schemas["TransactionStarted"] = obj("A remote transaction.", "txId" to string("The id the client chose. Send it in `X-Tx-Id`."))
         schemas["TransactionStatus"] = obj(
             "State of a remote transaction.",
             "status" to mapOf("type" to "string", "enum" to listOf("open", "committed", "rolledback", "unknown")),
@@ -217,6 +219,11 @@ object RepositoryApiDocs {
         "TxId" to mapOf(
             "name" to "X-Tx-Id", "in" to "header", "required" to false, "schema" to mapOf("type" to "string"),
             "description" to "Joins the write to this remote transaction; the write is then confirmed only by the commit.",
+        ),
+        "RequestId" to mapOf(
+            "name" to "X-Request-Id", "in" to "header", "required" to false, "schema" to mapOf("type" to "string"),
+            "description" to "The id of this call, a new one per call (up to 64 characters). A write is carried out once per caller and id: " +
+                "the same call again gets the first one's answer.",
         ),
         "ClientId" to mapOf(
             "name" to "X-Client-Id", "in" to "header", "required" to false, "schema" to mapOf("type" to "string"),
@@ -383,7 +390,7 @@ object RepositoryApiDocs {
                 ),
             ),
             "put" to operation(listOf("Product"), "Replace the product image", "Transactional.") + mapOf(
-                "parameters" to listOf(idParameter(), paramRef("TxId"), paramRef("ClientId")),
+                "parameters" to listOf(idParameter(), paramRef("TxId"), paramRef("ClientId"), paramRef("RequestId")),
                 "requestBody" to mapOf(
                     "required" to true,
                     "content" to mapOf("application/octet-stream" to mapOf("schema" to mapOf("type" to "string", "format" to "binary"))),
@@ -409,11 +416,26 @@ object RepositoryApiDocs {
             "/api/tx/begin" to mapOf(
                 "post" to operation(
                     tag, "Open a remote transaction",
-                    "The owner is the authenticated user or, without security, the `X-Client-Id`. While it is open, a write " +
-                        "of the same owner **without** `X-Tx-Id` is refused with 409. An idle transaction is rolled back by the server.",
+                    "The client names the transaction (`txId`), so that a begin whose answer is lost can be rolled back by " +
+                        "that id; the same begin again answers the transaction already open. The owner is the authenticated " +
+                        "user and its `X-Client-Id` or, without security, the `X-Client-Id`. While it is open, a write of the " +
+                        "same owner **without** `X-Tx-Id` is refused with 409. A user has one transaction of its own at a " +
+                        "time: another begin waits its turn for a few seconds. A transaction idle for a few seconds, or open " +
+                        "for too long, is rolled back by the server.",
                 ) + mapOf(
                     "parameters" to listOf(paramRef("ClientId")),
-                    "responses" to responses("TransactionStarted") + mapOf("429" to error("Too many open transactions, in total or for this owner.")),
+                    "requestBody" to body(
+                        obj(
+                            "The transaction to open.",
+                            "txId" to string("The id the client chose: 1 to 64 letters, digits or `-` (a UUID)."),
+                            "parentTxId" to string("For a transaction opened beside an open one (`requiresNew`): that one's id. It waits for no turn."),
+                        ) + mapOf("required" to listOf("txId")),
+                    ),
+                    "responses" to responses("TransactionStarted") + mapOf(
+                        "400" to error("No `txId`, or one that is not a token."),
+                        "409" to error("The id is another owner's, or already finished; or the parent already has a transaction beside it."),
+                        "429" to error("Too many open transactions, or no turn within the wait: try again after `Retry-After` seconds."),
+                    ),
                 ),
             ),
             "/api/tx/commit" to outcome("Commit", "Idempotent: committing again answers the same."),
@@ -497,7 +519,7 @@ object RepositoryApiDocs {
     private fun post(tags: List<String>, summary: String, description: String, request: String, response: String, write: Boolean = false): Map<String, Any> {
         val op = LinkedHashMap(operation(tags, summary, description))
         if (write) {
-            op["parameters"] = listOf(paramRef("TxId"), paramRef("ClientId"))
+            op["parameters"] = listOf(paramRef("TxId"), paramRef("ClientId"), paramRef("RequestId"))
         }
         op["requestBody"] = body(schemaRef(request))
         op["responses"] = responses(response) + refusals(write)

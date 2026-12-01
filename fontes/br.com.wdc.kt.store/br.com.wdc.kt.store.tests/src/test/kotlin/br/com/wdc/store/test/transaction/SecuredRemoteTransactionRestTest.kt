@@ -97,7 +97,7 @@ class SecuredRemoteTransactionRestTest {
     @Test
     fun transactionOfOneUser_cannotBeUsedByAnother() = runBlocking {
         env.loginAs("fulano")
-        val txId = Regex("\"txId\":\"([^\"]+)\"").find(env.postJson("/api/tx/begin", "{}"))!!.groupValues[1]
+        val txId = Regex("\"txId\":\"([^\"]+)\"").find(env.postJson("/api/tx/begin", """{"txId":"tx-of-fulano"}"""))!!.groupValues[1]
         // the calls inside the block carry the txId (a nested runBlocking would not: it starts a context of its own)
         env.transport.inRemoteTransaction(txId) {
             env.loginAs("beotrano")

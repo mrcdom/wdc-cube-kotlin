@@ -1,8 +1,8 @@
 package br.com.wdc.store.persistence.client
 
 /**
- * What every [HttpTransport] does the same way, whatever the platform: the headers (client, session token, remote
- * transaction), the renewal of the session when the server refuses its token, and reading each kind of answer. A
+ * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, session token,
+ * remote transaction), the renewal of the session when the server refuses its token, and reading each kind of answer. A
  * platform implements only [exchange]: send one request and wait for its answer without blocking a thread.
  */
 abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
@@ -10,7 +10,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     override var accessTokenSupplier: (() -> String?)? = null
     override var refreshHandler: (suspend (staleToken: String) -> Boolean)? = null
     override var onAuthFailure: (() -> Unit)? = null
-    override val clientId: String = newClientId()
+    override val clientId: String = newId()
 
     /** An answer of the server: the status and the body as it came. */
     class Answer(val status: Int, val body: ByteArray) {
@@ -38,13 +38,13 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     }
 
     override suspend fun postJsonPublic(path: String, body: String): String =
-        send("POST", path, body.encodeToByteArray(), JSON_CONTENT_TYPE, authorization = null, txId = null).textOrThrow()
+        send("POST", path, body.encodeToByteArray(), JSON_CONTENT_TYPE, authorization = null, txId = null, requestId = newId()).textOrThrow()
 
     override suspend fun postJsonWithAuth(path: String, body: String, token: String): String =
-        send("POST", path, body.encodeToByteArray(), JSON_CONTENT_TYPE, authorization = "Bearer $token", txId = null).textOrThrow()
+        send("POST", path, body.encodeToByteArray(), JSON_CONTENT_TYPE, authorization = "Bearer $token", txId = null, requestId = newId()).textOrThrow()
 
     override suspend fun getJsonPublic(path: String): String =
-        send("GET", path, null, null, authorization = null, txId = null).textOrThrow()
+        send("GET", path, null, null, authorization = null, txId = null, requestId = newId()).textOrThrow()
 
     override suspend fun getBytes(path: String): ByteArray? {
         val answer = session("GET", path, null, null)
@@ -65,11 +65,15 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
      * A call with the session: its token and the current remote transaction. If the server refuses the token (401),
      * the session is renewed through [refreshHandler] and the call repeated **once**, with the new token; if it cannot
      * be renewed, [onAuthFailure] is told and the refusal goes back to the caller.
+     *
+     * The call has one id ([REQUEST_HEADER]), the same when it is repeated with the new token: it is one call, which
+     * the server carries out once.
      */
     private suspend fun session(method: String, path: String, body: ByteArray?, contentType: String?): Answer {
         val txId = currentTxId()
         val token = accessTokenSupplier?.invoke()
-        val first = send(method, path, body, contentType, token?.let { "Bearer $it" }, txId)
+        val requestId = newId()
+        val first = send(method, path, body, contentType, token?.let { "Bearer $it" }, txId, requestId)
         if (first.status != 401 || token == null) return first
 
         if (refreshHandler?.invoke(token) != true) {
@@ -77,7 +81,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
             return first
         }
         val renewed = accessTokenSupplier?.invoke()
-        return send(method, path, body, contentType, renewed?.let { "Bearer $it" }, txId)
+        return send(method, path, body, contentType, renewed?.let { "Bearer $it" }, txId, requestId)
     }
 
     private suspend fun send(
@@ -87,9 +91,11 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         contentType: String?,
         authorization: String?,
         txId: String?,
+        requestId: String,
     ): Answer {
         val headers = LinkedHashMap<String, String>()
         headers[CLIENT_HEADER] = clientId
+        headers[REQUEST_HEADER] = requestId
         if (contentType != null && body != null) headers["Content-Type"] = contentType
         if (authorization != null) headers["Authorization"] = authorization
         if (txId != null) headers[TX_HEADER] = txId

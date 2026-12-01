@@ -15,7 +15,10 @@ import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.user.User
+import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.persistence.client.HttpProductRepository
+import br.com.wdc.store.persistence.client.HttpTransport
+import br.com.wdc.store.persistence.rest.RemoteTransactions
 import br.com.wdc.store.persistence.client.OkHttpTransport
 import br.com.wdc.store.persistence.client.RestTransactionService
 import br.com.wdc.framework.domain.transaction.RemoteTransactionNotFoundException
@@ -45,7 +48,8 @@ class RemoteTransactionRestTest {
     companion object {
         private val env = RestTestEnvironment(
             "wedocode-store-rest-remote-tx",
-            remoteTransactionOptions = RemoteTransactionOptions(maxOpenPerOwner = 2),
+            // a short wait for the turn: the tests of the queue do not take its ten seconds
+            remoteTransactionOptions = RemoteTransactionOptions(queueWaitMs = 500),
         )
 
         @JvmField
@@ -63,7 +67,9 @@ class RemoteTransactionRestTest {
     private fun anotherClient() = OkHttpTransport("http://127.0.0.1:${env.port}")
 
     private fun begin(transport: OkHttpTransport): String =
-        Regex("\"txId\":\"([^\"]+)\"").find(runBlocking { transport.postJson("/api/tx/begin", "{}") })!!.groupValues[1]
+        Regex("\"txId\":\"([^\"]+)\"").find(
+            runBlocking { transport.postJson("/api/tx/begin", """{"txId":"${java.util.UUID.randomUUID()}"}""") },
+        )!!.groupValues[1]
 
     private fun finish(transport: OkHttpTransport, txId: String, outcome: String): String =
         runBlocking { transport.inRemoteTransaction(txId) { transport.postJson("/api/tx/$outcome", "{}") } }
@@ -522,19 +528,76 @@ class RemoteTransactionRestTest {
     }
 
     @Test
-    fun openTransactionsPerClient_areLimited_with429() {
+    fun aCallerHasOneTransactionAtATime_theNextBeginWaitsItsTurn_andThenIs429() {
         val client = anotherClient()
         val first = begin(client)
-        val second = begin(client)
         try {
             val e = assertThrows(TooManyRequestsException::class.java) { begin(client) }
             assertTrue(e.message!!.startsWith("HTTP 429"), e.message)
         } finally {
             finish(client, first, "rollback")
-            finish(client, second, "rollback")
         }
-        // once the slots are freed, it opens again
+        // once the turn is free, it opens again
         finish(client, begin(client), "rollback")
+    }
+
+    @Test
+    fun aBeginWhoseAnswerWasLost_isRolledBackByTheIdTheClientChose() {
+        val client = anotherClient()
+        // the begin never arrived (or has not yet): the rollback of its id is recorded
+        assertTrue("rolledback" in finish(client, "lost-begin", "rollback"))
+        val late = assertThrows(TransactionConflictException::class.java) {
+            runBlocking { client.postJson("/api/tx/begin", """{"txId":"lost-begin"}""") }
+        }
+        assertTrue(late.message!!.startsWith("HTTP 409"), late.message)
+        // and the same begin again is the transaction already open
+        val txId = begin(client)
+        assertTrue(txId in runBlocking { client.postJson("/api/tx/begin", """{"txId":"$txId"}""") })
+        finish(client, txId, "rollback")
+        // a begin that names no transaction is malformed
+        assertThrows(InvalidRequestException::class.java) { runBlocking { client.postJson("/api/tx/begin", "{}") } }
+    }
+
+    @Test
+    fun whenTheAnswerOfTheBeginIsLost_theClientRollsItBack_andNoTransactionIsLeftOpen() = runBlocking {
+        // a network that carries the begin to the server and loses its answer
+        val lossy = object : HttpTransport by env.transport {
+            override suspend fun postJson(path: String, body: String): String {
+                val answer = env.transport.postJson(path, body)
+                if (path == "/api/tx/begin") throw BusinessException("Network error: POST $path")
+                return answer
+            }
+        }
+        val ran = ArrayList<String>()
+        assertFailsWith<BusinessException> { RestTransactionService(lossy).required { ran += "block" } }
+        assertEquals(emptyList<String>(), ran, "the block does not run without its transaction")
+        assertEquals(0, RemoteTransactions.COORDINATOR.get().stats().openNow, "rolled back by the id the client chose")
+        // so the client's next write is not held back by a transaction it could not name
+        val after = product("after-lost-begin")
+        assertTrue(env.productRepo.insert(after))
+    }
+
+    @Test
+    fun theSameCallSentAgain_isCarriedOutOnce() = runBlocking {
+        // what an HTTP client does on its own when the connection drops before the response: the same call, same id
+        fun send(requestId: String): java.net.http.HttpResponse<String> {
+            val request = java.net.http.HttpRequest.newBuilder(java.net.URI("http://127.0.0.1:${env.port}/api/repo/product/insert"))
+                .header("Content-Type", "application/json")
+                .header("X-Client-Id", "retrying-client")
+                .header("X-Request-Id", requestId)
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("""{"name":"sent twice","price":1.5,"description":"d"}"""))
+                .build()
+            return java.net.http.HttpClient.newHttpClient().send(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+        }
+        val before = env.productRepo.count(ProductCriteria())
+        val first = send("call-1")
+        val copy = send("call-1")
+        assertEquals(200, first.statusCode())
+        assertEquals(first.body(), copy.body(), "the copy gets the first one's answer, id and all")
+        assertEquals(before + 1, env.productRepo.count(ProductCriteria()))
+        // another call, another id
+        assertEquals(200, send("call-2").statusCode())
+        assertEquals(before + 2, env.productRepo.count(ProductCriteria()))
     }
 
     @Test
@@ -568,10 +631,9 @@ class RemoteTransactionRestTest {
     @Test
     fun unknownOrExpiredTransaction_is410_andArrivesTyped() {
         val client = anotherClient()
-        for (outcome in listOf("commit", "rollback")) {
-            val e = assertThrows(RemoteTransactionNotFoundException::class.java) { finish(client, "no-such-transaction", outcome) }
-            assertTrue(e.message!!.startsWith("HTTP 410"), e.message)
-        }
+        // (a rollback of an id never begun is recorded instead: see the lost begin)
+        val e = assertThrows(RemoteTransactionNotFoundException::class.java) { finish(client, "no-such-transaction", "commit") }
+        assertTrue(e.message!!.startsWith("HTTP 410"), e.message)
         // a write carrying the txId of a transaction that no longer exists
         assertThrows(RemoteTransactionNotFoundException::class.java) {
             runBlocking {
