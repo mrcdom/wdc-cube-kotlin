@@ -84,6 +84,8 @@ call(STORE_A, "/api/auth/logout", {"refreshToken": session["refreshToken"]})
 time.sleep(1)
 check("signed out on A, the token is refused by B (the mesh told it)", call(STORE_B, "/api/repo/product/count", {}, token)[0] == 401)
 
+check("the instances' mesh is not reachable through nginx", call(NGINX, "/cluster")[0] == 404)
+
 statuses = [call(NGINX, "/api/auth/challenge", {"userName": "nobody"})[0] for _ in range(100)]
 check(f"nginx limits /api/auth per address ({statuses.count(429)} of 100 answered 429)", 429 in statuses)
 

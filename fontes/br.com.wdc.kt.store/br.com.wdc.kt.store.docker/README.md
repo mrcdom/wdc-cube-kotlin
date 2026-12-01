@@ -37,8 +37,9 @@ It needs only Python.
 2. Each instance sees the other on the mesh.
 3. A sign-in through nginx works, and its token works on both instances.
 4. After a sign-out on one instance, the other refuses the token.
-5. nginx answers 429 to a burst on `/api/auth`.
-6. Prometheus scrapes both instances.
+5. The instances' mesh (`/cluster`) is not reachable through nginx.
+6. nginx answers 429 to a burst on `/api/auth`.
+7. Prometheus scrapes both instances.
 
 The CI's `docker` job runs it on every push, then runs the browser tests through nginx: `E2E_PORT=8080 E2E_REUSE=1 npx playwright test` in `br.com.wdc.kt.store.e2e`.
 
