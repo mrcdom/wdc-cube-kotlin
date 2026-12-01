@@ -59,6 +59,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
 	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Ljava/lang/AutoCloseable;
 	public final fun releaseIdle (Ljava/lang/String;)Z
+	public final fun releaseIfIdle (Lbr/com/wdc/framework/cube/remote/RemoteApplication;)Z
 	public final fun removeExpireds (J)V
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
 	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;J)Ljava/lang/AutoCloseable;
@@ -90,6 +91,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public final fun liveViews ()Ljava/util/List;
 	public fun markDirty (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public fun nextInstanceId ()I
+	public final fun receive (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/util/Map;)Z
 	public final fun release ()V
 	public fun removeView (Ljava/lang/String;)V
 	public final fun safeGo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

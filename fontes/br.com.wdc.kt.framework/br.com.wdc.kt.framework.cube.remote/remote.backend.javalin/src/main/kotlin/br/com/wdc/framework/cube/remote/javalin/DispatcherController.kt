@@ -36,6 +36,13 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
     private fun onConnect(ctx: WsConnectContext) {
         try {
             val sessionId = ctx.pathParam("id")
+            // the id the page got from the host: a random part and the host's signature of it. A socket of any other
+            // id is closed before it takes a handler: it must not replace the connection of a session it is not of
+            if (sessionId.isBlank() || !RemoteAppSecurity.isSessionId(sessionId)) {
+                LOG.warn("WebSocket connection rejected: invalid session ID signature")
+                ctx.closeSession(DispatcherHandler.CLOSE_SESSION_INVALID, "reload_required")
+                return
+            }
             // The connection takes the session's handler over in the same step that finds it: a close of the previous
             // connection, coming at the same time, then sees it superseded and leaves the handler in place
             val handler = handlers.compute(sessionId) { id, current ->

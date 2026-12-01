@@ -36,6 +36,9 @@ import kotlin.time.Duration.Companion.minutes
  * - **The history.** The address the client shows carries a signature ([RemoteAppSecurity.sign]); an address
  *   with a wrong one is not followed ([safeGo]).
  * - **The browser tab** ([browser], [RemoteBrowserPresenter]), the top view, around the application's root scope.
+ * - **The connection.** The transport hands each message over with the connection it came on ([receive]); the
+ *   connection becomes the session's with its handshake, and stops being it when it closes ([detach]) or another one
+ *   takes its place. A new connection gets every view again.
  * - **Life.** [lifeSpan] without a message and without a socket, and the registry releases it.
  *
  * @param app the application whose presenters it draws
@@ -274,11 +277,35 @@ class RemoteApplicationSupport(
     private val messageLock = ReentrantLock()
 
     /** Runs a client message — the secret, what the user typed, the events — and answers it. */
+    /**
+     * A message that came on [connection], as the transport hands it over: read only if that connection is the
+     * session's. The connection becomes the session's with its handshake, here, in one step with the message — so a
+     * flush never reaches a connection before the answer to its handshake, and a message of a connection another one
+     * replaced is not read. Before its handshake, a connection is answered that the host cannot talk to it.
+     *
+     * @return `false` when the session was let go of meanwhile ([claimIfIdle]): the caller makes it anew
+     */
+    @Throws(IOException::class)
+    fun receive(connection: WebSocketConnection, request: Map<String, Any?>): Boolean = messageLock.withLock {
+        if ((request["clientKey"] as? String)?.isNotBlank() == true) {
+            if (!attach(connection)) return false
+        } else if (this.connection !== connection) {
+            // no handshake on this connection yet; with another one attached, it is a connection that one replaced
+            if (this.connection == null && !isClaimed()) refuse(request, connection)
+            return true
+        }
+        sendResponse(request)
+        true
+    }
+
+    private fun isClaimed(): Boolean = synchronized(connectionLock) { claimed }
+
+    /** Runs a client message of the connection attached ([receive] decides which connection that is). */
     @Throws(IOException::class)
     fun sendResponse(request: Map<String, Any?>) = messageLock.withLock {
         try {
             if (!acceptProtocol(request)) {
-                refuse(request)
+                wsSession?.let { refuse(request, it) }
                 return
             }
             runBlocking { dispatch(request) }
@@ -347,8 +374,7 @@ class RemoteApplicationSupport(
     }
 
     /** The answer to a client this host cannot talk to: the versions it speaks. */
-    private fun refuse(request: Map<String, Any?>) {
-        val ws = wsSession ?: return
+    private fun refuse(request: Map<String, Any?>, ws: WebSocketConnection) {
         val requestId = answeredIdOf(request)
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
@@ -379,6 +405,9 @@ class RemoteApplicationSupport(
             }
             // a new page counts its requests from the start
             if ((request["requestId"] as? Number)?.toLong() == RemoteProtocol.NEW_PAGE) processedRequestId = -1L
+            // a new connection gets every view again: what was sent to the one before may never have arrived (a send
+            // to a socket that is going away fails without a word), and a new page has none
+            updateAllViews()
             return
         }
 
@@ -398,6 +427,10 @@ class RemoteApplicationSupport(
             } catch (e: ClientInputException) {
                 // what the client sent cannot be taken: discarded, and the view drawn again as it is
                 discarded("form data of $key", e)
+                view.update()
+            } catch (e: Throwable) {
+                // the application's own failure: told as one of an event is, and the message goes on
+                app.alertUnexpectedError(LOG, "Unexpected error", e)
                 view.update()
             }
         }

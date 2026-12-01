@@ -171,6 +171,30 @@ class DispatcherControllerTest {
     }
 
     @Test
+    fun aSocketThatConnectsAndGoesAwayBeforeItsHandshake_leavesNoDeadConnectionAttached() {
+        val first = Client()
+        first.hello()
+        assertNotNull(first.next())
+        val session = assertNotNull(app())
+
+        // a second socket takes the session's place and closes without a word; the first one's close comes after
+        val second = Client()
+        waitUntil("the replaced connection is let go of") { session.remote.wsSession == null }
+        second.close()
+        first.close()
+        Thread.sleep(300)
+        assertNull(session.remote.wsSession, "nothing attached: the session can expire")
+        assertSame(session, app(), "and it waits for its client, as a signed-in user's does")
+
+        // the client comes back, and gets every view
+        val third = Client()
+        third.hello(requestId = -1)
+        val answer = assertNotNull(third.next())
+        assertTrue("0123456789ab:1" in answer, answer)
+        third.close()
+    }
+
+    @Test
     fun aSocketOfAnIdTheHostDidNotSign_isClosed() {
         val forged = HttpClient.newHttpClient().newWebSocketBuilder()
         val closed = LinkedBlockingQueue<Int>()

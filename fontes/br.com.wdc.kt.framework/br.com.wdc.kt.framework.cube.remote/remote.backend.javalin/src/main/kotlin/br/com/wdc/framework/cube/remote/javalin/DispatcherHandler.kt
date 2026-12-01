@@ -25,8 +25,8 @@ import java.util.concurrent.TimeUnit
  *
  * A client that reconnects replaces the connection, and the close of the old one may come after the new one's
  * connect: the handler is taken over ([takeOver]) and let go of ([onClose]) in one step each, under the controller's
- * map, and the application is attached only the connection the handler holds ([attachTo]). A message of a connection
- * already replaced is not read.
+ * map. Each message goes to the session with the connection it came on, and the session reads it only if that is its
+ * connection — which a connection becomes with its handshake (`RemoteApplicationSupport.receive`).
  */
 internal class DispatcherHandler(
     private val appId: String,
@@ -35,7 +35,7 @@ internal class DispatcherHandler(
 
     companion object {
         private val LOG = Log.getLogger("DispatcherHandler")
-        private const val CLOSE_SESSION_INVALID = 4001
+        internal const val CLOSE_SESSION_INVALID = 4001
 
         private val GSON: Gson = GsonBuilder()
             .serializeNulls()
@@ -75,37 +75,24 @@ internal class DispatcherHandler(
     @Volatile
     private var activeWsSessionId: String? = null
 
-    /** The connection [ctx] is the session's from now on (called under the controller's map). */
+    /**
+     * The connection [ctx] is the session's from now on (called under the controller's map). The one it replaces —
+     * whose close may come late, or never — is let go of by the session at once: it must not stay attached, dead.
+     */
     @Synchronized
     fun takeOver(ctx: WsConnectContext) {
+        val replaced = wsSession
         activeWsSessionId = ctx.sessionId()
         wsSession = JavalinWebSocketConnection(ctx)
+        if (replaced != null) registry.get(appId)?.remote?.detach(replaced)
     }
 
-    /** Attaches the handler's connection to [app], if [wsId] is still that connection. `false`: the session is gone. */
+    /** The handler's connection, if [wsId] is still it. */
     @Synchronized
-    private fun attachTo(app: RemoteApplication, wsId: String): Boolean {
-        val connection = wsSession
-        if (connection == null || wsId != activeWsSessionId) return true // replaced: the newer one attaches its own
-        return app.remote.attach(connection)
-    }
+    private fun connectionOf(wsId: String): WebSocketConnection? = wsSession?.takeIf { wsId == activeWsSessionId }
 
     fun onConnectOpen(ctx: WsConnectContext) {
         try {
-            val sessionId = ctx.pathParam("id")
-            if (sessionId.isBlank() || sessionId != appId) {
-                LOG.warn("WebSocket connection rejected: session ID mismatch")
-                ctx.closeSession(CLOSE_SESSION_INVALID, "reload_required")
-                return
-            }
-
-            // the id the page got from the host: a random part and the host's signature of it
-            if (!RemoteAppSecurity.isSessionId(appId)) {
-                LOG.warn("WebSocket connection rejected: invalid session ID signature")
-                ctx.closeSession(CLOSE_SESSION_INVALID, "reload_required")
-                return
-            }
-
             ctx.enableAutomaticPings(15, TimeUnit.SECONDS)
             LOG.debug("WebSocket connection established for session: {} (wsId: {})", RemoteAppSecurity.logName(appId), ctx.sessionId())
         } catch (e: Exception) {
@@ -119,31 +106,56 @@ internal class DispatcherHandler(
     }
 
     fun onMessage(ctx: WsMessageContext) {
-        val wsId = ctx.sessionId()
-        if (wsId != activeWsSessionId) return // a connection a newer one replaced
+        val connection = connectionOf(ctx.sessionId()) ?: return // a connection a newer one replaced
 
         val request = parseRequest(ctx.message()) ?: return
 
         val started = System.nanoTime()
         var failed = true
+        var app: RemoteApplication? = null
         try {
-            val app = appFor(request, wsId) ?: return
-            try {
-                app.remote.sendResponse(request)
+            failed = !handle(connection, request) { app = it }
+        } catch (processingError: Exception) {
+            if (isDisconnection(processingError)) {
+                // the client went away under the answer: its next connection gets every view again
+                LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(appId))
                 failed = false
-            } catch (processingError: Exception) {
-                if (isDisconnection(processingError)) {
-                    // the client went away under the answer: what it did not get waits for its next connection
-                    LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(appId))
-                    failed = false
+            } else {
+                val failing = app
+                if (failing != null) {
+                    failing.alertUnexpectedError(LOG, "Could not process the request", processingError)
                 } else {
-                    app.alertUnexpectedError(LOG, "Could not process the request", processingError)
+                    LOG.error("Unexpected error in WebSocket message handler", processingError)
                 }
             }
-        } catch (e: Exception) {
-            LOG.error("Unexpected error in WebSocket message handler", e)
         } finally {
             registry.messageHandled(System.nanoTime() - started, failed)
+        }
+    }
+
+    /**
+     * Hands [request] to the session's application, making it if this host has none. A session let go of at this
+     * very moment (it was idle: [RemoteApplicationRegistry.releaseIfIdle]) leaves the registry at once, and the next
+     * turn makes it anew. `false` when the message could not be handed over.
+     */
+    private fun handle(connection: WebSocketConnection, request: Map<String, Any?>, using: (RemoteApplication) -> Unit): Boolean {
+        val handshake = (request["clientKey"] as? String)?.isNotBlank() == true
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (true) {
+            val existing = registry.get(appId)
+            val app = existing ?: registry.getOrCreate(appId, request)
+            using(app)
+            app.remote.extendLife()
+            if (app.remote.receive(connection, request)) {
+                // its client is here again: with several instances, the others let go of their copy
+                if (existing != null && handshake) registry.arrived(appId)
+                return true
+            }
+            if (System.nanoTime() > deadline) {
+                LOG.warn("Session {}: could not hand a message to it", RemoteAppSecurity.logName(appId))
+                return false
+            }
+            Thread.sleep(2)
         }
     }
 
@@ -194,10 +206,10 @@ internal class DispatcherHandler(
             }
 
             val app = registry.get(appId)
-            // the application lets go of this connection only: one a reconnection attached meanwhile stays
+            // the application lets go of this connection only: one a reconnection attached meanwhile stays — and is
+            // released only if none attaches in the same instant
             if (app != null && app.remote.detach(connection) && !app.keepsSessionWithoutConnection()) {
-                LOG.debug("Releasing non-authenticated session: {}", RemoteAppSecurity.logName(appId))
-                app.release()
+                if (registry.releaseIfIdle(app)) LOG.debug("Released non-authenticated session: {}", RemoteAppSecurity.logName(appId))
             }
             LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(appId))
         } catch (e: Exception) {
@@ -205,49 +217,22 @@ internal class DispatcherHandler(
         }
     }
 
+    /**
+     * The connection failed: under a write or a read (the client went away, the network dropped it), by its idle
+     * timeout, or on a frame the client got wrong (too large, not UTF-8). All of it is the connection's, routine or
+     * the client's mistake — nothing failed in the session, and its user, once reconnected, gets no alert.
+     */
     fun onError(ctx: WsErrorContext) {
         try {
             ctx.disableAutomaticPings()
             val error = ctx.error()
-
-            // The connection failed under a write or a read (the client went away, the network dropped it): routine,
-            // and nothing failed in the session — its user, once reconnected, gets no alert
             if (isDisconnection(error)) {
                 LOG.debug("WebSocket closed abruptly for session {}: {}", RemoteAppSecurity.logName(appId), error?.message)
-                return
-            }
-
-            val app = registry.get(appId)
-            if (app != null && error != null) {
-                app.alertUnexpectedError(LOG, "Connection error", error)
             } else {
-                LOG.warn("WebSocket error for session {}: {}", RemoteAppSecurity.logName(appId), error?.message, error)
+                LOG.warn("WebSocket error for session {}: {}", RemoteAppSecurity.logName(appId), error?.toString())
             }
         } catch (e: Exception) {
             LOG.error("Error in WebSocket error handler", e)
         }
-    }
-
-    /**
-     * The session's application for [request], with this handler's connection attached when the request is the
-     * connection's handshake (or made the application). `null` when the session could not be attached.
-     */
-    private fun appFor(request: Map<String, Any?>, wsId: String): RemoteApplication? {
-        repeat(3) {
-            val existing = registry.get(appId)
-            val app = existing ?: registry.getOrCreate(appId, request)
-            app.remote.extendLife()
-            val handshake = request["clientKey"] is String
-            if (existing != null && !handshake && app.remote.wsSession != null) return app
-            if (attachTo(app, wsId)) {
-                // its client is here again: with several instances, the others let go of their copy
-                if (existing != null && handshake) registry.arrived(appId)
-                return app
-            }
-            // let go of at this very moment (it was idle): the next turn makes it anew
-            Thread.onSpinWait()
-        }
-        LOG.warn("Session {}: could not attach the connection", RemoteAppSecurity.logName(appId))
-        return null
     }
 }

@@ -162,7 +162,6 @@ class RemoteProtocolTest {
         for (fine in listOf<Map<String, Any?>>(
             mapOf("requestId" to 3.0, "event" to listOf("a:1:2")),
             mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0),
-            mapOf("ping" to true),
             // a version this host cannot read is answered (unsupported), not discarded
             mapOf("requestId" to 0.0, "clientKey" to key, "protocol" to "2.0"),
         )) assertNull(RemoteProtocol.malformed(fine), "$fine")
@@ -173,6 +172,8 @@ class RemoteProtocolTest {
             mapOf("requestId" to "1"),
             mapOf("requestId" to null),
             mapOf("requestId" to -1.0), // the new page's id, outside a handshake
+            mapOf("requestId" to -1.0, "clientKey" to " "), // a blank key is no handshake
+            mapOf("ping" to true), // every message has its id
             mapOf("requestId" to 1.0, "event" to "a:1:2"),
             mapOf("requestId" to 1.0, "event" to listOf("a:1:2", 7.0)),
             mapOf("requestId" to 1.0, "ping" to "yes"),
@@ -275,5 +276,72 @@ class RemoteProtocolTest {
         assertTrue(!idle.remote.attach(late), "let go of: a connection that comes now makes the session anew")
         idle.release()
         assertNull(registry.get("idle-session"))
+    }
+
+    // :: Whose connection a message came on
+
+    private class Line : WebSocketConnection {
+        val got = ArrayList<String>()
+        override fun sendText(text: String) {
+            got += text
+        }
+    }
+
+    private fun helloOn(line: Line, requestId: Double = -1.0) = app.remote.receive(
+        line,
+        mapOf("requestId" to requestId, "ping" to true, "clientKey" to newClientKey(), "protocol" to RemoteProtocol.VERSION),
+    )
+
+    @Test
+    fun aConnectionBecomesTheSessions_withItsHandshake_andANewOneGetsEveryViewAgain() {
+        val first = Line()
+        assertTrue(helloOn(first))
+        assertTrue(app.remote.wsSession === first)
+        assertTrue(first.got.single().contains("0123456789ab:1"))
+
+        // the client reconnects: what was sent to the old socket may never have arrived
+        val second = Line()
+        assertTrue(helloOn(second, requestId = 0.0))
+        assertTrue(app.remote.wsSession === second)
+        val scopes = JsonParser.parseString(second.got.single()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }
+        assertEquals(setOf(RemoteBrowserPresenter.VSID, "0123456789ab:1"), scopes.toSet(), "every view, though none changed")
+
+        // a message of the connection it replaced, still on its way, is not read
+        app.alertUnexpectedError(Log.getLogger("test"), "shown", IllegalStateException())
+        app.remote.receive(first, mapOf("requestId" to 1.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:1")))
+        assertTrue(app.remote.browser.scope.alertMessage != null, "the alert's OK did not run")
+        assertEquals(1, first.got.size)
+        // nor does its late handshake... which would be this connection taking the session back: the transport does
+        // not hand over a replaced connection's messages; here, only a handshake changes whose the session is
+        app.remote.receive(second, mapOf("requestId" to 1.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:1")))
+        assertNull(app.remote.browser.scope.alertMessage)
+    }
+
+    @Test
+    fun beforeItsHandshake_aConnectionIsToldTheHostCannotTalkToIt_andNothingRuns() {
+        val line = Line()
+        assertTrue(app.remote.wsSession == null || app.remote.detach(app.remote.wsSession!!))
+        assertTrue(app.remote.receive(line, mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:2"))))
+        assertEquals(RemoteProtocol.UNSUPPORTED, JsonParser.parseString(line.got.single()).asJsonObject["error"].asString)
+        assertNull(app.remote.wsSession, "and it is not the session's connection")
+    }
+
+    @Test
+    fun aSessionLetGoOf_handsNoMessageOver_soItsClientGetsANewOne() {
+        val idle = registry.getOrCreate("claimed-session", emptyMap())
+        assertTrue(registry.releaseIfIdle(idle))
+        assertNull(registry.get("claimed-session"), "it leaves the registry at once")
+        assertTrue(!idle.remote.receive(Line(), mapOf("requestId" to -1.0, "ping" to true, "clientKey" to newClientKey(), "protocol" to 1)))
+        assertTrue(!registry.releaseIfIdle(idle), "released once")
+    }
+
+    @Test
+    fun aSyncThatFails_isToldAsAnEventsFailureIs_andTheMessageGoesOn() {
+        hello()
+        send(mapOf("requestId" to 1.0))
+        app.remote.browser.scope.onSync { error("the application's own failure") }
+        send(mapOf("requestId" to 2.0, "ping" to true, RemoteBrowserPresenter.VSID to mapOf("x" to 1.0)))
+        assertEquals(listOf("Unexpected error"), app.alerts)
+        assertEquals(2, lastAnswer()["requestId"].asInt, "the message was answered")
     }
 }

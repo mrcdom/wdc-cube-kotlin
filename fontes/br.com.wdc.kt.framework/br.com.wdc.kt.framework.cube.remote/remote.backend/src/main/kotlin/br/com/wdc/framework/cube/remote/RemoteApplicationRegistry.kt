@@ -123,8 +123,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         for (app in apps.values) {
             val session = app.remote
             if (!session.isExpired(now)) continue
-            // in one step with a connection attaching: a client that reconnects now keeps the session, or finds it gone
-            if (session.claimIfIdle()) app.release() else if (session.wsSession != null) session.extendLife()
+            if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
         }
     }
 
@@ -156,11 +155,26 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
      */
     fun releaseIdle(id: String): Boolean {
         val app = apps[id] ?: return false
-        // in one step with a connection attaching ([RemoteApplicationSupport.attach]): a delayed notice does not take
-        // the session from under a reconnection
-        if (!app.remote.claimIfIdle()) return false
-        apps.remove(id, app)
-        app.release()
+        return releaseIfIdle(app)
+    }
+
+    /**
+     * Releases [app] if no connection holds its session — in one step with a connection attaching
+     * ([RemoteApplicationSupport.claimIfIdle]), so neither a delayed notice, nor the cleanup, nor the close of an old
+     * socket takes the session from under a reconnection. The session leaves the registry at once: a client that
+     * comes while it is being released finds none, and gets a new one. `true` if it was released.
+     */
+    fun releaseIfIdle(app: RemoteApplication): Boolean {
+        val session = app.remote
+        if (!session.claimIfIdle()) return false
+        apps.remove(session.id, app)
+        try {
+            app.release()
+        } catch (e: Exception) {
+            LOG.error("Releasing session {}", RemoteAppSecurity.logName(session.id), e)
+        } finally {
+            dirty.remove(session.id, session)
+        }
         return true
     }
 
@@ -211,6 +225,9 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         for (session in snapshot) {
             try {
                 session.flushDirtyViews()
+            } catch (e: java.io.IOException) {
+                // its client went away under the flush: routine, and the next connection gets every view
+                LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
             } catch (e: Exception) {
                 LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
             }

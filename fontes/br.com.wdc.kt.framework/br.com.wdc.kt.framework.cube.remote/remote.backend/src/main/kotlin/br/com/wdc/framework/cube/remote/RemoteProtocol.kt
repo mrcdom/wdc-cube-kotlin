@@ -46,19 +46,18 @@ object RemoteProtocol {
     }
 
     /**
-     * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId`, when
-     * present, is an id ([requestIdOf]; [NEW_PAGE] in a handshake), whose `event` is a list of strings, whose `ping` is
+     * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId` is an
+     * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings, whose `ping` is
      * a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
      * line in the log — it is not a failure of the host, and nothing the user did.
      */
     fun malformed(request: Map<String, Any?>?): String? {
         if (request == null) return "not a JSON object"
         if (request.containsKey("clientKey") && request["clientKey"] !is String) return "its clientKey is not a string"
-        if (request.containsKey("requestId")) {
-            val id = request["requestId"]
-            val newPage = request["clientKey"] is String && (id as? Number)?.toDouble() == NEW_PAGE.toDouble()
-            if (!newPage && requestIdOf(id) == null) return "its requestId is not a whole number from 0 to 2^53-1"
-        }
+        val id = request["requestId"]
+        val handshake = (request["clientKey"] as? String)?.isNotBlank() == true
+        val newPage = handshake && (id as? Number)?.toDouble() == NEW_PAGE.toDouble()
+        if (!newPage && requestIdOf(id) == null) return "its requestId is not a whole number from 0 to 2^53-1"
         val event = request["event"]
         if (event != null && (event !is List<*> || event.any { it !is String })) return "its event is not a list of strings"
         if (request.containsKey("ping") && request["ping"] !is Boolean) return "its ping is not a boolean"
