@@ -1,9 +1,9 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput
-import br.com.wdc.framework.commons.lang.CoerceUtils
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.cube.ClientInputException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
@@ -71,9 +71,61 @@ class RemoteApplicationSupport(
     /** The host's public key of the last handshake, until an answer carries it to the client. */
     private var pendingServerKey: String? = null
 
-    /** The client's connection, when there is one. */
+    private val connectionLock = Any()
+
+    /** Let go of, with no connection ([claimIfIdle]): a connection that comes now finds it gone. */
+    private var claimed = false
+
+    /**
+     * The client's connection, when there is one. Setting it is [attach] (or, with `null`, letting go of whichever is
+     * attached); the transport uses [attach] and [detach], which tell it what happened.
+     */
+    var wsSession: WebSocketConnection?
+        get() = connection
+        set(value) {
+            if (value == null) synchronized(connectionLock) { connection = null } else attach(value)
+        }
+
     @Volatile
-    var wsSession: WebSocketConnection? = null
+    private var connection: WebSocketConnection? = null
+
+    /**
+     * Attaches the client's connection: where the answers and the flushes go from now on. `false` when the session
+     * was let go of meanwhile ([claimIfIdle]) — the caller then makes the session anew.
+     */
+    fun attach(connection: WebSocketConnection): Boolean {
+        synchronized(connectionLock) {
+            if (claimed) return false
+            this.connection = connection
+        }
+        // what changed while there was no connection goes out at the next flush
+        if (dirtyViewMap.isNotEmpty()) registry?.markDirty(this)
+        return true
+    }
+
+    /**
+     * Lets go of [connection], if it is still the one attached. A connection that closes after a newer one took its
+     * place — the client reconnected before the old one's close came — leaves the newer one attached.
+     *
+     * @return whether it was attached, and now none is
+     */
+    fun detach(connection: WebSocketConnection): Boolean = synchronized(connectionLock) {
+        if (this.connection !== connection) return false
+        this.connection = null
+        true
+    }
+
+    /**
+     * Marks the session let go of if no connection holds it — in one step with [attach], so a reconnection attaching
+     * at that moment either keeps the session or finds it gone, never attaches to one being released.
+     *
+     * @return whether it was idle, and is now let go of: the caller releases it
+     */
+    fun claimIfIdle(): Boolean = synchronized(connectionLock) {
+        if (connection != null || claimed) return false
+        claimed = true
+        true
+    }
 
     private val dirtyViewMap = ConcurrentHashMap<String, RemoteViewImpl<*>>()
 
@@ -237,6 +289,19 @@ class RemoteApplicationSupport(
     }
 
     /**
+     * Sends [text] with [views] in it to the client. When the connection fails under the write — the client went
+     * away —, the views stay to be sent: the next connection gets them.
+     */
+    private fun send(ws: WebSocketConnection, text: String, views: List<RemoteViewImpl<*>>) {
+        try {
+            ws.sendText(text)
+        } catch (e: Exception) {
+            views.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
+            throw e
+        }
+    }
+
+    /**
      * Sends the views that changed outside a client message (the registry's flush). While the session is busy with a
      * message, it waits for the next flush: the answer to that message may carry them anyway.
      */
@@ -253,7 +318,7 @@ class RemoteApplicationSupport(
             if (views.isEmpty()) return
 
             doUpdateHistory()
-            ws.sendText(answer(lastRequestId, isPing = false, views))
+            send(ws, answer(lastRequestId, isPing = false, views), views)
         } finally {
             messageLock.unlock()
         }
@@ -271,10 +336,10 @@ class RemoteApplicationSupport(
      * by the last handshake.
      */
     private fun acceptProtocol(request: Map<String, Any?>): Boolean {
-        val isHandshake = CoerceUtils.asString(request["clientKey"])?.isNotBlank() == true
+        val isHandshake = (request["clientKey"] as? String)?.isNotBlank() == true
         if (!isHandshake) return protocolAccepted
 
-        val version = CoerceUtils.asInteger(request["protocol"], null)
+        val version = RemoteProtocol.versionOf(request["protocol"])
         protocolAccepted = version != null && version in RemoteProtocol.SUPPORTED
         if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", RemoteAppSecurity.logName(id), version, RemoteProtocol.SUPPORTED)
         pendingProtocol = protocolAccepted
@@ -284,7 +349,7 @@ class RemoteApplicationSupport(
     /** The answer to a client this host cannot talk to: the versions it speaks. */
     private fun refuse(request: Map<String, Any?>) {
         val ws = wsSession ?: return
-        val requestId = CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId
+        val requestId = answeredIdOf(request)
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
         try {
@@ -303,8 +368,8 @@ class RemoteApplicationSupport(
     }
 
     private suspend fun dispatch(request: Map<String, Any?>) {
-        val requestId = CoerceUtils.asLong(request["requestId"], null)
-        val clientKey = CoerceUtils.asString(request["clientKey"])?.takeIf { it.isNotBlank() }
+        val requestId = RemoteProtocol.requestIdOf(request["requestId"])
+        val clientKey = (request["clientKey"] as? String)?.takeIf { it.isNotBlank() }
         if (clientKey != null) {
             pendingServerKey = try {
                 dataSecurity.handshake(clientKey)
@@ -313,7 +378,7 @@ class RemoteApplicationSupport(
                 null
             }
             // a new page counts its requests from the start
-            if (requestId == -1L) processedRequestId = -1L
+            if ((request["requestId"] as? Number)?.toLong() == RemoteProtocol.NEW_PAGE) processedRequestId = -1L
             return
         }
 
@@ -328,11 +393,16 @@ class RemoteApplicationSupport(
             val view = viewMap[key] ?: continue
             @Suppress("UNCHECKED_CAST")
             val formData = value as? Map<String, Any?> ?: continue
-            view.syncClientToServer(formData)
+            try {
+                view.syncClientToServer(formData)
+            } catch (e: ClientInputException) {
+                // what the client sent cannot be taken: discarded, and the view drawn again as it is
+                discarded("form data of $key", e)
+                view.update()
+            }
         }
 
-        @Suppress("UNCHECKED_CAST")
-        val events = request["event"] as? List<String>
+        val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
         if (events.isNullOrEmpty()) return
 
         // the same event more than once in a message runs once, with the count
@@ -344,6 +414,13 @@ class RemoteApplicationSupport(
             val pos = rawEvent.lastIndexOf(':')
             if (pos == -1) continue
             val viewId = rawEvent.substring(0, pos)
+            // <view-id>:<instance-id>:<event-code>; an item out of that shape is the client's mistake: it is skipped
+            val eventCode = rawEvent.substring(pos + 1).toIntOrNull()
+            val rawForm = request[viewId]
+            if (eventCode == null || rawForm != null && rawForm !is Map<*, *>) {
+                LOG.debug("Session {}: skipping a malformed event", RemoteAppSecurity.logName(id))
+                continue
+            }
             val view = viewMap[viewId]
             if (view == null) {
                 viewNotFound = true
@@ -351,8 +428,12 @@ class RemoteApplicationSupport(
             }
             try {
                 @Suppress("UNCHECKED_CAST")
-                val formData = (request[viewId] as? Map<String, Any?>) ?: emptyMap()
-                view.submit(rawEvent.substring(pos + 1).toInt(), count, formData)
+                val formData = (rawForm as? Map<String, Any?>) ?: emptyMap()
+                view.submit(eventCode, count, formData)
+            } catch (e: ClientInputException) {
+                // the client sent what the view cannot take: discarded, the view drawn again as it is
+                discarded("event $rawEvent", e)
+                view.update()
             } catch (e: Throwable) {
                 app.alertUnexpectedError(LOG, "Unexpected error", e)
                 view.update()
@@ -363,11 +444,25 @@ class RemoteApplicationSupport(
         if (viewNotFound) updateAllViews()
     }
 
+    /** The id an answer to [request] carries: its own — a handshake's may be the new page's `-1` —, or the last one's. */
+    private fun answeredIdOf(request: Map<String, Any?>): Long {
+        val raw = request["requestId"]
+        if ((raw as? Number)?.toDouble() == RemoteProtocol.NEW_PAGE.toDouble()) return RemoteProtocol.NEW_PAGE
+        return RemoteProtocol.requestIdOf(raw) ?: lastRequestId
+    }
+
+    private fun discarded(what: String, e: ClientInputException) {
+        LOG.warn("Session {}: discarded {} ({})", RemoteAppSecurity.logName(id), what, e.message)
+    }
+
     private fun respond(request: Map<String, Any?>) {
         // up to the last request run: to a handshake, what the client may drop from its queue
-        val requestId = maxOf(CoerceUtils.asLong(request["requestId"], lastRequestId) ?: lastRequestId, processedRequestId)
+        val requestId = maxOf(answeredIdOf(request), processedRequestId)
         lastRequestId = requestId
-        val isPing = CoerceUtils.asBoolean(request["ping"], false) == true
+        val isPing = request["ping"] == true
+
+        // the client went away while its message ran: what changed waits for its next connection
+        val ws = wsSession ?: return
 
         doUpdateHistory()
         val views = takeDirtyViews()
@@ -375,8 +470,7 @@ class RemoteApplicationSupport(
         // a new address alone waits for the next answer
         if (!isPing && views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol) return
 
-        val ws = wsSession ?: throw IllegalStateException("Missing WebSocket session")
-        ws.sendText(answer(requestId, isPing, views))
+        send(ws, answer(requestId, isPing, views), views)
     }
 
     private fun takeDirtyViews(): List<RemoteViewImpl<*>> {

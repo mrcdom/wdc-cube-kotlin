@@ -143,4 +143,137 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 2.0, "ping" to true))
         assertTrue(!lastAnswer().has("error"))
     }
+
+    // :: What a client gets wrong
+
+    @Test
+    fun aRequestId_isAWholeNumberFromZeroToTheLargestEveryClientRepresents() {
+        assertEquals(0L, RemoteProtocol.requestIdOf(0.0))
+        assertEquals(7L, RemoteProtocol.requestIdOf(7))
+        assertEquals(RemoteProtocol.MAX_REQUEST_ID, RemoteProtocol.requestIdOf(9007199254740991.0))
+        for (bad in listOf<Any?>(null, -1.0, 1.5, 1e20, Double.NaN, Double.POSITIVE_INFINITY, "3", true)) {
+            assertNull(RemoteProtocol.requestIdOf(bad), "$bad")
+        }
+    }
+
+    @Test
+    fun aMessageOutOfTheProtocolsShape_isToldApart() {
+        val key = newClientKey()
+        for (fine in listOf<Map<String, Any?>>(
+            mapOf("requestId" to 3.0, "event" to listOf("a:1:2")),
+            mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0),
+            mapOf("ping" to true),
+            // a version this host cannot read is answered (unsupported), not discarded
+            mapOf("requestId" to 0.0, "clientKey" to key, "protocol" to "2.0"),
+        )) assertNull(RemoteProtocol.malformed(fine), "$fine")
+
+        for (bad in listOf<Map<String, Any?>?>(
+            null,
+            mapOf("requestId" to 1e20),
+            mapOf("requestId" to "1"),
+            mapOf("requestId" to null),
+            mapOf("requestId" to -1.0), // the new page's id, outside a handshake
+            mapOf("requestId" to 1.0, "event" to "a:1:2"),
+            mapOf("requestId" to 1.0, "event" to listOf("a:1:2", 7.0)),
+            mapOf("requestId" to 1.0, "ping" to "yes"),
+            mapOf("requestId" to 1.0, "clientKey" to 5.0),
+        )) assertTrue(RemoteProtocol.malformed(bad) != null, "$bad")
+    }
+
+    @Test
+    fun whatTheClientGetsWrong_isDiscarded_withNoAlert_andTheSessionGoesOn() {
+        hello()
+        send(mapOf("requestId" to 1.0))
+        val browser = RemoteBrowserPresenter.VSID
+
+        // an event code no action is bound to, one that is no number, form data that is no object, a value that does
+        // not convert, and an id past every client's integers
+        send(mapOf("requestId" to 2.0, "event" to listOf("$browser:99")))
+        send(mapOf("requestId" to 3.0, "event" to listOf("$browser:abc")))
+        send(mapOf("requestId" to 4.0, "event" to listOf("$browser:2"), browser to "not an object"))
+        send(mapOf("requestId" to 5.0, "event" to listOf("$browser:-2"), browser to mapOf("p.path" to listOf(1.0))))
+        send(mapOf("requestId" to 1e20, "event" to listOf("$browser:2")))
+
+        assertEquals(emptyList<String>(), app.alerts, "none of it is a failure of the host, or the user's doing")
+        assertNull(app.remote.browser.scope.alertMessage)
+
+        // and the next request still runs: the id past the range did not become the last one run
+        app.alertUnexpectedError(Log.getLogger("test"), "shown", IllegalStateException())
+        send(mapOf("requestId" to 6.0, "event" to listOf("$browser:1")))
+        assertNull(app.remote.browser.scope.alertMessage, "the alert's OK ran")
+        assertEquals(6, lastAnswer()["requestId"].asInt)
+    }
+
+    // :: A client that goes away
+
+    @Test
+    fun whenTheClientDropsUnderTheAnswer_whatItDidNotGetWaitsForItsNextConnection() {
+        hello()
+        send(mapOf("requestId" to 1.0))
+        app.alertUnexpectedError(Log.getLogger("test"), "shown", IllegalStateException())
+        val dead = object : WebSocketConnection {
+            override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
+        }
+        app.remote.attach(dead)
+        kotlin.test.assertFailsWith<java.io.IOException> { send(mapOf("requestId" to 2.0, "ping" to true)) }
+
+        // the client reconnects: the browser's view, which it never got, comes with the next answer
+        val after = ArrayList<String>()
+        assertTrue(app.remote.detach(dead))
+        app.remote.attach(object : WebSocketConnection {
+            override fun sendText(text: String) {
+                after += text
+            }
+        })
+        send(mapOf("requestId" to 3.0, "ping" to true))
+        val scopes = JsonParser.parseString(after.last()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject }
+        assertTrue(scopes.any { it["id"].asString == RemoteBrowserPresenter.VSID && it.has("alertMessage") }, after.last())
+    }
+
+    @Test
+    fun withNoConnection_aMessageIsRunAndNothingIsSent_andNothingFails() {
+        hello()
+        app.remote.wsSession = null
+        send(mapOf("requestId" to 1.0, "ping" to true)) // the client went away while its message ran
+        assertEquals(emptyList<String>(), app.alerts)
+    }
+
+    @Test
+    fun aConnectionThatClosesAfterANewerOneTookItsPlace_leavesTheNewerOneAttached() {
+        val older = object : WebSocketConnection {
+            override fun sendText(text: String) = Unit
+        }
+        val newer = object : WebSocketConnection {
+            override fun sendText(text: String) = Unit
+        }
+        app.remote.attach(older)
+        app.remote.attach(newer)
+        assertTrue(!app.remote.detach(older), "the close of the old one comes late")
+        assertTrue(app.remote.wsSession === newer)
+        assertTrue(app.remote.detach(newer))
+        assertNull(app.remote.wsSession)
+    }
+
+    @Test
+    fun aSessionLetGoOfForBeingIdle_takesNoConnection_andOneWithAConnectionIsNotLetGoOf() {
+        assertTrue(!app.remote.claimIfIdle(), "connected: its client is here")
+        assertTrue(!registry.releaseIdle("protocol-test"))
+
+        val idle = registry.getOrCreate("idle-session", emptyMap())
+        val heard = ArrayList<String>()
+        registry.onCreated { heard += it }.use {
+            // its client connects to it again: told like a session made here, for the other instances to let go
+            registry.arrived("idle-session")
+            assertEquals(listOf("idle-session"), heard)
+            registry.arrived("no-such-session")
+            assertEquals(listOf("idle-session"), heard)
+        }
+        assertTrue(idle.remote.claimIfIdle())
+        val late = object : WebSocketConnection {
+            override fun sendText(text: String) = Unit
+        }
+        assertTrue(!idle.remote.attach(late), "let go of: a connection that comes now makes the session anew")
+        idle.release()
+        assertNull(registry.get("idle-session"))
+    }
 }

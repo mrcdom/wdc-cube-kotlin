@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.cube.ClientInputException
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -90,8 +91,17 @@ class RemoteDataSecurity(private val sessionId: String) {
     fun b64Cipher(text: String): String =
         Base64.getEncoder().encodeToString(cipher(text.toByteArray(StandardCharsets.UTF_8)))
 
-    fun b64Decipher(b64Text: String): String =
+    /**
+     * What the client ciphered with the connection's key.
+     *
+     * @throws ClientInputException if it does not decipher (not Base64, another key, cut short, or sent before the
+     *   handshake): the client's mistake, not a failure of the host
+     */
+    fun b64Decipher(b64Text: String): String = try {
         String(decipher(Base64.getDecoder().decode(b64Text)), StandardCharsets.UTF_8)
+    } catch (e: Exception) {
+        throw ClientInputException("a ciphered value does not decipher", e)
+    }
 
     private fun key(): SecretKeySpec = secret ?: throw IllegalStateException("No session key yet: the handshake did not run")
 

@@ -10,6 +10,7 @@ import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteProtocol
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.WebSocketConnection
 import com.google.gson.Gson
@@ -112,7 +113,9 @@ class HostConformanceTest {
             fixture["steps"].asJsonArray.forEachIndexed { index, element ->
                 val step = element.asJsonObject
                 val before = sent.size
-                app.remote.sendResponse(toMap(withClientKey(matcher.substitute(step["send"]))))
+                // as the WebSocket route does: what is no message of the protocol is discarded before the session
+                val message = toMap(withClientKey(matcher.substitute(step["send"])))
+                if (RemoteProtocol.malformed(message) == null) app.remote.sendResponse(message)
                 val answers = sent.drop(before)
                 try {
                     when {

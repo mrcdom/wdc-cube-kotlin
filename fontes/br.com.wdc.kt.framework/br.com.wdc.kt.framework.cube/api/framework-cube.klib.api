@@ -172,6 +172,10 @@ final class br.com.wdc.framework.cube.util/QueryStringBuilder { // br.com.wdc.fr
     final object Companion // br.com.wdc.framework.cube.util/QueryStringBuilder.Companion|null[0]
 }
 
+final class br.com.wdc.framework.cube/ClientInputException : kotlin/IllegalArgumentException { // br.com.wdc.framework.cube/ClientInputException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.cube/ClientInputException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
 final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/CubeIntent|null[0]
     constructor <init>() // br.com.wdc.framework.cube/CubeIntent.<init>|<init>(){}[0]
 

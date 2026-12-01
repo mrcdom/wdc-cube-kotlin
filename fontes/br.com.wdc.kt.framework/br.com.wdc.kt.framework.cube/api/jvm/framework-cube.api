@@ -52,6 +52,11 @@ public final class br/com/wdc/framework/cube/ActionOf2$Companion {
 	public final fun noop ()Lbr/com/wdc/framework/cube/ActionOf2;
 }
 
+public final class br/com/wdc/framework/cube/ClientInputException : java/lang/IllegalArgumentException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
 public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public fun <init> ()V
 	public fun <init> (Ljava/util/List;)V

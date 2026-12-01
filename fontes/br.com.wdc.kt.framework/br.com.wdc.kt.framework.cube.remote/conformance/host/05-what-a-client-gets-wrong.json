@@ -1,0 +1,29 @@
+{
+  "description": "What a client gets wrong is discarded, and the session goes on. A message that is not one of the protocol's — a requestId that is no whole number from 0 to 2^53-1 (1e20 is not: rounded to the largest id there is, every later request would look like a repeat), an event that is no list of strings — is not read and gets no answer. An event whose code the view does not handle, whose code is no number, or whose form data is no object, is skipped; the view of an event the host could not take is sent again as it is.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": {
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "id": "${counter}", "count": 0 }
+        ]
+      }
+    },
+    { "send": { "requestId": 1e20, "event": ["${counter}:1"] }, "expectNothing": true },
+    { "send": { "requestId": 1.5, "event": ["${counter}:1"] }, "expectNothing": true },
+    { "send": { "requestId": "0", "event": ["${counter}:1"] }, "expectNothing": true },
+    { "send": { "requestId": 0, "event": "${counter}:1" }, "expectNothing": true },
+    { "send": { "requestId": 0, "ping": "yes" }, "expectNothing": true },
+    {
+      "send": { "requestId": 0, "event": ["${counter}:99"] },
+      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 0 }] }
+    },
+    { "send": { "requestId": 1, "event": ["${counter}:abc"] }, "expectNothing": true },
+    { "send": { "requestId": 2, "event": ["${counter}:2"], "${counter}": "not an object" }, "expectNothing": true },
+    {
+      "send": { "requestId": 3, "event": ["${counter}:1"] },
+      "expect": { "requestId": 3, "scopes": [{ "id": "${counter}", "count": 1 }] }
+    }
+  ]
+}

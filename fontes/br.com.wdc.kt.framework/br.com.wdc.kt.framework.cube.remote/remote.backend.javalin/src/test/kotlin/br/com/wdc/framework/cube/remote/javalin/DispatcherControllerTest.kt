@@ -1,0 +1,185 @@
+package br.com.wdc.framework.cube.remote.javalin
+
+import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.framework.cube.remote.RemoteApplication
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import io.javalin.Javalin
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.WebSocket
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+import java.util.concurrent.CompletionStage
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+/** The WebSocket route with real sockets: what a client gets wrong, and a client that reconnects. */
+class DispatcherControllerTest {
+
+    init {
+        JsonOutputFactory.installCommon()
+        JsonInputFactory.installCommon()
+    }
+
+    /** A session that outlives its connection, as a signed-in user's does. */
+    private class TestApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+        class PageScope : Scope()
+
+        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope())
+        val alerts = CopyOnWriteArrayList<String>()
+
+        override fun keepsSessionWithoutConnection() = true
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += message
+        }
+
+        override fun updateHistory() = remote.updateHistory()
+
+        override fun release() {
+            remote.release()
+            super.release()
+        }
+    }
+
+    private val registry = RemoteApplicationRegistry(::TestApplication)
+    private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
+    private val sessionId = RemoteAppSecurity.newSessionId()
+
+    @AfterTest
+    fun stop() {
+        registry.get(sessionId)?.release()
+        server.stop()
+    }
+
+    /** A client's socket: what the host sent it, in order. */
+    private inner class Client : WebSocket.Listener {
+        val received = LinkedBlockingQueue<String>()
+        private val text = StringBuilder()
+        val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
+            .buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/$sessionId"), this).get(5, TimeUnit.SECONDS)
+
+        override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
+            text.append(data)
+            if (last) {
+                received += text.toString()
+                text.setLength(0)
+            }
+            webSocket.request(1)
+            return null
+        }
+
+        fun send(message: String) {
+            socket.sendText(message, true).get(5, TimeUnit.SECONDS)
+        }
+
+        fun hello(requestId: Int = -1) {
+            val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+            val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
+            send("""{"requestId":$requestId,"ping":true,"clientKey":"$clientKey","protocol":1}""")
+        }
+
+        fun next(): String? = received.poll(5, TimeUnit.SECONDS)
+
+        fun close() {
+            socket.sendClose(WebSocket.NORMAL_CLOSURE, "").get(5, TimeUnit.SECONDS)
+        }
+    }
+
+    private fun app() = registry.get(sessionId) as TestApplication?
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            assertTrue(System.currentTimeMillis() < deadline, what)
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun whatIsNoMessageOfTheProtocol_isDiscarded_withNoAlert_andTheSessionGoesOn() {
+        val client = Client()
+        client.hello()
+        assertTrue("serverKey" in assertNotNull(client.next()))
+
+        for (hostile in listOf(
+            "this is not JSON",
+            "null",
+            "[1,2]",
+            "42",
+            """{"requestId":1e20,"event":["7b32e816a191:0:2"]}""",
+            """{"requestId":1,"event":"7b32e816a191:0:2"}""",
+            """{"requestId":1,"ping":"yes"}""",
+            """{"requestId":"1"}""",
+        )) client.send(hostile)
+
+        // the next request runs, and is the first the host answers since the handshake
+        client.send("""{"requestId":0,"ping":true}""")
+        val answer = assertNotNull(client.next())
+        assertTrue(""""requestId":0""" in answer, answer)
+        assertNull(client.received.poll(200, TimeUnit.MILLISECONDS), "nothing else was answered")
+        assertEquals(emptyList<String>(), app()!!.alerts.toList(), "no failure of the host, nothing the user did")
+        client.close()
+    }
+
+    @Test
+    fun aClientThatReconnects_keepsItsSession_andTheLateCloseOfTheOldSocketDoesNotTakeItsNewOne() {
+        val first = Client()
+        first.hello()
+        assertNotNull(first.next())
+        val session = assertNotNull(app())
+        val heard = CopyOnWriteArrayList<String>()
+        registry.onCreated { heard += it }.use {
+            // the client connects again before the old socket's close reaches the host
+            val second = Client()
+            second.hello(requestId = -1)
+            assertTrue("serverKey" in assertNotNull(second.next()))
+            val attached = session.remote.wsSession
+            first.close()
+            Thread.sleep(300)
+
+            assertSame(session, app(), "the same session")
+            assertSame(attached, session.remote.wsSession, "still on the newer socket")
+            assertEquals(listOf(sessionId), heard.toList(), "its client is here again: told once")
+
+            // a message of the new socket is answered on it
+            second.send("""{"requestId":0,"ping":true}""")
+            assertTrue(""""requestId":0""" in assertNotNull(second.next()))
+
+            // and when that one closes, the session waits for the next, with no connection
+            second.close()
+            waitUntil("the connection is let go of") { session.remote.wsSession == null }
+            assertSame(session, app())
+        }
+        assertEquals(emptyList<String>(), session.alerts.toList(), "a client that goes away is no failure")
+    }
+
+    @Test
+    fun aSocketOfAnIdTheHostDidNotSign_isClosed() {
+        val forged = HttpClient.newHttpClient().newWebSocketBuilder()
+        val closed = LinkedBlockingQueue<Int>()
+        forged.buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/forged-id"), object : WebSocket.Listener {
+            override fun onClose(webSocket: WebSocket, statusCode: Int, reason: String): CompletionStage<*>? {
+                closed += statusCode
+                return null
+            }
+        }).get(5, TimeUnit.SECONDS)
+        assertEquals(4001, closed.poll(5, TimeUnit.SECONDS))
+    }
+}
