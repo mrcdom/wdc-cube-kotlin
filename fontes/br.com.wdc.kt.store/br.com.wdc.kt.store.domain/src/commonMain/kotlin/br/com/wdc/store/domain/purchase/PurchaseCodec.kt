@@ -31,7 +31,7 @@ class PurchaseCodec : ModelCodec<Purchase, PurchaseCriteria> {
 
     private val userCodec = UserCodec()
     private val productCodec = ProductCodec()
-    private val itemCodec = PurchaseItemCodec()
+    private val itemCodec by lazy { PurchaseItemCodec() }
 
     override fun writeEntity(out: ExtensibleObjectOutput, entity: Purchase, graph: EntityGraph) {
         out.beginObject()

@@ -12,16 +12,21 @@ import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCodec
 import br.com.wdc.store.domain.purchase.Purchase
+import br.com.wdc.store.domain.purchase.PurchaseCodec
 
 /**
  * How [PurchaseItem] and [PurchaseItemCriteria] travel — the same codec on client and server.
  *
- * The item's purchase travels only by its key (`purchaseId`): on the other side it is rebuilt as a stub. The
- * product goes nested.
+ * The item's purchase travels by its key (`purchaseId`, rebuilt as a stub on the other side) when that is all it
+ * carries; with more — a projection asking for its fields, or the row read with them — it goes nested (`purchase`),
+ * as the product does, so the same query answers the same in-process and through REST.
  */
 class PurchaseItemCodec : ModelCodec<PurchaseItem, PurchaseItemCriteria> {
 
     private val productCodec = ProductCodec()
+
+    /** Made when first used: [PurchaseCodec] holds an item codec, and an eager field on each side would never end. */
+    private val purchaseCodec by lazy { PurchaseCodec() }
 
     override fun writeEntity(out: ExtensibleObjectOutput, entity: PurchaseItem, graph: EntityGraph) {
         out.beginObject()
@@ -33,10 +38,20 @@ class PurchaseItemCodec : ModelCodec<PurchaseItem, PurchaseItemCriteria> {
                 out.name("product")
                 productCodec.writeEntity(out, it, graph)
             }
-            entity.purchaseId?.let { out.name("purchaseId").value(it) }
+            entity.purchase?.let { purchase ->
+                if (carriesMoreThanItsKey(purchase)) {
+                    out.name("purchase")
+                    purchaseCodec.writeEntity(out, purchase, graph)
+                } else {
+                    purchase.id?.let { out.name("purchaseId").value(it) }
+                }
+            }
         }
         out.endObject()
     }
+
+    private fun carriesMoreThanItsKey(purchase: Purchase): Boolean =
+        purchase.buyDate != null || purchase.user != null || purchase.items != null
 
     override fun writeEntityProjected(out: ExtensibleObjectOutput, entity: PurchaseItem, projection: PurchaseItem) {
         out.beginObject()
@@ -80,6 +95,8 @@ class PurchaseItemCodec : ModelCodec<PurchaseItem, PurchaseItemCriteria> {
                 "price" -> item.price = InputCoerceUtils.asDouble(input)
                 "product" -> item.product = readProduct(input)
                 "purchaseId" -> item.purchase = ref(::Purchase, InputCoerceUtils.asLong(input)) { id = it }
+                "purchase" -> item.purchase =
+                    if (input.peek() == SerializationToken.NULL) input.nextNull() else purchaseCodec.readEntity(input)
                 else -> input.skipValue()
             }
         }

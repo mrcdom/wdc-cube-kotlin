@@ -348,6 +348,8 @@ abstract class AbstractPurchaseItemRepositoryTest {
         }
         val item = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID, projection)!!
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, item.purchaseId)
+        // the purchase's fields the projection asks for come too, in-process and through REST alike
+        assertNotNull(item.purchase!!.buyDate)
         assertEquals("Thread Seal Tape", item.product!!.name)
         assertNull(item.amount)
     }
