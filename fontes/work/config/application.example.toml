@@ -40,17 +40,29 @@
 # pool.maxLifetimeMinutes = 30
 
 # --- Remote transactions (the ones a REST client opens at /api/tx/begin) ----------------------------------
+# Each open one holds a pooled connection until it ends: they are for short units of work.
 # Idle time until the transaction is rolled back.
-# remoteTransaction.idleTimeoutSeconds = 60
+# remoteTransaction.idleTimeoutSeconds = 5
 # Maximum lifetime, even while in use.
-# remoteTransaction.maxLifetimeSeconds = 600
+# remoteTransaction.maxLifetimeSeconds = 30
 # How long the outcome is kept, so commit/rollback can be repeated without error.
 # remoteTransaction.outcomeRetentionSeconds = 300
-# Caps on open transactions: in total and per user.
-# remoteTransaction.maxOpen = 128
+# Open transactions in total. Default: pool.maxSize less reservedConnections, so they never take the whole pool.
+# remoteTransaction.maxOpen = 10
+# remoteTransaction.reservedConnections = 10
+# A user has this many transactions of its own open at once, whatever X-Client-Id it sends; its other begins wait
+# their turn — this many at once, this long each — and past that get a 429 with Retry-After.
+# remoteTransaction.maxOpenPerUser = 1
+# remoteTransaction.maxQueuedPerUser = 4
+# remoteTransaction.queueWaitSeconds = 10
+# Transactions opened beside an open one (requiresNew), which wait for no turn: this many at once per transaction,
+# and a user's transactions in all, those included.
+# remoteTransaction.maxNestedPerTransaction = 1
 # remoteTransaction.maxOpenPerOwner = 16
+# Rollbacks of ids never begun here (a begin whose answer was lost) recorded at most.
+# remoteTransaction.maxRetainedOutcomes = 10000
 # How often abandoned transactions are looked for (rolled back once past the times above).
-# remoteTransaction.reapIntervalSeconds = 15
+# remoteTransaction.reapIntervalSeconds = 1
 
 [server]
 # HTTP port.
