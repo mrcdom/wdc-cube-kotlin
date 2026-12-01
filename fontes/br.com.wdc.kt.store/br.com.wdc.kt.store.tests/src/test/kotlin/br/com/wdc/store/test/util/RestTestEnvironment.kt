@@ -52,6 +52,8 @@ class RestTestEnvironment(
     /** With a secret, the server starts with security on (JWT + access control); `null` = no security. */
     private val jwtSecret: String? = null,
     private val remoteTransactionOptions: RemoteTransactionOptions = RemoteTransactionOptions.defaults(),
+    /** What goes between the server and the database: a test that makes the database fail wraps it here. */
+    private val wrapDataSource: (javax.sql.DataSource) -> javax.sql.DataSource = { it },
 ) : StoreTestEnvironment {
 
     private lateinit var database: TestDatabase
@@ -107,7 +109,7 @@ class RestTestEnvironment(
         executor = ScheduledExecutorForTestAsync()
 
         database = TestDatabase.open(dbName)
-        val ds = database.dataSource
+        val ds = wrapDataSource(database.dataSource)
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)

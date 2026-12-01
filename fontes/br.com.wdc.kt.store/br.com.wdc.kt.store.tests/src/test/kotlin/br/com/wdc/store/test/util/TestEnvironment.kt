@@ -21,6 +21,8 @@ class TestEnvironment(
     private val dbName: String = "wedocode-store",
     /** With a secret, security is on (authentication service + access control); `null` = no security. */
     private val jwtSecret: String? = null,
+    /** What goes between the repositories and the database: a test that makes the database fail wraps it here. */
+    private val wrapDataSource: (javax.sql.DataSource) -> javax.sql.DataSource = { it },
 ) : StoreTestEnvironment {
 
     private lateinit var database: TestDatabase
@@ -39,7 +41,7 @@ class TestEnvironment(
         JsonOutputFactory.installCommon()
 
         database = TestDatabase.open(dbName)
-        val ds = database.dataSource
+        val ds = wrapDataSource(database.dataSource)
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)
