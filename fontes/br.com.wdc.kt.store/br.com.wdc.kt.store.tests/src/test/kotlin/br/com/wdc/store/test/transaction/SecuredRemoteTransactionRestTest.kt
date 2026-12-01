@@ -12,7 +12,6 @@ import br.com.wdc.store.persistence.client.RestTransactionService
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -42,9 +41,14 @@ class SecuredRemoteTransactionRestTest {
         // no price: a customer does not send it — the repository reads the product's before the INSERT
     }
 
-    /** A purchase of fulano's, made by himself: a customer buys only for themselves. */
+    /** A line of a new purchase, sent with it: no purchase of its own, no price. */
+    private fun line(productId: Long) = PurchaseItem().apply {
+        product = Product().apply { id = productId }
+        amount = 1
+    }
+
+    /** A purchase of fulano's, made by himself: a customer buys only for themselves, and the server dates it. */
     private fun fulanosPurchase() = Purchase().apply {
-        buyDate = Clock.System.now()
         user = User().apply { id = DBReset.FULANO_ID }
     }
 
@@ -57,12 +61,14 @@ class SecuredRemoteTransactionRestTest {
     @Test
     fun customer_buysInOneTransaction_underTheirOwnScope() = runBlocking {
         env.loginAs("fulano")
-        val purchase = fulanosPurchase()
+        // a customer adds lines only with the purchase they belong to: the checkout sends them together
+        val purchase = fulanosPurchase().apply {
+            items = mutableListOf(line(DBReset.COFFEE_MAKER_ID), line(DBReset.FLASH_DRIVE_2GB_ID))
+        }
         RestTransactionService(env.transport).required {
             assertTrue(env.purchaseRepo.insert(purchase))
-            // the check that the purchase belongs to the user sees the purchase opened in this same transaction
-            assertTrue(env.purchaseItemRepo.insert(item(DBReset.COFFEE_MAKER_ID, purchase)))
-            assertTrue(env.purchaseItemRepo.insert(item(DBReset.FLASH_DRIVE_2GB_ID, purchase)))
+            // the reads inside the transaction see what it wrote, under the same scope
+            assertEquals(2, env.purchaseItemRepo.count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
         }
         assertEquals(DBReset.FULANO_ID, env.purchaseRepo.fetchById(purchase.id!!)!!.userId)
         assertEquals(2, env.purchaseItemRepo.count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
@@ -97,7 +103,7 @@ class SecuredRemoteTransactionRestTest {
             env.loginAs("beotrano")
             assertFailsWith<AccessDeniedException> { env.transport.postJson("/api/tx/commit", "{}") }
             assertFailsWith<AccessDeniedException> {
-                env.purchaseRepo.insert(Purchase().apply { buyDate = Clock.System.now() })
+                env.purchaseRepo.insert(Purchase())
             }
             env.loginAs("fulano")
             assertTrue("rolledback" in env.transport.postJson("/api/tx/rollback", "{}"))

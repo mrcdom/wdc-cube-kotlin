@@ -267,9 +267,8 @@ class RemoteTransactionRestTest {
 
     @Test
     fun imageUploadInATransaction_isServedOnlyAfterTheCommit_andCachesRevalidate() = runBlocking {
-        // fixed id, outside the sequence range: the server's image cache is static and survives the other
-        // test environments of the same JVM, which would reuse a generated id (see the pitfalls in CLAUDE.md)
-        val p = product("rtx-image").apply { id = 9_000_001L }
+        // the key is the server's; the static image cache is cleared with each test database (resetDatabase)
+        val p = product("rtx-image")
         assertTrue(env.productRepo.insert(p))
         val id = p.id!!
         assertTrue(env.productRepo.updateImage(id, byteArrayOf(1, 1, 1)))
