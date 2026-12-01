@@ -24,13 +24,16 @@ interface ReadOnlyRepository<E, C, K> {
     suspend fun count(criteria: C): Int
 
     /**
-     * Fetches by the criteria. `0` in [offset] or [limit] means "no skip" / "no limit".
+     * Fetches by the criteria. `0` in [offset] or [limit] means "no skip" / "no limit" — within [RowCap]: a negative
+     * slice or a limit above the cap is refused, and so is a query without limit that would bring more rows than it.
      *
      * Mind the positional order: `fetch(c, 10)` skips 10 rows. To limit, name it: `fetch(c, limit = 10)`.
      */
     suspend fun fetch(criteria: C, offset: Int = 0, limit: Int = 0): List<E>
 
+    /** One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table. */
     suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
+        RowCap.checkPage(page, pageSize)
         val total = count(criteria)
         val items = fetch(criteria, page * pageSize, pageSize)
         return Page.of(items, page, pageSize, total)

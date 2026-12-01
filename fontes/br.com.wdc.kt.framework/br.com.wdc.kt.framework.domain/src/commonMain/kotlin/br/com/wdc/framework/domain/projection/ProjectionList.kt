@@ -1,5 +1,7 @@
 package br.com.wdc.framework.domain.projection
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
+
 /**
  * Projection collection of a 1:N relation — carries the projected bean (exactly one element, the item shape),
  * the child entity's criteria and, optionally, the slice to apply.
@@ -23,6 +25,12 @@ class ProjectionList<E> private constructor(
     constructor(bean: E, criteria: Any?, limit: Int? = null, offset: Int? = null) :
         this(ArrayList<E>(1), criteria, limit, offset) {
         add(bean)
+    }
+
+    init {
+        // as through the wire (ProjectionCollectionCodec): a negative slice would fail in the SQL
+        if (limit != null && limit < 0) throw InvalidRequestException("'limit' of a collection must not be negative")
+        if (offset != null && offset < 0) throw InvalidRequestException("'offset' of a collection must not be negative")
     }
 
     /** Copy with another maximum of child rows. */

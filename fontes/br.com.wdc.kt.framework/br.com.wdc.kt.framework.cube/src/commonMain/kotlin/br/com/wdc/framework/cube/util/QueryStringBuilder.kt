@@ -1,19 +1,20 @@
 package br.com.wdc.framework.cube.util
 
+/**
+ * Writes parameters as a query string (`a=1&b=x+y`), each name and value percent-encoded from its UTF-8 bytes — what
+ * [QueryStringParser] reads back the same. A list or an array repeats the name, once per element; a `null` is left out.
+ */
 class QueryStringBuilder {
 
     private val sb = StringBuilder()
 
-    fun append(parameters: Map<String, Any>) {
+    fun append(parameters: Map<String, Any?>) {
         for ((key, value) in parameters) {
-            if (value is Array<*>) {
-                for (element in value) {
-                    if (element != null) {
-                        appendPair(key, element.toString())
-                    }
-                }
-            } else {
-                appendPair(key, value.toString())
+            when (value) {
+                null -> {}
+                is Array<*> -> value.forEach { element -> element?.let { appendPair(key, it.toString()) } }
+                is Iterable<*> -> value.forEach { element -> element?.let { appendPair(key, it.toString()) } }
+                else -> appendPair(key, value.toString())
             }
         }
     }

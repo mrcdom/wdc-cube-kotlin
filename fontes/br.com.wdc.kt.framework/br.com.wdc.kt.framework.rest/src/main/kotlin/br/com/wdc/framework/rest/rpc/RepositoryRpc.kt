@@ -1,5 +1,6 @@
 package br.com.wdc.framework.rest.rpc
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.InputCoerceUtils
@@ -154,8 +155,8 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
     }
 
     companion object {
-        /** The default of [maxLimit]. */
-        const val DEFAULT_MAX_LIMIT = 1000
+        /** The default of [maxLimit]: the repositories' own cap ([RowCap.MAX_ROWS]). */
+        const val DEFAULT_MAX_LIMIT = RowCap.MAX_ROWS
     }
 
     /** Registers the routes on [routes]. */
@@ -291,9 +292,9 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
         val unlimited = request.limit <= 0
         if (cap != null && request.limit > cap) throw InvalidRequestException("limit above the maximum of $cap rows")
         val plan = prepareRead(call, request.criteria)
-        // without a limit, one row past the cap tells "exactly the cap" from "more than it"
-        val limit = if (cap != null && unlimited) cap + 1 else request.limit
-        val items = repository().fetch(request.criteria, request.offset, limit)
+        // the slice goes as asked: a repository that follows RowCap refuses past it on its own (asking one row past the
+        // cap itself); for one that does not, the rows are counted here
+        val items = repository().fetch(request.criteria, request.offset, request.limit)
         if (cap != null && unlimited && items.size > cap) {
             throw InvalidRequestException("More than $cap rows: page the query with limit and offset")
         }

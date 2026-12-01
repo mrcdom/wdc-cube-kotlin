@@ -126,7 +126,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
     /** `Double` field (DOUBLE PRECISION / NUMERIC). */
     fun addF64(fn: String, getter: (B) -> Double?, setter: (B, Double) -> Unit, column: (T) -> Field<out Number?>) =
-        scalar(fn, getter, setter, 0.0, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }, toColumn = { BigDecimal.valueOf(it) }) {
+        scalar(fn, getter, setter, 0.0, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }, toColumn = { DataGuard.decimal(it) }) {
             it.nextDouble()
         }
 

@@ -1,8 +1,10 @@
 package br.com.wdc.store.persistence.repository.product
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.jooq.CriterionTranslator
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
@@ -14,7 +16,6 @@ import br.com.wdc.store.persistence.repository.BaseRepositoryImpl
 import br.com.wdc.store.persistence.scheme.sequences.SQ_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.EnProduct
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
-import java.math.BigDecimal
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -22,6 +23,7 @@ import org.jooq.impl.DSL
 class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     override suspend fun insert(bean: Product, projection: Product?): Boolean {
+        if (bean.image?.isEmpty() == true) bean.image = null // an empty image is no image
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_PRODUCT)
         return QUERY.insert(bean, projection)
@@ -40,7 +42,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PRODUCT.PRICE, newBean.price?.let(BigDecimal::valueOf))
+            step.set(EN_PRODUCT.PRICE, newBean.price?.let(DataGuard::decimal))
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.description }) {
@@ -48,7 +50,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.image }) {
-            step.set(EN_PRODUCT.IMAGE, newBean.image)
+            step.set(EN_PRODUCT.IMAGE, newBean.image?.takeIf { it.isNotEmpty() }) // an empty image is no image
             hasChanges = true
         }
         if (!hasChanges) {
@@ -67,13 +69,18 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
     override suspend fun count(criteria: ProductCriteria): Int =
         dsl().selectCount().from(EN_PRODUCT).where(conditions(EN_PRODUCT, criteria)).fetchOne()!!.value1()
 
-    override suspend fun fetch(criteria: ProductCriteria, offset: Int, limit: Int): List<Product> =
-        QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
-            val step = q.where(conditions(t, criteria))
-            step.orderBy(orderingOf(t, criteria))
-            if (limit > 0) step.limit(limit)
-            if (offset > 0) step.offset(offset)
-        }
+    override suspend fun fetch(criteria: ProductCriteria, offset: Int, limit: Int): List<Product> {
+        val queryLimit = RowCap.queryLimit(offset, limit)
+        return RowCap.fetched(
+            requestedLimit = limit,
+            rows = QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
+                val step = q.where(conditions(t, criteria))
+                step.orderBy(orderingOf(t, criteria))
+                step.limit(queryLimit)
+                if (offset > 0) step.offset(offset)
+            },
+        )
+    }
 
     override suspend fun fetchImage(productId: Long): ByteArray? {
         val projection = Product().apply { id = 0L; image = ByteArray(0) }
@@ -82,8 +89,10 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         return product.image
     }
 
+    /** An empty [image] is no image: the column goes back to `NULL`, and [fetchImage] answers `null`. */
     override suspend fun updateImage(productId: Long, image: ByteArray): Boolean =
-        dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image).where(EN_PRODUCT.ID.eq(productId)).execute() > 0
+        dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image.takeIf { it.isNotEmpty() })
+            .where(EN_PRODUCT.ID.eq(productId)).execute() > 0
 
     /** The criteria's projection, with the id ensured; without one, the default. */
     private fun projectionFrom(criteria: ProductCriteria): Product {
@@ -128,7 +137,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             listOf(
                 CriterionTranslator.translate(t.ID, criteria.productId),
                 CriterionTranslator.translate(t.NAME, criteria.name),
-                CriterionTranslator.translate(t.PRICE, criteria.price) { BigDecimal.valueOf(it) },
+                CriterionTranslator.translate(t.PRICE, criteria.price) { DataGuard.decimal(it) },
                 CriterionTranslator.translate(t.DESCRIPTION, criteria.description),
                 CriterionTranslator.anyOf(criteria.anyOf) { conditions(t, it) },
             )

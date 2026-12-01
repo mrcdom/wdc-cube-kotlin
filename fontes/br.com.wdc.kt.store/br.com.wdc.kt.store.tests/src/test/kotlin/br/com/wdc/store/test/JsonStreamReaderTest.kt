@@ -919,4 +919,63 @@ class JsonStreamReaderTest {
 
         r.endObject()
     }
+
+    // ── The document ends where its value ends ──
+
+    @Test
+    fun contentAfterTheDocument_isRefused() {
+        for (json in listOf("""{"a":1}{"a":2}""", "[1][2]", """{"a":1} x""", "012", "1 2", "true false", "null,")) {
+            assertThrows<IllegalStateException>(json) { readWhole(json) }
+        }
+    }
+
+    @Test
+    fun whitespaceAfterTheDocument_isFine() {
+        val r = JsonStreamReader("{\"a\":1} \n\t ")
+        r.beginObject()
+        assertEquals("a", r.nextName())
+        assertEquals(1, r.nextInt())
+        r.endObject()
+        assertEquals(SerializationToken.END_DOCUMENT, r.peek())
+    }
+
+    @Test
+    fun aSkippedDocument_mustEndToo() {
+        assertThrows<IllegalStateException> { JsonStreamReader("""{"a":[1,{}]} 1""").skipValue() }
+    }
+
+    // ── Text is Unicode text ──
+
+    @Test
+    fun aSurrogatePair_reads() {
+        val r = JsonStreamReader("\"a\\ud83d\\ude00b\"")
+        assertEquals("a\uD83D\uDE00b", r.nextString())
+    }
+
+    @Test
+    fun halfOfASurrogatePair_isRefused() {
+        for (json in listOf("\"\\ud800\"", "\"a\\udc00\"", "\"\\ud83d x\"", "\"\uD800\"")) {
+            assertThrows<IllegalStateException>(json) { JsonStreamReader(json).nextString() }
+        }
+        assertThrows<IllegalStateException> { JsonStreamReader("{\"\\ud800\":1}").apply { beginObject() }.nextName() }
+    }
+
+    @Test
+    fun aWholeNumberALongCannotHold_isRefused_notClamped() {
+        assertThrows<NumberFormatException> { JsonStreamReader("9223372036854775808").nextLong() }
+        assertThrows<NumberFormatException> { JsonStreamReader("1e20").nextLong() }
+        assertEquals(Long.MAX_VALUE, JsonStreamReader("9223372036854775807").nextLong())
+        assertEquals(1000L, JsonStreamReader("1e3").nextLong())
+    }
+
+    private fun readWhole(json: String) {
+        val r = JsonStreamReader(json)
+        when (r.peek()) {
+            SerializationToken.BEGIN_OBJECT, SerializationToken.BEGIN_ARRAY -> r.skipValue()
+            SerializationToken.NUMBER -> r.nextInt()
+            SerializationToken.BOOLEAN -> r.nextBoolean()
+            SerializationToken.NULL -> r.nextNull<Any>()
+            else -> r.nextString()
+        }
+    }
 }

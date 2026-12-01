@@ -5,6 +5,7 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -46,10 +47,17 @@ class RestConfig(val transport: HttpTransport) {
         }
     }
 
-    /** Create a JSON writer; call [block] to write, then the resulting JSON string is returned. */
+    /**
+     * Create a JSON writer; call [block] to write, then the resulting JSON string is returned. A value JSON cannot hold
+     * (NaN, half of a surrogate pair) is the request's fault, as the server would say: [InvalidRequestException].
+     */
     inline fun toJson(block: (ExtensibleObjectOutput) -> Unit): String {
         val jso = JsonOutputFactory.createStringOutput()
-        block(jso.output)
+        try {
+            block(jso.output)
+        } catch (e: IllegalArgumentException) {
+            throw InvalidRequestException(e.message ?: "A value JSON cannot hold")
+        }
         return jso.resultString()
     }
 

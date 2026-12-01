@@ -89,6 +89,7 @@ class JsonStreamWriter : ExtensibleObjectOutput {
     }
 
     override fun value(value: Double): ExtensibleObjectOutput {
+        requireFinite(value)
         beforeValue()
         sb.append(value)
         return this
@@ -102,12 +103,21 @@ class JsonStreamWriter : ExtensibleObjectOutput {
 
     override fun value(value: Number?): ExtensibleObjectOutput {
         if (value == null) return nullValue()
+        when (value) {
+            is Double -> requireFinite(value)
+            is Float -> requireFinite(value.toDouble())
+        }
         beforeValue()
         sb.append(value)
         return this
     }
 
     // ── Internal ──
+
+    /** JSON has no NaN nor infinity: writing them would make a document no reader accepts. */
+    private fun requireFinite(value: Double) {
+        require(value.isFinite()) { "A number JSON cannot hold: $value" }
+    }
 
     private fun beforeValue() {
         if (stackSize > 0) {
@@ -141,7 +151,13 @@ class JsonStreamWriter : ExtensibleObjectOutput {
 
     private fun writeString(value: String) {
         sb.append('"')
-        for (c in value) {
+        for ((i, c) in value.withIndex()) {
+            // half of a surrogate pair is no Unicode text: it would go out as '?' or U+FFFD
+            if (c.isHighSurrogate() && (i + 1 >= value.length || !value[i + 1].isLowSurrogate()) ||
+                c.isLowSurrogate() && (i == 0 || !value[i - 1].isHighSurrogate())
+            ) {
+                throw IllegalArgumentException("Half of a surrogate pair in a string")
+            }
             when (c) {
                 '"' -> sb.append("\\\"")
                 '\\' -> sb.append("\\\\")

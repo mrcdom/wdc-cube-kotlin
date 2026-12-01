@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.exception.BusinessException
@@ -11,6 +12,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import kotlin.test.assertFailsWith
 
 /**
  * The product repository contract. The subclasses say which way: straight to the implementation (LOCAL) or
@@ -256,6 +258,29 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
+    fun theImage_travelsInTheEntity_whenWrittenOrAskedFor() = runBlocking {
+        val product = Product().apply { name = "With photo"; price = 3.5; description = "d"; image = byteArrayOf(1, 2, 3) }
+        assertTrue(repo().insert(product))
+        assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchImage(product.id!!))
+
+        val withImage = Product().apply { id = ProjectionValues.i64; image = ProjectionValues.bin }
+        assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchById(product.id!!, withImage)!!.image)
+        assertNull(repo().fetchById(product.id!!)!!.image, "the default projection leaves it out")
+
+        assertTrue(repo().update(Product().apply { id = product.id; image = byteArrayOf(9) }, null, withImage))
+        assertArrayEquals(byteArrayOf(9), repo().fetchImage(product.id!!))
+    }
+
+    @Test
+    fun anEmptyImage_isNoImage() = runBlocking {
+        assertTrue(repo().updateImage(tape, ByteArray(0)))
+        assertNull(repo().fetchImage(tape))
+        val product = Product().apply { name = "Empty photo"; price = 1.0; description = "d"; image = ByteArray(0) }
+        assertTrue(repo().insert(product))
+        assertNull(repo().fetchImage(product.id!!))
+    }
+
+    @Test
     fun insertedProduct_hasNoImage() = runBlocking {
         val product = Product().apply { name = "No photo"; price = 1.0; description = "d" }
         repo().insert(product)
@@ -289,6 +314,44 @@ abstract class AbstractProductRepositoryTest {
         assertEquals("USB Keyboard", fetched!!.name)
         assertEquals(89.90, fetched.price!!, 0.001)
         assertTrue(fetched.description!!.contains("keyboard"))
+    }
+
+    @Test
+    fun aSliceTheRepositoryDoesNotTake_isRefused_theSameInProcessAndThroughRest() = runBlocking {
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = -1) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = -1) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = 1001) }
+        assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = 0, pageSize = 0) }
+        assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = -1, pageSize = 2) }
+        assertEquals(4, repo().fetch(byIdAsc(), limit = 1000).size)
+    }
+
+    @Test
+    fun insert_textWithHalfASurrogatePair_isRefused_andTheTableStillReads() = runBlocking {
+        // H2 would store it and then fail every JSON read of the row: the whole listing of products
+        assertFailsWith<InvalidRequestException> {
+            repo().insert(Product().apply { name = "a\uD800b"; price = 1.0; description = "x" })
+        }
+        assertEquals(4, repo().fetch(byIdAsc(), 0, 0).size)
+    }
+
+    @Test
+    fun insert_aNumberThatIsNotFinite_isRefused() = runBlocking {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertFailsWith<InvalidRequestException> {
+                repo().insert(Product().apply { name = "x"; price = bad; description = "x" })
+            }
+        }
+        assertEquals(4, repo().count(ProductCriteria()))
+    }
+
+    @Test
+    fun insert_withoutARequiredField_isTheRequestsFault() = runBlocking {
+        // NAME is NOT NULL: the database refuses, and that is a 400 (InvalidRequestException), not a server failure
+        assertFailsWith<InvalidRequestException> {
+            repo().insert(Product().apply { price = 1.0; description = "no name" })
+        }
+        assertEquals(4, repo().count(ProductCriteria()))
     }
 
     // :: update

@@ -1,8 +1,10 @@
 package br.com.wdc.store.persistence.repository.purchaseitem
 
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.jooq.CriterionTranslator
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
@@ -18,7 +20,6 @@ import br.com.wdc.store.persistence.scheme.tables.EnPurchaseitem
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
-import java.math.BigDecimal
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -49,7 +50,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             hasChanges = true
         }
         if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PURCHASEITEM.PRICE, newBean.price?.let(BigDecimal::valueOf))
+            step.set(EN_PURCHASEITEM.PRICE, newBean.price?.let(DataGuard::decimal))
             hasChanges = true
         }
         if (!hasChanges) {
@@ -68,13 +69,18 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
     override suspend fun count(criteria: PurchaseItemCriteria): Int =
         dsl().selectCount().from(EN_PURCHASEITEM).where(conditions(EN_PURCHASEITEM, criteria, "xp0")).fetchOne()!!.value1()
 
-    override suspend fun fetch(criteria: PurchaseItemCriteria, offset: Int, limit: Int): List<PurchaseItem> =
-        QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
-            val step = q.where(conditions(t, criteria, "xp0"))
-            step.orderBy(orderingOf(t, criteria))
-            if (limit > 0) step.limit(limit)
-            if (offset > 0) step.offset(offset)
-        }
+    override suspend fun fetch(criteria: PurchaseItemCriteria, offset: Int, limit: Int): List<PurchaseItem> {
+        val queryLimit = RowCap.queryLimit(offset, limit)
+        return RowCap.fetched(
+            requestedLimit = limit,
+            rows = QUERY.fetchToList(projectionFrom(criteria)) { t, q ->
+                val step = q.where(conditions(t, criteria, "xp0"))
+                step.orderBy(orderingOf(t, criteria))
+                step.limit(queryLimit)
+                if (offset > 0) step.offset(offset)
+            },
+        )
+    }
 
     /** The criteria's projection, with the id ensured; without one, the default. */
     private fun projectionFrom(criteria: PurchaseItemCriteria): PurchaseItem {
@@ -167,7 +173,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
                     CriterionTranslator.translate(t.PURCHASEID, criteria.purchaseId),
                     CriterionTranslator.translate(t.PRODUCTID, criteria.productId),
                     CriterionTranslator.translate(t.AMOUNT, criteria.amount),
-                    CriterionTranslator.translate(t.PRICE, criteria.price) { BigDecimal.valueOf(it) },
+                    CriterionTranslator.translate(t.PRICE, criteria.price) { DataGuard.decimal(it) },
                     existsPurchaseOfUser(t, criteria, purchaseAlias),
                     CriterionTranslator.anyOf(criteria.anyOf) { conditions(t, it, purchaseAlias) },
                 )

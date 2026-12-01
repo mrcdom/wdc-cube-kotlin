@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.cube.util.QueryStringBuilder
+import br.com.wdc.framework.cube.util.QueryStringParser
+
 class CubeIntent {
 
     var place: CubePlace? = null
@@ -115,13 +118,12 @@ class CubeIntent {
         return defaultValue
     }
 
+    /** `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]). */
     override fun toString(): String {
         val placeName = place?.placeName ?: "unknown"
         if (parameters.isEmpty()) return placeName
-        val qs = parameters.entries.joinToString("&") { (k, v) ->
-            "${encodeComponent(k)}=${encodeComponent(v.toString())}"
-        }
-        return "$placeName?$qs"
+        val qs = QueryStringBuilder().apply { append(parameters) }.toString()
+        return if (qs.isEmpty()) placeName else "$placeName?$qs"
     }
 
     companion object {
@@ -131,7 +133,7 @@ class CubeIntent {
                 val parts = placeStr.split("?", limit = 2)
                 intent.place = GenericPlace(-1, parts[0])
                 if (parts.size > 1) {
-                    parseQueryString(intent, parts[1])
+                    QueryStringParser.parse(intent, parts[1])
                 }
             } else {
                 intent.place = GenericPlace(-1, "unknown")
@@ -148,68 +150,3 @@ private class GenericPlace(
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter =
         throw AssertionError("Must not be invoked")
 }
-
-private fun parseQueryString(intent: CubeIntent, query: String) {
-    if (query.isBlank()) return
-    for (pair in query.split("&")) {
-        val eq = pair.indexOf('=')
-        if (eq >= 0) {
-            val key = decodeComponent(pair.substring(0, eq))
-            val value = decodeComponent(pair.substring(eq + 1))
-            intent.setParameter(key, value)
-        } else {
-            intent.setParameter(decodeComponent(pair), "")
-        }
-    }
-}
-
-private fun decodeComponent(s: String): String {
-    val sb = StringBuilder(s.length)
-    var i = 0
-    while (i < s.length) {
-        val c = s[i]
-        when {
-            c == '+' -> { sb.append(' '); i++ }
-            c == '%' && i + 2 < s.length -> {
-                val hi = hexDigit(s[i + 1])
-                val lo = hexDigit(s[i + 2])
-                if (hi >= 0 && lo >= 0) {
-                    sb.append(((hi shl 4) or lo).toChar())
-                    i += 3
-                } else {
-                    sb.append(c); i++
-                }
-            }
-            else -> { sb.append(c); i++ }
-        }
-    }
-    return sb.toString()
-}
-
-private fun hexDigit(c: Char): Int = when (c) {
-    in '0'..'9' -> c - '0'
-    in 'a'..'f' -> c - 'a' + 10
-    in 'A'..'F' -> c - 'A' + 10
-    else -> -1
-}
-
-private fun encodeComponent(s: String): String {
-    val sb = StringBuilder(s.length)
-    for (c in s) {
-        when {
-            c.isLetterOrDigit() || c == '-' || c == '_' || c == '.' || c == '~' -> sb.append(c)
-            c == ' ' -> sb.append('+')
-            else -> {
-                val bytes = c.toString().encodeToByteArray()
-                for (b in bytes) {
-                    sb.append('%')
-                    sb.append(HEX[(b.toInt() shr 4) and 0x0F])
-                    sb.append(HEX[b.toInt() and 0x0F])
-                }
-            }
-        }
-    }
-    return sb.toString()
-}
-
-private val HEX = charArrayOf('0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F')

@@ -56,7 +56,8 @@ internal object UserApiController {
      * with the session's RSA key; one that does not decrypt is refused, never stored as it came.
      */
     private fun storablePassword(user: User, request: RequestContext) {
-        val password = user.password?.takeIf { it.isNotBlank() } ?: return
+        val password = user.password ?: return
+        if (password.isBlank()) throw InvalidRequestException("The password must not be blank")
         val sc = ApiSecurity.context(request)
         val plain = if (sc == null) {
             password
@@ -68,6 +69,7 @@ internal object UserApiController {
                 throw InvalidRequestException("The password must come encrypted with the session key")
             }
         }
+        if (plain.isBlank()) throw InvalidRequestException("The password must not be blank")
         user.password = PasswordVerifiers.fromPassword(plain)
     }
 

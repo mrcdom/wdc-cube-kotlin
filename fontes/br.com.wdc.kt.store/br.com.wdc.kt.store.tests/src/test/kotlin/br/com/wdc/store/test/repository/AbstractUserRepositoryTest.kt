@@ -3,6 +3,7 @@ package br.com.wdc.store.test.repository
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.exception.BusinessException
 import br.com.wdc.store.domain.user.User
+import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
 import br.com.wdc.store.domain.user.UserRepository
@@ -18,6 +19,9 @@ import org.junit.jupiter.api.Test
  * beotrano "Jane Roe" (CUSTOMER).
  */
 abstract class AbstractUserRepositoryTest {
+
+    /** What the repository stores: a SCRAM verifier (through REST, the server makes one of whatever comes). */
+    protected val VERIFIER: String = PasswordVerifiers.fromPassword("secret")
 
     protected abstract fun repo(): UserRepository
 
@@ -159,7 +163,7 @@ abstract class AbstractUserRepositoryTest {
     fun insert_newUser() = runBlocking {
         val user = User().apply {
             userName = "newuser"
-            password = "digest-of-secret"
+            password = VERIFIER
             name = "New User"
             roles = "CUSTOMER"
         }
@@ -178,7 +182,7 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun insert_withoutRoles_isACustomer() = runBlocking {
-        val user = User().apply { userName = "noroles"; password = "digest-of-secret"; name = "No Roles" }
+        val user = User().apply { userName = "noroles"; password = VERIFIER; name = "No Roles" }
 
         assertTrue(repo().insert(user))
 
@@ -231,7 +235,7 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun insertOrUpdate_insertsWhenThereIsNoOldBean() = runBlocking {
-        val user = User().apply { userName = "iou_user"; password = "digest"; name = "IOU Test" }
+        val user = User().apply { userName = "iou_user"; password = VERIFIER; name = "IOU Test" }
 
         assertTrue(repo().insertOrUpdate(user, null))
         assertNotNull(user.id)

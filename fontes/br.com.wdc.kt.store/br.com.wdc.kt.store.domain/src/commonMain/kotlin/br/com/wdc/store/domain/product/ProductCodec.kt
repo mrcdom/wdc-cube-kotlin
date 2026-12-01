@@ -3,15 +3,20 @@ package br.com.wdc.store.domain.product
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.InputCoerceUtils
+import br.com.wdc.framework.commons.serialization.SerializationToken
 import br.com.wdc.framework.domain.codec.EntityGraph
 import br.com.wdc.framework.domain.codec.ModelCodec
 import br.com.wdc.framework.domain.criteria.CriterionCodec
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * How [Product] and [ProductCriteria] travel — the same codec on client and server.
  *
- * The image is left out: it has its own endpoint.
+ * The image travels in Base64, when the entity carries it (a projection asks for it, or it is being written) — so the
+ * same query and the same write answer the same in-process and through REST. It also has its own endpoint, the one
+ * the views read it from.
  */
 class ProductCodec : ModelCodec<Product, ProductCriteria> {
 
@@ -22,6 +27,7 @@ class ProductCodec : ModelCodec<Product, ProductCriteria> {
             entity.name?.let { out.name("name").value(it) }
             entity.price?.let { out.name("price").value(it) }
             entity.description?.let { out.name("description").value(it) }
+            entity.image?.let { out.name("image").value(it) }
         }
         out.endObject()
     }
@@ -41,6 +47,10 @@ class ProductCodec : ModelCodec<Product, ProductCriteria> {
             out.name("description")
             entity.description?.let { out.value(it) } ?: out.nullValue()
         }
+        if (projection.image != null) {
+            out.name("image")
+            entity.image?.let { out.value(it) } ?: out.nullValue()
+        }
         out.endObject()
     }
 
@@ -50,6 +60,7 @@ class ProductCodec : ModelCodec<Product, ProductCriteria> {
         if (newEntity.name != oldEntity.name) projection.name = pv.str
         if (newEntity.price != oldEntity.price) projection.price = pv.f64
         if (newEntity.description != oldEntity.description) projection.description = pv.str
+        if (!newEntity.image.contentEquals(oldEntity.image)) projection.image = pv.bin
         return projection
     }
 
@@ -62,6 +73,7 @@ class ProductCodec : ModelCodec<Product, ProductCriteria> {
                 "name" -> product.name = InputCoerceUtils.asString(input)
                 "price" -> product.price = InputCoerceUtils.asDouble(input)
                 "description" -> product.description = InputCoerceUtils.asString(input)
+                "image" -> product.image = readImage(input)
                 else -> input.skipValue()
             }
         }
@@ -80,11 +92,19 @@ class ProductCodec : ModelCodec<Product, ProductCriteria> {
                 "name" -> { entity.name = InputCoerceUtils.asString(input); projection.name = pv.str }
                 "price" -> { entity.price = InputCoerceUtils.asDouble(input); projection.price = pv.f64 }
                 "description" -> { entity.description = InputCoerceUtils.asString(input); projection.description = pv.str }
+                "image" -> { entity.image = readImage(input); projection.image = pv.bin }
                 else -> input.skipValue()
             }
         }
         input.endObject()
         return ModelCodec.UpdateData(entity, projection)
+    }
+
+    /** The image from its Base64; what is not Base64 is a malformed request ([IllegalArgumentException]). */
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun readImage(input: ExtensibleObjectInput): ByteArray? {
+        if (input.peek() == SerializationToken.NULL) return input.nextNull()
+        return Base64.decode(input.nextString())
     }
 
     override fun writeCriteriaFields(out: ExtensibleObjectOutput, criteria: ProductCriteria) {

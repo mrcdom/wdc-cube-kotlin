@@ -10,6 +10,8 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import br.com.wdc.framework.domain.exception.InvalidRequestException
+import kotlin.test.assertFailsWith
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -60,8 +62,31 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
 
     @Test
     fun update_withThePasswordProjected_writesIt() = runBlocking {
-        val changes = User().apply { id = DBReset.FULANO_ID; password = "new-digest" }
+        val changes = User().apply { id = DBReset.FULANO_ID; password = VERIFIER }
         assertTrue(repo().update(changes, null, User().apply { password = ProjectionValues.str }))
-        assertEquals("new-digest", repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password!!.trim())
+        assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password!!.trim())
+    }
+
+    @Test
+    fun aPasswordThatIsNoVerifier_isNeverStored() = runBlocking {
+        // as typed, it would be kept in the clear; anything else would be a login no one can use
+        for (bad in listOf("secret", "", "   ")) {
+            assertFailsWith<InvalidRequestException>(bad) {
+                repo().insert(User().apply { userName = "plain"; password = bad; name = "Plain" })
+            }
+            assertFailsWith<InvalidRequestException>(bad) {
+                repo().update(User().apply { id = DBReset.FULANO_ID; password = bad }, null, User().apply { password = ProjectionValues.str })
+            }
+        }
+        assertEquals(0, repo().count(UserCriteria().withUserName("plain")))
+        assertTrue(StoredPasswords.matches(repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password, "fulano"))
+    }
+
+    @Test
+    fun noPassword_neverClearsTheStoredOne() = runBlocking {
+        val before = repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password
+        val changes = User().apply { id = DBReset.FULANO_ID; name = "Renamed" }
+        assertTrue(repo().update(changes, null, User().apply { name = ProjectionValues.str; password = ProjectionValues.str }))
+        assertEquals(before, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
     }
 }
