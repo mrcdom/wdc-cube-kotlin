@@ -124,8 +124,9 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
     }
 
     /**
-     * Requests the commit. A server response (success or refusal) is final. A transport failure does not tell
-     * what happened — the commit may have arrived and the response been lost —: the client asks for the outcome
+     * Requests the commit. A server response (success or refusal) is final. A transport failure, or a proxy's answer
+     * in the server's place (502, 503, 504), does not tell what happened — the commit may have arrived and the
+     * response been lost —: the client asks for the outcome
      * (`GET /api/tx/status`) before deciding ([settledAsCommitted]). Committed: success. Still open: roll back and
      * fail. Rolled back, unknown or no answer: fail.
      */
@@ -133,10 +134,11 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
         try {
             transport.postJson("/api/tx/commit", "{}")
         } catch (e: Throwable) {
-            if (e.isHttpAnswer()) {
+            if (e.isServerAnswer()) {
                 rollbackQuietly() // refused: a rollback of the same txId is accepted or harmless
                 throw e
             }
+            // no answer, or a proxy's in its place (502, 504): the commit may have been carried out
             if (settledAsCommitted()) return
             throw e
         }

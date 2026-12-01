@@ -16,6 +16,8 @@ dependencies {
     testImplementation(libs.javalin)
     testImplementation(libs.gson)
     testImplementation(libs.okhttp)
+    // generated cases: the contract, hostile input and fault injection properties
+    testImplementation(libs.kotest.property)
 }
 
 // The same suite, on PostgreSQL. Uses an embedded PostgreSQL, which starts on its own (the first run downloads the
@@ -35,3 +37,8 @@ val testPostgres = tasks.register<Test>("testPostgres") {
 }
 
 tasks.named("check") { dependsOn(testPostgres) }
+
+// How many cases each property generates (contract, hostile input, fault injection): `-PpropertyTries=2000` digs deeper.
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("propertyTries").orNull?.let { systemProperty("store.test.property.tries", it) }
+}

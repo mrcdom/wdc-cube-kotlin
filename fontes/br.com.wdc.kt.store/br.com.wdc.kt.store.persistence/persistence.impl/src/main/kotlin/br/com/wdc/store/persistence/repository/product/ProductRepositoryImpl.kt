@@ -2,6 +2,7 @@ package br.com.wdc.store.persistence.repository.product
 
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
@@ -32,7 +33,9 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     override suspend fun update(newBean: Product, oldBean: Product?, projection: Product?): Boolean {
         val id = newBean.id ?: throw InvalidRequestException("product update requires the id")
-        val prj = projection ?: ownFieldsProjection()
+        // without a projection, the image too: a field with a value is written, as through the API (the default
+        // projection of a read leaves the image out, but an update that carries one means to write it)
+        val prj = projection ?: ownFieldsProjection().also { it.image = ProjectionValues.bin }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Product() else null
 
@@ -118,10 +121,13 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             .addBin("image", { it.image }, { b, v -> b.image = v }, { it.IMAGE })
             .build()
 
-        /** Every ordering by a non-unique field breaks ties by the key. */
+        /**
+         * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in
+         * whatever order the database finds them, and a slice of that (`offset`, `limit`) is no page of anything.
+         */
         fun orderingOf(t: EnProduct, criteria: Any?): List<SortField<*>> {
-            val c = criteria as? ProductCriteria ?: return emptyList()
-            return when (c.orderBy ?: return emptyList()) {
+            val c = criteria as? ProductCriteria ?: return listOf(t.ID.asc())
+            return when (c.orderBy ?: return listOf(t.ID.asc())) {
                 OrderBy.OLDEST_FIRST -> listOf(t.ID.asc())
                 OrderBy.NEWEST_FIRST -> listOf(t.ID.desc())
                 OrderBy.NAME_A_TO_Z -> listOf(t.NAME.asc(), t.ID.asc())

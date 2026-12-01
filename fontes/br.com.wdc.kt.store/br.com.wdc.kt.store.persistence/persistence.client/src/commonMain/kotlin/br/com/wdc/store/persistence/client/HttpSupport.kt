@@ -69,6 +69,16 @@ suspend fun <T> HttpTransport.inRemoteTransaction(txId: String?, block: suspend 
  */
 internal fun Throwable.isHttpAnswer(): Boolean = message?.startsWith("HTTP ") == true
 
+/**
+ * `true` when the answer came from something between the client and the server — a proxy that could not reach it, or
+ * got no answer from it (502, 503, 504): like no answer at all, it does not tell what the server did.
+ */
+internal fun Throwable.isGatewayAnswer(): Boolean =
+    message?.let { it.startsWith("HTTP 502") || it.startsWith("HTTP 503") || it.startsWith("HTTP 504") } == true
+
+/** `true` when the server itself answered: what it said is what happened. */
+internal fun Throwable.isServerAnswer(): Boolean = isHttpAnswer() && !isGatewayAnswer()
+
 internal fun httpFailure(status: Int, body: String? = null): RuntimeException {
     val message = if (body.isNullOrEmpty()) "HTTP $status" else "HTTP $status: $body"
     return when (status) {

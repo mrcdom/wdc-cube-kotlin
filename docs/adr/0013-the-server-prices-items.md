@@ -1,7 +1,7 @@
 # 0013. The server decides the price of an item
 
 - **Date:** 2026-11-22
-- **Status:** Accepted
+- **Status:** Accepted; since 2026-12-01 the update's rule is in the item repository too, not in `ItemPrices` (which is gone): in process and through the API the same
 
 ## Context
 

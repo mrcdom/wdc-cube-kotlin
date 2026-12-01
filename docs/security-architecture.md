@@ -211,14 +211,14 @@ Each `RowScope` is written twice, and both must agree: `restrict(group, requeste
 - Delete: only the rows of grants that delete, filtered by fields those grants read; a caller with no delete grant gets a 403.
 - A grant that masks a field cannot write it, so a masked value echoed back is a 403, never an overwrite.
 - A relation is written by its key only.
-- What the server decides is not writable: the price of an item a customer buys is the price of its product, read by the item repository right before each `INSERT` (`PurchaseItemRepositoryImpl`), on every path; a CUSTOMER that sends a price gets a 403 naming `price`. An update that touches an item's price or product gets the product's current price (`ItemPrices`, a `beforeUpdate` hook — only ADMIN updates items). The date of a purchase is the server's too: the purchase repository dates one that comes without it, the checkout sends none, and a CUSTOMER that sends one gets a 403 naming `buyDate`.
+- What the server decides is not writable: the price of an item a customer buys is the price of its product, read by the item repository right before each `INSERT` (`PurchaseItemRepositoryImpl`), on every path; a CUSTOMER that sends a price gets a 403 naming `price`. An update that touches an item's price or product gets the product's current price, in the repository (only ADMIN updates items through the API). The date of a purchase is the server's too: the purchase repository dates one that comes without it, the checkout sends none, and a CUSTOMER that sends one gets a 403 naming `buyDate`.
 - A purchase is a receipt: a CUSTOMER creates items **only with the purchase they belong to** (`PurchaseItemDataPolicy.IN_A_NEW_PURCHASE`, which reaches no stored row). An item sent on its own, into its own stored purchase included, is a 403. A line has at least one unit (400).
 
 **Refusing, not trimming.** A forbidden request is a **403 naming the fields** (`{"error": "not allowed to read user fields [password]"}`). Quietly trimming would make a screen show blanks with nobody knowing why. The client is not sent the policy: a correct client never asks for what its roles do not allow, so a 403 is an unexpected error, and the field list serves whoever reads the log.
 
 **No projection means "the default shape, trimmed".** A read without a projection gets the entity's default shape (`defaultShape` in the descriptor; every field but the collections and write-only ones when none is declared), trimmed to what the requester may read — never refused, since the client asked for nothing in particular. A purchase's default shape is its receipt (date, buyer's name, and the items with quantity, price, and the product's name and price); an item's is its quantity, price, and product. Without security, the repository's own default (`ownFieldsProjection()`).
 
-**Hooks are transformations.** `RepositoryRpc.policy`, when set, is the only authorization of the routes: `rule`, `scope` and the `sanitize*` hooks are not consulted. `beforeInsert`/`beforeUpdate`/`beforeDelete` still run, after the policy's check, inside the write's transaction — the WDC Store keeps these: the password's verifier and the end of a user's sessions (`UserApiController`), `ItemPrices` (`PurchaseItemApiController`) and the image cache (`ProductApiController`).
+**Hooks are transformations.** `RepositoryRpc.policy`, when set, is the only authorization of the routes: `rule`, `scope` and the `sanitize*` hooks are not consulted. `beforeInsert`/`beforeUpdate`/`beforeDelete` still run, after the policy's check, inside the write's transaction — the WDC Store keeps these: the password's verifier and the end of a user's sessions (`UserApiController`) and the image cache (`ProductApiController`).
 
 ### Relations
 
@@ -351,5 +351,5 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | No projection | The entity's default shape, trimmed to what the requester may read |
 | Password | Write-only, with or without security; stored as a SCRAM-SHA-256 verifier; sent encrypted with the session key when written |
 | Purchases | A receipt: customers read and create their own; only an ADMIN changes or deletes them or their items |
-| Price of an item | Decided by the server, from the product, on every insert; `ItemPrices` on update |
+| Price of an item | Decided by the server, from the product, by the item repository: on every insert, and on an update that touches the price or the product |
 | Disjunction of row scopes | Alternative groups (`anyOf`), server side only; a client's search over columns is a field of its own (`translateAny`) |

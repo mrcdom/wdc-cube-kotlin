@@ -16,6 +16,7 @@ postgresql = "42.7.14"
 embedded-postgres = "2.2.2"
 agroal = "3.3"
 jsoup = "1.23.2"
+kotest = "6.2.7"
 tomcat-dbcp = "6.0.53"
 javalin = "7.2.4"
 swagger-ui = "5.34.1"
@@ -45,6 +46,7 @@ jooq-codegen = { module = "org.jooq:jooq-codegen", version.ref = "jooq" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 agroal-pool = { module = "io.agroal:agroal-pool", version.ref = "agroal" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
 tomcat-dbcp = { module = "org.apache.tomcat:dbcp", version.ref = "tomcat-dbcp" }
 javalin = { module = "io.javalin:javalin", version.ref = "javalin" }

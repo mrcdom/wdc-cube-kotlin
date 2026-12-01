@@ -8,6 +8,10 @@ import org.jooq.DSLContext
 import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
 import org.jooq.Query
+import java.time.DateTimeException
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlin.time.Instant
 
 /**
  * What every statement of a repository goes through, whoever calls it — a presenter in the server or the REST API.
@@ -37,11 +41,27 @@ class DataGuard : ExecuteListener {
             return BigDecimal.valueOf(value)
         }
 
+        /**
+         * The UTC date-time of [instant], for a `TIMESTAMP` column without time zone: to the microsecond the column
+         * keeps, **cut**, not rounded — the database would round `23:59:59.999999999` of the last day of year 9999 up
+         * into year 10000, which no reader of the row parses back: the row would fail every read of its table. An
+         * instant outside years 1 to 9999 is the request's fault.
+         */
+        fun timestamp(instant: Instant): LocalDateTime {
+            val dateTime = try {
+                LocalDateTime.ofEpochSecond(instant.epochSeconds, instant.nanosecondsOfSecond / 1_000 * 1_000, ZoneOffset.UTC)
+            } catch (e: DateTimeException) {
+                throw InvalidRequestException("A date is out of the range a field holds: $instant")
+            }
+            if (dateTime.year !in 1..9999) throw InvalidRequestException("A date is out of the range a field holds: $instant")
+            return dateTime
+        }
+
         /** Whether [dsl] has a data guard: a statement run past jOOQ (straight JDBC) then applies it by hand. */
         fun isOn(dsl: DSLContext): Boolean =
             dsl.configuration().executeListenerProviders().any { it.provide() is DataGuard }
 
-        /** Runs [block], a JDBC call; with [guarded], a constraint violation comes out as [ConstraintViolationException]. */
+        /** Runs [block], a JDBC call; with [guarded], what the request got wrong comes out as [violationOf] names it. */
         inline fun <T> translating(guarded: Boolean, block: () -> T): T =
             try {
                 block()
@@ -50,18 +70,25 @@ class DataGuard : ExecuteListener {
                 throw violationOf(e) ?: e
             }
 
-        /** The [ConstraintViolationException] of [e] when it is one (SQLState class 23); otherwise `null`. */
-        fun violationOf(e: SQLException): ConstraintViolationException? {
+        /**
+         * What [e] says of the request, when the request is at fault; otherwise `null`:
+         * - a change the data refuses (SQLState class 23) is a [ConstraintViolationException];
+         * - a value the column cannot hold — text too long (22001), a number out of its range (22003), a character
+         *   the database does not store (22021, PostgreSQL's NUL) — is an [InvalidRequestException].
+         */
+        fun violationOf(e: SQLException): InvalidRequestException? {
             val state = e.sqlState ?: return null
-            if (!state.startsWith("23")) return null
-            return ConstraintViolationException(
-                when (state) {
-                    "23502" -> "A required field has no value"
-                    "23503", "23506" -> "A reference to a row that does not exist, or a row that is still referenced"
-                    "23505" -> "A value that is already taken"
-                    else -> "The data refuses the change"
-                },
-            )
+            return when {
+                state == "22001" -> InvalidRequestException("A text is longer than its field holds")
+                state == "22003" -> InvalidRequestException("A number is out of the range its field holds")
+                state == "22021" -> InvalidRequestException("A text has a character the database does not store")
+                state == "23502" -> ConstraintViolationException("A required field has no value")
+                state == "23503" || state == "23506" ->
+                    ConstraintViolationException("A reference to a row that does not exist, or a row that is still referenced")
+                state == "23505" -> ConstraintViolationException("A value that is already taken")
+                state.startsWith("23") -> ConstraintViolationException("The data refuses the change")
+                else -> null
+            }
         }
 
         /** Refuses a bind value of [query] no column can hold. */

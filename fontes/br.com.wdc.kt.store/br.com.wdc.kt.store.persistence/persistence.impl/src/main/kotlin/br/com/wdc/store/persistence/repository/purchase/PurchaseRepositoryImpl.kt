@@ -4,6 +4,7 @@ import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.jooq.CriterionTranslator
+import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
@@ -20,8 +21,6 @@ import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
 import java.time.LocalDateTime
-import java.time.ZoneOffset
-import kotlin.time.toJavaInstant
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -144,10 +143,13 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
             }
             .build()
 
-        /** Every ordering by a non-unique field breaks ties by the key. */
+        /**
+         * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in
+         * whatever order the database finds them, and a slice of that (`offset`, `limit`) is no page of anything.
+         */
         fun orderingOf(t: EnPurchase, criteria: Any?): List<SortField<*>> {
-            val c = criteria as? PurchaseCriteria ?: return emptyList()
-            return when (c.orderBy ?: return emptyList()) {
+            val c = criteria as? PurchaseCriteria ?: return listOf(t.ID.asc())
+            return when (c.orderBy ?: return listOf(t.ID.asc())) {
                 OrderBy.OLDEST_FIRST -> listOf(t.ID.asc())
                 OrderBy.NEWEST_FIRST -> listOf(t.ID.desc())
                 OrderBy.MOST_RECENT_PURCHASE_FIRST -> listOf(t.BUYDATE.desc(), t.ID.desc())
@@ -160,8 +162,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
             cq.criteriaAs<PurchaseCriteria>()?.let { conditions(cq.childTable, it, cq.uniqueName("xpi")) } ?: DSL.noCondition()
 
         /** The column is TIMESTAMP without time zone; the convention is to store the instant in UTC. */
-        private fun toColumn(instant: PlatformDateTime): LocalDateTime =
-            LocalDateTime.ofInstant(instant.toJavaInstant(), ZoneOffset.UTC)
+        private fun toColumn(instant: PlatformDateTime): LocalDateTime = DataGuard.timestamp(instant)
 
         private fun conditions(t: EnPurchase, criteria: PurchaseCriteria, itemAlias: String): Condition = CriterionTranslator.and(
             listOf(

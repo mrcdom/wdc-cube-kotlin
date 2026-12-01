@@ -218,13 +218,33 @@ class RemoteTransactionRestTest {
     }
 
     /** The environment's transport, but the commit gets lost on the way: before reaching the server, or on the way back. */
-    private class LossyCommit(private val target: br.com.wdc.store.persistence.client.HttpTransport, private val loseRequest: Boolean) :
-        br.com.wdc.store.persistence.client.HttpTransport by target {
+    private class LossyCommit(
+        private val target: br.com.wdc.store.persistence.client.HttpTransport,
+        private val loseRequest: Boolean,
+        /** What the client sees in place of the answer: a timeout, or a proxy's answer for the server it could not hear. */
+        private val seen: RuntimeException = IllegalStateException("read timed out"),
+    ) : br.com.wdc.store.persistence.client.HttpTransport by target {
         override suspend fun postJson(path: String, body: String): String {
             if (path != "/api/tx/commit") return target.postJson(path, body)
             if (loseRequest) throw IllegalStateException("connection refused")
             target.postJson(path, body)
-            throw IllegalStateException("read timed out") // committed on the server, but the response did not come back
+            throw seen // committed on the server, but the response did not come back
+        }
+    }
+
+    @Test
+    fun commitAnsweredByAProxyInTheServersPlace_isAskedAbout_andRecognisedAsCommitted() = runBlocking {
+        // behind a reverse proxy, a lost answer of the server reaches the client as the proxy's 502 or 504
+        for (status in listOf(502, 504)) {
+            val p = product("rtx-proxy-$status")
+            var afterCommitRan = false
+            val service = RestTransactionService(LossyCommit(env.transport, loseRequest = false, seen = BusinessException("HTTP $status")))
+            service.required {
+                env.productRepo.insert(p)
+                service.afterCommit { afterCommitRan = true }
+            }
+            assertTrue(exists(p), "stored on the server")
+            assertTrue(afterCommitRan, "a failure was reported for a transaction that committed ($status)")
         }
     }
 
