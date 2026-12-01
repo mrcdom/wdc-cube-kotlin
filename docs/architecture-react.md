@@ -293,7 +293,8 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
         scope.sync(formData)
     }
 
-    // 2. The event: runs the action the presenter bound with this code (an unknown code is an error)
+    // 2. The event: runs the action the presenter bound with this code (an unknown code is the client's mistake:
+    //    ClientInputException — the event is discarded, with no alert)
     open suspend fun submit(eventCode: Int, eventQtde: Int, formData: Map<String, Any?>) {
         scope.dispatch(eventCode, formData)
     }
@@ -438,7 +439,8 @@ stateDiagram-v2
 
 - **Creation**: when `/index.html` is accessed, the `app_id` cookie (the signed session id) is set; the application itself is made on the first WebSocket message (`RemoteApplicationRegistry.getOrCreate`)
 - **Lifetime**: 3 minutes (`RemoteApplicationSupport.DEFAULT_LIFE_SPAN`) — extended on every message, including the keep-alive event (every 15 s)
-- **Reconnection**: if the WebSocket drops, the client reconnects and finds the same session (if it has not expired)
+- **Reconnection**: if the WebSocket drops, the client reconnects and finds the same session (if it has not expired). The new socket takes the session over in one step, so the close of the old one, arriving late, does not take the new one from it; only the connection's handshake attaches it, and a message of a socket already replaced is not read. What the host could not send when the client dropped goes out on the new connection
+- **What a client gets wrong** (a message that is no message of the protocol, an event code no action handles, a form value that does not convert, a password that does not decipher) is discarded with a warning in the host's log: no alert, no error ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md))
 - **Cleanup**: a session ends when its WebSocket closes unauthenticated; an authenticated one lives on without a socket until its life runs out. `RemoteApplicationRegistry.startCleanup`, started by the backend on the Store's registry, runs `removeExpireds()` every 30 seconds: an application past its life with no socket is released, one with a socket gets more life.
 - **Logout/Disconnection**: an unauthenticated session is released immediately when the WebSocket closes
 - **Several instances**: a session lives in the memory of the instance that made it, so a tab's socket, and its reconnections, have to reach the same instance. The key that signs session ids is per process unless the application gives one (`RemoteAppSecurity.useKey`); the WDC Store's backend derives it from `security.jwt.secret`, so the page can come from any instance of the same configuration. The registry tells of each session it makes (`onCreated`) and lets go of one whose tab moved elsewhere (`releaseIdle`, only without a socket): with the instances' mesh, the WDC Store's backend uses both, so the instance a tab left frees its copy. See [running-several-instances.md](running-several-instances.md).

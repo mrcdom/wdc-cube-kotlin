@@ -18,6 +18,7 @@ Ten modules. Breaking changes; see the [0.5.0 release notes](fontes/br.com.wdc.k
 - **Repositories:** the row cap (`RowCap`, 1000) is part of the contract, the same in-process and through REST; `DataGuard` (jOOQ) refuses values no column can hold and turns a constraint violation into `ConstraintViolationException` (400).
 - **`framework-cube`:** `CubeIntent` keeps non-ASCII parameters (it uses `QueryStringBuilder`/`QueryStringParser` again).
 - **Data policies:** a new row and its children come without their key (400); a collection asked by key only goes through the related policy; with security off, write-only fields are cleared in related rows too; `RepositoryRpc.beforeDelete`.
+- **Remote host:** what a client gets wrong (a malformed message, an unknown event code, a value that does not convert or decipher) is discarded with a warning, not shown to the user; a `requestId` is a whole number from 0 to 2^53−1; a reconnection keeps its session whatever the order its sockets open and close in.
 - **All:** the public API is checked (Kotlin ABI validation) and documented (Dokka in the javadoc jars).
 
 ## [0.4.0] — 2026-11-15
