@@ -66,4 +66,4 @@ The presentation lives in the frontend, as it usually does. The architecture als
 
 ## The framework's version
 
-Until 0.5.0 is published on Maven Central (December 2026), `settings.gradle.kts` builds the framework from this repository's sources (`includeBuild("../fontes")`), so this folder has to stay next to `fontes/`. Once it is published, delete the `includeBuild` block: the modules already name the published artifacts (`io.github.mrcdom.wdc.kt:framework-cube:0.5.0`), and the folder can live anywhere.
+The modules name the framework's published artifacts (`io.github.mrcdom.wdc.kt:framework-cube:0.5.0`, from Maven Central), in one place: `extra["cube"]` in the root `build.gradle.kts`. The folder depends on nothing else of this repository, so it can be copied anywhere.
