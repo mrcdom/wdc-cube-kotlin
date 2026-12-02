@@ -6,8 +6,10 @@ package br.com.wdc.store.persistence.scheme.tables
 
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_USER
+import br.com.wdc.store.persistence.scheme.keys.UQ_USER_USERNAME_KEY
 
 import kotlin.collections.Collection
+import kotlin.collections.List
 
 import org.jooq.Condition
 import org.jooq.Field
@@ -63,6 +65,8 @@ open class EnUser(
 
     val USERNAME: TableField<Record, String?> = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(255).nullable(false), this, "")
 
+    val USERNAME_KEY: TableField<Record, String?> = createField(DSL.name("USERNAME_KEY"), SQLDataType.VARCHAR(510).nullable(false), this, "")
+
     val PASSWORD: TableField<Record, String?> = createField(DSL.name("PASSWORD"), SQLDataType.VARCHAR(255).nullable(false), this, "")
 
     val NAME: TableField<Record, String?> = createField(DSL.name("NAME"), SQLDataType.VARCHAR(255).nullable(false), this, "")
@@ -80,6 +84,7 @@ open class EnUser(
     constructor(): this(DSL.name("EN_USER"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<Record> = PK_USER
+    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_USER_USERNAME_KEY)
     override fun `as`(alias: String): EnUser = EnUser(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUser = EnUser(alias, this)
     override fun `as`(alias: Table<*>): EnUser = EnUser(alias.qualifiedName, this)

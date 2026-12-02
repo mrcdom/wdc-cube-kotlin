@@ -72,7 +72,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0012_AddProductCategory(private val connection: Connection) {
+class Migration_0014_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -93,8 +93,8 @@ class Migration_0012_AddProductCategory(private val connection: Connection) {
 ```kotlin
 MigrationRunner(conn)
     // …the previous ones
-    .run(Migration_0011_LoginFailureTable(conn))
-    .run(Migration_0012_AddProductCategory(conn))  // new
+    .run(Migration_0013_ProductNameCaseSensitive(conn))
+    .run(Migration_0014_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -109,6 +109,7 @@ Rules for steps:
 - Steps run in numeric order
 - Each step must be **self-contained** — if it fails, the previous ones are already recorded
 - The SQL must work on H2 and on PostgreSQL; when the change only makes sense on one of them, check the database with `DBCreate.detectDialect(connection)`
+- A step that cannot go on with the data it finds (two logins that would become the same one, for example) checks **before** it changes anything and throws with a message that says what to fix: on H2 a statement that changes the schema commits by itself, and cannot be taken back
 
 ## Existing Migrations
 
@@ -125,6 +126,8 @@ Rules for steps:
 | `Migration_0009_PasswordScramVerifier` | 2 | Widens `PASSWORD` and turns every stored MD5 digest into a SCRAM-SHA-256 verifier derived from it: no password needed, and every user keeps theirs |
 | `Migration_0010_AuthNonceTable` | 1 | Creates `EN_AUTH_NONCE`: the login nonces in the database, shared by every instance |
 | `Migration_0011_LoginFailureTable` | 1 | Creates `EN_LOGIN_FAILURE`: failed sign-ins per user, shared by every instance |
+| `Migration_0012_UniqueLoginKey` | 3 | Adds `EN_USER.USERNAME_KEY` — the login as a sign-in compares it (`LoginKey`: trimmed, lower case), worked out by the application, not by the database — fills it for every user and makes it required and unique. **Stops before changing anything when two existing logins have the same key; checks again before adding the constraint (a user written meanwhile), and then stops with the column already added and filled.** (the message names them): change one and start again |
+| `Migration_0013_ProductNameCaseSensitive` | 1 | H2 only: `EN_PRODUCT.NAME` goes from `VARCHAR_IGNORECASE` to a plain `VARCHAR` of the same size, so a name is compared as written on both databases. Nothing to do on PostgreSQL (`TEXT`) |
 
 ## Use in the Modules
 

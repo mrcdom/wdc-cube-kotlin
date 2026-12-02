@@ -55,6 +55,11 @@ class RestTransactionsTest {
             if (call.query("fail") != null) throw IllegalStateException("failed after writing")
             mapOf("ok" to true)
         }
+        delete("/rows/{id}", transactional = true) { call ->
+            val connection = TransactionScope.current()?.connection() ?: error("no transaction")
+            val id = call.pathInt("id")
+            mapOf("deleted" to connection.createStatement().use { it.executeUpdate("DELETE FROM T WHERE ID IN ($id, ${id + 1000})") })
+        }
         get("/rows") { call -> call.inRemoteTransaction { idsInCurrentTxOrCommitted() } }
         post("/slow/{id}", transactional = true) { call ->
             slowStarted.countDown()
@@ -252,6 +257,26 @@ class RestTransactionsTest {
         assertEquals(500, server.client().header("X-Client-Id", "c1").post("/rows/1").status)
         assertEquals(500, server.client().header("X-Request-Id", "call-1").post("/rows/1").status)
         assertEquals(400, client.header("X-Request-Id", "x".repeat(65)).post("/rows/3").status)
+    }
+
+    @Test
+    fun theSameIdOnAnotherMethodOrAddress_isAnotherCall_andIsCarriedOut() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-4")
+        assertEquals("""{"ok":true}""", client.post("/rows/1").body)
+
+        // another path of the same route: answered with the first one's answer, row 2 would never be written
+        assertEquals(200, client.post("/rows/2").status)
+        assertEquals(listOf(1, 2, 1001, 1002), ids())
+        // another method on the same path
+        assertEquals("""{"deleted":2}""", client.delete("/rows/1").body)
+        assertEquals(listOf(2, 1002), ids())
+        // another query string: carried out, it fails on the key of the row already there
+        assertEquals(500, client.post("/rows/2?audit=1").status)
+
+        // and the call sent again, to the letter, still gets its first answer
+        assertEquals("""{"ok":true}""", client.post("/rows/2").body)
+        assertEquals("""{"deleted":2}""", client.delete("/rows/1").body)
+        assertEquals(listOf(2, 1002), ids())
     }
 
     @Test

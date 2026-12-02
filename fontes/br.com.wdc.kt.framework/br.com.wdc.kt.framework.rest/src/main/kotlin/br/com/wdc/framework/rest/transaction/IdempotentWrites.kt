@@ -4,6 +4,8 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.rest.RestResponse
 import java.io.InputStream
+import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -15,8 +17,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A client sends each call with an id of its own (`X-Request-Id`). An HTTP client may send a call again by itself — a
  * browser does, when the connection it reused drops before the response — and the server may have carried the first
  * one out: the write would be made twice. Here the answer of a write that succeeded is kept, for its requester (the
- * remote transactions' owner key) and its id, for [retentionMs]: the same call again gets that answer, and is not
- * carried out. One that comes while the first is still running waits for it.
+ * remote transactions' owner key), its id and what it asked for (the method and the address), for [retentionMs]: the
+ * same call again gets that answer, and is not carried out. One that comes while the first is still running waits for
+ * it.
+ *
+ * The id alone does not make two requests the same call: a copy an HTTP client sends by itself is the same request,
+ * to the letter. The same id on another route, or on another address of the same route, is another call, and is
+ * carried out — answering it with what a different write returned would tell the client that something it asked for
+ * was done when it was not.
  *
  * A write that failed is not kept: it left nothing behind (its transaction rolled back, or the remote transaction it
  * joined is doomed), so the same call again is carried out. A call with no id, or from a requester with no key (no
@@ -65,14 +73,18 @@ class IdempotentWrites(
     /**
      * Runs [write] for the request [requestId] of [ownerKey], unless the same request already ran or is running: then
      * its answer is returned.
+     *
+     * @param call what the request asks for, as the client sent it: the method and the address, query string
+     *   included. Two requests with the same id are the same call only when this is the same too. `null` = the id
+     *   alone tells (a caller that has only one kind of write).
      */
     @Suppress("UNCHECKED_CAST")
-    suspend fun <T> once(ownerKey: String?, requestId: String?, write: suspend () -> T): T {
+    suspend fun <T> once(ownerKey: String?, requestId: String?, call: String? = null, write: suspend () -> T): T {
         val id = requestId?.trim()
         if (id.isNullOrEmpty() || ownerKey == null) return write()
         if (id.length > MAX_ID_LENGTH) throw InvalidRequestException("The request id is longer than $MAX_ID_LENGTH characters")
         sweep()
-        val key = "$ownerKey\n$id"
+        val key = "$ownerKey\n$id" + (call?.let { "\n" + bounded(it) } ?: "")
         while (true) {
             val mine = Entry(clock())
             val first = entries.putIfAbsent(key, mine) ?: return carryOut(key, mine, write)
@@ -106,6 +118,16 @@ class IdempotentWrites(
         return answer
     }
 
+    /**
+     * [call] as it goes into the key. An address may be as long as the server accepts, and the key is kept for every
+     * answer: a long one goes by its digest.
+     */
+    private fun bounded(call: String): String {
+        if (call.length <= MAX_CALL_LENGTH) return call
+        val digest = MessageDigest.getInstance("SHA-256").digest(call.toByteArray(Charsets.UTF_8))
+        return "sha256:" + Base64.getEncoder().encodeToString(digest)
+    }
+
     private fun succeeded(answer: Any?): Boolean = answer !is RestResponse || answer.status / 100 == 2
 
     private fun repeatable(answer: Any?): Boolean = when (answer) {
@@ -136,5 +158,8 @@ class IdempotentWrites(
     companion object {
         /** The longest request id accepted (a UUID has 36 characters). */
         const val MAX_ID_LENGTH = 64
+
+        /** Past this length, what a call asks for goes into the key by its digest. */
+        private const val MAX_CALL_LENGTH = 256
     }
 }

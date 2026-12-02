@@ -1,5 +1,6 @@
 package br.com.wdc.store.scripts.sgbd
 
+import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.persistence.security.PasswordVerifiers
 
 import java.math.BigDecimal
@@ -117,12 +118,13 @@ object DBReset {
     }
 
     private fun addUser(c: Connection, id: Long, userName: String, password: String?, name: String, roles: String) {
-        c.prepareStatement("INSERT INTO EN_USER (ID, USERNAME, PASSWORD, NAME, ROLES) VALUES (?, ?, ?, ?, ?)").use { ps ->
+        c.prepareStatement("INSERT INTO EN_USER (ID, USERNAME, USERNAME_KEY, PASSWORD, NAME, ROLES) VALUES (?, ?, ?, ?, ?, ?)").use { ps ->
             ps.setLong(1, id)
             ps.setString(2, userName)
-            ps.setString(3, password?.takeIf { it.isNotBlank() }?.let { PasswordVerifiers.fromPassword(it) })
-            ps.setString(4, name)
-            ps.setString(5, roles)
+            ps.setString(3, LoginKey.of(userName))
+            ps.setString(4, password?.takeIf { it.isNotBlank() }?.let { PasswordVerifiers.fromPassword(it) })
+            ps.setString(5, name)
+            ps.setString(6, roles)
             ps.executeUpdate()
         }
     }

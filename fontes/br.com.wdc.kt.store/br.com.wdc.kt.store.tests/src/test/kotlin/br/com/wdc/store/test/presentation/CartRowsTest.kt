@@ -2,11 +2,16 @@ package br.com.wdc.store.test.presentation
 
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.domain.product.Product
+import br.com.wdc.store.domain.product.ProductCriteria
+import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
+import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
@@ -49,10 +54,12 @@ class CartRowsTest {
 
     private val app = RootPresenterMock()
     private val purchases: PurchaseRepository = PurchaseRepository.BEAN.get()
+    private val products: ProductRepository = ProductRepository.BEAN.get()
 
     @AfterEach
     fun tearDown() {
         PurchaseRepository.BEAN.set(purchases)
+        ProductRepository.BEAN.set(products)
         app.release()
     }
 
@@ -106,6 +113,23 @@ class CartRowsTest {
     }
 
     private suspend fun priceOf(productId: Long): Double = env.productRepo.fetchById(productId)!!.price!!
+
+    /** The store changes what a product costs, while it sits in a cart. */
+    private suspend fun reprice(productId: Long, price: Double) {
+        val changed = Product().apply {
+            id = productId
+            this.price = price
+        }
+        assertTrue(env.productRepo.update(changed))
+    }
+
+    private suspend fun purchasesOfAdmin(): Int = env.purchaseRepo.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID))
+
+    /** The products' repository with the database gone for whoever reads a list of them. */
+    private class ProductsThatCannotBeListed(private val real: ProductRepository) : ProductRepository by real {
+        override suspend fun fetch(criteria: ProductCriteria, offset: Int, limit: Int): List<Product> =
+            throw OfflineException(null)
+    }
 
     @Test
     fun aRow_showsItsProduct_andTheCartItsTotal() {
@@ -265,6 +289,134 @@ class CartRowsTest {
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
             assertNull(app.sessionStorage.getString(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
+        }
+    }
+
+    @Test
+    fun aPriceThatChangedSinceTheProductWentIn_isShownAndNotBought_untilTheUserBuysAgain() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
+            val cart = cart()
+            val ball = cart.rows[0]
+            val flashDrive = cart.rows[1]
+            val flashDrivePrice = flashDrive.price
+            val before = purchasesOfAdmin()
+            val dearer = ball.price + 1.25
+            reprice(
+                productId = DBReset.WILSON_BALL_ID,
+                price = dearer,
+            )
+
+            cart.onBuy()
+
+            assertEquals(before, purchasesOfAdmin(), "nothing is bought at a total the user never saw")
+            assertSame(cart, cart(), "still in the cart")
+            assertEquals(7, cart.errorCode)
+            assertEquals(Message.errorCartPricesChanged(), cart.errorMessage)
+            assertSame(ball, cart.rows[0], "the rows are the same ones, repainted")
+            assertEquals(dearer, ball.price, 1e-9)
+            assertEquals(flashDrivePrice, flashDrive.price, 1e-9)
+            assertEquals(2 * dearer + flashDrivePrice, cart.total, 1e-9)
+            assertEquals(3, home().scope.cartItemCount)
+            val shown = cart.total
+
+            // the user saw the new total, and confirms
+            cart.onBuy()
+
+            assertEquals(before + 1, purchasesOfAdmin())
+            val receipt = ReceiptViewMock.cast(home().contentView).scope
+            assertEquals(shown, receipt.receipt!!.total!!, 1e-9, "charged what was on screen")
+            assertEquals(0, app.cart!!.getSize())
+        }
+    }
+
+    @Test
+    fun pricesThatChangedButAddUpToTheTotalShown_areBoughtWithNoNotice() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 1)
+            add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
+            val cart = cart()
+            val shown = cart.total
+            val before = purchasesOfAdmin()
+            reprice(
+                productId = DBReset.WILSON_BALL_ID,
+                price = cart.rows[0].price + 1.0,
+            )
+            reprice(
+                productId = DBReset.FLASH_DRIVE_2GB_ID,
+                price = cart.rows[1].price - 1.0,
+            )
+
+            cart.onBuy()
+
+            assertEquals(0, cart.errorCode, "the user is told only when the total on screen is not what will be charged")
+            assertEquals(before + 1, purchasesOfAdmin())
+            assertEquals(shown, ReceiptViewMock.cast(home().contentView).scope.receipt!!.total!!, 1e-9)
+        }
+    }
+
+    @Test
+    fun aProductThatNoLongerExists_leavesTheCartInsteadOfBeingBought_andTheRestIsBoughtOnTheNextTry() {
+        runBlocking {
+            val shortLived = Product().apply {
+                name = "Short-lived"
+                price = 12.5
+                description = "Withdrawn while in a cart"
+            }
+            assertTrue(env.productRepo.insert(shortLived))
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            add(productId = shortLived.id!!, quantity = 3)
+            val cart = cart()
+            val ball = cart.rows[0]
+            val before = purchasesOfAdmin()
+            assertEquals(1, env.productRepo.delete(ProductCriteria().withProductId(shortLived.id)))
+
+            cart.onBuy()
+
+            assertEquals(before, purchasesOfAdmin())
+            assertSame(cart, cart(), "still in the cart")
+            assertEquals(2, cart.errorCode)
+            assertEquals(Message.errorProductNotInDatabase(), cart.errorMessage)
+            assertSame(ball, cart.rows.single(), "what cannot be bought is no longer there")
+            assertEquals(2 * priceOf(DBReset.WILSON_BALL_ID), cart.total, 1e-9)
+            assertEquals(2, home().scope.cartItemCount)
+            assertEquals(
+                CartManager.Snapshot(
+                    userId = DBReset.ADMIN_ID,
+                    quantities = mapOf(DBReset.WILSON_BALL_ID to 2),
+                ),
+                CartManager.Snapshot.parse(app.sessionStorage.getString(HomePresenter.CART_KEY)),
+                "nor in the cart kept for a reload",
+            )
+
+            cart.onBuy()
+
+            assertEquals(before + 1, purchasesOfAdmin())
+            assertEquals(listOf(2), ReceiptViewMock.cast(home().contentView).scope.receipt!!.items.map { it.quantity })
+        }
+    }
+
+    @Test
+    fun whenThePricesCannotBeReadAgain_nothingIsBought_andTheCartStaysAsItWas() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            val cart = cart()
+            val shown = cart.total
+            val before = purchasesOfAdmin()
+            ProductRepository.BEAN.set(ProductsThatCannotBeListed(products))
+
+            cart.onBuy()
+
+            assertEquals(before, purchasesOfAdmin())
+            assertEquals(4, cart.errorCode)
+            assertEquals(Message.errorDatabaseOfflineRetry(), cart.errorMessage)
+            assertEquals(shown, cart.total, 1e-9)
+            assertEquals(2, cart.rows.single().quantity)
         }
     }
 

@@ -22,6 +22,9 @@ The presenters reach the data through **resource calls** (`framework-domain`, pa
 | `ProductListQuery` (`restricted/products/calls`) | `ResourceQuery` | The Home's products, by name, without descriptions |
 | `PurchasesPageQuery` (`restricted/home/calls`) | `ResourceQuery` | One page of the user's purchases, most recent first |
 | `ReceiptQuery` (`restricted/receipt/calls`) | `ResourceQuery` | The receipt of a purchase **of the logged-in buyer** (the id comes from the address) |
+| `ProductPricesQuery` (`restricted/cart/calls`) | `ResourceQuery` | What the products of the cart cost now, by id, in one read; a product that no longer exists is not in the answer |
 | `PurchaseCreate` (`restricted/cart/calls`) | `ResourceCreate` | The checkout: the purchase and its items in one transaction; the items carry no price, the item repository's INSERT reads it |
 
 A new instance per use, the request in the constructor: `ProductQuery(productId = id).run()`. `CartManager` only keeps the cart; its `commit` runs `PurchaseCreate`. `StoreCallTest` (`:store-tests`) tests the calls in process; the REST path is covered at the repository level.
+
+**The cart buys at the total it shows.** A cart item keeps the price its product had when it went in, and the server charges the product's price when the purchase is recorded. So `CartPresenter.onBuy` reads the prices again first (`ProductPricesQuery`, then `CartManager.reprice`): if the total they give is the one on screen — compared as shown, in cents — it buys, with no notice; if not, it buys nothing, the rows and the total take the current prices and the user is told (`error.cartPricesChanged`), and buying again confirms. A product that no longer exists leaves the cart, with `error.productNotInDatabase`. The read and the purchase are two steps: a price that changes in between is charged as the server has it.

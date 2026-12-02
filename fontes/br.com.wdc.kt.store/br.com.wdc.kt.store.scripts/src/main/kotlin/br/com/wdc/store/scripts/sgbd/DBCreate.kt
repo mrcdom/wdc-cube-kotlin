@@ -1,6 +1,7 @@
 package br.com.wdc.store.scripts.sgbd
 
 import br.com.wdc.framework.jooq.JsonDialect
+import br.com.wdc.store.domain.user.LoginKey
 import java.sql.Connection
 import java.sql.SQLException
 import org.jooq.SQLDialect
@@ -59,15 +60,19 @@ class DBCreate {
         }
 
         if ("EN_USER" !in existing) {
+            // USERNAME_KEY is the login as a sign-in compares it (LoginKey), written by whoever writes USERNAME: the
+            // database only has to keep it unique, so both databases agree on which two logins are the same one
             conn.execute(
                 """
                 CREATE TABLE EN_USER (
                     ID BIGINT NOT NULL,
                     USERNAME VARCHAR(255) NOT NULL,
+                    USERNAME_KEY VARCHAR(${LoginKey.COLUMN_WIDTH}) NOT NULL,
                     PASSWORD VARCHAR(255) NOT NULL,
                     NAME VARCHAR(255) NOT NULL,
                     ROLES VARCHAR(255) DEFAULT 'CUSTOMER',
-                    CONSTRAINT PK_USER PRIMARY KEY (ID)
+                    CONSTRAINT PK_USER PRIMARY KEY (ID),
+                    CONSTRAINT UQ_USER_USERNAME_KEY UNIQUE (USERNAME_KEY)
                 )""",
                 "CREATE SEQUENCE IF NOT EXISTS SQ_USER START WITH 1 INCREMENT BY 1",
                 // back the NAME_A_TO_Z and LOGIN_A_TO_Z orderings of UserCriteria
@@ -78,7 +83,8 @@ class DBCreate {
         }
 
         if ("EN_PRODUCT" !in existing) {
-            val nameType = if (postgres) "TEXT" else "VARCHAR_IGNORECASE(1000000)"
+            // a plain, case-sensitive text on both databases: the same filter by name finds the same rows on either
+            val nameType = if (postgres) "TEXT" else "VARCHAR(1000000)"
             val descriptionType = if (postgres) "TEXT" else "VARCHAR(1000000)"
             // VARBINARY, not BINARY: in H2 2.x BINARY has a fixed size and pads the value with zeros
             val imageType = if (postgres) "BYTEA" else "VARBINARY(1000000)"
@@ -206,6 +212,8 @@ class DBCreate {
             .run(Migration_0009_PasswordScramVerifier(conn))
             .run(Migration_0010_AuthNonceTable(conn))
             .run(Migration_0011_LoginFailureTable(conn))
+            .run(Migration_0012_UniqueLoginKey(conn))
+            .run(Migration_0013_ProductNameCaseSensitive(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

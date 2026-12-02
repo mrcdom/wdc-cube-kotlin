@@ -10,6 +10,7 @@ import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
@@ -17,8 +18,10 @@ import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.restricted.cart.calls.ProductPricesQuery
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
 class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
@@ -137,10 +140,43 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
         HomeKeys(app).flip()
     }
 
+    /**
+     * Buys what is in the cart, if it costs what the user is looking at.
+     *
+     * The cart shows each product at the price it had when it went in, and the server charges what the product costs
+     * when the purchase is recorded. So the prices are read again first: when the total they give is the one on
+     * screen, the purchase is made, with no notice; when it is another, nothing is bought — the rows and the total
+     * take the current prices and the user is told, and buying again confirms it. The totals are compared as they
+     * are shown, in cents. A product that no longer exists leaves the cart, and the user is told that instead.
+     *
+     * Reading the prices and buying are two steps: a price that changes between them is still charged as the server
+     * has it. That window is accepted — closing it would take sending the expected prices with the purchase.
+     */
     private suspend fun onBuy() {
         if (cart.getSize() == 0) {
             alertPurchaseOfEmptyCart()
             LOG.warn("onBuy: {}", scope.errorMessage)
+            return
+        }
+
+        val shown = cents(scope.total)
+        val prices = try {
+            ProductPricesQuery(productIds = cart.getCartItems().map { it.id }).run()
+        } catch (caught: OfflineException) {
+            alertDatabaseOffline()
+            LOG.error("onBuy.alertDatabaseOffline: {}", scope.errorMessage, caught)
+            return
+        }
+        val gone = cart.reprice(prices)
+        syncRows()
+        if (gone.isNotEmpty()) {
+            alertProductNotFound()
+            LOG.warn("onBuy.alertProductNotFound: {} (products {})", scope.errorMessage, gone)
+            return
+        }
+        if (cents(scope.total) != shown) {
+            alertPricesChanged()
+            LOG.info("onBuy.alertPricesChanged: the total went from {} to {} cents", shown, cents(scope.total))
             return
         }
 
@@ -167,6 +203,9 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
             syncRows()
         }
     }
+
+    /** [amount] as the views show it: with two decimal places. */
+    private fun cents(amount: Double): Long = (amount * 100).roundToLong()
 
     // :: Message Methods
 
@@ -199,6 +238,12 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
     private fun alertDatabaseOffline() {
         scope.errorCode = 4
         scope.errorMessage = Message.errorDatabaseOfflineRetry()
+        clearErrorAfterDelay()
+    }
+
+    private fun alertPricesChanged() {
+        scope.errorCode = 7
+        scope.errorMessage = Message.errorCartPricesChanged()
         clearErrorAfterDelay()
     }
 

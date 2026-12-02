@@ -22,6 +22,7 @@ import br.com.wdc.store.view.remote.RemoteRootPresenter
 import io.javalin.Javalin
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
@@ -37,7 +38,8 @@ import org.junit.jupiter.api.extension.RegisterExtension
  * A signed-in user opens a product, adds it to the cart and buys it, while the connection drops right after a step is
  * sent. The client does what the browser does: it reconnects to the same session and sends the step again, with the
  * same request id. Each step takes effect once — the purchase is made once, with the quantity asked — the session
- * stays signed in, and the host logs no error.
+ * stays signed in, and the host logs no error. The page that reconnects may be one no answer ever reached: it tells the
+ * host it saw none, and that it is not a new page, and the host tells it what ran.
  */
 class RemoteChannelFaultProperties {
 
@@ -80,11 +82,53 @@ class RemoteChannelFaultProperties {
     private class Step(val name: String, val target: String, val code: Int, val form: String, val expect: String)
 
     @Test
+    fun aPageWhoseSocketDropsBeforeAnyAnswerReachedIt_isToldWhatRan_andItsRequestsAreNotRunAgain() {
+        errors.take()
+        var client = RemoteChannelClient(host.port())
+        val sessionId = client.sessionId
+        try {
+            client.hello()
+            client.send("""{"requestId":0,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
+            val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+            // signed in, the session outlives its connection (an anonymous one goes with it)
+            val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}"""
+            client.send(signIn)
+            client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
+            // the host ran both (the test sees it); the page is taken to have lost every answer with its socket
+            client.close()
+
+            client = RemoteChannelClient(host.port(), sessionId)
+            val welcome = client.hello(
+                lastSeen = -1,
+                newPage = false,
+            )
+            if (welcome["requestId"].asLong != 1L) fail("the page was not told its requests ran: $welcome")
+
+            // a request that runs is always answered: sent again, this one is not (the password, ciphered for the
+            // socket that dropped, would not even decipher on this one)
+            client.send(signIn)
+            client.answerTo(requestId = 1, seconds = 1)?.let { fail("the request ran again: $it") }
+            val logged = errors.take()
+            if (logged.isNotEmpty()) fail("the host logged errors: $logged")
+        } finally {
+            client.close()
+            RemoteRootPresenter.REGISTRY.get(sessionId)?.release()
+        }
+    }
+
+    @Test
     fun eachStepTakesEffectOnce() {
         runBlocking {
             // a run opens several sockets and waits for views: a fraction of the cases of the other properties
             val tries = maxOf(20, HostileJson.TRIES / 5)
-            checkAll(PropTestConfig(iterations = tries), Arb.list(Arb.enum<Drop>(), 3..3), Arb.int(1..5), Arb.int(0..15)) { drops, quantity, lateMillis ->
+            // sawAnswers: whether the page that reconnects names the last answer it saw, or says no answer reached it
+            checkAll(
+                PropTestConfig(iterations = tries),
+                Arb.list(Arb.enum<Drop>(), 3..3),
+                Arb.int(1..5),
+                Arb.int(0..15),
+                Arb.boolean(),
+            ) { drops, quantity, lateMillis, sawAnswers ->
                 errors.take()
                 val productId = ProductRepository.BEAN.get().fetch(ProductCriteria(), limit = 1).first().id
                 val purchasesBefore = PurchaseRepository.BEAN.get().fetch(PurchaseCriteria()).mapNotNull { it.id }.toSet()
@@ -120,7 +164,15 @@ class RemoteChannelFaultProperties {
                             if (drop == Drop.A_MOMENT_LATER) Thread.sleep(lateMillis.toLong())
                             client.close()
                             client = RemoteChannelClient(host.port(), sessionId)
-                            client.hello(lastSeen = answered)
+                            val welcome = client.hello(
+                                lastSeen = if (sawAnswers) answered else -1,
+                                newPage = false,
+                            )
+                            // the last request the host ran: the one before the step, or the step
+                            val ran = welcome["requestId"].asLong
+                            if (ran != answered && ran != requestId) {
+                                fail("the handshake after '${step.name}' was answered with request $ran, not $answered or $requestId\nsteps: $story")
+                            }
                             client.send(message) // what the browser does with a step it got no answer to
                         }
                         client.awaitView(step.expect)

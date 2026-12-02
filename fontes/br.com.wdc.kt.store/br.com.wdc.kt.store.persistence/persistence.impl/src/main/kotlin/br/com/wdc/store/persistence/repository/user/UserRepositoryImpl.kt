@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.repository.user
 
+import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
@@ -26,10 +27,11 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
     /**
      * A login longer than what a session and a sign-in challenge keep of it could be stored and never signed in with:
-     * it is refused here, where it would be written.
+     * it is refused here, where it would be written. The challenge keeps the login's key ([LoginKey]), which a few
+     * letters make longer than the login itself: it has to fit too.
      */
     private fun requireLoginThatSignsIn(userName: String?) {
-        if (userName != null && userName.length > MAX_LOGIN_LENGTH) {
+        if (userName != null && (userName.length > MAX_LOGIN_LENGTH || LoginKey.of(userName).length > MAX_LOGIN_LENGTH)) {
             throw InvalidRequestException("The login is longer than $MAX_LOGIN_LENGTH characters")
         }
     }
@@ -39,7 +41,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         requireLoginThatSignsIn(bean.userName)
         // the given id is kept (the demo data load writes fixed ids)
         if (bean.id == null) bean.id = dsl().nextval(SQ_USER)
-        return QUERY.insert(bean, projection)
+        return INSERT.insert(bean, projection)
     }
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
@@ -55,6 +57,8 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         if (changed(newBean, base, prj) { it.userName }) {
             requireLoginThatSignsIn(newBean.userName)
             step.set(EN_USER.USERNAME, newBean.userName)
+            // the key goes wherever the login goes: it is what keeps the login one user's, and what a sign-in finds
+            step.set(EN_USER.USERNAME_KEY, newBean.userName?.let(LoginKey::of))
             hasChanges = true
         }
         // no value never clears the password (the column requires one): it is left as it is
@@ -129,7 +133,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         /** The width of the login in the tables a sign-in writes it to (`EN_USER_SESSION`, `EN_AUTH_NONCE`). */
         const val MAX_LOGIN_LENGTH = 100
 
-        val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
+        private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)
             .setTableFactory { alias -> EN_USER.`as`(alias) }
@@ -140,7 +144,36 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             .addStr("password", { it.password }, { b, v -> b.password = v }, { it.PASSWORD })
             .addStr("name", { it.name }, { b, v -> b.name = v }, { it.NAME })
             .addStr("roles", { it.roles }, { b, v -> b.roles = v }, { it.ROLES })
+
+        val QUERY: JsonQuery<User, EnUser> = mapping().build()
+
+        /**
+         * The mapping an insert goes through: [QUERY] and the login's key ([LoginKey]), worked out from the login —
+         * written whenever the login is, and never read into a user. The database keeps the key unique: a login that
+         * is another user's, however it is typed, is refused there (a value that is already taken).
+         */
+        private val INSERT: JsonQuery<User, EnUser> = mapping()
+            .addStr("userNameKey", { user -> user.userName?.let(LoginKey::of) }, { _, _ -> }, { it.USERNAME_KEY })
             .build()
+
+        /** The verifier the user has now; `null` when there is no such user. */
+        fun verifierOf(userId: Long): String? =
+            dsl().select(EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId)).fetchOne()?.value1()
+
+        /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
+        fun findByLogin(userName: String): User? =
+            dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES)
+                .from(EN_USER)
+                .where(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
+                .fetchOne()
+                ?.let { row ->
+                    User().apply {
+                        id = row.value1()
+                        this.userName = row.value2()
+                        password = row.value3()
+                        roles = row.value4()
+                    }
+                }
 
         /**
          * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in
@@ -164,6 +197,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             listOf(
                 CriterionTranslator.translate(t.ID, criteria.userId),
                 CriterionTranslator.translate(t.USERNAME, criteria.userName),
+                CriterionTranslator.translate(t.USERNAME_KEY, criteria.loginKey),
                 CriterionTranslator.translate(t.NAME, criteria.name),
                 CriterionTranslator.translate(t.ROLES, criteria.roles),
                 CriterionTranslator.anyOf(criteria.anyOf) { conditions(t, it) },

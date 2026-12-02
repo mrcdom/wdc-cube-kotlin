@@ -289,4 +289,58 @@ abstract class AbstractUserRepositoryTest {
         assertEquals(0, repo().count(UserCriteria().withUserName(tooLong)))
         Unit
     }
+
+    @Test
+    fun aLoginWhoseLowerCaseIsTooLongToSignInWith_isRefusedToo() {
+        runBlocking {
+            // 60 letters that are two characters each in lower case: the challenge keeps the login as a sign-in compares it
+            val growsInLowerCase = "\u0130".repeat(60)
+            assertFailsWith<InvalidRequestException> {
+                repo().insert(User().apply { userName = growsInLowerCase; name = "Grows"; password = VERIFIER; roles = "CUSTOMER" })
+            }
+            assertEquals(3, repo().count(UserCriteria()))
+        }
+    }
+
+    @Test
+    fun aLoginIsOneUsers_howeverItIsTyped() {
+        runBlocking {
+            // another case, spaces around: to a sign-in they are all "admin", which is taken
+            for (taken in listOf("admin", "ADMIN", "  Admin ")) {
+                assertFailsWith<InvalidRequestException>(taken) {
+                    repo().insert(User().apply { userName = taken; name = "Another Admin"; password = VERIFIER; roles = "CUSTOMER" })
+                }
+            }
+            assertFailsWith<InvalidRequestException> {
+                repo().update(User().apply { id = fulano; userName = "Admin" }, null, User().apply { userName = ProjectionValues.str })
+            }
+            assertEquals(3, repo().count(UserCriteria()))
+            assertEquals("fulano", repo().fetchById(fulano, null)!!.userName)
+        }
+    }
+
+    @Test
+    fun aUsersOwnLogin_canBeWrittenAnotherWay_andIsKeptAsWritten() {
+        runBlocking {
+            assertTrue(repo().update(User().apply { id = fulano; userName = "Fulano" }, null, User().apply { userName = ProjectionValues.str }))
+            assertEquals("Fulano", repo().fetchById(fulano, null)!!.userName)
+
+            // and the login it left is free again, while the one it took is not
+            assertTrue(repo().update(User().apply { id = fulano; userName = "john.doe" }, null, User().apply { userName = ProjectionValues.str }))
+            assertTrue(repo().insert(User().apply { userName = "FULANO"; name = "Another One"; password = VERIFIER; roles = "CUSTOMER" }))
+            assertFailsWith<InvalidRequestException> {
+                repo().insert(User().apply { userName = "John.Doe"; name = "A Third"; password = VERIFIER; roles = "CUSTOMER" })
+            }
+        }
+    }
+
+    @Test
+    fun aFilterByLogin_isExact_unlikeASignIn() {
+        runBlocking {
+            assertEquals(listOf<Long?>(admin), ids(UserCriteria().withUserName("admin")))
+            assertEquals(emptyList<Long?>(), ids(UserCriteria().withUserName("ADMIN")))
+            assertEquals(emptyList<Long?>(), ids(UserCriteria().withUserName("admin ")))
+            assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.userName.ilike("ADMIN") }), "leaving case aside is asked for")
+        }
+    }
 }

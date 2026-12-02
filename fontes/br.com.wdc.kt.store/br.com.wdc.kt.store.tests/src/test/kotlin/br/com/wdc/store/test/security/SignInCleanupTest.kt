@@ -60,7 +60,6 @@ class SignInCleanupTest {
     private fun dsl() = StoreDSLContext.BEAN.get()
 
     private fun service() = AuthenticationServiceImpl(
-        rawUserRepo = env.userRepo,
         jwtSecret = SECRET,
     )
 

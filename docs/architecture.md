@@ -498,7 +498,8 @@ Errors are handled at **two levels**:
 2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
 
 ```kotlin
-// Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() })
+// Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() }; simplified:
+// the real one first reads the prices again and buys only at the total on the screen — ADR 0034)
 private suspend fun onBuy() {
     try {
         val purchaseId = cart.commit(app.subject!!)

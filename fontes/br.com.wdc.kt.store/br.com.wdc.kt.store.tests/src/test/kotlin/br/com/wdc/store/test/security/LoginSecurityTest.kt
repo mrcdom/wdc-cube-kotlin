@@ -8,13 +8,16 @@ import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.domain.security.Scram
 import br.com.wdc.store.domain.security.ScramVerifier
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.client.RestAuthClient
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
+import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
+import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -186,6 +189,12 @@ class ScramLoginTest {
 
     private fun client() = RestAuthClient(env.restConfig)
 
+    @BeforeTest
+    fun noFailures() {
+        // the count of failed sign-ins outlives the demo data: one test's failures must not make the next one wait
+        StoreDSLContext.BEAN.get().deleteFrom(EN_LOGIN_FAILURE).execute()
+    }
+
     @Test
     fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier(): Unit = runBlocking {
         val result = assertNotNull(client().login("fulano", "fulano"))
@@ -209,11 +218,108 @@ class ScramLoginTest {
 
     @Test
     fun aNameWrittenAnotherWay_tellsNothingAboutWhoExists(): Unit = runBlocking {
-        // the made-up salt came from the name trimmed and in lower case, and the user was looked up by the name as
-        // given: a space added changed the salt of a user that exists and not of one that does not
+        // the made-up salt comes from the name exactly as the user is looked up by: were one normalised and not the
+        // other, a space added would change the salt of a user that exists and not of one that does not (or the reverse)
         fun salt(name: String) = runBlocking { client().challenge(name).salt }
         assertEquals(salt("ghost") == salt("ghost "), salt("fulano") == salt("fulano "))
         assertEquals(salt("ghost") == salt("Ghost"), salt("fulano") == salt("Fulano"))
+    }
+
+    @Test
+    fun aLoginTypedAnotherWay_isTheSameLogin_toTheChallenge(): Unit = runBlocking {
+        // asked of the service itself: /api/auth counts the requests of one address
+        val server = AuthenticationService.BEAN.get()
+        val fulano = server.challenge("fulano").salt
+        val ghost = server.challenge("ghost").salt
+        // the user's own salt, however the login is typed — and an unknown name behaves the same
+        assertEquals(fulano, server.challenge("Fulano").salt)
+        assertEquals(fulano, server.challenge("  FULANO ").salt)
+        assertEquals(ghost, server.challenge("Ghost").salt)
+        assertEquals(ghost, server.challenge("  GHOST ").salt)
+        assertNotEquals(fulano, ghost)
+    }
+
+    @Test
+    fun aLoginTypedAnotherWay_signsInAsTheSameUser(): Unit = runBlocking {
+        for (typed in listOf("Fulano", " fulano ", "FULANO")) {
+            val result = assertNotNull(client().login(typed, "fulano"), typed)
+            assertTrue(result.serverSignature.isNotEmpty())
+            // the session is the user's, and carries the login as it is stored, not as it was typed
+            val session = assertNotNull(AuthenticationService.BEAN.get().resolveToken(result.accessToken))
+            assertEquals(DBReset.FULANO_ID, session.userId)
+            assertEquals("fulano", session.userName)
+        }
+        assertNull(client().login("Fulano", "Fulano"), "the password is still compared as typed")
+    }
+
+    @Test
+    fun aChallengeForALogin_isGoodForTheSameLoginTypedAnotherWay_andForNoOther(): Unit = runBlocking {
+        val server = AuthenticationService.BEAN.get()
+        val scram = Scram(JceCryptoProvider())
+
+        val challenge = server.challenge("Fulano ")
+        val signedIn = server.login(
+            userName = "fulano",
+            proof = scram.respond("fulano", "fulano", challenge).proof,
+            nonce = challenge.nonce,
+        )
+        assertNotNull(signedIn, "the nonce is the user's, however the login is typed")
+
+        val another = server.challenge("Fulano ")
+        val beotrano = server.challenge("beotrano")
+        val stolen = scram.respond("beotrano", "beotrano", ChallengeResult(another.nonce, beotrano.salt, beotrano.iterations, beotrano.expiresAt))
+        val refused = server.login(
+            userName = "beotrano",
+            proof = stolen.proof,
+            nonce = another.nonce,
+        )
+        assertNull(refused)
+    }
+
+    @Test
+    fun aSignInProvedWithAPasswordThatChangedMeanwhile_makesNoSession() {
+        val server = AuthenticationService.BEAN.get()
+        val dsl = StoreDSLContext.BEAN.get()
+        val challenge = runBlocking { server.challenge("fulano") }
+        val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
+
+        // the password changes after the proof was checked and before the session is stored: the change ended the
+        // sessions it found, and this one was not there yet
+        var changed = false
+        val configuration = dsl.configuration()
+        val before = configuration.executeListenerProviders()
+        configuration.set(*before, org.jooq.impl.DefaultExecuteListenerProvider(object : org.jooq.ExecuteListener {
+            override fun executeStart(ctx: org.jooq.ExecuteContext) {
+                if (!changed && ctx.query() is org.jooq.Insert<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
+                    changed = true
+                    dsl.update(EN_USER).set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("another")).where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+                }
+            }
+        }))
+        val signedIn = try {
+            runBlocking {
+                server.login(
+                    userName = "fulano",
+                    proof = proof,
+                    nonce = challenge.nonce,
+                )
+            }
+        } finally {
+            configuration.set(*before)
+        }
+
+        assertTrue(changed)
+        assertNull(signedIn, "signed in with what the password no longer is, so not signed in")
+        assertEquals(0, dsl.fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+    }
+
+    @Test
+    fun aNameTooLongToBeAnyUsers_getsAChallengeLikeAnyOther_andIsRefused(): Unit = runBlocking {
+        // its key does not fit where a challenge keeps whom it is for: it failed there, unlike any other unknown name
+        val name = "n".repeat(101)
+        val challenge = client().challenge(name)
+        assertEquals(ScramVerifier.DEFAULT_ITERATIONS, challenge.iterations)
+        assertNull(client().login(name, "anything"))
     }
 
     @Test
@@ -237,7 +343,7 @@ class ScramLoginTest {
     fun aChallengeAnsweredByOneInstance_isTakenByAnother_once(): Unit = runBlocking {
         // two backend instances on the same database: the nonce is there, not in one instance's memory
         val instanceA = AuthenticationService.BEAN.get()
-        val instanceB = AuthenticationServiceImpl(UserRepository.BEAN.get(), "scram-login-secret-0123456789-0123")
+        val instanceB = AuthenticationServiceImpl(jwtSecret = "scram-login-secret-0123456789-0123")
         val challenge = instanceA.challenge("fulano")
         val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
 
@@ -287,7 +393,7 @@ class InProcessLoginThrottleTest {
     fun credentialsCheck_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
-        AuthenticationService.BEAN.set(AuthenticationServiceImpl(UserRepository.BEAN.get(), "in-process-secret-0123456789-0123"))
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
         try {
             assertNotNull(CredentialsCheck(userName = "fulano", password = "fulano").run())
             repeat(6) { assertNull(CredentialsCheck(userName = "fulano", password = "wrong-$it").run()) }

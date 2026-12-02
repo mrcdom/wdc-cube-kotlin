@@ -59,6 +59,28 @@ class CheckoutTransactionTest {
     }
 
     @Test
+    fun repricing_givesEachItemItsCurrentPrice_andDropsTheOnesWhoseProductIsGone() {
+        val cart = CartManager().apply {
+            addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
+            addProduct(product(NO_SUCH_PRODUCT, 10.5), 2)
+            addProduct(product(DBReset.WILSON_BALL_ID, 30.5), 4)
+        }
+        var changes = 0
+        cart.addChangeListener { changes++ }
+
+        val unchanged = mapOf(DBReset.COFFEE_MAKER_ID to 200.5, NO_SUCH_PRODUCT to 10.5, DBReset.WILSON_BALL_ID to 31.75)
+        assertEquals(emptyList<Long>(), cart.reprice(unchanged))
+        assertEquals(listOf(200.5, 10.5, 31.75), cart.getCartItems().map { it.price })
+        assertEquals(0, changes, "prices are not what the listeners keep: the units and the saved cart")
+
+        val gone = cart.reprice(mapOf(DBReset.COFFEE_MAKER_ID to 199.25, DBReset.WILSON_BALL_ID to 31.75))
+        assertEquals(listOf(NO_SUCH_PRODUCT), gone)
+        assertEquals(listOf(DBReset.COFFEE_MAKER_ID to 199.25, DBReset.WILSON_BALL_ID to 31.75), cart.getCartItems().map { it.id to it.price })
+        assertEquals(1, changes, "an item left: the header counter and the saved cart follow")
+        assertEquals(5, cart.getItemCount())
+    }
+
+    @Test
     fun aCartHoldsAtLeastOneOfEachProduct_soACheckoutNeverCarriesAZeroQuantity() = runBlocking {
         val cart = CartManager().apply {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)

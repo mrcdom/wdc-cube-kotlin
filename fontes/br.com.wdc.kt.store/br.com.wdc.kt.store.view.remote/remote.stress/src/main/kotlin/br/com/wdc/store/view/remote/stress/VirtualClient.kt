@@ -354,6 +354,8 @@ class VirtualClient(
     private fun buildInitialMessage(): Map<String, Any?> {
         return mapOf(
             "requestId" to -1L,
+            // each connection of a virtual client is a new page (it takes a new session with it): none of its requests ran
+            "newPage" to true,
             "ping" to true,
             "clientKey" to startHandshake(),
             "protocol" to RemoteProtocol.VERSION,

@@ -37,5 +37,9 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted |
 | [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted |
 | [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted |
+| [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted |
+| [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted |
+| [0034](0034-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
+| [0035](0035-a-login-is-one-users-however-it-is-typed.md) | A login is one user's, however it is typed | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

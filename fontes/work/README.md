@@ -12,6 +12,6 @@ The backend does not start without knowing its work directory: it is given with 
 | `tmp/` | Temporary files created while running | no |
 | `deployment/` | Each subfolder is a static resource context the server publishes (`compose/` → `/compose/`). The web frontends' `deploy.sh` scripts copy here | only the skeleton |
 
-To get started: copy `config/application.example.toml` to `config/application.toml` and set `security.jwt.secret` in it. The other keys have defaults (H2 database in `data/`, …). Without the secret the backend **does not start**, unless `security.insecure = true` says it is a local run with an open API.
+To get started: copy `config/application.example.toml` to `config/application.toml` and set `security.jwt.secret` in it — a random value of at least 32 bytes (`openssl rand -hex 32`); the backend refuses a shorter one, and the example's own text. The other keys have defaults (H2 database in `data/`, …). Without the secret the backend **does not start**, unless `security.insecure = true` says it is a local run with an open API.
 
 The directory must exist; missing subfolders are created on startup.

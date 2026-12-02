@@ -29,8 +29,9 @@ import javax.crypto.Cipher
  * with security on it must come encrypted with the session's RSA key (otherwise 400); without security there is no
  * key, and it comes as typed.
  *
- * **Sessions follow the user**: a change of the user's roles or login, or the user's deletion, ends the user's sessions
- * on every instance ([AuthenticationService.endSessionsOf]) — a token never decides with what the user no longer is.
+ * **Sessions follow the user**: a change of the user's roles, login or password, or the user's deletion, ends the
+ * user's sessions on every instance ([AuthenticationService.endSessionsOf]) — a token never decides with what the user
+ * no longer is, and whoever held a session with the old password does not keep it past the new one.
  */
 internal object UserApiController {
 
@@ -54,9 +55,13 @@ internal object UserApiController {
         rpc.beforeInsert = { user, request -> storablePassword(user, request) }
         rpc.beforeUpdate = { data, request ->
             storablePassword(data.entity, request)
-            // what the user's sessions decide with changes: they end, and a new sign-in carries the new roles
+            // what the user's sessions decide with changes: they end, and a new sign-in carries the new roles. A new
+            // password ends them too: it is changed to shut out whoever knew the old one, session in hand or not
             val id = data.entity.id
-            if (id != null && (data.projection.roles != null || data.projection.userName != null)) endSessionsOf(id)
+            val writesThePassword = data.projection.password != null && data.entity.password != null
+            if (id != null && (data.projection.roles != null || data.projection.userName != null || writesThePassword)) {
+                endSessionsOf(id)
+            }
         }
         rpc.beforeDelete = { criteria, _ -> endSessionsOfDeleted(criteria) }
         rpc.register(routes)

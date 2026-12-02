@@ -191,6 +191,60 @@ class RemoteProtocolTest {
         assertTrue(!lastAnswer().has("error"))
     }
 
+    // :: A page that says whether it is a new one
+
+    /** The handshake of a page that saw no request answered, saying — or not ([newPage] `null`) — whether it is new. */
+    private fun helloOfAPageWithNoAnswer(newPage: Boolean?) {
+        val request = mutableMapOf<String, Any?>(
+            "requestId" to -1.0,
+            "ping" to true,
+            "clientKey" to newClientKey(),
+            "protocol" to RemoteProtocol.VERSION,
+        )
+        if (newPage != null) request["newPage"] = newPage
+        send(request)
+    }
+
+    /** Sends the browser's keep-alive under [requestId]; whether it was answered — a request that runs always is. */
+    private fun runs(requestId: Int): Boolean {
+        val before = sent.size
+        send(mapOf("requestId" to requestId.toDouble(), "event" to listOf("${RemoteBrowserPresenter.VSID}:2")))
+        return sent.size > before
+    }
+
+    @Test
+    fun aPageThatReconnectsBeforeAnyAnswerReachedIt_isToldTheLastRequestRun_andItsRequestsDoNotRunAgain() {
+        helloOfAPageWithNoAnswer(newPage = true)
+        assertEquals(-1, lastAnswer()["requestId"].asInt)
+        assertTrue(runs(0) && runs(1), "the page's first requests run")
+
+        // its socket dropped before any answer reached it: it still knows of none, but it is not a new page
+        helloOfAPageWithNoAnswer(newPage = false)
+
+        assertEquals(1, lastAnswer()["requestId"].asInt, "what the page may drop from its queue")
+        assertTrue(!runs(0) && !runs(1), "sent again, they are not run again")
+        assertTrue(runs(2))
+    }
+
+    @Test
+    fun aPageThatSaysItIsNew_countsFromTheStart_andSoDoesOneWithNoAnswerThatDoesNotSay() {
+        helloOfAPageWithNoAnswer(newPage = true)
+        assertTrue(runs(0) && runs(1))
+        helloOfAPageWithNoAnswer(newPage = false)
+        assertTrue(!runs(1), "the count was kept")
+
+        // the page reloads, and keeps its session: the new page's requests are not the ones that ran
+        helloOfAPageWithNoAnswer(newPage = true)
+        assertEquals(-1, lastAnswer()["requestId"].asInt)
+        assertTrue(runs(0))
+
+        // a client from before the field existed: no answer seen is a new page
+        assertTrue(runs(1))
+        helloOfAPageWithNoAnswer(newPage = null)
+        assertEquals(-1, lastAnswer()["requestId"].asInt)
+        assertTrue(runs(0))
+    }
+
     // :: What a client gets wrong
 
     @Test
@@ -209,6 +263,7 @@ class RemoteProtocolTest {
         for (fine in listOf<Map<String, Any?>>(
             mapOf("requestId" to 3.0, "event" to listOf("a:1:2")),
             mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0),
+            mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0, "newPage" to false),
             // a version this host cannot read is answered (unsupported), not discarded
             mapOf("requestId" to 0.0, "clientKey" to key, "protocol" to "2.0"),
         )) assertNull(RemoteProtocol.malformed(fine), "$fine")
@@ -224,6 +279,8 @@ class RemoteProtocolTest {
             mapOf("requestId" to 1.0, "event" to "a:1:2"),
             mapOf("requestId" to 1.0, "event" to listOf("a:1:2", 7.0)),
             mapOf("requestId" to 1.0, "ping" to "yes"),
+            mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0, "newPage" to "true"),
+            mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0, "newPage" to null),
             mapOf("requestId" to 1.0, "clientKey" to 5.0),
         )) assertTrue(RemoteProtocol.malformed(bad) != null, "$bad")
     }

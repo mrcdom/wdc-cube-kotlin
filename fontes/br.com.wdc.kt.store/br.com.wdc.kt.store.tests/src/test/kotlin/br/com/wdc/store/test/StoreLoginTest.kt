@@ -55,6 +55,21 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
+    fun aLoginTypedAnotherWay_isTheSameLogin_withoutAnAuthenticationServiceToo() = runBlocking {
+        // the presenters check the password themselves here: the user is found by the login as a sign-in compares it
+        LoginKeys(app).flip()
+
+        val rootView = app.getRootView()!!
+        val loginView = LoginViewMock.cast(rootView.contentView)
+        val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
+        loginView.scope.sync(mapOf("userName" to " Admin ", "password" to ciphered))
+        loginView.scope.dispatch(1, emptyMap())
+
+        val restrictedView = RestrictedViewMock.cast(rootView.contentView)
+        assertEquals("John Smith", restrictedView.scope.nickName)
+    }
+
+    @Test
     fun testLoginSystemAccess() = runBlocking {
         LoginKeys(app).flip()
 

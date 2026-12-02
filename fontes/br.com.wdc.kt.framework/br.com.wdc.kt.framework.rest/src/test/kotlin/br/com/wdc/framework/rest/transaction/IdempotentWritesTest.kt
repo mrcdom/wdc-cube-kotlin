@@ -63,6 +63,48 @@ class IdempotentWritesTest {
         }
     }
 
+    // :: What makes two requests the same call
+
+    @Test
+    fun theSameId_isTheSameCall_onlyWhenItAsksForTheSameThing() {
+        runBlocking {
+            val writes = IdempotentWrites()
+            val carriedOut = mutableListOf<String>()
+            suspend fun send(call: String?): String {
+                val answer = writes.once(
+                    ownerKey = owner,
+                    requestId = "one-id",
+                    call = call,
+                ) {
+                    carriedOut += call.toString()
+                    "answer of $call"
+                }
+                return answer
+            }
+            // an address longer than what the key holds as it is: these two differ only at the very end
+            val long = "POST /orders/" + "9".repeat(400)
+
+            assertEquals("answer of POST /orders/1", send("POST /orders/1"))
+            assertEquals("answer of POST /orders/2", send("POST /orders/2"))
+            assertEquals("answer of DELETE /orders/1", send("DELETE /orders/1"))
+            assertEquals("answer of POST /orders/1?force=true", send("POST /orders/1?force=true"))
+            assertEquals("answer of ${long}1", send(long + "1"))
+            assertEquals("answer of ${long}2", send(long + "2"))
+            assertEquals(6, carriedOut.size)
+
+            // each of them again is a copy: answered, not carried out
+            assertEquals("answer of POST /orders/1", send("POST /orders/1"))
+            assertEquals("answer of DELETE /orders/1", send("DELETE /orders/1"))
+            assertEquals("answer of ${long}2", send(long + "2"))
+            assertEquals(6, carriedOut.size)
+
+            // a caller that tells nothing but the id: the id alone is the call
+            assertEquals("answer of null", send(null))
+            assertEquals("answer of null", send(null))
+            assertEquals(7, carriedOut.size)
+        }
+    }
+
     // :: What is kept
 
     @Test

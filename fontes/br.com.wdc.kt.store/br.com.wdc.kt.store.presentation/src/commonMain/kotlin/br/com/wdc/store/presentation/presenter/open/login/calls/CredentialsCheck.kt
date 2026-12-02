@@ -70,7 +70,8 @@ class CredentialsCheck(private val userName: String, private val password: Strin
     private suspend fun authenticateViaRepository(): Subject? {
         val projection = Subject.projection().apply { this.password = ProjectionValues.str }
         val stored = userRepo
-            .fetch(UserCriteria().withUserName(userName).withProjection(projection), limit = 1)
+            // by the login as a sign-in compares it, as the authentication service does: "Admin " is `admin`
+            .fetch(UserCriteria().withLogin(userName).withProjection(projection), limit = 1)
             .firstOrNull() ?: return null
         val verifier = ScramVerifier.parse(stored.password) ?: return null
         val scram = Scram.current()

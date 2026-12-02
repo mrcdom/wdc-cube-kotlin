@@ -1,8 +1,8 @@
 package br.com.wdc.store.persistence.security
 
+import java.security.MessageDigest
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.security.AuthResult
 import br.com.wdc.store.domain.security.AuthenticationService
@@ -13,8 +13,8 @@ import br.com.wdc.store.domain.security.Scram
 import br.com.wdc.store.domain.security.ScramVerifier
 import br.com.wdc.store.domain.security.SecurityContext
 import br.com.wdc.store.domain.user.User
-import br.com.wdc.store.domain.user.UserCriteria
-import br.com.wdc.store.domain.user.UserRepository
+import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.ScheduledExecutorService
@@ -32,7 +32,6 @@ import kotlin.time.toKotlinInstant
  * ([LoginThrottle]), whichever way they come in.
  */
 class AuthenticationServiceImpl(
-    private val rawUserRepo: UserRepository,
     jwtSecret: String,
     refreshTokenTtlDays: Int = 7,
     private val throttle: LoginThrottle = LoginThrottle(),
@@ -43,6 +42,9 @@ class AuthenticationServiceImpl(
     companion object {
         private val LOG = Log.getLogger("AuthenticationServiceImpl")
         private const val HMAC_ALGORITHM = "HmacSHA256"
+
+        /** The width of `EN_AUTH_NONCE.USERNAME`. */
+        private const val MAX_NONCE_USER = 100
     }
 
     private val cache = AccessContextCache(
@@ -69,7 +71,8 @@ class AuthenticationServiceImpl(
         val verifier = ScramVerifier.parse(findUser(userName)?.password)
         val salt = verifier?.salt ?: decoySalt(userName)
         val iterations = verifier?.iterations ?: ScramVerifier.DEFAULT_ITERATIONS
-        val nonce = nonceStore.generate(userName)
+        // the nonce is the user's, however the name is typed: made for the login's key, and used up for it
+        val nonce = nonceStore.generate(nonceUser(userName))
         val expiresAt = nonceStore.expiresAt(nonce)!!
         return ChallengeResult(nonce, Base64.getEncoder().encodeToString(salt), iterations, expiresAt.toKotlinInstant())
     }
@@ -92,7 +95,7 @@ class AuthenticationServiceImpl(
             ByteArray(0)
         }
         // the nonce and the proof are both checked, and the proof even without a user: the same work for every refusal
-        val nonceOk = nonceStore.consume(nonce, userName)
+        val nonceOk = nonceStore.consume(nonce, nonceUser(userName))
         val proofOk = scram.verifyProof(verifier ?: decoyVerifier, authMessage, proofBytes)
 
         if (user == null || verifier == null || !nonceOk || !proofOk) {
@@ -105,6 +108,13 @@ class AuthenticationServiceImpl(
         // null: the user's roles or login changed while the session was being made — signed in with what the user
         // no longer is, so not signed in
         val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles))) ?: return null
+        // and so with the password: a change of it that came while the session was being made ended the sessions it
+        // found, and this one — proved with the old password — was not there to be found. It ends here.
+        if (UserRepositoryImpl.verifierOf(user.id!!) != user.password) {
+            cache.removeBySessionId(session.sessionId)
+            LOG.info("Session of user ({}) ended as it was made: the password changed meanwhile", user.id)
+            return null
+        }
         SecurityMeters.signedIn.increment()
         val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
@@ -150,23 +160,28 @@ class AuthenticationServiceImpl(
         return cache.getBySessionId(sessionId)
     }
 
-    /** The user's id, login, verifier and roles; `null` when there is no such user. */
-    private suspend fun findUser(userName: String): User? {
-        val pv = ProjectionValues
-        val prj = User().apply {
-            id = pv.i64
-            this.userName = pv.str
-            password = pv.str
-            roles = pv.str
-        }
-        return rawUserRepo.fetch(UserCriteria().withUserName(userName).withProjection(prj), limit = 1).firstOrNull()
+    /**
+     * The user's id, login, verifier and roles; `null` when there is no such user. Found by the login as a sign-in
+     * compares it ([LoginKey]): "Admin " is `admin`, and the session carries the login as it is stored.
+     */
+    private fun findUser(userName: String): User? = UserRepositoryImpl.findByLogin(userName)
+
+    /**
+     * Whom a nonce is made for: the login's key, or its digest when the key is longer than the nonce's column — a name
+     * no user can have (a login that long is refused where it is written), which still gets a challenge like any other.
+     */
+    private fun nonceUser(userName: String): String {
+        val key = LoginKey.of(userName)
+        if (key.length <= MAX_NONCE_USER) return key
+        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(StandardCharsets.UTF_8))
+        return "#" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
     /** A made-up salt for a user that does not exist: the same for the same name, unrelated to any real one. */
     private fun decoySalt(userName: String): ByteArray =
-        // from the name exactly as the user is looked up by: a name normalised here and not there told an existing user
-        // from an unknown one (a space added changed the salt of the first and not of the second)
-        hmac(decoySaltKey, userName.toByteArray(StandardCharsets.UTF_8)).copyOf(ScramVerifier.SALT_SIZE)
+        // from the name exactly as the user is looked up by — its key: a name normalised here and not there would tell
+        // an existing user from an unknown one (another way of typing it changes the salt of one and not of the other)
+        hmac(decoySaltKey, LoginKey.of(userName).toByteArray(StandardCharsets.UTF_8)).copyOf(ScramVerifier.SALT_SIZE)
 
     private fun hmac(key: ByteArray, data: ByteArray): ByteArray =
         Mac.getInstance(HMAC_ALGORITHM).apply { init(SecretKeySpec(key, HMAC_ALGORITHM)) }.doFinal(data)
