@@ -135,17 +135,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # the starter builds the framework from fontes/ (includeBuild), whose Android modules need an SDK to configure
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools
-
+      # the starter takes the framework from Maven Central: nothing of fontes/ is built here
       - uses: gradle/actions/setup-gradle@v6
-
-      - name: Use the runner's JDK and Android SDK
-        run: |
-          mkdir -p ~/.gradle && echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          echo "sdk.dir=$ANDROID_HOME" > ../fontes/local.properties
 
       - name: Build
         run: ./gradlew build

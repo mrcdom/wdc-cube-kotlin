@@ -1,6 +1,6 @@
 # Changelog
 
-The versions of the framework (`io.github.mrcdom.wdc.kt:*`, on Maven Central, and, from 0.5.0, the remote bridge's TypeScript packages, which are not on npm yet). Each version's detailed notes — every change, whether it breaks anything, and what to do — are in the [framework's README](fontes/br.com.wdc.kt.framework/README.md#using-as-a-dependency); this file is the summary. The WDC Store demo and the starter follow the framework's `main` and have no versions of their own.
+The versions of the framework (`io.github.mrcdom.wdc.kt:*`, on Maven Central, and, from 0.5.0, the remote bridge's TypeScript packages, which are not on npm yet). Each version's detailed notes — every change, whether it breaks anything, and what to do — are in the [framework's README](fontes/br.com.wdc.kt.framework/README.md#using-as-a-dependency); this file is the summary. The WDC Store demo follows the framework's `main`; the starter uses the latest released version. Neither has versions of its own.
 
 Released versions are immutable.
 
