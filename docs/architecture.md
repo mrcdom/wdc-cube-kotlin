@@ -599,7 +599,7 @@ sequenceDiagram
 
     LP->>LS: CredentialsCheck(admin, ***).run()
     LS->>API: POST /api/auth/challenge, POST /api/auth/login (SCRAM-SHA-256)
-    API-->>LS: tokens + user id + server signature (checked; then the name, via the user repository)
+    API-->>LS: tokens + user id + server signature (checked), then the name, via the user repository
     LS-->>LP: Subject(id, nickName)
 
     LP->>LP: scope.loading = false
