@@ -66,7 +66,9 @@ class SessionCacheTest {
             ended += sessionId
         }
 
-        override fun listen(onEnded: (sessionId: String) -> Unit, onMissed: () -> Unit) {
+        override fun userSessionsEnded(userId: Long) {}
+
+        override fun listen(onEnded: (sessionId: String) -> Unit, onUserEnded: (userId: Long) -> Unit, onMissed: () -> Unit) {
             tellEnded = onEnded
             tellMissed = onMissed
         }

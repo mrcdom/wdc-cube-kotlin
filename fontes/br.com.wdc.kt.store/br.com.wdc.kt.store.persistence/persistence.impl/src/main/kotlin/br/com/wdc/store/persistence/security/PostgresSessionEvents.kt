@@ -10,8 +10,9 @@ import javax.sql.DataSource
  * [SessionEvents] over PostgreSQL's `LISTEN`/`NOTIFY`, on the database every instance shares.
  *
  * Ending a session sends `pg_notify(CHANNEL, sessionId)` through the store's connection — inside a transaction, it goes
- * when the transaction commits. Each instance listens on a connection of its own, from a thread of its own
- * ([start]), and tells its session cache. When that connection is lost, the notices sent meanwhile are lost with it:
+ * when the transaction commits; ending a user's sessions sends `pg_notify(USER_CHANNEL, userId)` once that change has committed. Each
+ * instance listens to both on a connection of its own, from a thread of its own ([start]), and tells its session
+ * cache and whoever follows the users. When that connection is lost, the notices sent meanwhile are lost with it:
  * after reconnecting, the cache is told to trust nothing it kept ([SessionEvents.listen]'s `onMissed`), and reads the
  * sessions from the database again.
  */
@@ -22,6 +23,9 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
 
         /** The channel the instances talk on. */
         const val CHANNEL = "wdc_store_session_ended"
+
+        /** The channel of the users whose sessions were ended: the payload is the user's id. */
+        const val USER_CHANNEL = "wdc_store_user_sessions_ended"
 
         private const val POLL_MILLIS = 500
         /** How often the listening connection is asked something, to find out it died without telling. */
@@ -34,6 +38,9 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
     private var onEnded: (String) -> Unit = {}
 
     @Volatile
+    private var onUserEnded: (Long) -> Unit = {}
+
+    @Volatile
     private var onMissed: () -> Unit = {}
 
     @Volatile
@@ -44,8 +51,13 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
         StoreDSLContext.BEAN.get().execute("select pg_notify(?, ?)", CHANNEL, sessionId)
     }
 
-    override fun listen(onEnded: (sessionId: String) -> Unit, onMissed: () -> Unit) {
+    override fun userSessionsEnded(userId: Long) {
+        StoreDSLContext.BEAN.get().execute("select pg_notify(?, ?)", USER_CHANNEL, userId.toString())
+    }
+
+    override fun listen(onEnded: (sessionId: String) -> Unit, onUserEnded: (userId: Long) -> Unit, onMissed: () -> Unit) {
         this.onEnded = onEnded
+        this.onUserEnded = onUserEnded
         this.onMissed = onMissed
     }
 
@@ -64,18 +76,24 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
 
     private fun listenLoop() {
         var connectedBefore = false
+        var failedBefore = false
         while (running) {
             try {
                 dataSource.connection.use { connection ->
                     connection.autoCommit = true
-                    connection.createStatement().use { it.execute("LISTEN $CHANNEL") }
-                    // a reconnection may have missed notices: nothing kept in memory can be trusted
-                    if (connectedBefore) onMissed()
+                    connection.createStatement().use {
+                        it.execute("LISTEN $CHANNEL")
+                        it.execute("LISTEN $USER_CHANNEL")
+                    }
+                    // a reconnection may have missed notices, and so may a first connection that took more than
+                    // one try (the instance was already serving): nothing kept in memory can be trusted
+                    if (connectedBefore || failedBefore) onMissed()
                     connectedBefore = true
                     poll(connection)
                 }
             } catch (e: Exception) {
                 if (!running) return
+                failedBefore = true
                 LOG.warn("Listening to session events failed ({}); retrying", e.message)
                 try {
                     Thread.sleep(RETRY_MILLIS)
@@ -92,7 +110,10 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
         while (running) {
             val notifications = pg.getNotifications(POLL_MILLIS)
             for (notification in notifications.orEmpty()) {
-                if (notification.name == CHANNEL) onEnded(notification.parameter)
+                when (notification.name) {
+                    CHANNEL -> onEnded(notification.parameter)
+                    USER_CHANNEL -> notification.parameter.toLongOrNull()?.let { onUserEnded(it) }
+                }
             }
             // A connection dropped without a word (an idle timeout on the way, a failover behind a proxy) gives no
             // notices and no error: asked something now and then, it fails, and the loop connects again and tells

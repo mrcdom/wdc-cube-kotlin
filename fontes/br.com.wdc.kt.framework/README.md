@@ -161,6 +161,7 @@ Not yet published. Fixes defects found while reviewing a port of the architectur
 | `framework-cube-remote-backend` | `RemoteAppSecurity` signs a session id and an address as different things (`sid:`, `addr:`): a session id could be made from any signed address. Ids and addresses signed before stop validating (a page reloads once; an old link opens the first place), and instances of different versions refuse each other's ids. | **Yes** | Deploy every instance together; do not reproduce the signature outside the framework. |
 | `framework-cube-remote-backend-javalin` | A message before any handshake is refused without making a session; a session that does not outlive its connection is released when its handler's last socket closes, whichever was attached. | No | — |
 | `framework-cube-remote-bridge`, `wdc-cube-remote-bridge` | A dropped socket counts as one failed attempt in the reconnection's back-off (it counted two); in the Kotlin bridge, a handshake that ends late no longer replaces the key of a newer one. | No | — |
+| `framework-cube-remote-backend` | **`RemoteApplicationRegistry.applications()`**: a snapshot of the applications of the live sessions, for what a host has to ask of each one — the WDC Store signs out the remote views of a user whose sessions were ended (`RemoteUserSessions`). | New | Launch what you ask of an application in a coroutine of its own and run it there with `runAction`; do not block the caller's thread: its changes go out at the registry's next flush. |
 
 ## 0.4.0 release notes
 

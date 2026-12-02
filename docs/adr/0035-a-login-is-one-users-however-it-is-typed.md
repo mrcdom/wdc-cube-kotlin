@@ -1,7 +1,7 @@
 # 0035. A login is one user's, however it is typed
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md))
+- **Status:** Accepted (amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md)); what one of its consequences left to do — the remote views — is done by [0036](0036-a-remote-view-follows-its-user.md)
 
 ## Context
 

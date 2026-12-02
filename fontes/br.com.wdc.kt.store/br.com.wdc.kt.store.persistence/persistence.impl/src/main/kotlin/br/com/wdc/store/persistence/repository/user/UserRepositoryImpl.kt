@@ -19,6 +19,9 @@ import br.com.wdc.store.persistence.scheme.tables.EnUser
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.Base64
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -159,6 +162,24 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         /** The verifier the user has now; `null` when there is no such user. */
         fun verifierOf(userId: Long): String? =
             dsl().select(EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId)).fetchOne()?.value1()
+
+        /**
+         * What the user's sessions stand on now — login, roles and verifier — digested into one value that changes
+         * when any of them does; `null` when there is no such user.
+         */
+        fun sessionStampOf(userId: Long): String? =
+            dsl().select(EN_USER.USERNAME, EN_USER.ROLES, EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId))
+                .fetchOne()
+                ?.let { row ->
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    for (value in listOf(row.value1(), row.value2(), row.value3())) {
+                        // each part with its length: a login that ends as another's roles begin gives another digest
+                        val bytes = (value ?: "").toByteArray(StandardCharsets.UTF_8)
+                        digest.update("${bytes.size}:".toByteArray(StandardCharsets.UTF_8))
+                        digest.update(bytes)
+                    }
+                    Base64.getEncoder().encodeToString(digest.digest())
+                }
 
         /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
         fun findByLogin(userName: String): User? =

@@ -17,6 +17,7 @@ import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 import java.nio.charset.StandardCharsets
 import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import javax.crypto.Mac
@@ -47,11 +48,18 @@ class AuthenticationServiceImpl(
         private const val MAX_NONCE_USER = 100
     }
 
+    // before the cache: it starts hearing the other instances as it is made, and what it hears goes to these lists
+    private val userListeners = CopyOnWriteArrayList<(userId: Long) -> Unit>()
+
+    private val missedListeners = CopyOnWriteArrayList<() -> Unit>()
+
     private val cache = AccessContextCache(
         jwtSecret = jwtSecret,
         intentSecretStore = IntentSecretStore(),
         refreshTokenTtlDays = refreshTokenTtlDays,
         events = sessionEvents,
+        onUserEndedElsewhere = ::userSessionsEnded,
+        onNoticesMissed = ::noticesMissed,
     )
     private val nonceStore = NonceStore()
 
@@ -145,9 +153,87 @@ class AuthenticationServiceImpl(
         // Once the change commits, again, and by the user, not by the sessions found now: a read under way may put
         // one of those back from a row its transaction still saw, and a sign-in or renewal that came before the
         // commit made a session with what the user still was — which was not there to be found.
-        StoreTransactions.BEAN.getOrNull()?.afterCommit {
-            cache.endSessions(ended)
-            cache.endSessionsOf(userId)
+        //
+        // And only then are the ones signed in as the user without a session told (the remote views): before the
+        // commit the user could still sign in to one with what they are about to stop being, and a change that is
+        // rolled back signs no one out. Outside a transaction, "once it commits" is now.
+        val transactions = StoreTransactions.BEAN.getOrNull()
+        if (transactions == null) {
+            tellUserSessionsEnded(userId)
+            return
+        }
+        transactions.afterCommit {
+            // The remote views of this instance first — telling them only starts their own work, and needs nothing
+            // that can fail —, and the other instances last, whatever happens to the passes over the sessions in
+            // between (a database that is slow to answer, a notice that fails): one step failing must not leave the
+            // user's remote views signed in with no one the wiser.
+            userSessionsEnded(userId)
+            try {
+                cache.endSessions(ended)
+                cache.endSessionsOf(userId)
+            } finally {
+                cache.tellUserSessionsEnded(userId)
+            }
+        }
+    }
+
+    // :: What is signed in as a user and holds no session
+
+    /**
+     * Calls [listener] with the id of each user whose sessions were ended ([endSessionsOf]) — here, once the change
+     * that ended them is committed, or on another instance, which told this one ([SessionEvents]). For what is signed
+     * in as the user on this instance and holds no session to be refused: a remote view, whose presenters run here.
+     * Closing the result stops it.
+     *
+     * The listener runs on the thread that brought the notice — a request's, the mesh's, the database listener's:
+     * it must not take long.
+     */
+    fun onUserSessionsEnded(listener: (userId: Long) -> Unit): AutoCloseable {
+        userListeners += listener
+        return AutoCloseable { userListeners -= listener }
+    }
+
+    /**
+     * Calls [listener] when notices of the other instances may have been missed (the connection that brings them was
+     * lost and is back): a user's sessions may have been ended meanwhile, and nobody said so. Whoever keeps a user
+     * signed in checks it against the database then ([userStamp]). Closing the result stops it.
+     */
+    fun onNoticesMissed(listener: () -> Unit): AutoCloseable {
+        missedListeners += listener
+        return AutoCloseable { missedListeners -= listener }
+    }
+
+    /**
+     * What the sessions of user [userId] stand on — the login, the roles and the password's verifier — as one value:
+     * it changes when any of them does (a password written again gets a new salt, so even the same password changes
+     * it). `null` when there is no such user. Kept at a sign-in and compared later, it tells whether the user is still
+     * what they signed in as, when no notice can be trusted to have said so ([onNoticesMissed]).
+     */
+    fun userStamp(userId: Long): String? = UserRepositoryImpl.sessionStampOf(userId)
+
+    /** The sessions of [userId] were ended here: this instance's listeners hear it, and the other instances are told. */
+    private fun tellUserSessionsEnded(userId: Long) {
+        userSessionsEnded(userId)
+        cache.tellUserSessionsEnded(userId)
+    }
+
+    private fun userSessionsEnded(userId: Long) {
+        for (listener in userListeners) {
+            try {
+                listener(userId)
+            } catch (e: Exception) {
+                LOG.error("Telling that the sessions of user {} ended", userId, e)
+            }
+        }
+    }
+
+    private fun noticesMissed() {
+        for (listener in missedListeners) {
+            try {
+                listener()
+            } catch (e: Exception) {
+                LOG.error("Telling that notices of ended sessions may have been missed", e)
+            }
         }
     }
 

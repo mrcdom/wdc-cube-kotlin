@@ -77,6 +77,17 @@ class ExpiredApplicationsTest {
     }
 
     @Test
+    fun theApplicationsAlive_areTheOnesMade_andNotTheOnesReleased() {
+        val first = newApp("alive-first")
+        val second = newApp("alive-second")
+        assertEquals(setOf(first, second), registry.applications().toSet())
+
+        first.release()
+
+        assertEquals(listOf(second), registry.applications())
+    }
+
+    @Test
     fun pastItsLife_withoutASocket_theApplicationIsReleased() {
         val app = newApp("expired-without-socket")
         app.remote.expireMoment = System.currentTimeMillis() - 1

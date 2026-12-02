@@ -16,7 +16,9 @@ import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
  * its own on [ResourceCall].
  *
  * With the authentication service (security on) it is a SCRAM-SHA-256 exchange ([Scram]): the password never leaves
- * this process, and the server must prove it holds the user's verifier. Without it, the password is checked against
+ * this process, and the server must prove it holds the user's verifier. The session the exchange makes is the
+ * client's from then on; where the service holds none ([AuthenticationService.holdsSession] — the server's own
+ * process), it is ended as soon as it proved the password. Without it, the password is checked against
  * the verifier here. `null` when the credentials are wrong; too many failures for the user make it wait
  * ([br.com.wdc.framework.domain.exception.TooManyRequestsException]).
  */
@@ -59,6 +61,10 @@ class CredentialsCheck(private val userName: String, private val password: Strin
             authService.logout(authResult.refreshToken)
             return null
         }
+        // In the server's own process (a remote view's presenters) the session only proved the password: nothing
+        // will ever send its tokens, and the page is signed in as the user without it. Ended now, it does not stay
+        // for as long as its refresh token would have lasted.
+        if (!authService.holdsSession) authService.logout(authResult.refreshToken)
         return Subject.create(users[0])
     }
 

@@ -7,7 +7,7 @@ It has five responsibilities:
 - **WebSocket** (`/dispatcher/{id}`) — for the React client (remote view) — [architecture](../../../docs/architecture-react.md)
 - **Static files** — serves the web clients: the React client at the root (`/index.html`) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`)
 - **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users, and a warning when security is off; unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
-- **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
+- **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a user whose sessions were ended (their remote views are signed out everywhere), a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
 
 On startup, it builds the connection pool, creates the missing tables and runs the migrations.
 
@@ -33,7 +33,7 @@ The backend reads `config/application.toml` in the work directory. It needs `sec
 - **Security** — with `security.jwt.secret`, the API requires authentication. The secret must be a random value of at least 32 bytes (`openssl rand -hex 32`): the backend refuses to start with a shorter one, or with the text the example shows (`JwtSecretRule`; the error names the key and the rule, not the value). Without it, the backend refuses to start, unless `security.insecure = true`: then the API is open, for a local run only.
 - **Server** — port and CORS.
 - **Management** — with `management.token`, the metrics at `/metrics` (see below).
-- **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.
+- **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the users whose sessions were ended, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.
 
 The log is configured by `config/logback.xml` and written to `log/`, with rotation.
 
@@ -60,7 +60,7 @@ scrape_configs:
 What the meters count, where it is not obvious:
 
 - **Sign-ins** are counted only with security on (`security.jwt.secret`; without it the remote view checks the password in the repository). `refused`: wrong password, unknown user, or a bad, expired or foreign nonce; `throttled`: the per-user wait only (the per-address 429 of `/api/auth` never reaches the sign-in). A refused renewal is not counted.
-- `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included), whether or not this one held the session.
+- `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included, and the session each remote view's sign-in makes and ends at once), whether or not this one held the session. On PostgreSQL without the mesh, an instance hears its own notices too, and counts them.
 - `store_remote_messages_seconds{outcome="failed"}`: a message that could not be read, or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
 - `store_remote_transactions_total{event="refused"}`: refused by the caps on open transactions (429) only; `rolledback` includes a doomed commit (409).
 - `store_cluster_messages_sent_total` counts each publish once, whatever the number of peers, even with none connected; `store_cluster_connections_total`, this instance's connections to others becoming ready, reconnections included.
