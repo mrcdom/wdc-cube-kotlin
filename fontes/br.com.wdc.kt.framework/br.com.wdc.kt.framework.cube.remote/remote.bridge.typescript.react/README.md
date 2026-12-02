@@ -4,7 +4,7 @@ React bindings for the TypeScript client of the **remote Cube MVP** protocol, [`
 
 It knows nothing about any application: which views exist, how they look and what they say belong to the React shell that consumes it (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The Kotlin/JS counterpart is [`framework-cube-remote-bridge-react`](../remote.bridge.kotlin.react/).
 
-The package name is `wdc-cube-remote-bridge-react`, to be published on npm with the framework's version (0.5.0; not published yet):
+The package name is `wdc-cube-remote-bridge-react`, on npm from 0.5.0, with the framework's version:
 
 ```bash
 npm install wdc-cube-remote-bridge-react wdc-cube-remote-bridge react history universal-cookie
