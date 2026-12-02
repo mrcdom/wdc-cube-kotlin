@@ -22,6 +22,7 @@ import br.com.wdc.store.persistence.rest.RemoteTransactions
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteUserSessions
 import br.com.wdc.store.view.remote.VirtualThreadFactory
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -112,6 +113,10 @@ class BusinessContext(private val config: AppConfig) {
                 (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.let { auth ->
                     val cleanup = auth.startCleanup(scheduledExecutor)
                     cleanUp.push { cleanup.close() }
+                    // a remote view is signed in as its user with no token to refuse: it is signed out when the
+                    // user's sessions are ended, on this instance or on another
+                    val remoteUsers = RemoteUserSessions().follow(auth)
+                    cleanUp.push { remoteUsers.close() }
                 }
             }
 

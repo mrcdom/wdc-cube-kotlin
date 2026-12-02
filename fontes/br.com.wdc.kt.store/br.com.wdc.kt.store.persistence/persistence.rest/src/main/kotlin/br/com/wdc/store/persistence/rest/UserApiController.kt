@@ -31,7 +31,8 @@ import javax.crypto.Cipher
  *
  * **Sessions follow the user**: a change of the user's roles, login or password, or the user's deletion, ends the
  * user's sessions on every instance ([AuthenticationService.endSessionsOf]) — a token never decides with what the user
- * no longer is, and whoever held a session with the old password does not keep it past the new one.
+ * no longer is, and whoever held a session with the old password does not keep it past the new one. The remote views
+ * signed in as the user are signed out with them, once the change is committed.
  */
 internal object UserApiController {
 

@@ -29,12 +29,21 @@ interface AuthenticationService {
 
     /**
      * Ends every session of the user, on every server instance, so that no token decides with what the user no longer
-     * is: called when the user's roles, login or password change, and when the user is deleted. A client keeps no one else's
-     * sessions: there, it does nothing.
+     * is: called when the user's roles, login or password change, and when the user is deleted. What is signed in as
+     * the user on a server and holds no session — a remote view, whose presenters run there — is signed out too, once
+     * the change is committed. A client keeps no one else's sessions: there, it does nothing.
      */
     suspend fun endSessionsOf(userId: Long) {}
 
     // :: The session a client holds. The server holds none: there, these do nothing.
+
+    /**
+     * Whether this service holds the session a [login] makes, and sends its tokens with the calls that follow: a
+     * client's does. The server's does not — whoever signs in through it in the server's own process (a remote view's
+     * presenters) proved a password and has no call to authorize with the session, which is then ended at once
+     * instead of lasting, unused, for as long as its refresh token would.
+     */
+    val holdsSession: Boolean get() = false
 
     fun writeAuthState(out: ExtensibleObjectOutput) {}
 

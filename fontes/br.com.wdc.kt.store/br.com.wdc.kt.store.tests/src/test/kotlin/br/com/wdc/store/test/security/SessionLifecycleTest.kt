@@ -137,6 +137,9 @@ class AppSessionLifecycleTest {
         var generation = 1
         var signedOut = false
 
+        /** A client's service holds its session. */
+        override val holdsSession: Boolean get() = true
+
         override fun writeAuthState(out: ExtensibleObjectOutput) {
             out.beginObject()
             out.name("generation").value(generation.toLong())

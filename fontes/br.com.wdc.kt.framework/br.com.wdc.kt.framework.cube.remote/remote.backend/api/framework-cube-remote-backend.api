@@ -51,6 +51,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Companion;
 	public static final field FLUSH_INTERVAL_MS J
 	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public final fun applications ()Ljava/util/List;
 	public final fun arrived (Ljava/lang/String;)V
 	public final fun get (Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getActiveSessionCount ()I

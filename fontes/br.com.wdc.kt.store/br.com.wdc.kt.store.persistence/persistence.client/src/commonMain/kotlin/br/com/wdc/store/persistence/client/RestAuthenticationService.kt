@@ -18,6 +18,9 @@ class RestAuthenticationService(private val config: RestConfig) : Authentication
         config.setAuthClientInstance(authClient)
     }
 
+    /** The client's own session: its tokens go with every call that follows the sign-in. */
+    override val holdsSession: Boolean get() = true
+
     override suspend fun challenge(userName: String): ChallengeResult = authClient.challenge(userName)
 
     /** `null` when the server refuses the proof (401); too many failures: `TooManyRequestsException` (429). */

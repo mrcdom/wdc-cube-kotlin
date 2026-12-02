@@ -50,6 +50,13 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     val activeSessionCount: Int get() = apps.size
 
     /**
+     * The applications of the sessions alive now, for what the host has to ask of each one — to sign out the ones of a
+     * user whose access ended, for example. A snapshot: a session made or released meanwhile may be missing or still
+     * in it. What is asked of an application runs as an action of its own, never from the caller's thread.
+     */
+    fun applications(): List<RemoteApplication> = ArrayList(apps.values)
+
+    /**
      * The session [id], made on its first message ([request]): the application goes where the client is before
      * answering ([initialPath]).
      */

@@ -41,5 +41,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted |
 | [0034](0034-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
 | [0035](0035-a-login-is-one-users-however-it-is-typed.md) | A login is one user's, however it is typed | Accepted |
+| [0036](0036-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

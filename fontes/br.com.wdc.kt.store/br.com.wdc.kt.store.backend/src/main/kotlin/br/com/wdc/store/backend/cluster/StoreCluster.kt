@@ -11,18 +11,21 @@ import io.micrometer.core.instrument.Metrics
  * What the WDC Store's instances tell each other on the [mesh]:
  *
  * - **a session ended** (signed out, or renewed into a new one): the others drop it from memory ([sessionEvents]);
+ * - **the sessions of a user were ended** (the user's password, roles or login changed, or the user was deleted): the
+ *   others sign out the remote views signed in as that user ([sessionEvents]);
  * - **a product image changed**: the others drop it from their image cache;
  * - **a remote view session was made here**: its tab moved to this instance, and the one it was on lets go of its
  *   copy, if no socket holds it there.
  *
  * When another instance connects (it may have published something while it could not), this one drops every session
- * and every image it holds — they are read again from the database. Remote view sessions are left to expire.
+ * and every image it holds — they are read again from the database —, and checks the user of each remote view signed
+ * in here against the database. Remote view sessions that moved are left to expire.
  */
 class StoreCluster(val mesh: ClusterMesh) {
 
     init {
         // the series exist from the start, at zero, not from the first message
-        for (type in listOf(SESSION_ENDED, IMAGE_CHANGED, REMOTE_SESSION_MADE)) {
+        for (type in listOf(SESSION_ENDED, USER_SESSIONS_ENDED, IMAGE_CHANGED, REMOTE_SESSION_MADE)) {
             Metrics.counter("store.cluster.messages.sent", "type", type)
             Metrics.counter("store.cluster.messages.received", "type", type)
         }
@@ -31,18 +34,22 @@ class StoreCluster(val mesh: ClusterMesh) {
 
     companion object {
         const val SESSION_ENDED = "session-ended"
+        const val USER_SESSIONS_ENDED = "user-sessions-ended"
         const val IMAGE_CHANGED = "image-changed"
         const val REMOTE_SESSION_MADE = "remote-session-made"
 
         private val LOG = Log.getLogger("StoreCluster")
     }
 
-    /** The sessions that end, told to and by the other instances. */
+    /** The sessions that end, and the users whose sessions were ended, told to and by the other instances. */
     val sessionEvents: SessionEvents = object : SessionEvents {
         override fun sessionEnded(sessionId: String) = mesh.publish(SESSION_ENDED, sessionId)
 
-        override fun listen(onEnded: (sessionId: String) -> Unit, onMissed: () -> Unit) {
+        override fun userSessionsEnded(userId: Long) = mesh.publish(USER_SESSIONS_ENDED, userId.toString())
+
+        override fun listen(onEnded: (sessionId: String) -> Unit, onUserEnded: (userId: Long) -> Unit, onMissed: () -> Unit) {
             mesh.on(SESSION_ENDED, onEnded)
+            mesh.on(USER_SESSIONS_ENDED) { id -> id.toLongOrNull()?.let(onUserEnded) }
             mesh.onMissed(onMissed)
         }
     }
