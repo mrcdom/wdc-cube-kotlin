@@ -6,4 +6,10 @@ package br.com.wdc.framework.cube.remote
  */
 interface WebSocketConnection {
     fun sendText(text: String)
+
+    /**
+     * Whether the socket can still carry a message. A session attached to a closed one is held by nothing: it expires
+     * as one with no connection does.
+     */
+    val isOpen: Boolean get() = true
 }

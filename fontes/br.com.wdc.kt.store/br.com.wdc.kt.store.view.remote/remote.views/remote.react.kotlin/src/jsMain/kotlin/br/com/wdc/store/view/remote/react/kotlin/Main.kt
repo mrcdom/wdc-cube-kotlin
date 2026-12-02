@@ -5,6 +5,7 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViews
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
 import br.com.wdc.store.i18n.browserInsecure
 import br.com.wdc.store.i18n.browserOutdated
+import br.com.wdc.store.i18n.browserTakenOver
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreTheme
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.views.registerStoreViews
@@ -25,6 +26,7 @@ fun main() {
     // the bridge's own alert (a page older than the host) in the user's language too
     val bridge = RemoteBridge().apply {
         outdatedMessage = messages.browserOutdated()
+        takenOverMessage = messages.browserTakenOver()
         insecureMessage = messages.browserInsecure()
     }
     val views = RemoteViews(bridge).registerStoreViews()

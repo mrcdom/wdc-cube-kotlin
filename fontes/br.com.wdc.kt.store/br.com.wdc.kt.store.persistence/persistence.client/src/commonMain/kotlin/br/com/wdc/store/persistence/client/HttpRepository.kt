@@ -32,22 +32,23 @@ abstract class HttpRepository<E, C, K>(
             }
             out.endObject()
         }
-        var success = false
+        var success: Boolean? = null
         var id = -1L
         var stored: E? = null
         response.readObject { name ->
             when (name) {
-                "success" -> success = InputCoerceUtils.asBoolean(response) == true
+                "success" -> success = readBoolean("insert", name, response)
                 "id" -> InputCoerceUtils.asLong(response)?.let { id = it }
                 "entity" -> stored = codec.readEntity(response)
                 else -> response.skipValue()
             }
         }
-        if (success) {
+        val inserted = success ?: throw missing("insert", "success")
+        if (inserted) {
             val completed = stored
             if (completed != null) fill(bean, completed) else if (id >= 0) codec.setGeneratedId(bean, id)
         }
-        return success
+        return inserted
     }
 
     /**
@@ -64,12 +65,12 @@ abstract class HttpRepository<E, C, K>(
     override suspend fun update(newBean: E, oldBean: E?, projection: E?): Boolean {
         val effective = projection ?: codec.computeProjection(newBean, oldBean ?: codec.readEntity(JsonStreamReader("{}")))
         val response = post("update") { codec.writeEntityProjected(it, newBean, effective) }
-        var success = false
+        var success: Boolean? = null
         response.readObject { name ->
-            if (name == "success") success = InputCoerceUtils.asBoolean(response) == true else response.skipValue()
+            if (name == "success") success = readBoolean("update", name, response) else response.skipValue()
         }
-        return success
+        return success ?: throw missing("update", "success")
     }
 
-    override suspend fun delete(criteria: C): Int = readCount(postCriteria("delete", criteria))
+    override suspend fun delete(criteria: C): Int = readCount("delete", postCriteria("delete", criteria))
 }

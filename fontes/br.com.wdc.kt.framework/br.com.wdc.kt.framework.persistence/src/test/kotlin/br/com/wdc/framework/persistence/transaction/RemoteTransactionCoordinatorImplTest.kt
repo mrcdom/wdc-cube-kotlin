@@ -675,9 +675,52 @@ class RemoteTransactionCoordinatorImplTest {
         assertEquals("open", coordinator.status(outer, "user:1"))
 
         coordinator.commit(inner, "user:1")
-        now.addAndGet(1_100)
+        // the wait is over just now: its caller has the idle time, from here, to come back to it
+        coordinator.reapExpired()
+        assertEquals("open", coordinator.status(outer, "user:1"))
+        now.addAndGet(1_000)
+        coordinator.reapExpired()
+        assertEquals("open", coordinator.status(outer, "user:1"))
+        now.addAndGet(1)
         coordinator.reapExpired()
         assertEquals("rolledback", coordinator.status(outer, "user:1"))
+    }
+
+    @Test
+    fun theSameBeginSentAgainWhileTheFirstWaitsItsTurn_isAnsweredByTheFirst_notRefused() {
+        val coordinator = coordinator(RemoteTransactionOptions(queueWaitMs = 600))
+        val ahead = coordinator.open("user:1")
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val first = executor.submit<String> {
+                coordinator.begin(
+                    txId = "resent",
+                    ownerKey = "user:1",
+                )
+            }
+            Thread.sleep(100)
+            val again = executor.submit<String> {
+                coordinator.begin(
+                    txId = "resent",
+                    ownerKey = "user:1",
+                )
+            }
+            Thread.sleep(100)
+            assertFalse(first.isDone || again.isDone, "both wait")
+
+            coordinator.rollback(ahead, "user:1")
+            assertEquals("resent", first.get(5, TimeUnit.SECONDS))
+            // the turn it waited for is the one its own first sending holds: waiting on would end in a refusal, and
+            // the client that got one rolls the id back — the transaction just opened
+            assertEquals("resent", again.get(5, TimeUnit.SECONDS))
+            assertEquals(2, db.acquired.get(), "one transaction for the two sendings")
+            assertEquals(0, coordinator.stats().rejectedByLimit)
+        } finally {
+            executor.shutdownNow()
+        }
+        coordinator.commit("resent", "user:1")
+        // and the turn is one, given back once
+        coordinator.open("user:1").also { coordinator.rollback(it, "user:1") }
     }
 
     // :: The outcome a client that lost the commit's answer decides by
@@ -723,5 +766,64 @@ class RemoteTransactionCoordinatorImplTest {
         assertEquals("committed", coordinator.status(txId, "user:1"))
         coordinator.commit(txId, "user:1") // and now the same commit again is a no-op
         assertEquals(listOf(1), db.ids())
+    }
+
+    @Test
+    fun whileItsAfterCommitTasksRun_theStatusSaysCommitted_notOpen() {
+        val running = java.util.concurrent.CountDownLatch(1)
+        val letGo = java.util.concurrent.CountDownLatch(1)
+        val service = TransactionServiceImpl { db.dataSource }
+        val coordinator = coordinator()
+        val txId = coordinator.open("user:1")
+        coordinator.request(txId, "user:1") {
+            runBlocking {
+                service.required {
+                    db.insertInCurrentTx(1)
+                    service.afterCommit {
+                        running.countDown()
+                        letGo.await(10, TimeUnit.SECONDS)
+                    }
+                }
+            }
+        }
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val commit = executor.submit { coordinator.commit(txId, "user:1") }
+            assertTrue(running.await(5, TimeUnit.SECONDS))
+            // the commit's answer was lost, and the client asks: "open" would have it roll back, and fail, what is done
+            assertEquals("committed", coordinator.status(txId, "user:1"))
+            coordinator.commit(txId, "user:1") // the same commit again: done already
+            assertFailsWith<TransactionConflictException> { coordinator.rollback(txId, "user:1") }
+            letGo.countDown()
+            commit.get(5, TimeUnit.SECONDS)
+        } finally {
+            letGo.countDown()
+            executor.shutdownNow()
+        }
+        assertEquals("committed", coordinator.status(txId, "user:1"))
+        assertEquals(listOf(1), db.ids())
+    }
+
+    @Test
+    fun aCommitTheDatabaseRefuses_isRememberedAsRolledBack_andItsIdOpensNoOther() {
+        val coordinator = coordinator()
+        val txId = coordinator.open("user:1")
+        coordinator.request(txId, "user:1") { db.insertInCurrentTx(1) }
+        db.failNextCommit = true
+
+        assertFailsWith<TransactionSystemException> { coordinator.commit(txId, "user:1") }
+
+        assertEquals("rolledback", coordinator.status(txId, "user:1"))
+        assertEquals(1, coordinator.stats().rolledBack)
+        assertFailsWith<TransactionConflictException> {
+            coordinator.begin(
+                txId = txId,
+                ownerKey = "user:1",
+            )
+        }
+        // asked again, the commit is told what became of it; the rollback is done already
+        assertFailsWith<TransactionConflictException> { coordinator.commit(txId, "user:1") }
+        coordinator.rollback(txId, "user:1")
+        assertEquals(emptyList(), db.ids())
     }
 }

@@ -1,6 +1,13 @@
 import type { ScopeCoordinator } from './ScopeCoordinator.js'
 import type { BrowserScope, FormMapType } from './types.js'
-import { BROWSER_VSID, CAUTHED, KEEP_ALIVE_INTERVAL, PROTOCOL_VERSION } from './constants.js'
+import {
+  BROWSER_VSID,
+  CAUTHED,
+  CLOSE_SESSION_INVALID,
+  CLOSE_TAKEN_OVER,
+  KEEP_ALIVE_INTERVAL,
+  PROTOCOL_VERSION,
+} from './constants.js'
 import { SecretValue } from './SecretValue.js'
 
 export class FlushRequestContext {
@@ -152,7 +159,17 @@ export class FlushRequestContext {
     const socket = (this.socket = new WebSocket(url, ['wdc']))
     ;(socket as unknown as Record<string, unknown>).withCredentials = true
 
+    // the browser may tell the end of a socket twice — an error, then the close: it ends once
+    let ended = false
     const handleDisconnect = (cause: unknown) => {
+      if (ended) {
+        return
+      }
+      ended = true
+      // the end of a socket another one replaced says nothing of the connection
+      if (this.socket !== null && this.socket !== socket) {
+        return
+      }
       this.socket = null
       this.helloSent = false
       this.helloAnswered = false
@@ -209,9 +226,14 @@ export class FlushRequestContext {
 
     socket.onclose = (event: CloseEvent) => {
       // the host does not know this session: a new page, with the session the host plants with it
-      if (event.code === 4001) {
+      if (event.code === CLOSE_SESSION_INVALID) {
         app.sessionInvalid()
         return
+      }
+      // another connection took the session over (another tab with the same id): this page stops. A socket this
+      // page itself replaced is not told so
+      if (event.code === CLOSE_TAKEN_OVER && this.socket === socket) {
+        app.markTakenOver()
       }
       handleDisconnect(event)
     }
@@ -244,6 +266,11 @@ export class FlushRequestContext {
       // the answer to the hello says the last request the host ran: the ones after it go again
       if (response.ping) {
         me.lastSentRequestId = response.requestId
+        // the host ran, under this session, requests this page did not make (another page's): this page numbers
+        // its next one after them, or the host would take it for one already run
+        if (response.requestId >= me.requestCount) {
+          me.requestCount = response.requestId + 1
+        }
       }
 
       for (let i = me.lastProcessedId + 1; i <= response.requestId; i++) {

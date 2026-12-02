@@ -1,5 +1,7 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
+import kotlin.test.assertFailsWith
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.exception.BusinessException
 import br.com.wdc.store.domain.user.User
@@ -272,5 +274,19 @@ abstract class AbstractUserRepositoryTest {
             runBlocking { repo().delete(UserCriteria()) }
         }
         assertEquals(3, repo().count(UserCriteria()))
+    }
+
+    @Test
+    fun aLoginTooLongToSignInWith_isRefused_whereItWouldBeWritten() = runBlocking {
+        // stored, it could never sign in: a session and a sign-in challenge keep at most 100 characters of it
+        val tooLong = "u".repeat(101)
+        assertFailsWith<InvalidRequestException> {
+            repo().insert(User().apply { userName = tooLong; name = "Too long"; password = VERIFIER; roles = "CUSTOMER" })
+        }
+        assertFailsWith<InvalidRequestException> {
+            repo().update(User().apply { id = DBReset.FULANO_ID; userName = tooLong })
+        }
+        assertEquals(0, repo().count(UserCriteria().withUserName(tooLong)))
+        Unit
     }
 }

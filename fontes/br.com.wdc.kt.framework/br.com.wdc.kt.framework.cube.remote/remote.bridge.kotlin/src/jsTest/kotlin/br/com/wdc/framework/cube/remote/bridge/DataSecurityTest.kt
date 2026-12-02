@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -39,6 +41,39 @@ class DataSecurityTest {
         assertNotEquals(Base64.decode(first).copyOf(12).toList(), Base64.decode(second).copyOf(12).toList())
         assertEquals("fulano", host.b64Decipher(first))
         assertEquals("fulano", host.b64Decipher(second))
+    }
+
+    @Test
+    fun aHandshakeThatEndsLate_doesNotTakeThePlaceOfTheNewerOne() = runTest {
+        val client = DataSecurity()
+        val hostOfTheOldSocket = DataSecurity()
+        val host = DataSecurity()
+        client.startHandshake()
+        val oldHostKey = hostOfTheOldSocket.startHandshake()
+
+        // the answer of a socket that dropped is still being worked on when the next socket starts its handshake
+        val late = launch(start = CoroutineStart.UNDISPATCHED) {
+            runCatching {
+                client.completeHandshake(
+                    serverKey = oldHostKey,
+                    sessionId = "session-1",
+                )
+            }
+        }
+        val clientKey = client.startHandshake()
+        val hostKey = host.startHandshake()
+        late.join()
+
+        // the key in use is the one agreed on the new socket
+        client.completeHandshake(
+            serverKey = hostKey,
+            sessionId = "session-1",
+        )
+        host.completeHandshake(
+            serverKey = clientKey,
+            sessionId = "session-1",
+        )
+        assertEquals("fulano", host.b64Decipher(client.b64Cipher("fulano")))
     }
 
     @Test

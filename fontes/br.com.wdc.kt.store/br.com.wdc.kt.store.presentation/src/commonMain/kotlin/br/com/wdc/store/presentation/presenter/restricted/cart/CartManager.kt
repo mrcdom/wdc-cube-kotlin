@@ -1,11 +1,23 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.cart.calls.PurchaseCreate
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
+import kotlinx.coroutines.CancellationException
 
 class CartManager {
+
+    companion object {
+        private val LOG = Log.getLogger("CartManager")
+
+        /** The most units of one product a cart holds: what is asked beyond it stays at it. */
+        const val MAX_QUANTITY = 9_999
+
+        /** [quantity] within what a cart item may hold, however far out it was asked (the sum is made wide). */
+        private fun capped(quantity: Long): Int = quantity.coerceIn(1L, MAX_QUANTITY.toLong()).toInt()
+    }
 
     /**
      * What a cart keeps between page reloads: whose it is and how many of each product, in the cart's order. Written
@@ -63,14 +75,14 @@ class CartManager {
         var isNew = true
         for (item in cart) {
             if (item.id == product.id) {
-                item.quantity += quantity
+                item.quantity = capped(item.quantity.toLong() + quantity)
                 isNew = false
                 break
             }
         }
 
         if (isNew) {
-            cart.add(CartItem.create(product, quantity))
+            cart.add(CartItem.create(product, capped(quantity.toLong())))
         }
         // in both cases the cart changed: the header counter depends on this notice
         for (listener in ArrayList(changeListenerMap.values)) {
@@ -83,7 +95,7 @@ class CartManager {
 
         for (cartItem in cart) {
             if (cartItem.id == productId) {
-                cartItem.quantity = quantity
+                cartItem.quantity = capped(quantity.toLong())
                 found = true
                 break
             }
@@ -120,7 +132,12 @@ class CartManager {
         return modified
     }
 
-    /** Buys what is in the cart ([PurchaseCreate]), empties it and tells the listeners; answers the purchase id. */
+    /**
+     * Buys what is in the cart ([PurchaseCreate]), empties it and tells the listeners; answers the purchase id.
+     * Once the purchase is recorded it is made, whatever a listener does: a listener that fails (the home reloading
+     * its panels with the network gone) is logged, and the caller still gets the purchase — told of a failure, the
+     * user would buy it all again.
+     */
     suspend fun commit(subject: Subject): Long {
         val purchaseId = PurchaseCreate(
             userId = subject.id!!,
@@ -129,11 +146,21 @@ class CartManager {
         clear()
 
         for (listener in ArrayList(changeListenerMap.values)) {
-            listener()
+            try {
+                listener()
+            } catch (caught: Exception) {
+                LOG.error("A cart listener failed after purchase $purchaseId", caught)
+            }
         }
 
         for (listener in ArrayList(commitListenerMap.values)) {
-            listener()
+            try {
+                listener()
+            } catch (caught: CancellationException) {
+                throw caught
+            } catch (caught: Exception) {
+                LOG.error("A cart listener failed after purchase $purchaseId", caught)
+            }
         }
         return purchaseId
     }

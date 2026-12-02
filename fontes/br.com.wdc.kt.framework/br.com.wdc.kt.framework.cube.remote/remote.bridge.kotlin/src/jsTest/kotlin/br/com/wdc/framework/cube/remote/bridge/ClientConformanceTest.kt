@@ -137,6 +137,13 @@ class ClientConformanceTest {
                         socket.onclose(js("new CloseEvent('close', init)"))
                         delay(50)
                     }
+                    step.socketError != undefined -> socket().onerror(js("new Event('error')"))
+                    step.expectReconnect != undefined -> {
+                        val before = socketCount()
+                        repeat(250) { if (socketCount() == before) delay(20) }
+                        if (socketCount() == before) fail("the client did not connect again")
+                        seen = 0
+                    }
                     step.expectReload != undefined -> if (reloaded != (step.expectReload == true)) {
                         fail("expected reload = ${step.expectReload}")
                     }

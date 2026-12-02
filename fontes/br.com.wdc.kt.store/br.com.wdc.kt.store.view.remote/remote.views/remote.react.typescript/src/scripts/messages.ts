@@ -13,6 +13,7 @@ export type MessageKey =
   | 'browser.missingHomeContent'
   | 'browser.notConnected'
   | 'browser.outdated'
+  | 'browser.takenOver'
   | 'browser.tryNow'
   | 'browser.unexpectedError'
   | 'browser.uriNotReachable'
@@ -89,6 +90,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'browser.missingHomeContent': 'Missing content for the home page',
     'browser.notConnected': 'Not connected.',
     'browser.outdated': 'This page is out of date. Reload it to continue.',
+    'browser.takenOver': 'This page was opened in another tab or window. Reload it to continue here.',
     'browser.tryNow': 'Try now',
     'browser.unexpectedError': 'An unexpected error occurred',
     'browser.uriNotReachable': 'The URI {uri} is not reachable',
@@ -164,6 +166,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'browser.missingHomeContent': 'Falta o conteúdo da página inicial',
     'browser.notConnected': 'Sem conexão.',
     'browser.outdated': 'Esta página está desatualizada. Recarregue-a para continuar.',
+    'browser.takenOver': 'Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.',
     'browser.tryNow': 'Tentar agora',
     'browser.unexpectedError': 'Ocorreu um erro inesperado',
     'browser.uriNotReachable': 'O endereço {uri} não está acessível',

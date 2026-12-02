@@ -97,6 +97,29 @@ class ProductAndReceiptPlacesTest {
     }
 
     @Test
+    fun whatTheHomeComplainedAbout_isGone_onceTheUserDoesSomethingElse() {
+        runBlocking {
+            signIn("admin")
+            home().getProductsPanelScope().onOpenProduct(9_999_999L)
+            assertEquals(3, home().scope.errorCode)
+
+            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+
+            assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
+            assertEquals(0, home().scope.errorCode)
+            assertNull(home().scope.errorMessage)
+
+            home().getPurchasesPanelScope().onOpenReceipt(null)
+            assertEquals(7, home().scope.errorCode)
+
+            home().scope.onOpenCart()
+
+            assertEquals(0, home().scope.errorCode)
+            assertNull(home().scope.errorMessage)
+        }
+    }
+
+    @Test
     fun someoneElsesPurchase_isAReceiptThatDoesNotExist() {
         runBlocking {
             // the id comes from the user (the address, or a view that was tampered with): admin's purchase, asked by fulano

@@ -193,13 +193,15 @@ sequenceDiagram
     Browser->>Browser: Derives the same key
 ```
 
-The `appId` is `{random}.{HMAC-SHA256(random)}` (`RemoteAppSecurity`, Base62): only the server holds the HMAC key, so session ids cannot be forged. The key is random per process unless the application gives one (`RemoteAppSecurity.useKey`, needed when several instances serve the same clients). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
+The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, Base62): only the server holds the HMAC key, so session ids cannot be forged. The key is random per process unless the application gives one (`RemoteAppSecurity.useKey`, needed when several instances serve the same clients). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
 
 ---
 
 ## WebSocket Protocol
 
 Version 1. The client sends its version in the handshake (`protocol`, with `clientKey`); the host answers with the version it speaks, or — to a handshake with another version or none, and to any message before an accepted handshake — with `{"error": "unsupported-protocol", "protocols": [1]}`, after which the client stops and tells the user the page is out of date. The full specification, message by message, and the shared fixtures every host and client runs, are in [conformance/](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/conformance/README.md).
+
+**One page per session** ([ADR 0028](adr/0028-one-page-per-remote-session.md)). A connection another replaces is closed by the host with code 4002; the bridge stops and tells the user that the page was opened in another tab (the Store's clients say it in the user's language, `browser.takenOver`). A session attached to a closed connection expires like one with none; a message before any handshake makes no session; a request with an event is answered the first time it comes, even when nothing changed. Session ids and addresses are signed by the same key as different things (`sid:`, `addr:`).
 
 ### Client → Server (User Event)
 

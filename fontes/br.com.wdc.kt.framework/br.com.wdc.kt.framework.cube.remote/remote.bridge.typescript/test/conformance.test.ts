@@ -139,6 +139,14 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         socket!.readyState = FakeWebSocket.CLOSED
         socket!.onclose!(new CloseEvent('close', { code: step.closeSocket }))
         await delay(50)
+      } else if (step.socketError) {
+        socket!.onerror!(new Event('error'))
+      } else if (step.expectReconnect) {
+        const before = FakeWebSocket.opened.length
+        for (let attempt = 0; attempt < 250 && FakeWebSocket.opened.length === before; attempt++) await delay(20)
+        if (FakeWebSocket.opened.length === before) throw new Error('the client did not connect again')
+        socket = FakeWebSocket.opened[FakeWebSocket.opened.length - 1]
+        seen = 0
       } else if (step.expectReload !== undefined) {
         if (reloaded !== step.expectReload) throw new Error(`expected reload = ${step.expectReload}`)
       } else if (step.expectOutdated !== undefined) {

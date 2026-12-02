@@ -74,7 +74,8 @@ class DataGuard : ExecuteListener {
          * What [e] says of the request, when the request is at fault; otherwise `null`:
          * - a change the data refuses (SQLState class 23) is a [ConstraintViolationException];
          * - a value the column cannot hold — text too long (22001), a number out of its range (22003), a character
-         *   the database does not store (22021, PostgreSQL's NUL) — is an [InvalidRequestException].
+         *   the database does not store (22021, PostgreSQL's NUL) —, or a `LIKE` pattern that ends with its escape
+         *   character (22025), is an [InvalidRequestException].
          */
         fun violationOf(e: SQLException): InvalidRequestException? {
             val state = e.sqlState ?: return null
@@ -82,6 +83,7 @@ class DataGuard : ExecuteListener {
                 state == "22001" -> InvalidRequestException("A text is longer than its field holds")
                 state == "22003" -> InvalidRequestException("A number is out of the range its field holds")
                 state == "22021" -> InvalidRequestException("A text has a character the database does not store")
+                state == "22025" -> InvalidRequestException("A search pattern ends with an escape that escapes nothing")
                 state == "23502" -> ConstraintViolationException("A required field has no value")
                 state == "23503" || state == "23506" ->
                     ConstraintViolationException("A reference to a row that does not exist, or a row that is still referenced")

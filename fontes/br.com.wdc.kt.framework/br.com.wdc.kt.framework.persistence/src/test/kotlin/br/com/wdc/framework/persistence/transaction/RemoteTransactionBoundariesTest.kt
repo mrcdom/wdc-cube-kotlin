@@ -292,6 +292,51 @@ class RemoteTransactionBoundariesTest {
     // :: The exact instant
 
     @Test
+    fun aBeginAndARollbackOfTheSameIdAtOnce_leaveNoCountNorTurnBehind() {
+        val coordinator = coordinator(RemoteTransactionOptions(queueWaitMs = 200))
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            repeat(5_000) { round ->
+                val txId = "raced-$round"
+                val start = java.util.concurrent.CyclicBarrier(2)
+                val begin = executor.submit {
+                    start.await()
+                    try {
+                        coordinator.begin(
+                            txId = txId,
+                            ownerKey = "user:1",
+                        )
+                    } catch (_: br.com.wdc.framework.domain.exception.TransactionConflictException) {
+                        // the rollback came first: the begin is refused
+                    }
+                }
+                val rollback = executor.submit {
+                    start.await()
+                    // as soon as the transaction is there to be found — or at once, every few rounds
+                    var spins = if (round % 4 == 0) 0 else 1_000_000
+                    while (!coordinator.exists(txId) && spins-- > 0) Thread.onSpinWait()
+                    coordinator.rollback(txId, "user:1")
+                }
+                begin.get(10, TimeUnit.SECONDS)
+                rollback.get(10, TimeUnit.SECONDS)
+                // whichever came first, the id ends rolled back (again, if the begin came after the rollback's look)
+                coordinator.rollback(txId, "user:1")
+
+                assertEquals("rolledback", coordinator.status(txId, "user:1"), "round $round")
+                assertFalse(coordinator.hasOpenTransactionForOwner("user:1"), "round $round: the user is counted with one open")
+                assertEquals(0, coordinator.stats().openNow, "round $round")
+                assertEquals(0, db.openConnections.get(), "round $round")
+            }
+            // the turn was given back once per transaction, no more and no less: one at a time still
+            val held = coordinator.open("user:1")
+            assertFailsWith<TransactionLimitExceededException> { coordinator.open("user:1") }
+            coordinator.rollback(held, "user:1")
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
     fun aTransaction_isIdleOnlyPastTheTimeout_notAtIt() {
         val coordinator = coordinator(RemoteTransactionOptions(idleTimeoutMs = 1_000))
         val txId = coordinator.open(null)

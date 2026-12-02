@@ -3,6 +3,7 @@ package br.com.wdc.store.test.presentation
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -198,6 +199,43 @@ class HomePurchasesPanelTest {
             assertEquals(0, panel.page)
             assertEquals(3, panel.totalCount)
             assertFalse(panel.purchases.single().id in seededPurchases, "the purchase just made is the most recent")
+        }
+    }
+
+    @Test
+    fun aPageFarBeyondAnyStatement_inTheAddress_showsTheLastPageThatExists() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+
+            // an address is whatever the user types
+            assertTrue(app.flip("home?hm-page=${Int.MAX_VALUE}"))
+
+            assertEquals(1, panel().page, "two purchases, one per page: the second page is the last")
+            assertEquals(1, panel().purchases.size)
+            assertEquals(2, panel().totalCount)
+
+            // and the address the application publishes from now on is one it can open again
+            assertEquals(1, HomeKeys(app).purchasesPage)
+        }
+    }
+
+    @Test
+    fun aPageOrACapacityFarBeyondAnyStatement_fromTheView_isBroughtBackToWhatThePanelTakes() {
+        runBlocking {
+            signInAsAdmin()
+
+            panel().onItemSizeCapacityChanged(Int.MAX_VALUE)
+
+            assertEquals(HomePresenter.MAX_PAGE_SIZE, panel().pageSize)
+            assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
+
+            panel().onPageChange(Int.MAX_VALUE)
+
+            assertEquals(0, panel().page, "both purchases fit the first page: it is the last one")
+            assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
+            assertEquals(0, home().scope.errorCode)
+            assertEquals(null, app.scope.errorMessage)
         }
     }
 }

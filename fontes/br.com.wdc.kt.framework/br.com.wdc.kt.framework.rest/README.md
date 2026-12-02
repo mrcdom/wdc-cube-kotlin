@@ -246,7 +246,7 @@ openApi {
 
 ## Data policy
 
-The client of a repository RPC assembles the request: any criteria, any projection. A **data policy** (package `policy`) says, per role, what it may do with an entity's data — the rows it reaches, the fields it reads as they are or masked, the fields it writes, whether it deletes —, and the RPC applies it to every request. Set `rpc.policy` before `register`; it then takes over the authorization of the routes (`rule`, `scope` and the `sanitize*` hooks are not consulted) and the routes only require an authenticated caller. The model is **allow-wins**: a caller gets the grants of all their roles (`RestPrincipal.roles`), and the fields are decided **per row**, by the grants that reach that row.
+The client of a repository RPC assembles the request: any criteria, any projection. A **data policy** (package `policy`) says, per role, what it may do with an entity's data — the rows it reaches, the fields it reads as they are or masked, the fields it writes, whether it deletes —, and the RPC applies it to every request. Set `rpc.policy` before `register`; it then takes over the authorization of the routes (`rule`, `scope` and the `sanitize*` hooks are not consulted) and the routes only require an authenticated caller. The model is **allow-wins**: a caller gets the grants of all their roles (`RestPrincipal.roles`), and the fields are decided **per row**, by the grants that reach that row. With a policy, every route of the RPC asks for an authenticated caller when the API has `security` — also on a path declared public: to a policy, a caller with no principal means security is off.
 
 ```kotlin
 val ORDER = EntityDescriptor("order", ::Order, ::OrderCriteria) {

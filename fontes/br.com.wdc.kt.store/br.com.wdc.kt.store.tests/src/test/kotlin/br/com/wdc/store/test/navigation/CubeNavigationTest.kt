@@ -511,8 +511,13 @@ class CubeNavigationTest {
         val nav = app.navigate<TestApp>()
         nav.step(TestPlace.ROOT).step(selfRedirecting)
 
-        assertThrows(AssertionError::class.java) { runBlocking { nav.execute(CubeIntent()) } }
-        Unit // a test method that returns a value (the exception) is not run by JUnit
+        val failure = assertThrows(IllegalStateException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
+        assertEquals("Navigation recursion detected", failure.message)
+
+        // the navigation that gave up is over: the application is where it was, and the next one runs
+        assertEquals(1, app.presenterCount())
+        assertTrue(kotlinx.coroutines.withTimeout(1000) { navigate(TestPlace.ROOT, TestPlace.HOME) })
+        Unit // a test method that returns a value is not run by JUnit
     }
 
     // ---------------------------------------------------------------

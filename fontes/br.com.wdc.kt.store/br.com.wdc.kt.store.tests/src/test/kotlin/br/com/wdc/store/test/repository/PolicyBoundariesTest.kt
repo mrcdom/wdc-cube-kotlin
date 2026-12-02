@@ -365,4 +365,16 @@ class PolicyBoundariesTest {
             )
         }
     }
+
+    @Test
+    fun aLineSentOnItsOwn_withAPurchaseThatNamesNone_isRefusedByThePolicy() {
+        // an empty purchase has no key: taken for "a new one", the line passed the policy and only the column stopped it
+        env.loginAs("fulano")
+        assertHttp(403) {
+            env.postJson(
+                path = "/api/repo/purchase-item/insert",
+                body = """{"amount":1,"product":{"id":${DBReset.FLASH_DRIVE_2GB_ID}},"purchase":{}}""",
+            )
+        }
+    }
 }

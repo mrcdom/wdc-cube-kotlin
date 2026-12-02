@@ -24,6 +24,9 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
         const val CHANNEL = "wdc_store_session_ended"
 
         private const val POLL_MILLIS = 500
+        /** How often the listening connection is asked something, to find out it died without telling. */
+        private const val ALIVE_CHECK_NANOS = 15_000_000_000L
+        private const val ALIVE_TIMEOUT_SECONDS = 5
         private const val RETRY_MILLIS = 2_000L
     }
 
@@ -85,10 +88,21 @@ class PostgresSessionEvents(private val dataSource: DataSource) : SessionEvents,
 
     private fun poll(connection: Connection) {
         val pg = connection.unwrap(PGConnection::class.java)
+        var checkedAt = System.nanoTime()
         while (running) {
-            val notifications = pg.getNotifications(POLL_MILLIS) ?: continue
-            for (notification in notifications) {
+            val notifications = pg.getNotifications(POLL_MILLIS)
+            for (notification in notifications.orEmpty()) {
                 if (notification.name == CHANNEL) onEnded(notification.parameter)
+            }
+            // A connection dropped without a word (an idle timeout on the way, a failover behind a proxy) gives no
+            // notices and no error: asked something now and then, it fails, and the loop connects again and tells
+            // the cache it may have missed notices.
+            if (System.nanoTime() - checkedAt >= ALIVE_CHECK_NANOS) {
+                connection.createStatement().use { statement ->
+                    statement.queryTimeout = ALIVE_TIMEOUT_SECONDS
+                    statement.execute("SELECT 1")
+                }
+                checkedAt = System.nanoTime()
             }
         }
     }

@@ -29,6 +29,7 @@ object MessageKeys {
     const val BrowserMissingHomeContent = "browser.missingHomeContent"
     const val BrowserNotConnected = "browser.notConnected"
     const val BrowserOutdated = "browser.outdated"
+    const val BrowserTakenOver = "browser.takenOver"
     const val BrowserTryNow = "browser.tryNow"
     const val BrowserUnexpectedError = "browser.unexpectedError"
     const val BrowserUriNotReachable = "browser.uriNotReachable"
@@ -117,6 +118,9 @@ fun Messages.browserNotConnected(): String = text(MessageKeys.BrowserNotConnecte
 
 /** This page is out of date. Reload it to continue. */
 fun Messages.browserOutdated(): String = text(MessageKeys.BrowserOutdated)
+
+/** This page was opened in another tab or window. Reload it to continue here. */
+fun Messages.browserTakenOver(): String = text(MessageKeys.BrowserTakenOver)
 
 /** Try now */
 fun Messages.browserTryNow(): String = text(MessageKeys.BrowserTryNow)
@@ -329,6 +333,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "browser.missingHomeContent" to "Missing content for the home page",
     "browser.notConnected" to "Not connected.",
     "browser.outdated" to "This page is out of date. Reload it to continue.",
+    "browser.takenOver" to "This page was opened in another tab or window. Reload it to continue here.",
     "browser.tryNow" to "Try now",
     "browser.unexpectedError" to "An unexpected error occurred",
     "browser.uriNotReachable" to "The URI {uri} is not reachable",
@@ -405,6 +410,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "browser.missingHomeContent" to "Falta o conteúdo da página inicial",
     "browser.notConnected" to "Sem conexão.",
     "browser.outdated" to "Esta página está desatualizada. Recarregue-a para continuar.",
+    "browser.takenOver" to "Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.",
     "browser.tryNow" to "Tentar agora",
     "browser.unexpectedError" to "Ocorreu um erro inesperado",
     "browser.uriNotReachable" to "O endereço {uri} não está acessível",

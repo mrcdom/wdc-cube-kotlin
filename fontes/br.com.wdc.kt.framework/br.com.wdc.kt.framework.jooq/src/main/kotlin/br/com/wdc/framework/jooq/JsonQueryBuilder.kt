@@ -1,7 +1,9 @@
 package br.com.wdc.framework.jooq
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.HasCriteria
 import br.com.wdc.framework.domain.projection.HasSlice
+import br.com.wdc.framework.domain.repository.RowCap
 import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
@@ -345,7 +347,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 childBuilder.bind(tbChild, q)
                 childWhereClause(childBuilder)
             }
-            fields.add(JsonFieldEntry(fn, DSL.field(childQuery.select(ctx, childPrjBean, clause, false)), JsonFieldType.RAW_JSON))
+            val child = ctx.within(childQuery, single = true) { childQuery.select(ctx, childPrjBean, clause, false) }
+            fields.add(JsonFieldEntry(fn, DSL.field(child), JsonFieldType.RAW_JSON))
         }
         fieldReaders[fn] = { bean, reader ->
             if (reader.peek() == JsonToken.BEGIN_OBJECT) setter(bean, childQuery.parseJson(reader)) else reader.skipValue()
@@ -387,8 +390,14 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * Registers a list of child beans (1:N relation), loaded by an aggregated correlated subquery.
      *
      * The projection collection must have at least one element — the first one gives the item's shape. If it is
-     * `HasCriteria`, the criterion reaches [childWhereClause] and gives the order (through the child's
-     * `setOrdering`); if it is `HasSlice`, it gives the slice.
+     * `HasCriteria`, the criterion reaches [childWhereClause]; if it is `HasSlice`, it gives the slice. The order is
+     * the child's (`setOrdering`), from that criterion or, without one, its default.
+     *
+     * **A collection follows [RowCap], like a query of a repository:** a `limit` above the cap is refused, and so is a
+     * collection without a limit that holds more rows than it — refused, not cut short, and counted by the database in
+     * the same aggregation, so the rows are neither sent nor read. And **a collection is not asked from inside one of
+     * its own elements** — an item's purchase with its items again — : every element would repeat the whole
+     * collection, the square of what the cap allows. Both are an [InvalidRequestException].
      */
     fun <C : Any, U : Table<*>> addBeanListField(
         fn: String,
@@ -402,6 +411,12 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             childCollectionEntry(fn, getter(bean), ctx, table, childQuery, childWhereClause)?.let(fields::add)
         }
         fieldReaders[fn] = { bean, reader ->
+            if (reader.peek() == JsonToken.NUMBER) {
+                // in place of the rows, how many there are: more than a collection brings (see selectOrdered)
+                throw InvalidRequestException(
+                    "The collection '$fn' has more than ${RowCap.MAX_ROWS} rows (${reader.nextLong()}): slice it with limit and offset"
+                )
+            }
             if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                 val list = ArrayList<C>()
                 reader.beginArray()
@@ -427,6 +442,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         childWhereClause: (JsonChildQueryBuilder<T, U>) -> Unit,
     ): JsonFieldEntry? {
         val childPrjBean = childPrjBeans?.firstOrNull() ?: return null
+        if (ctx.repeatsAnElementOf(childQuery)) {
+            throw InvalidRequestException("The collection '$fn' is asked from inside one of its own elements: ask for it once")
+        }
         val childBuilder = JsonChildQueryBuilder<T, U>(ctx, table)
         val listCriteria = (childPrjBeans as? HasCriteria)?.criteria
         childBuilder.criteria = listCriteria
@@ -435,15 +453,16 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             childWhereClause(childBuilder)
         }
         // Order and slice come from what the collection itself declares: the criterion it carries brings the child
-        // entity's OrderBy, and HasSlice brings the limit and offset. With neither, the query comes out as always.
+        // entity's OrderBy, and HasSlice brings the limit and offset. The child's ordering is asked even without a
+        // criterion: it is where its default order lives, and rows aggregated in no order come however the database
+        // finds them — not the same from one read to the next.
         val order: ((U) -> List<SortField<*>>)? =
-            if (listCriteria != null && childQuery.hasOrdering()) ({ tb -> childQuery.orderingOf(tb, listCriteria) }) else null
+            if (childQuery.hasOrdering()) ({ tb -> childQuery.orderingOf(tb, listCriteria) }) else null
         val slice = childPrjBeans as? HasSlice
-        return JsonFieldEntry(
-            fn,
-            DSL.field(childQuery.selectOrdered(ctx, childPrjBean, clause, order, slice?.limit, slice?.offset)),
-            JsonFieldType.RAW_JSON,
-        )
+        val child = ctx.within(childQuery, single = false) {
+            childQuery.selectOrdered(ctx, childPrjBean, clause, order, slice?.limit, slice?.offset)
+        }
+        return JsonFieldEntry(fn, DSL.field(child), JsonFieldType.RAW_JSON)
     }
 
     // :: Build
@@ -486,7 +505,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             // What goes into the INSERT: what the projection marks (without one, what has a value) and the given primary key.
             // Never the identity: the database generates it. Two declarations of the same column: the first with a value wins.
             val values = LinkedHashMap<Field<*>, Any?>()
-            val written = HashSet<JsonQueryField<B, T>>()
             for (field in columns) {
                 val name = field.column(inserted).name
                 if (name == identity) continue
@@ -496,13 +514,13 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 val column = target.field(name) ?: continue
                 if (values[column] != null) continue
                 values[column] = value?.let { DSL.`val`(field.toColumn(it), column).value }
-                written += field
             }
 
-            // Back to the bean goes what was not written or was written null: column defaults, identity, triggers.
+            // Back to the bean goes every column, as the database holds it: column defaults, identity, triggers, and
+            // also what was written — a column keeps its own form of a value (a price at its scale, a date at its
+            // precision), and the bean would otherwise differ from the next read of the same row.
             val readBack = newBean()
-            val toRead = columns.filter { it !in written || it.get(bean) == null }
-            (toRead.ifEmpty { columns.filter { it.column(inserted).name in primaryKey } }).forEach { it.mark(readBack) }
+            columns.forEach { it.mark(readBack) }
 
             @Suppress("UNCHECKED_CAST")
             val insert = (if (values.isEmpty()) dsl.insertInto(target).defaultValues() else dsl.insertInto(target).set(values as Map<Field<*>, *>))
@@ -513,7 +531,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             val json = JsonDialect.of(dsl.dialect()).insertAndSelect(dsl, insert, inserted, INSERTED_ALIAS, row, writtenKey)
                 ?: return false
             val stored = parseJson(json)
-            for (field in toRead) {
+            for (field in columns) {
                 field.set(bean, field.get(stored))
             }
             return true
@@ -538,7 +556,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             runLazyInit()
             val entries = ArrayList<JsonFieldEntry>()
             val bean = prjBean ?: newProjectionBean()
-            fieldProjections.forEach { it(entries, ctx, bean, table) }
+            ctx.withRoot(this) { fieldProjections.forEach { it(entries, ctx, bean, table) } }
             return JsonDialect.of(ctx.dsl().dialect()).jsonObject(entries)
         }
 
@@ -555,9 +573,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             offset: Int?,
         ): SelectQuery<Record1<String>> {
             runLazyInit()
-            if (order == null && limit == null && offset == null) {
-                // No order and no slice, the usual shape: whoever asks for nothing keeps seeing the same SQL and the same plan.
-                return select(ctx, prjBean, whereClause, true)
+            if (limit != null && limit > RowCap.MAX_ROWS) {
+                throw InvalidRequestException("'limit' of a collection above the maximum of ${RowCap.MAX_ROWS} rows")
             }
             val tbRoot = tables()(tableName + ctx.nextUniqueInt())
             val dialect = JsonDialect.of(ctx.dsl().dialect())
@@ -571,8 +588,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             // The order goes INSIDE the aggregation. Wrapping this query in a derived table — where a plain
             // ORDER BY would fit — would put the correlation with the parent row out of reach: a derived table does
             // not see the outer scope, and the database answers "column parent.id not found".
+            val rows = dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort)
             val agg = ctx.dsl()
-                .select(dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort).`as`(tableName + "_json"))
+                .select((if (limit == null) capped(rows) else rows).`as`(tableName + "_json"))
                 .from(tbRoot)
             whereClause(tbRoot, agg)
             val aggQuery = agg.query
@@ -675,6 +693,16 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             val instant = parseTimestamp(text).toInstant()
             return Instant.fromEpochSeconds(instant.epochSecond, instant.nano)
         }
+
+        /**
+         * The aggregated rows of a collection without a limit — or, when there are more than [RowCap.MAX_ROWS], their
+         * count alone, a JSON number where the array would be: the reader of the collection refuses it. The count
+         * comes from the aggregation that was already running, over the same rows.
+         */
+        fun capped(rows: Field<String>): Field<String> = DSL.field(
+            "CASE WHEN COUNT(*) > {0} THEN CAST(COUNT(*) AS VARCHAR) ELSE {1} END",
+            String::class.java, DSL.inline(RowCap.MAX_ROWS), rows,
+        )
 
         /**
          * The table's primary key, resolved on the given instance (which has its own alias).

@@ -33,6 +33,20 @@ class RemoteAppSecurityTest {
     }
 
     @Test
+    fun theSignatureOfAnAddress_makesNoSessionId() {
+        // every client is handed signed addresses: none of them, with its signature, is an id the host made
+        for (address in listOf("home", "product?pr-id=3", "sid:home", "addr:home")) {
+            val signature = RemoteAppSecurity.sign(address)
+            assertTrue(RemoteAppSecurity.verify(address, signature))
+            assertFalse(RemoteAppSecurity.isSessionId("$address.$signature"), address)
+        }
+
+        // nor is the signature of a session id that of an address
+        val id = RemoteAppSecurity.newSessionId()
+        assertFalse(RemoteAppSecurity.verify(id.substringBefore('.'), id.substringAfter('.')))
+    }
+
+    @Test
     fun theKeyGiven_hasAtLeast32Bytes_andEveryHostGivenItSignsTheSame() {
         val idOfTheKeyInUse = RemoteAppSecurity.newSessionId()
         assertFailsWith<IllegalArgumentException> { RemoteAppSecurity.useKey(ByteArray(31) { 1 }) }
@@ -41,9 +55,9 @@ class RemoteAppSecurityTest {
         val secret = ByteArray(32) { it.toByte() }
         RemoteAppSecurity.useKey(secret)
         try {
-            // what another instance, given the same secret, computes: HMAC-SHA256 of the text, in Base62
+            // what another instance, given the same secret, computes: HMAC-SHA256 of the address, in its domain, in Base62
             val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
-            val expected = Base62.encodeToString(mac.doFinal("home?pr-id=1".toByteArray()))
+            val expected = Base62.encodeToString(mac.doFinal("addr:home?pr-id=1".toByteArray()))
             assertEquals(expected, RemoteAppSecurity.sign("home?pr-id=1"))
             assertFalse(RemoteAppSecurity.isSessionId(idOfTheKeyInUse), "an id of the key before is no longer this host's")
             assertTrue(RemoteAppSecurity.isSessionId(RemoteAppSecurity.newSessionId()))

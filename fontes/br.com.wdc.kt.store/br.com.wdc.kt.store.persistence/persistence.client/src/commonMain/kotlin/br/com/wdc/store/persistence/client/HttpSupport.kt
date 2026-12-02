@@ -34,13 +34,22 @@ internal fun newId(): String = Uuid.random().toString()
  * (and the ones it starts), so another action running meanwhile does not carry its id. [tx] `null` = no transaction
  * ([RestTransactionService] suspends the outer one this way). The client is told by its [HttpTransport.clientId] —
  * the identity the server knows it by —, so a transport that wraps another (to log, to measure) is the same client.
+ *
+ * [suspendedTxId] is the transaction set aside when there is none current (`notSupported`): still open on the server,
+ * it is the one a transaction opened meanwhile is beside.
  */
 internal class RemoteTransactionElement(
     val clientId: String,
     val txId: String?,
     val tx: TransactionContext?,
+    val suspendedTxId: String? = null,
 ) : AbstractCoroutineContextElement(Key) {
-    constructor(transport: HttpTransport, txId: String?, tx: TransactionContext?) : this(transport.clientId, txId, tx)
+    constructor(
+        transport: HttpTransport,
+        txId: String?,
+        tx: TransactionContext?,
+        suspendedTxId: String? = null,
+    ) : this(transport.clientId, txId, tx, suspendedTxId)
 
     companion object Key : CoroutineContext.Key<RemoteTransactionElement>
 }

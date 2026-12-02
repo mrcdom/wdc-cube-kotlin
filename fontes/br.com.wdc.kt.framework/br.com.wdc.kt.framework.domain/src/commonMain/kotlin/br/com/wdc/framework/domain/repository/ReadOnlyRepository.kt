@@ -31,11 +31,17 @@ interface ReadOnlyRepository<E, C, K> {
      */
     suspend fun fetch(criteria: C, offset: Int = 0, limit: Int = 0): List<E>
 
-    /** One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table. */
+    /**
+     * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table. A
+     * page past the last row is empty, however far past.
+     */
     suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
         RowCap.checkPage(page, pageSize)
         val total = count(criteria)
-        val items = fetch(criteria, page * pageSize, pageSize)
+        // in Long: page * pageSize in Int wraps around, and a page far past the end would come back as some page near
+        // the start. No row is that far (the count is an Int): the page is empty, as any other past the end
+        val offset = page.toLong() * pageSize
+        val items = if (offset > Int.MAX_VALUE) emptyList() else fetch(criteria, offset.toInt(), pageSize)
         return Page.of(items, page, pageSize, total)
     }
 

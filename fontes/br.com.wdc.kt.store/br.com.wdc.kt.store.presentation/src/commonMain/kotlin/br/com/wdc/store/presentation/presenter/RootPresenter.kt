@@ -24,8 +24,12 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
@@ -43,8 +47,22 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * Single-threaded coroutine scope for presenter actions.
      * limitedParallelism(1) guarantees serial execution per application instance,
      * while allowing different application instances to run in parallel.
+     *
+     * One coroutine that fails does not take the scope with it (after a plain job is cancelled by a failing child,
+     * nothing launched in it runs any more: no click, no navigation): the failure nobody caught becomes the
+     * unexpected-error alert.
      */
-    val presenterScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
+    val presenterScope = CoroutineScope(
+        SupervisorJob() +
+            Dispatchers.Default.limitedParallelism(1) +
+            CoroutineExceptionHandler { _, failure ->
+                alertUnexpectedError(
+                    logger = LOG,
+                    message = "Unexpected error",
+                    e = failure,
+                )
+            },
+    )
 
     val sessionStorage: SessionStorage by lazy { createSessionStorage() }
 
@@ -96,6 +114,26 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     /** The diagnostic text of an unexpected error, for the log: what failed, and the cause's message when there is one. */
     protected fun errorText(message: String, e: Throwable): String =
         if (e.message.isNullOrBlank()) message else "$message: ${e.message}"
+
+    /**
+     * Starts a navigation nobody clicked for — the first one, an address the browser changed, the way to the login
+     * when the session is lost — in [presenterScope], as an action of the application: it waits for the one in
+     * progress instead of navigating in the middle of it. Whatever it fails with, an [Error] too, becomes the
+     * unexpected-error alert. Every entry point starts its navigations through here.
+     */
+    fun launchNavigation(navigate: suspend () -> Unit): Job = presenterScope.launch {
+        try {
+            runAction(navigate)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            alertUnexpectedError(
+                logger = LOG,
+                message = "Navigation failed",
+                e = e,
+            )
+        }
+    }
 
     /**
      * The application's part in every navigation: on the first one, restores the session;
@@ -193,7 +231,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
             sessionStorage.remove(SUBJECT_KEY)
             sessionStorage.remove(AUTH_STATE_KEY)
             // after the call that found it out: that one fails, and this navigation waits for it
-            presenterScope.launch {
+            launchNavigation {
                 LoginKeys(this@RootPresenter).apply { sessionExpired = true }.flip()
             }
         }

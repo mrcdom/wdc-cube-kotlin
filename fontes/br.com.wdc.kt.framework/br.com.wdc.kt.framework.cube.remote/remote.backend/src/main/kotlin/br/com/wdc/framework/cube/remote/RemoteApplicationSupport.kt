@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.minutes
  * - **The connection.** The transport hands each message over with the connection it came on ([receive]); the
  *   connection becomes the session's with its handshake, and stops being it when it closes ([detach]) or another one
  *   takes its place. A new connection gets every view again.
- * - **Life.** [lifeSpan] without a message and without a socket, and the registry releases it.
+ * - **Life.** [lifeSpan] without a message and without an open socket, and the registry releases it.
  *
  * @param app the application whose presenters it draws
  * @param vids the vid of each scope class the application shows (the browser's is built in)
@@ -122,10 +122,18 @@ class RemoteApplicationSupport(
      * Marks the session let go of if no connection holds it — in one step with [attach], so a reconnection attaching
      * at that moment either keeps the session or finds it gone, never attaches to one being released.
      *
+     * A connection that is closed holds nothing: its close may have come before it was attached (a handshake still
+     * running when the socket went away, or when another one took its place), and then nothing would ever detach it.
+     *
      * @return whether it was idle, and is now let go of: the caller releases it
      */
     fun claimIfIdle(): Boolean = synchronized(connectionLock) {
-        if (connection != null || claimed) return false
+        if (claimed) return false
+        val attached = connection
+        if (attached != null) {
+            if (attached.isOpen) return false
+            connection = null
+        }
         claimed = true
         true
     }
@@ -308,24 +316,48 @@ class RemoteApplicationSupport(
                 wsSession?.let { refuse(request, it) }
                 return
             }
-            runBlocking { dispatch(request) }
-            respond(request)
+            val ranEvents = runBlocking { dispatch(request) }
+            respond(
+                request = request,
+                ranEvents = ranEvents,
+            )
         } catch (e: Exception) {
             throw IOException("Sending response", e)
         }
     }
 
     /**
-     * Sends [text] with [views] in it to the client. When the connection fails under the write — the client went
-     * away —, the views stay to be sent: the next connection gets them.
+     * Sends the answer to [requestId], with [views] in it, to the client. What the host owes the client — its key and
+     * version after a handshake, the views it released — stays owed until the write is done: an answer that could not
+     * be written, or sent, takes none of it away, and the next one carries it. When the connection fails under the
+     * write — the client went away —, the views stay to be sent too: the next connection gets them.
      */
-    private fun send(ws: WebSocketConnection, text: String, views: List<RemoteViewImpl<*>>) {
+    private fun send(ws: WebSocketConnection, requestId: Long, isPing: Boolean, views: List<RemoteViewImpl<*>>) {
+        val serverKey = pendingServerKey
+        val protocol = pendingProtocol
+        // the views released up to the end of the writing: a scope written lets go of the views it no longer holds
+        val released = ArrayList<String>()
         try {
-            ws.sendText(text)
+            val text = answer(
+                requestId = requestId,
+                isPing = isPing,
+                views = views,
+                serverKey = serverKey,
+                protocol = protocol,
+                released = released,
+            )
+            try {
+                ws.sendText(text)
+            } catch (e: Exception) {
+                views.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
+                throw e
+            }
         } catch (e: Exception) {
-            views.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
+            releasedViews.addAll(released)
             throw e
         }
+        if (pendingServerKey == serverKey) pendingServerKey = null
+        if (protocol) pendingProtocol = false
     }
 
     /**
@@ -345,7 +377,12 @@ class RemoteApplicationSupport(
             if (views.isEmpty()) return
 
             doUpdateHistory()
-            send(ws, answer(lastRequestId, isPing = false, views), views)
+            send(
+                ws = ws,
+                requestId = lastRequestId,
+                isPing = false,
+                views = views,
+            )
         } finally {
             messageLock.unlock()
         }
@@ -393,7 +430,12 @@ class RemoteApplicationSupport(
         ws.sendText(out.toString())
     }
 
-    private suspend fun dispatch(request: Map<String, Any?>) {
+    /**
+     * Reads [request]: the handshake, or what the user typed and then the events.
+     *
+     * @return whether it brought events under an id not run before: such a request is answered even if nothing changed
+     */
+    private suspend fun dispatch(request: Map<String, Any?>): Boolean {
         val requestId = RemoteProtocol.requestIdOf(request["requestId"])
         val clientKey = (request["clientKey"] as? String)?.takeIf { it.isNotBlank() }
         if (clientKey != null) {
@@ -408,12 +450,12 @@ class RemoteApplicationSupport(
             // a new connection gets every view again: what was sent to the one before may never have arrived (a send
             // to a socket that is going away fails without a word), and a new page has none
             updateAllViews()
-            return
+            return false
         }
 
         // a request already run (sent again after a socket dropped) is not read again
         if (requestId != null) {
-            if (requestId <= processedRequestId) return
+            if (requestId <= processedRequestId) return false
             processedRequestId = requestId
         }
 
@@ -436,7 +478,7 @@ class RemoteApplicationSupport(
         }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
-        if (events.isNullOrEmpty()) return
+        if (events.isNullOrEmpty()) return false
 
         // the same event more than once in a message runs once, with the count
         val counted = LinkedHashMap<String, Int>(events.size)
@@ -475,6 +517,7 @@ class RemoteApplicationSupport(
 
         // the client named a view it should no longer have: it gets everything again
         if (viewNotFound) updateAllViews()
+        return requestId != null
     }
 
     /** The id an answer to [request] carries: its own — a handshake's may be the new page's `-1` —, or the last one's. */
@@ -488,7 +531,11 @@ class RemoteApplicationSupport(
         LOG.warn("Session {}: discarded {} ({})", RemoteAppSecurity.logName(id), what, e.message)
     }
 
-    private fun respond(request: Map<String, Any?>) {
+    /**
+     * Answers [request]. With [ranEvents], even when nothing changed: the client waits for the answer to what its user
+     * did (it shows it is busy until then), and drops the request from its queue with it.
+     */
+    private fun respond(request: Map<String, Any?>, ranEvents: Boolean) {
         // up to the last request run: to a handshake, what the client may drop from its queue
         val requestId = maxOf(answeredIdOf(request), processedRequestId)
         lastRequestId = requestId
@@ -500,10 +547,16 @@ class RemoteApplicationSupport(
         doUpdateHistory()
         val views = takeDirtyViews()
 
-        // a new address alone waits for the next answer
-        if (!isPing && views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol) return
+        // outside a request of the client's, a new address alone waits for the next answer
+        val nothingToSay = views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol
+        if (!isPing && !ranEvents && nothingToSay) return
 
-        send(ws, answer(requestId, isPing, views), views)
+        send(
+            ws = ws,
+            requestId = requestId,
+            isPing = isPing,
+            views = views,
+        )
     }
 
     private fun takeDirtyViews(): List<RemoteViewImpl<*>> {
@@ -516,17 +569,22 @@ class RemoteApplicationSupport(
         return views
     }
 
-    private fun answer(requestId: Long, isPing: Boolean, views: List<RemoteViewImpl<*>>): String {
+    private fun answer(
+        requestId: Long,
+        isPing: Boolean,
+        views: List<RemoteViewImpl<*>>,
+        serverKey: String?,
+        protocol: Boolean,
+        released: MutableList<String>,
+    ): String {
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
         try {
             json.beginObject()
             json.name("requestId").value(requestId)
             if (isPing) json.name("ping").value(true)
-            pendingServerKey?.let { json.name("serverKey").value(it) }
-            pendingServerKey = null
-            if (pendingProtocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
-            pendingProtocol = false
+            serverKey?.let { json.name("serverKey").value(it) }
+            if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
             uri?.let { json.name("uri").value(it) }
             if (views.isNotEmpty()) {
                 json.name("scopes")
@@ -534,7 +592,14 @@ class RemoteApplicationSupport(
                 writeScopes(json, views)
                 json.endArray()
             }
-            writeReleasedViews(json)
+            // after the scopes that let go of them
+            while (true) released.add(releasedViews.poll() ?: break)
+            if (released.isNotEmpty()) {
+                json.name("releasedViews")
+                json.beginArray()
+                released.forEach { json.value(it) }
+                json.endArray()
+            }
             json.endObject()
         } finally {
             json.flush()
@@ -566,14 +631,5 @@ class RemoteApplicationSupport(
             pending = dirtyViewMap.values.filter { it.instanceId !in written }
             pending.forEach { dirtyViewMap.remove(it.instanceId) }
         }
-    }
-
-    /** The views released since the last message, so the client drops them (after the scopes that let go of them). */
-    private fun writeReleasedViews(json: ExtensibleObjectOutput) {
-        if (releasedViews.isEmpty()) return
-        json.name("releasedViews")
-        json.beginArray()
-        while (true) json.value(releasedViews.poll() ?: break)
-        json.endArray()
     }
 }

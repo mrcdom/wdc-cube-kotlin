@@ -21,7 +21,10 @@ abstract class BaseRepositoryImpl {
      * empty entity as [oldBean]: only fields with a value go in, as in `insert`.
      */
     protected fun <E, V> changed(newBean: E, oldBean: E?, projection: E, getter: (E) -> V?): Boolean =
-        getter(projection) != null && (oldBean == null || getter(newBean) != getter(oldBean))
+        getter(projection) != null && (oldBean == null || !sameValue(getter(newBean), getter(oldBean)))
+
+    /** Equality of two field values; bytes (an image) by content — two arrays are never equal otherwise. */
+    private fun sameValue(a: Any?, b: Any?): Boolean = if (a is ByteArray && b is ByteArray) a.contentEquals(b) else a == b
 
     companion object {
         /** The module's `DSLContext`, for the mappings (`JsonQueryBuilder.setDSLContextSupplier`). */

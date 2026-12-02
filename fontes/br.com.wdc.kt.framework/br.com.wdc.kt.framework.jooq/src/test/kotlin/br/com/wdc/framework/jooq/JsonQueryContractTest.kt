@@ -1,6 +1,9 @@
 package br.com.wdc.framework.jooq
 
+import br.com.wdc.framework.domain.criteria.Operator
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionList
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.persistence.transaction.TransactionScope
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import java.math.BigDecimal
@@ -321,6 +324,95 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun collection_withoutCriteria_comesInTheChildsDefaultOrder() {
+        // a child mapping whose order, when the collection asks for none, is the newest first
+        val newestFirst = JsonQueryBuilder<Book, TBook>()
+            .setAlias("b").setBeanFactory(::Book).setTableFactory(BOOK::`as`).setDSLContextSupplier { dsl }
+            .setOrdering { t, _ -> listOf(t.ID.desc()) }
+            .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+            .build()
+        val authors = JsonQueryBuilder<Author, TAuthor>()
+            .setAlias("a").setBeanFactory(::Author).setTableFactory(AUTHOR::`as`).setDSLContextSupplier { dsl }
+            .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+            .addBeanListField("books", { it.books }, { b, v -> b.books = v }, newestFirst) { cq ->
+                cq.where().and(cq.childTable.AUTHOR_ID.eq(cq.superTable.ID))
+            }
+            .build()
+
+        // a plain list and a projection list without criteria: neither says an order, the child's default applies
+        for (books in listOf(listOf(Book(id = 1L)), ProjectionList(Book(id = 1L), null))) {
+            val author = authors.fetchOne(Author(id = 1L, books = books)) { t, q -> q.where(t.ID.eq(1L)) }!!
+            assertEquals(listOf<Long?>(12L, 11L, 10L), author.books!!.map { it.id })
+        }
+    }
+
+    // :: Child collection and the row cap
+
+    /** Gives the author without books [count] of them, ids from 1000. */
+    private fun manyBooks(count: Int) {
+        val rows = (0 until count).map { i ->
+            dsl.insertInto(BOOK).set(BOOK.ID, 1000L + i).set(BOOK.AUTHOR_ID, 3L).set(BOOK.TITLE, "Volume $i")
+        }
+        dsl.batch(rows).execute()
+    }
+
+    @Test
+    fun collection_withoutLimit_ofMoreRowsThanTheCap_isRefused_notCut() {
+        manyBooks(RowCap.MAX_ROWS + 1)
+
+        val e = assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = booksProjection())) }
+        assertTrue("books" in e.message!! && "${RowCap.MAX_ROWS + 1}" in e.message!!, e.message)
+        // a plain list as the projection is a collection without a limit too
+        assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = listOf(Book(id = 1L)))) }
+        // skipping rows is not limiting them
+        assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = booksProjection(offset = 0))) }
+        // one author over the cap refuses the query of all of them
+        assertFailsWith<InvalidRequestException> {
+            library.authorQuery.fetchToList(Author(id = 1L, books = booksProjection())) { t, q -> q.orderBy(t.ID.asc()) }
+        }
+
+        // sliced, it is read: the limit says how many
+        val oldestFirst = BookCriteria().withOrderBy(BookCriteria.OrderBy.OLDEST_FIRST)
+        val page = authorById(3, Author(id = 1L, books = booksProjection(criteria = oldestFirst, limit = RowCap.MAX_ROWS)))!!
+        assertEquals(RowCap.MAX_ROWS, page.books!!.size)
+        val rest = authorById(3, Author(id = 1L, books = booksProjection(criteria = oldestFirst, limit = 10, offset = RowCap.MAX_ROWS)))!!
+        assertEquals(listOf<Long?>(1000L + RowCap.MAX_ROWS), rest.books!!.map { it.id })
+        // and a criterion that leaves no more than the cap makes it a collection that fits
+        val few = BookCriteria().also { it.id.le(1004L) }
+        assertEquals(5, authorById(3, Author(id = 1L, books = booksProjection(criteria = few)))!!.books!!.size)
+    }
+
+    @Test
+    fun collection_withoutLimit_ofExactlyTheCap_comesWhole() {
+        manyBooks(RowCap.MAX_ROWS)
+        assertEquals(RowCap.MAX_ROWS, authorById(3, Author(id = 1L, books = booksProjection()))!!.books!!.size)
+    }
+
+    @Test
+    fun collection_limitAboveTheCap_isRefused() {
+        // a slice that is not a ProjectionList (which refuses it by itself) reaches the query
+        class Sliced(shape: Book, override val limit: Int?) : ArrayList<Book>(listOf(shape)), br.com.wdc.framework.domain.projection.HasSlice {
+            override val offset: Int? = null
+        }
+        assertFailsWith<InvalidRequestException> {
+            authorById(1, Author(id = 1L, books = Sliced(Book(id = 1L), RowCap.MAX_ROWS + 1)))
+        }
+        assertEquals(3, authorById(1, Author(id = 1L, books = Sliced(Book(id = 1L), RowCap.MAX_ROWS)))!!.books!!.size)
+    }
+
+    @Test
+    fun collection_askedFromInsideOneOfItsOwnElements_isRefused() {
+        // each book would bring its author's books again: the square of the collection
+        val booksOfTheAuthor = Book(id = 1L, author = Author(id = 1L, name = "~", books = booksProjection()))
+        assertFailsWith<InvalidRequestException> { bookById(10, booksOfTheAuthor) }
+        assertFailsWith<InvalidRequestException> { authorById(1, Author(id = 1L, books = booksProjection(booksOfTheAuthor))) }
+
+        // the way back to the parent alone is fine, and so is a collection that is not the element's
+        val book = bookById(10, Book(id = 1L, author = Author(id = 1L, name = "~", notes = ProjectionList(Note(text = "~"), null))))!!
+        assertEquals(listOf<String?>("note"), book.author!!.notes!!.map { it.text })
+    }
+
+    @Test
     fun nestedRelations_goBothWays() {
         val shape = Book(id = 1L, author = Author(id = 1L, name = "~"))
         val author = authorById(2, Author(id = 1L, books = booksProjection(shape, BookCriteria().withOrderBy(BookCriteria.OrderBy.OLDEST_FIRST))))!!
@@ -345,6 +437,28 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
         assertEquals(listOf<Long?>(11L), booksWhere(BookCriteria().also { it.active.eq(false) }))
         assertEquals(listOf<Long?>(30L), booksWhere(BookCriteria().also { it.active.isNull() }))
         assertEquals(5, booksWhere(BookCriteria().also { it.active.isNotNull() }).size)
+    }
+
+    @Test
+    fun criteria_nullOperand_meansHasNoValue() {
+        // a null operand only comes from the wire (the fluent eq(null) adds no request): `= NULL` would match no row
+        fun active(operator: Operator, vararg values: Boolean?) = BookCriteria().also { it.active.restore(operator, values.toList()) }
+
+        assertEquals(listOf<Long?>(30L), booksWhere(active(Operator.EQ, null)))
+        assertEquals(listOf<Long?>(10L, 11L, 12L, 20L, 21L), booksWhere(active(Operator.NE, null)))
+        assertEquals(listOf<Long?>(11L, 30L), booksWhere(active(Operator.IN, false, null)))
+        assertEquals(listOf<Long?>(30L), booksWhere(active(Operator.IN, null)))
+        assertEquals(listOf<Long?>(11L), booksWhere(active(Operator.IN, false)))
+    }
+
+    @Test
+    fun criteria_patternEndingInTheEscapeCharacter_isRefused() {
+        // PostgreSQL fails such a statement and H2 matches nothing: refused before either sees it
+        assertFailsWith<InvalidRequestException> { booksWhere(BookCriteria().also { it.title.like("Dom\\") }) }
+        assertFailsWith<InvalidRequestException> { booksWhere(BookCriteria().also { it.title.ilike("dom%\\\\\\") }) }
+        // an escaped escape at the end is a pattern like any other
+        assertEquals(emptyList(), booksWhere(BookCriteria().also { it.title.like("Dom\\\\") }))
+        assertEquals(listOf<Long?>(10L), booksWhere(BookCriteria().also { it.title.like("Dom\\ Casmurro") }))
     }
 
     @Test
@@ -480,6 +594,19 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
         }!!
         assertEquals(created, stored.created)
         assertEquals(2L, stored.author?.id)
+    }
+
+    @Test
+    fun insert_leavesTheBeanAsTheColumnsKeepIt() {
+        // the column keeps two decimal places and microseconds: the bean says what a read of the row will say
+        val coupon = Coupon(code = "N1", discount = 2.676, created = Instant.parse("2025-03-04T05:06:07.123456789Z"))
+        assertTrue(library.couponQuery.insert(coupon))
+        assertEquals(2.68, coupon.discount)
+        assertEquals(Instant.parse("2025-03-04T05:06:07.123456Z"), coupon.created)
+
+        val stored = couponByCode("N1")!!
+        assertEquals(stored.discount, coupon.discount)
+        assertEquals(stored.created, coupon.created)
     }
 
     @Test

@@ -99,6 +99,7 @@ The default export, `bridge`:
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
+| `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
 | `setInsecureMessage(text)` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the session needs (English by default) |
 | `connect()` | Reconnects now, without waiting for the backoff |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |

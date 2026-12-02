@@ -438,6 +438,23 @@ class RemoteTransactionRestTest {
     }
 
     @Test
+    fun requiresNew_whileTheOuterIsSetAside_doesNotWaitForTheTurnTheOuterHolds() {
+        val service = tx()
+        val independent = product("rtx-beside-suspended")
+        runBlocking {
+            service.required { t ->
+                service.notSupported {
+                    // the outer one is open on the server all the while, with the user's turn: named as the one this is
+                    // beside, or the begin would wait for it and be refused (429)
+                    service.requiresNew { env.productRepo.insert(independent) }
+                }
+                t.setRollbackOnly()
+            }
+            assertTrue(exists(independent))
+        }
+    }
+
+    @Test
     fun notSupported_insideARemoteTransaction_readsButCannotWrite() = runBlocking {
         // For the server, a write without the X-Tx-Id from someone with an open transaction is a lost header: it
         // refuses it. Suspending the remote transaction is therefore for reading — not for writing outside it.

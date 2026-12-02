@@ -20,6 +20,7 @@ import br.com.wdc.framework.rest.openapi.OperationDoc
 import br.com.wdc.framework.rest.policy.DataAccess
 import br.com.wdc.framework.rest.policy.DataPolicy
 import br.com.wdc.framework.rest.security.AccessRule
+import br.com.wdc.framework.rest.security.AccessRules
 import io.javalin.http.NotFoundResponse
 
 /**
@@ -190,7 +191,12 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
     /** Whether [rule] decides the routes — not with a [policy], which decides alone. */
     private var rulesInForce = true
 
-    private fun ruleOf(op: Operation): AccessRule? = if (rulesInForce) rule(op) else null
+    /**
+     * With a [policy], every route asks for an authenticated caller (nothing, in an API without security): to the
+     * policy, a caller with no principal is "security is off", and gets everything — a public URL pattern that
+     * happened to cover these routes must not hand that to an anonymous caller of an API with security on.
+     */
+    private fun ruleOf(op: Operation): AccessRule? = if (rulesInForce) rule(op) else AccessRules.authenticated
 
     /** What the caller may do, by the [policy]; `null` without one. */
     @Suppress("UNCHECKED_CAST")

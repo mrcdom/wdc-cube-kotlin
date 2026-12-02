@@ -1,0 +1,25 @@
+{
+  "description": "The answer to a handshake names a request this page has not made yet: the host ran, under this session id, requests of another page. The client takes the host's word — what it had queued up to there is done — and numbers its next request after it, so that the host does not take it for one it already ran, and the page does not go silent.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "protocol": 1 } },
+    {
+      "receive": {
+        "requestId": 40,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:fire", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${fire}", "scopes": [{ "id": "c0ffee000001:1", "count": 1, "rowsViewIds": [] }] } },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 1 } } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "event": ["c0ffee000001:1:1"] } }
+  ]
+}

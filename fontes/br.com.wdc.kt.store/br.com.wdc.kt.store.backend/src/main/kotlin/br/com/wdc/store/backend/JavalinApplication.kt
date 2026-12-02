@@ -282,8 +282,11 @@ class JavalinApplication(
             val contextBaseDir = File(deploymentDir(), context).canonicalFile
             config.routes.get("/$context/<path>") { ctx ->
                 val requestedPath = ctx.pathParam("path")
-                val file = File(contextBaseDir, requestedPath).canonicalFile
-                if (!file.path.startsWith(contextBaseDir.path) || !file.isFile) {
+                val file = deployedFile(
+                    contextBaseDir = contextBaseDir,
+                    requestedPath = requestedPath,
+                )
+                if (file == null) {
                     ctx.status(404)
                     return@get
                 }
@@ -381,14 +384,41 @@ class JavalinApplication(
         }
     }
 
+    /**
+     * The HTTP server stops first, so no request is being answered when what answers it (the database, the
+     * sessions, the mesh) goes away; and each part stops whatever happened to the one before it.
+     */
     fun stop() {
+        stopEach(
+            "remote views" to { RemoteRootPresenter.REGISTRY.stopFlushing() },
+            "HTTP server" to {
+                app.stop()
+                LOG.info("Javalin server stopped")
+            },
+            "business context" to { businessContext.stop() },
+        )
+    }
+}
+
+/**
+ * The file a request for [requestedPath] under a deployed context names, or `null` when there is none: no such file,
+ * or a path that leaves the context's directory. Compared path by path, not as text: `native-old/secret.txt` is not
+ * inside `native`, though its name starts the same.
+ */
+internal fun deployedFile(contextBaseDir: File, requestedPath: String): File? {
+    val file = File(contextBaseDir, requestedPath).canonicalFile
+    return file.takeIf { it.toPath().startsWith(contextBaseDir.canonicalFile.toPath()) && it.isFile }
+}
+
+/** Runs every step, in order, each one whatever happened to the ones before it; a failure is logged. */
+internal fun stopEach(vararg steps: Pair<String, () -> Unit>) {
+    for ((name, stop) in steps) {
         try {
-            RemoteRootPresenter.REGISTRY.stopFlushing()
-            businessContext.stop()
-            app.stop()
-            LOG.info("Javalin server stopped")
+            stop()
         } catch (e: Exception) {
-            LOG.error("Error stopping server", e)
+            STOP_LOG.error("Error stopping the {}", name, e)
         }
     }
 }
+
+private val STOP_LOG by lazy { org.slf4j.LoggerFactory.getLogger("JavalinApplication") }

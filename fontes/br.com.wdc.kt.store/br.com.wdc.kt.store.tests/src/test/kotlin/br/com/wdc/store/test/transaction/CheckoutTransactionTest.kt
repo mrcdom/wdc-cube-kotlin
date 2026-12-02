@@ -59,15 +59,17 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun checkout_withAZeroQuantity_isRefusedByTheCart_andWritesNothing() = runBlocking {
-        val before = purchases()
+    fun aCartHoldsAtLeastOneOfEachProduct_soACheckoutNeverCarriesAZeroQuantity() = runBlocking {
         val cart = CartManager().apply {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
             addProduct(product(DBReset.FLASH_DRIVE_2GB_ID, 16.25), 1)
+            // the screen refuses a quantity below one; the cart itself keeps to its range whoever asks
             modifyProductQuantity(DBReset.FLASH_DRIVE_2GB_ID, 0)
         }
-        assertThrows(InvalidCartItemException::class.java) { runBlocking { cart.commit(fulano()) } }
-        assertEquals(before, purchases())
+        val purchaseId = cart.commit(fulano())
+
+        val amounts = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchaseId)).map { it.amount }
+        assertEquals(listOf(1, 1), amounts)
     }
 
     @Test

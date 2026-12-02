@@ -21,6 +21,7 @@ import PurchasesPanel from './views/home/PurchasesPanel'
 
 // the bridge's own alerts (a page older than the host, a page without HTTPS) in the user's language too
 bridge.setOutdatedMessage(messages.text('browser.outdated'))
+bridge.setTakenOverMessage(messages.text('browser.takenOver'))
 bridge.setInsecureMessage(messages.text('browser.insecure'))
 
 bridge.registerComponents(

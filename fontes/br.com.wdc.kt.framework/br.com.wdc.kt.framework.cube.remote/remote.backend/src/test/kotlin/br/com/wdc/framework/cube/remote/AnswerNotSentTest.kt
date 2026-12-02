@@ -1,0 +1,73 @@
+package br.com.wdc.framework.cube.remote
+
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.remote.conformance.ConformanceApplication
+import com.google.gson.JsonParser
+import java.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+/** What the host owes its client stays owed when the answer that carried it could not be sent. */
+class AnswerNotSentTest {
+
+    init {
+        JsonOutputFactory.installCommon()
+        JsonInputFactory.installCommon()
+    }
+
+    private val registry = RemoteApplicationRegistry(::ConformanceApplication)
+    private val app = registry.getOrCreate("answer-not-sent", emptyMap())
+    private val got = ArrayList<String>()
+    private var failing = false
+
+    init {
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {
+                if (failing) throw IOException("Broken pipe")
+                got += text
+            }
+        }
+    }
+
+    @AfterTest
+    fun release() = app.release()
+
+    private fun send(request: Map<String, Any?>) = app.remote.sendResponse(request)
+
+    private fun lastAnswer() = JsonParser.parseString(got.last()).asJsonObject
+
+    @Test
+    fun theViewsReleased_inAnAnswerThatCouldNotBeSent_goInTheNextOne() {
+        val key = java.security.KeyPairGenerator.getInstance("EC")
+            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        send(
+            mapOf(
+                "requestId" to -1.0,
+                "ping" to true,
+                "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
+                "protocol" to RemoteProtocol.VERSION,
+            ),
+        )
+        val counter = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
+            .first { it["id"].asString == RemoteBrowserPresenter.VSID }["contentViewId"].asString
+
+        // a row is added, then removed in a request whose answer does not go out
+        send(mapOf("requestId" to 0.0, "event" to listOf("$counter:2"), counter to mapOf("p.label" to "first")))
+        val row = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }.first { it != counter }
+        failing = true
+        assertFailsWith<IOException> { send(mapOf("requestId" to 1.0, "event" to listOf("$row:1"))) }
+
+        // the next answer tells the client to drop the row's view
+        failing = false
+        send(mapOf("requestId" to 2.0, "ping" to true))
+        assertEquals(listOf(row), lastAnswer()["releasedViews"].asJsonArray.map { it.asString })
+
+        // once, and no more
+        send(mapOf("requestId" to 3.0, "ping" to true))
+        assertEquals(false, lastAnswer().has("releasedViews"))
+    }
+}

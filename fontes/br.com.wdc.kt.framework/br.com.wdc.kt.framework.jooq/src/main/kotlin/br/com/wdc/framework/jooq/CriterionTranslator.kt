@@ -135,8 +135,9 @@ object CriterionTranslator {
         // counting as a given filter, and a delete "with criterion" would wipe the table. From the wire, Criterion.restore already refuses.
         require(op.accepts(values.size)) { "criterion: $op does not accept ${values.size} value(s)" }
         return when (op) {
-            Operator.EQ -> column.eq(values[0])
-            Operator.NE -> column.ne(values[0])
+            // a null operand is "has no value": `= NULL` and `<> NULL` are never true, and would match no row at all
+            Operator.EQ -> if (values[0] == null) column.isNull else column.eq(values[0])
+            Operator.NE -> if (values[0] == null) column.isNotNull else column.ne(values[0])
             Operator.GT -> column.gt(values[0])
             Operator.GE -> column.ge(values[0])
             Operator.LT -> column.lt(values[0])
@@ -146,13 +147,48 @@ object CriterionTranslator {
             Operator.LIKE -> column.like(pattern(op, values[0]), TextCriterion.ESCAPE)
             Operator.ILIKE -> column.likeIgnoreCase(pattern(op, values[0]), TextCriterion.ESCAPE)
             Operator.BETWEEN -> column.between(values[0], values[1])
-            // empty set: nothing belongs. Explicit false condition, because jOOQ varies by dialect with `in()`
-            Operator.IN -> if (values.isEmpty()) DSL.falseCondition() else column.`in`(values)
+            Operator.IN -> membership(column, values)
             Operator.IS_NULL, Operator.IS_NOT_NULL -> null
         }
     }
 
     /** The pattern of a `LIKE`: text, or a refusal (400) — a cast failure here was a 500. Criterion.restore refuses first. */
-    private fun pattern(op: Operator, value: Any?): String =
-        value as? String ?: throw InvalidRequestException("criterion: $op only applies to text")
+    private fun pattern(op: Operator, value: Any?): String {
+        val pattern = value as? String ?: throw InvalidRequestException("criterion: $op only applies to text")
+        if (endsInEscape(pattern)) {
+            throw InvalidRequestException("criterion: a $op pattern must not end with the escape character '${TextCriterion.ESCAPE}'")
+        }
+        return pattern
+    }
+
+    /**
+     * Whether the pattern ends with an escape that escapes nothing. The databases disagree about it — PostgreSQL fails
+     * the statement, H2 matches no row —, so it is refused here, the same for both.
+     */
+    private fun endsInEscape(pattern: String): Boolean {
+        var i = 0
+        while (i < pattern.length) {
+            if (pattern[i] == TextCriterion.ESCAPE) {
+                if (i == pattern.length - 1) return true
+                i++ // the escaped character, whatever it is
+            }
+            i++
+        }
+        return false
+    }
+
+    /**
+     * `IN`, with a null among the values meaning "or has no value": inside the list SQL would compare it with `=`,
+     * which is never true, and the rows without a value would silently stay out.
+     */
+    private fun membership(column: Field<Any?>, values: List<Any?>): Condition {
+        // empty set: nothing belongs. Explicit false condition, because jOOQ varies by dialect with `in()`
+        if (values.isEmpty()) return DSL.falseCondition()
+        val present = values.filterNotNull()
+        return when {
+            present.size == values.size -> column.`in`(present)
+            present.isEmpty() -> column.isNull
+            else -> DSL.or(column.`in`(present), column.isNull)
+        }
+    }
 }

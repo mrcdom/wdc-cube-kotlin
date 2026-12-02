@@ -1,5 +1,5 @@
 {
-  "description": "Events and form data change the scopes, and the answer carries only the views that changed. The same event twice in one message runs once. A view created while answering goes out in the same answer; a view no longer referred to goes out in releasedViews.",
+  "description": "Events and form data change the scopes, and the answer carries only the views that changed. The same event twice in one message runs once. A view created while answering goes out in the same answer; a view no longer referred to goes out in releasedViews. A request with an event is answered even when its action changed nothing — with its id alone —, once: sent again, it gets no answer.",
   "steps": [
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
@@ -35,6 +35,11 @@
         "scopes": [{ "id": "${counter}", "rowsViewIds": [] }],
         "releasedViews": ["${row}"]
       }
-    }
+    },
+    {
+      "send": { "requestId": 4, "event": ["7b32e816a191:0:2"] },
+      "expect": { "requestId": 4, "ping": "$absent", "scopes": "$absent", "releasedViews": "$absent" }
+    },
+    { "send": { "requestId": 4, "event": ["7b32e816a191:0:2"] }, "expectNothing": true }
   ]
 }

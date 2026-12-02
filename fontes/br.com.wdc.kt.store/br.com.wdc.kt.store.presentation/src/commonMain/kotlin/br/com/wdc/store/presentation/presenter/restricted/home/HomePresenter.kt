@@ -23,6 +23,7 @@ import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductListQuery
 import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
+import kotlinx.coroutines.CancellationException
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -34,6 +35,9 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
         /** The session entry that keeps the cart across page reloads. */
         const val CART_KEY = "cart"
+
+        /** The most purchases a page of the panel asks for, whatever capacity its view tells. */
+        const val MAX_PAGE_SIZE = 1_000
     }
 
     // :: Public Instance Fields
@@ -134,7 +138,8 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     /**
      * Restores the cart the session kept: a page reload starts the application again, not the session. The products
-     * are read again, so names and prices are current; a cart kept for another user is ignored.
+     * are read again, so names and prices are current; a cart kept for another user is ignored. A product that
+     * cannot be read (gone, or the network with it) stays out: the home opens without it.
      */
     private suspend fun restoreCart() {
         val snapshot = CartManager.Snapshot.parse(app.sessionStorage.getString(CART_KEY)) ?: return
@@ -144,6 +149,10 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
                 cart!!.addProduct(ProductQuery(productId = productId).run(), quantity)
             } catch (_: ProductNotFoundException) {
                 LOG.info("restoreCart: product {} is no longer available", productId)
+            } catch (caught: CancellationException) {
+                throw caught
+            } catch (caught: Exception) {
+                LOG.warn("restoreCart: product {} could not be read: {}", productId, caught.message)
             }
         }
     }
@@ -160,6 +169,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     /** Opens the receipt of a purchase: the purchases panel's action. */
     private suspend fun onOpenReceipt(purchaseId: Long?) {
+        clearError()
         if (purchaseId == null || purchaseId <= 0) {
             alertPurchaseIdRequired()
             LOG.warn("onOpenReceipt: {}", scope.errorMessage)
@@ -176,6 +186,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     /** Opens a product: the products panel's action. */
     private suspend fun onOpenProduct(productId: Long?) {
+        clearError()
         if (productId == null || productId <= 0) {
             alertProductIdRequired()
             LOG.warn("onOpenProduct: {}", scope.errorMessage)
@@ -191,11 +202,13 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
     }
 
     private suspend fun onOpenCart() {
+        clearError()
         CartKeys(app).flip()
     }
 
     /** A page of the purchases panel: the panel's action. */
     private suspend fun onPageChange(page: Int?) {
+        clearError()
         changePage(page ?: 0)
     }
 
@@ -205,6 +218,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
     }
 
     private suspend fun onExit() {
+        clearError()
         cart!!.clear()
         app.endSession()
         setContent(null)
@@ -214,6 +228,12 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
     }
 
     // :: Messages
+
+    /** What the last action complained about is over when the user does something else. */
+    private fun clearError() {
+        if (scope.errorCode != 0) scope.errorCode = 0
+        if (scope.errorMessage != null) scope.errorMessage = null
+    }
 
     private fun alertProductNotFound() {
         scope.errorCode = 3
@@ -264,19 +284,19 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
      * the first capacity.
      */
     private suspend fun restorePage(page: Int) {
-        val requested = max(0, page)
+        val requested = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
         if (requested == purchases.page) return
         purchases.page = requested
         if (purchases.pageSize > 0) loadPurchases()
     }
 
     private suspend fun changePage(page: Int) {
-        purchases.page = max(0, page)
+        purchases.page = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
         loadPurchases()
     }
 
     private suspend fun changeCapacity(capacity: Int) {
-        val newPageSize = max(1, capacity)
+        val newPageSize = capacity.coerceIn(1, MAX_PAGE_SIZE)
         if (newPageSize != purchases.pageSize) {
             // the first capacity keeps the page the address asked for; a later change goes back to the first page
             if (purchases.pageSize > 0) purchases.page = 0

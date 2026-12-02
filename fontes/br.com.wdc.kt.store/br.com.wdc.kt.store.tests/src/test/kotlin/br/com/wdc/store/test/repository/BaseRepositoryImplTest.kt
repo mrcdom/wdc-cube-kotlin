@@ -15,7 +15,23 @@ class BaseRepositoryImplTest {
         fun nameChanged(newBean: Thing, oldBean: Thing?, projection: Thing) = changed(newBean, oldBean, projection) { it.name }
     }
 
+    private class Picture(var bytes: ByteArray? = null)
+
+    private object PictureProbe : BaseRepositoryImpl() {
+        fun bytesChanged(newBean: Picture, oldBean: Picture?) = changed(newBean, oldBean, Picture(ByteArray(0))) { it.bytes }
+    }
+
     private val marked = Thing(name = "~")
+
+    @Test
+    fun bytes_areComparedByContent() {
+        // two reads of the same image are two arrays: equal content is no change
+        assertFalse(PictureProbe.bytesChanged(Picture(byteArrayOf(1, 2, 3)), Picture(byteArrayOf(1, 2, 3))))
+        assertTrue(PictureProbe.bytesChanged(Picture(byteArrayOf(1, 2, 3)), Picture(byteArrayOf(1, 2, 4))))
+        assertTrue(PictureProbe.bytesChanged(Picture(byteArrayOf(1, 2, 3)), Picture(null)))
+        assertTrue(PictureProbe.bytesChanged(Picture(null), Picture(byteArrayOf(1, 2, 3))))
+        assertFalse(PictureProbe.bytesChanged(Picture(null), Picture(null)))
+    }
 
     @Test
     fun withoutTheOldState_everyMarkedFieldIsWritten() {

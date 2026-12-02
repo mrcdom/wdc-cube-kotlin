@@ -70,7 +70,9 @@ class AppConfig private constructor(
             val result = LinkedHashMap<String, String>()
             var currentSection = ""
 
-            for (rawLine in content.split("\n")) {
+            // a byte order mark, which some editors put at the start of a file, is not part of the first line: with
+            // it there, a first line "[security]" would not read as a section, and its keys would lose their prefix
+            for (rawLine in content.removePrefix("\uFEFF").split("\n")) {
                 val line = rawLine.trim()
 
                 if (line.isEmpty() || line.startsWith("#")) continue

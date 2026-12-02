@@ -1,5 +1,6 @@
 package br.com.wdc.store.domain.security
 
+import br.com.wdc.framework.domain.exception.BusinessException
 import kotlin.io.encoding.Base64
 
 /**
@@ -72,7 +73,13 @@ class Scram(private val crypto: CryptoProvider) {
      * signature to expect back.
      */
     fun respond(userName: String, password: String, challenge: ChallengeResult): ClientResponse {
-        val salted = saltedPassword(PasswordUtil.hashPassword(password, crypto), b64Decode(challenge.salt), challenge.iterations)
+        // The proof goes out before the server has proved anything: whoever answers in its place must not get one
+        // made with a single iteration (cheap to guess the password from) nor keep the device busy with billions.
+        val salt = b64Decode(challenge.salt)
+        if (challenge.iterations !in ScramVerifier.DEFAULT_ITERATIONS..MAX_ITERATIONS || salt.size < ScramVerifier.SALT_SIZE) {
+            throw BusinessException("The server's sign-in challenge is not one this client answers")
+        }
+        val salted = saltedPassword(PasswordUtil.hashPassword(password, crypto), salt, challenge.iterations)
         val authMessage = authMessage(userName, challenge.nonce)
         return ClientResponse(
             proof = Base64.encode(clientProof(salted, authMessage)),
@@ -92,6 +99,9 @@ class Scram(private val crypto: CryptoProvider) {
 
         private val CLIENT_KEY = "Client Key".encodeToByteArray()
         private val SERVER_KEY = "Server Key".encodeToByteArray()
+
+        /** The most iterations a client derives a key with: far above any verifier's, and still a moment's work. */
+        const val MAX_ITERATIONS = 1_000_000
 
         /** The provider set for the process. */
         fun current(): Scram = Scram(CryptoProvider.BEAN.get() ?: error("CryptoProvider.BEAN not initialized"))

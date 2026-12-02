@@ -21,8 +21,8 @@ import java.time.ZoneOffset
  *
  * Kept in the database (`EN_LOGIN_FAILURE`: the count and the last failure, in UTC), not in one instance's memory:
  * with several backend instances, attempts spread over them count as one. The wait is worked out from those two when
- * an attempt is checked, so the only write instances can race on is the count, and that is one `UPDATE` that adds
- * one. It complements the per-address limit of `/api/auth`, which can't tell a crowd of addresses aiming at one
+ * an attempt is made, and the attempt is counted in the same step ([attempt]) — before its proof is looked at —, so a
+ * burst of attempts sent together is held to the same count as attempts sent one after the other. It complements the per-address limit of `/api/auth`, which can't tell a crowd of addresses aiming at one
  * account.
  */
 class LoginThrottle(
@@ -58,6 +58,58 @@ class LoginThrottle(
         }
     }
 
+    /**
+     * Counts an attempt that is about to be judged, or refuses it while [userName] must wait — in one step, so that
+     * attempts sent together cannot all be let through before any of them is counted: each one that passes has
+     * changed the row the next one reads (the change is made only on the count and time it read; another attempt
+     * that got there first makes it read again). A sign-in that succeeds clears the count ([succeeded]); one that
+     * fails has nothing left to do.
+     */
+    fun attempt(userName: String) {
+        val key = key(userName)
+        while (true) {
+            val now = Instant.now(clock)
+            val row = dsl().select(EN_LOGIN_FAILURE.FAILURES, EN_LOGIN_FAILURE.LAST_FAILURE)
+                .from(EN_LOGIN_FAILURE)
+                .where(EN_LOGIN_FAILURE.USERNAME.eq(key))
+                .fetchOne()
+            if (row == null) {
+                try {
+                    dsl().insertInto(EN_LOGIN_FAILURE)
+                        .set(EN_LOGIN_FAILURE.USERNAME, key)
+                        .set(EN_LOGIN_FAILURE.FAILURES, 1)
+                        .set(EN_LOGIN_FAILURE.LAST_FAILURE, utc(now))
+                        .execute()
+                    return
+                } catch (_: ConstraintViolationException) {
+                    continue // another attempt inserted it first: read it
+                }
+            }
+            val failures = row.value1()!!
+            val last = row.value2()!!
+            val forgotten = last.toInstant(ZoneOffset.UTC).plus(forgetAfter).isBefore(now)
+            if (!forgotten) {
+                val wait = waitAfter(failures)
+                if (wait != null) {
+                    val left = Duration.between(now, last.toInstant(ZoneOffset.UTC).plus(wait))
+                    if (!left.isNegative && !left.isZero) {
+                        throw TooManyRequestsException("Too many failed sign-ins: try again later", (left.toMillis() + 999) / 1000)
+                    }
+                }
+            }
+            val counted = dsl().update(EN_LOGIN_FAILURE)
+                .set(EN_LOGIN_FAILURE.FAILURES, if (forgotten) 1 else failures + 1)
+                .set(EN_LOGIN_FAILURE.LAST_FAILURE, utc(now))
+                .where(EN_LOGIN_FAILURE.USERNAME.eq(key))
+                .and(EN_LOGIN_FAILURE.FAILURES.eq(failures))
+                .and(EN_LOGIN_FAILURE.LAST_FAILURE.eq(last))
+                .execute()
+            if (counted == 1) return
+            // the row changed since it was read (another attempt, a success, the clean-up): read it again
+        }
+    }
+
+    /** Counts a failure, without judging an attempt: for what fails outside [attempt]. */
     fun failed(userName: String) {
         val key = key(userName)
         val now = utc(Instant.now(clock))

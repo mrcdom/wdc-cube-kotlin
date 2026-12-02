@@ -8,6 +8,8 @@ import br.com.wdc.framework.domain.transaction.TransactionRequiredException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.domain.transaction.TransactionSystemException
 import br.com.wdc.framework.domain.exception.TransactionConflictException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -37,24 +39,46 @@ import kotlinx.coroutines.withContext
  *
  * [afterCommit] stores the task in the current remote transaction and runs it after the remote commit returns
  * successfully, with no current transaction; without a remote transaction, it runs right away.
+ *
+ * **Cancellation.** A block cancelled halfway still sends its rollback, and a commit already sent is still settled
+ * (asked about, if its answer did not come) — the server would otherwise hold the transaction, and the user's turn,
+ * until it gave it up as abandoned. The tasks of a transaction that did commit run even so.
  */
 class RestTransactionService(private val transport: HttpTransport) : TransactionService {
 
     /** The current coroutine's transaction, opened by this service. */
     private suspend fun current(): TxState? = transport.currentRemoteTransaction()?.tx as? TxState
 
-    /** Runs [block] outside any remote transaction of the transport: its calls carry no `txId`. */
-    private suspend fun <T> outside(block: suspend () -> T): T =
-        withContext(RemoteTransactionElement(transport, null, null)) { block() }
+    /**
+     * The transaction of this coroutine still open on the server, current or set aside (`notSupported`): one opened
+     * now is beside it.
+     */
+    private suspend fun openOnTheServer(): String? =
+        transport.currentRemoteTransaction()?.let { it.txId ?: it.suspendedTxId }
+
+    /**
+     * Runs [block] outside any remote transaction of the transport: its calls carry no `txId`. The one set aside is
+     * remembered, for a transaction opened inside [block] to name.
+     */
+    private suspend fun <T> outside(block: suspend () -> T): T {
+        val suspended = RemoteTransactionElement(
+            transport = transport,
+            txId = null,
+            tx = null,
+            suspendedTxId = openOnTheServer(),
+        )
+        return withContext(suspended) { block() }
+    }
 
     override suspend fun <T> required(work: suspend (TransactionContext) -> T): T {
         val existing = current()
-        return if (existing != null) participate(existing, work) else runInNewTx(work, parentTxId = null)
+        // none current, but there may be one set aside (`notSupported`): the new one is beside it too
+        return if (existing != null) participate(existing, work) else runInNewTx(work, parentTxId = openOnTheServer())
     }
 
     override suspend fun <T> requiresNew(work: suspend (TransactionContext) -> T): T {
         // beside the outer one, named to the server: it does not wait for the user's turn, which the outer one holds
-        val outer = current()?.txId
+        val outer = openOnTheServer()
         // suspends the outer one: the block's calls do not carry its txId
         return outside { runInNewTx(work, parentTxId = outer) }
     }
@@ -100,48 +124,71 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
 
     private suspend fun <T> runInNewTx(work: suspend (TransactionContext) -> T, parentTxId: String?): T {
         val state = TxState(remoteBegin(parentTxId))
-        val result: T = withContext(RemoteTransactionElement(transport, state.txId, state)) {
-            val value = try {
-                work(state)
-            } catch (e: Throwable) {
-                // the block's failure is the one that matters
-                rollbackQuietly()
-                throw e
+        val inside = RemoteTransactionElement(transport, state.txId, state)
+        var entered = false
+        val result: T = try {
+            withContext(inside) {
+                entered = true
+                val value = try {
+                    work(state)
+                } catch (e: Throwable) {
+                    // the block's failure is the one that matters; if it is the coroutine being cancelled, the
+                    // rollback is sent all the same
+                    withContext(NonCancellable) { rollbackQuietly() }
+                    throw e
+                }
+                // still inside the transaction: its txId goes in the commit/rollback header
+                if (state.isRollbackOnly()) transport.postJson("/api/tx/rollback", "{}") else commit(state)
+                value
             }
-            // still inside the transaction: its txId goes in the commit/rollback header
-            if (state.isRollbackOnly()) transport.postJson("/api/tx/rollback", "{}") else commit()
-            value
+        } catch (e: Throwable) {
+            // cancelled between the begin and the block: it never ran, and nothing else would roll back
+            if (!entered) withContext(NonCancellable + inside) { rollbackQuietly() }
+            // committed, and cancelled only then: the tasks waiting for the commit run
+            if (state.committed) runAfterCommit(state)
+            throw e
         }
-        // out of the transaction's context: the after-commit tasks run with no current transaction
-        val tasks = state.afterCommit.drain()
         if (state.failed) {
             // a participant failed and the block carried on: it was rolled back, so the result is not a success
             throw TransactionSystemException(PARTICIPANT_FAILED)
         }
         // the remote commit returned successfully, and there is no current transaction anymore: a task that needs one opens its own
-        if (!state.rollbackOnly) AfterCommitTasks.runAll(tasks)
+        if (state.committed) runAfterCommit(state)
         return result
     }
 
+    /** Runs the tasks of a transaction that committed, out of its context; not cancelled halfway. */
+    private suspend fun runAfterCommit(state: TxState) {
+        withContext(NonCancellable) {
+            try {
+                AfterCommitTasks.runAll(state.afterCommit.drain())
+            } catch (_: CancellationException) {
+                // a task's own (a timeout inside it), since nothing cancels this context: not the caller's concern
+            }
+        }
+    }
+
     /**
-     * Requests the commit. A server response (success or refusal) is final. A transport failure, or a proxy's answer
-     * in the server's place (502, 503, 504), does not tell what happened — the commit may have arrived and the
-     * response been lost —: the client asks for the outcome
-     * (`GET /api/tx/status`) before deciding ([settledAsCommitted]). Committed: success. Still open: roll back and
-     * fail. Rolled back, unknown or no answer: fail.
+     * Requests the commit. A refusal by the server is final, except a conflict (409): it says the transaction is in
+     * use or being finished by another request — the same commit, sent twice on the way, may be the one finishing
+     * it — and not what became of it. Nor does a transport failure, or a proxy's answer in the server's place (502,
+     * 503, 504) — the commit may have arrived and the response been lost. In those cases the client asks for the
+     * outcome (`GET /api/tx/status`) before deciding ([settledAsCommitted]). Committed: success. Still open: roll
+     * back and fail. Rolled back, unknown or no answer: fail.
      */
-    private suspend fun commit() {
+    private suspend fun commit(state: TxState) {
         try {
             transport.postJson("/api/tx/commit", "{}")
         } catch (e: Throwable) {
-            if (e.isServerAnswer()) {
+            if (e.isServerAnswer() && e !is TransactionConflictException) {
                 rollbackQuietly() // refused: a rollback of the same txId is accepted or harmless
                 throw e
             }
-            // no answer, or a proxy's in its place (502, 504): the commit may have been carried out
-            if (settledAsCommitted()) return
-            throw e
+            // no answer, a proxy's in its place (502, 504) or a conflict: the commit may have been carried out. Settled
+            // to the end even if the coroutine is cancelled meanwhile (or that is why there was no answer)
+            if (!withContext(NonCancellable) { settledAsCommitted() }) throw e
         }
+        state.committed = true
     }
 
     /**
@@ -205,8 +252,8 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
             outside { transport.postJson("/api/tx/begin", body) }
         } catch (e: Throwable) {
             // no answer, or one that does not tell (a proxy's 502): it may have been opened. Rolling back an id the
-            // server refused, or never saw, is harmless
-            withContext(RemoteTransactionElement(transport, chosen, null)) { rollbackQuietly() }
+            // server refused, or never saw, is harmless — and is sent also when the failure is this coroutine being cancelled
+            withContext(NonCancellable + RemoteTransactionElement(transport, chosen, null)) { rollbackQuietly() }
             throw e
         }
         val input = JsonInputFactory.createStringInput(response).input
@@ -235,6 +282,9 @@ class RestTransactionService(private val transport: HttpTransport) : Transaction
 
         /** Doomed by a participant that failed: rolled back, and the owner throws. */
         var failed = false
+
+        /** The server committed it: its tasks for after the commit are due. */
+        var committed = false
         val afterCommit = AfterCommitTasks()
 
         override fun setRollbackOnly() {

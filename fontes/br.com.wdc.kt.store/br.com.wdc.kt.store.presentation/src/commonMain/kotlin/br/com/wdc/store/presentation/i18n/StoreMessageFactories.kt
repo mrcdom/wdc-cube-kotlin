@@ -24,6 +24,9 @@ fun Message.Companion.browserNotConnected(): Message = Message(MessageKeys.Brows
 /** This page is out of date. Reload it to continue. */
 fun Message.Companion.browserOutdated(): Message = Message(MessageKeys.BrowserOutdated)
 
+/** This page was opened in another tab or window. Reload it to continue here. */
+fun Message.Companion.browserTakenOver(): Message = Message(MessageKeys.BrowserTakenOver)
+
 /** Try now */
 fun Message.Companion.browserTryNow(): Message = Message(MessageKeys.BrowserTryNow)
 

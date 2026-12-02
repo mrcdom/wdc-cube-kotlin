@@ -421,6 +421,12 @@ flowchart TD
 
 `sourceIntent` is captured when the `CubeNavigation` is created, via `app.newIntent()`. It holds the snapshot of the parameters published by all active presenters before the navigation.
 
+Any `Throwable` from `applyParameters()` of a navigation that was not interrupted takes this path, an `Error` included: the presenters are restored, the created ones released and the slot given back before it is thrown again.
+
+**A presenter that is put back may ask for a navigation** — the guards do: with the session lost during the navigation that failed, the restricted area sends the user to the open one. That navigation does not start while the failed one is still ending (it would wait for it, and the failed one cannot end before the presenter returns): `flip()` answers `false`, and the navigation runs once, after step 3. The caller of the failed navigation still gets the original failure; a failure of the one that follows goes with it, suppressed. See [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md).
+
+**A navigation the application starts on its own** — the first one of an entry point, an address change, the way to the login after a lost session — goes through `RootPresenter.launchNavigation { }`, which runs it as an action of the application and shows a failure as the unexpected-error alert. A bare `presenterScope.launch` does not run as an action — it may navigate in the middle of one in progress —, though its failure still reaches the scope's handler, which shows the same alert.
+
 ---
 
 ## Interruption and Redirect
@@ -459,9 +465,11 @@ request came from:
 val current = app.navigation
 when {
     current == null -> app.startNavigation(this)                    // none in progress: start
+    currentCoroutineContext()[Restoring]?.navigation === current ->  // asked by a presenter the failed one is
+        return false                                                 // putting back: it runs once that one ends
     currentCoroutineContext()[Marker]?.navigation === current -> {   // from inside: it is a redirect
+        if (current.reflowCount > 10) throw IllegalStateException("Navigation recursion detected")
         current.interrupt()                                          // (1) the current one stops
-        if (current.reflowCount > 10) throw AssertionError("Navigation recursion detected")
         reflowCount = current.reflowCount + 1
         newPresenterMap.putAll(current.newPresenterMap)              // (2) inherits what it created
         app.replaceNavigation(this)
@@ -595,7 +603,7 @@ flowchart LR
 | **The original state can be restored** | `sourceIntent` captures the snapshot before the navigation. On rollback, each original presenter receives `applyParameters(sourceIntent)`. |
 | **Navigation is atomic** | Either all accepted steps enter `finalMap` (commit), or no effect remains (rollback). |
 | **Release is leaf-first** | `releasePresenters()` sorts IDs in descending order. Children (higher IDs) are released before parents (lower IDs). |
-| **Recursion is bounded** | `reflowCount > 10` throws `AssertionError`. |
+| **Recursion is bounded** | `reflowCount > 10` throws `IllegalStateException`, checked before the navigation in progress is interrupted; the navigation rolls back and gives its slot back. |
 | **History is updated** | `updateHistory()` is called on both commit and rollback (in the `finally` block). |
 
 ---
@@ -630,7 +638,7 @@ flowchart TD
     N2 -->|interrupted| N3["Nav₃ — reflowCount = 3"]
     N3 -->|...| N10["Nav₁₀ — reflowCount = 10"]
     N10 -->|interrupted| N11["Nav₁₁ — reflowCount = 11"]
-    N11 -->|reflowCount > 10| ERR(["AssertionError\nNavigation recursion detected"])
+    N11 -->|reflowCount > 10| ERR(["IllegalStateException\nNavigation recursion detected"])
 
     style ERR fill:#e53935,color:#fff
 ```
