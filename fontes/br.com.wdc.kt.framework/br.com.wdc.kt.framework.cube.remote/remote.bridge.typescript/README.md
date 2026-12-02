@@ -4,7 +4,7 @@ TypeScript client of the **remote Cube MVP** protocol: the browser side of the r
 
 It depends on no UI technology: it never draws anything. Painting a scope is the job of a technology binding on top of it — [`wdc-cube-remote-bridge-react`](../remote.bridge.typescript.react/) for React — or of a shell that talks to it directly. It knows nothing about any application either: which views exist and how they look belong to the shell (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The same protocol has a Kotlin/JS client, [`framework-cube-remote-bridge`](../remote.bridge.kotlin/).
 
-The package name is `wdc-cube-remote-bridge`, to be published on npm with the framework's version (0.5.0, whose remote backend it speaks to; not published yet):
+The package name is `wdc-cube-remote-bridge`, on npm from 0.5.0, with the framework's version (it speaks to that version's remote backend):
 
 ```bash
 npm install wdc-cube-remote-bridge history universal-cookie
