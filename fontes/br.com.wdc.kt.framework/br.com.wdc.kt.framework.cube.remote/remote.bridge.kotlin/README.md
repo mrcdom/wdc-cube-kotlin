@@ -2,7 +2,7 @@
 
 The client of the remote Cube backend ([`framework-cube-remote-backend`](../remote.backend/)), in Kotlin, compiled to JavaScript by the Kotlin toolchain: the presenters run on the server, and a browser page written in Kotlin paints the scopes they show. It speaks the same protocol as the [TypeScript bridge](../remote.bridge.typescript/) and uses no UI technology: the React bindings are [`framework-cube-remote-bridge-react`](../remote.bridge.kotlin.react/), and any other UI library (Compose HTML, plain DOM) can bind the same way.
 
-Kotlin/JS (browser) only. Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-bridge:<version>")` (from 0.5.0, not yet published), in a `js { browser() }` source set. It brings `kotlinx-coroutines`.
+Kotlin/JS (browser) only. Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-bridge:0.5.0")`, in a `js { browser() }` source set. It brings `kotlinx-coroutines`.
 
 ## How a client uses it
 

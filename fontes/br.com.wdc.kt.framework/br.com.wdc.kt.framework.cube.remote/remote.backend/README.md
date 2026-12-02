@@ -4,7 +4,7 @@ The remote backend of Cube MVP: the presenters run on the server, and a client p
 
 It is the Kotlin counterpart of the Java version's `remote.backend`. The WDC Store's remote view is built on it: its `RemoteRootPresenter` is a complete example.
 
-Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-backend:<version>")` (from 0.5.0, not yet published). It brings `framework-cube` and Gson.
+Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-backend:0.5.0")`. It brings `framework-cube` and Gson.
 
 ## How an application uses it
 

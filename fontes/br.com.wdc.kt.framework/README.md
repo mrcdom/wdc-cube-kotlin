@@ -14,7 +14,7 @@ Reusable base libraries, independent of the WDC Store application.
 
 ## Using as a dependency
 
-Six Kotlin modules are on Maven Central (0.4.0); the four `framework-cube-remote-*` come with 0.5.0, not yet published. All are under the [MIT](LICENSE) license, in the group `io.github.mrcdom.wdc.kt`. All ship with the same version.
+Ten Kotlin modules are on Maven Central (0.5.0); the four `framework-cube-remote-*` came with 0.5.0. All are under the [MIT](LICENSE) license, in the group `io.github.mrcdom.wdc.kt`. All ship with the same version.
 
 | Artifact | Platforms | Brings along |
 |---|---|---|
@@ -36,22 +36,22 @@ Targets: JVM (Java 21), Android (minSdk 26), JS, WasmJS, iosArm64 and iosSimulat
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.mrcdom.wdc.kt:framework-cube:0.4.0")   // navigation and presenters
-            implementation("io.github.mrcdom.wdc.kt:framework-domain:0.4.0") // data access contracts
+            implementation("io.github.mrcdom.wdc.kt:framework-cube:0.5.0")   // navigation and presenters
+            implementation("io.github.mrcdom.wdc.kt:framework-domain:0.5.0") // data access contracts
         }
     }
 }
 
 // build.gradle.kts of a JVM server module
 dependencies {
-    implementation("io.github.mrcdom.wdc.kt:framework-jooq:0.4.0") // already brings persistence and domain
-    implementation("io.github.mrcdom.wdc.kt:framework-rest:0.4.0") // REST API over Javalin
+    implementation("io.github.mrcdom.wdc.kt:framework-jooq:0.5.0") // already brings persistence and domain
+    implementation("io.github.mrcdom.wdc.kt:framework-rest:0.5.0") // REST API over Javalin
 }
 ```
 
 | Version | What it brought |
 |---|---|
-| 0.5.0 (to be published) | Security fixes: a criterion from the wire whose operator and values disagree, or with a value that doesn't read (`""` for a number), is now refused (400), instead of vanishing from the SQL or becoming `IS NULL` — a `delete` like that wiped the table. An update outside the caller's reach answers 404 (`NotFoundException`). In `framework-rest`, **data policies** (package `policy`): per role, the rows, fields (as they are or masked) and writes allowed on an entity, applied by `RepositoryRpc` to every request; in `framework-domain`, server-side alternative groups in criteria (`anyOf`). A navigation requested from outside waits for the current one, instead of interrupting it. Remote transaction: a failing request condemns it, an unknown one answers 410, a rollback during a request waits for it to finish, owner = user + client. In `framework-cube` (breaking): `Scope` (replaces `ViewState`) writes itself as JSON field by field; actions are guarded fields of the scope (`Action`, `ActionOf`, `ActionOf2`, with event codes for remote views); the framework knows only scopes — `CubeView` is gone, presenters no longer create views (`ScopeSlot`), and each rendering technology keeps its own catalog and releases its views; `commitComputedState` runs once per paint cycle from the application; segments (plain scopes in a field of the owner's) replace child presenters; places in a tree declared by keys classes (`CubeTreePlace`, `CubeKeys`). In `framework-domain`, resource calls (`ResourceQuery`, `ResourceCreate`/`Save`/`Update`/`Delete`): the presentation's operations on the data, each write in a transaction; and the row cap as part of the repository contract (`RowCap`: 1000 rows, refused rather than cut, collections included). In `framework-jooq`, `DataGuard`: a value no column can hold and a constraint violation are a 400. Remote transactions named by the client, one per user at a time, with short lifetimes; in `framework-rest`, a write carried out once per call (`X-Request-Id`, `IdempotentWrites`) and a CORS of its own. **Four new modules**, the remote Cube: the host (`framework-cube-remote-backend`, and its Javalin routes) and the Kotlin/JS client (`framework-cube-remote-bridge`, and its React bindings), over a versioned protocol with conformance fixtures. `RSA` is gone from `framework-commons`. Details in [0.5.0 release notes](#050-release-notes). |
+| 0.5.0 | Security fixes: a criterion from the wire whose operator and values disagree, or with a value that doesn't read (`""` for a number), is now refused (400), instead of vanishing from the SQL or becoming `IS NULL` — a `delete` like that wiped the table. An update outside the caller's reach answers 404 (`NotFoundException`). In `framework-rest`, **data policies** (package `policy`): per role, the rows, fields (as they are or masked) and writes allowed on an entity, applied by `RepositoryRpc` to every request; in `framework-domain`, server-side alternative groups in criteria (`anyOf`). A navigation requested from outside waits for the current one, instead of interrupting it. Remote transaction: a failing request condemns it, an unknown one answers 410, a rollback during a request waits for it to finish, owner = user + client. In `framework-cube` (breaking): `Scope` (replaces `ViewState`) writes itself as JSON field by field; actions are guarded fields of the scope (`Action`, `ActionOf`, `ActionOf2`, with event codes for remote views); the framework knows only scopes — `CubeView` is gone, presenters no longer create views (`ScopeSlot`), and each rendering technology keeps its own catalog and releases its views; `commitComputedState` runs once per paint cycle from the application; segments (plain scopes in a field of the owner's) replace child presenters; places in a tree declared by keys classes (`CubeTreePlace`, `CubeKeys`). In `framework-domain`, resource calls (`ResourceQuery`, `ResourceCreate`/`Save`/`Update`/`Delete`): the presentation's operations on the data, each write in a transaction; and the row cap as part of the repository contract (`RowCap`: 1000 rows, refused rather than cut, collections included). In `framework-jooq`, `DataGuard`: a value no column can hold and a constraint violation are a 400. Remote transactions named by the client, one per user at a time, with short lifetimes; in `framework-rest`, a write carried out once per call (`X-Request-Id`, `IdempotentWrites`) and a CORS of its own. **Four new modules**, the remote Cube: the host (`framework-cube-remote-backend`, and its Javalin routes) and the Kotlin/JS client (`framework-cube-remote-bridge`, and its React bindings), over a versioned protocol with conformance fixtures. `RSA` is gone from `framework-commons`. Details in [0.5.0 release notes](#050-release-notes). |
 | 0.4.0 | `insert` by projection, with the complete bean back; `afterCommit` in transactions; in `framework-rest`, `Server-Timing`, cache and security headers, Swagger UI page, per-minute rate limit and new reads in `RestCall`; `isIn(empty)` now filters by none. Details and changes to make in [0.4.0 release notes](#040-release-notes). |
 | 0.3.0 | **`framework-rest`**, REST APIs over Javalin 7: resource routes and per-entity RPC, pluggable security, exception map, per-request context and transaction, CORS, gzip, OpenAPI generated from the routes (also from `@ApiDoc`), test server; Kotlin bodies are read through the primary constructor (defaults apply, no `val` written by reflection, ready for JDK 26). **`framework-domain`**: `@ApiDoc`; `containing` and `startingWith` search the text literally (`%` and `_` are no longer wildcards), and the translator declares `ESCAPE '\'`. **`framework-jooq`**: a criterion over several columns (`translateAny`); `UUID` and `DATE` (as `LocalDate`) columns in the JSON projection; reading `TIMESTAMP` without time zone without throwing an exception per value. |
 | 0.2.0 | `framework-domain`, `framework-persistence` and `framework-jooq`; compiled with Kotlin 2.3 |
@@ -59,7 +59,7 @@ dependencies {
 
 ## 0.5.0 release notes
 
-Not yet published. One row per change, as in the 0.4.0 notes below: **Breaking** means the consumer's code, or a client of the wire, needs adjusting. Besides the new modules and the changes to `framework-cube`, it fixes defects found while reviewing ports of the architecture to other languages and by testing the contract with generated, hostile and faulty input; the decisions behind the larger changes are in the [ADRs](../../docs/adr/README.md).
+Released on 2026-12-02. One row per change, as in the 0.4.0 notes below: **Breaking** means the consumer's code, or a client of the wire, needs adjusting. Besides the new modules and the changes to `framework-cube`, it fixes defects found while reviewing ports of the architecture to other languages and by testing the contract with generated, hostile and faulty input; the decisions behind the larger changes are in the [ADRs](../../docs/adr/README.md).
 
 | Module | Change | Breaking? | What to do |
 |---|---|---|---|
