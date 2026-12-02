@@ -139,9 +139,8 @@ public final class br/com/wdc/framework/jooq/JsonQueryBuilder {
 	public final fun setAlias (Ljava/lang/String;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun setBeanFactory (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun setDSLContextSupplier (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
-	public final fun setMaxCollectionDepth (I)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun setOrdering (Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
-	public final fun setProjectionRule (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
+	public final fun setProjectionCheck (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun setTableFactory (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 }
 

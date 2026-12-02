@@ -156,16 +156,12 @@ class BookCriteria : Criteria {
 fun Instant.toUtcLocalDateTime(): LocalDateTime = LocalDateTime.ofEpochSecond(epochSeconds, nanosecondsOfSecond, ZoneOffset.UTC)
 
 /** The sample domain's mappings, as a repository would declare them. */
-class Library(
-    private val authorCollectionDepth: Int? = null,
-    private val bookProjectionRule: ((Book) -> Book)? = null,
-    private val dsl: () -> DSLContext,
-) {
+class Library(private val bookProjectionCheck: ((Book) -> Unit)? = null, private val dsl: () -> DSLContext) {
 
     val bookQuery: JsonQuery<Book, TBook> = JsonQueryBuilder<Book, TBook>()
         .setAlias("b").setBeanFactory(::Book).setTableFactory(BOOK::`as`).setDSLContextSupplier(dsl)
         .setOrdering(::bookOrdering)
-        .also { qb -> bookProjectionRule?.let(qb::setProjectionRule) }
+        .also { qb -> bookProjectionCheck?.let(qb::setProjectionCheck) }
         .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
         .addStr("title", { it.title }, { b, v -> b.title = v }, { it.TITLE })
         .addF64("price", { it.price }, { b, v -> b.price = v }, { it.PRICE })
@@ -209,7 +205,6 @@ class Library(
 
     val authorQuery: JsonQuery<Author, TAuthor> = JsonQueryBuilder<Author, TAuthor>()
         .setAlias("a").setBeanFactory(::Author).setTableFactory(AUTHOR::`as`).setDSLContextSupplier(dsl)
-        .also { qb -> authorCollectionDepth?.let(qb::setMaxCollectionDepth) }
         .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
         .addStr("name", { it.name }, { b, v -> b.name = v }, { it.NAME })
         .lazy { qb ->
