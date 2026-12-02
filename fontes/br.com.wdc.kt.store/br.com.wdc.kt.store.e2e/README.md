@@ -5,7 +5,7 @@ remote view's TypeScript and Kotlin clients, the native web client and Compose w
 (a random JWT secret) and fresh demo data, in a work directory of its own (`build/e2e-work`); the clients are the ones
 deployed in `fontes/work/deployment` and the TypeScript bundle in the remote host's resources.
 
-The CI runs them on every push (`.github/workflows/build.yml`, job "Browser tests"), and once more through nginx in
+The CI runs them on every pull request and on `main` (`.github/workflows/build.yml`, job "Browser tests"), and once more through nginx in
 front of two instances (job "Docker compose", with `E2E_PORT=8080 E2E_REUSE=1`).
 
 ```bash

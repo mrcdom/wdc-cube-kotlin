@@ -46,4 +46,4 @@ The decision records and [architecture-cube.md](docs/architecture-cube.md) give 
 
 ## Pull requests
 
-One topic per pull request, against `main`, with the CI green. Describe what changed and how it was verified. Security problems are not reported in pull requests or issues: see [SECURITY.md](SECURITY.md).
+One topic per pull request, against `main`, with the CI green: `main` takes changes only through a pull request whose checks passed, and a branch is built by its pull request, not by its pushes. Describe what changed and how it was verified. Security problems are not reported in pull requests or issues: see [SECURITY.md](SECURITY.md).

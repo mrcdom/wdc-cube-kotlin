@@ -2,7 +2,7 @@
 
 One backend instance needs nothing in this document. It is for putting several behind one address — for capacity, or so that one can stop while the others serve — and says what they must share, what each keeps in its own memory, and how requests have to be routed so that each reaches the instance that holds what it needs.
 
-The demo is tested with two instances behind nginx, in the compose setup of [`br.com.wdc.kt.store.docker`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md), on every push. What it does not exercise comes from reading what each part keeps and where.
+The demo is tested with two instances behind nginx, in the compose setup of [`br.com.wdc.kt.store.docker`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md), on every pull request and on `main`. What it does not exercise comes from reading what each part keeps and where.
 
 **Deploy every instance together when the framework changes what its key signs.** The id of a remote session is signed by the host; an instance of another version of the framework may sign it another way and refuse the ids of the others (the page reloads once, on close code 4001, and gets a new session from the instance it reaches).
 
@@ -51,7 +51,7 @@ Two rules cover the table:
 
 Each instance answers `GET /health/ready` with 503 when its database does not answer: point the load balancer's health check there. nginx open source has no active checks and never calls it: it takes an instance out only after connection errors, or the statuses listed in `proxy_next_upstream`.
 
-The compose setup in [`br.com.wdc.kt.store.docker`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md) runs this: two instances on their mesh, PostgreSQL, Prometheus, and nginx in front with [`nginx.conf`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/nginx.conf) — rule 1 by the id in the socket's path, rule 2 by `X-Client-Id`, the limits per address of `/api/auth` and of `/api/tx/begin`, and no way in to `/cluster`. The CI brings it up on every push and checks it end to end: the browser tests, both remote clients included, run through nginx; a session ended on one instance is refused by the other; `/cluster` is not reachable through nginx; nginx limits `/api/auth`; Prometheus scrapes both.
+The compose setup in [`br.com.wdc.kt.store.docker`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md) runs this: two instances on their mesh, PostgreSQL, Prometheus, and nginx in front with [`nginx.conf`](../fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/nginx.conf) — rule 1 by the id in the socket's path, rule 2 by `X-Client-Id`, the limits per address of `/api/auth` and of `/api/tx/begin`, and no way in to `/cluster`. The CI brings it up on every pull request and on `main` and checks it end to end: the browser tests, both remote clients included, run through nginx; a session ended on one instance is refused by the other; `/cluster` is not reachable through nginx; nginx limits `/api/auth`; Prometheus scrapes both.
 
 When an instance stops, what it held in memory is gone: its remote view sessions (a tab starts over on another instance — reloading, if the instances sign ids with different keys — and its user signs in again) and its open remote transactions (rolled back; their clients get 410 on the next call). The sessions of the REST API's users are in the database and survive.
 
