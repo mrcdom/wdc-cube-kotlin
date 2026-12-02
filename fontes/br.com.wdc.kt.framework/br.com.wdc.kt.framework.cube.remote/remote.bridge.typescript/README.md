@@ -23,9 +23,11 @@ src/
   ReconnectController.ts  # Reconnection with linear backoff: min(2000·n, 120000) ms
   DataSecurity.ts         # Key agreement (ECDH P-256 + HKDF) and AES-GCM for sensitive fields
   ViewBinding.ts          # Holds one view's scope; calls its forceUpdate when a new scope arrives
+  SecretValue.ts          # A form value to cipher when its request goes out
   ViewGarbageCollector.ts # Drops views the server released or that left the screen
   types.ts                # BrowserScope, FormMapType
-  constants.ts            # Browser view id, keep-alive interval, PROTOCOL_VERSION, the alerts' default texts
+  constants.ts            # Browser view id, keep-alive interval, PROTOCOL_VERSION, the close codes, the alerts'
+                          # default texts
   utils/
     Base64.ts             # Standard Base64 through btoa/atob; invalid input throws
     UTF8.ts               # TextEncoder/TextDecoder helpers
@@ -34,7 +36,7 @@ src/
 
 ## Integrating it
 
-Its own `node_modules` are only for building, testing and linting. At runtime its libraries are **peer dependencies** (`history` for the hash history, `universal-cookie` for the session cookies), installed in the shell. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it and where its peer dependencies are.
+Its own `node_modules` are only for building, testing and linting. At runtime its libraries are **peer dependencies** (`history` for the hash history, `universal-cookie` for the session cookie), installed in the shell. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it and where its peer dependencies are.
 
 `package.json` of the shell (Parcel):
 
@@ -79,7 +81,7 @@ coordinator.onStop()
 
 // An event: queue the view's form fields, then submit.
 coordinator.setFormField(vsid, 'userName', userName)
-coordinator.setFormField(vsid, 'password', await coordinator.dataSecurity.b64Cipher(password))
+coordinator.setFormField(vsid, 'password', password, true) // a secret: ciphered when its request goes out
 coordinator.submit(vsid, ON_ENTER)
 ```
 
@@ -87,8 +89,8 @@ The view's lifecycle on the client:
 
 - A scope field ending in `ViewId` holds the vsid of a child view (`"<viewId>:<instance>"`); a field ending in `ViewIds` holds a list of them. The binding picks how to draw each view id.
 - `viewBinding(vsid)` gets or creates a view's binding; `findView(vsid)` gets a live one, taking it back from the collector if it was about to be dropped (`null` if it is gone).
-- When a view enters the screen, call `viewGarbageCollector.mount(vsid)`; when it leaves, `viewGarbageCollector.mark(binding)`. A view the server released is dropped when it leaves the screen; any other view that left it is dropped about 4 seconds later, unless it came back or is held.
-- `viewGarbageCollector.hold(vsid)` / `release(vsid)` keep a view the binding does not draw from being collected. Children referenced by a `ViewId` field are held automatically while referenced.
+- When a view enters the screen, call `viewGarbageCollector.mount(vsid)`; when it leaves, `viewGarbageCollector.mark(binding)`. A view the server released (`releasedViews`) is dropped at once, or when it leaves the screen if it is still on it; any other view that left it is dropped about 4 seconds later, unless it came back or is held.
+- `viewGarbageCollector.hold(vsid)` / `release(vsid)` keep a view the binding does not draw from being collected. Children referenced by a `ViewId` field, or listed in a `ViewIds` field, are held automatically while referenced.
 
 ## API
 
@@ -97,40 +99,44 @@ The view's lifecycle on the client:
 | `viewBinding(vsid)` / `findView(vsid)` | A view's binding, created if missing / a live view's binding, or `null` |
 | `viewMap` | The bindings of the live views, by vsid |
 | `viewGarbageCollector` | `mount`, `mark`, `hold`, `release`, `recover`: see the lifecycle above |
-| `setFormField(vsid, name, value)` | Queues a value for the next event |
+| `setFormField(vsid, name, value, secret?)` | Queues a value for the next event. A `secret` (a password) is ciphered when its request goes out, with the key of the socket it goes on: sent again after a reconnection, it is ciphered again |
 | `submit(vsid, eventId)` | Sends an event; raises the `submitting` flag of the browser scope if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the `submitting` flag |
-| `dataSecurity.b64Cipher(text)` | Encrypts a sensitive value with the current socket's key (AES-GCM, Base64); waits for the handshake if it has not completed |
+| `dataSecurity` | The session's cipher (`DataSecurity`), which the coordinator uses for the handshake and for the secret form values; `b64Cipher(text)` ciphers a value with the current socket's key (AES-GCM, Base64), waiting for the handshake if it has not completed |
 | `connect()` | Reconnects now, without waiting for the backoff |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `baseWebSocketUrl` | The WebSocket base URL |
+| `outdated` | Whether the page stopped: the host refused its protocol version (or, twice, its session id), another connection took the session over, or the browser can't secure the session. Nothing more is sent, and the alert's OK reloads the page |
 | `outdatedMessage` | The text shown in the browser's alert when the host refuses the protocol version; English (`OUTDATED_MESSAGE`) by default, an application may give a translation |
 | `takenOverMessage` | The text shown in the browser's alert when another tab or window took the session over (close code `4002`); English (`TAKEN_OVER_MESSAGE`) by default, an application may give a translation |
+| `insecureMessage` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the handshake needs; English (`INSECURE_MESSAGE`) by default, an application may give a translation |
 
-Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), `PROTOCOL_VERSION`, and the types `BrowserScope` and `FormMapType`.
+Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), `PROTOCOL_VERSION`, the default texts `OUTDATED_MESSAGE`, `TAKEN_OVER_MESSAGE` and `INSECURE_MESSAGE`, and the types `BrowserScope`, `FormMapType` and `ViewGarbageCollector`.
 
 ## Protocol
 
-- The page that serves the shell sets one cookie, `app_id`: the session id, `<random>.<signature>` (Base62, signed by the host with HMAC-SHA256), kept in `sessionStorage`.
+- The page that serves the shell sets one cookie, `app_id`: the session id, `<random>.<signature>` (Base62, signed by the host with HMAC-SHA256). The client reads it once, removes it and keeps the id in `sessionStorage`, so a reload finds the same session.
 - The WebSocket opens at `ws(s)://<host>/dispatcher/<app_id>`, subprotocol `wdc`. Its first message, the hello, is a ping with the last processed request id, the current path, the client's public key for the handshake (`clientKey`), the protocol version (`protocol`, `PROTOCOL_VERSION`) and whether the page is a new one (`newPage`: `true` until the host answers one of the page's handshakes, since no request goes before that; `false` afterwards, so that a host does not take a page that reconnects before any answer for a new one and run its requests again); nothing else goes before the host answers it. The answer brings the host's key (`serverKey`) and version. A host that does not speak the version answers `unsupported-protocol`: the client stops (no more requests, no reconnection) and shows, in the browser's alert, that the page is out of date; the alert's OK reloads the page.
 - Each request carries a `requestId`, the events as `"<vsid>:<eventId>"` and the queued form fields under each view's `vsid`. Requests not yet acknowledged are sent again after a reconnection, from the last one the host says it ran (the host runs a request once); secret form values are ciphered when they go out, with the key of the socket they go on.
 - Each response carries the last processed `requestId` and, when present, the new `uri` (written to the hash), the `scopes` (one per view, by id) and the `releasedViews` (views the server let go of, applied after the scopes).
-- A scope field ending in `ViewId` references a child view, which is held while referenced. Lists of child views (`<name>ViewIds`) are not held automatically; a view is collected only after it leaves the screen.
+- A scope field ending in `ViewId` references a child view, and one ending in `ViewIds` a list of them; each is held while referenced. A view is collected only after it leaves the screen.
 - Browser view events: `-1` start (with `p.path`), `-2` history change, `2` keep-alive (every 15 s, and when the page becomes visible or focused). The other events of the browser view (such as dismissing the alert) are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
-- Close code `4001` means the session is no longer valid: the page reloads.
+- Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, to take the one the host plants with it. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.
 - Close code `4002` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
+- Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`.
+- Without Web Crypto (a page on plain HTTP) the client cannot make its key: it sends nothing, does not reconnect, and shows in the browser's alert that the page needs a secure connection.
 
 The full specification, and the shared fixtures, are in [conformance/](../conformance/README.md).
 
 ## Tests
 
-`npm ci && npm test` runs the shared client fixtures of [conformance/client](../conformance/client/) against this client (Vitest, jsdom, a fake WebSocket). The packages it installs are only for building, testing and linting: a shell still gives the bridge its peer dependencies.
+`npm ci && npm test` runs the shared client fixtures of [conformance/client](../conformance/client/) against this client (Vitest, jsdom, a fake WebSocket), and the tests of `ViewBinding` and of Base64. The packages it installs are only for building, testing and linting: a shell still gives the bridge its peer dependencies.
 
-Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxlint), `npm run format:check` (Prettier).
+Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxlint), `npm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and the React bindings, installs them in a folder outside the repository, type-checks a consumer against the published types and imports both in Node.
 
 ## Security
 
 1. **Handshake.** Every time the WebSocket opens, the client makes an ephemeral ECDH P-256 key pair (Web Crypto, private key not extractable) and sends its public key, Base64 SPKI, as `clientKey` in the hello. The host answers with its own public key as `serverKey`. Both sides derive the AES-256-GCM key from the ECDH shared secret with HKDF-SHA256, salt = the session id (UTF-8), info = `wdc-cube-remote/aes-256-gcm/v1`. Neither side keeps a long-lived key for this, so a recorded session cannot be deciphered later (forward secrecy). A reconnection makes a new pair and a new key; values ciphered with the old one are no longer valid.
-2. **Sensitive data.** Values passed through `dataSecurity.b64Cipher()` (the password at login, for instance) travel encrypted with the key of the current socket, each with a random 12-byte IV of its own in front of it: `Base64(IV ‖ ciphertext and tag)`. Reusing one IV with the same GCM key would let whoever sees two values learn their XOR and forge tags. The server decrypts them (`RemoteDataSecurity`). A value ciphered before the handshake completes (a login typed while the socket connects) waits for the key; if no handshake completes in 15 s, `b64Cipher` rejects.
+2. **Sensitive data.** Form values set as secret (`setFormField(vsid, name, value, true)`: the password at login, for instance) are ciphered with `dataSecurity.b64Cipher()` when their request goes out, and travel encrypted with the key of the socket they go on, each with a random 12-byte IV of its own in front of it: `Base64(IV ‖ ciphertext and tag)`. Reusing one IV with the same GCM key would let whoever sees two values learn their XOR and forge tags. The server decrypts them (`RemoteDataSecurity`). Requests wait for the answer to the socket's handshake, and a secret waits for the key that answer brings; `b64Cipher` rejects if no handshake completes in 15 s.
 3. **Cookies and signatures.** The only cookie is `app_id`. The host signs the session id and the addresses it writes to the history with HMAC-SHA256; the client only carries the signatures.

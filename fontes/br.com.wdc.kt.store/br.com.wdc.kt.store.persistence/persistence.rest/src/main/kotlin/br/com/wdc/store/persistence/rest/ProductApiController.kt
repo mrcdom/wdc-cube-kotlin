@@ -58,7 +58,12 @@ internal object ProductApiController {
         rpc.register(routes)
 
         routes.get("/api/repo/product/{id}/image", doc = RepositoryApiDocs.imageDoc("get")) { fetchImage(it) }
-        routes.put("/api/repo/product/{id}/image", doc = RepositoryApiDocs.imageDoc("put")) {
+        // a write like the others: in the request's transaction, and carried out once per call (X-Request-Id)
+        routes.put(
+            path = "/api/repo/product/{id}/image",
+            transactional = true,
+            doc = RepositoryApiDocs.imageDoc("put"),
+        ) {
             updateImage(it)
         }
     }
@@ -161,11 +166,8 @@ internal object ProductApiController {
             Product().apply { this.id = id; image = imageBytes },
             Product().apply { image = ProjectionValues.bin },
         ) { _, projection -> repo().fetchById(id, projection) }
-        val success = call.inTransaction {
-            val updated = repo().updateImage(id, imageBytes)
-            imageChanged(id)
-            updated
-        }
+        val success = repo().updateImage(id, imageBytes)
+        imageChanged(id)
         return mapOf("success" to success)
     }
 }

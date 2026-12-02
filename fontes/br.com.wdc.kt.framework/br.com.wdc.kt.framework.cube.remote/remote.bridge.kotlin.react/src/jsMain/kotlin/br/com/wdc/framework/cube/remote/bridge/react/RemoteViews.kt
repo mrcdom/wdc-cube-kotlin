@@ -24,7 +24,7 @@ external interface RemoteViewProps : Props {
  * ```kotlin
  * val bridge = RemoteBridge()
  * val views = RemoteViews(bridge)
- *     .register(BrowserView.VID, BrowserView)
+ *     .register(RemoteBridge.BROWSER_VID, BrowserView)
  *     .register("c677cda52d14", LoginView)
  *
  * // the root of the page
@@ -53,7 +53,11 @@ class RemoteViews(val bridge: RemoteBridge) {
         return this
     }
 
-    /** Draws the view of [vsid] in [builder]; nothing for `null` or a vid with no component. */
+    /**
+     * Draws the view of [vsid] in [builder]; nothing for `null` or an empty one.
+     *
+     * @throws IllegalStateException if no component is registered for the vid of [vsid]
+     */
     fun render(builder: ChildrenBuilder, vsid: String?) {
         if (vsid.isNullOrEmpty()) return
         val component = components[vsid.substringBefore(':')]

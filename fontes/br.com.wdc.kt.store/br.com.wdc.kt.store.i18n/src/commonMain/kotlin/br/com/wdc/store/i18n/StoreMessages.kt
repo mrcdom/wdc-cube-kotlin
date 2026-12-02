@@ -62,6 +62,7 @@ object MessageKeys {
     const val ErrorProductCodeNotFound = "error.productCodeNotFound"
     const val ErrorProductCodeRequired = "error.productCodeRequired"
     const val ErrorProductNotInDatabase = "error.productNotInDatabase"
+    const val ErrorQuantityAboveMaximum = "error.quantityAboveMaximum"
     const val ErrorQuantityAtLeastOne = "error.quantityAtLeastOne"
     const val ErrorReceiptCodeNotFound = "error.receiptCodeNotFound"
     const val ErrorReceiptCodeRequired = "error.receiptCodeRequired"
@@ -219,6 +220,9 @@ fun Messages.errorProductCodeRequired(): String = text(MessageKeys.ErrorProductC
 /** Product not found in the database. */
 fun Messages.errorProductNotInDatabase(): String = text(MessageKeys.ErrorProductNotInDatabase)
 
+/** The quantity was limited to {maximum}, the most a cart holds of one product. */
+fun Messages.errorQuantityAboveMaximum(maximum: Any?): String = text(MessageKeys.ErrorQuantityAboveMaximum, "maximum" to maximum)
+
 /** The quantity of items in the cart must be at least 1 (one). */
 fun Messages.errorQuantityAtLeastOne(): String = text(MessageKeys.ErrorQuantityAtLeastOne)
 
@@ -370,6 +374,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Product code not found.",
     "error.productCodeRequired" to "Product code is a required argument.",
     "error.productNotInDatabase" to "Product not found in the database.",
+    "error.quantityAboveMaximum" to "The quantity was limited to {maximum}, the most a cart holds of one product.",
     "error.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
     "error.receiptCodeNotFound" to "Receipt code not found.",
     "error.receiptCodeRequired" to "Receipt code is a required argument.",
@@ -448,6 +453,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Código de produto não encontrado.",
     "error.productCodeRequired" to "O código do produto é obrigatório.",
     "error.productNotInDatabase" to "Produto não encontrado no banco de dados.",
+    "error.quantityAboveMaximum" to "A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.",
     "error.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
     "error.receiptCodeNotFound" to "Código de recibo não encontrado.",
     "error.receiptCodeRequired" to "O código do recibo é obrigatório.",

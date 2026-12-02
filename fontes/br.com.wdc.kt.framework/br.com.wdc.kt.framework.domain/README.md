@@ -2,13 +2,13 @@
 
 Data access contracts, independent of database and transport (KMP).
 
-- `repository` / `pagination` — `ReadOnlyRepository<E, C, K>` (queries), `Repository<E, C, K>` (queries and writes) and `Page`.
+- `repository` / `pagination` — `ReadOnlyRepository<E, C, K>` (queries), `Repository<E, C, K>` (queries and writes) and `Page`; `RowCap`, the row cap that is part of the contract: at most 1000 rows, a negative slice or a `limit` above the cap refused, and a `fetch` without a limit that would bring more refused rather than cut short. An implementation queries with `RowCap.queryLimit(offset, limit)` and returns through `RowCap.fetched(limit, rows)`; the default `fetchPage` checks the page with `RowCap.checkPage`.
 - `criteria` — `Criterion`, `ComparableCriterion`, `TextCriterion`, `Operator` and the `CriterionCodec`, which carries them to and from JSON (and refuses a malformed criterion with `InvalidRequestException`); `Criteria.anyOf`, alternative groups that stay on the server.
-- `projection` — `ProjectionValues`, `ProjectionList` and the projected collection envelope.
+- `projection` — `ProjectionValues`, `ProjectionList` and the projected collection envelope (a collection's `limit` follows the row cap too).
 - `codec` — `ModelCodec`, the contract for reading and writing an entity and its criteria.
-- `transaction` — `TransactionService` and `TransactionContext`.
+- `transaction` — `TransactionService` (the six propagations and `afterCommit`), `TransactionContext`, and `AfterCommitTasks`, the queue of after-commit tasks an implementation of the service uses.
 - `resource` — `ResourceCall` and its verbs, the presentation's operations on the data ([below](#resource-calls)).
-- `exception` — `BusinessException`, `InvalidRequestException`, `NotFoundException`, `AccessDeniedException`, `TooManyRequestsException` (429, with `retryAfterSeconds` when the wait is known), `UnauthenticatedException` and the transaction ones.
+- `exception` — `BusinessException`, `InvalidRequestException`, `NotFoundException`, `AccessDeniedException`, `TooManyRequestsException` (429, with `retryAfterSeconds` when the wait is known), `UnauthenticatedException`, `ConstraintViolationException` (an `InvalidRequestException`: the data refuses the change) and the transaction ones (`TransactionConflictException`, `TransactionLimitExceededException`, `RemoteTransactionNotFoundException`, `TransactionSystemException`).
 
 **Platforms:** JVM, Android, iOS, JS, wasmJs. Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-domain`.
 

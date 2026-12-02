@@ -27,7 +27,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -59,11 +58,6 @@ class LoginThrottleTest {
 
     private val clock = MovableClock()
     private val throttle = LoginThrottle(clock = clock)
-
-    @BeforeTest
-    fun noFailures() {
-        StoreDSLContext.BEAN.get().deleteFrom(EN_LOGIN_FAILURE).execute()
-    }
 
     @Test
     fun attemptsSentTogether_areHeldToTheSameCount_asOneAfterTheOther() {
@@ -188,12 +182,6 @@ class ScramLoginTest {
     }
 
     private fun client() = RestAuthClient(env.restConfig)
-
-    @BeforeTest
-    fun noFailures() {
-        // the count of failed sign-ins outlives the demo data: one test's failures must not make the next one wait
-        StoreDSLContext.BEAN.get().deleteFrom(EN_LOGIN_FAILURE).execute()
-    }
 
     @Test
     fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier(): Unit = runBlocking {

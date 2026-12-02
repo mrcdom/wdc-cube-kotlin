@@ -6,6 +6,7 @@ import br.com.wdc.store.design.StoreTokens.Spacing
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.pt
 import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.nativeui.ios.toolkit.*
 import br.com.wdc.store.nativeui.ios.theme.*
@@ -20,6 +21,9 @@ import platform.UIKit.*
 class RootViewIos(app: IosNativeRootPresenter, scope: RootScope) : AbstractViewIos<RootScope>("root-view", app, scope) {
 
     private lateinit var contentSlot: ViewSlot
+
+    /** The alert whose toast is on its way out of the scope: drawn once, however many times the view is drawn meanwhile. */
+    private var shownAlert: Message? = null
 
     override fun createView(): UIView = UIKitDom.build {
         val root = parent()
@@ -36,11 +40,17 @@ class RootViewIos(app: IosNativeRootPresenter, scope: RootScope) : AbstractViewI
         // Sync content slot
         contentSlot.sync(scope.content?.let(::viewOf))
 
-        // Show error toast if any
-        val errorMessage = scope.errorMessage
-        if (errorMessage != null) {
-            showErrorToast(textOf(errorMessage))
-            scope.errorMessage = null
+        // The alert is shown once and then taken out of the scope — as an action, on the presenters' dispatcher: a view
+        // does not change its scope while it draws. Only the alert that was shown is taken out, not one that came after.
+        val alert = scope.errorMessage
+        if (alert == null) {
+            shownAlert = null
+        } else if (alert !== shownAlert) {
+            shownAlert = alert
+            showErrorToast(textOf(alert))
+            safeAction("dismiss the alert") {
+                if (scope.errorMessage === alert) scope.errorMessage = null
+            }
         }
     }
 

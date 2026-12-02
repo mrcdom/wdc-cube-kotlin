@@ -50,8 +50,8 @@ class SqlDataSourceSupport(private val config: AppConfig, private val dataDir: P
      * @param cleanUp receives the action that closes it
      */
     fun init(cleanUp: Defer): DataSource {
-        val username = config.get("database.username", "sa")
-        val password = config.get("database.password", "sa")
+        val username = config.get("database.username", DEFAULT_USERNAME)
+        val password = config.get("database.password", DEFAULT_PASSWORD)
         val schema = config.get("database.schema")?.trim()?.takeIf { it.isNotEmpty() }
         val maxSize = config.getInt("database.pool.maxSize", 20)
         // the minimum cannot exceed the maximum
@@ -119,6 +119,10 @@ class SqlDataSourceSupport(private val config: AppConfig, private val dataDir: P
     companion object {
         private val LOG = Log.getLogger("SqlDataSourceSupport")
         private const val DEFAULT_DB_NAME = "wedocode-store"
+
+        /** The user and the password without `database.username` and `database.password`: what a new H2 file is created with. */
+        const val DEFAULT_USERNAME = "sa"
+        const val DEFAULT_PASSWORD = "sa"
         private val SCHEMA_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
         fun detectDialect(jdbcUrl: String): SQLDialect =

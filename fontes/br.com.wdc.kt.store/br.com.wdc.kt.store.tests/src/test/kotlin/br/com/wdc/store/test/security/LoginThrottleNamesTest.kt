@@ -6,7 +6,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,11 +27,6 @@ class LoginThrottleNamesTest {
 
     private fun storedNames(): List<String?> =
         StoreDSLContext.BEAN.get().select(EN_LOGIN_FAILURE.USERNAME).from(EN_LOGIN_FAILURE).fetch(EN_LOGIN_FAILURE.USERNAME)
-
-    @BeforeTest
-    fun noFailures() {
-        StoreDSLContext.BEAN.get().deleteFrom(EN_LOGIN_FAILURE).execute()
-    }
 
     @Test
     fun twoVeryLongNames_areCountedApart() {

@@ -17,8 +17,9 @@ import br.com.wdc.framework.rest.openapi.OperationDoc
  * - `POST <base>/commit`, `POST <base>/rollback` → `{"status": "committed" | "rolledback"}`;
  * - `GET <base>/status` → `{"status": "open" | "committed" | "rolledback" | "unknown"}`.
  *
- * The `txId` comes back in the `txHeader` header; without it, 400 (malformed request). The owner is the `ownerKey` of [transactions],
- * checked by the coordinator on every operation. Without a coordinator, the routes answer 500.
+ * On commit, rollback and status the `txId` comes in the `txHeader` header; without it, 400 (malformed request). The
+ * owner is the `ownerKey` of [transactions], checked by the coordinator on every operation. Without a coordinator,
+ * the routes answer 500.
  */
 object RemoteTransactionRoutes {
 

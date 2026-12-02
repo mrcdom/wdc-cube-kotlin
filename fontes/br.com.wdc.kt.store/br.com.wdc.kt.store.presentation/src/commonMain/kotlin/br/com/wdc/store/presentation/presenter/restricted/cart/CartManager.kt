@@ -12,12 +12,22 @@ class CartManager {
     companion object {
         private val LOG = Log.getLogger("CartManager")
 
-        /** The most units of one product a cart holds: what is asked beyond it stays at it. */
+        /** The most units of one product a cart holds: what is asked beyond it stays at it, and the caller is told. */
         const val MAX_QUANTITY = 9_999
 
         /** [quantity] within what a cart item may hold, however far out it was asked (the sum is made wide). */
-        private fun capped(quantity: Long): Int = quantity.coerceIn(1L, MAX_QUANTITY.toLong()).toInt()
+        private fun kept(quantity: Long): Kept = Kept(
+            quantity = quantity.coerceIn(1L, MAX_QUANTITY.toLong()).toInt(),
+            limited = quantity > MAX_QUANTITY,
+        )
     }
+
+    /**
+     * What a cart item holds after a quantity was asked for it. [limited] says that more than [MAX_QUANTITY] was
+     * asked and the item stayed at it: the cart is the one that knows its bound, so whoever asked reads this instead
+     * of comparing again — and tells the user.
+     */
+    data class Kept(val quantity: Int, val limited: Boolean)
 
     /**
      * What a cart keeps between page reloads: whose it is and how many of each product, in the cart's order. Written
@@ -71,43 +81,53 @@ class CartManager {
      */
     fun getCartItems(): List<CartItem> = cart.map { it.copy() }
 
-    fun addProduct(product: ProductInfo, quantity: Int) {
-        var isNew = true
+    /**
+     * Adds [quantity] units of the product to what the cart already has of it. Answers what the item holds now: the
+     * sum, or the most a cart takes when the sum passes it ([Kept.limited]).
+     */
+    fun addProduct(product: ProductInfo, quantity: Int): Kept {
+        var kept: Kept? = null
         for (item in cart) {
             if (item.id == product.id) {
-                item.quantity = capped(item.quantity.toLong() + quantity)
-                isNew = false
+                kept = kept(item.quantity.toLong() + quantity)
+                item.quantity = kept.quantity
                 break
             }
         }
 
-        if (isNew) {
-            cart.add(CartItem.create(product, capped(quantity.toLong())))
+        if (kept == null) {
+            kept = kept(quantity.toLong())
+            cart.add(CartItem.create(product, kept.quantity))
         }
         // in both cases the cart changed: the header counter depends on this notice
         for (listener in ArrayList(changeListenerMap.values)) {
             listener()
         }
+        return kept
     }
 
-    fun modifyProductQuantity(productId: Long, quantity: Int): Boolean {
-        var found = false
+    /**
+     * Sets how many units of the product the cart has. Answers what the item holds now — [quantity], or the most a
+     * cart takes when more was asked ([Kept.limited]) — or `null` when the product is not in the cart.
+     */
+    fun modifyProductQuantity(productId: Long, quantity: Int): Kept? {
+        var kept: Kept? = null
 
         for (cartItem in cart) {
             if (cartItem.id == productId) {
-                cartItem.quantity = capped(quantity.toLong())
-                found = true
+                kept = kept(quantity.toLong())
+                cartItem.quantity = kept.quantity
                 break
             }
         }
 
-        if (found) {
+        if (kept != null) {
             for (listener in ArrayList(changeListenerMap.values)) {
                 listener()
             }
         }
 
-        return found
+        return kept
     }
 
     fun removeProduct(productId: Long): Boolean {

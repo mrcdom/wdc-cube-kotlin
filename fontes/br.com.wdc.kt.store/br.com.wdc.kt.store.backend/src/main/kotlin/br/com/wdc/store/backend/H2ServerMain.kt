@@ -1,5 +1,6 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.store.backend.supports.SqlDataSourceSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
 import org.h2.tools.Server
 import java.nio.file.Path
@@ -7,6 +8,11 @@ import java.nio.file.Path
 object H2ServerMain {
 
     private const val DEFAULT_DB_NAME = "wedocode-store"
+
+    private const val TCP_PORT = "9092"
+
+    /** Not 8082, H2's own default: the Compose web development server runs there. */
+    private const val WEB_CONSOLE_PORT = "9093"
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -18,14 +24,14 @@ object H2ServerMain {
         val tcpServer = Server.createTcpServer(
             "-tcp",
             "-tcpAllowOthers",
-            "-tcpPort", "9092",
+            "-tcpPort", TCP_PORT,
             "-baseDir", baseDir
         ).start()
 
         val webServer = Server.createWebServer(
             "-web",
             "-webAllowOthers",
-            "-webPort", "8082",
+            "-webPort", WEB_CONSOLE_PORT,
             "-baseDir", baseDir
         ).start()
 
@@ -35,9 +41,10 @@ object H2ServerMain {
         println(" TCP Server : ${tcpServer.url}")
         println(" Web Console: ${webServer.url}")
         println()
-        println(" JDBC URL   : jdbc:h2:tcp://localhost:9092/file:$dbFile")
-        println(" User       : sa")
-        println(" Password   : (empty)")
+        println(" JDBC URL   : jdbc:h2:tcp://localhost:$TCP_PORT/file:$dbFile")
+        // the file was created with what the backend connects with: its configuration, or these defaults
+        println(" User       : database.username of the backend's configuration (default: ${SqlDataSourceSupport.DEFAULT_USERNAME})")
+        println(" Password   : database.password of the backend's configuration (default: ${SqlDataSourceSupport.DEFAULT_PASSWORD})")
         println("==========================================================")
         println(" Press Ctrl+C to stop.")
         println("==========================================================")

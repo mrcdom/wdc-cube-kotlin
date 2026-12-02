@@ -26,18 +26,37 @@ object DBReset {
     @JvmField var ADMIN_SECOND_PURCHASE_ITEM0_ID: Long = 0
     @JvmField var ADMIN_SECOND_PURCHASE_ITEM1_ID: Long = 0
 
+    /**
+     * The tables a reset empties, in the order it does: what references a table goes before it.
+     *
+     * A reset gives back the demo as it starts, and that is more than its rows: whoever was waiting after wrong
+     * passwords would go on waiting for a user that was just made anew, and a challenge handed out before the reset
+     * would still be answerable after it. So what signing in leaves behind goes too.
+     */
+    @JvmField
+    val CLEARED_TABLES: List<String> = listOf(
+        // nothing references these two, and they reference nothing: failed sign-ins and challenges are kept by login name
+        "EN_LOGIN_FAILURE",
+        "EN_AUTH_NONCE",
+        // sessions and secrets reference the user: without clearing them first, the seed fails after any login
+        "EN_USER_SESSION",
+        "EN_USER_INTENT_SECRET",
+        "EN_PURCHASEITEM",
+        "EN_PURCHASE",
+        "EN_PRODUCT",
+        "EN_USER",
+    )
+
+    /**
+     * The tables a reset leaves as they are. The migration log says what was already done to the schema, not to the
+     * data: emptied, every migration would run again on tables that are already in their last form.
+     */
+    @JvmField
+    val KEPT_TABLES: List<String> = listOf("EN_MIGRATION_LOG")
+
     @Throws(SQLException::class)
     fun run(c: Connection) {
-        // Clean all
-        for (tbName in arrayOf(
-            // sessions and secrets reference the user: without clearing them first, the seed fails after any login
-            "EN_USER_SESSION",
-            "EN_USER_INTENT_SECRET",
-            "EN_PURCHASEITEM",
-            "EN_PURCHASE",
-            "EN_PRODUCT",
-            "EN_USER",
-        )) {
+        for (tbName in CLEARED_TABLES) {
             c.createStatement().use { stmt ->
                 stmt.execute("DELETE FROM $tbName")
             }

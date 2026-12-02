@@ -4,8 +4,8 @@ package br.com.wdc.store.view.remote.stress
  * Configuration for the stress test runner.
  */
 data class StressConfig(
-    /** Base URL of the server (e.g., "http://store-wdc.localhost:8080") */
-    val baseUrl: String = "http://store-wdc.localhost:8080",
+    /** Base URL of the server */
+    val baseUrl: String = "http://localhost:8080",
 
     /** Number of virtual clients to spawn */
     val clientCount: Int = 10,
@@ -25,12 +25,12 @@ data class StressConfig(
     /** Warmup duration in milliseconds (metrics not counted) */
     val warmupMs: Long = 5_000,
 
-    /** Login credentials to use (cycled across clients) */
+    /** Login credentials to use (cycled across clients); `--user` adds to them */
     val users: List<UserCredentials> = listOf(
         UserCredentials("admin", "admin")
     ),
 
-    /** Context path for the remote.react app (default uses root) */
+    /** Context path of the remote client's page and of its dispatcher (default: the root) */
     val contextPath: String = "",
 )
 

@@ -25,7 +25,7 @@ src/
 
 ## Integrating it in a React shell
 
-From source (as the WDC Store client does), the package's own `node_modules` are only for building and testing it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`, whose own peers are `history` and `universal-cookie`. All of them resolve in the shell. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
+From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`, whose own peers are `history` and `universal-cookie`. All of them resolve in the shell. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
 
 `package.json` of the shell (Parcel):
 
@@ -107,4 +107,10 @@ The default export, `bridge`:
 
 Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-remote-bridge`, `BROWSER_VID`, `ViewBinding` and the type `BrowserScope`.
 
+The three texts are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
+
 `bindView` sets the binding's `forceUpdate` to repaint the component and tells the client's collector when the view enters and leaves the screen; `holdView` holds and releases a view through the same collector. Everything else delegates to the client's `ScopeCoordinator`, of which the bridge creates one per page.
+
+## Commands
+
+`npm ci`, then `npm run build` (compiles the client, then `src/` to `lib/`), `npm run lint` (Oxlint, with the rules of React hooks) and `npm run format:check` (Prettier). The package has no tests of its own: the protocol is tested in the client (`npm test` there), and the bindings in the browser tests of the WDC Store (`br.com.wdc.kt.store.e2e`).

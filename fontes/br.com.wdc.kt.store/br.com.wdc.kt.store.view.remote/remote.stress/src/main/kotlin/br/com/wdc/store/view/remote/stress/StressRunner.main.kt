@@ -69,7 +69,8 @@ private fun printHelp() {
           --warmup=N       Warmup time in seconds (default: 5)
           --think=N        Think time between actions in ms (default: 500)
           --url=URL        Server base URL (default: http://localhost:8080)
-          --user=NAME:PASS Add a user credential (default: admin:admin)
+          --user=NAME:PASS One more user to sign in as, beside admin:admin (repeatable);
+                           the clients take turns over the users
           --help, -h       Show this help
         
         Example:

@@ -8,7 +8,7 @@
 #
 #   Options:
 #     --release                   Build in Release mode (default: Debug)
-#     --simulator-name <name>     Simulator name (default: "iPhone 16")
+#     --simulator-name <name>     Simulator name (default: interactive selection)
 #     --ipad                      Shortcut for --simulator-name "iPad Pro 13-inch (M4)"
 #     --backend-url <url>         Backend URL (default: http://localhost:8080)
 #     --skip-framework            Skip rebuilding the Kotlin framework

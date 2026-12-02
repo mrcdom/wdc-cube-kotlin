@@ -24,8 +24,8 @@ Dimensions are numbers in each platform's own unit: dp on Android and in Compose
 | File | For |
 |---|---|
 | `src/commonMain/kotlin/br/com/wdc/store/design/StoreTokens.kt` | every Kotlin view: `StoreTokens.Color.Primary` (`0xAARRGGBB`), `StoreTokens.Spacing.Md`, … |
-| `remote.react.typescript/src/scripts/tokens.ts` | the TypeScript remote client: `StoreTokens.color.primary` (CSS), `StoreTokens.spacing.md`, … |
-| `backend/src/main/resources/landing/tokens.css` | the landing page: `--store-color-primary`, `--store-spacing-md`, … |
+| `br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/src/scripts/tokens.ts` | the TypeScript remote client: `StoreTokens.color.primary` (CSS), `StoreTokens.spacing.md`, … |
+| `br.com.wdc.kt.store.backend/src/main/resources/landing/tokens.css` | the landing page: `--store-color-primary`, `--store-spacing-md`, … |
 
 The generated files are committed. `DesignTokensTest` (in `:store-scripts`) fails while they don't match `tokens.json`: change the JSON, run the task, commit both.
 

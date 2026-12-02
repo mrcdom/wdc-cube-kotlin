@@ -129,7 +129,7 @@ class JavalinApplication(
                 }
             }
 
-            LOG.info("Starting WDC Store React Server on port {}", port)
+            LOG.info("Starting the WDC Store backend on port {}", port)
 
             val corsAllowAll = config.getBoolean("server.cors.allowAll", false)
             if (corsAllowAll) {
@@ -353,7 +353,6 @@ class JavalinApplication(
         config.routes.before { ctx ->
             val path = ctx.path()
             if (!path.startsWith("/api/")
-                && !path.startsWith("/ws/")
                 && !path.startsWith("/health")
                 && path != "/metrics"
                 && !path.startsWith("/dispatcher")

@@ -56,7 +56,7 @@ class RemoteBridge {
     /** The bindings of the views the host published, by instance id. */
     internal val viewMap = HashMap<String, ViewBinding>()
 
-    /** The session's cipher: [cipher] uses it. */
+    /** The session's cipher: a secret form field ([setFormField]) is ciphered with it as its request goes out. */
     val dataSecurity = DataSecurity()
 
     internal val baseWebSocketUrl: String

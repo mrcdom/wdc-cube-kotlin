@@ -52,7 +52,7 @@ The bridge between the Cube framework (imperative) and React (declarative) is th
 |--------|-----------|
 | **RenderSlot** | Memoized component that draws the view of a child scope, from the catalog |
 | **Responsive breakpoints** | `window.innerWidth` against 518px (`COMPACT_BREAKPOINT`, in `HomeView`) to switch between compact and wide layouts |
-| **Hash routing** | `window.location.hash` kept in sync with Cube navigation (in `Main.kt`) |
+| **Hash routing** | `window.location.hash` kept in sync with Cube navigation (in `Main.kt`): the first navigation and every `hashchange` (back, forward, an edited address) run through `RootPresenter.launchNavigation`, as an action of the application — an address change waits for the action in progress instead of navigating in the middle of it. An address whose signature does not verify is replaced by the current one |
 | **MUI theming** | Colors, styles and the MUI theme through constants (`StoreColors`, `StoreStyles`, `StoreTheme`); the colors come from the design tokens (`TokenColors.css(StoreTokens.Color…)`), and on-scale spacing, radius and font sizes from `StoreTokens` |
 | **useScope** | Each view is its scope's updater while mounted, to repaint when it changes |
 
@@ -92,6 +92,11 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
   catalog for it): typed accessors such as `messages.productsTitle()`, and `messages.show(message)` for a `Message` a
   presenter put in the scope. Dates follow the language (`formatDate`, `util/FormatUtils.kt`); prices stay in dollars.
 - A listener on the window (the Home's resize) is added in a `useEffect` and removed in its `finally`, when the effect's coroutine is cancelled as the view unmounts.
+- Notices are fields of the scopes: `RootView` shows `RootScope.errorMessage` (unexpected errors) in a snackbar that closes by itself after 6 seconds, and the login and the cart show their own `errorMessage` in place.
+
+### Session
+
+The signed-in user and the session's tokens are kept in `window.sessionStorage` (`JsSessionStorage`): they survive a reload and end with the tab. `Main.kt` restores the tokens before the first navigation, so an address signed with the user's secret verifies. When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired.
 
 ## How to build and run
 
@@ -105,8 +110,17 @@ cd fontes
 ./gradlew :view-native-web:jsBrowserDistribution
 ```
 
-`./deploy.sh` builds the production bundle and copies it, with gzip copies of the JS and CSS, to
-`fontes/work/deployment/native/`; the backend then serves it at `http://localhost:8080/native/`.
+`./deploy.sh` (no options) builds the production bundle and copies it, with gzip copies of the JS and CSS, to
+`fontes/work/deployment/native/`; the backend then serves it at `http://localhost:8080/native/`. Run it again whenever
+the views or what they depend on change.
+
+The app talks to the backend it was loaded from (the page's origin) and signs in through `/api/auth`: the backend must
+run with `security.jwt.secret` set.
+
+```bash
+# Tests (Chrome headless): RenderSlotTest, FormatDateTest
+./gradlew :view-native-web:jsTest
+```
 
 ## File Structure
 
@@ -121,14 +135,22 @@ src/jsMain/kotlin/br/com/wdc/store/nativeui/web/
 ├── util/
 │   ├── FormatUtils.kt     # Price and date formatting, image URLs
 │   └── PageMessages.kt    # UI texts in navigator.language
-└── views/
-    ├── StoreViews.kt            # The catalog: which component draws each scope
-    ├── RootView.kt              # App shell
-    ├── LoginView.kt             # Login screen
-    ├── HomeView.kt              # Responsive layout with panels/tabs
-    ├── ProductsPanelView.kt     # Product grid
-    ├── PurchasesPanelView.kt    # Paginated purchase list
-    ├── ProductView.kt           # Product detail
-    ├── CartView.kt              # Cart and its row view (CartItemView)
-    └── ReceiptView.kt           # Purchase receipt
+├── views/
+│   ├── StoreViews.kt            # The catalog: which component draws each scope
+│   ├── RootView.kt              # App shell
+│   ├── LoginView.kt             # Login screen
+│   ├── HomeView.kt              # Responsive layout with panels/tabs
+│   ├── ProductsPanelView.kt     # Product grid
+│   ├── PurchasesPanelView.kt    # Paginated purchase list
+│   ├── ProductView.kt           # Product detail
+│   ├── CartView.kt              # Cart and its row view (CartItemView)
+│   └── ReceiptView.kt           # Purchase receipt
+
+src/jsMain/resources/
+├── index.html             # The page: the #app element and the bundle
+└── styles.css
+
+src/jsTest/kotlin/…/web/
+├── bridge/RenderSlotTest.kt     # Slots and rows repaint on their own
+└── util/FormatDateTest.kt
 ```

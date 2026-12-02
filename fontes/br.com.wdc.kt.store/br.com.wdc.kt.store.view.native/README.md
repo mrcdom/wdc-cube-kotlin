@@ -41,6 +41,19 @@ graph TD
 - **FlowLayout** (Android `FlowLayout`, iOS `FlowLayoutView`): responsive grid that redistributes children according to the available width
 - **Dirty-flag coalescing**: each platform has a `ViewUpdateScheduler`; several `update()` calls are merged into a single repaint per flush, which first runs `app.commitComputedState()` once
 - **Responsive layout**: breakpoints (web 518px, Android 480dp, iOS 700pt) detect the available width and switch between compact (mobile) and wide (tablet/desktop) layouts
+- **Design tokens and texts**: each platform's theme takes its colors, spacing, radii and font sizes from [`:store-design`](../br.com.wdc.kt.store.design/), and its texts from [`:store-i18n`](../br.com.wdc.kt.store.i18n/), in the platform's language (Brazilian Portuguese or, for any other, US English)
+- **Notices**: a presenter puts a `Message` (a key and its arguments) in its scope and the view translates and draws it — the root view shows an unexpected error over the content, the login and the cart show theirs in place (the cart's "prices changed" notice comes with the rows and the total already at the current prices — see [ADR 0034](../../../docs/adr/0034-the-cart-buys-at-the-total-it-shows.md) —, and its "quantity limited" notice with the row already at the most a cart holds of one product)
+
+### What every app does the same way
+
+| | native.web | native.android | native.ios |
+|---|---|---|---|
+| **Backend address** | the page's origin | `BuildConfig.BASE_URL` (`-PbaseUrl`, default `http://10.0.2.2:8080`) | `BACKEND_URL` of the launch environment (default `http://localhost:8080`) |
+| **Language** | `navigator.language` | `Locale.getDefault()` | the first of `NSLocale.preferredLanguages` |
+| **Saved session** | `window.sessionStorage` (ends with the tab) | `SharedPreferences`, encrypted with a key in the Android Keystore | the Keychain |
+| **Address** | the hash, signed with HMAC; back and forward navigate | none | none |
+
+The three sign in through `/api/auth`, so the backend must run with `security.jwt.secret` set. Each entry point starts its first navigation with `RootPresenter.launchNavigation { RootKeys(app).flip() }` — in the presenters' scope, as an action of the application, without blocking the UI thread: the root view is mounted right away and repaints when the navigation arrives ([ADR 0029](../../../docs/adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired; the saved cart stays for the same user.
 
 ## Screens (Native Web version as reference)
 

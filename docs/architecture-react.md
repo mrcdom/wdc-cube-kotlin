@@ -54,7 +54,7 @@ graph LR
     subgraph "Server (JVM)"
         REST_S["REST API"]
         REPO2["Repositories"]
-        DB2[(H2 Database)]
+        DB2[(H2 or PostgreSQL)]
     end
 
     COMP <--> PRES2
@@ -186,14 +186,14 @@ sequenceDiagram
 
     Browser->>Server: WebSocket /dispatcher/appId (the server checks the HMAC)
     Browser->>Browser: Generates an ephemeral ECDH P-256 key pair
-    Browser->>Server: ping with clientKey (its public key) and protocol (its version)
-    Server->>Server: The registry creates the application (RemoteRootPresenter, first message)
+    Browser->>Server: ping with clientKey (its public key), protocol (its version) and newPage
+    Server->>Server: The registry creates the application (RemoteRootPresenter, on the handshake)
     Server->>Server: Generates its own pair, derives the key:<br/>ECDH, then HKDF-SHA256 (salt = appId)
     Server-->>Browser: Initial scopes (views), serverKey and protocol
     Browser->>Browser: Derives the same key
 ```
 
-The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, Base62): only the server holds the HMAC key, so session ids cannot be forged. The key is random per process unless the application gives one (`RemoteAppSecurity.useKey`, needed when several instances serve the same clients). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
+The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, Base62): only the server holds the HMAC key, so session ids cannot be forged. The cookie lives ten seconds: the page reads it once, removes it and keeps the id in the tab's `sessionStorage`, so a reload finds the same session. A socket whose id the host did not sign is closed on connect, with code 4001, before it reaches any session. The key is random per process unless the application gives one (`RemoteAppSecurity.useKey`, needed when several instances serve the same clients). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
 
 ---
 
@@ -202,6 +202,12 @@ The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, B
 Version 1. The client sends its version in the handshake (`protocol`, with `clientKey`); the host answers with the version it speaks, or — to a handshake with another version or none, and to any message before an accepted handshake — with `{"error": "unsupported-protocol", "protocols": [1]}`, after which the client stops and tells the user the page is out of date. The full specification, message by message, and the shared fixtures every host and client runs, are in [conformance/](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/conformance/README.md).
 
 **One page per session** ([ADR 0028](adr/0028-one-page-per-remote-session.md)). A connection another replaces is closed by the host with code 4002; the bridge stops and tells the user that the page was opened in another tab (the Store's clients say it in the user's language, `browser.takenOver`). A session attached to a closed connection expires like one with none; a message before any handshake makes no session; a request with an event is answered the first time it comes, even when nothing changed. Session ids and addresses are signed by the same key as different things (`sid:`, `addr:`).
+
+**A request runs once** ([ADR 0032](adr/0032-a-page-says-whether-it-is-new.md)). A `requestId` is a whole number from 0 to 2^53−1, growing; the handshake carries the last one the page saw answered (`-1` when none) and the host answers it with the last one it ran. A message whose `requestId` is not above the last one run — the client sends anew, on a new socket, what it saw no answer to — is not read again. The handshake's `newPage` tells a page just loaded, whose count starts again, from one that reconnected before any answer reached it.
+
+**The close codes.** The host closes a socket with **4001** when it does not accept the session id (it did not sign it, or its signing key changed): the bridge forgets the id it kept and reloads the page, to take the one the host plants with it; refused again before the host answered a handshake, it stops instead of reloading forever, and tells the user the page is out of date. It closes with **4002** the connection another one took the session from: that page stops — no more requests, no reconnection, no reload — and says so. Any other close is a connection that dropped: the bridge connects again, waiting longer after each failed attempt (`min(2 s × n, 2 min)`), and shows it meanwhile on the browser's scope (`error`).
+
+**When a bridge stops** — the host refused its protocol version or, twice, its session id; another page took the session over; or the browser has no Web Crypto (a page on plain HTTP, which cannot make the handshake's key) — it sends nothing more and shows the reason in the browser's alert, whose OK reloads the page. The three texts are English by default and the application may replace them; the Store's clients pass the catalog's `browser.outdated`, `browser.takenOver` and `browser.insecure`, in the user's language.
 
 ### Client → Server (User Event)
 
@@ -218,7 +224,7 @@ Version 1. The client sends its version in the handshake (`protocol`, with `clie
 
 - **`event`**: list of `vsid:eventCode` (which view and which action)
 - **`vsid`**: view instance identifier (`hexVID:instanceNumber`)
-- **Form data**: indexed by `vsid`, sensitive fields encrypted
+- **Form data**: indexed by `vsid`; a field the view marks as secret (`setFormField(vsid, name, value, secret = true)` in both bridges) is ciphered when its request goes out, with the key of the socket it goes on — sent again after a reconnection, it is ciphered again
 
 ### Server → Client (Scope Response)
 
@@ -278,6 +284,8 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun updateHistory() = remote.updateHistory()
     // alertUnexpectedError → remote.browser.alert({}, ALERT_MESSAGE /* -3 */, key, name, value, …): a catalog message
     // that both clients translate; release → remote.release(), then super.release()
+    // signOutUser(userId), signOutUserIfChanged() → launchNavigation { … expireSession() }: the user's sessions were
+    // ended (RemoteUserSessions asks every application of the registry)
 }
 ```
 
@@ -335,7 +343,7 @@ The login's values arrive by sync, not as form parameters of the event, and the 
 
 The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose actions `RemoteBrowserPresenter` binds with their codes like any presenter; the presentation knows nothing of it.
 
-**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert has three codes: -1, a text; -2, an address that could not be reached; and the Store's own -3 (`RemoteRootPresenter.ALERT_MESSAGE`): `args` are the key, then the name and value of each argument — an unexpected error goes this way, and both clients translate it. The text the bridges show when the host refuses the protocol version comes from the application too (`RemoteBridge.outdatedMessage` in Kotlin, `bridge.setOutdatedMessage(text)` in TypeScript; English by default): the Store passes `browser.outdated`.
+**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has three codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); -2, an address that could not be reached (the Store's clients know it, `browser.uriNotReachable`; nothing in this host sends it); and the Store's own -3 (`RemoteRootPresenter.ALERT_MESSAGE`): `args` are the key, then the name and value of each argument — an unexpected error goes this way (`error.unexpected`, or `error.unexpectedWithCause` with its `cause`), and both clients translate it. The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)`, `setTakenOverMessage` and `setInsecureMessage` in TypeScript; English by default): the Store passes `browser.outdated`, `browser.takenOver` and `browser.insecure`.
 
 The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `VID` of its scope:
 
@@ -432,15 +440,15 @@ In the remote view, repository data **never travels directly to the client**. Th
 stateDiagram-v2
     [*] --> Created: GET /index.html
     Created --> Connected: WebSocket opened
-    Connected --> Active: Initial ping
+    Connected --> Active: Handshake
     Active --> Active: User events
     Active --> Disconnected: WebSocket closed
     Disconnected --> Connected: Reconnection (signed in)
     Disconnected --> [*]: release() when not signed in
 ```
 
-- **Creation**: when `/index.html` is accessed, the `app_id` cookie (the signed session id) is set; the application itself is made on the first WebSocket message (`RemoteApplicationRegistry.getOrCreate`)
-- **Lifetime**: 3 minutes (`RemoteApplicationSupport.DEFAULT_LIFE_SPAN`) — extended on every message, including the keep-alive event (every 15 s)
+- **Creation**: when `/index.html` is accessed (or `/<context>/index.html` of a client served under a context, as `/remote-kotlin/`), the `app_id` cookie (the signed session id) is set; the application itself is made on the first handshake of a socket with that id (`RemoteApplicationRegistry.getOrCreate`), and goes to the address the page is at, if the host signed it. A message before any handshake makes none
+- **Lifetime**: 3 minutes (`RemoteApplicationSupport.DEFAULT_LIFE_SPAN`) — extended on every message, including the keep-alive event (every 15 s, and when the page comes back into view)
 - **Reconnection**: if the WebSocket drops, the client reconnects and finds the same session (if it has not expired). The new socket takes the session over in one step, so the close of the old one, arriving late, does not take the new one from it; a connection becomes the session's with its handshake (`RemoteApplicationSupport.receive`), and a message of any other connection is not read. The answer to the handshake carries every view again: what the host sent to the socket that dropped may never have arrived. It also carries the last request the host ran, and the client drops its queue up to there. The handshake says whether the page is a new one (`newPage`, an optional field of version 1): `true` until one of the page's handshakes is answered (no request goes before that), and the host then counts requests from the start — a reload keeps the session; `false` afterwards, even while the page has seen no request answered, so that the requests it sent on a socket that dropped are not run again. From a client that does not send the field, a handshake that saw no answer (`-1`) is a new page.
 - **What a client gets wrong** (a message that is no message of the protocol, an event code no action handles, a form value that does not convert, a password that does not decipher) is discarded with a warning in the host's log: no alert, no error ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md))
 - **Cleanup**: a session ends when its WebSocket closes unauthenticated; an authenticated one lives on without a socket until its life runs out. `RemoteApplicationRegistry.startCleanup`, started by the backend on the Store's registry, runs `removeExpireds()` every 30 seconds: an application past its life with no socket is released, one with a socket gets more life.

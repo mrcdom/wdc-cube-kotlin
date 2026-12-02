@@ -11,4 +11,10 @@ data class AuthResult(
     val intentSignKey: String,
     /** The server's SCRAM signature (Base64): the client checks it to know the server holds its verifier. */
     val serverSignature: String,
+    /**
+     * What the user was when the sign-in was proved — login, roles and password, as one value —, for who signs a user
+     * in inside the server's own process and keeps no session to be told about (a remote view). It never leaves the
+     * server: the API's answer does not carry it.
+     */
+    val userStamp: String? = null,
 )

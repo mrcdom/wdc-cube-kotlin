@@ -29,7 +29,7 @@ The lifecycle is:
 2. `doUpdate()` — called once at creation and then by the scheduler (`redraw()`) whenever the scope asks for a repaint
 3. Guards (`lastX != newX`) avoid unnecessary recomputation
 4. `release()` — when no view holds it any more (below): takes its updater back, removes its `rootView` from its
-   parent, releases its list slots, runs the `onRelease()` hook for the view's own cleanup, and drops the views it
+   parent, runs the `onRelease()` hook for the view's own cleanup, releases its list slots, and drops the views it
    held. A released view is never marked dirty or drawn again
 
 ### DSL: `AndroidDom`
@@ -128,8 +128,18 @@ The backend URL is baked into the APK as `BuildConfig.BASE_URL` at build time (`
 
 Views take `messages` from the application (`AndroidNativeRootPresenter.messages`, in the language of
 `Locale.getDefault()`, US English when there is no catalog for it; `AbstractViewAndroid.messages`) and translate the
-`Message`s presenters put in scopes (`translate(message)`). The saved session is encrypted with AES-GCM under a key
-kept in the Android Keystore (`AndroidPersistentSessionStorage`).
+`Message`s presenters put in scopes (`translate(message)`). To try another language on this app only:
+`adb shell cmd locale set-app-locales br.com.wdc.store.nativeui.android --locales pt-BR` (`--locales ""` undoes it).
+
+Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessage` (unexpected errors) as a toast over
+the content, and the login and the cart show their own `errorMessage` in a label of the screen. The root alert is shown once and then taken out of the scope through `safeAction`: a view does not change its scope while it draws.
+
+The saved session is encrypted with AES-GCM under a key kept in the Android Keystore
+(`AndroidPersistentSessionStorage`, over `SharedPreferences`), so it survives closing the app. When the server no
+longer renews it, the application forgets the user and goes to the login, which says that the session expired.
+
+`MainActivity` starts the first navigation with `app.launchNavigation { RootKeys(app).flip() }`: it runs in the
+presenters' scope, off the main thread, and the root view, mounted right away, repaints when it arrives.
 
 ## File Structure
 

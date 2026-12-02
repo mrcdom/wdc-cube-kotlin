@@ -284,7 +284,6 @@ class RemoteApplicationSupport(
      */
     private val messageLock = ReentrantLock()
 
-    /** Runs a client message — the secret, what the user typed, the events — and answers it. */
     /**
      * A message that came on [connection], as the transport hands it over: read only if that connection is the
      * session's. The connection becomes the session's with its handshake, here, in one step with the message — so a
@@ -308,21 +307,26 @@ class RemoteApplicationSupport(
 
     private fun isClaimed(): Boolean = synchronized(connectionLock) { claimed }
 
-    /** Runs a client message of the connection attached ([receive] decides which connection that is). */
+    /**
+     * Runs a client message of the connection attached ([receive] decides which connection that is) — the handshake,
+     * or what the user typed and then the events — and answers it.
+     */
     @Throws(IOException::class)
-    fun sendResponse(request: Map<String, Any?>) = messageLock.withLock {
-        try {
-            if (!acceptProtocol(request)) {
-                wsSession?.let { refuse(request, it) }
-                return
+    fun sendResponse(request: Map<String, Any?>) {
+        messageLock.withLock {
+            try {
+                if (!acceptProtocol(request)) {
+                    wsSession?.let { refuse(request, it) }
+                    return
+                }
+                val ranEvents = runBlocking { dispatch(request) }
+                respond(
+                    request = request,
+                    ranEvents = ranEvents,
+                )
+            } catch (e: Exception) {
+                throw IOException("Sending response", e)
             }
-            val ranEvents = runBlocking { dispatch(request) }
-            respond(
-                request = request,
-                ranEvents = ranEvents,
-            )
-        } catch (e: Exception) {
-            throw IOException("Sending response", e)
         }
     }
 

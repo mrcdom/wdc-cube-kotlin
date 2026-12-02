@@ -35,6 +35,15 @@ val CartItemView = FC<RemoteViewProps> { props ->
 A nested scope arrives as the id of its view (`"<name>ViewId"`, or `"<name>ViewIds"` for a list) and is drawn with
 `remoteView(scope.viewId("content"))`. Each view is registered by its vid in `views/StoreViews.kt`.
 
+A value the user typed that must not travel in the clear — the login's password — is set with
+`bridge.setFormField(vsid, "password", value, secret = true)`: the bridge ciphers it when the request goes out.
+
+The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached, and the
+Store's `-3`, a catalog message (`args` are the key, then each argument's name and value), translated here. The texts
+the bridge itself shows when it stops — the page is out of date, was opened in another tab, or needs a secure
+connection — are given to it in `Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`,
+`browser.insecure`).
+
 | View | vid | Events (form fields) |
 |------|-----|----------------------|
 | Browser | `7b32e816a191` | 1 alert OK (the bridge sends -1, -2 and 2 itself) |
@@ -65,7 +74,7 @@ br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.ko
 `deploy.sh` builds the production bundle, copies it to `fontes/work/deployment/remote-kotlin/` (not versioned) and
 gzips the JavaScript next to it. The backend serves each folder of its working directory's `deployment/` as a context,
 so with the backend running (`./gradlew :backend:run`) open <http://localhost:8080/remote-kotlin/>. The page must come
-from the backend: it plants the session cookies the bridge needs, and the WebSocket and the product images are at the
+from the backend: it plants the session cookie the bridge needs (`app_id`), and the WebSocket and the product images are at the
 backend's root. Deploy again whenever this module or the bridge changes.
 
 ## Files
@@ -79,7 +88,8 @@ remote.react.kotlin/
     │   ├── index.html        the page: fonts, scrollbars, #root
     │   └── favicon.png
     └── kotlin/br/com/wdc/store/view/remote/react/kotlin/
-        ├── Main.kt           creates the bridge, registers the views, renders the browser view, starts
+        ├── Main.kt           creates the bridge (with the texts it shows when it stops, from the catalog), registers
+        │                     the views, renders the browser view, starts
         ├── theme/StoreTheme.kt   MUI theme from the design tokens (`StoreTokens`)
         ├── util/Format.kt    prices, dates (in the page's language, UTC), product image path, HTML to text
         ├── util/PageMessages.kt  the page's Messages (navigator.language) and RemoteScope.message(name)

@@ -8,7 +8,7 @@ import kotlinx.coroutines.CancellationException
  * scopes: drawing them, and letting go of what drew them once they leave the screen, is up to the rendering
  * technology.
  *
- * An action is bound once, in the constructor, into a field of the scope (`scope.onBuy = action { buy() }`). The
+ * An action is bound once, in the constructor, into a field of the scope (`scope.onBuy = action { onBuy() }`). The
  * guard catches whatever the body did not handle and hands it to [onActionFailure] (by default
  * [CubeApplication.alertUnexpectedError]); at the end, failing or not, the application republishes the address
  * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish. Expected failures
@@ -16,7 +16,7 @@ import kotlinx.coroutines.CancellationException
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
  *
  * An action a remote view fires is bound with its **event code**, and with how to read its values from the form data
- * ([FormParam]): `actionOf(2, FormParam.long("p.productId")) { removeProduct(it) }`. The code goes to the bound scope,
+ * ([FormParam]): `actionOf(2, FormParam.long("p.productId")) { onRemoveProduct(it) }`. The code goes to the bound scope,
  * or to [Scope] `target` (a scope inside it), which dispatches it ([Scope.dispatch]).
  */
 abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : PresenterBase {
@@ -72,13 +72,16 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
 
     /**
      * Handles an event code of a remote view by hand, for an action whose values the form data can't give (they
-     * arrive by [Scope.sync] first): `onEvent(1) { scope.onEnter(null, null) }`.
+     * arrive by [Scope.sync] first): `onEvent(1) { onSubmit() }`.
      */
     protected fun onEvent(eventCode: Int, target: Scope = bound(), handler: suspend (Map<String, Any?>) -> Unit) {
         target.onEvent(eventCode, handler)
     }
 
-    /** A failure the action did not handle: the user sees "Unexpected error: <cause>", the log gets the rest. */
+    /**
+     * A failure the action did not handle: it goes to the application ([CubeApplication.alertUnexpectedError]), which
+     * decides what the user sees of it — by default it is only logged.
+     */
     protected open fun onActionFailure(caught: Exception) {
         app.alertUnexpectedError(log, "Unexpected error", caught)
     }

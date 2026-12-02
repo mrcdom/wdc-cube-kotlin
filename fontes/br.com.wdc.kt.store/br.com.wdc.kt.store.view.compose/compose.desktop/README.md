@@ -6,6 +6,10 @@
 cd fontes && ./gradlew :view-compose-desktop:run
 ```
 
+- **Backend address:** `http://localhost:8080`; another one with `-PbaseUrl=<url>` (it reaches the app as the system property `baseUrl`).
+- **Language:** the JVM's default locale, which follows the system's; `-Duser.language=pt -Duser.country=BR` on the app's JVM gives Brazilian Portuguese (with the Gradle task, through the `JAVA_TOOL_OPTIONS` environment variable).
+- **Session:** kept in memory (`JvmSessionStorage`) — the user signs in again each time the app starts.
+
 ## Native device APIs
 
 Since it runs on the JVM, the module has access to every Java/Kotlin API — including `javax.usb`, `jSerialComm` (serial ports), `java.awt` (clipboard, system tray, printing), `ProcessBuilder` (OS processes), etc. Use Kotlin Multiplatform's `expect`/`actual` mechanism or the service locator (`AtomicRef`) already used in the project's architecture to inject platform-specific implementations.
