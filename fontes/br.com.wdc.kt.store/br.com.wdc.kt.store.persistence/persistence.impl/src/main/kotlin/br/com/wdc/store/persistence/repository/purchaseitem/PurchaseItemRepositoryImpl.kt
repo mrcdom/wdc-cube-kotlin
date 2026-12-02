@@ -99,12 +99,27 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
     }
 
     companion object {
+        /**
+         * What a query that starts from the items makes of the projection it is asked for.
+         *
+         * An item's purchase does not bring its items: `items` of a purchase is the way back of `purchase` of an item,
+         * so every item read would carry the whole collection it belongs to — for the N items of one purchase, N×N
+         * rows, with whatever is asked of each (the products' images). Whoever wants them asks the purchase.
+         */
+        private fun reviseProjection(projection: PurchaseItem): PurchaseItem {
+            if (projection.purchase?.items != null) {
+                throw InvalidRequestException("An item's purchase does not bring its items: ask the purchase for them")
+            }
+            return projection
+        }
+
         val QUERY: JsonQuery<PurchaseItem, EnPurchaseitem> = JsonQueryBuilder<PurchaseItem, EnPurchaseitem>()
             .setAlias("pi")
             .setBeanFactory(::PurchaseItem)
             .setTableFactory { alias -> EN_PURCHASEITEM.`as`(alias) }
             .setDSLContextSupplier(BaseRepositoryImpl::dsl)
             .setOrdering(::orderingOf)
+            .setProjectionRule(::reviseProjection)
             .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
             .addI32("amount", { it.amount }, { b, v -> b.amount = v }, { it.AMOUNT })
             .addF64("price", { it.price }, { b, v -> b.price = v }, { it.PRICE })

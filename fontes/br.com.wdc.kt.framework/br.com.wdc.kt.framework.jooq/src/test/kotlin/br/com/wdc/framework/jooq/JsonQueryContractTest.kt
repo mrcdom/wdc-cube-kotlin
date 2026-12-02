@@ -478,6 +478,34 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun projectionRule_isTheRootRepositorys_itTrimsOrRefuses() {
+        val withSiblings = Book(id = 1L, title = "~", author = Author(id = 1L, name = "~", books = booksProjection()))
+
+        // refusing: a book's author does not bring the author's books
+        val refusing = Library(bookProjectionRule = { asked ->
+            if (asked.author?.books != null) throw InvalidRequestException("A book's author does not bring its books")
+            asked
+        }) { dsl }
+        assertFailsWith<InvalidRequestException> { refusing.bookQuery.fetchOne(withSiblings) { t, q -> q.where(t.ID.eq(10L)) } }
+        assertFailsWith<InvalidRequestException> { refusing.bookQuery.fetchToList(withSiblings) { _, _ -> } }
+        // what the rule lets through is read, and so is the default projection
+        assertEquals("Machado", refusing.bookQuery.fetchOne(Book(id = 1L, author = Author(id = 1L, name = "~"))) { t, q -> q.where(t.ID.eq(10L)) }!!.author!!.name)
+        assertEquals("Dom Casmurro", refusing.bookQuery.fetchOne(null) { t, q -> q.where(t.ID.eq(10L)) }!!.title)
+        // it is the rule of the queries that start from books: from the authors, the same shape is theirs to judge
+        val fromAuthors = refusing.authorQuery.fetchOne(Author(id = 1L, books = booksProjection(withSiblings))) { t, q -> q.where(t.ID.eq(2L)) }!!
+        assertTrue(fromAuthors.books!!.all { it.author!!.books!!.size == 2 })
+
+        // trimming: the same request is answered without what makes no sense from here
+        val trimming = Library(bookProjectionRule = { asked ->
+            if (asked.author?.books == null) asked
+            else Book(id = asked.id, title = asked.title, author = Author(id = asked.author!!.id, name = asked.author!!.name))
+        }) { dsl }
+        val book = trimming.bookQuery.fetchOne(withSiblings) { t, q -> q.where(t.ID.eq(10L)) }!!
+        assertEquals("Machado", book.author!!.name)
+        assertEquals(null, book.author!!.books)
+    }
+
+    @Test
     fun nestedRelations_goBothWays() {
         val shape = Book(id = 1L, author = Author(id = 1L, name = "~"))
         val author = authorById(2, Author(id = 1L, books = booksProjection(shape, BookCriteria().withOrderBy(BookCriteria.OrderBy.OLDEST_FIRST))))!!

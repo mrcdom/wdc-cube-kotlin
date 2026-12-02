@@ -65,6 +65,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     private var tableFactory: ((String) -> T)? = null
     private var dslContextSupplier: (() -> DSLContext)? = null
     private var maxCollectionDepth = RowCap.MAX_COLLECTION_DEPTH
+    private var projectionRule: ((B) -> B)? = null
 
     /** Marks the scalar fields on a projection bean. */
     private val projectionFillers = ArrayList<(B) -> Unit>()
@@ -106,6 +107,19 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * does not depend on a global holder.
      */
     fun setDSLContextSupplier(dslContextSupplier: () -> DSLContext) = apply { this.dslContextSupplier = dslContextSupplier }
+
+    /**
+     * What the repository of this mapping makes of a projection it is asked for, before a query **that starts from
+     * it** is built: it gives back the projection to read — the same one, or one without what makes no sense from
+     * here — or refuses what must not be asked ([InvalidRequestException]).
+     *
+     * The repository a query starts from is the one that knows the shape of what it delivers: which relation is the
+     * way back of which, and which nesting is a repetition (an item's purchase with all its items again). The builder
+     * does not know that — to it, an entity met again in a projection is another place, not the same rows — and so it
+     * decides nothing by the entities of a projection. The rule is not applied where the mapping is reached as a
+     * relation of another: that query started from another repository, whose rule it follows.
+     */
+    fun setProjectionRule(rule: (projection: B) -> B) = apply { this.projectionRule = rule }
 
     /**
      * How many collections a query **of this mapping** nests on one way down — a collection inside the rows of another
@@ -411,7 +425,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * A projection may reach the same entity more than once, by any relations: an entity met again is not taken for
      * the same rows (an operator, the operator who changed it, and the operators that one changed are three different
      * things). What is bounded is how deep collections nest, whatever their entities — [setMaxCollectionDepth], an
-     * [InvalidRequestException] past it —, because each level multiplies what the one above may bring.
+     * [InvalidRequestException] past it —, because each level multiplies what the one above may bring. What a
+     * projection must not ask for, by the meaning of the relations, is said by the repository the query starts from:
+     * [setProjectionRule].
      */
     fun <C : Any, U : Table<*>> addBeanListField(
         fn: String,
@@ -549,7 +565,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         }
 
         override fun select(prjBean: B?, whereClause: JsonWhereClause<T>): SelectQuery<Record1<String>> =
-            select(QueryContext(dsl(), maxCollectionDepth), prjBean, whereClause, false)
+            select(QueryContext(dsl(), maxCollectionDepth), prjBean?.let { projectionRule?.invoke(it) ?: it }, whereClause, false)
 
         override fun select(
             ctx: QueryContext, prjBean: B?, whereClause: JsonWhereClause<T>, isAgg: Boolean,

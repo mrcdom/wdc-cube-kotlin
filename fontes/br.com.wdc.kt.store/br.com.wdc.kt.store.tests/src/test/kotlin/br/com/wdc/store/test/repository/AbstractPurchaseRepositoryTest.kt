@@ -478,23 +478,29 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun anItem_comesWithItsPurchase_andThatPurchasesItems() {
+    fun anItemsPurchase_doesNotBringItsItems_theRepositoryOfItemsRefusesIt() {
         runBlocking {
             val pv = ProjectionValues
-            // an item, its purchase, and the items of that purchase: the item and the ones bought with it
-            val itemWithTheOnesBoughtWithIt = PurchaseItem().apply {
+            // every item would bring all the items of its purchase: the repository of items knows the way back
+            val itemWithItsPurchasesItems = PurchaseItem().apply {
                 id = pv.i64
                 purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant; items = mutableListOf(PurchaseItem().apply { id = pv.i64 }) }
             }
+            assertFailsWith<InvalidRequestException> {
+                purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))
+            }
+            assertFailsWith<InvalidRequestException> {
+                purchaseItemRepo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, itemWithItsPurchasesItems)
+            }
+
+            // the item's purchase, without its items, is read
             val items = purchaseItemRepo().fetch(
-                PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithTheOnesBoughtWithIt),
+                PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(
+                    PurchaseItem().apply { id = pv.i64; this.purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant } },
+                ),
             )
             assertEquals(2, items.size)
-            val ids = items.map { it.id }.toSet()
-            for (item in items) {
-                assertTrue(item.purchase!!.buyDate != null)
-                assertEquals(ids, item.purchase!!.items!!.map { it.id }.toSet())
-            }
+            assertTrue(items.all { it.purchase!!.buyDate != null })
         }
     }
 

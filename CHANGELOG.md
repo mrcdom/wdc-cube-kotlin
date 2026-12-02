@@ -8,7 +8,7 @@ Released versions are immutable.
 
 See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-release-notes).
 
-- `framework-jooq`, `framework-domain`: a collection is no longer refused for the entity it is asked from. 0.5.0 took an entity met again in a projection for the same rows, and refused an entity that refers to itself, or one row asked with its siblings. What is bounded instead is how deep collections nest, whatever their entities: two by default (`RowCap.MAX_COLLECTION_DEPTH`, `JsonQueryBuilder.setMaxCollectionDepth`) ([ADR 0038](docs/adr/0038-an-entity-met-again-is-not-the-same-rows.md)).
+- `framework-jooq`, `framework-domain`: a collection is no longer refused for the entity it is asked from. 0.5.0 took an entity met again in a projection for the same rows, and refused an entity that refers to itself, or one row asked with its siblings. What is bounded instead is how deep collections nest, whatever their entities: two by default (`RowCap.MAX_COLLECTION_DEPTH`, `JsonQueryBuilder.setMaxCollectionDepth`). What must not be asked by the meaning of the relations is said by the repository a query starts from, in a projection rule (`JsonQueryBuilder.setProjectionRule`) ([ADR 0038](docs/adr/0038-an-entity-met-again-is-not-the-same-rows.md)).
 
 ## [0.5.0] — 2026-12-02
 
