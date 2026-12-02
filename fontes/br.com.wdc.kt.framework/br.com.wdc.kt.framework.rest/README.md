@@ -6,11 +6,11 @@ Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-rest`. Brings a
 
 ```kotlin
 dependencies {
-    implementation("io.github.mrcdom.wdc.kt:framework-rest:0.4.0")
+    implementation("io.github.mrcdom.wdc.kt:framework-rest:0.5.0")
 }
 ```
 
-This README describes the code in this repository, which is ahead of the last published version (0.4.0): the data policy, `NotFoundException` (404), `RemoteTransactionNotFoundException` (410), `inRemoteTransaction`, the query cap of `RepositoryRpc`, the library's own CORS (`Cors.install`), `TooManyRequestsException` (429), integer-only slice numbers, the remote transaction named by the client and one per user at a time, and the write carried out once per call (`IdempotentWrites`) come with 0.5.0, not yet published. See the [0.5.0 release notes](../README.md#050-release-notes).
+What came with each version is in the framework's [release notes](../README.md#050-release-notes).
 
 ## Example
 
