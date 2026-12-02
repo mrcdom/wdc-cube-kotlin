@@ -1,7 +1,7 @@
 # 0030. The row cap holds for the collections of a row
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md), which withdraws the refusal of a collection asked from inside one of its elements
 
 ## Context
 

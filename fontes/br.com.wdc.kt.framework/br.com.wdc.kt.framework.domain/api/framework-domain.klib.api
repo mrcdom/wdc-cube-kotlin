@@ -469,6 +469,8 @@ final object br.com.wdc.framework.domain.projection/ProjectionValues { // br.com
 }
 
 final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.framework.domain.repository/RowCap|null[0]
+    final const val MAX_COLLECTION_DEPTH // br.com.wdc.framework.domain.repository/RowCap.MAX_COLLECTION_DEPTH|{}MAX_COLLECTION_DEPTH[0]
+        final fun <get-MAX_COLLECTION_DEPTH>(): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.MAX_COLLECTION_DEPTH.<get-MAX_COLLECTION_DEPTH>|<get-MAX_COLLECTION_DEPTH>(){}[0]
     final const val MAX_ROWS // br.com.wdc.framework.domain.repository/RowCap.MAX_ROWS|{}MAX_ROWS[0]
         final fun <get-MAX_ROWS>(): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.MAX_ROWS.<get-MAX_ROWS>|<get-MAX_ROWS>(){}[0]
 

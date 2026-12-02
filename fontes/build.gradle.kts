@@ -165,7 +165,7 @@ configure(subprojects.filter { it.name in publishedModules }) {
 
     // Maven Central namespace verified through the GitHub account; "wdc.kt" mirrors br.com.wdc.kt
     group = "io.github.mrcdom.wdc.kt"
-    version = "0.5.0"
+    version = "0.5.1"
 
     // Multiplatform modules: they apply the Kotlin Multiplatform plugin first, then the Android library one
     pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {

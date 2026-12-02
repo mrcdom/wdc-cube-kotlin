@@ -46,8 +46,7 @@ object RepositoryApiDocs {
         with 400, and so is a `fetch` without `limit` that would bring more — it is not cut short:
         page it with `limit` and `offset`, or with `fetch-page`. The same holds for each collection a
         projection asks for (the items of a purchase): its `limit` above 1000 is refused, and so is a
-        collection without one that holds more rows. A collection asked again from inside one of its
-        own elements (item → purchase → items) is refused with 400.
+        collection without one that holds more rows.
 
         **Keys.** The server assigns the key of every new row. A new row — and each row of its
         collections — is sent without `id`: one that brings a key is refused with 400.
@@ -746,7 +745,7 @@ object RepositoryApiDocs {
             "Invalid request: unknown `orderBy`, a malformed criterion (operands that do not fit the operator, a value that does " +
                 "not read), `limit`, `offset`, `page` or `pageSize` that is not a JSON integer or is negative, `limit` or `pageSize` " +
                 "above ${RowCap.MAX_ROWS}, a query without `limit` that would bring more than ${RowCap.MAX_ROWS} rows, the same for a " +
-                "collection of a projection, a collection asked again from inside one of its own elements, an `anyOf` key…"
+                "collection of a projection, an `anyOf` key…"
         }
         val conflict = buildString {
             if (write) append("The caller has a remote transaction open and the write came without `X-Tx-Id`. Or the ")

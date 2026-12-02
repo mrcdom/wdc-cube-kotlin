@@ -401,15 +401,80 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun collection_askedFromInsideOneOfItsOwnElements_isRefused() {
-        // each book would bring its author's books again: the square of the collection
-        val booksOfTheAuthor = Book(id = 1L, author = Author(id = 1L, name = "~", books = booksProjection()))
-        assertFailsWith<InvalidRequestException> { bookById(10, booksOfTheAuthor) }
-        assertFailsWith<InvalidRequestException> { authorById(1, Author(id = 1L, books = booksProjection(booksOfTheAuthor))) }
+    fun collection_isAskedWhereverTheProjectionReachesItsEntity() {
+        // a book, its author, and that author's books: the book's siblings, not the book again
+        val withSiblings = Book(id = 1L, author = Author(id = 1L, name = "~", books = booksProjection()))
+        val book = bookById(10, withSiblings)!!
+        assertEquals(setOf<Long?>(10L, 11L, 12L), book.author!!.books!!.map { it.id }.toSet())
 
-        // the way back to the parent alone is fine, and so is a collection that is not the element's
-        val book = bookById(10, Book(id = 1L, author = Author(id = 1L, name = "~", notes = ProjectionList(Note(text = "~"), null))))!!
-        assertEquals(listOf<String?>("note"), book.author!!.notes!!.map { it.text })
+        // and the same shape as the element of a collection
+        val author = authorById(2, Author(id = 1L, books = booksProjection(withSiblings)))!!
+        assertEquals(setOf<Long?>(20L, 21L), author.books!!.map { it.id }.toSet())
+        assertTrue(author.books!!.all { it.author!!.books!!.map { b -> b.id }.toSet() == setOf<Long?>(20L, 21L) })
+    }
+
+    @Test
+    fun entityThatRefersToItself_isReadThroughEachRelation_asDifferentRows() {
+        // Clarice edited the records of Machado and of "No Books"; Machado edited Clarice's
+        dsl.update(AUTHOR).set(AUTHOR.EDITED_BY, 2L).where(AUTHOR.ID.`in`(1L, 3L)).execute()
+        dsl.update(AUTHOR).set(AUTHOR.EDITED_BY, 1L).where(AUTHOR.ID.eq(2L)).execute()
+
+        // an author, who edited it, the records that one edited, and who edited each: the same entity at every place
+        val shape = Author(
+            id = 1L,
+            name = "~",
+            editedBy = Author(id = 1L, name = "~", edited = ProjectionList(Author(id = 1L, name = "~", editedBy = Author(id = 1L, name = "~")), null)),
+        )
+        val noBooks = authorById(3, shape)!!
+        assertEquals("Clarice", noBooks.editedBy!!.name)
+        assertEquals(setOf<String?>("Machado", "No Books"), noBooks.editedBy!!.edited!!.map { it.name }.toSet())
+        assertTrue(noBooks.editedBy!!.edited!!.all { it.editedBy!!.name == "Clarice" })
+
+        // the collection first, and the same collection again from each of its elements' editor
+        val clarice = authorById(
+            2,
+            Author(id = 1L, edited = ProjectionList(Author(id = 1L, editedBy = Author(id = 1L, name = "~", edited = ProjectionList(Author(id = 1L), null))), null)),
+        )!!
+        assertEquals(2, clarice.edited!!.size)
+        assertTrue(clarice.edited!!.all { it.editedBy!!.name == "Clarice" && it.editedBy!!.edited!!.size == 2 })
+    }
+
+    @Test
+    fun collections_nestAsDeepAsTheCapAllows_whateverTheEntities() {
+        dsl.update(AUTHOR).set(AUTHOR.EDITED_BY, 2L).where(AUTHOR.ID.`in`(1L, 3L)).execute()
+        dsl.update(AUTHOR).set(AUTHOR.EDITED_BY, 1L).where(AUTHOR.ID.eq(2L)).execute()
+        fun edited(inside: Author) = ProjectionList(inside, null)
+        assertEquals(2, RowCap.MAX_COLLECTION_DEPTH)
+
+        // a collection inside the rows of another: Machado edited Clarice, who edited two
+        val two = authorById(1, Author(id = 1L, edited = edited(Author(id = 1L, edited = edited(Author(id = 1L))))))!!
+        assertEquals(listOf(2), two.edited!!.map { it.edited!!.size })
+
+        // a third one is refused, and so it is with other entities and with to-one relations on the way
+        assertFailsWith<InvalidRequestException> {
+            authorById(1, Author(id = 1L, edited = edited(Author(id = 1L, edited = edited(Author(id = 1L, edited = edited(Author(id = 1L))))))))
+        }
+        val booksOfTheAuthor = Book(id = 1L, author = Author(id = 1L, books = booksProjection()))
+        val twoOfBooks = Author(id = 1L, books = booksProjection(booksOfTheAuthor))
+        assertEquals(3, authorById(1, twoOfBooks)!!.books!!.size)
+        assertFailsWith<InvalidRequestException> {
+            authorById(1, Author(id = 1L, books = booksProjection(Book(id = 1L, author = twoOfBooks))))
+        }
+        // a collection beside another is not inside it
+        val beside = authorById(1, Author(id = 1L, notes = ProjectionList(Note(text = "~"), null), books = booksProjection(booksOfTheAuthor)))!!
+        assertEquals(1, beside.notes!!.size)
+
+        // the root mapping says how deep its queries go
+        val deeper = Library(authorCollectionDepth = 3) { dsl }
+        val three = deeper.authorQuery.fetchOne(
+            Author(id = 1L, edited = edited(Author(id = 1L, edited = edited(Author(id = 1L, edited = edited(Author(id = 1L))))))),
+        ) { t, q -> q.where(t.ID.eq(1L)) }!!
+        // Machado edited Clarice, who edited Machado (who edited one) and "No Books" (who edited none)
+        assertEquals(listOf(0, 1), three.edited!!.single().edited!!.map { it.edited!!.size }.sorted())
+        val none = Library(authorCollectionDepth = 0) { dsl }
+        assertFailsWith<InvalidRequestException> {
+            none.authorQuery.fetchOne(Author(id = 1L, books = booksProjection())) { t, q -> q.where(t.ID.eq(1L)) }
+        }
     }
 
     @Test

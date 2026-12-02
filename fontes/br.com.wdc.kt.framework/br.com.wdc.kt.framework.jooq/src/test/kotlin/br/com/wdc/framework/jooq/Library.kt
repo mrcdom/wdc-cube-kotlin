@@ -30,6 +30,9 @@ class TAuthor(alias: Name = DSL.name("AUTHOR"), aliased: Table<Record>? = null) 
     val ID: TableField<Record, Long?> = createField(DSL.name("ID"), SQLDataType.BIGINT.nullable(false), this)
     val NAME: TableField<Record, String?> = createField(DSL.name("NAME"), SQLDataType.VARCHAR(100), this)
 
+    /** A reference to the same table: the author who last edited this one's record. */
+    val EDITED_BY: TableField<Record, Long?> = createField(DSL.name("EDITED_BY"), SQLDataType.BIGINT, this)
+
     override fun getPrimaryKey(): UniqueKey<Record> =
         Internal.createUniqueKey(this, DSL.name("PK_AUTHOR"), arrayOf<TableField<Record, *>>(ID), true)
 
@@ -96,7 +99,16 @@ enum class Kind {
     }
 }
 
-class Author(var id: Long? = null, var name: String? = null, var books: List<Book>? = null, var notes: List<Note>? = null)
+class Author(
+    var id: Long? = null,
+    var name: String? = null,
+    var books: List<Book>? = null,
+    var notes: List<Note>? = null,
+    /** Who last edited this author's record: another author. */
+    var editedBy: Author? = null,
+    /** The authors whose records this one last edited. */
+    var edited: List<Author>? = null,
+)
 
 class Book(
     var id: Long? = null,
@@ -144,7 +156,7 @@ class BookCriteria : Criteria {
 fun Instant.toUtcLocalDateTime(): LocalDateTime = LocalDateTime.ofEpochSecond(epochSeconds, nanosecondsOfSecond, ZoneOffset.UTC)
 
 /** The sample domain's mappings, as a repository would declare them. */
-class Library(private val dsl: () -> DSLContext) {
+class Library(private val authorCollectionDepth: Int? = null, private val dsl: () -> DSLContext) {
 
     val bookQuery: JsonQuery<Book, TBook> = JsonQueryBuilder<Book, TBook>()
         .setAlias("b").setBeanFactory(::Book).setTableFactory(BOOK::`as`).setDSLContextSupplier(dsl)
@@ -192,6 +204,7 @@ class Library(private val dsl: () -> DSLContext) {
 
     val authorQuery: JsonQuery<Author, TAuthor> = JsonQueryBuilder<Author, TAuthor>()
         .setAlias("a").setBeanFactory(::Author).setTableFactory(AUTHOR::`as`).setDSLContextSupplier(dsl)
+        .also { qb -> authorCollectionDepth?.let(qb::setMaxCollectionDepth) }
         .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
         .addStr("name", { it.name }, { b, v -> b.name = v }, { it.NAME })
         .lazy { qb ->
@@ -202,6 +215,15 @@ class Library(private val dsl: () -> DSLContext) {
             }
             qb.addBeanListField("notes", { it.notes }, { b, v -> b.notes = v }, noteQuery) { cq ->
                 cq.where().and(cq.childTable.AUTHOR_ID.eq(cq.superTable.ID))
+            }
+            // the entity refers to itself, by a relation each way
+            qb.addBeanField(
+                "editedBy", { it.editedBy }, { b, v -> b.editedBy = v }, authorQuery,
+                { cq -> cq.where().and(cq.childTable.ID.eq(cq.superTable.EDITED_BY)) },
+                { key -> key.addI64("id") { it.EDITED_BY } },
+            )
+            qb.addBeanListField("edited", { it.edited }, { b, v -> b.edited = v }, authorQuery) { cq ->
+                cq.where().and(cq.childTable.EDITED_BY.eq(cq.superTable.ID))
             }
         }
         .build()

@@ -11,7 +11,9 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
  * shows it. The caller pages it with `limit` and `offset`, or with `fetchPage`.
  *
  * The same holds for each **collection** a projection asks for (the items of a purchase): its `limit` is refused above
- * the cap, and without a limit a collection of more rows than the cap is refused, for every row that has one.
+ * the cap, and without a limit a collection of more rows than the cap is refused, for every row that has one. And
+ * collections go at most [MAX_COLLECTION_DEPTH] deep in a projection — a collection inside the rows of another one —,
+ * whatever the entities: each level multiplies what the level above may bring.
  *
  * An implementation of [ReadOnlyRepository.fetch] queries with [queryLimit] and returns through [fetched]; the default
  * [ReadOnlyRepository.fetchPage] checks the page with [checkPage]; a remote client checks before sending.
@@ -19,6 +21,12 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
 object RowCap {
 
     const val MAX_ROWS = 1000
+
+    /**
+     * How many collections a projection nests on one way down, by default: a collection, and one more inside each of
+     * its rows. A mapping that needs more says so where it is declared.
+     */
+    const val MAX_COLLECTION_DEPTH = 2
 
     /**
      * Checks the slice of a `fetch`, as the client of a remote repository does before sending it.

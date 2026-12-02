@@ -64,6 +64,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     private var beanFactory: (() -> B)? = null
     private var tableFactory: ((String) -> T)? = null
     private var dslContextSupplier: (() -> DSLContext)? = null
+    private var maxCollectionDepth = RowCap.MAX_COLLECTION_DEPTH
 
     /** Marks the scalar fields on a projection bean. */
     private val projectionFillers = ArrayList<(B) -> Unit>()
@@ -105,6 +106,16 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * does not depend on a global holder.
      */
     fun setDSLContextSupplier(dslContextSupplier: () -> DSLContext) = apply { this.dslContextSupplier = dslContextSupplier }
+
+    /**
+     * How many collections a query **of this mapping** nests on one way down — a collection inside the rows of another
+     * one. The default is [RowCap.MAX_COLLECTION_DEPTH]; a deeper one is refused ([InvalidRequestException]). It is
+     * the root mapping's that counts: the one the query starts from.
+     */
+    fun setMaxCollectionDepth(depth: Int) = apply {
+        require(depth >= 0) { "The collection depth must not be negative" }
+        this.maxCollectionDepth = depth
+    }
 
     /**
      * How to translate this entity's criterion `OrderBy` into `ORDER BY`.
@@ -347,7 +358,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 childBuilder.bind(tbChild, q)
                 childWhereClause(childBuilder)
             }
-            val child = ctx.within(childQuery, single = true) { childQuery.select(ctx, childPrjBean, clause, false) }
+            val child = childQuery.select(ctx, childPrjBean, clause, false)
             fields.add(JsonFieldEntry(fn, DSL.field(child), JsonFieldType.RAW_JSON))
         }
         fieldReaders[fn] = { bean, reader ->
@@ -395,9 +406,12 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      *
      * **A collection follows [RowCap], like a query of a repository:** a `limit` above the cap is refused, and so is a
      * collection without a limit that holds more rows than it — refused, not cut short, and counted by the database in
-     * the same aggregation, so the rows are neither sent nor read. And **a collection is not asked from inside one of
-     * its own elements** — an item's purchase with its items again — : every element would repeat the whole
-     * collection, the square of what the cap allows. Both are an [InvalidRequestException].
+     * the same aggregation, so the rows are neither sent nor read. Both are an [InvalidRequestException].
+     *
+     * A projection may reach the same entity more than once, by any relations: an entity met again is not taken for
+     * the same rows (an operator, the operator who changed it, and the operators that one changed are three different
+     * things). What is bounded is how deep collections nest, whatever their entities — [setMaxCollectionDepth], an
+     * [InvalidRequestException] past it —, because each level multiplies what the one above may bring.
      */
     fun <C : Any, U : Table<*>> addBeanListField(
         fn: String,
@@ -442,9 +456,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         childWhereClause: (JsonChildQueryBuilder<T, U>) -> Unit,
     ): JsonFieldEntry? {
         val childPrjBean = childPrjBeans?.firstOrNull() ?: return null
-        if (ctx.repeatsAnElementOf(childQuery)) {
-            throw InvalidRequestException("The collection '$fn' is asked from inside one of its own elements: ask for it once")
-        }
         val childBuilder = JsonChildQueryBuilder<T, U>(ctx, table)
         val listCriteria = (childPrjBeans as? HasCriteria)?.criteria
         childBuilder.criteria = listCriteria
@@ -459,7 +470,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         val order: ((U) -> List<SortField<*>>)? =
             if (childQuery.hasOrdering()) ({ tb -> childQuery.orderingOf(tb, listCriteria) }) else null
         val slice = childPrjBeans as? HasSlice
-        val child = ctx.within(childQuery, single = false) {
+        val child = ctx.insideCollection(fn) {
             childQuery.selectOrdered(ctx, childPrjBean, clause, order, slice?.limit, slice?.offset)
         }
         return JsonFieldEntry(fn, DSL.field(child), JsonFieldType.RAW_JSON)
@@ -525,7 +536,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             @Suppress("UNCHECKED_CAST")
             val insert = (if (values.isEmpty()) dsl.insertInto(target).defaultValues() else dsl.insertInto(target).set(values as Map<Field<*>, *>))
                 .let { if (onConflictDoNothing) it.onConflictDoNothing() else it } as InsertReturningStep<*>
-            val ctx = QueryContext(dsl)
+            val ctx = QueryContext(dsl, maxCollectionDepth)
             val row = projection(ctx, inserted, readBack)
             val writtenKey = values.entries.filter { it.key.name in primaryKey }.associate { it.key.name to it.value }
             val json = JsonDialect.of(dsl.dialect()).insertAndSelect(dsl, insert, inserted, INSERTED_ALIAS, row, writtenKey)
@@ -538,7 +549,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         }
 
         override fun select(prjBean: B?, whereClause: JsonWhereClause<T>): SelectQuery<Record1<String>> =
-            select(QueryContext(dsl()), prjBean, whereClause, false)
+            select(QueryContext(dsl(), maxCollectionDepth), prjBean, whereClause, false)
 
         override fun select(
             ctx: QueryContext, prjBean: B?, whereClause: JsonWhereClause<T>, isAgg: Boolean,
@@ -556,7 +567,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             runLazyInit()
             val entries = ArrayList<JsonFieldEntry>()
             val bean = prjBean ?: newProjectionBean()
-            ctx.withRoot(this) { fieldProjections.forEach { it(entries, ctx, bean, table) } }
+            fieldProjections.forEach { it(entries, ctx, bean, table) }
             return JsonDialect.of(ctx.dsl().dialect()).jsonObject(entries)
         }
 
