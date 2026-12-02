@@ -20,17 +20,17 @@ Modules of the WDC Store application, organized in layers: domain, persistence, 
 
 ### Presentation
 
-- [br.com.wdc.kt.store.presentation/](br.com.wdc.kt.store.presentation/) — Shared presenters (KMP)
+- [br.com.wdc.kt.store.presentation/](br.com.wdc.kt.store.presentation/) — Shared presenters, their scopes, keys and calls (KMP)
 
 ### Views
 
-- [br.com.wdc.kt.store.view.compose/](br.com.wdc.kt.store.view.compose/) — Compose Multiplatform view (local) — [architecture](../../docs/architecture.md)
-- [br.com.wdc.kt.store.view.remote/](br.com.wdc.kt.store.view.remote/) — Remote (server-side) views — React (Vaadin and ZK planned)
-- [br.com.wdc.kt.store.view.native/](br.com.wdc.kt.store.view.native/) — Native views per platform (Android Views, UIKit, React/MUI)
+- [br.com.wdc.kt.store.view.compose/](br.com.wdc.kt.store.view.compose/) — Compose Multiplatform views, with the web, desktop, Android and iOS apps — [architecture](../../docs/architecture-cube-compose.md)
+- [br.com.wdc.kt.store.view.remote/](br.com.wdc.kt.store.view.remote/) — Remote view: the presenters run on the server (the host), and a client paints their scopes over a WebSocket — React in TypeScript and React in Kotlin, and a load test — [architecture](../../docs/architecture-react.md)
+- [br.com.wdc.kt.store.view.native/](br.com.wdc.kt.store.view.native/) — Native views per platform (React/MUI in Kotlin/JS, Android Views, UIKit)
 
 ### Server and Tests
 
-- [br.com.wdc.kt.store.backend/](br.com.wdc.kt.store.backend/) — Javalin server (HTTP + WebSocket)
-- [br.com.wdc.kt.store.tests/](br.com.wdc.kt.store.tests/) — Integration tests
+- [br.com.wdc.kt.store.backend/](br.com.wdc.kt.store.backend/) — Javalin server: the REST API, the remote view's host, the published web clients and the landing page
+- [br.com.wdc.kt.store.tests/](br.com.wdc.kt.store.tests/) — Integration tests (on H2 and PostgreSQL), the contract, hostile-input and fault-injection properties, and the mutation-testing script
 - [br.com.wdc.kt.store.e2e/](br.com.wdc.kt.store.e2e/) — Browser tests of the web clients against a real backend (Playwright)
 - [br.com.wdc.kt.store.docker/](br.com.wdc.kt.store.docker/) — Two instances on the mesh behind nginx, with PostgreSQL and Prometheus (Docker compose)

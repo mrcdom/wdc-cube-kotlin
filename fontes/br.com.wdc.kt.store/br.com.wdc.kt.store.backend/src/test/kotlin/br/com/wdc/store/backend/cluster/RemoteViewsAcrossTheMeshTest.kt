@@ -169,13 +169,39 @@ class RemoteViewsAcrossTheMeshTest {
             userName = "beotrano",
         )
 
-        // what the API does on A when fulano's password, roles or login change
+        // what the API does on A when fulano's password changes: the change, and the end of the user's sessions
+        // (a notice alone signs no one out: a page stays while its user is what they signed in as)
+        StoreDSLContext.BEAN.get().update(EN_USER)
+            .set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("an0ther-password"))
+            .where(EN_USER.ID.eq(DBReset.FULANO_ID))
+            .execute()
         runBlocking { a.auth.endSessionsOf(DBReset.FULANO_ID) }
 
         assertSignedOut(fulano)
         assertStillSignedIn(
             app = beotrano,
             userId = DBReset.BEOTRANO_ID,
+        )
+    }
+
+    @Test
+    fun aNoticeForAUserWhoIsStillWhatTheySignedInAs_signsNoOneOut() {
+        // a notice names a user, not a moment, and may come late: a page signed in after the change stays
+        val (a, b) = twoInstances()
+        val fulano = remoteViewOn(
+            b = b,
+            userName = "fulano",
+        )
+
+        val heard = java.util.concurrent.atomic.AtomicInteger()
+        b.auth.onUserSessionsEnded { heard.incrementAndGet() }.use {
+            runBlocking { a.auth.endSessionsOf(DBReset.FULANO_ID) }
+            waitFor("the notice to reach the other instance") { heard.get() > 0 }
+        }
+
+        assertStillSignedIn(
+            app = fulano,
+            userId = DBReset.FULANO_ID,
         )
     }
 

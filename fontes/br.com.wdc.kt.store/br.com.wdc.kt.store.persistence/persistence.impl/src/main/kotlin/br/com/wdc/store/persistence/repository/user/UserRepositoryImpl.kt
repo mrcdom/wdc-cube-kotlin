@@ -171,15 +171,24 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             dsl().select(EN_USER.USERNAME, EN_USER.ROLES, EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId))
                 .fetchOne()
                 ?.let { row ->
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    for (value in listOf(row.value1(), row.value2(), row.value3())) {
-                        // each part with its length: a login that ends as another's roles begin gives another digest
-                        val bytes = (value ?: "").toByteArray(StandardCharsets.UTF_8)
-                        digest.update("${bytes.size}:".toByteArray(StandardCharsets.UTF_8))
-                        digest.update(bytes)
-                    }
-                    Base64.getEncoder().encodeToString(digest.digest())
+                    sessionStampOf(
+                        userName = row.value1(),
+                        roles = row.value2(),
+                        verifier = row.value3(),
+                    )
                 }
+
+        /** The same value, of a row already read: what a sign-in was proved against. */
+        fun sessionStampOf(userName: String?, roles: String?, verifier: String?): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            for (value in listOf(userName, roles, verifier)) {
+                // each part with its length: a login that ends as another's roles begin gives another digest
+                val bytes = (value ?: "").toByteArray(StandardCharsets.UTF_8)
+                digest.update("${bytes.size}:".toByteArray(StandardCharsets.UTF_8))
+                digest.update(bytes)
+            }
+            return Base64.getEncoder().encodeToString(digest.digest())
+        }
 
         /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
         fun findByLogin(userName: String): User? =

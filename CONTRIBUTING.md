@@ -20,6 +20,8 @@ cd fontes
 ```
 
 - **Browser tests** of the web clients against a real backend: see [the e2e README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e/README.md).
+- **Going deeper than the build does** ([the tests' README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.tests/README.md)): the generated tests (contract, hostile input, injected faults) take `-PpropertyTries=2000` to try more cases, and `mutation.sh` runs mutation testing (PIT) over the framework's and the Store's classes. Neither is part of the build.
+- **Two instances behind nginx**, with PostgreSQL and Prometheus, checked end to end: see [the Docker README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md).
 - **The TypeScript client:** `npm ci`, then `npx -y -p typescript@7.0.2 tsc --noEmit -p tsconfig.json`, `npm run format:check` and `npm run lint` in its folder; the two bridges also have `npm run lint` (Oxlint).
 - **The starter:** `./gradlew build` in [starter/](starter/README.md).
 
@@ -27,8 +29,9 @@ cd fontes
 
 ## What a change should carry
 
-- **Tests** that would fail without it.
-- **The documentation** it changes, in the same pull request: the architecture documents, the module's README, and — for the framework — a row in the release notes of the next version ([fontes/br.com.wdc.kt.framework/README.md](fontes/br.com.wdc.kt.framework/README.md)), saying whether it breaks anything and what to do.
+- **Tests** that would fail without it. A JUnit test method returns nothing (`fun x() { runBlocking { … } }`, not `fun x() = runBlocking { … }`): JUnit leaves out a method that returns a value, and the build fails on the warning it gives.
+- **The documentation** it changes, in the same pull request: the architecture documents, the module's README, and — for the framework — a row in the release notes of the next version ([fontes/br.com.wdc.kt.framework/README.md](fontes/br.com.wdc.kt.framework/README.md)), saying whether it breaks anything and what to do, and the version's summary in [CHANGELOG.md](CHANGELOG.md). A decision that shapes the architecture gets a [record](docs/adr/README.md).
+- **The generated files**, when their source changes: a UI text goes into every catalog (`messages.<language>.json`), then `./gradlew :store-scripts:generateMessages`; a design token into `tokens.json`, then `:store-scripts:generateDesignTokens`; a schema change into `DBCreate` and a numbered migration, then `:store-scripts:generateJooqSchema`. Commit what they write: tests fail while a generated file is out of date.
 - **The public API dump**, when the framework's API changes: `./gradlew updateKotlinAbi`, and commit the `api/` files. `checkKotlinAbi` (in `check`) fails on an unrecorded change.
 - **US English** in everything versioned: code, comments, KDoc, messages, tests, documentation, screen texts. Currency `$`, decimal point, dates MM/DD/YYYY in the views.
 

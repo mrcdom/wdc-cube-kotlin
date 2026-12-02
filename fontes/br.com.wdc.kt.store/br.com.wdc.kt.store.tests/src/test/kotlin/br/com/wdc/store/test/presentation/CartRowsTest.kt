@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.domain.product.Product
@@ -16,6 +17,7 @@ import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
+import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -488,6 +490,117 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY, row.quantity)
             assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
+        }
+    }
+
+    // :: The most a cart takes of one product
+
+    @Test
+    fun exactlyTheMostACartTakes_isKept_andNothingIsSaid() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = CartManager.MAX_QUANTITY)
+
+            val row = cart().rows.single()
+            assertEquals(CartManager.MAX_QUANTITY, row.quantity)
+            assertEquals(0, cart().errorCode, "the most is still within what a cart takes")
+            assertNull(cart().errorMessage)
+
+            row.onModifyQuantity(5)
+            row.onModifyQuantity(CartManager.MAX_QUANTITY)
+
+            assertEquals(CartManager.MAX_QUANTITY, row.quantity)
+            assertEquals(0, cart().errorCode)
+            assertNull(cart().errorMessage)
+        }
+    }
+
+    @Test
+    fun aRowAskedForMoreThanTheMost_staysAtTheMost_andTheUserIsToldWhichItIs() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+            val row = cart().rows.single()
+
+            row.onModifyQuantity(CartManager.MAX_QUANTITY + 1)
+
+            assertEquals(CartManager.MAX_QUANTITY, row.quantity)
+            assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
+            assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
+            assertEquals(8, cart().errorCode)
+            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().errorMessage)
+            assertEquals(
+                mapOf("maximum" to CartManager.MAX_QUANTITY.toString()),
+                cart().errorMessage!!.args,
+                "the notice carries the maximum: the views do not know it",
+            )
+        }
+    }
+
+    @Test
+    fun addingFromTheProductScreen_pastTheMost_leavesTheRowAtTheMost_andTheCartItOpensTellsTheUser() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = CartManager.MAX_QUANTITY - 1)
+            assertEquals(0, cart().errorCode, "one short of the most: nothing to tell")
+
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
+
+            // adding leaves the product for the cart: that is where the user is looking, so that is where it is told
+            val cart = cart()
+            assertEquals(CartManager.MAX_QUANTITY, cart.rows.single().quantity)
+            assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
+            assertEquals(8, cart.errorCode)
+            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.errorMessage)
+        }
+    }
+
+    @Test
+    fun theNoticeOfALimitedAddition_comesWithThatAddition_notWithTheNextOne() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = CartManager.MAX_QUANTITY + 1)
+            assertEquals(8, cart().errorCode)
+
+            add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
+
+            assertEquals(2, cart().rows.size)
+            assertEquals(0, cart().errorCode, "this addition was kept whole")
+            assertNull(cart().errorMessage)
+        }
+    }
+
+    @Test
+    fun aSavedCartWithMoreThanTheMost_comesBackAtTheMost_andNobodyIsToldOfWhatTheyDidNotAsk() {
+        runBlocking {
+            // what the session kept was written by an older version, or by hand: no screen asks for this much
+            val session = JvmSessionStorage()
+            val saved = CartManager.Snapshot(
+                userId = DBReset.ADMIN_ID,
+                quantities = mapOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY + 1, DBReset.FLASH_DRIVE_2GB_ID to 3),
+            )
+            session.set(HomePresenter.CART_KEY, saved.format())
+            val reloaded = RootPresenterMock(session)
+            try {
+                LoginKeys(reloaded).flip()
+                val login = LoginViewMock.cast(reloaded.getRootView()!!.contentView)
+                login.scope.userName = "admin"
+                login.scope.password = "admin"
+                login.scope.onEnter()
+                CartKeys(reloaded).flip()
+
+                val home = RestrictedViewMock.cast(reloaded.getRootView()!!.contentView)
+                val cart = CartViewMock.cast(home.contentView).scope
+                assertEquals(
+                    listOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY, DBReset.FLASH_DRIVE_2GB_ID to 3),
+                    cart.rows.map { it.productId to it.quantity },
+                )
+                assertEquals(CartManager.MAX_QUANTITY + 3, home.scope.cartItemCount)
+                assertEquals(0, cart.errorCode)
+                assertNull(cart.errorMessage)
+            } finally {
+                reloaded.release()
+            }
         }
     }
 }

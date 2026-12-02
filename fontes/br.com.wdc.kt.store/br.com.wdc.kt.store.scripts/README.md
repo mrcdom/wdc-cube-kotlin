@@ -15,7 +15,7 @@ This module is responsible for the whole lifecycle of the database schema:
 | Class | Responsibility |
 |-------|----------------|
 | `DBCreate` | Orchestrates table creation and migration execution |
-| `DBReset` | Clears all tables and inserts sample data (seed) |
+| `DBReset` | Empties the tables and inserts sample data (seed) |
 | `MigrationRunner` | Runs migration scripts, recording the steps already executed |
 | `Migration_NNNN_*` | Individual migration scripts with numbered steps |
 | `GenerateJooqSchema` | Generates the jOOQ classes of `:store-persistence` from the `DBCreate` DDL |
@@ -45,9 +45,9 @@ DBCreate()
 
 ### DBReset (Seed)
 
-Clears all tables in the right order (respecting foreign keys) and inserts sample data:
+Empties the tables in the right order (respecting foreign keys) and inserts sample data. What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
 
-- **Users**: `admin` (role ADMIN), `fulano` and `beotrano` (role CUSTOMER)
+- **Users**: `admin` (John Smith, role ADMIN), `fulano` (John Doe) and `beotrano` (Jane Roe), both CUSTOMER; each one's password is its login
 - **Products**: Italian Design Coffee Maker, Wilson Ball, Thread Seal Tape, USB Flash Drive 2GB — with HTML descriptions and images read from the classpath (`META-INF/images/`, in the resources of `:store-persistence`)
 - **Purchases**: 2 purchases by admin with 3 items in total
 
@@ -133,6 +133,10 @@ Rules for steps:
 
 - **backend** — `BusinessContext` calls `DBCreate().withConnection(conn).run()` at Javalin server startup
 - **store-tests** — `TestEnvironment` and `RestTestEnvironment` call `DBCreate().withConnection(conn).withReset().run()` to guarantee a clean database before each test
+
+## Tests
+
+`DesignTokensTest` and `MessagesCatalogTest` (in this module) fail while a generated file is stale, or while a message catalog lacks a key or disagrees on a placeholder: run the generator and commit what it writes. The schema is covered in `:store-tests` (`schema/`): `JooqSchemaTest` fails when the generated jOOQ classes differ from the `DBCreate` DDL, `SchemaMigrationTest` compares a migrated old database with a new one, and `MigrationRunnerTest` covers the runner.
 
 ## Dependencies
 

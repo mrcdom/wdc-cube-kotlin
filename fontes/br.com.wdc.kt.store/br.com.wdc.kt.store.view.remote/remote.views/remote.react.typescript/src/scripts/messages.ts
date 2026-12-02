@@ -46,6 +46,7 @@ export type MessageKey =
   | 'error.productCodeNotFound'
   | 'error.productCodeRequired'
   | 'error.productNotInDatabase'
+  | 'error.quantityAboveMaximum'
   | 'error.quantityAtLeastOne'
   | 'error.receiptCodeNotFound'
   | 'error.receiptCodeRequired'
@@ -124,6 +125,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Product code not found.',
     'error.productCodeRequired': 'Product code is a required argument.',
     'error.productNotInDatabase': 'Product not found in the database.',
+    'error.quantityAboveMaximum': 'The quantity was limited to {maximum}, the most a cart holds of one product.',
     'error.quantityAtLeastOne': 'The quantity of items in the cart must be at least 1 (one).',
     'error.receiptCodeNotFound': 'Receipt code not found.',
     'error.receiptCodeRequired': 'Receipt code is a required argument.',
@@ -201,6 +203,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Código de produto não encontrado.',
     'error.productCodeRequired': 'O código do produto é obrigatório.',
     'error.productNotInDatabase': 'Produto não encontrado no banco de dados.',
+    'error.quantityAboveMaximum': 'A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.',
     'error.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',
     'error.receiptCodeNotFound': 'Código de recibo não encontrado.',
     'error.receiptCodeRequired': 'O código do recibo é obrigatório.',

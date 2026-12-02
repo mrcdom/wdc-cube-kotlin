@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_AUTH_NONCE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
@@ -19,9 +20,9 @@ import java.time.ZoneOffset
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -80,14 +81,45 @@ class SignInCleanupTest {
     private fun isStored(sessionId: String): Boolean =
         dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.SESSION_ID.eq(sessionId)) == 1
 
+    /** Read from the database, not from the generated classes: those leave the migration log out. */
+    private fun tablesOfTheSchema(): Set<String> = dsl().connectionResult { connection ->
+        val tables = HashSet<String>()
+        // only the current schema counts: on PostgreSQL the same database may hold the tables in another one too
+        connection.metaData.getTables(null, connection.schema, "%", arrayOf("TABLE")).use { rs ->
+            while (rs.next()) tables.add(rs.getString("TABLE_NAME").uppercase())
+        }
+        tables
+    }
+
     private fun failuresOf(userName: String): Int =
         dsl().fetchCount(EN_LOGIN_FAILURE, EN_LOGIN_FAILURE.USERNAME.eq(userName))
 
-    @BeforeTest
-    fun nothingLeftBehind() {
-        dsl().deleteFrom(EN_USER_SESSION).execute()
-        dsl().deleteFrom(EN_AUTH_NONCE).execute()
-        dsl().deleteFrom(EN_LOGIN_FAILURE).execute()
+    @Test
+    fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
+        val session = sessions().signIn()
+        val nonce = NonceStore().generate("fulano")
+        repeat(6) { LoginThrottle().failed("fulano") }
+        assertFailsWith<TooManyRequestsException>("six failures in a row make the user wait") {
+            LoginThrottle().check("fulano")
+        }
+
+        env.resetDatabase()
+
+        assertEquals(0, dsl().fetchCount(EN_LOGIN_FAILURE))
+        assertEquals(0, dsl().fetchCount(EN_AUTH_NONCE))
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION))
+        assertFalse(isStored(session.sessionId))
+        assertNull(NonceStore().expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
+        // the demo user is new again: nobody waits for what was typed wrong before the reset
+        LoginThrottle().check("fulano")
+    }
+
+    @Test
+    fun everyTableOfTheSchema_isEitherEmptiedByAReset_orKeptOnPurpose() {
+        // a table added later has to be put in one list or the other: what a reset does with it is decided, not forgotten
+        val decided = DBReset.CLEARED_TABLES + DBReset.KEPT_TABLES
+        assertEquals(decided.size, decided.toSet().size, "a table is in one list only")
+        assertEquals(tablesOfTheSchema(), decided.toSet())
     }
 
     @Test

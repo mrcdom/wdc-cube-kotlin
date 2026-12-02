@@ -2,6 +2,8 @@ package br.com.wdc.store.test.doc
 
 import br.com.wdc.framework.domain.criteria.Criteria
 import br.com.wdc.framework.domain.criteria.Operator
+import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.rest.transaction.IdempotentWrites
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
@@ -178,6 +180,8 @@ class OpenApiSpecTest {
         }
 
         val notServed = ArrayList<String>()
+        // what the server answers to a call is among the answers the document gives for it
+        val notDocumented = ArrayList<String>()
         var openTx: String? = null
         // begin goes last: with an open transaction, writes without X-Tx-Id would be refused
         val routes = paths.keySet().sortedBy { it == "/api/tx/begin" }
@@ -188,6 +192,10 @@ class OpenApiSpecTest {
                 val body = if (path == "/api/tx/begin") """{"txId":"openapi-spec-test"}""" else "{}"
                 val response = send(method.uppercase(), url, if (method == "get") null else body, token)
                 if (!served(response)) notServed.add("$method $path → ${response.statusCode()}")
+                val documented = paths.getAsJsonObject(path).getAsJsonObject(method).getAsJsonObject("responses").keySet()
+                if (response.statusCode().toString() !in documented) {
+                    notDocumented.add("$method $path → ${response.statusCode()}, documented: $documented")
+                }
                 if (path == "/api/tx/begin") {
                     openTx = Regex("\"txId\":\"([^\"]+)\"").find(response.body())?.groupValues?.get(1)
                 }
@@ -199,6 +207,83 @@ class OpenApiSpecTest {
         assertEquals(200, HttpClient.newHttpClient().send(rollback, HttpResponse.BodyHandlers.ofString()).statusCode())
 
         assertEquals(emptyList<String>(), notServed)
+        assertEquals(emptyList<String>(), notDocumented)
+    }
+
+    @Test
+    fun insertIsDocumentedAsTheServerAnswersIt() {
+        // the answer carries the stored row, and the key is the server's: a row sent with one is refused
+        for (entity in listOf("Product", "User", "Purchase", "PurchaseItem")) {
+            val answer = schemas().getAsJsonObject("${entity}InsertResponse").getAsJsonObject("properties")
+            assertEquals(setOf("success", "id", "entity"), answer.keySet(), entity)
+        }
+
+        env.loginAs("admin")
+        val token = env.authClient!!.accessToken
+        val stored = send("POST", "/api/repo/product/insert", """{"name":"doc","price":1.5,"description":"d"}""", token)
+        val body = JsonParser.parseString(stored.body()).asJsonObject
+        assertEquals(setOf("success", "id", "entity"), body.keySet())
+
+        val withKey = send("POST", "/api/repo/product/insert", """{"id":987654,"name":"doc","price":1.5,"description":"d"}""", token)
+        assertEquals(400, withKey.statusCode())
+        val insert = spec().getAsJsonObject("paths").getAsJsonObject("/api/repo/product/insert").getAsJsonObject("post")
+        assertTrue(insert.getAsJsonObject("responses").has("400"))
+    }
+
+    @Test
+    fun theRowCapIsTheOneOfTheContract() {
+        for (entity in listOf("Product", "User", "Purchase", "PurchaseItem")) {
+            fun slice(schema: String, field: String) = schemas().getAsJsonObject(schema).getAsJsonArray("allOf")[1].asJsonObject
+                .getAsJsonObject("properties").getAsJsonObject(field)
+            assertEquals(RowCap.MAX_ROWS, slice("${entity}FetchRequest", "limit").get("maximum").asInt, entity)
+            val pageSize = slice("${entity}FetchPageRequest", "pageSize")
+            assertEquals(1, pageSize.get("minimum").asInt, entity)
+            assertEquals(RowCap.MAX_ROWS, pageSize.get("maximum").asInt, entity)
+        }
+        val collection = schemas().getAsJsonObject("ProjectedCollection").getAsJsonObject("properties")
+        assertEquals(RowCap.MAX_ROWS, collection.getAsJsonObject("limit").get("maximum").asInt)
+
+        env.loginAs("admin")
+        val token = env.authClient!!.accessToken
+        assertEquals(400, send("POST", "/api/repo/product/fetch", """{"limit":${RowCap.MAX_ROWS + 1}}""", token).statusCode())
+        assertEquals(200, send("POST", "/api/repo/product/fetch", """{"limit":${RowCap.MAX_ROWS}}""", token).statusCode())
+        assertEquals(400, send("POST", "/api/repo/product/fetch-page", """{"page":0}""", token).statusCode())
+    }
+
+    @Test
+    fun theRequestIdIsDocumentedWithItsLimit() {
+        val requestId = spec().getAsJsonObject("components").getAsJsonObject("parameters").getAsJsonObject("RequestId")
+        assertTrue("${IdempotentWrites.MAX_ID_LENGTH} characters" in requestId.get("description").asString)
+
+        env.loginAs("admin")
+        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/repo/product/delete"))
+            .header("Authorization", "Bearer ${env.authClient!!.accessToken}")
+            .header("X-Client-Id", "openapi-spec-test")
+            .header("X-Request-Id", "r".repeat(IdempotentWrites.MAX_ID_LENGTH + 1))
+            .POST(HttpRequest.BodyPublishers.ofString("""{"productId":-1}""")).build()
+        assertEquals(400, HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).statusCode())
+    }
+
+    @Test
+    fun aCallInATransactionIsDocumentedWithWhatTheTransactionAnswers() {
+        // every repository call may carry X-Tx-Id, and an unknown or expired transaction answers 410
+        val paths = spec().getAsJsonObject("paths")
+        val missing = ArrayList<String>()
+        for (path in paths.keySet().filter { it.startsWith("/api/repo/") }) {
+            for (method in paths.getAsJsonObject(path).keySet()) {
+                val operation = paths.getAsJsonObject(path).getAsJsonObject(method)
+                if (operation.has("security") && operation.getAsJsonArray("security").toString() == "[{}]") continue // the public image
+                if ("TxId" !in operation.get("parameters").toString()) missing.add("$method $path: X-Tx-Id")
+                if (!operation.getAsJsonObject("responses").has("410")) missing.add("$method $path: 410")
+            }
+        }
+        assertEquals(emptyList<String>(), missing)
+
+        env.loginAs("admin")
+        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/repo/product/count"))
+            .header("Authorization", "Bearer ${env.authClient!!.accessToken}").header("X-Tx-Id", "no-such-transaction")
+            .POST(HttpRequest.BodyPublishers.ofString("{}")).build()
+        assertEquals(410, HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).statusCode())
     }
 
     @Test

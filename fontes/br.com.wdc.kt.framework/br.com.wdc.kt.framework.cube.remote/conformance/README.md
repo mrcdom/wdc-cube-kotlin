@@ -19,7 +19,7 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 | `event` | events | A list of `<vsid>:<code>`: the view instance and the code of its action. The same event twice in one message runs once. |
 | `<vsid>` | form data | An object with what the user typed in that view (`{"p.label": "…"}`), read before the events run. Sensitive values are ciphered with the key of the socket they go on (AES-256-GCM, a random 12-byte IV in front, Base64): a value sent again on a new socket is ciphered again. |
 
-The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake. A socket that drops is one failed attempt, though a browser may tell it twice (an error, then the close); the client then connects again, and what it saw no answer to goes again once the new handshake is answered — less what that answer says the host already ran. A page sends its requests only after one of its handshakes was answered, which is why it can call itself new until then: a socket that drops before the answer took none of its requests with it. One that drops later, before any request was answered, may have: that page's next handshake carries `-1` and `"newPage": false`, and the host answers with the last request it ran instead of counting from the start and running them again. The field came after version 1 was out, and did not change it: a host that does not know it ignores it, and a client that does not send it gets the rule there was (`-1` is a new page).
+The **handshake** is the first message on every socket (a reconnection makes a new one). The key is derived from the ECDH secret with HKDF-SHA256, the session id as salt and `wdc-cube-remote/aes-256-gcm/v1` as info. The client sends nothing else on that socket before the host answers the handshake. A socket that drops is one failed attempt, though a browser may tell it twice (an error, then the close); the client shows it on its own copy of the browser's scope (a field `error`, with the number of the attempt, which the host never sends) and then connects again, and what it saw no answer to goes again once the new handshake is answered — less what that answer says the host already ran. A page sends its requests only after one of its handshakes was answered, which is why it can call itself new until then: a socket that drops before the answer took none of its requests with it. One that drops later, before any request was answered, may have: that page's next handshake carries `-1` and `"newPage": false`, and the host answers with the last request it ran instead of counting from the start and running them again. The field came after version 1 was out, and did not change it: a host that does not know it ignores it, and a client that does not send it gets the rule there was (`-1` is a new page).
 
 The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `-2` the history changed (form `p.path`), `1` the alert's OK, `2` keep-alive.
 
@@ -31,7 +31,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 | `ping` | answer to a ping | `true`. |
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |
-| `uri` | when the address changed | The address the client shows, signed by the host (it carries a `sign=…` parameter). |
+| `uri` | once the host has an address | The address the client shows, signed by the host (it carries a `sign=…` parameter): the current one, in every answer from the first that carries one, changed or not. |
 | `scopes` | when views changed | Only the views that changed, each whole: `{"id": "<vsid>", <field>: <value>, …}`. A field `<name>ViewId` holds a child view's vsid; `<name>ViewIds`, a list of them (empty included). A view created while answering goes out in the same answer. |
 | `releasedViews` | after `scopes` | The vsids of the views the host let go of since its last message; the client drops each one (at once, or when it leaves the screen). |
 | `error`, `protocols` | refusal | `"unsupported-protocol"`, and the versions the host speaks. |
@@ -64,6 +64,27 @@ The host answers a handshake with a version it does not speak — or with none �
 ## The fixtures
 
 `host/*.json` are for hosts: messages to send, and the answers to expect. `client/*.json` are for clients: messages to receive, what the user does, and what to expect. Each file is `{"description": "…", "steps": [ … ]}`, run in order, on a new session (a client fixture, on a new tab).
+
+| Host fixture | What it shows |
+|---|---|
+| `host/01-handshake.json` | The handshake's answer: the host's key and version, the first scopes, a signed address |
+| `host/02-unsupported-protocol.json` | Another version, none, or a message before an accepted handshake: refused, and not read |
+| `host/03-events-and-scopes.json` | Form data and events; only the views that changed; a new view in the same answer; `releasedViews`; an event answered even when nothing changed |
+| `host/04-repeated-request.json` | A request runs once; what a handshake is answered with; every view again after a handshake |
+| `host/05-what-a-client-gets-wrong.json` | Messages out of the protocol's shape discarded, events the host cannot take skipped |
+| `host/06-new-page.json` | `newPage`: a page that reconnects before any answer, and one that is new |
+
+| Client fixture | What it shows |
+|---|---|
+| `client/01-handshake.json` | The handshake goes first, alone; then the requests that waited |
+| `client/02-events-and-released-views.json` | What the user typed goes with the event; scopes replaced; a released view dropped |
+| `client/03-unsupported-protocol.json` | A host of another version: the client stops and says the page is out of date |
+| `client/04-session-invalid.json` | Close code 4001: forget the id and reload; refused again, stop |
+| `client/05-no-web-crypto.json` | No Web Crypto: nothing sent, and the user told the page needs a secure connection |
+| `client/06-session-taken-over.json` | Close code 4002: the client stops, and does not reconnect or reload |
+| `client/07-reconnection.json` | A socket that drops: one failed attempt, a new handshake, the unanswered requests again |
+| `client/08-answer-ahead-of-the-page.json` | A handshake answered with a request the page has not made: the next one is numbered after it |
+| `client/09-drop-before-any-answer.json` | A drop before any answer: the next handshake says the page is not new, and the host's word is taken |
 
 ### Host steps
 

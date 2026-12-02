@@ -123,6 +123,9 @@ fun Message.Companion.errorProductCodeRequired(): Message = Message(MessageKeys.
 /** Product not found in the database. */
 fun Message.Companion.errorProductNotInDatabase(): Message = Message(MessageKeys.ErrorProductNotInDatabase)
 
+/** The quantity was limited to {maximum}, the most a cart holds of one product. */
+fun Message.Companion.errorQuantityAboveMaximum(maximum: Any): Message = Message(MessageKeys.ErrorQuantityAboveMaximum, mapOf("maximum" to maximum.toString()))
+
 /** The quantity of items in the cart must be at least 1 (one). */
 fun Message.Companion.errorQuantityAtLeastOne(): Message = Message(MessageKeys.ErrorQuantityAtLeastOne)
 

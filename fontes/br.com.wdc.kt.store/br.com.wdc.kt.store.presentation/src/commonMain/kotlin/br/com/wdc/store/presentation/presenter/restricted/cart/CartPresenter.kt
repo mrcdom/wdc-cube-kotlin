@@ -17,6 +17,7 @@ import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
 import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
+import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.restricted.cart.calls.ProductPricesQuery
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -54,7 +55,14 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
         syncRows()
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = CartKeys(app, intent).parentSlot
+        val keys = CartKeys(app, intent)
+        ownerSlot = keys.parentSlot
+
+        // an attribute in transit: it comes with the navigation that added too much, and with no other
+        if (keys.quantityLimited) {
+            alertQuantityLimited()
+            LOG.info("applyParameters.alertQuantityLimited: {}", scope.errorMessage)
+        }
 
         ownerSlot?.setScope(scope)
 
@@ -110,12 +118,17 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
             return
         }
 
-        val found = cart.modifyProductQuantity(productId, quantity)
-        if (!found) {
+        val kept = cart.modifyProductQuantity(productId, quantity)
+        if (kept == null) {
             alertProductNotFound()
             LOG.warn("onModifyQuantity.alertProductNotFound: {}", scope.errorMessage)
-        } else {
-            syncRows()
+            return
+        }
+
+        syncRows()
+        if (kept.limited) {
+            alertQuantityLimited()
+            LOG.info("onModifyQuantity.alertQuantityLimited: {}", scope.errorMessage)
         }
     }
 
@@ -244,6 +257,13 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
     private fun alertPricesChanged() {
         scope.errorCode = 7
         scope.errorMessage = Message.errorCartPricesChanged()
+        clearErrorAfterDelay()
+    }
+
+    /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */
+    private fun alertQuantityLimited() {
+        scope.errorCode = 8
+        scope.errorMessage = Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY)
         clearErrorAfterDelay()
     }
 

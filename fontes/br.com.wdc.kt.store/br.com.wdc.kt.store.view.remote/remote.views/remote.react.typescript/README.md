@@ -79,7 +79,7 @@ export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 
 - The **scope** (`scope`) comes from the backend (presenter); it is not managed locally
 - **Events** are sent to the backend via `bridge.submit(vsid, eventId)`
-- **Form data** is attached via `bridge.setFormField(vsid, field, value)` before the submit
+- **Form data** is attached via `bridge.setFormField(vsid, field, value)` before the submit; a secret (the login's password) with `bridge.setFormField(vsid, field, value, true)`, which the bridge ciphers when the request goes out
 - Each view is identified by a unique **VIEW_ID** (hash) that maps to a kind of scope on the backend (the vid each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
 
 ### WebSocket Communication
@@ -88,6 +88,8 @@ export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 - **Keep-alive**: Automatic every 15 seconds to keep the connection alive
 - **Reconnection**: Progressive backoff (2s, 4s, 6s, ... up to 120s) with an option to reconnect right away
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
+- **When the bridge stops**: the host refused the protocol version or the session id, another tab took the session over (close code 4002), or the page has no Web Crypto (plain HTTP). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the three texts from the catalog (`browser.outdated`, `browser.takenOver`, `browser.insecure`)
+- **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached, and the Store's `-3`, a catalog message (`args` are the key, then each argument's name and value), translated here
 
 ### Activity Indicator
 
@@ -140,3 +142,5 @@ npm run format
 npm run format:check
 npm run lint                # Oxlint: the TypeScript rules and the rules of React hooks
 ```
+
+The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-alert.spec.ts`, `portuguese.spec.ts`).

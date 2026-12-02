@@ -76,7 +76,7 @@ graph TB
         HTTP[HTTP Transport]
         JSON[JSON Serialization]
         CRYPTO[Crypto Provider]
-        DB[H2 Database]
+        DB["H2 or PostgreSQL"]
     end
 
     CV --> LP
@@ -187,8 +187,8 @@ graph TB
 | `:view-remote-react-kotlin` | The remote view's client written in Kotlin (React + MUI through kotlin-wrappers), served at `/remote-kotlin/` |
 | `:view-remote-host` | The WDC Store as a remote application over `:framework-cube-remote-backend` (the vid of each scope, its own routes, the React bundle) |
 | `:view-remote-stress` | Load test of the remote view: virtual clients that speak the protocol to a running backend |
-| `:backend` | Javalin server — REST API, WebSocket, H2 or PostgreSQL |
-| `:store-tests` | Integration tests — the repositories (local and REST), the presenters' workflows, the API's security |
+| `:backend` | Javalin server — REST API, the remote view's WebSocket, the web clients and the landing page, metrics and health checks, the mesh between instances; H2 or PostgreSQL |
+| `:store-tests` | Integration tests — the repositories (local and REST), the presenters' workflows, the API's security; generated tests of the repositories' contract, of hostile input and of injected faults; the mutation testing script |
 | `:store-scripts` | Database creation (`DBCreate`), migrations, jOOQ schema generation and design tokens and UI texts generation |
 
 ---
@@ -254,11 +254,13 @@ graph TB
 
 ## Two View Modalities
 
-The project demonstrates two distinct ways of implementing the view layer, both sharing the **same presentation layer**.
+The project demonstrates two distinct ways of implementing the view layer, both sharing the **same presentation layer**. What tells them apart is where the presenters run: with the views, on the client (a local view), or on the server (a remote view).
 
 ### Local View — Compose Multiplatform
 
 Presenters run on the **client**. The Compose view renders the local presenter's `scope` directly. Communication with the backend goes through REST.
+
+The **native views** are local views too, with the same presenters and the same REST client, drawn with each platform's own toolkit instead of Compose: React + MUI in Kotlin/JS (`:view-native-web`), UIKit (`:view-native-ios`) and Android Views (`:view-native-android`).
 
 ```mermaid
 graph LR
@@ -272,7 +274,7 @@ graph LR
 
 ### Remote View — React + WebSocket
 
-Presenters run on the **server**. The React client is responsible only for rendering. Every user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON.
+Presenters run on the **server**. The React client is responsible only for rendering. Every user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON. There are two such clients, speaking the same versioned protocol: one in TypeScript (served at the backend's `/index.html`) and one in Kotlin/JS (`:view-remote-react-kotlin`, at `/remote-kotlin/`).
 
 ```mermaid
 graph LR
@@ -292,7 +294,7 @@ See [architecture-react.md](architecture-react.md) for full details of this moda
 
 ## Presentation Layer
 
-**Presenters** encapsulate all of a screen's business logic. They are plain Kotlin classes with no dependency on a UI framework:
+**Presenters** encapsulate all of a screen's business logic. They are plain Kotlin classes with no dependency on a UI framework (the login's, simplified: the real one also tells the user of an offline database, of too many failed sign-ins and of an expired session):
 
 ```kotlin
 class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
@@ -301,8 +303,9 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
     private var ownerSlot: ScopeSlot? = null
 
     init {
-        // the init only binds: the action is a field of the scope, bound once and guarded (an unhandled failure →
-        // "Unexpected error: …"); what a remote view typed comes by sync, handled by a method of the presenter
+        // the init only binds: the action is a field of the scope, bound once and guarded (an unhandled failure
+        // becomes the application's unexpected-error alert); what a remote view typed comes by sync, handled by a
+        // method of the presenter
         scope.onEnter = action(1) { onEnter() }
         scope.onSync(::sync)
     }
@@ -444,13 +447,14 @@ Both implement the same contract. The REST implementation sends the criteria and
 
 HTTP server based on **Javalin** (Java 21) with:
 
-- **REST API** — repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`) and authentication (`/api/auth/…`, only with security on)
-- **WebSocket** — support for the remote view modality (React)
+- **REST API** — repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`) and authentication (`/api/auth/…`, only with security on). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` opens the API for a local run
+- **Calls carried out once** — every call carries an `X-Request-Id`, and a write sent again gets the first one's answer; the client names the remote transaction it begins, and a user has one at a time, the other begins waiting their turn ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [ADR 0025](adr/0025-one-remote-transaction-per-user-at-a-time.md), [architecture-persistence.md](architecture-persistence.md))
+- **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
 - **JWT** — authentication with access token + refresh token, sessions persisted in the database
 - **Data policies** — per role, the rows and fields of each entity the REST API reads and writes ([security architecture](security-architecture.md))
 - **Observability** — `/health/live`, `/health/ready`, and `/metrics` in Prometheus format behind `management.token` ([ADR 0019](adr/0019-metrics-and-health.md))
-- **Several instances** — the instances' mesh (`cluster.peers`) or PostgreSQL `LISTEN`/`NOTIFY` spread session ends; login nonces and failures live in the database ([running several instances](running-several-instances.md))
+- **Several instances** — the instances' mesh (`cluster.peers`) or PostgreSQL `LISTEN`/`NOTIFY` spread the sessions that end and the users whose sessions were ended (their remote views are signed out too — [ADR 0036](adr/0036-a-remote-view-follows-its-user.md)); login nonces and failures live in the database ([running several instances](running-several-instances.md))
 
 ---
 
@@ -497,6 +501,8 @@ Errors are handled at **two levels**:
 1. **In the Presenter** — expected errors (failed login, database offline) are handled with friendly messages in the presenter's scope
 2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
 
+What a **remote client** gets wrong is neither: a message outside the protocol, an event code no action is bound to, a form value that does not convert or decipher are discarded by the remote host with a warning in its log, and the user sees no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). A navigation that fails is rolled back before whatever was asked for after it runs ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)).
+
 ```kotlin
 // Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() }; simplified:
 // the real one first reads the prices again and buys only at the total on the screen — ADR 0034)
@@ -511,8 +517,8 @@ private suspend fun onBuy() {
     }
 }
 
-// Level 2: the guard of every action (AbstractPresenter)
-private suspend fun guard(block: suspend () -> Unit) {
+// Level 2: the guard of every action (AbstractPresenter); runAction makes the application's actions run one at a time
+private suspend fun guard(block: suspend () -> Unit) = app.runAction {
     try {
         block()
     } catch (e: CancellationException) {
@@ -533,7 +539,7 @@ Each platform has an entry point that:
 
 1. **Configures** platform-specific **dependencies** (JSON, HTTP, Crypto, Scheduler)
 2. **Creates the application** and hands it to the paint cycle (`ViewUpdateScheduler.initialize { app }`)
-3. Triggers the initial navigation
+3. Triggers the initial navigation, in the presenters' scope (`app.launchNavigation { RootKeys(app).flip() }`): the network is waited for without blocking the UI thread
 4. **Renders** using Compose (`StoreApp(app)`)
 
 ```mermaid
@@ -551,7 +557,7 @@ sequenceDiagram
 
     Main->>App: create RootPresenter()
     Main->>App: ViewUpdateScheduler.initialize { app }
-    Main->>Keys: RootKeys(app).flip()
+    Main->>Keys: app.launchNavigation { RootKeys(app).flip() }
     Keys->>App: app.flip(CubeTreePlace.ROOT, intent) — no steps
     App->>App: applyParameters(init=true, deepest=true):<br/>restores the session
     App->>Rs: RestrictedKeys(app, intent).flip() (redirect)

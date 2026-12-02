@@ -130,7 +130,13 @@ class AuthenticationServiceImpl(
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
             session.publicKeyBase64, session.intentSignSecret, serverSignature,
-        )
+            // of the very row the proof was checked against (and found unchanged just above)
+            userStamp = UserRepositoryImpl.sessionStampOf(
+                userName = user.userName,
+                roles = user.roles,
+                verifier = user.password,
+            ),
+)
     }
 
     override suspend fun refresh(refreshToken: String): AuthResult? {

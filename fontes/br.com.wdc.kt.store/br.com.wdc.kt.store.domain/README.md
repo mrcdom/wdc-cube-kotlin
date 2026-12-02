@@ -13,6 +13,10 @@ Each entity has its own package — `product`, `user`, `purchase`, `purchaseitem
 | `XxxRepository` | The contract, implemented on the server (jOOQ) and on the client (HTTP) |
 | `XxxCodec` | JSON reading and writing — the same on client and server |
 
-Also here: `StoreTransactions` (the application's transaction service), security (`SecurityContext`, `Role`, `AuthenticationService`, `SessionListener`, the SCRAM-SHA-256 computation `Scram`/`ScramVerifier` shared by server and clients, `CryptoProvider`) and configuration.
+The `user` package also has `LoginKey`: what the same login is, however it is typed — trimmed and in lower case. The sign-in, the count of failed sign-ins and the uniqueness of a login all go by it; `UserCriteria.withLogin(typed)` filters by it (the criterion `loginKey`), while a filter by `userName` compares the login as written.
+
+Also here: `StoreTransactions` (the application's transaction service), security (`SecurityContext`, `Role`, `AuthenticationService`, `SessionListener`, the SCRAM-SHA-256 computation `Scram`/`ScramVerifier` shared by server and clients, `CryptoProvider`) and configuration (`StoreConfig`, on the JVM).
+
+See also the [security architecture](../../../docs/security-architecture.md).
 
 See the [persistence architecture](../../../docs/architecture-persistence.md).

@@ -20,7 +20,7 @@ import kotlin.reflect.KProperty
  * ```kotlin
  * class CartScope : Scope() {
  *     var items: List<CartItem> by field(emptyList())
- *     var errorMessage: String? by field(null)
+ *     var total: Double by field(0.0)
  * }
  * ```
  *

@@ -208,7 +208,7 @@ The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (C
 scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
 ```
 
-The code goes to the bound scope (or to `target`, a segment), and `Scope.dispatch(eventCode, formData)` runs it; an unknown code is an error (`IllegalArgumentException`), and binding a code twice fails. What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds. An action whose values the form data can't give reads them from the scope, which the sync filled first — the login: the user name and the password (ciphered on the wire; the presenter deciphers it with `app.b64Decipher`, which only the remote host implements) arrive by sync, and `action(1) { onEnter() }` reads them from the scope. `onEvent(code) { … }` handles a code by hand, when the action itself can't be bound to it.
+The code goes to the bound scope (or to `target`, a segment), and `Scope.dispatch(eventCode, formData)` runs it; binding a code twice fails. A code no action is bound to, and a form value that does not convert to what the action reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds. An action whose values the form data can't give reads them from the scope, which the sync filled first — the login: the user name and the password (ciphered on the wire; the presenter deciphers it with `app.b64Decipher`, which only the remote host implements, and which answers a value that does not decipher with a `ClientInputException` too) arrive by sync, and `action(1) { onEnter() }` reads them from the scope. `onEvent(code) { … }` handles a code by hand, when the action itself can't be bound to it.
 
 ### Segments
 
@@ -230,7 +230,7 @@ A change in a segment repaints its own view, not the owner's. A segment that lea
 
 ### Keys classes
 
-The names a place reads from and writes to the `CubeIntent` live in **one keys class per place**, named after it (`RootKeys`, `OpenKeys`, `LoginKeys`, `RestrictedKeys`, `HomeKeys`, `CartKeys`, `ProductKeys`, `ReceiptKeys`), with typed properties, on the framework's `CubeKeys` (the application, the intent and `flip()`). **The keys class declares its place**: presenters never use a literal name, and navigate through the keys of the destination (`CartKeys(app).flip()`). A place with no names of its own still has its keys (`OpenKeys`, `RestrictedKeys`, `LoginKeys`, `CartKeys`): they declare the place, read its slot and navigate to it, and they are where its names will go.
+The names a place reads from and writes to the `CubeIntent` live in **one keys class per place**, named after it (`RootKeys`, `OpenKeys`, `LoginKeys`, `RestrictedKeys`, `HomeKeys`, `CartKeys`, `ProductKeys`, `ReceiptKeys`), with typed properties, on the framework's `CubeKeys` (the application, the intent and `flip()`). **The keys class declares its place**: presenters never use a literal name, and navigate through the keys of the destination (`CartKeys(app).flip()`). A place with no names of its own still has its keys (`OpenKeys`, `RestrictedKeys`): they declare the place, read its slot and navigate to it, and they are where its names will go.
 
 - **Each keys class declares its place**, in its companion, from the place of the keys it extends: `val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys use `CubeTreePlace.ROOT` (the application itself, so `OpenKeys` and `RestrictedKeys` declare `RootKeys.PLACE.child(...)`, and `LoginKeys` and `HomeKeys` hang from them). So the class tree is the place tree, by construction, and there is no separate table of places to keep in step. The application lists every place an address can name, by hand, in `RootPresenter.PLACES` (a place is created when its keys are first used; the list creates them all before the first navigation) and hands it to `CubeApplication(places)`, whose `flip(address)` resolves an address to its place by name (`placeOf`), or to the root (the root is not in the list: an address that names no place goes to the root, which goes on to the restricted area, and from there to the home or the login). `PlaceKeysTest` checks that each place is declared by one keys class, child of the place of the keys it extends, and that they are the places of the list.
 
@@ -291,6 +291,7 @@ Abstract base class that holds the global application state:
 - **`navigate()`**: creates a navigation; **`flip(place, intent)`**, **`flip(address)`** and **`flip(intent)`** build and run one (an address or an intent is resolved by name with `placeOf`, an unknown name going to the root)
 - **`applyParameters(intent, initialization, deepest)`**: the application's own part in every navigation (below)
 - **`commitComputedState()`**: runs every live presenter's; the rendering technology calls it once per paint cycle
+- **`runAction(block)`**: runs a block as the application's only action in progress; the guarded actions go through it, and so does whatever else must not run in the middle of one (see [Actions](#actions))
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
 
 ```kotlin
@@ -306,6 +307,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     suspend fun flip(intent: CubeIntent): Boolean
     fun placeOf(placeName: String?): CubeTreePlace
     open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
+    suspend fun <T> runAction(block: suspend () -> T): T
     fun newIntent(): CubeIntent
     fun getPresenter(placeId: Int): CubePresenter?
     open fun release()
@@ -423,7 +425,7 @@ flowchart TD
 
 Any `Throwable` from `applyParameters()` of a navigation that was not interrupted takes this path, an `Error` included: the presenters are restored, the created ones released and the slot given back before it is thrown again.
 
-**A presenter that is put back may ask for a navigation** — the guards do: with the session lost during the navigation that failed, the restricted area sends the user to the open one. That navigation does not start while the failed one is still ending (it would wait for it, and the failed one cannot end before the presenter returns): `flip()` answers `false`, and the navigation runs once, after step 3. The caller of the failed navigation still gets the original failure; a failure of the one that follows goes with it, suppressed. See [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md).
+**A presenter that is put back may ask for a navigation** — the guards do: with the session lost during the navigation that failed, the restricted area sends the user to the open one. That navigation does not start while the failed one is still ending (it would wait for it, and the failed one cannot end before the presenter returns): `flip()` answers `false`, and the navigation runs once, after step 3. The caller of the failed navigation still gets the original failure; a failure of the one that follows goes with it, suppressed. Only the last navigation asked for while the presenters are put back runs; one that fails gets no follow-up of its own (a presenter put back by it that asks for yet another is not served, and a line in the log says so); and a navigation that was cancelled runs none. See [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md).
 
 **A navigation the application starts on its own** — the first one of an entry point, an address change, the way to the login after a lost session — goes through `RootPresenter.launchNavigation { }`, which runs it as an action of the application and shows a failure as the unexpected-error alert. A bare `presenterScope.launch` does not run as an action — it may navigate in the middle of one in progress —, though its failure still reaches the scope's handler, which shows the same alert.
 
@@ -486,13 +488,16 @@ The **migration** (`putAll`) transfers the created presenters to the new context
 
 ### Request from outside during a navigation
 
-`presenterScope` is serial, but a suspended action (the I/O inside `applyParameters`) lets the next one in.
-A click during a slow load calls `navigate()` + `execute()` while a navigation is in progress, **outside** its
-context. That request **waits** for the current navigation (with its redirects) to finish, instead of interrupting it:
+The guarded actions, and the navigations started with `launchNavigation`, run one at a time: a click during a slow
+load waits for the action in progress. A navigation asked for outside an action — in a coroutine launched bare on
+`presenterScope`, or in an application that navigates without that lock — can still arrive while one is in
+progress: `presenterScope` is serial, but a suspended `applyParameters` (its I/O) lets other coroutines in. Such a
+request calls `navigate()` + `execute()` **outside** the context of the navigation in progress, and **waits** for
+it (with its redirects) to finish, instead of interrupting it:
 
 - only the latest request waits; an earlier one gives up and its `execute` returns `false`;
 - if the current navigation fails, the waiting request also gives up (`false`);
-- that is why several clicks during a load do not exceed the 10-redirect limit.
+- that is why several requests during a load do not count toward the 10-redirect limit.
 
 A presenter that launches another coroutine to navigate and waits for it inside its own `applyParameters` would end up
 waiting for itself: navigate directly, from inside `applyParameters`, which is a redirect.
@@ -638,12 +643,12 @@ flowchart TD
     N2 -->|interrupted| N3["Nav₃ — reflowCount = 3"]
     N3 -->|...| N10["Nav₁₀ — reflowCount = 10"]
     N10 -->|interrupted| N11["Nav₁₁ — reflowCount = 11"]
-    N11 -->|reflowCount > 10| ERR(["IllegalStateException\nNavigation recursion detected"])
+    N11 -->|"redirects again:\nreflowCount > 10"| ERR(["IllegalStateException\nNavigation recursion detected"])
 
     style ERR fill:#e53935,color:#fff
 ```
 
-This 10-level limit is enough for legitimate chained-redirect scenarios, but it detects infinite-loop bugs before they cause a stack overflow.
+A navigation may be redirected ten times in a row; the eleventh redirect is refused, before the navigation in progress is interrupted, so that one is still whole: it rolls back — the presenters restored, the created ones released, the slot given back — and the `IllegalStateException` reaches whoever asked for the first navigation. The limit is enough for legitimate chained redirects, and it detects infinite-loop bugs before they cause a stack overflow.
 
 ---
 
@@ -819,10 +824,14 @@ flowchart LR
 `RootPresenter` defines a `CoroutineScope` with parallelism limited to 1:
 
 ```kotlin
-val presenterScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
+val presenterScope = CoroutineScope(
+    SupervisorJob() +
+        Dispatchers.Default.limitedParallelism(1) +
+        CoroutineExceptionHandler { _, failure -> alertUnexpectedError(LOG, "Unexpected error", failure) },
+)
 ```
 
-This guarantees that **all presenter actions run serially**, eliminating race conditions without locks or mutexes:
+One thread at a time runs the presenters, so no two pieces of presenter code ever run at the same moment; and the guarded actions go one after the other even when one of them suspends on I/O (`CubeApplication.runAction`, see [Actions](#actions)). Together they guarantee that **all presenter actions run serially**, with no lock in the presenters' code. The `SupervisorJob` keeps one failing coroutine from cancelling the scope (nothing launched in it would run again), and the handler shows a failure nobody caught as the unexpected-error alert ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)):
 
 ```mermaid
 sequenceDiagram
@@ -1048,10 +1057,13 @@ flowchart TD
 // ❌ NOT suspend — only works on the local (in-memory) cart
 private fun onModifyQuantity(productId: Long?, quantity: Int?) {
     // … validation …
-    val found = cart.modifyProductQuantity(productId, quantity)  // sync
-    if (found) {
-        syncRows()  // sync: updates the rows and the total; the scope asks for the repaint
+    val kept = cart.modifyProductQuantity(productId, quantity)  // sync: what the item holds now, or null
+    if (kept == null) {
+        alertProductNotFound()
+        return
     }
+    syncRows()  // sync: updates the rows and the total; the scope asks for the repaint
+    if (kept.limited) alertQuantityLimited()  // more than CartManager.MAX_QUANTITY was asked: kept at it
 }
 
 // ✅ suspend — may navigate (HomeKeys.flip)
@@ -1112,7 +1124,7 @@ flowchart LR
 
 There are cases where the presenter needs to fire an I/O operation **without blocking** the current action: for example, preloading data, sending telemetry, or fetching secondary information while the UI already shows the main content.
 
-Because `presenterScope` is serial (`limitedParallelism(1)`), `app.presenterScope.launch { ... }` only **queues** the task for later. If the goal is **truly parallel** execution, use a separate scope and, once the result is available, dispatch back to `presenterScope` to mutate the scope safely.
+Because `presenterScope` is serial (`limitedParallelism(1)`), `app.presenterScope.launch { ... }` only **queues** the task: it starts when the code running there ends or suspends. If the goal is **truly parallel** execution, use a separate scope and, once the result is available, dispatch back to `presenterScope` to mutate the scope safely.
 
 Presenters reach `presenterScope` through `app.presenterScope` (defined in `RootPresenter`).
 
@@ -1179,13 +1191,15 @@ sequenceDiagram
 If the operation does not need to be parallel, only decoupled from the current action, just queue it on `presenterScope` itself:
 
 ```kotlin
-// Queued — runs AFTER the current action ends (serial, no parallelism)
+// Queued — starts when the current action ends or suspends (serial, no parallelism)
 app.presenterScope.launch {
     val data = repository.sendAnalytics(payload)
     // Can mutate the scope directly here (already on presenterScope)
     scope.analyticsConfirmed = true // the scope asks for the repaint
 }
 ```
+
+A coroutine launched this way is not an action of the application: it does not wait for the action in progress, and what it does between its own suspensions may fall in the middle of one that is waiting on I/O. When it must not — it navigates, or it reads state an action changes in steps — run its body with `app.runAction { … }`, or start it with `app.launchNavigation { … }`, which does that and shows a failure as the unexpected-error alert. A failure nobody catches in a bare launch reaches the scope's handler, which shows the same alert.
 
 ```mermaid
 flowchart TD

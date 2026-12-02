@@ -6,13 +6,13 @@ Two backend instances behind nginx, as [running-several-instances.md](../../../d
 |---|---|---|
 | `postgres` | PostgreSQL 17, the shared database | — |
 | `store-a`, `store-b` | the backend, on its mesh (`cluster.peers`) | 8081, 8082 (direct, for checks) |
-| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`) the limits per address of `/api/auth` and of `/api/tx/begin`, and no way in to the instances' mesh (`/cluster` is a 404) | **8080** |
+| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`), the limits per address of `/api/auth` and of `/api/tx/begin`, and no way in to the instances' mesh (`/cluster` is a 404) | **8080** |
 | `prometheus` | scrapes both instances' `/metrics` with the management token | 9090 |
 
 ## Running it
 
 ```bash
-cp .env.example .env    # fill in three secrets: openssl rand -hex 24 (a JWT secret under 32 bytes is refused)
+cp .env.example .env    # fill in three secrets: openssl rand -hex 32 (a JWT secret under 32 bytes is refused)
 ./prepare.sh            # builds the backend and the web clients with Gradle, and stages them in build/context
 docker compose up -d --build --wait
 python3 check.py        # checks it end to end
@@ -37,7 +37,7 @@ It needs only Python.
 2. Each instance sees the other on the mesh.
 3. A sign-in through nginx works, and its token works on both instances.
 4. After a sign-out on one instance, the other refuses the token.
-5. The instances' mesh (`/cluster`) is not reachable through nginx.
+5. The instances' mesh (`/cluster`, with or without a slash at the end) is not reachable through nginx.
 6. nginx answers 429 to a burst on `/api/auth`.
 7. Prometheus scrapes both instances.
 

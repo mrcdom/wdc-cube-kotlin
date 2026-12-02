@@ -39,6 +39,7 @@
   "error.productCodeNotFound": "Product code not found.",
   "error.productCodeRequired": "Product code is a required argument.",
   "error.productNotInDatabase": "Product not found in the database.",
+  "error.quantityAboveMaximum": "The quantity was limited to {maximum}, the most a cart holds of one product.",
   "error.quantityAtLeastOne": "The quantity of items in the cart must be at least 1 (one).",
   "error.receiptCodeNotFound": "Receipt code not found.",
   "error.receiptCodeRequired": "Receipt code is a required argument.",

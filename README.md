@@ -6,7 +6,7 @@ Demo application for the **Cube MVP** framework in Kotlin Multiplatform, with th
 
 - **Compose Multiplatform** — presenters on the client (Desktop, Android, iOS, Web/WASM)
 - **Native** — presenters on the client with native UI per platform (Android Views, UIKit, React/MUI)
-- **React (Remote View)** — presenters on the server over WebSocket
+- **React (Remote View)** — presenters on the server over WebSocket, with two clients that only draw: one in TypeScript, one in Kotlin/JS
 
 The demo is the **WDC Store**; its code follows the name — packages `br.com.wdc.store`, Gradle modules `:store-*`, classes `Store*`, the `STORE_WORKDIR` variable and the `wedocode-store` database. Until 0.5.0 it was the Storefront, with identifiers in `shopping`: a database from then (`wedocode-shopping.mv.db`) is used again by renaming the file, and the mobile apps install as new apps (their ids changed).
 
@@ -22,22 +22,22 @@ The demo is the **WDC Store**; its code follows the name — packages `br.com.wd
 wdc-cube-kotlin/
 ├── docs/                  ← Architecture documentation
 ├── fontes/                ← Source code (Gradle project)
-├── iosApp/                ← Xcode project (native iOS host)
+├── iosApp/                ← Xcode project (host of the Compose iOS app)
 └── starter/               ← The smallest Cube application, to copy (Gradle project of its own)
 ```
 
 - [fontes/](fontes/) — Gradle project with all modules
 - [docs/](docs/) — Architecture documentation
-- [iosApp/](iosApp/) — Xcode project to run on iOS
+- [iosApp/](iosApp/) — Xcode project that runs the Compose app on iOS (the native UIKit app has its own, in `view.native/native.ios`)
 - [starter/](starter/) — A starting point for a new application
 
 ## Prerequisites
 
 - JDK 21
 - Gradle 9.9.1 (via wrapper)
-- Android Studio (for Android and Compose Web)
+- Android SDK, platform 37 (Android Studio installs it): Gradle needs it to configure the build, whatever is run
 - Xcode 16+ (for iOS)
-- Node.js (for the React client)
+- Node.js (for the React client and the browser tests)
 
 ## How to run
 
@@ -48,9 +48,10 @@ cd fontes
 (cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript && npm install && npm run build)
 
 # Configuration, once: the backend does not start without security.jwt.secret (or security.insecure = true, local only)
-cp work/config/application.example.toml work/config/application.toml   # then set jwt.secret in it: 32 bytes or more (openssl rand -hex 24)
+cp work/config/application.example.toml work/config/application.toml   # then set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
 
 # Backend (port 8080): http://localhost:8080/ is a landing page that introduces the clients and links to the deployed ones
+# Demo users, each with the login as password: admin (administrator), fulano and beotrano (customers)
 ./gradlew :backend:run
 
 # Desktop
@@ -62,7 +63,8 @@ cp work/config/application.example.toml work/config/application.toml   # then se
 # Android
 ./gradlew :view-compose-android:assembleDebug
 
-# Tests (the whole check: ./gradlew build)
+# Tests (the whole check: ./gradlew build; going deeper — more generated cases, mutation testing — in
+# br.com.wdc.kt.store.tests/README.md)
 ./gradlew test
 
 # Browser tests of the web clients against a real backend (see br.com.wdc.kt.store.e2e/README.md)
@@ -74,4 +76,4 @@ cp work/config/application.example.toml work/config/application.toml   # then se
 
 The CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs `./gradlew build`, the TypeScript checks, the browser tests, the starter's build and the Docker compose setup (two instances behind nginx, checked by `check.py` and the browser tests) on every push and pull request, and the iOS simulator tests on the main branch, weekly and on demand.
 
-For **iOS**, open `iosApp/StoreiOS.xcodeproj` in Xcode and run it on the simulator.
+For **iOS**, open `iosApp/StoreiOS.xcodeproj` in Xcode and run it on the simulator (the Compose app; see [iosApp/README.md](iosApp/README.md)).

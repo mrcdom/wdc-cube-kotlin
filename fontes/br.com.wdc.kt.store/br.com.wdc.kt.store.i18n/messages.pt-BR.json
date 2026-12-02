@@ -39,6 +39,7 @@
   "error.productCodeNotFound": "Código de produto não encontrado.",
   "error.productCodeRequired": "O código do produto é obrigatório.",
   "error.productNotInDatabase": "Produto não encontrado no banco de dados.",
+  "error.quantityAboveMaximum": "A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.",
   "error.quantityAtLeastOne": "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
   "error.receiptCodeNotFound": "Código de recibo não encontrado.",
   "error.receiptCodeRequired": "O código do recibo é obrigatório.",

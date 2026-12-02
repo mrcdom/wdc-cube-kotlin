@@ -5,5 +5,5 @@ The **remote view**: the presenters run on the server, and a client paints the s
 ## Subprojects
 
 - [remote.host/](remote.host/) — the WDC Store as a remote application (`:view-remote-host`): its root presenter over the framework's remote backend (`framework-cube-remote-backend`), the vid of each scope, the Store's own routes, and the TypeScript client's bundle — [architecture](../../../docs/architecture-react.md)
-- [remote.stress/](remote.stress/) — load test (`:view-remote-stress`): virtual clients that speak the protocol, with no browser
+- [remote.stress/](remote.stress/) — load test (`:view-remote-stress`): virtual clients that speak the protocol, with no browser, against a backend that is running
 - [remote.views/](remote.views/) — the client implementations: React in TypeScript and React in Kotlin

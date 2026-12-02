@@ -2,7 +2,7 @@
 
 Each record states one decision that shapes this reference architecture: the problem it answered, what was decided, and what follows from it — including what it costs. They are written for engineers who adopt the architecture, or who wonder why the code is the way it is before changing it.
 
-A record is not edited once accepted, except to fix a mistake or a link. A decision that changes gets a new record, and the old one's status says which record supersedes it.
+A record is not edited once accepted, except to fix a mistake or a link. A decision that changes gets a new record, and the statuses say so on both sides: which record supersedes or amends which.
 
 | # | Decision | Status |
 |---|---|---|
@@ -13,12 +13,12 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Accepted |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as data policies | Accepted |
 | [0007](0007-repositories-and-resource-calls.md) | Read-only and read-write repositories; the presentation uses resource calls | Accepted |
-| [0008](0008-remote-transactions-over-rest.md) | Remote transactions over REST | Accepted |
+| [0008](0008-remote-transactions-over-rest.md) | Remote transactions over REST | Accepted; its `begin` superseded by [0024](0024-a-call-is-carried-out-once.md), its limits by [0025](0025-one-remote-transaction-per-user-at-a-time.md) |
 | [0009](0009-suspending-http-on-every-client.md) | HTTP suspends on every client; the remote transaction goes with the coroutine | Accepted |
 | [0010](0010-server-driven-remote-views.md) | Server-driven remote views, independent of UI and server technology | Accepted |
 | [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted |
 | [0012](0012-scram-sign-in.md) | Sign-in with SCRAM-SHA-256 | Accepted |
-| [0013](0013-the-server-prices-items.md) | The server decides the price of an item | Accepted |
+| [0013](0013-the-server-prices-items.md) | The server decides the price of an item | Accepted; the update's rule moved into the item repository |
 | [0014](0014-explicit-work-directory.md) | The backend runs from an explicit work directory | Accepted |
 | [0015](0015-action-handlers-carry-the-action-name.md) | The method an action runs carries the action's name | Accepted |
 | [0016](0016-versioned-remote-protocol.md) | The remote protocol is versioned, and specified by shared fixtures | Accepted |
@@ -27,20 +27,21 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0019](0019-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted |
 | [0020](0020-design-tokens.md) | One set of design tokens, generated for every view technology | Accepted |
 | [0021](0021-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted |
-| [0022](0022-remote-alerts-in-the-users-language.md) | The remote views' alerts in the user's language too | Accepted |
+| [0022](0022-remote-alerts-in-the-users-language.md) | The remote views' alerts in the user's language too | Accepted; amends [0021](0021-ui-texts-in-one-catalog.md); what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) |
 | [0023](0023-docker-compose-from-gradle-artifacts.md) | A compose setup with two instances, its image made from what Gradle built | Accepted |
-| [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted |
-| [0025](0025-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Accepted |
+| [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md) |
+| [0025](0025-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Accepted; supersedes the limits of [0008](0008-remote-transactions-over-rest.md) |
 | [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) | What a remote client gets wrong is discarded, not shown to its user | Accepted |
-| [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md) | The outcome of a remote commit is asked about whenever it is in doubt | Accepted |
-| [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted |
+| [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md) | The outcome of a remote commit is asked about whenever it is in doubt | Accepted; amends [0024](0024-a-call-is-carried-out-once.md) and [0025](0025-one-remote-transaction-per-user-at-a-time.md) |
+| [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the case it left open is closed by [0032](0032-a-page-says-whether-it-is-new.md) |
 | [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted |
 | [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted |
-| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted |
-| [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted |
-| [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted |
+| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md) |
+| [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0028](0028-one-page-per-remote-session.md) |
+| [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted; amends [0024](0024-a-call-is-carried-out-once.md) |
 | [0034](0034-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
-| [0035](0035-a-login-is-one-users-however-it-is-typed.md) | A login is one user's, however it is typed | Accepted |
-| [0036](0036-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted |
+| [0035](0035-a-login-is-one-users-however-it-is-typed.md) | A login is one user's, however it is typed | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md); the remote views it left to do are done by [0036](0036-a-remote-view-follows-its-user.md) |
+| [0036](0036-a-remote-view-follows-its-user.md) | A remote view follows its user | Accepted; amends [0035](0035-a-login-is-one-users-however-it-is-typed.md) |
+| [0037](0037-a-notice-signs-out-only-who-changed.md) | A notice that a user's sessions ended signs out only a user who changed | Accepted; amends [0036](0036-a-remote-view-follows-its-user.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -29,8 +29,8 @@ The lifecycle is:
 2. `doUpdate()` — called once at creation and then by the scheduler (`redraw()`) whenever the scope asks for a repaint
 3. Guards (`lastX != newX`) avoid unnecessary UIKit manipulation
 4. `release()` — when no view holds it any more (below): takes its updater back, removes its `rootView` from the
-   superview, releases its list slots and GC-retained targets, runs the `onRelease()` hook for the view's own cleanup
-   (`HomeViewIos` removes its orientation observer there), and drops the views it held. A released view is never
+   superview, runs the `onRelease()` hook for the view's own cleanup (`HomeViewIos` removes its orientation observer
+   there), releases its list slots and GC-retained targets, and drops the views it held. A released view is never
    marked dirty or drawn again
 
 ### DSL: `UIKitDom`
@@ -159,6 +159,12 @@ cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.native/native.ios
 ./deploy.sh simulator --ipad
 ```
 
+`deploy.sh` (`simulator` or `device`) builds the framework, generates the Xcode project with XcodeGen, builds the app,
+and installs and launches it. It takes `--simulator-name <name>` (default: interactive selection), `--ipad` (a shortcut
+for `"iPad Pro 13-inch (M4)"`), `--backend-url <url>`, `--skip-framework` (does not rebuild the Kotlin framework),
+`--release`, `--clean` and `--fresh` (see `./deploy.sh --help`). It needs Xcode, XcodeGen (`brew install xcodegen`)
+and JDK 21.
+
 `--backend-url <url>` (default `http://localhost:8080`) reaches the app as the `BACKEND_URL` environment variable,
 which `app/AppDelegate.swift` reads: `deploy.sh` launches the app with `SIMCTL_CHILD_BACKEND_URL`, since the simulator
 passes the app only the variables prefixed with `SIMCTL_CHILD_`. An app opened from its icon gets no variable and uses
@@ -168,7 +174,17 @@ the default. `deploy.sh` shows the simulator in Simulator.app or, on Xcode 27 (w
 
 Views take `messages` from the application (`IosNativeRootPresenter.messages`, in the first of
 `NSLocale.preferredLanguages`, US English when there is no catalog for it) and translate the `Message`s presenters put
-in scopes. The saved session lives on the Keychain (`IosPersistentSessionStorage`).
+in scopes (`textOf(message)`).
+
+Notices are fields of the scopes: `RootViewIos` shows `RootScope.errorMessage` (unexpected errors) as a toast over the
+content, and the login and the cart show their own `errorMessage` in a label of the screen. The root alert is shown once and then taken out of the scope through `safeAction`: a view does not change its scope while it draws.
+
+The saved session lives on the Keychain (`IosPersistentSessionStorage`), so it survives closing the app. When the
+server no longer renews it, the application forgets the user and goes to the login, which says that the session
+expired.
+
+`AppBootstrap.kt` starts the first navigation with `app.launchNavigation { RootKeys(app).flip() }`: it runs in the
+presenters' scope, off the main thread, and the root view, mounted right away, repaints when it arrives.
 
 The Xcode project (`StoreNativeApp.xcodeproj`) is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen) from `project.yml`.
 
@@ -191,7 +207,7 @@ src/iosMain/kotlin/br/com/wdc/store/nativeui/ios/
 │   ├── ViewUpdateScheduler.kt   # Update coalescing via GCD
 │   └── ViewUtils.kt             # Formatting, async image loading
 └── views/
-    ├── RootViewIos.kt           # Page frame: content slot and error alert
+    ├── RootViewIos.kt           # Page frame: content slot and error toast
     ├── LoginViewIos.kt          # Login screen
     ├── HomeViewIos.kt           # Responsive layout with panels/tabs/detail
     ├── ProductsPanelViewIos.kt  # Product grid (FlowLayout)

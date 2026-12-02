@@ -38,11 +38,11 @@ import web.dom.document
 
 /**
  * Fixed HMAC key used for signing intents when no user is authenticated.
- * After login, the per-session secret from the server is used instead.
+ * After login, the user's secret, which the server gives at sign-in, is used instead.
  */
 private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 
-/** REST configuration holding the auth client with per-session intent signing secret. */
+/** REST configuration holding the auth client with the user's intent signing secret. */
 private lateinit var platformConfig: RestConfig
 
 private class JsRootPresenter : RootPresenter() {
@@ -170,7 +170,7 @@ fun main() {
 }
 
 /**
- * Eagerly restores auth state from session storage so that the per-session
+ * Eagerly restores auth state from session storage so that the user's
  * intentSignSecret is available before the first [safeGo] call.
  */
 private fun restoreAuthState(app: JsRootPresenter) {

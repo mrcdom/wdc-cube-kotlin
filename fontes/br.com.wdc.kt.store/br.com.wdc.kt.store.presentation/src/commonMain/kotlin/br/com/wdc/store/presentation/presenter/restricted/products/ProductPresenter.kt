@@ -90,9 +90,11 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
         }
 
         try {
-            app.cart!!.addProduct(scope.product!!, quantity)
+            val kept = app.cart!!.addProduct(scope.product!!, quantity)
 
-            CartKeys(app).flip()
+            // adding leaves this screen for the cart: told here, a quantity that was limited would not be seen. The
+            // cart tells it, next to the row with what was kept
+            CartKeys(app).apply { quantityLimited = kept.limited }.flip()
         } catch (caught: OfflineException) {
             alertDatabaseNotAvailable()
             LOG.error(scope.errorMessage.toString(), caught)

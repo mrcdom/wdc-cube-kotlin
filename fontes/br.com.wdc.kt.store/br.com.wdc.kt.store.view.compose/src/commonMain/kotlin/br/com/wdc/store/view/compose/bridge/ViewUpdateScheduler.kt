@@ -32,14 +32,6 @@ object ViewUpdateScheduler {
     /** The application's serial dispatcher: each application instance has its own. */
     internal val presenterScope: CoroutineScope get() = app.presenterScope
 
-    /**
-     * Launch a presenter action on the serial presenterScope.
-     * Use from platform entry points that need to call suspend navigation methods.
-     */
-    fun launchPresenterAction(action: suspend () -> Unit) {
-        presenterScope.launch { action() }
-    }
-
     fun initialize(appProvider: () -> RootPresenter?) {
         this.appProvider = appProvider
     }

@@ -23,7 +23,13 @@ To build, install and launch in one step, use `deploy.sh` in this directory:
 - `--skip-build` — installs the APK already built;
 - `--cold-boot` — restarts the emulator from scratch: shuts it down if it is running, then boots it without loading or saving a snapshot (the cure when the emulator's System UI stops responding);
 - `--fresh` — restarts the launcher to clear its icon cache;
-- `--release` (default: debug), `--clean` (see `./deploy.sh --help`).
+- `--release` (default: debug), `--clean` — cleans the module before building (the default is an incremental build); see `./deploy.sh --help`.
+
+## Language and session
+
+The texts follow the device's language (Compose's `Locale.current`): Brazilian Portuguese or, for any other, US English. To try another language on one app only: `adb shell cmd locale set-app-locales br.com.wdc.store.android --locales pt-BR` (`--locales ""` undoes it).
+
+The session survives closing the app: `AndroidPersistentSessionStorage` keeps it in `SharedPreferences`, each value encrypted with AES-GCM under a key in the Android Keystore. When the server no longer renews it, the app goes back to the login with a notice.
 
 ## Native device APIs
 

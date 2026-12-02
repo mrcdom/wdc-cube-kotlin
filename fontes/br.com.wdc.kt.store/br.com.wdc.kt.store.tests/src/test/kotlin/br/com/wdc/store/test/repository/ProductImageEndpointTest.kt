@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository
 
+import kotlin.test.assertContentEquals
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.test.util.RestTestEnvironment
@@ -260,5 +261,30 @@ class ProductImageEndpointTest {
         // the route is public: what was deleted must not keep being served to anyone who asks
         assertEquals(404, get("$id/image").statusCode())
         assertEquals(404, get("$id/image?size=4").statusCode())
+    }
+
+    @Test
+    fun anImageSentTwiceAsOneCall_isWrittenOnce() {
+        val id = productWith(null)
+        fun put(image: ByteArray, requestId: String): Int {
+            val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/repo/product/$id/image"))
+                .header("Content-Type", "application/octet-stream")
+                .header("X-Client-Id", "image-once")
+                .header("X-Request-Id", requestId)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(image))
+                .build()
+            return http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()
+        }
+        val first = png(8, 8)
+        val other = png(4, 4)
+
+        // the copy a client sends again by itself has the first one's id: it is answered, and not carried out
+        assertEquals(200, put(first, "call-1"))
+        assertEquals(200, put(other, "call-1"))
+        assertContentEquals(first, get("$id/image").body())
+
+        // another call, another id: carried out
+        assertEquals(200, put(other, "call-2"))
+        assertContentEquals(other, get("$id/image").body())
     }
 }

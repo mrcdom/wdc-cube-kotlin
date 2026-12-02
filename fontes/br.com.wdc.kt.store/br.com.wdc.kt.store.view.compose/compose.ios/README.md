@@ -7,8 +7,24 @@
 - **Xcode** installed (with Command Line Tools)
 - **JDK 21** — the build script finds it through `/usr/libexec/java_home -v 21`
 - **Backend running**, by default on port 8080 (the app connects to the `BACKEND_URL` of its launch environment, `http://localhost:8080` without it; `./deploy.sh --backend-url <url>` sets it when the script launches the app)
+- **XcodeGen** (`brew install xcodegen`) — the Xcode project is generated from `iosApp/project.yml`
 
-## Deploying to the Simulator
+## Deploying with `deploy.sh`
+
+`deploy.sh`, in this directory, builds the framework, generates the Xcode project, builds the app, and installs and launches it:
+
+```bash
+./deploy.sh simulator --simulator-name "iPhone 17 Pro"   # or: ./deploy.sh device
+```
+
+- `--simulator-name <name>` — the simulator (default: interactive selection); `--ipad` is a shortcut for `"iPad Pro 13-inch (M4)"`;
+- `--backend-url <url>` — the backend the app talks to (default `http://localhost:8080`), passed to the launched app as `SIMCTL_CHILD_BACKEND_URL`;
+- `--skip-framework` — does not rebuild the Kotlin framework;
+- `--release` (default: debug), `--clean`, `--fresh` (restarts SpringBoard to clear the icon cache); see `./deploy.sh --help`.
+
+On the simulator it shows the device in Simulator.app or, on Xcode 27 (which replaced it), in DeviceHub. The script regenerates `iosApp/StoreiOS.xcodeproj`, which is versioned: discard that change (`git checkout -- iosApp/StoreiOS.xcodeproj`) unless `project.yml` changed.
+
+## Deploying to the Simulator by hand
 
 1. Generate the Xcode project (if the `.xcodeproj` does not exist yet):
 
@@ -105,6 +121,10 @@ On the simulator, `localhost` points to the Mac. On a real device you need the *
 ```swift
 let baseUrl = ProcessInfo.processInfo.environment["BACKEND_URL"] ?? "http://192.168.x.x:8080"
 ```
+
+## Language and session
+
+The texts follow the device's language (Compose's `Locale.current`): Brazilian Portuguese or, for any other, US English. The session survives closing the app: `IosPersistentSessionStorage` keeps it on the Keychain. When the server no longer renews it, the app goes back to the login with a notice.
 
 ## Building from the terminal (without the Xcode UI)
 

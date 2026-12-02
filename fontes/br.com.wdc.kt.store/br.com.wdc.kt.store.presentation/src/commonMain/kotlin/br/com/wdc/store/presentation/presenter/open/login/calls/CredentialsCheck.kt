@@ -65,7 +65,7 @@ class CredentialsCheck(private val userName: String, private val password: Strin
         // will ever send its tokens, and the page is signed in as the user without it. Ended now, it does not stay
         // for as long as its refresh token would have lasted.
         if (!authService.holdsSession) authService.logout(authResult.refreshToken)
-        return Subject.create(users[0])
+        return Subject.create(users[0])?.also { it.stamp = authResult.userStamp }
     }
 
     /**

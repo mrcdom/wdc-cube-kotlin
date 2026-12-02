@@ -12,6 +12,12 @@ class Subject : Externalizable {
     var id: Long? = null
     var nickName: String? = null
 
+    /**
+     * What the user was when the sign-in was proved ([AuthResult.userStamp][br.com.wdc.store.domain.security.AuthResult.userStamp]),
+     * where the presenters run in the server's own process; `null` everywhere else. Not kept between runs.
+     */
+    var stamp: String? = null
+
     override fun writeExternal(out: ExtensibleObjectOutput) {
         out.beginObject()
             .name("id").value(id!!)

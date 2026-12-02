@@ -1,11 +1,11 @@
-# WeDoCode Store — backend configuration (example)
+# WDC Store — backend configuration (example)
 #
 # Copy to application.toml, in this same folder, and adjust it: that file is local and not versioned.
 #
 # The backend always reads <work directory>/config/application.toml. The work directory is given when
 # starting the service (--workdir=<folder> or the STORE_WORKDIR variable); in development it is fontes/work.
 #
-# Every key is optional: commented out, the indicated default applies. The reader accepts sections and
+# Every key but security.jwt.secret is optional: commented out, the indicated default applies. The reader accepts sections and
 # key = value pairs, and lists of double-quoted strings, without commas inside, on one line (["a", "b"]); it does not accept end-of-line comments.
 #
 # The log configuration sits next to it, in logback.xml.
@@ -65,11 +65,11 @@
 # remoteTransaction.reapIntervalSeconds = 1
 
 [server]
-# HTTP port.
+# HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
 
-# Accepts any origin in CORS (development). Without it, only the origins listed in the code (the desktop app, port
-# 8080) may call the backend from another origin; its own pages pass on any host and port.
+# Accepts any origin in CORS (development). Without it, only the origins listed in the code (a desktop shell's,
+# http://localhost:8080) may call the backend from another origin; its own pages pass on any host and port.
 # cors.allowAll = false
 
 [security]
@@ -78,7 +78,8 @@
 # `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
-# Starts without jwt.secret: the API is then OPEN to anyone, with no sign-in and no data policy — a local run only.
+# Starts without jwt.secret: the API is then OPEN to anyone — no sign-in, every row and field readable and writable,
+# except the password and the key of a new row — a local run only.
 # insecure = false
 
 # Refresh token validity, in days, counted from the end of the access token it came with.
@@ -93,8 +94,8 @@
 # token = "a-long-random-token"
 
 [cluster]
-# The other instances of this backend, to tell them of the sessions that end, the product images that change and the
-# remote view sessions that move (docs/running-several-instances.md). One list can serve every instance: each one
+# The other instances of this backend, to tell them of the sessions that end, the users whose sessions were ended, the
+# product images that change and the remote view sessions that move (docs/running-several-instances.md). One list can serve every instance: each one
 # leaves its own address alone. Needs security.jwt.secret, from which the instances' shared key is derived. Use
 # wss:// between instances that are not on a private network.
 # peers = ["ws://store-a:8080", "ws://store-b:8080"]

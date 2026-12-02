@@ -17,6 +17,7 @@
   - [Web (wasmJs)](#web-wasmjs)
   - [Android](#android)
   - [iOS](#ios)
+  - [A session that ends](#a-session-that-ends)
 - [Deep-Linking and History (Web)](#deep-linking-and-history-web)
 - [Loading Pattern](#loading-pattern)
 - [Theme and Texts](#theme-and-texts)
@@ -115,12 +116,14 @@ fun safeCall(action: suspend () -> Unit) {
 }
 ```
 
-The view calls the action fields of its scope: `safeCall { scope.onBuy() }`. Each action has its own guard in the presenter (an unhandled failure becomes `"Unexpected error: <cause>"`), so the `catch` only sees failures of the view's own code.
+The view calls the action fields of its scope: `safeCall { scope.onBuy() }`. Each action has its own guard in the presenter (an unhandled failure becomes the application's unexpected-error alert: the message `error.unexpectedWithCause`, in the user's language, with the cause as it is), so the `catch` only sees failures of the view's own code.
+
+The actions of an application run one at a time (`CubeApplication.runAction`), even while one of them waits on the network: a second click waits for the first action to end.
 
 | Property | How |
 |----------|-----|
 | **Free UI thread** | The action runs in the background — the interface stays responsive |
-| **Serial execution** | `limitedParallelism(1)` — scope mutations never run concurrently |
+| **Serial execution** | `limitedParallelism(1)` — scope mutations never run concurrently; the action guard runs one action at a time |
 | **Linear code in the presenter** | The presenter writes linear `suspend` code, with no callbacks |
 | **Captured errors** | Unhandled exceptions are delegated to `RootPresenter.alertUnexpectedError()` |
 
@@ -164,7 +167,7 @@ In a list, key each row **where the list calls it**, so a row keeps its view whe
 for (row in scope.rows) key(row) { RenderSlot(row) }
 ```
 
-`RecompositionTest` (jvmTest of `:view-compose`) pins all of this down: the parent does not repaint the child, the child does not repaint the parent, another scope in the slot is a new view, rows repaint one by one and keep their views when the list changes.
+`RecompositionTest` (jvmTest of `:view-compose`) pins all of this down: the parent does not repaint the child, the child does not repaint the parent, another scope in the slot is a new view, a view that left the screen is not painted again, rows repaint one by one and keep their views when the list changes.
 
 ---
 
@@ -387,19 +390,21 @@ sequenceDiagram
     Main->>Plat: Configures JSON, HTTP, Crypto, Scheduler
     Main->>App: Creates the application instance
     Main->>App: ViewUpdateScheduler.initialize { app }
-    Main->>App: RootKeys(app).flip() → initial navigation
+    Main->>App: app.launchNavigation { RootKeys(app).flip() } → initial navigation
     Main->>Compose: Shows StoreApp(app)
 ```
+
+The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application restores the signed-in user and the session's tokens from the platform's `SessionStorage`.
 
 ### Desktop (JVM)
 
 ```kotlin
 fun main() {
-    initializePlatform(baseUrl)  // JSON, HTTP, Crypto, Scheduler
+    initializePlatform(baseUrl)  // JSON, HTTP, Crypto, Scheduler; baseUrl is the system property "baseUrl"
 
     val app = DesktopRootPresenter()
     ViewUpdateScheduler.initialize { app }
-    app.presenterScope.launch { RootKeys(app).flip() }  // the network is awaited off this thread
+    app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
     application {
         Window(title = "WDC Store", ...) {
@@ -413,6 +418,7 @@ fun main() {
 
 - `ScheduledExecutor`: Swing `javax.swing.Timer`
 - `SessionStorage`: `JvmSessionStorage` (in memory, lost when the app closes)
+- Backend address: `./gradlew :view-compose-desktop:run -PbaseUrl=<url>` (default `http://localhost:8080`)
 - `updateHistory()`: no-op (no browser)
 - UI language: the JVM's default locale (`-Duser.language=pt -Duser.country=BR` for pt-BR), read by `StoreTheme` through `Locale.current`; `DesktopLanguageTest` (jvmTest) draws the views under pt-BR, en-US and a language without a catalog
 
@@ -424,15 +430,15 @@ fun main() {
 
     val app = ComposeRootPresenter()
     ViewUpdateScheduler.initialize { app }
-    restoreAuthState(app)
+    restoreAuthState(app)  // the intent signing secret, before the first address is verified
 
-    ViewUpdateScheduler.launchPresenterAction {
+    app.launchNavigation {
         val hash = getLocationHash()
         if (hash.isNotBlank()) app.safeGo(hash) else RootKeys(app).flip()
     }
 
     jsOnHashChange {
-        ViewUpdateScheduler.launchPresenterAction {
+        app.launchNavigation {
             val newHash = getLocationHash()
             if (newHash != app.fragment) {
                 if (newHash.isNotBlank()) app.safeGo(newHash) else RootKeys(app).flip()
@@ -451,6 +457,7 @@ fun main() {
 - `ScheduledExecutor`: `setTimeout`
 - `SessionStorage`: `window.sessionStorage`
 - `updateHistory()`: updates `window.location.hash` with an HMAC-signed intent
+- Backend address: the page's own origin
 
 ### Android
 
@@ -462,7 +469,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs))
         ViewUpdateScheduler.initialize { app }
-        app.presenterScope.launch { RootKeys(app).flip() }  // the network is awaited off this thread
+        app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
         setContent {
             StoreTheme {
@@ -476,6 +483,7 @@ class MainActivity : ComponentActivity() {
 - `ScheduledExecutor`: Android `Handler` + `Looper`
 - `SessionStorage`: `AndroidPersistentSessionStorage` (`SharedPreferences`, each value encrypted with a key in the Android Keystore)
 - `updateHistory()`: no-op
+- Backend address: `BuildConfig.BASE_URL`, set at build time (`-PbaseUrl=<url>`, default `http://10.0.2.2:8080`)
 
 ### iOS
 
@@ -485,7 +493,7 @@ fun MainViewController(baseUrl: String): UIViewController {
 
     val app = IosRootPresenter()
     ViewUpdateScheduler.initialize { app }
-    app.presenterScope.launch { RootKeys(app).flip() }  // the network is awaited off this thread
+    app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
     return ComposeUIViewController {
         StoreTheme {
@@ -498,6 +506,16 @@ fun MainViewController(baseUrl: String): UIViewController {
 - `ScheduledExecutor`: `dispatch_async` / `dispatch_after` on the main queue
 - `SessionStorage`: `IosPersistentSessionStorage` (the Keychain)
 - `updateHistory()`: no-op
+- Backend address: the Swift host (`iosApp/StoreApp/ContentView.swift`) passes the `BACKEND_URL` of its launch environment, `http://localhost:8080` without it
+
+### A session that ends
+
+The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). The application listens to the authentication service (`SessionListener`, in `RootPresenter`), the same way on every platform:
+
+- **renewed** — the tokens kept in `SessionStorage` are replaced, since the old refresh token no longer works;
+- **lost** — the user and the tokens are forgotten and the application goes to the login (`launchNavigation`, after the call that found it out), where `LoginScope.errorMessage` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
+
+No view takes part: the login view draws the message like any other of its scope.
 
 ---
 
@@ -521,14 +539,16 @@ sequenceDiagram
 
     Note over User: Clicks "Back" in the browser
     Browser->>App: hashchange event
-    App->>App: safeGo(hash)
+    App->>App: launchNavigation { safeGo(hash) }
     App->>App: verifyIntent(intentStr, signature) → OK
     App->>Nav: navigate from parsed intent
 ```
 
-The HMAC signature ensures that manually tampered URLs are rejected. The signing secret is:
+An address change runs as an action of the application (`launchNavigation`): it waits for the action in progress — a purchase waiting on the network — instead of navigating in the middle of it.
+
+The HMAC signature ensures that manually tampered URLs are rejected: an address whose signature does not verify is replaced by the current one. The signing secret is:
 - **Before login:** a fixed anonymous key
-- **After login:** a per-session secret received from the server
+- **After login:** the user's secret, received from the server with the session's tokens
 
 ---
 
@@ -585,6 +605,16 @@ private suspend fun onEnter() {
 ```
 
 `errorMessage` is a `Message` (a key and its arguments), not a text: the presenter does not know the user's language, and the view translates it with `LocalMessages.current.text(message)`.
+
+Every notice reaches the screen this way — the presenter puts a `Message` in its scope and the view draws it where the screen has room for it:
+
+| Scope field | Drawn by | As |
+|-------------|----------|----|
+| `RootScope.errorMessage` (unexpected errors) | `RootView` | a `Snackbar` over the content, with an OK that clears it |
+| `LoginScope.errorMessage` (wrong credentials, too many sign-ins, session expired…) | `LoginView` | a band in the login card, above the button |
+| `CartScope.errorMessage` (empty cart, product gone, prices changed, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
+
+The cart's "prices changed" notice (`error.cartPricesChanged`) comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope.
 
 **In the view** (Compose reacts automatically):
 

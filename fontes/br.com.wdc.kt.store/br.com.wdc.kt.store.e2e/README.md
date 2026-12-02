@@ -5,7 +5,8 @@ remote view's TypeScript and Kotlin clients, the native web client and Compose w
 (a random JWT secret) and fresh demo data, in a work directory of its own (`build/e2e-work`); the clients are the ones
 deployed in `fontes/work/deployment` and the TypeScript bundle in the remote host's resources.
 
-The CI runs them on every push (`.github/workflows/build.yml`, job "Browser tests").
+The CI runs them on every push (`.github/workflows/build.yml`, job "Browser tests"), and once more through nginx in
+front of two instances (job "Docker compose", with `E2E_PORT=8080 E2E_REUSE=1`).
 
 ```bash
 cd fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
@@ -26,3 +27,7 @@ npx playwright test                   # starts the backend on port 8091 (E2E_POR
 
 Every login also checks that the fields say what they are (`autocomplete="username"`, a `password` field with
 `autocomplete="current-password"`), and every test fails on a script error in the page.
+
+The tests run one at a time: they share one backend and its demo users. Outside the CI, a server already answering on
+the port is used as it is, instead of a new one being started (`E2E_REUSE=1` does the same in the CI): stop a backend
+left on port 8091, or the tests run against its data.

@@ -5,11 +5,11 @@ The application server, on **Javalin** (port 8080 by default; `server.port` in t
 It has five responsibilities:
 - **REST API** (`/api/repo`, `/api/tx`, `/api/auth`, `/openapi.json`) — for the Compose and native clients — [architecture](../../../docs/architecture-persistence.md#rest-api)
 - **WebSocket** (`/dispatcher/{id}`) — for the React client (remote view) — [architecture](../../../docs/architecture-react.md)
-- **Static files** — serves the web clients: the React client at the root (`/index.html`) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`)
+- **Static files** — serves the web clients: the React client at the root (`/index.html`; its bundle comes from the remote host's resources, or from the folder `STORE_STATIC_FILES_DIR` — or `-Dstore.staticFilesDir` — names) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`: every subfolder of `deployment/` with an `index.html`); the product images the remote views show are at `/image/product/{id}.png`
 - **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users, and a warning when security is off; unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
 - **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a user whose sessions were ended (their remote views are signed out everywhere), a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
 
-On startup, it builds the connection pool, creates the missing tables and runs the migrations.
+On startup, it builds the connection pool, creates the missing tables and runs the migrations. It does not start without `security.jwt.secret` (see Configuration).
 
 ```bash
 cd fontes && ./gradlew :backend:run
@@ -27,15 +27,17 @@ The folder layout is described in [`fontes/work/README.md`](../../work/README.md
 
 ## Configuration
 
-The backend reads `config/application.toml` in the work directory. It needs `security.jwt.secret`; every other key has a default (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
+The backend reads `config/application.toml` in the work directory. It needs `security.jwt.secret` (or `security.insecure = true`, for a local run); every other key has a default (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
 
-- **Database** — H2 (default) or PostgreSQL, chosen by the `url`; connection pool; remote transactions.
+- **Database** — H2 (default) or PostgreSQL, chosen by the `url`; connection pool; the limits of the remote transactions the REST clients open (`remoteTransaction.*`: one per user at a time, the other begins waiting their turn; idle 5 s, 30 s in all; never the whole pool — [ADR 0025](../../../docs/adr/0025-one-remote-transaction-per-user-at-a-time.md)).
 - **Security** — with `security.jwt.secret`, the API requires authentication. The secret must be a random value of at least 32 bytes (`openssl rand -hex 32`): the backend refuses to start with a shorter one, or with the text the example shows (`JwtSecretRule`; the error names the key and the rule, not the value). Without it, the backend refuses to start, unless `security.insecure = true`: then the API is open, for a local run only.
-- **Server** — port and CORS.
+- **Server** — port, and CORS: the backend's own pages pass on any host and port; `server.cors.allowAll` lets any other origin in (development).
 - **Management** — with `management.token`, the metrics at `/metrics` (see below).
 - **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the users whose sessions were ended, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.
 
 The log is configured by `config/logback.xml` and written to `log/`, with rotation.
+
+`H2ServerMain` (same module; run it from the IDE with the same `--workdir`) serves the work directory's H2 files over TCP (port 9092) with H2's web console (port 9093), to look at the data with another tool. An embedded H2 file is opened by one process at a time: stop the backend first, or point its `database.url` at the server (the JDBC URL it prints). The user and password are the backend's (`database.username`/`database.password`, `sa`/`sa` by default).
 
 ## Metrics and health
 

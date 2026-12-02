@@ -75,8 +75,9 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     private var signedInAs: String? = null
 
     override fun startSession(subject: Subject) {
-        // read first: if the user cannot be read, nobody is signed in
-        val stamp = subject.id?.let(::stampOf)
+        // the one of the row the sign-in was proved against; read now only when the sign-in brought none (and read
+        // first: if the user cannot be read, nobody is signed in)
+        val stamp = subject.stamp ?: subject.id?.let(::stampOf)
         super.startSession(subject)
         signedInAs = stamp
     }
@@ -85,13 +86,17 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
         (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.userStamp(userId)
 
     /**
-     * Signs the user out if it is [userId], whose sessions were ended: the user is forgotten and the page goes to the
-     * login, saying the session expired. As an action of this application, after the one in progress — a sign-in
-     * that started before the change, with what the user then was, is signed out when it ends. The browser sees it at
-     * the registry's next flush.
+     * The sessions of [userId] were ended: if that is the user here, and they are no longer what they signed in as,
+     * the user is forgotten and the page goes to the login, saying the session expired. As an action of this
+     * application, after the one in progress — a sign-in that started before the change, with what the user then was,
+     * is signed out when it ends. The browser sees it at the registry's next flush.
+     *
+     * The notice names a user, not a moment, and may arrive late (another instance's link that was down; on
+     * PostgreSQL, this instance's own notice coming back): a page signed in after the change, as what the user now is,
+     * stays signed in.
      */
     fun signOutUser(userId: Long): Job = launchNavigation {
-        if (subject?.id == userId) expireSession()
+        if (subject?.id == userId) expireSessionIfTheUserChanged()
     }
 
     /**
@@ -99,8 +104,10 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
      * may have been missed. Compared by what the sessions stand on, so a login or roles changed and changed back
      * meanwhile pass; a password written meanwhile never does. A user that cannot be checked is signed out.
      */
-    fun signOutUserIfChanged(): Job = launchNavigation {
-        val userId = subject?.id ?: return@launchNavigation
+    fun signOutUserIfChanged(): Job = launchNavigation { expireSessionIfTheUserChanged() }
+
+    private suspend fun expireSessionIfTheUserChanged() {
+        val userId = subject?.id ?: return
         val now = try {
             stampOf(userId)
         } catch (e: Exception) {

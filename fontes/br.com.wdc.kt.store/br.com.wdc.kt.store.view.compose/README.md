@@ -31,6 +31,30 @@ cd fontes
 ./gradlew :view-compose-ios:linkDebugFrameworkIosSimulatorArm64
 ```
 
+Each app needs the backend running (`./gradlew :backend:run`, port 8080) with `security.jwt.secret` set: the Compose apps sign in through `/api/auth`. How each one is pointed at another backend address is in its own README. The web, Android and iOS subprojects have a `deploy.sh` that builds and publishes or installs the app.
+
+## What the module holds
+
+```
+src/commonMain/kotlin/br/com/wdc/store/view/compose/
+├── bridge/       # ScopeComposables (the catalog), RenderSlot, useScope, safeCall, ViewUpdateScheduler (the paint cycle)
+├── views/        # StoreViews.kt (storeViews, StoreApp) and one composable per scope
+├── components/   # AsyncImage (expect/actual per platform), StoreLogo, VerticalScrollbar
+├── i18n/         # LocalMessages: the UI texts in the platform's language
+├── theme/        # StoreTheme: the color scheme from the design tokens, and LocalMessages
+└── util/         # Price and date formatting (the platform parts, and the backend address for images, in each platform's source set)
+```
+
+The texts come from [`:store-i18n`](../br.com.wdc.kt.store.i18n/) in the language of `Locale.current` (US English when there is no catalog for it), and colors, spacing, radii and font sizes from [`:store-design`](../br.com.wdc.kt.store.design/).
+
+## Tests
+
+```bash
+cd fontes && ./gradlew :view-compose:jvmTest
+```
+
+They run on the desktop target, without a window: `RecompositionTest` (a view repaints only when its own scope changes; slots and rows keep their views), `DesktopLanguageTest` (the views under pt-BR, en-US and a language without a catalog) and `FormatDateTest`.
+
 ## Screens (Compose Web at phone width; Android and iOS draw the same screens)
 
 | Login | Products |
