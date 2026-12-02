@@ -41,7 +41,7 @@ It needs only Python.
 6. nginx answers 429 to a burst on `/api/auth`.
 7. Prometheus scrapes both instances.
 
-The CI's `docker` job runs it on every push, then runs the browser tests through nginx: `E2E_PORT=8080 E2E_REUSE=1 npx playwright test` in `br.com.wdc.kt.store.e2e`.
+The CI's `docker` job runs it on every pull request and on `main`, then runs the browser tests through nginx: `E2E_PORT=8080 E2E_REUSE=1 npx playwright test` in `br.com.wdc.kt.store.e2e`.
 
 The images are pinned:
 - `eclipse-temurin:21.0.13_9-jre-noble` (arm64 and amd64);

@@ -74,6 +74,6 @@ cp work/config/application.example.toml work/config/application.toml   # then se
 # docker compose up (the steps are in br.com.wdc.kt.store.docker/README.md)
 ```
 
-The CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs `./gradlew build`, the TypeScript checks, the browser tests, the starter's build and the Docker compose setup (two instances behind nginx, checked by `check.py` and the browser tests) on every push and pull request, and the iOS simulator tests on the main branch, weekly and on demand.
+The CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs `./gradlew build`, the TypeScript checks, the browser tests, the starter's build and the Docker compose setup (two instances behind nginx, checked by `check.py` and the browser tests) on every pull request and on what reaches `main`, and the iOS simulator tests on the main branch, weekly and on demand.
 
 For **iOS**, open `iosApp/StoreiOS.xcodeproj` in Xcode and run it on the simulator (the Compose app; see [iosApp/README.md](iosApp/README.md)).

@@ -1,9 +1,12 @@
-# The build of the whole repository: what `./gradlew build` checks on a developer's machine, on every push and pull
-# request. GitHub-hosted runners are free for public repositories.
+# The build of the whole repository: what `./gradlew build` checks on a developer's machine, on every pull request and
+# on what reaches main. GitHub-hosted runners are free for public repositories.
 name: Build
 
 on:
+  # a branch is built by its pull request; a push builds only what reached main, and a version tag
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
   schedule:
