@@ -8,6 +8,7 @@ Released versions are immutable.
 
 See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-release-notes).
 
+- `framework-cube`: every presenter has a scope (`EmptyScope` when it shows nothing), bound to its application; a failed navigation is undone from its journal of the scope fields, without walking the places again ([ADR 0040](docs/adr/0040-a-failed-navigation-is-undone-not-walked-back.md)).
 - `framework-jooq`, `framework-domain`: the SQL of a collection counts nothing; the repository says which collection must be asked with a limit (`RowCap.requireLimit`), and on PostgreSQL a collection's slice is cut in a derived table, read once ([ADR 0039](docs/adr/0039-a-repository-says-which-collection-needs-a-limit.md)).
 - `framework-rest`: the whole request body is received before anything answers. A route that answered first left the body on its way, and the reset of the connection could take the answer with it.
 

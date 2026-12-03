@@ -1,5 +1,7 @@
 package br.com.wdc.store.test.navigation
 
+import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubePlace
@@ -10,6 +12,10 @@ import br.com.wdc.framework.cube.CubePresenter
  * redirects or throw exceptions during applyParameters.
  */
 class TestPresenter(override val app: TestApp, val placeId: Int) : CubePresenter {
+
+    private val scope = EmptyScope()
+
+    override fun scope(): Scope = scope
 
     var initialized = false
     var released = false

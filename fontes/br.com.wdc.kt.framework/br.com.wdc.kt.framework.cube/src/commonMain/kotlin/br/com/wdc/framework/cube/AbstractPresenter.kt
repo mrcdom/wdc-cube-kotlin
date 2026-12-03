@@ -28,8 +28,8 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
     override fun release() {}
 
-    /** The bound scope ([bind]). */
-    fun scope(): Scope? = boundScope
+    /** The bound scope ([bind]); a presenter that binds none has an [EmptyScope]. */
+    override fun scope(): Scope = boundScope ?: bind(EmptyScope())
 
     /**
      * Ties [scope] to this presenter: the actions bound with an event code go to it. Used on the field:
@@ -40,6 +40,8 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
      * field of the bound scope.
      */
     protected fun <S : Scope> bind(scope: S): S {
+        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal
+        scope.attachTo(app)
         boundScope = scope
         return scope
     }

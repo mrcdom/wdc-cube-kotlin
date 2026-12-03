@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CompletableDeferred
@@ -36,6 +37,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     var fragment: String? = null
         protected set
 
+    /** The navigation running, whose journal a changed scope field reaches; read from any thread. */
+    @Volatile
     internal var navigation: CubeNavigation<*>? = null
 
     /** Completes when the running navigation (with its redirects) finishes: `true` if it committed. */
@@ -154,6 +157,15 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** Navigates to the place [intent] names, resolved by name ([placeOf]), with its parameters. */
     suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.placeName), intent)
+
+    /**
+     * Binds the application's own scope — a root presenter's ([PresenterBase.scope]) — to it, as a presenter binds its
+     * own: while a navigation runs, what changes in it goes to the journal. `val scope = bind(RootScope())`.
+     */
+    protected fun <S : Scope> bind(scope: S): S {
+        scope.attachTo(this)
+        return scope
+    }
 
     /** Navigation [nav] becomes the current one, during an idle period. */
     internal fun startNavigation(nav: CubeNavigation<*>) {

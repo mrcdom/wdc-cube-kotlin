@@ -1,5 +1,8 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CancellationException
 import br.com.wdc.framework.commons.lang.CoerceUtils
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
@@ -78,6 +81,12 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
         scope.errorMessage = Message.errorSessionExpired()
     }
 
+    /** The credentials were right, but the first screen could not open: the sign-in was undone, and the login says why. */
+    private fun alertHomeFailed(caught: Throwable) {
+        scope.errorCode = 8
+        scope.errorMessage = app.unexpectedError(caught)
+    }
+
     private fun alertConnectionError(caught: Throwable) {
         scope.errorCode = 5
         scope.errorMessage = Message.errorConnectionFailed()
@@ -103,36 +112,51 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
         scope.errorCode = 0
         scope.errorMessage = null
 
-        try {
-            val subject = CredentialsCheck(
+        val subject = try {
+            CredentialsCheck(
                 userName = scope.userName ?: "",
                 password = scope.password ?: "",
             ).run()
-
-            scope.loading = false
-
-            if (subject == null || subject.id == null) {
-                app.subject = null
-                alertUserOrPasswordNotRecognize()
-            } else {
-                app.startSession(subject)
-                HomeKeys(app).flip()
-            }
         } catch (caught: Exception) {
             scope.loading = false
-
-            if (caught is OfflineException) {
-                alertDatabaseIsOffline()
-                return
+            when (caught) {
+                is OfflineException -> alertDatabaseIsOffline()
+                is TooManyRequestsException -> alertTooManyAttempts(caught.retryAfterSeconds)
+                else -> {
+                    LOG.error("onEnter", caught)
+                    alertConnectionError(caught)
+                }
             }
+            return
+        }
 
-            if (caught is TooManyRequestsException) {
-                alertTooManyAttempts(caught.retryAfterSeconds)
-                return
+        if (subject == null || subject.id == null) {
+            scope.loading = false
+            app.subject = null
+            alertUserOrPasswordNotRecognize()
+            return
+        }
+
+        // The credentials are checked apart from the way to the home: the home may fail to open (the navigation is
+        // then undone, and the login is back as it was), and then the sign-in is undone too, and the login says so.
+        // The fields stay disabled (loading) until the home opened or the sign-in was undone.
+        app.startSession(subject)
+        try {
+            HomeKeys(app).flip()
+            scope.loading = false
+        } catch (caught: Throwable) {
+            // whatever stopped the home — an Error, a cancellation too —, nobody is left signed in on the login
+            withContext(NonCancellable) {
+                try {
+                    app.undoSignIn()
+                } catch (undoFailed: Exception) {
+                    caught.addSuppressed(undoFailed)
+                }
             }
-
-            LOG.error("onEnter", caught)
-            alertConnectionError(caught)
+            scope.loading = false
+            if (caught !is Exception || caught is CancellationException) throw caught
+            LOG.error("The home did not open after the sign-in", caught)
+            alertHomeFailed(caught)
         }
     }
 }

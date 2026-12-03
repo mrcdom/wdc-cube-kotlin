@@ -10,6 +10,14 @@ interface PresenterBase {
     val app: CubeApplication
 
     /**
+     * The scope this presenter shows. Every presenter has one ([EmptyScope] when it shows nothing); the application,
+     * as the root presenter, returns its own scope when it has one, or `null`. The scope belongs to the application:
+     * while a navigation runs, its fields' first values go to that navigation's journal, and a navigation that fails
+     * gives them back ([ScopeJournal]).
+     */
+    fun scope(): Scope? = null
+
+    /**
      * Computes the calculated/derived fields the view reads from the presenter's scope.
      *
      * Called once per paint cycle, right before the scopes are read for painting: the view layer runs the

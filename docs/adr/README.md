@@ -34,7 +34,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) | What a remote client gets wrong is discarded, not shown to its user | Accepted |
 | [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md) | The outcome of a remote commit is asked about whenever it is in doubt | Accepted; amends [0024](0024-a-call-is-carried-out-once.md) and [0025](0025-one-remote-transaction-per-user-at-a-time.md) |
 | [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the case it left open is closed by [0032](0032-a-page-says-whether-it-is-new.md) |
-| [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted |
+| [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted; the way back replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) |
 | [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md) and [0039](0039-a-repository-says-which-collection-needs-a-limit.md) |
 | [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md) |
 | [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0028](0028-one-page-per-remote-session.md) |
@@ -45,5 +45,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0037](0037-a-notice-signs-out-only-who-changed.md) | A notice that a user's sessions ended signs out only a user who changed | Accepted; amends [0036](0036-a-remote-view-follows-its-user.md) |
 | [0038](0038-an-entity-met-again-is-not-the-same-rows.md) | An entity met again in a projection is not the same rows | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
 | [0039](0039-a-repository-says-which-collection-needs-a-limit.md) | A repository says which collection needs a limit | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
+| [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -3,9 +3,7 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.log.Log
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplication) {
@@ -20,18 +18,20 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
 
     /** The place of the last accepted presenter: it is the current place after the commit. */
     private var acceptedPlace: CubePlace? = null
-    private var sourceIntent: CubeIntent = app.newIntent()
     private val steps: MutableList<CubePlace> = ArrayList()
-    private var notInterrupted: Boolean = true
 
     /**
-     * The navigation a presenter asked for while this one, having failed, was putting it back: it runs once this
-     * one is over. Only the last request stays.
+     * The first values of the scope fields this navigation changed — or the navigation it redirects, whose journal it
+     * takes over —: a failure gives them back ([ScopeJournal]). A field reaches it through its scope's application,
+     * whose current navigation this is.
      */
-    private var followUp: FollowUp? = null
+    internal var journal: ScopeJournal = ScopeJournal()
+        private set
 
-    /** Whether this navigation is the follow-up of one that failed: when it fails too, it has no follow-up. */
-    private var isFollowUp: Boolean = false
+    /** The commit started: from then on, a failure leaves the new composition as it is. */
+    private var committed = false
+    private var notInterrupted: Boolean = true
+
 
     fun step(place: CubePlace): CubeNavigation<T> {
         steps.add(place)
@@ -70,6 +70,8 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 if (presenter == null) {
                     val factory = place.presenterFactory<T>()
                     val newPresenter = factory(app)
+                    // bound by the presenter (bind); bound here too for one that implements CubePresenter itself
+                    newPresenter.scope().attachTo(app)
                     newPresenterMap[place.id] = newPresenter
                     holder.presenter = newPresenter
                     holder.initialize = true
@@ -91,12 +93,14 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             }
 
             if (notInterrupted) {
+                committed = true
                 commit(nextPresenters)
             }
             return result
         } catch (caught: Throwable) {
-            // an Error too: whatever the failure, the slot is given back, or no navigation would ever run again
-            if (notInterrupted) {
+            // an Error too: whatever the failure, the slot is given back, or no navigation would ever run again. A
+            // failure after the commit started (a release, the history) is not undone: the new composition stands
+            if (notInterrupted && !committed) {
                 rollback(caught)
             }
             throw caught
@@ -115,28 +119,16 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
      *   `applyParameters`): it is a redirect — interrupts the current one and inherits the presenters it created.
      * - Requested from outside: waits for the current one to finish. Only the last request waits; an earlier one
      *   gives up (`false`), and the waiting one also gives up if the current one fails.
-     * - Requested by a presenter the current one, having failed, is putting back (a guard that no longer accepts
-     *   where the application was): it cannot wait for the current one, which only ends after that presenter
-     *   returns. It gives up for now (`false`) and runs when the current one is over ([rollback]).
      *
      * @return `false` when it gave up and must not navigate
      */
     private suspend fun join(targetIntent: CubeIntent): Boolean {
         val current = app.navigation
         if (current == null) {
-            app.startNavigation(this)
+            start()
             return true
         }
         val context = currentCoroutineContext()
-        if (context[Restoring]?.navigation === current) {
-            if (current.isFollowUp) {
-                // one follow-up per failure: a follow-up that fails and asks for another would never end
-                LOG.warn("Navigation to ${steps.lastOrNull()?.placeName} dropped: the one before it failed twice")
-            } else {
-                current.followUp = FollowUp(this, targetIntent)
-            }
-            return false
-        }
         if (context[Marker]?.navigation === current) {
             // checked before interrupting: the current one, still whole, rolls back and gives the slot back
             if (current.reflowCount > 10) {
@@ -144,8 +136,8 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             }
             current.interrupt()
             reflowCount = current.reflowCount + 1
-            // a redirect of a follow-up is still that follow-up
-            isFollowUp = current.isFollowUp
+            // and its journal: a failure goes back to the composition from before the first navigation of the chain
+            journal = current.journal
             newPresenterMap.putAll(current.newPresenterMap)
             app.replaceNavigation(this)
             return true
@@ -162,8 +154,13 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             }
         }
         app.waitingNavigation = null
-        app.startNavigation(this)
+        start()
         return true
+    }
+
+    /** Takes the slot: from now on, what changes in the application's scopes goes to this navigation's journal. */
+    private fun start() {
+        app.startNavigation(this)
     }
 
     /**
@@ -190,74 +187,35 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
         companion object Key : CoroutineContext.Key<Marker>
     }
 
-    /** Marks, in the coroutine context, the failed navigation that is putting the presenters back ([rollback]). */
-    private class Restoring(val navigation: CubeNavigation<*>) : AbstractCoroutineContextElement(Restoring) {
-        companion object Key : CoroutineContext.Key<Restoring>
-    }
-
-    /** A navigation requested during a [rollback], with the intent it was to run with. */
-    private class FollowUp(val navigation: CubeNavigation<*>, val intent: CubeIntent)
-
     /**
-     * Puts back what was there, releases what this navigation created and gives the slot back. A navigation a
-     * presenter asks for while it is put back (see [join]) runs after that, once: the failure of this navigation is
-     * still the one its caller gets, and a failure of the follow-up goes along with it, suppressed.
+     * Puts the composition from before back as it was, without walking the places again: the presenters this
+     * navigation created are released (leaves first), every scope field it changed gets back its first value
+     * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back — whatever fails here, which
+     * goes along with [caught]. No `applyParameters` runs on the way back, so no rule that depends on data (a guard)
+     * can lead elsewhere.
      */
-    private suspend fun rollback(caught: Throwable) {
+    private fun rollback(caught: Throwable) {
         try {
+            // the presenters made for the failed composition go first: what their release changes is undone too
             try {
-                // a coroutine already cancelled cannot enter withContext: it restores what it can without the mark
-                if (currentCoroutineContext().isActive) {
-                    withContext(Restoring(this)) { restore(caught) }
-                } else {
-                    restore(caught)
-                }
-            } catch (cancelled: CancellationException) {
-                caught.addSuppressed(cancelled)
-            } finally {
-                // Release all created presenters (leaf-first)
                 if (newPresenterMap.isNotEmpty()) {
                     releasePresenters(newPresenterMap)
                 }
+            } catch (releaseFailed: Throwable) {
+                if (releaseFailed !== caught) caught.addSuppressed(releaseFailed)
+            }
+            try {
+                journal.undo()
+            } catch (undoFailed: Throwable) {
+                if (undoFailed !== caught) caught.addSuppressed(undoFailed)
             }
         } finally {
-            app.updateHistory()
-            app.endNavigation(success = false)
-        }
-
-        val next = followUp ?: return
-        followUp = null
-        if (caught is CancellationException) return
-        try {
-            next.navigation.isFollowUp = true
-            next.navigation.execute(next.intent)
-        } catch (otherCaught: Throwable) {
-            LOG.debug("Navigation requested while restoring: ${otherCaught.message}")
-            if (otherCaught !== caught) caught.addSuppressed(otherCaught)
-        }
-    }
-
-    /** Restores the application, then the original presenters; what fails here goes along with [caught]. */
-    private suspend fun restore(caught: Throwable) {
-        try {
-            app.applyParameters(sourceIntent, false, false)
-        } catch (otherCaught: Throwable) {
-            LOG.debug("Restoring source state of the application: ${otherCaught.message}")
-            if (otherCaught !== caught) caught.addSuppressed(otherCaught)
-        }
-        val presenterIds = curPresenterMap.keys.sorted().toList()
-        for (i in presenterIds.indices) {
-            val presenterId = presenterIds[i]
             try {
-                val presenter = curPresenterMap[presenterId]
-                if (presenter != null) {
-                    presenter.applyParameters(sourceIntent, false, i == presenterIds.size - 1)
-                } else {
-                    LOG.debug("Missing presenter for ID=$presenterId")
-                }
-            } catch (otherCaught: Throwable) {
-                LOG.debug("Restoring source state: ${otherCaught.message}")
-                if (otherCaught !== caught) caught.addSuppressed(otherCaught)
+                app.updateHistory()
+            } catch (historyFailed: Throwable) {
+                if (historyFailed !== caught) caught.addSuppressed(historyFailed)
+            } finally {
+                app.endNavigation(success = false)
             }
         }
     }
@@ -274,6 +232,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
 
             // Release non-accepted created and replaced presenters (leaf-first)
             curPresenterMap.putAll(newPresenterMap)
+            newPresenterMap.clear()
             if (curPresenterMap.isNotEmpty()) {
                 releasePresenters(curPresenterMap)
             }

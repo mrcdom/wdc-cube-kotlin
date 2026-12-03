@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -144,13 +145,52 @@ abstract class Scope {
             Field<List<S>>(property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
         }
 
+    // :: What a navigation that fails gives back
+
+    /**
+     * The application this scope belongs to: set by the presenter's `bind` (the application's `bind` for its own scope;
+     * the navigation, for a presenter that implements [CubePresenter] itself), and passed on to every scope held in a
+     * field of this one or in a list declared with [scopes], as it comes in — not to a scope inside a plain list, a map
+     * or a value. While a navigation of that application runs, each field that changes
+     * gives its first value to that navigation's journal ([ScopeJournal]), and a navigation that fails gives it back.
+     */
+    @Volatile
+    private var app: CubeApplication? = null
+
+    /** Binds this scope, and every scope held in its fields, to [app]. */
+    internal fun attachTo(app: CubeApplication) {
+        if (this.app === app) return
+        this.app = app
+        for (field in fields) adopt(field.value, field.scopes)
+    }
+
+    /** A scope that comes into a field of a bound scope (a segment, a row) belongs to the same application. */
+    private fun adopt(value: Any?, scopes: Boolean) {
+        val app = app ?: return
+        when {
+            value is Scope -> value.attachTo(app)
+            scopes && value is List<*> -> value.forEach { (it as? Scope)?.attachTo(app) }
+        }
+    }
+
     private class Field<T>(val name: String, var value: T, val sent: Boolean, val scopes: Boolean = false) :
         ReadWriteProperty<Scope, T> {
         override fun getValue(thisRef: Scope, property: KProperty<*>): T = value
 
         override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) {
             if (this.value == value) return
+            val previous = this.value
+            thisRef.app?.navigation?.journal?.record(this) { restore(thisRef, previous) }
             this.value = value
+            thisRef.adopt(value, scopes)
+            thisRef.changed()
+        }
+
+        /** Gives the field a value it had; like a set, it asks for a repaint only when that differs from the current. */
+        @Suppress("UNCHECKED_CAST")
+        fun restore(thisRef: Scope, previous: Any?) {
+            if (this.value == previous) return
+            this.value = previous as T
             thisRef.changed()
         }
     }

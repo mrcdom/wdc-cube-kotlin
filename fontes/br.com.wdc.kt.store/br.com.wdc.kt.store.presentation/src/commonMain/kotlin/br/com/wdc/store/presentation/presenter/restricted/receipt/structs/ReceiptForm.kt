@@ -9,6 +9,8 @@ import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class ReceiptForm : ScopeValue {
 
+    /** The purchase this is the receipt of: kept with it in the scope, so a navigation undone gives both back. */
+    var purchaseId: Long? = null
     var date: Long? = null
     var items: MutableList<ReceiptItem> = mutableListOf()
     var total: Double? = null
@@ -28,6 +30,7 @@ class ReceiptForm : ScopeValue {
             val pv = ProjectionValues
 
             val prj = Purchase()
+            prj.id = pv.i64
             prj.buyDate = pv.instant
             prj.items = pv.singletonList(ReceiptItem.projection(), PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
 
@@ -39,6 +42,7 @@ class ReceiptForm : ScopeValue {
 
             val tgt = ReceiptForm()
 
+            tgt.purchaseId = src.id
             tgt.date = src.buyDate?.toEpochMilliseconds()
             tgt.items = mutableListOf()
 

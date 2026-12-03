@@ -23,7 +23,6 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     // :: Internal Instance Fields
 
-    private var purchaseId: Long? = null
     private var ownerSlot: ScopeSlot? = null
 
     init {
@@ -34,17 +33,16 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         val keys = ReceiptKeys(app, intent)
-        val pPurchaseId = keys.purchaseId ?: purchaseId ?: run {
+        // the purchase shown is the receipt's, in the scope: a navigation that fails gives it back with the receipt
+        val pPurchaseId = keys.purchaseId ?: scope.receipt?.purchaseId ?: run {
             // no usable id in the address: nothing to show; go to the home, with the intent in transit
             HomeKeys(app, intent).flip()
             return false
         }
         scope.notifySuccess = keys.purchaseMade
 
-        if (scope.receipt == null || pPurchaseId != purchaseId) {
-            val receipt = loadReceipt(pPurchaseId)
-            purchaseId = pPurchaseId
-            scope.receipt = receipt
+        if (scope.receipt?.purchaseId != pPurchaseId) {
+            scope.receipt = loadReceipt(pPurchaseId)
         }
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
@@ -62,7 +60,7 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
     }
 
     override fun publishParameters(intent: CubeIntent) {
-        ReceiptKeys(app, intent).purchaseId = purchaseId
+        ReceiptKeys(app, intent).purchaseId = scope.receipt?.purchaseId
     }
 
     // :: User Actions

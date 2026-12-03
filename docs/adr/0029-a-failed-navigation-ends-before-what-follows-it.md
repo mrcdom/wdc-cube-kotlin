@@ -1,7 +1,7 @@
 # 0029. A failed navigation ends before what follows it, and no failure stops the application
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Accepted; the way back is replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) (no presenter is put back, so none asks for a navigation then); the rest stands
 
 ## Context
 

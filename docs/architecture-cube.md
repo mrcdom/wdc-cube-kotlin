@@ -318,7 +318,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 }
 ```
 
-**The application is the root of the place tree** (`CubeTreePlace.ROOT`) and takes part in every navigation, before the first step: `execute()` calls its `applyParameters`, in the same redirect-marked context as a presenter's (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when there are no steps, that is, a flip to the root itself (`app.flip(CubeTreePlace.ROOT)` runs only this); `false` stops the navigation at the root. On rollback the application is restored first, with the source intent (`false, false`), then the presenters. The WDC Store's `RootPresenter` uses it to own the page frame — it is the presenter of the root scope: it restores the session on initialization, goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(this, intent).parentSlot`).
+**The application is the root of the place tree** (`CubeTreePlace.ROOT`) and takes part in every navigation, before the first step: `execute()` calls its `applyParameters`, in the same redirect-marked context as a presenter's (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when there are no steps, that is, a flip to the root itself (`app.flip(CubeTreePlace.ROOT)` runs only this); `false` stops the navigation at the root. On rollback no `applyParameters` runs: what it changed in the application's scope is undone with the rest, the application's scope being bound with `bind` and returned from `PresenterBase.scope()` (see Rollback). The WDC Store's `RootPresenter` uses it to own the page frame — it is the presenter of the root scope: it restores the session on initialization, goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(this, intent).parentSlot`).
 
 ### CubeNavigation
 
@@ -335,10 +335,10 @@ classDiagram
     class CubeNavigation {
         +curPresenterMap : MutableMap~Int‚ CubePresenter~
         +newPresenterMap : MutableMap~Int‚ CubePresenter~
-        -sourceIntent : CubeIntent
         -steps : List~CubePlace~
         -notInterrupted : Boolean
         +reflowCount : Int
+        +journal : ScopeJournal
         +step(place) CubeNavigation
         +execute(intent) Boolean
         +interrupt()
@@ -348,11 +348,9 @@ classDiagram
 
     class curPresenterMap ["curPresenterMap\n─────────────────\nPresenters active BEFORE the navigation\n(direct reference to app.presenterMap)"]
     class newPresenterMap ["newPresenterMap\n─────────────────\nPresenters CREATED during the navigation\n(never contains reused presenters)"]
-    class sourceIntent ["sourceIntent\n─────────────────\nSnapshot of the state before the navigation\n(for rollback)"]
 
     CubeNavigation --> curPresenterMap
     CubeNavigation --> newPresenterMap
-    CubeNavigation --> sourceIntent
 ```
 
 **Core invariant:** the IDs in `newPresenterMap` **never collide** with those in `curPresenterMap`. A presenter is added to `newPresenterMap` only when both lookups (`curPresenterMap[id]` and `newPresenterMap[id]`) return `null`. If the presenter already existed, it is reused, with no insertion into `newPresenterMap`.
@@ -412,20 +410,22 @@ flowchart TD
 
 ### 4. Rollback — Navigation Failure
 
-If an exception occurs in `applyParameters()`:
+If an exception occurs in `applyParameters()`, the composition from before comes back as it was, **without walking the places again** — no `applyParameters` runs on the way back, so no rule that depends on data (a guard) can lead elsewhere:
 
 ```mermaid
 flowchart TD
-    R0["0 — Restore the application\napp.applyParameters(sourceIntent, false, false)\nErrors added as suppressed"] --> R1
-    R1["1 — Restore original presenters\nFor each presenter in curPresenterMap\n(ascending ID order):\napplyParameters(sourceIntent, false, ...)\nErrors added as suppressed"] --> R2["2 — Release ALL created ones (leaf-first)\nreleasePresenters(newPresenterMap)\n(created only — originals are not affected)"]
-    R2 --> R3["3 — Finish\napp.updateHistory()\napp.navigation = null\nOriginal exception is rethrown"]
+    R1["1 — Release the created ones (leaf-first)\nreleasePresenters(newPresenterMap)\n(created only — originals are not affected)"] --> R2
+    R2["2 — Undo the navigation's journal\nEvery scope field the navigation changed\ngets its first value back, in reverse order;\na repaint where it differs"] --> R3
+    R3["3 — Finish\napp.updateHistory()\napp.navigation = null\nOriginal exception is rethrown"]
 ```
 
-`sourceIntent` is captured when the `CubeNavigation` is created, via `app.newIntent()`. It holds the snapshot of the parameters published by all active presenters before the navigation.
+**Every presenter has a scope, and every scope belongs to its application.** `CubePresenter.scope()` is not optional: a presenter that shows nothing of its own — a guard — has an `EmptyScope` (an `AbstractPresenter` that binds none gets one). A presenter's `bind` binds its scope to the presenter's application; the root presenter binds its own scope with the application's `bind`; the navigation binds the scope of a presenter that implements `CubePresenter` itself when it creates it; a scope put in a field of a bound one — a segment, a row — is bound with it. Set a segment into its field before changing it: until then it is bound to nothing, and its changes are not recorded. A field goes to the journal of its own application's navigation: a change to another application's scopes is not recorded.
 
-Any `Throwable` from `applyParameters()` of a navigation that was not interrupted takes this path, an `Error` included: the presenters are restored, the created ones released and the slot given back before it is thrown again.
+**The journal** (`ScopeJournal`) lives in the navigation: each navigation has one, and a redirect takes over the journal of the one it interrupts (`journal = current.journal` in `join()`), so a failure goes back to before the first navigation of the chain. While a navigation runs, each scope field of its application that changes keeps there the value it had first; the field reaches it through its scope's application (`app.navigation`). On failure, each field gets that value back, in the reverse order of their first changes; a value equal to the current one asks for no repaint, as an assignment would not. The journal is safe to write from another thread (a view's, a socket's), though such a write may fall in a navigation and be undone with it.
 
-**A presenter that is put back may ask for a navigation** — the guards do: with the session lost during the navigation that failed, the restricted area sends the user to the open one. That navigation does not start while the failed one is still ending (it would wait for it, and the failed one cannot end before the presenter returns): `flip()` answers `false`, and the navigation runs once, after step 3. The caller of the failed navigation still gets the original failure; a failure of the one that follows goes with it, suppressed. Only the last navigation asked for while the presenters are put back runs; one that fails gets no follow-up of its own (a presenter put back by it that asks for yet another is not served, and a line in the log says so); and a navigation that was cancelled runs none. See [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md).
+**What has to be in a scope field to be undone:** what a navigation changes in a presenter it reuses, and what a slot does. A presenter's private field is not undone (the receipt keeps the purchase it shows in the receipt, in its scope, for that reason), and neither is a change made inside an object already assigned, nor state outside the scopes (the user signed in, the cart, what is kept between runs): an action that changes such state and then navigates puts it right itself when the navigation fails (the login undoes the sign-in; the cart syncs its rows before going to the home). A field does not know who changes it, so a change made to the application's scopes during the navigation by something else than the navigation is undone too; work started from outside an action (a timer) runs as an action of the application (`RootPresenter.launchAction`), so it never falls in the middle of a navigation.
+
+Any `Throwable` from `applyParameters()` of a navigation that was not interrupted takes this path, an `Error` included: the created presenters are released, the journal undone and the slot given back — also when one of these fails — before it is thrown again. A failure once the commit started (the release of the presenters left out, the history) does not undo anything: the new composition stands, the slot is given back, and the failure is thrown. See [ADR 0040](adr/0040-a-failed-navigation-is-undone-not-walked-back.md).
 
 **A navigation the application starts on its own** — the first one of an entry point, an address change, the way to the login after a lost session — goes through `RootPresenter.launchNavigation { }`, which runs it as an action of the application and shows a failure as the unexpected-error alert. A bare `presenterScope.launch` does not run as an action — it may navigate in the middle of one in progress —, though its failure still reaches the scope's handler, which shows the same alert.
 
@@ -467,13 +467,12 @@ request came from:
 val current = app.navigation
 when {
     current == null -> app.startNavigation(this)                    // none in progress: start
-    currentCoroutineContext()[Restoring]?.navigation === current ->  // asked by a presenter the failed one is
-        return false                                                 // putting back: it runs once that one ends
     currentCoroutineContext()[Marker]?.navigation === current -> {   // from inside: it is a redirect
         if (current.reflowCount > 10) throw IllegalStateException("Navigation recursion detected")
         current.interrupt()                                          // (1) the current one stops
         reflowCount = current.reflowCount + 1
-        newPresenterMap.putAll(current.newPresenterMap)              // (2) inherits what it created
+        journal = current.journal                                    // (2) takes over its journal
+        newPresenterMap.putAll(current.newPresenterMap)              //     and inherits what it created
         app.replaceNavigation(this)
     }
     else -> { /* app.waitingNavigation = this; await the current one */ } // from outside: see below
@@ -605,8 +604,8 @@ flowchart LR
 |----------|-------------------|
 | **Every created presenter will have `release()` called** | `newPresenterMap` only contains created presenters. On commit, the non-accepted ones are released. On rollback, all are released. On interruption, they are migrated to the next navigation. |
 | **No presenter is released twice** | IDs in `newPresenterMap` never collide with `curPresenterMap`. Reused presenters do not enter `newPresenterMap`. |
-| **The original state can be restored** | `sourceIntent` captures the snapshot before the navigation. On rollback, each original presenter receives `applyParameters(sourceIntent)`. |
-| **Navigation is atomic** | Either all accepted steps enter `finalMap` (commit), or no effect remains (rollback). |
+| **The original state can be restored** | The navigation's journal keeps the first value of each scope field the navigation changed. On rollback, each field gets it back; no presenter is applied again. |
+| **Navigation is atomic** | Either all accepted steps enter `finalMap` (commit), or the presenter map and the scope fields are as before (rollback); a presenter's private fields and state outside the scopes are not given back — that is the action's to put right. A failure after the commit started (a release, the history) leaves the new composition. |
 | **Release is leaf-first** | `releasePresenters()` sorts IDs in descending order. Children (higher IDs) are released before parents (lower IDs). |
 | **Recursion is bounded** | `reflowCount > 10` throws `IllegalStateException`, checked before the navigation in progress is interrupted; the navigation rolls back and gives its slot back. |
 | **History is updated** | `updateHistory()` is called on both commit and rollback (in the `finally` block). |
@@ -648,7 +647,7 @@ flowchart TD
     style ERR fill:#e53935,color:#fff
 ```
 
-A navigation may be redirected ten times in a row; the eleventh redirect is refused, before the navigation in progress is interrupted, so that one is still whole: it rolls back — the presenters restored, the created ones released, the slot given back — and the `IllegalStateException` reaches whoever asked for the first navigation. The limit is enough for legitimate chained redirects, and it detects infinite-loop bugs before they cause a stack overflow.
+A navigation may be redirected ten times in a row; the eleventh redirect is refused, before the navigation in progress is interrupted, so that one is still whole: it rolls back — the created presenters released, the scope fields given back, the slot given back — and the `IllegalStateException` reaches whoever asked for the first navigation. The limit is enough for legitimate chained redirects, and it detects infinite-loop bugs before they cause a stack overflow.
 
 ---
 
@@ -767,10 +766,9 @@ sequenceDiagram
     Cart--xNav: RuntimeException!
 
     Note over Nav: rollback()
-    Nav->>App: applyParameters(sourceIntent, false, false) — restore
-    Nav->>Rs: applyParameters(sourceIntent) — restore
-    Nav->>Home: applyParameters(sourceIntent) — restore
     Nav->>Cart: release() ✓
+    Note over Nav: journal undone: every changed scope field back as it was
+    Note over Nav: no applyParameters on the way back
     Nav->>App: updateHistory()
     Nav->>App: navigation = null
     Note over Nav: RuntimeException rethrown
