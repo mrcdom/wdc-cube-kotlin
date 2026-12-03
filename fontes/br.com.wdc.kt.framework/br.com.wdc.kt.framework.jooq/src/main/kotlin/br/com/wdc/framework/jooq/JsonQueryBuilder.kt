@@ -413,9 +413,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * `HasCriteria`, the criterion reaches [childWhereClause]; if it is `HasSlice`, it gives the slice. The order is
      * the child's (`setOrdering`), from that criterion or, without one, its default.
      *
-     * **A collection follows [RowCap], like a query of a repository:** a `limit` above the cap is refused, and so is a
-     * collection without a limit that holds more rows than it — refused, not cut short, and counted by the database in
-     * the same aggregation, so the rows are neither sent nor read. Both are an [InvalidRequestException].
+     * **A `limit` above [RowCap.MAX_ROWS] is refused** ([InvalidRequestException]). Without a limit the collection comes
+     * whole: the SQL counts nothing. Which collection of its data may grow and must be asked with a limit is the
+     * repository's to say, in its projection check ([setProjectionCheck], with [RowCap.requireLimit]).
      *
      * A projection may reach the same entity more than once, by any relations: an entity met again is not taken for
      * the same rows (an operator, the operator who changed it, and the operators that one changed are three different
@@ -434,12 +434,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             childCollectionEntry(fn, getter(bean), ctx, table, childQuery, childWhereClause)?.let(fields::add)
         }
         fieldReaders[fn] = { bean, reader ->
-            if (reader.peek() == JsonToken.NUMBER) {
-                // in place of the rows, how many there are: more than a collection brings (see selectOrdered)
-                throw InvalidRequestException(
-                    "The collection '$fn' has more than ${RowCap.MAX_ROWS} rows (${reader.nextLong()}): slice it with limit and offset"
-                )
-            }
             if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                 val list = ArrayList<C>()
                 reader.beginArray()
@@ -605,19 +599,22 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                     "dialect ${ctx.dsl().dialect()} cannot order inside the aggregation; order the collection on the application side"
                 )
             }
+            if ((limit != null || offset != null) && dialect.supportsCorrelatedDerivedTable()) {
+                return selectSliced(ctx, prjBean, whereClause, order, limit, offset, dialect)
+            }
             // The order goes INSIDE the aggregation. Wrapping this query in a derived table — where a plain
-            // ORDER BY would fit — would put the correlation with the parent row out of reach: a derived table does
-            // not see the outer scope, and the database answers "column parent.id not found".
+            // ORDER BY would fit — would put the correlation with the parent row out of reach where the dialect does
+            // not let a derived table see the outer scope (H2 answers "column parent.id not found").
             val rows = dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort)
             val agg = ctx.dsl()
-                .select((if (limit == null) capped(rows) else rows).`as`(tableName + "_json"))
+                .select(rows.`as`(tableName + "_json"))
                 .from(tbRoot)
             whereClause(tbRoot, agg)
             val aggQuery = agg.query
 
-            // The slice does not fit in the aggregation, and for the same reason not in a derived table. It comes out
-            // as an IN over the primary key: a correlated subquery — this one does see the parent — that repeats the
-            // same filter, orders and cuts, returning the keys of the rows that stay.
+            // The slice does not fit in the aggregation, and there not in a derived table. It comes out as an IN over
+            // the primary key: a correlated subquery — this one does see the parent — that repeats the same filter,
+            // orders and cuts, returning the keys of the rows that stay.
             if (limit != null || offset != null) {
                 val tbSlice = tables()(tableName + ctx.nextUniqueInt())
                 val keep = ctx.dsl().select(primaryKeyOf(tbSlice)).from(tbSlice)
@@ -632,6 +629,41 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 aggQuery.addConditions(primaryKeyOf(tbRoot).`in`(keepQuery))
             }
             return aggQuery
+        }
+
+        /**
+         * The slice of a collection where a derived table may refer to the parent row (PostgreSQL): the rows are read
+         * once — filtered, ordered and cut in the derived table — and aggregated from it. The other form, an `IN` over
+         * the primary key, reads them to choose the keys and then again, one by one, by key.
+         */
+        private fun selectSliced(
+            ctx: QueryContext,
+            prjBean: B?,
+            whereClause: JsonWhereClause<T>,
+            order: ((T) -> List<SortField<*>>)?,
+            limit: Int?,
+            offset: Int?,
+            dialect: JsonDialect,
+        ): SelectQuery<Record1<String>> {
+            val tbSlice = tables()(tableName + ctx.nextUniqueInt())
+            val slice = ctx.dsl().select(*tbSlice.fields()).from(tbSlice)
+            // The clause is typed on the projection column because that is how the rest of the API uses it; here it
+            // only adds conditions, and the type of the selected columns does not reach it.
+            @Suppress("UNCHECKED_CAST")
+            whereClause(tbSlice, slice as SelectJoinStep<Record1<String>>)
+            val sliceQuery = slice.query
+            order?.invoke(tbSlice)?.takeIf { it.isNotEmpty() }?.let { sliceQuery.addOrderBy(it) }
+            limit?.let { sliceQuery.addLimit(it) }
+            offset?.let { sliceQuery.addOffset(it) }
+
+            // The rows that stay, under the alias the projection reads its columns from. The order is said again inside
+            // the aggregation: only there is it the order of the array.
+            val tbRoot = tables()(tableName + ctx.nextUniqueInt())
+            val sort = order?.invoke(tbRoot)
+            return ctx.dsl()
+                .select(dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort).`as`(tableName + "_json"))
+                .from(sliceQuery.asTable(tbRoot.name))
+                .query
         }
 
         override fun projectsBeyond(prjBean: B?, fields: Collection<String>): Boolean {
@@ -713,16 +745,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             val instant = parseTimestamp(text).toInstant()
             return Instant.fromEpochSeconds(instant.epochSecond, instant.nano)
         }
-
-        /**
-         * The aggregated rows of a collection without a limit — or, when there are more than [RowCap.MAX_ROWS], their
-         * count alone, a JSON number where the array would be: the reader of the collection refuses it. The count
-         * comes from the aggregation that was already running, over the same rows.
-         */
-        fun capped(rows: Field<String>): Field<String> = DSL.field(
-            "CASE WHEN COUNT(*) > {0} THEN CAST(COUNT(*) AS VARCHAR) ELSE {1} END",
-            String::class.java, DSL.inline(RowCap.MAX_ROWS), rows,
-        )
 
         /**
          * The table's primary key, resolved on the given instance (which has its own alias).

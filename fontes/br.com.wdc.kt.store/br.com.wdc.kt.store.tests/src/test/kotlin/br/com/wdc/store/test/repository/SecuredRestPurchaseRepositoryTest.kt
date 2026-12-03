@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.exception.BusinessException
 import br.com.wdc.store.domain.product.Product
@@ -251,7 +252,7 @@ class SecuredRestPurchaseRepositoryTest {
         val pv = ProjectionValues
         val projection = Purchase().apply {
             id = pv.i64
-            items = mutableListOf(PurchaseItem().apply { id = pv.i64; amount = pv.i32 })
+            items = pv.singletonList(PurchaseItem().apply { id = pv.i64; amount = pv.i32 }, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
         }
         val receipts = purchases().fetch(PurchaseCriteria().withProjection(projection))
         assertEquals(listOf(own.id), receipts.map { it.id })

@@ -1,5 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt.structs
 
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.store.domain.purchase.Purchase
@@ -27,7 +29,7 @@ class ReceiptForm : ScopeValue {
 
             val prj = Purchase()
             prj.buyDate = pv.instant
-            prj.items = mutableListOf(ReceiptItem.projection())
+            prj.items = pv.singletonList(ReceiptItem.projection(), PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
 
             return prj
         }

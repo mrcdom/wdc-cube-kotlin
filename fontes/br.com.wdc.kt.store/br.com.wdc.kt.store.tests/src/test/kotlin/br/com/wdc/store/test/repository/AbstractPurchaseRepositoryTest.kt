@@ -376,8 +376,10 @@ abstract class AbstractPurchaseRepositoryTest {
         val projection = Purchase().apply {
             id = pv.i64
             user = User().apply { id = pv.i64; name = pv.str }
-            items = mutableListOf(
-                PurchaseItem().apply { id = pv.i64; price = pv.f64; product = Product().apply { id = pv.i64; name = pv.str } }
+            items = pv.singletonList(
+                PurchaseItem().apply { id = pv.i64; price = pv.f64; product = Product().apply { id = pv.i64; name = pv.str } },
+                PurchaseItemCriteria(),
+                limit = PurchaseRepository.MAX_ITEMS,
             )
         }
         val purchase = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, projection)!!
@@ -402,7 +404,7 @@ abstract class AbstractPurchaseRepositoryTest {
 
         val projection = Purchase()
         projection.id = pv.i64
-        projection.items = pv.singletonList(itemPrj, itemCriteria)
+        projection.items = pv.singletonList(itemPrj, itemCriteria, limit = PurchaseRepository.MAX_ITEMS)
 
         val purchase = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, projection)
         assertNotNull(purchase)
@@ -421,19 +423,19 @@ abstract class AbstractPurchaseRepositoryTest {
         }
 
         val expensiveFirst = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.MOST_EXPENSIVE_FIRST)
-        assertEquals(listOf<Double?>(45.3, 2.67), itemsOf(pv.singletonList(itemPrj(), expensiveFirst)))
+        assertEquals(listOf<Double?>(45.3, 2.67), itemsOf(pv.singletonList(itemPrj(), expensiveFirst, limit = PurchaseRepository.MAX_ITEMS)))
 
         val newestFirst = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.NEWEST_FIRST)
-        assertEquals(listOf<Double?>(2.67, 45.3), itemsOf(pv.singletonList(itemPrj(), newestFirst)))
+        assertEquals(listOf<Double?>(2.67, 45.3), itemsOf(pv.singletonList(itemPrj(), newestFirst, limit = PurchaseRepository.MAX_ITEMS)))
 
         assertEquals(listOf<Double?>(45.3), itemsOf(pv.singletonList(itemPrj(), expensiveFirst, limit = 1)))
         assertEquals(listOf<Double?>(2.67), itemsOf(pv.singletonList(itemPrj(), expensiveFirst, limit = 1, offset = 1)))
     }
 
-    // :: A collection follows the row cap of a query
+    // :: The items of a purchase are asked as a slice
 
     @Test
-    fun aPurchaseOfMoreItemsThanTheCap_isNotReadWithAllOfThem_norCutShort() {
+    fun theItemsOfAPurchase_areAskedWithALimit_andReadPageByPage() {
         runBlocking {
             val pv = ProjectionValues
             val count = RowCap.MAX_ROWS + 1
@@ -445,11 +447,13 @@ abstract class AbstractPurchaseRepositoryTest {
             assertEquals(count, purchaseItemRepo().count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
             fun itemPrj() = PurchaseItem().apply { id = pv.i64 }
 
-            // without a limit: refused, as a fetch of that many rows is — a list cut at the cap would look complete
+            // without a limit: refused by the repository, whatever the number of items — nothing bounds it
             assertFailsWith<InvalidRequestException> {
                 repo().fetchById(purchase.id!!, Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) })
             }
-            // and one such purchase refuses the list it is in
+            assertFailsWith<InvalidRequestException> {
+                repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = pv.i64; items = pv.singletonList(itemPrj(), null) })
+            }
             assertFailsWith<InvalidRequestException> {
                 repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) }))
             }
@@ -471,8 +475,11 @@ abstract class AbstractPurchaseRepositoryTest {
             assertEquals(1, rest.items!!.size)
             assertFalse(rest.items!![0].id in first.items!!.map { it.id })
 
-            // the other purchases, within the cap, are read as before
-            val seeded = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = pv.i64; items = mutableListOf(itemPrj()) })!!
+            // a small purchase is read whole by a slice that holds it
+            val seeded = repo().fetchById(
+                id = DBReset.ADMIN_SECOND_PURCHASE_ID,
+                projection = Purchase().apply { id = pv.i64; items = pv.singletonList(itemPrj(), null, limit = PurchaseRepository.MAX_ITEMS) },
+            )!!
             assertEquals(2, seeded.items!!.size)
         }
     }

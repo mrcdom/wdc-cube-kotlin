@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.rest.security
 
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.rest.policy.DataPolicy
 import br.com.wdc.framework.rest.policy.EntityDescriptor
@@ -49,7 +50,7 @@ object PurchaseDataPolicy {
             Purchase().apply {
                 buyDate = PV.instant
                 user = User().apply { name = PV.str }
-                items = PV.singletonList(PurchaseItemDataPolicy.defaultShape(), PurchaseItemCriteria())
+                items = PV.singletonList(PurchaseItemDataPolicy.defaultShape(), PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
             }
         }
     }

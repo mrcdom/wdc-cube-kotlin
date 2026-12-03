@@ -314,10 +314,15 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun collection_slice_requiresAPrimaryKey() {
+    fun collection_slice_needsAPrimaryKey_whereItIsAnInOverTheKey() {
         val projection = Author(id = 1L, notes = ProjectionList(Note(text = "~"), null, limit = 1))
-        val e = assertFailsWith<IllegalStateException> { authorById(1, projection) }
-        assertTrue("primary key" in e.message!!, e.message)
+        if (JsonDialect.of(database.dialect).supportsCorrelatedDerivedTable()) {
+            // cut in a derived table, the slice needs no key
+            assertEquals(listOf<String?>("note"), authorById(1, projection)!!.notes!!.map { it.text })
+        } else {
+            val e = assertFailsWith<IllegalStateException> { authorById(1, projection) }
+            assertTrue("primary key" in e.message!!, e.message)
+        }
 
         // without a slice, the same collection works
         assertEquals(listOf<String?>("note"), authorById(1, Author(id = 1L, notes = ProjectionList(Note(text = "~"), null)))!!.notes!!.map { it.text })
@@ -357,29 +362,22 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun collection_withoutLimit_ofMoreRowsThanTheCap_isRefused_notCut() {
+    fun collection_withoutLimit_comesWhole_theSqlCountsNothing() {
         manyBooks(RowCap.MAX_ROWS + 1)
 
-        val e = assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = booksProjection())) }
-        assertTrue("books" in e.message!! && "${RowCap.MAX_ROWS + 1}" in e.message!!, e.message)
-        // a plain list as the projection is a collection without a limit too
-        assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = listOf(Book(id = 1L)))) }
-        // skipping rows is not limiting them
-        assertFailsWith<InvalidRequestException> { authorById(3, Author(id = 1L, books = booksProjection(offset = 0))) }
-        // one author over the cap refuses the query of all of them
-        assertFailsWith<InvalidRequestException> {
-            library.authorQuery.fetchToList(Author(id = 1L, books = booksProjection())) { t, q -> q.orderBy(t.ID.asc()) }
-        }
+        // which collection must be asked with a limit is the repository's to say (RowCap.requireLimit)
+        assertEquals(RowCap.MAX_ROWS + 1, authorById(3, Author(id = 1L, books = booksProjection()))!!.books!!.size)
+        assertEquals(RowCap.MAX_ROWS + 1, authorById(3, Author(id = 1L, books = listOf(Book(id = 1L))))!!.books!!.size)
 
-        // sliced, it is read: the limit says how many
+        // sliced, it is read a page at a time: the limit says how many
         val oldestFirst = BookCriteria().withOrderBy(BookCriteria.OrderBy.OLDEST_FIRST)
         val page = authorById(3, Author(id = 1L, books = booksProjection(criteria = oldestFirst, limit = RowCap.MAX_ROWS)))!!
         assertEquals(RowCap.MAX_ROWS, page.books!!.size)
         val rest = authorById(3, Author(id = 1L, books = booksProjection(criteria = oldestFirst, limit = 10, offset = RowCap.MAX_ROWS)))!!
         assertEquals(listOf<Long?>(1000L + RowCap.MAX_ROWS), rest.books!!.map { it.id })
-        // and a criterion that leaves no more than the cap makes it a collection that fits
-        val few = BookCriteria().also { it.id.le(1004L) }
-        assertEquals(5, authorById(3, Author(id = 1L, books = booksProjection(criteria = few)))!!.books!!.size)
+        // and the slice is cut per parent row, with the parent's filter
+        val few = BookCriteria().also { it.id.le(1004L) }.withOrderBy(BookCriteria.OrderBy.NEWEST_FIRST)
+        assertEquals(listOf<Long?>(1004L, 1003L), authorById(3, Author(id = 1L, books = booksProjection(criteria = few, limit = 2)))!!.books!!.map { it.id })
     }
 
     @Test

@@ -46,9 +46,9 @@ interface JsonQuery<B : Any, T : Table<*>> {
     /**
      * Builds the aggregated SELECT of a child collection, ordered and/or sliced.
      *
-     * The collection follows `RowCap`: a [limit] above the cap is refused; without a limit, a collection of more rows
-     * than the cap comes out as their count (a JSON number) instead of the array, which the reader of the collection
-     * refuses — see [JsonQueryBuilder.addBeanListField].
+     * A [limit] above `RowCap.MAX_ROWS` is refused; without a limit the collection comes whole — which collection must
+     * be asked with a limit is the repository's to say (`RowCap.requireLimit`). Where the dialect allows it, the slice
+     * is cut in a derived table correlated with the parent row; elsewhere it is an `IN` over the primary key.
      *
      * **The order is a function of the table**, not a ready list: the child table instance — with that query's
      * unique alias — only exists in here.

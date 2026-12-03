@@ -1,7 +1,7 @@
 # 0030. The row cap holds for the collections of a row
 
 - **Date:** 2026-12-01
-- **Status:** Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md), which withdraws the refusal of a collection asked from inside one of its elements
+- **Status:** Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md), which withdraws the refusal of a collection asked from inside one of its elements, and by [0039](0039-a-repository-says-which-collection-needs-a-limit.md), which withdraws the refusal of a collection without a limit over the cap
 
 ## Context
 

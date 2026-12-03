@@ -476,6 +476,7 @@ final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.frame
     final fun checkPage(kotlin/Int, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.checkPage|checkPage(kotlin.Int;kotlin.Int){}[0]
     final fun checkSlice(kotlin/Int, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.checkSlice|checkSlice(kotlin.Int;kotlin.Int){}[0]
     final fun queryLimit(kotlin/Int, kotlin/Int): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.queryLimit|queryLimit(kotlin.Int;kotlin.Int){}[0]
+    final fun requireLimit(kotlin.collections/Collection<*>?, kotlin/String, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.requireLimit|requireLimit(kotlin.collections.Collection<*>?;kotlin.String;kotlin.Int){}[0]
 }
 
 final inline fun <#A: kotlin/Any?, #B: kotlin/Any> br.com.wdc.framework.domain.codec/ref(kotlin/Function0<#A>, #B?, kotlin/Function2<#A, #B, kotlin/Unit>): #A? // br.com.wdc.framework.domain.codec/ref|ref(kotlin.Function0<0:0>;0:1?;kotlin.Function2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any>}[0]
