@@ -101,7 +101,7 @@ class PresenterLifeTest {
     }
 
     @Test
-    fun aNavigationThatFails_putsBackThePresentersThatWereThere_theLastOneAsTheDeepest() = runTest {
+    fun aNavigationThatFails_keepsThePresentersThatWereThere_withoutApplyingThemAgain() = runTest {
         val app = App()
         assertTrue(app.flip(INNER))
         app.log.clear()
@@ -114,9 +114,7 @@ class PresenterLifeTest {
             listOf(
                 // each step finds its own place in the intent
                 "other applied: place=life-other deepest=true",
-                // and what was there gets back the address it had
-                "outer applied: place=life-inner deepest=false",
-                "inner applied: place=life-inner deepest=true",
+                // on the way back no presenter is applied again: only what the navigation created is released
                 "other released",
             ),
             app.log,

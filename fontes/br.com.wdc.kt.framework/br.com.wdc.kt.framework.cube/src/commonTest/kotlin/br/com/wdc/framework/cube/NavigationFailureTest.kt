@@ -12,12 +12,53 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * What a navigation that fails leaves behind: the application where it was, nothing it created alive, and the way
- * free for the next navigation — also when a presenter, being put back, no longer accepts where the application was.
+ * What a navigation that fails leaves behind: the composition from before it, exactly — the scope fields it changed
+ * given back, nothing it created alive, no presenter's rules run again on the way back — and the way free for the
+ * next navigation.
  */
 class NavigationFailureTest {
 
-    private class App : CubeApplication(listOf(GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR)) {
+    /** The application's own scope: where the first level shows, and how many times it was asked to repaint. */
+    class RootScope : Scope() {
+        var content: Scope? by field(null)
+        var repaints = 0
+
+        init {
+            setUpdater { repaints++ }
+        }
+    }
+
+    /** A row of the guard's list, and the detail it holds. */
+    class RowScope(name: String) : Scope() {
+        var name: String by field(name)
+        var detail: RowScope? by field(null)
+    }
+
+    /** The guard's scope: what it shows changes with each navigation through it. */
+    class GuardScope : Scope() {
+        var visits: Int by field(0)
+        var label: String by field("")
+        var rows: List<RowScope> by scopes()
+        var repaints = 0
+
+        init {
+            setUpdater { repaints++ }
+        }
+    }
+
+    private class App : CubeApplication(listOf(GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)), PresenterBase {
+        override val app: CubeApplication get() = this
+        val scope = bind(RootScope())
+        override fun scope(): Scope = scope
+
+        /** Another application, whose scope the broken place changes while this one navigates. */
+        var other: App? = null
+
+        /** Whether the broken place changes the guard's label and changes it back before it fails. */
+        var flickerLabel = false
+        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
+        override fun release() = super<CubeApplication>.release()
+
         val log = mutableListOf<String>()
 
         /** Once locked, the guard sends whoever goes through it to the outside. */
@@ -37,11 +78,15 @@ class NavigationFailureTest {
     }
 
     private class Guard(app: App) : AbstractCubePresenter<App>(app) {
+        val scope = bind(GuardScope())
+
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             if (app.locked) {
                 app.log += "guard sends outside: ${app.flip(place = app.wayOut, intent = intent)}"
                 return false
             }
+            scope.visits++
+            app.scope.content = scope
             return true
         }
 
@@ -54,6 +99,14 @@ class NavigationFailureTest {
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             when (name) {
                 "broken" -> {
+                    app.other?.scope?.content = EmptyScope()
+                    // a field changed and changed back: given back the value it has, it asks for no repaint
+                    if (app.flickerLabel) {
+                        val guard = app.getPresenter(GUARD.id) as Guard
+                        val label = guard.scope.label
+                        guard.scope.label = "$label, flickering"
+                        guard.scope.label = label
+                    }
                     if (app.breakingLocks) app.locked = true
                     throw app.breakage
                 }
@@ -62,6 +115,19 @@ class NavigationFailureTest {
                 "detour" -> {
                     app.flip(place = OUTSIDE, intent = intent)
                     return false
+                }
+                // goes on to the broken place, through the guard again: a redirect inside the guard's area
+                "to-broken" -> {
+                    app.flip(place = BROKEN, intent = intent)
+                    return false
+                }
+                // changes the guard's rows and a row's detail, deep in the scopes, then fails
+                "rows-broken" -> {
+                    val guard = app.getPresenter(GUARD.id) as Guard
+                    guard.scope.rows.first().name = "renamed"
+                    guard.scope.rows.first().detail?.name = "detail renamed"
+                    guard.scope.rows = listOf(RowScope("new row"))
+                    throw IllegalStateException("rows broken")
                 }
             }
             return true
@@ -98,6 +164,18 @@ class NavigationFailureTest {
                 name = "loop",
             )
         }
+        val TO_BROKEN = GUARD.child("failure-to-broken") { app: App ->
+            Plain(
+                app = app,
+                name = "to-broken",
+            )
+        }
+        val ROWS_BROKEN = GUARD.child("failure-rows-broken") { app: App ->
+            Plain(
+                app = app,
+                name = "rows-broken",
+            )
+        }
         val DETOUR = CubeTreePlace.ROOT.child("failure-detour") { app: App ->
             Plain(
                 app = app,
@@ -106,84 +184,134 @@ class NavigationFailureTest {
         }
     }
 
+    private val App.guard: Guard get() = getPresenter(GUARD.id) as Guard
+
     @Test
-    fun aGuardThatRedirectsWhileBeingPutBack_goesThereOnceTheFailedNavigationIsOver() = runTest {
+    fun aFailedNavigation_isUndone_withoutRunningAnyPresenterAgain() = runTest {
         val app = App()
         assertTrue(app.flip(INSIDE))
+        // the guard would now send whoever goes through it outside: on the way back it must not be asked
         app.breakingLocks = true
 
         val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
 
         assertEquals("broken failed", failure.message)
-        assertEquals(
-            listOf(
-                // put back, the guard asks for the outside and is told to wait
-                "guard sends outside: false",
-                "broken released",
-                // the failed navigation over, the application goes where the guard asked
-                "inside released",
-                "guard released",
-            ),
-            app.log,
-        )
-        assertEquals("failure-outside", app.place)
-        assertNotNull(app.getPresenter(OUTSIDE.id))
-        assertNull(app.getPresenter(GUARD.id))
+        assertEquals(listOf("broken released"), app.log)
+        assertEquals("failure-inside", app.place)
+        assertNotNull(app.getPresenter(INSIDE.id))
+        assertSame(app.guard.scope, app.scope.content)
 
-        // and the next navigation finds the way free
         app.locked = false
         app.breakingLocks = false
         assertTrue(withTimeout(2000) { app.flip(INSIDE) })
     }
 
     @Test
-    fun whenTheNavigationAskedForWhilePuttingBackFailsToo_bothEnd_andTheFirstFailureIsTheOneThrown() = runTest {
+    fun theScopeOfAReusedPresenter_getsItsValuesBack_andIsRedrawn() = runTest {
         val app = App()
         assertTrue(app.flip(INSIDE))
-        app.breakingLocks = true
-        app.outsideFails = true
+        val guard = app.guard
+        assertEquals(1, guard.scope.visits)
+        guard.scope.label = "inside"
+        val repaints = guard.scope.repaints
 
-        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
 
-        assertEquals("broken failed", failure.message)
-        assertEquals(listOf("outside failed"), failure.suppressedExceptions.map { it.message })
-        // the second failure put the guard back once more; what it asked for then was not tried again
-        assertEquals(
-            listOf(
-                "guard sends outside: false",
-                "broken released",
-                "guard sends outside: false",
-                "outside released",
-            ),
-            app.log,
-        )
-        assertEquals("failure-inside", app.place)
-        assertNotNull(app.getPresenter(INSIDE.id))
-
-        app.outsideFails = false
-        assertTrue(withTimeout(2000) { app.flip(OUTSIDE) })
+        // the failed navigation went through the guard (visits 2) and is undone
+        assertSame(guard, app.guard)
+        assertEquals(1, guard.scope.visits)
+        // a field the navigation did not touch keeps what it had
+        assertEquals("inside", guard.scope.label)
+        // once for the change the navigation made, once for the value given back
+        assertEquals(repaints + 2, guard.scope.repaints)
     }
 
     @Test
-    fun whenTheNavigationAskedForWhilePuttingBackFailsAfterARedirect_itIsNotTriedOverAndOver() = runTest {
+    fun aFailureAfterARedirect_goesBackToBeforeTheFirstNavigationOfTheChain() = runTest {
         val app = App()
         assertTrue(app.flip(INSIDE))
-        app.breakingLocks = true
-        app.outsideFails = true
-        // the way out redirects before it fails: the redirect is the same second try, not a first one
-        app.wayOut = DETOUR
+        assertEquals(1, app.guard.scope.visits)
 
-        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+        // through the guard (visits 2), redirected to the broken place through the guard again (visits 3), failing
+        val failure = assertFailsWith<IllegalStateException> { app.flip(TO_BROKEN) }
 
         assertEquals("broken failed", failure.message)
-        assertEquals(2, app.log.count { it == "guard sends outside: false" }, "asked once per failure, tried once")
+        assertEquals(1, app.guard.scope.visits)
         assertEquals("failure-inside", app.place)
-        assertNull(app.getPresenter(OUTSIDE.id))
-        assertNull(app.getPresenter(DETOUR.id))
+        assertNull(app.getPresenter(TO_BROKEN.id))
+        assertNull(app.getPresenter(BROKEN.id))
+    }
 
-        app.outsideFails = false
-        app.wayOut = OUTSIDE
-        assertTrue(withTimeout(2000) { app.flip(OUTSIDE) })
+    @Test
+    fun theScopesInsideAScope_theRowsIncluded_getTheirValuesBack() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        val row = RowScope("first").apply { detail = RowScope("detail") }
+        app.guard.scope.rows = listOf(row)
+
+        assertFailsWith<IllegalStateException> { app.flip(ROWS_BROKEN) }
+
+        assertEquals(listOf(row), app.guard.scope.rows)
+        assertEquals("first", row.name)
+        assertEquals("detail", row.detail!!.name)
+    }
+
+    @Test
+    fun theJournalBelongsToTheApplication_aChangeToAnotherIsNotUndone() = runTest {
+        val other = App()
+        val app = App()
+        app.other = other
+        assertTrue(app.flip(INSIDE))
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        // the other application's scope, changed while this one navigated, keeps the change
+        assertNotNull(other.scope.content)
+        // and no navigation is left to keep a journal
+        assertNull(app.navigation)
+        assertNull(other.navigation)
+    }
+
+    @Test
+    fun aValueGivenBackEqualToTheCurrentOne_asksForNoRedraw() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        val rootRepaints = app.scope.repaints
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        // the guard put its own scope in the root's content again: the same value, so nothing to draw there
+        assertSame(app.guard.scope, app.scope.content)
+        assertEquals(rootRepaints, app.scope.repaints)
+    }
+
+    @Test
+    fun aFieldChangedAndChangedBack_givenBackTheValueItHas_asksForNoRepaint() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.guard.scope.label = "inside"
+        val before = app.guard.scope.repaints
+        app.flickerLabel = true
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        // during the navigation: visits (1), the label out and back (2); the undo: visits (1), the label none
+        assertEquals("inside", app.guard.scope.label)
+        assertEquals(1, app.guard.scope.visits)
+        assertEquals(before + 4, app.guard.scope.repaints)
+    }
+
+    @Test
+    fun afterANavigationThatWentThrough_nothingIsLeftToUndo() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        assertTrue(app.flip(INSIDE))
+        assertEquals(2, app.guard.scope.visits)
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        // back to what the last navigation that went through left, not to before it
+        assertEquals(2, app.guard.scope.visits)
     }
 
     @Test
@@ -212,6 +340,9 @@ class NavigationFailureTest {
         assertEquals("Navigation recursion detected", failure.message)
         assertEquals(listOf("loop released"), app.log)
         assertEquals("failure-inside", app.place)
+        // the composition from before the first of the redirects
+        assertSame(app.guard.scope, app.scope.content)
+        assertEquals(1, app.guard.scope.visits)
         assertNull(app.getPresenter(LOOP.id))
         assertFalse(app.locked)
         assertTrue(withTimeout(1000) { app.flip(OUTSIDE) })

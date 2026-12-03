@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.domain.exception.OfflineException
@@ -77,7 +78,7 @@ class FailedNavigationsTest {
     }
 
     @Test
-    fun whenTheHomeFailsToOpenRightAfterSigningIn_theLoginDoesNotHang_andTheUserSignedInGetsToTheHome() {
+    fun whenTheHomeFailsToOpenRightAfterSigningIn_theSignInIsUndone_andEnteringAgainGetsToTheHome() {
         runBlocking {
             val app = newApp(
                 FlakyCart(
@@ -86,14 +87,18 @@ class FailedNavigationsTest {
                 ),
             )
 
-            // the login, put back with a user signed in, is no place to stay: its guard asks for the restricted
-            // area, which must not wait for the very navigation that is ending
+            // the navigation to the home fails and is undone: no guard runs on the way back, the login stays, the
+            // sign-in is undone with it, and the login says why
             withTimeout(5_000) { enter(app) }
+            val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
+            assertEquals(8, login.errorCode)
+            assertEquals(false, login.loading)
+            assertNull(app.subject, "nobody is left signed in on the login")
+            assertNull(session.getString(RootPresenter.SUBJECT_KEY), "nor kept for the next run")
 
-            assertNotNull(app.subject)
+            // nothing is left waiting: entering again gets to the home
+            withTimeout(5_000) { login.onEnter() }
             assertNotNull(home(app).scope.productsPanel, "the home opened on the second try")
-
-            // and the application goes on answering
             withTimeout(5_000) { home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
             assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home(app).contentView).scope.product!!.id)
         }
@@ -111,7 +116,8 @@ class FailedNavigationsTest {
             withTimeout(5_000) { enter(app) }
 
             val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
-            assertEquals(5, login.errorCode)
+            assertEquals(8, login.errorCode)
+            assertNull(app.subject)
 
             storage.failures = 0
             withTimeout(5_000) { login.onEnter() }

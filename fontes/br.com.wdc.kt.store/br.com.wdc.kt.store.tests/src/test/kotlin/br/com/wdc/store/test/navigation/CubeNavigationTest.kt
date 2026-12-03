@@ -454,11 +454,11 @@ class CubeNavigationTest {
     }
 
     // ---------------------------------------------------------------
-    // Scenario 11 — Rollback restores deepest flag correctly
+    // Scenario 11 — Rollback keeps the presenters without applying them again
     // ---------------------------------------------------------------
 
     @Test
-    fun `scenario 11 - rollback restores original presenters with sourceIntent`() = runBlocking {
+    fun `scenario 11 - rollback keeps the original presenters without applying them again`() = runBlocking {
         // Setup: ROOT, HOME
         navigate(TestPlace.ROOT, TestPlace.HOME)
         val root = presenterOf(TestPlace.ROOT.id) as TestPresenter
@@ -482,9 +482,9 @@ class CubeNavigationTest {
         nav.step(TestPlace.ROOT).step(throwingPlace)
         assertThrows(RuntimeException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
 
-        // Root and Home should have been restored via applyParameters (rollback)
-        assertTrue(root.applyCount >= 1, "ROOT should have applyParameters called during rollback")
-        assertTrue(home.applyCount >= 1, "HOME should have applyParameters called during rollback")
+        // the way back walks no place again: ROOT was applied once by the failed navigation, HOME not at all
+        assertEquals(1, root.applyCount, "ROOT is applied only by the navigation that failed")
+        assertEquals(0, home.applyCount, "HOME is not applied on the way back")
         assertFalse(root.released)
         assertFalse(home.released)
     }
@@ -572,6 +572,10 @@ class CubeNavigationTest {
     /** Presenter whose load only finishes when the [gate] opens — the slow I/O inside applyParameters. */
     private class SlowPresenter(override val app: TestApp, private val gate: kotlinx.coroutines.CompletableDeferred<Unit>, private val fail: Boolean) :
         br.com.wdc.framework.cube.CubePresenter {
+        private val scope = br.com.wdc.framework.cube.EmptyScope()
+
+        override fun scope(): br.com.wdc.framework.cube.Scope = scope
+
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             gate.await()
             if (fail) throw IllegalStateException("load failed")

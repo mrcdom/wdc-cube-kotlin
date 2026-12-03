@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter
 
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -73,7 +74,10 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     // :: The page frame
 
     /** What the root view shows: the view of the first level, and the unexpected-error alert. Each view layer draws it. */
-    val scope = RootScope()
+    val scope = bind(RootScope())
+
+    /** The root scope: a navigation that fails gives its fields back ([PresenterBase.scope]). */
+    override fun scope(): Scope = scope
 
     private val contentSlot = ScopeSlot { if (scope.content !== it) scope.content = it }
 
@@ -106,7 +110,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     }
 
     /** What the user sees for an unexpected error, in their language: that it happened, and the cause's message. */
-    protected fun unexpectedError(e: Throwable): Message {
+    fun unexpectedError(e: Throwable): Message {
         val cause = e.message
         return if (cause.isNullOrBlank()) Message.errorUnexpected() else Message.errorUnexpectedWithCause(cause = cause)
     }
@@ -121,15 +125,23 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * progress instead of navigating in the middle of it. Whatever it fails with, an [Error] too, becomes the
      * unexpected-error alert. Every entry point starts its navigations through here.
      */
-    fun launchNavigation(navigate: suspend () -> Unit): Job = presenterScope.launch {
+    fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
+
+    /**
+     * Runs [work] as an action of the application, from outside one — a timer, a listener —: one at a time with the
+     * others, and so never in the middle of a navigation that runs as an action (the guarded actions,
+     * [launchNavigation]), which a failure would undo along with what [work] changed.
+     * A failure is shown as the unexpected-error alert.
+     */
+    fun launchAction(work: suspend () -> Unit): Job = presenterScope.launch {
         try {
-            runAction(navigate)
+            runAction(work)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             alertUnexpectedError(
                 logger = LOG,
-                message = "Navigation failed",
+                message = "Launched action failed",
                 e = e,
             )
         }
@@ -204,6 +216,18 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         sessionStorage.set(SUBJECT_KEY, out.resultString())
         saveAuthState()
         AuthenticationService.BEAN.getOrNull()?.setSessionListener(sessionListener)
+    }
+
+    /**
+     * Undoes a sign-in whose first screen could not open: the server revokes the session, and the user is forgotten
+     * here and between runs. The saved cart stays, for the same user to find after signing in.
+     */
+    suspend fun undoSignIn() {
+        try {
+            AuthenticationService.BEAN.getOrNull()?.signOut()
+        } finally {
+            forgetSubject()
+        }
     }
 
     /** The user signs out: the server revokes the session, and nothing of it stays here, not even the saved cart. */

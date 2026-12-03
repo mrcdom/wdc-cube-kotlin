@@ -141,10 +141,11 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
         val modified = cart.removeProduct(productId)
         if (modified) {
+            // the rows follow the cart before anything else: a navigation that fails gives the scope back as it was
+            // when it started, and it must not bring back the row just removed
+            syncRows()
             if (cart.getSize() == 0) {
                 HomeKeys(app).flip()
-            } else {
-                syncRows()
             }
         }
     }
@@ -224,9 +225,12 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     private fun clearErrorAfterDelay() {
         pendingErrorClear?.remove()
+        // as an action: never in the middle of a navigation, which a failure would undo along with the clearing
         pendingErrorClear = ScheduledExecutor.BEAN.get().schedule({
-            scope.errorCode = 0
-            scope.errorMessage = null
+            app.launchAction {
+                scope.errorCode = 0
+                scope.errorMessage = null
+            }
         }, 3.seconds)
     }
 

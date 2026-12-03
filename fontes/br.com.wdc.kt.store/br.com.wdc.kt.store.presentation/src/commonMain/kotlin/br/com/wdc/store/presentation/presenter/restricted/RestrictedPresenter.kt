@@ -1,5 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted
 
+import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubePresenter
 import br.com.wdc.store.presentation.presenter.RootPresenter
@@ -13,6 +15,11 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
  * own, goes on to the home. The slot of the level above passes through it untouched.
  */
 class RestrictedPresenter(override val app: RootPresenter) : CubePresenter {
+
+    /** A guard shows nothing of its own; its scope has no fields. */
+    private val scope = EmptyScope()
+
+    override fun scope(): Scope = scope
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (app.subject == null) {

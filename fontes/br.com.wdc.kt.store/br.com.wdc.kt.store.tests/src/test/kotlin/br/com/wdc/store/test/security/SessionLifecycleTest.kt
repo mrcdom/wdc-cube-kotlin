@@ -222,8 +222,7 @@ class AppSessionLifecycleTest {
             }
         })
         try {
-            // the navigation fails, and what was there is put back with nobody signed in: the guard of the
-            // restricted area sends the user out, which must not wait for the very navigation that is ending
+            // the navigation fails and is undone; the lost session sends the user to the login on its own, after it
             withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
         } finally {
             ProductRepository.BEAN.set(products)
