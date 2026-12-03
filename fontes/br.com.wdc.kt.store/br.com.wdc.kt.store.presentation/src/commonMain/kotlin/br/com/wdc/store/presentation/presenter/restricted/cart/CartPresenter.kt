@@ -25,7 +25,7 @@ import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
-class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
 
     companion object {
         private val LOG = Log.getLogger("CartPresenter")
@@ -33,7 +33,6 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     // :: Public Instance Fields
 
-    val scope = bind(CartScope())
 
     // :: Internal Instance Fields
 

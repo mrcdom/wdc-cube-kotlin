@@ -15,7 +15,7 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery
 
-class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ProductScope>(app, ProductScope()) {
 
     companion object {
         private val LOG = Log.getLogger("ProductPresenter")
@@ -23,7 +23,6 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     // :: Public Instance Fields
 
-    val scope = bind(ProductScope())
 
     // :: Internal Instance Fields
 

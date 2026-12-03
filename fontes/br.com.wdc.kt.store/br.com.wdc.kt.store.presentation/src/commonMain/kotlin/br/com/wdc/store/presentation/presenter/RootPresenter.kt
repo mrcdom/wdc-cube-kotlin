@@ -74,10 +74,8 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     // :: The page frame
 
     /** What the root view shows: the view of the first level, and the unexpected-error alert. Each view layer draws it. */
-    val scope = bind(RootScope())
+    override val scope = RootScope()
 
-    /** The root scope: a navigation that fails gives its fields back ([PresenterBase.scope]). */
-    override fun scope(): Scope = scope
 
     private val contentSlot = ScopeSlot { if (scope.content !== it) scope.content = it }
 

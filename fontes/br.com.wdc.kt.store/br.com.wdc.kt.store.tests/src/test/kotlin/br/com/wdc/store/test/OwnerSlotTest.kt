@@ -31,7 +31,7 @@ class OwnerSlotTest : BasePresentationTest() {
     /** The live presenter whose bound scope is [scope]. */
     private fun presenterOf(scope: Scope): CubePresenter {
         var found: CubePresenter? = null
-        app.forEachPresenter { if ((it as? AbstractPresenter<*>)?.scope() === scope) found = it }
+        app.forEachPresenter { if (it.scope === scope) found = it }
         return found ?: error("no presenter for ${scope::class.simpleName}")
     }
 

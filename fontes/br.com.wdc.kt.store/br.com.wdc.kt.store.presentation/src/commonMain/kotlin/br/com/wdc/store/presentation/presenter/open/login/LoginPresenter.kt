@@ -21,7 +21,7 @@ import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
 
     companion object {
         private val LOG = Log.getLogger("LoginPresenter")
@@ -29,7 +29,6 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
 
     // :: Public Instance Fields
 
-    val scope = bind(LoginScope())
 
     // :: Internal Instance Fields
 

@@ -4,7 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CancellationException
 
 /**
- * What every presenter has: the application, the bound scope and the guarded actions. The presenter only makes
+ * What every presenter has: the application, its scope (given when it is made) and the guarded actions. The presenter only makes
  * scopes: drawing them, and letting go of what drew them once they leave the screen, is up to the rendering
  * technology.
  *
@@ -16,35 +16,24 @@ import kotlinx.coroutines.CancellationException
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
  *
  * An action a remote view fires is bound with its **event code**, and with how to read its values from the form data
- * ([FormParam]): `actionOf(2, FormParam.long("p.productId")) { onRemoveProduct(it) }`. The code goes to the bound scope,
+ * ([FormParam]): `actionOf(2, FormParam.long("p.productId")) { onRemoveProduct(it) }`. The code goes to the presenter's scope,
  * or to [Scope] `target` (a scope inside it), which dispatches it ([Scope.dispatch]).
  */
-abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : PresenterBase {
+abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
+    override val app: A,
+    /** The scope this presenter shows, given when it is made: the actions bound with an event code go to it. */
+    final override val scope: S,
+) : PresenterBase {
 
-    private var boundScope: Scope? = null
+    init {
+        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal
+        scope.attachTo(app)
+    }
 
     private val log by lazy { Log.getLogger(this::class.simpleName ?: "Presenter") }
 
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
     override fun release() {}
-
-    /** The bound scope ([bind]); a presenter that binds none has an [EmptyScope]. */
-    override fun scope(): Scope = boundScope ?: bind(EmptyScope())
-
-    /**
-     * Ties [scope] to this presenter: the actions bound with an event code go to it. Used on the field:
-     * `val scope = bind(CartScope())`.
-     *
-     * A smaller scope inside it (a panel, the rows of a list: a *segment*) needs no binding: the presenter creates
-     * it, binds its actions (`actionOf(1, FormParam.long("p.productId"), target = products) { … }`) and puts it in a
-     * field of the bound scope.
-     */
-    protected fun <S : Scope> bind(scope: S): S {
-        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal
-        scope.attachTo(app)
-        boundScope = scope
-        return scope
-    }
 
     // :: Actions
 
@@ -57,17 +46,17 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
 
     // :: Actions a remote view fires, by event code
 
-    protected fun action(eventCode: Int, target: Scope = bound(), fn: suspend () -> Unit): Action =
+    protected fun action(eventCode: Int, target: Scope = scope, fn: suspend () -> Unit): Action =
         action(fn).also { action -> target.onEvent(eventCode) { action() } }
 
-    protected fun <T> actionOf(eventCode: Int, param: FormParam<T>, target: Scope = bound(), fn: suspend (T) -> Unit): ActionOf<T> =
+    protected fun <T> actionOf(eventCode: Int, param: FormParam<T>, target: Scope = scope, fn: suspend (T) -> Unit): ActionOf<T> =
         actionOf(fn).also { action -> target.onEvent(eventCode) { action(param.read(it)) } }
 
     protected fun <T, U> actionOf2(
         eventCode: Int,
         first: FormParam<T>,
         second: FormParam<U>,
-        target: Scope = bound(),
+        target: Scope = scope,
         fn: suspend (T, U) -> Unit,
     ): ActionOf2<T, U> =
         actionOf2(fn).also { action -> target.onEvent(eventCode) { action(first.read(it), second.read(it)) } }
@@ -76,7 +65,7 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
      * Handles an event code of a remote view by hand, for an action whose values the form data can't give (they
      * arrive by [Scope.sync] first): `onEvent(1) { onSubmit() }`.
      */
-    protected fun onEvent(eventCode: Int, target: Scope = bound(), handler: suspend (Map<String, Any?>) -> Unit) {
+    protected fun onEvent(eventCode: Int, target: Scope = scope, handler: suspend (Map<String, Any?>) -> Unit) {
         target.onEvent(eventCode, handler)
     }
 
@@ -99,7 +88,4 @@ abstract class AbstractPresenter<A : CubeApplication>(override val app: A) : Pre
             app.updateHistory()
         }
     }
-
-    private fun bound(): Scope =
-        boundScope ?: throw IllegalStateException("${this::class.simpleName}: bind the scope before its actions")
 }

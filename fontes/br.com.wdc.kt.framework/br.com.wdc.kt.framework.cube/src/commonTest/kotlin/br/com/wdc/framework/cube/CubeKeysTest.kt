@@ -22,7 +22,7 @@ class CubeKeysTest {
         }
     }
 
-    private class TestPresenter(app: TestApp) : AbstractCubePresenter<TestApp>(app) {
+    private class TestPresenter(app: TestApp) : AbstractCubePresenter<TestApp, EmptyScope>(app, EmptyScope()) {
         var received: CubeIntent? = null
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {

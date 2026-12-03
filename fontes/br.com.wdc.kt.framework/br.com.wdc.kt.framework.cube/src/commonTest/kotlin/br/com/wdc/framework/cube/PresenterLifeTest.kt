@@ -32,7 +32,7 @@ class PresenterLifeTest {
         val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
     }
 
-    private class Step(app: App, private val name: String) : AbstractCubePresenter<App>(app) {
+    private class Step(app: App, private val name: String) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             app.log += "$name applied: place=${intent.place?.placeName} deepest=$deepest"

@@ -107,7 +107,7 @@ interface CubePresenter : PresenterBase {
 | `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. |
 | `release` | When the presenter is discarded | Free resources (listeners, connections); empty by default. It releases no view: the scopes it showed leave the screen when they leave their parent's field, and the rendering technology lets go of their views. **Called exactly once.** |
 
-Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, the bound scope (`bind`) and the guarded actions (`action`, `actionOf`, `actionOf2`, `onEvent`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
+Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, its scope — given in the constructor (`AbstractCubePresenter<App, CartScope>(app, CartScope())`), typed, and bound to the application there — and the guarded actions (`action`, `actionOf`, `actionOf2`, `onEvent`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
 
 ### CubeIntent
 
@@ -159,8 +159,8 @@ class CartScope : Scope() {
     var onOpenProducts: Action = Action.NOOP
 }
 
-class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
-    val scope = bind(CartScope())
+// the scope is given when the presenter is made: `scope` is a CartScope from the first line of the constructor
+class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
 
     private fun alertPurchaseOfEmptyCart() {
         scope.errorCode = 3
@@ -419,7 +419,7 @@ flowchart TD
     R3["3 — Finish\napp.updateHistory()\napp.navigation = null\nOriginal exception is rethrown"]
 ```
 
-**Every presenter has a scope, and every scope belongs to its application.** `CubePresenter.scope()` is not optional: a presenter that shows nothing of its own — a guard — has an `EmptyScope` (an `AbstractPresenter` that binds none gets one). A presenter's `bind` binds its scope to the presenter's application; the root presenter binds its own scope with the application's `bind`; the navigation binds the scope of a presenter that implements `CubePresenter` itself when it creates it; a scope put in a field of a bound one — a segment, a row — is bound with it. Set a segment into its field before changing it: until then it is bound to nothing, and its changes are not recorded. A field goes to the journal of its own application's navigation: a change to another application's scopes is not recorded.
+**Every presenter has a scope, and every scope belongs to its application.** `PresenterBase.scope` is not optional: a presenter is made with its scope, and one that shows nothing of its own — a guard — has an `EmptyScope`. An `AbstractPresenter` binds its scope to its application in its constructor; the application binds its own scope (the root presenter's) when a navigation starts; the navigation binds the scope of a presenter that implements `CubePresenter` itself when it creates it; a scope put in a field of a bound one — a segment, a row — is bound with it. Set a segment into its field before changing it: until then it is bound to nothing, and its changes are not recorded. A field goes to the journal of its own application's navigation: a change to another application's scopes is not recorded.
 
 **The journal** (`ScopeJournal`) lives in the navigation: each navigation has one, and a redirect takes over the journal of the one it interrupts (`journal = current.journal` in `join()`), so a failure goes back to before the first navigation of the chain. While a navigation runs, each scope field of its application that changes keeps there the value it had first; the field reaches it through its scope's application (`app.navigation`). On failure, each field gets that value back, in the reverse order of their first changes; a value equal to the current one asks for no repaint, as an assignment would not. The journal is safe to write from another thread (a view's, a socket's), though such a write may fall in a navigation and be undone with it.
 

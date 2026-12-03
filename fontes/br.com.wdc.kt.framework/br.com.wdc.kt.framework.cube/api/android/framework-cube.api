@@ -1,11 +1,11 @@
 public class br/com/wdc/framework/cube/AbstractCubePresenter : br/com/wdc/framework/cube/AbstractPresenter, br/com/wdc/framework/cube/CubePresenter {
-	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 }
 
 public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/framework/cube/PresenterBase {
-	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;)V
 	protected final fun action (ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/Action;
 	protected final fun action (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/Action;
 	public static synthetic fun action$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Action;
@@ -15,14 +15,13 @@ public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/f
 	protected final fun actionOf2 (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function3;)Lbr/com/wdc/framework/cube/ActionOf2;
 	protected final fun actionOf2 (Lkotlin/jvm/functions/Function3;)Lbr/com/wdc/framework/cube/ActionOf2;
 	public static synthetic fun actionOf2$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/ActionOf2;
-	protected final fun bind (Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/Scope;
 	public fun commitComputedState ()V
 	public fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
+	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
 	protected fun onActionFailure (Ljava/lang/Exception;)V
 	protected final fun onEvent (ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun onEvent$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public fun release ()V
-	public fun scope ()Lbr/com/wdc/framework/cube/Scope;
 }
 
 public abstract interface class br/com/wdc/framework/cube/Action {
@@ -63,7 +62,6 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	protected final fun bind (Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/Scope;
 	public fun commitComputedState ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -159,7 +157,6 @@ public abstract interface class br/com/wdc/framework/cube/CubePresenter : br/com
 	public abstract fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public abstract fun release ()V
-	public abstract fun scope ()Lbr/com/wdc/framework/cube/Scope;
 }
 
 public final class br/com/wdc/framework/cube/CubePresenter$DefaultImpls {
@@ -204,13 +201,12 @@ public final class br/com/wdc/framework/cube/FormParam$Companion {
 public abstract interface class br/com/wdc/framework/cube/PresenterBase {
 	public fun commitComputedState ()V
 	public abstract fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
+	public abstract fun getScope ()Lbr/com/wdc/framework/cube/Scope;
 	public abstract fun release ()V
-	public fun scope ()Lbr/com/wdc/framework/cube/Scope;
 }
 
 public final class br/com/wdc/framework/cube/PresenterBase$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/PresenterBase;)V
-	public static fun scope (Lbr/com/wdc/framework/cube/PresenterBase;)Lbr/com/wdc/framework/cube/Scope;
 }
 
 public abstract class br/com/wdc/framework/cube/Scope {

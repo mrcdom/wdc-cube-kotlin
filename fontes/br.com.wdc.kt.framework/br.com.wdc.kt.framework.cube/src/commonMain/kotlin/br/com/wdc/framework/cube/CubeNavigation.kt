@@ -70,8 +70,8 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 if (presenter == null) {
                     val factory = place.presenterFactory<T>()
                     val newPresenter = factory(app)
-                    // bound by the presenter (bind); bound here too for one that implements CubePresenter itself
-                    newPresenter.scope().attachTo(app)
+                    // bound by an AbstractPresenter when it is made; bound here too for one that implements CubePresenter itself
+                    newPresenter.scope.attachTo(app)
                     newPresenterMap[place.id] = newPresenter
                     holder.presenter = newPresenter
                     holder.initialize = true

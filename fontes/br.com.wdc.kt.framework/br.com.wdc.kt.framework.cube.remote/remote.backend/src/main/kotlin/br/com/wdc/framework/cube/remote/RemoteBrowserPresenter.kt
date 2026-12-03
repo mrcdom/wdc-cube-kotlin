@@ -15,7 +15,7 @@ class RemoteBrowserPresenter(
     app: CubeApplication,
     private val session: RemoteApplicationSupport,
     content: Scope,
-) : AbstractPresenter<CubeApplication>(app) {
+) : AbstractPresenter<CubeApplication, BrowserScope>(app, BrowserScope()) {
 
     companion object {
         private val LOG = Log.getLogger("RemoteBrowserPresenter")
@@ -24,7 +24,6 @@ class RemoteBrowserPresenter(
         const val VSID = "${BrowserScope.VID}:0"
     }
 
-    val scope = bind(BrowserScope())
 
     /** What runs when the user dismisses the alert on screen. */
     private var alertAction: () -> Unit = {}

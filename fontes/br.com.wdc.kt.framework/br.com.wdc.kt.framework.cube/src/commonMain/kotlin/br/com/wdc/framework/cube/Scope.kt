@@ -148,7 +148,7 @@ abstract class Scope {
     // :: What a navigation that fails gives back
 
     /**
-     * The application this scope belongs to: set by the presenter's `bind` (the application's `bind` for its own scope;
+     * The application this scope belongs to: set when the presenter is made with it (when a navigation starts, for the application's own scope;
      * the navigation, for a presenter that implements [CubePresenter] itself), and passed on to every scope held in a
      * field of this one or in a list declared with [scopes], as it comes in — not to a scope inside a plain list, a map
      * or a value. While a navigation of that application runs, each field that changes
