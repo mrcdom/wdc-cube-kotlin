@@ -114,12 +114,27 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     }
 
     companion object {
+        /**
+         * What a query that starts from the purchases must not be asked for.
+         *
+         * The items of a purchase do not bring the purchase's items again: an item's `purchase` is the way back of
+         * the purchase's `items`, so each of the N items would carry all N — and the way round could be followed again
+         * from there, any number of times. Refusing the first turn leaves none. (The repository of items says the same
+         * of the queries that start from it.)
+         */
+        private fun checkProjection(projection: Purchase) {
+            if (projection.items?.any { !it.purchase?.items.isNullOrEmpty() } == true) {
+                throw InvalidRequestException("The items of a purchase do not bring its items again")
+            }
+        }
+
         val QUERY: JsonQuery<Purchase, EnPurchase> = JsonQueryBuilder<Purchase, EnPurchase>()
             .setAlias("p")
             .setBeanFactory(::Purchase)
             .setTableFactory { alias -> EN_PURCHASE.`as`(alias) }
             .setDSLContextSupplier(BaseRepositoryImpl::dsl)
             .setOrdering(::orderingOf)
+            .setProjectionCheck(::checkProjection)
             .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
             .addIlt("buyDate", { it.buyDate }, { b, v -> b.buyDate = v }, { it.BUYDATE })
             // the relations are declared on demand: purchase and item reference each other

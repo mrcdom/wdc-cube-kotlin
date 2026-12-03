@@ -478,10 +478,10 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun theItemsOfAPurchase_areNotAskedAgainFromEachItem() {
+    fun anItemsPurchase_doesNotBringItsItems_theRepositoryOfItemsRefusesIt() {
         runBlocking {
             val pv = ProjectionValues
-            // every item would bring all the items of its purchase: the square of the collection
+            // every item would bring all the items of its purchase: the repository of items knows the way back
             val itemWithItsPurchasesItems = PurchaseItem().apply {
                 id = pv.i64
                 purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant; items = mutableListOf(PurchaseItem().apply { id = pv.i64 }) }
@@ -489,8 +489,11 @@ abstract class AbstractPurchaseRepositoryTest {
             assertFailsWith<InvalidRequestException> {
                 purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))
             }
+            assertFailsWith<InvalidRequestException> {
+                purchaseItemRepo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, itemWithItsPurchasesItems)
+            }
 
-            // the item's purchase, without the items again, is read
+            // the item's purchase, without its items, is read
             val items = purchaseItemRepo().fetch(
                 PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(
                     PurchaseItem().apply { id = pv.i64; this.purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant } },
