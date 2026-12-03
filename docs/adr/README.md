@@ -27,7 +27,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0019](0019-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted |
 | [0020](0020-design-tokens.md) | One set of design tokens, generated for every view technology | Accepted |
 | [0021](0021-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted |
-| [0022](0022-remote-alerts-in-the-users-language.md) | The remote views' alerts in the user's language too | Accepted; amends [0021](0021-ui-texts-in-one-catalog.md); what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md) |
+| [0022](0022-remote-alerts-in-the-users-language.md) | The remote views' alerts in the user's language too | Accepted; amends [0021](0021-ui-texts-in-one-catalog.md); what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error moved to [0041](0041-an-unexpected-error-is-a-counted-toast.md) |
 | [0023](0023-docker-compose-from-gradle-artifacts.md) | A compose setup with two instances, its image made from what Gradle built | Accepted |
 | [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md) |
 | [0025](0025-one-remote-transaction-per-user-at-a-time.md) | One remote transaction per user at a time: the other begins wait their turn | Accepted; supersedes the limits of [0008](0008-remote-transactions-over-rest.md) |
@@ -46,5 +46,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0038](0038-an-entity-met-again-is-not-the-same-rows.md) | An entity met again in a projection is not the same rows | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
 | [0039](0039-a-repository-says-which-collection-needs-a-limit.md) | A repository says which collection needs a limit | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
 | [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) |
+| [0041](0041-an-unexpected-error-is-a-counted-toast.md) | An unexpected error is a toast, one per error | Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

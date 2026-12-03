@@ -34,7 +34,7 @@ The generated files are committed. `MessagesCatalogTest` (in `:store-scripts`) f
 
 The presentation does not know the user's language. A presenter reports a `Message` (a key and its arguments: `br.com.wdc.store.presentation.i18n.Message`, made by its generated factory: `Message.errorSessionExpired()`), and each view translates it with its own `Messages`. The language is the platform's: the browser's (`navigator.language`) on the web, including the remote clients, the device's on iOS and Android, and Compose's `Locale.current`. On the remote views the message travels as `{"key": …, "args": {…}}` and is translated in the browser.
 
-On the remote views, an unexpected error on the host reaches the browser's alert as a message too: code `-3` (`RemoteRootPresenter.ALERT_MESSAGE`), with `args` = the key, then each argument's name and value. The bridges' own alert, for a page older than the host, takes its text from the application (`RemoteBridge.outdatedMessage`, `bridge.setOutdatedMessage`), from `browser.outdated`.
+On the remote views, an unexpected error on the host reaches the client as the root's `errorMessage`, a message like the others, shown as a toast. The bridges' own alert, for a page older than the host, takes its text from the application (`RemoteBridge.outdatedMessage`, `bridge.setOutdatedMessage`), from `browser.outdated`.
 
 Not in the catalog: **the causes of unexpected errors.** An exception's message comes from the code or the server, so it is shown as it is, inside `error.unexpectedWithCause`.
 

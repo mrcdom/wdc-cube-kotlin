@@ -25,8 +25,11 @@ class RootViewAndroid(app: AndroidNativeRootPresenter, scope: RootScope) : Abstr
     private lateinit var contentSlot: ViewSlot
     private val handler = Handler(Looper.getMainLooper())
 
-    /** The alert whose toast is on its way out of the scope: drawn once, however many times the view is drawn meanwhile. */
-    private var shownAlert: Message? = null
+    /**
+     * The count of unexpected errors already shown ([RootScope.errorSeq]): a toast when it changes, none when the root
+     * is drawn again for another reason. Starts at the count when the view is made: an error from before is not shown.
+     */
+    private var shownSeq: Int = scope.errorSeq
 
     override fun createView(): View = AndroidDom.build(appContext) {
         val root = parent()
@@ -67,17 +70,11 @@ class RootViewAndroid(app: AndroidNativeRootPresenter, scope: RootScope) : Abstr
     override fun doUpdate() {
         contentSlot.sync(scope.content?.let(::viewOf))
 
-        // The alert is shown once and then taken out of the scope — as an action, on the presenters' dispatcher: a view
-        // does not change its scope while it draws. Only the alert that was shown is taken out, not one that came after.
-        val alert = scope.errorMessage
-        if (alert == null) {
-            shownAlert = null
-        } else if (alert !== shownAlert) {
-            shownAlert = alert
-            showErrorToast(translate(alert)!!)
-            safeAction("dismiss the alert") {
-                if (scope.errorMessage === alert) scope.errorMessage = null
-            }
+        // a toast for each unexpected error, the same message twice included; the view never writes to the scope
+        val seq = scope.errorSeq
+        if (seq != shownSeq) {
+            shownSeq = seq
+            scope.errorMessage?.let { alert -> showErrorToast(translate(alert)!!) }
         }
     }
 

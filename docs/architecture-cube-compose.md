@@ -367,7 +367,7 @@ fun RootView(scope: RootScope) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         RenderSlot(scope.content)  // ← draws the child view
-        // scope.errorMessage (a Message) → Snackbar with messages.text(errorMessage)
+        // scope.errorSeq changed → a snackbar with messages.text(scope.errorMessage), over the content (one per error)
     }
 }
 ```
@@ -610,7 +610,7 @@ Every notice reaches the screen this way — the presenter puts a `Message` in i
 
 | Scope field | Drawn by | As |
 |-------------|----------|----|
-| `RootScope.errorMessage` (unexpected errors) | `RootView` | a `Snackbar` over the content, with an OK that clears it |
+| `RootScope.errorMessage`, `RootScope.errorSeq` (unexpected errors) | `RootView` | a snackbar over the content when the count changes — one per error, the same message twice included; the view never writes to the scope ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)) |
 | `LoginScope.errorMessage` (wrong credentials, too many sign-ins, session expired…) | `LoginView` | a band in the login card, above the button |
 | `CartScope.errorMessage` (empty cart, product gone, prices changed, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
 

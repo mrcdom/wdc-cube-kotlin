@@ -38,8 +38,9 @@ A nested scope arrives as the id of its view (`"<name>ViewId"`, or `"<name>ViewI
 A value the user typed that must not travel in the clear — the login's password — is set with
 `bridge.setFormField(vsid, "password", value, secret = true)`: the bridge ciphers it when the request goes out.
 
-The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached, and the
-Store's `-3`, a catalog message (`args` are the key, then each argument's name and value), translated here. The texts
+The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The
+Store's unexpected error is not an alert: the root view shows the root's `errorMessage` as a toast over the screen when
+`errorSeq` changes, one per error. The texts
 the bridge itself shows when it stops — the page is out of date, was opened in another tab, or needs a secure
 connection — are given to it in `Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`,
 `browser.insecure`).
