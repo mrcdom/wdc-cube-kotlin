@@ -572,9 +572,8 @@ class CubeNavigationTest {
     /** Presenter whose load only finishes when the [gate] opens — the slow I/O inside applyParameters. */
     private class SlowPresenter(override val app: TestApp, private val gate: kotlinx.coroutines.CompletableDeferred<Unit>, private val fail: Boolean) :
         br.com.wdc.framework.cube.CubePresenter {
-        private val scope = br.com.wdc.framework.cube.EmptyScope()
-
-        override fun scope(): br.com.wdc.framework.cube.Scope = scope
+        /** Shows nothing of its own: its scope has no fields. */
+        override val scope = br.com.wdc.framework.cube.EmptyScope()
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             gate.await()

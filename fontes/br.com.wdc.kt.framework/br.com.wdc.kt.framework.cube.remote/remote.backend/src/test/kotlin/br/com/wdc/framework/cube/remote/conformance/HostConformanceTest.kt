@@ -42,8 +42,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(emptyList())
         var onRemove: Action = Action.NOOP
     }
 
-    private class CounterPresenter(app: ConformanceApplication) : AbstractPresenter<ConformanceApplication>(app) {
-        val scope = bind(CounterScope())
+    private class CounterPresenter(app: ConformanceApplication) : AbstractPresenter<ConformanceApplication, CounterScope>(app, CounterScope()) {
 
         init {
             scope.onIncrement = action(1) { onIncrement() }

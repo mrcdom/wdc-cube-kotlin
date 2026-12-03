@@ -297,9 +297,9 @@ See [architecture-react.md](architecture-react.md) for full details of this moda
 **Presenters** encapsulate all of a screen's business logic. They are plain Kotlin classes with no dependency on a UI framework (the login's, simplified: the real one also tells the user of an offline database, of too many failed sign-ins and of an expired session):
 
 ```kotlin
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+// the scope is given when the presenter is made; a field change repaints the view: no update() calls
+class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
 
-    val scope = bind(LoginScope()) // a field change repaints the view: no update() calls
     private var ownerSlot: ScopeSlot? = null
 
     init {

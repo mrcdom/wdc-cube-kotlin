@@ -113,7 +113,6 @@ public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter : br/
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport;Lbr/com/wdc/framework/cube/Scope;)V
 	public final fun alert (Lkotlin/jvm/functions/Function0;I[Ljava/lang/Object;)V
 	public final fun alertUnexpectedError (Ljava/lang/String;)V
-	public final fun getScope ()Lbr/com/wdc/framework/cube/remote/BrowserScope;
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter$Companion {

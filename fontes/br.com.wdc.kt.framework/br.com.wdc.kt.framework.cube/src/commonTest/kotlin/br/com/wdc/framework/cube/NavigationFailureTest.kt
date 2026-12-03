@@ -48,8 +48,7 @@ class NavigationFailureTest {
 
     private class App : CubeApplication(listOf(GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)), PresenterBase {
         override val app: CubeApplication get() = this
-        val scope = bind(RootScope())
-        override fun scope(): Scope = scope
+        override val scope = RootScope()
 
         /** Another application, whose scope the broken place changes while this one navigates. */
         var other: App? = null
@@ -90,8 +89,7 @@ class NavigationFailureTest {
         val place: String? get() = newIntent().place?.placeName
     }
 
-    private class Guard(app: App) : AbstractCubePresenter<App>(app) {
-        val scope = bind(GuardScope())
+    private class Guard(app: App) : AbstractCubePresenter<App, GuardScope>(app, GuardScope()) {
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             if (app.locked) {
@@ -108,7 +106,7 @@ class NavigationFailureTest {
         }
     }
 
-    private class Plain(app: App, private val name: String) : AbstractCubePresenter<App>(app) {
+    private class Plain(app: App, private val name: String) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             when (name) {
                 "broken" -> {

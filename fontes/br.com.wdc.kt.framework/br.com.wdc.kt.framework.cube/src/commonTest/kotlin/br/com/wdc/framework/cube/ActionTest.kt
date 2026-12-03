@@ -33,8 +33,7 @@ class ActionTest {
         var onFail: Action = Action.NOOP
     }
 
-    private class ShopPresenter(app: App) : AbstractCubePresenter<App>(app) {
-        val scope = bind(ShopScope())
+    private class ShopPresenter(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {
         val moves = mutableListOf<Pair<Long?, Int?>>()
 
         init {
@@ -84,8 +83,7 @@ class ActionTest {
 
     @Test
     fun aCodeBoundTwice_failsWhenBinding() {
-        class Twice(app: App) : AbstractCubePresenter<App>(app) {
-            val scope = bind(ShopScope())
+        class Twice(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {
 
             init {
                 scope.onAdd = action(1) {}
@@ -103,8 +101,7 @@ class ActionTest {
         assertEquals(4, presenter.scope.count)
     }
 
-    private class SlowPresenter(app: App) : AbstractCubePresenter<App>(app) {
-        val scope = bind(ShopScope())
+    private class SlowPresenter(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {
         val log = mutableListOf<String>()
         val network = CompletableDeferred<Unit>()
 

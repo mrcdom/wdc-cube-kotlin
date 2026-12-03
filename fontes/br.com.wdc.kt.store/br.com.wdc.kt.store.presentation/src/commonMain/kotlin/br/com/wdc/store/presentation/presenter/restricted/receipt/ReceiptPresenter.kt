@@ -11,7 +11,7 @@ import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.Receip
 import br.com.wdc.store.presentation.exception.WrongParametersException
 import br.com.wdc.store.presentation.presenter.restricted.receipt.calls.ReceiptQuery
 
-class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ReceiptScope>(app, ReceiptScope()) {
 
     companion object {
         private val LOG = Log.getLogger("ReceiptPresenter")
@@ -19,7 +19,6 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     // :: Public Instance Fields
 
-    val scope = bind(ReceiptScope())
 
     // :: Internal Instance Fields
 

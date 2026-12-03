@@ -200,7 +200,7 @@ Every Compose entry point (web, desktop, Android, iOS) shows `StoreApp(app)`.
 ```mermaid
 graph TD
     subgraph "Presenter (commonMain)"
-        LP["LoginPresenter<br/>val scope = bind(LoginScope())"]
+        LP["LoginPresenter<br/>AbstractCubePresenter&lt;RootPresenter, LoginScope&gt;(app, LoginScope())"]
     end
 
     subgraph "View (view-compose)"

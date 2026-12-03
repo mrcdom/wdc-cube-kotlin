@@ -13,9 +13,8 @@ import br.com.wdc.framework.cube.CubePresenter
  */
 class TestPresenter(override val app: TestApp, val placeId: Int) : CubePresenter {
 
-    private val scope = EmptyScope()
-
-    override fun scope(): Scope = scope
+    /** Shows nothing of its own: its scope has no fields. */
+    override val scope = EmptyScope()
 
     var initialized = false
     var released = false

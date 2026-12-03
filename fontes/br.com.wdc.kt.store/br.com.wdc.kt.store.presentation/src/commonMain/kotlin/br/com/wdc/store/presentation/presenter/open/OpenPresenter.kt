@@ -16,10 +16,8 @@ import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
  */
 class OpenPresenter(override val app: RootPresenter) : CubePresenter {
 
-    /** A guard shows nothing of its own; its scope has no fields. */
-    private val scope = EmptyScope()
-
-    override fun scope(): Scope = scope
+    /** Shows nothing of its own: its scope has no fields. */
+    override val scope = EmptyScope()
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (app.subject != null) {

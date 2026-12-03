@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlin.math.ceil
 import kotlin.math.max
 
-class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(app) {
+class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, HomeScope>(app, HomeScope()) {
 
     companion object {
         private val LOG = Log.getLogger("HomePresenter")
@@ -42,7 +42,6 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(a
 
     // :: Public Instance Fields
 
-    val scope = bind(HomeScope())
 
     // :: Internal Instance Fields
 

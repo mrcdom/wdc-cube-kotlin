@@ -9,7 +9,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  *
  * The composition lives in scopes: a child hands its scope to its parent's slot, which puts it in a field of the
  * parent's scope, and what the views show is in fields too. Every scope belongs to its application (each presenter
- * has a scope, bound by its `bind`; a scope put in a field of a bound one is bound with it), and while a navigation of
+ * is made with its scope, bound in its constructor; a scope put in a field of a bound one is bound with it), and while a navigation of
  * that application runs, each field that changes keeps here, in the navigation's journal, the value it had first. A
  * redirect takes over the journal of the navigation it interrupts, so undoing it goes back to before the first one.
  * Undoing gives each field that value back, in the reverse order of their first changes, and asks for a repaint where

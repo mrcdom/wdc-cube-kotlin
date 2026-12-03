@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -27,7 +28,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
     }
 
     private class PlacePresenter(app: LibraryApplication, private val name: String) :
-        AbstractCubePresenter<LibraryApplication>(app) {
+        AbstractCubePresenter<LibraryApplication, EmptyScope>(app, EmptyScope()) {
 
         private var book: Long? = null
 
