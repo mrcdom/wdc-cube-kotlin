@@ -44,7 +44,7 @@ open class EnAuthNonce(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -80,7 +80,7 @@ open class EnAuthNonce(
     override fun getPrimaryKey(): UniqueKey<Record> = PK_AUTH_NONCE
     override fun `as`(alias: String): EnAuthNonce = EnAuthNonce(DSL.name(alias), this)
     override fun `as`(alias: Name): EnAuthNonce = EnAuthNonce(alias, this)
-    override fun `as`(alias: Table<*>): EnAuthNonce = EnAuthNonce(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnAuthNonce = EnAuthNonce(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnAuthNonce = EnAuthNonce(DSL.name(name), null)
 

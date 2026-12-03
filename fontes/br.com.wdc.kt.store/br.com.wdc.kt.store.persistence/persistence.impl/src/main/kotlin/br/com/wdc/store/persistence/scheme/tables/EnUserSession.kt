@@ -46,7 +46,7 @@ open class EnUserSession(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -93,7 +93,7 @@ open class EnUserSession(
     override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_US_REFRESH)
     override fun `as`(alias: String): EnUserSession = EnUserSession(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUserSession = EnUserSession(alias, this)
-    override fun `as`(alias: Table<*>): EnUserSession = EnUserSession(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnUserSession = EnUserSession(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnUserSession = EnUserSession(DSL.name(name), null)
 

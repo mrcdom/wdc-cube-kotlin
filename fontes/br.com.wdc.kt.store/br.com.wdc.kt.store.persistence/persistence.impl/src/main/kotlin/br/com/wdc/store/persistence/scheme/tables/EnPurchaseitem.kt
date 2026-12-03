@@ -44,7 +44,7 @@ open class EnPurchaseitem(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -84,7 +84,7 @@ open class EnPurchaseitem(
     override fun getPrimaryKey(): UniqueKey<Record> = PK_PURCHASEITEM
     override fun `as`(alias: String): EnPurchaseitem = EnPurchaseitem(DSL.name(alias), this)
     override fun `as`(alias: Name): EnPurchaseitem = EnPurchaseitem(alias, this)
-    override fun `as`(alias: Table<*>): EnPurchaseitem = EnPurchaseitem(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnPurchaseitem = EnPurchaseitem(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnPurchaseitem = EnPurchaseitem(DSL.name(name), null)
 
