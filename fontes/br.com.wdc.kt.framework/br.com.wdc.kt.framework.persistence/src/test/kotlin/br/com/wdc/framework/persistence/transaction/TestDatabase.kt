@@ -24,6 +24,10 @@ class TestDatabase(name: String) : AutoCloseable {
     @Volatile
     var failNextCommit = false
 
+    /** Runs inside each connection's rollback, before it happens: a test holds a rollback there. */
+    @Volatile
+    var onRollback: (() -> Unit)? = null
+
     val dataSource: DataSource = object : DataSource by h2 {
         override fun getConnection(): Connection = track(h2.connection)
     }
@@ -46,6 +50,14 @@ class TestDatabase(name: String) : AutoCloseable {
                         openConnections.decrementAndGet()
                     }
                     real.close()
+                    null
+                }
+                "rollback" -> if (args.isNullOrEmpty()) {
+                    onRollback?.invoke()
+                    real.rollback()
+                    null
+                } else {
+                    real.rollback(args[0] as java.sql.Savepoint)
                     null
                 }
                 "commit" -> {
