@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -147,11 +148,13 @@ abstract class Scope {
     // :: What a navigation that fails gives back
 
     /**
-     * The application this scope belongs to: set when the scope of a presenter is bound to it — by the navigation
-     * that creates the presenter, or by the application for its own scope —, and passed on to every scope held in its
-     * fields, the rows included, as they come in. While a navigation of that application runs, each field that changes
+     * The application this scope belongs to: set by the presenter's `bind` (the application's `bind` for its own scope;
+     * the navigation, for a presenter that implements [CubePresenter] itself), and passed on to every scope held in a
+     * field of this one or in a list declared with [scopes], as it comes in — not to a scope inside a plain list, a map
+     * or a value. While a navigation of that application runs, each field that changes
      * gives its first value to that navigation's journal ([ScopeJournal]), and a navigation that fails gives it back.
      */
+    @Volatile
     private var app: CubeApplication? = null
 
     /** Binds this scope, and every scope held in its fields, to [app]. */

@@ -27,6 +27,9 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
      */
     internal var journal: ScopeJournal = ScopeJournal()
         private set
+
+    /** The commit started: from then on, a failure leaves the new composition as it is. */
+    private var committed = false
     private var notInterrupted: Boolean = true
 
 
@@ -90,12 +93,14 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             }
 
             if (notInterrupted) {
+                committed = true
                 commit(nextPresenters)
             }
             return result
         } catch (caught: Throwable) {
-            // an Error too: whatever the failure, the slot is given back, or no navigation would ever run again
-            if (notInterrupted) {
+            // an Error too: whatever the failure, the slot is given back, or no navigation would ever run again. A
+            // failure after the commit started (a release, the history) is not undone: the new composition stands
+            if (notInterrupted && !committed) {
                 rollback(caught)
             }
             throw caught
@@ -185,8 +190,9 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     /**
      * Puts the composition from before back as it was, without walking the places again: the presenters this
      * navigation created are released (leaves first), every scope field it changed gets back its first value
-     * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back. No `applyParameters` runs on the way back, so
-     * no rule that depends on data (a guard) can lead elsewhere. What fails here goes along with [caught].
+     * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back — whatever fails here, which
+     * goes along with [caught]. No `applyParameters` runs on the way back, so no rule that depends on data (a guard)
+     * can lead elsewhere.
      */
     private fun rollback(caught: Throwable) {
         try {
@@ -204,8 +210,13 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 if (undoFailed !== caught) caught.addSuppressed(undoFailed)
             }
         } finally {
-            app.updateHistory()
-            app.endNavigation(success = false)
+            try {
+                app.updateHistory()
+            } catch (historyFailed: Throwable) {
+                if (historyFailed !== caught) caught.addSuppressed(historyFailed)
+            } finally {
+                app.endNavigation(success = false)
+            }
         }
     }
 
@@ -221,6 +232,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
 
             // Release non-accepted created and replaced presenters (leaf-first)
             curPresenterMap.putAll(newPresenterMap)
+            newPresenterMap.clear()
             if (curPresenterMap.isNotEmpty()) {
                 releasePresenters(curPresenterMap)
             }

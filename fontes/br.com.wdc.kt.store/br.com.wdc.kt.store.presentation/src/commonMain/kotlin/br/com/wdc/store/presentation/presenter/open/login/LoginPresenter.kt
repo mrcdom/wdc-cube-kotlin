@@ -1,5 +1,7 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CancellationException
 import br.com.wdc.framework.commons.lang.CoerceUtils
 import br.com.wdc.framework.commons.log.Log
@@ -142,16 +144,18 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter>(
         try {
             HomeKeys(app).flip()
             scope.loading = false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (caught: Exception) {
-            LOG.error("The home did not open after the sign-in", caught)
-            try {
-                app.undoSignIn()
-            } catch (undoFailed: Exception) {
-                caught.addSuppressed(undoFailed)
+        } catch (caught: Throwable) {
+            // whatever stopped the home — an Error, a cancellation too —, nobody is left signed in on the login
+            withContext(NonCancellable) {
+                try {
+                    app.undoSignIn()
+                } catch (undoFailed: Exception) {
+                    caught.addSuppressed(undoFailed)
+                }
             }
             scope.loading = false
+            if (caught !is Exception || caught is CancellationException) throw caught
+            LOG.error("The home did not open after the sign-in", caught)
             alertHomeFailed(caught)
         }
     }

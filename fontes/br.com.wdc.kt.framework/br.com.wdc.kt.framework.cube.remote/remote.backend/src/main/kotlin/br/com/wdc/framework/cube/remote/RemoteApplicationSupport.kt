@@ -307,6 +307,26 @@ class RemoteApplicationSupport(
 
     private fun isClaimed(): Boolean = synchronized(connectionLock) { claimed }
 
+    /** Copies what the user typed into the scopes of the views, before the events of the same message. */
+    private fun syncForms(request: Map<String, Any?>) {
+        for ((key, value) in request) {
+            val view = viewMap[key] ?: continue
+            @Suppress("UNCHECKED_CAST")
+            val formData = value as? Map<String, Any?> ?: continue
+            try {
+                view.syncClientToServer(formData)
+            } catch (e: ClientInputException) {
+                // what the client sent cannot be taken: discarded, and the view drawn again as it is
+                discarded("form data of $key", e)
+                view.update()
+            } catch (e: Throwable) {
+                // the application's own failure: told as one of an event is, and the message goes on
+                app.alertUnexpectedError(LOG, "Unexpected error", e)
+                view.update()
+            }
+        }
+    }
+
     /**
      * Runs a client message of the connection attached ([receive] decides which connection that is) — the handshake,
      * or what the user typed and then the events — and answers it.
@@ -463,23 +483,9 @@ class RemoteApplicationSupport(
             processedRequestId = requestId
         }
 
-        // what the user typed, before the events
-        for ((key, value) in request) {
-            val view = viewMap[key] ?: continue
-            @Suppress("UNCHECKED_CAST")
-            val formData = value as? Map<String, Any?> ?: continue
-            try {
-                view.syncClientToServer(formData)
-            } catch (e: ClientInputException) {
-                // what the client sent cannot be taken: discarded, and the view drawn again as it is
-                discarded("form data of $key", e)
-                view.update()
-            } catch (e: Throwable) {
-                // the application's own failure: told as one of an event is, and the message goes on
-                app.alertUnexpectedError(LOG, "Unexpected error", e)
-                view.update()
-            }
-        }
+        // what the user typed, before the events — as an action of the application: never in the middle of a navigation
+        // that runs as one, which a failure would undo along with what the user typed
+        app.runAction { syncForms(request) }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
         if (events.isNullOrEmpty()) return false

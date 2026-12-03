@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CompletableDeferred
@@ -36,6 +37,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     var fragment: String? = null
         protected set
 
+    /** The navigation running, whose journal a changed scope field reaches; read from any thread. */
+    @Volatile
     internal var navigation: CubeNavigation<*>? = null
 
     /** Completes when the running navigation (with its redirects) finishes: `true` if it committed. */

@@ -56,6 +56,19 @@ class NavigationFailureTest {
 
         /** Whether the broken place changes the guard's label and changes it back before it fails. */
         var flickerLabel = false
+
+        /** Whether the broken place takes the root's content away before it fails. */
+        var clearsRoot = false
+
+        /** Whether releasing the broken place changes the guard's label. */
+        var releaseTouchesGuard = false
+
+        /** Whether writing the history fails. */
+        var historyFails = false
+
+        override fun updateHistory() {
+            if (historyFails) throw IllegalStateException("history failed")
+        }
         override fun commitComputedState() = super<CubeApplication>.commitComputedState()
         override fun release() = super<CubeApplication>.release()
 
@@ -100,6 +113,7 @@ class NavigationFailureTest {
             when (name) {
                 "broken" -> {
                     app.other?.scope?.content = EmptyScope()
+                    if (app.clearsRoot) app.scope.content = null
                     // a field changed and changed back: given back the value it has, it asks for no repaint
                     if (app.flickerLabel) {
                         val guard = app.getPresenter(GUARD.id) as Guard
@@ -135,6 +149,7 @@ class NavigationFailureTest {
 
         override fun release() {
             app.log += "$name released"
+            if (name == "broken" && app.releaseTouchesGuard) (app.getPresenter(GUARD.id) as Guard).scope.label = "released"
         }
     }
 
@@ -257,7 +272,7 @@ class NavigationFailureTest {
     }
 
     @Test
-    fun theJournalBelongsToTheApplication_aChangeToAnotherIsNotUndone() = runTest {
+    fun aFieldGoesToItsOwnApplicationsNavigation_aChangeToAnotherIsNotUndone() = runTest {
         val other = App()
         val app = App()
         app.other = other
@@ -299,6 +314,50 @@ class NavigationFailureTest {
         assertEquals("inside", app.guard.scope.label)
         assertEquals(1, app.guard.scope.visits)
         assertEquals(before + 4, app.guard.scope.repaints)
+    }
+
+    @Test
+    fun theApplicationsOwnScope_boundByBind_getsItsValuesBack() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.clearsRoot = true
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        assertSame(app.guard.scope, app.scope.content)
+    }
+
+    @Test
+    fun whatTheReleaseOfACreatedPresenterChanges_isUndoneToo() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.guard.scope.label = "inside"
+        app.releaseTouchesGuard = true
+
+        assertFailsWith<IllegalStateException> { app.flip(BROKEN) }
+
+        assertEquals(listOf("broken released"), app.log)
+        assertEquals("inside", app.guard.scope.label)
+    }
+
+    @Test
+    fun aFailureAfterTheCommitStarted_leavesTheNewComposition_andTheWayFree() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.historyFails = true
+
+        val failure = assertFailsWith<IllegalStateException> { app.flip(OUTSIDE) }
+
+        // the navigation went through: what failed after it is thrown, and nothing is undone
+        assertEquals("history failed", failure.message)
+        assertEquals("failure-outside", app.place)
+        assertNotNull(app.getPresenter(OUTSIDE.id))
+        assertNull(app.getPresenter(GUARD.id))
+        assertEquals(listOf("inside released", "guard released"), app.log)
+        assertNull(app.navigation)
+
+        app.historyFails = false
+        assertTrue(withTimeout(1000) { app.flip(INSIDE) })
     }
 
     @Test
