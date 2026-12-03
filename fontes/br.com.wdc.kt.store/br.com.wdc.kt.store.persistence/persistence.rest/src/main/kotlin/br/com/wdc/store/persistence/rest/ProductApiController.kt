@@ -162,7 +162,7 @@ internal object ProductApiController {
         val id = imageId(call)
         val imageBytes = call.bodyBytes()
         // an update of the image field, by the product policy
-        ProductDataPolicy.POLICY.accessFor(call.request.principal).checkUpdate(
+        call.accessTo(ProductDataPolicy.POLICY).checkUpdate(
             Product().apply { this.id = id; image = imageBytes },
             Product().apply { image = ProjectionValues.bin },
         ) { _, projection -> repo().fetchById(id, projection) }

@@ -72,7 +72,7 @@ class DataAccessDecisionsTest {
             val line = OrderLine().apply { id = 10L; quantity = 1; order = Order().apply { id = 2L; customer = owner } }
             val order = Order().apply { id = 1L; status = "open"; lines = mutableListOf(line) }
 
-            ORDER_POLICY.accessFor(null).prepareRead(OrderCriteria()).apply(order)
+            ORDER_POLICY.unrestrictedAccess().prepareRead(OrderCriteria()).apply(order)
 
             assertNull(owner.secret)
             assertEquals("C", owner.name, "and nothing else is touched")

@@ -238,7 +238,7 @@ class DataPolicyTest {
 
     @Test
     fun aNewRowAndItsChildren_comeWithoutTheirKeys_withSecurityOrWithout() = runBlocking {
-        for (access in listOf(ORDER_POLICY.accessFor(me("CLIENT")), ORDER_POLICY.accessFor(null))) {
+        for (access in listOf(ORDER_POLICY.accessFor(me("CLIENT")), ORDER_POLICY.unrestrictedAccess())) {
             val e = assertFailsWith<InvalidRequestException> {
                 access.checkCreate(Order().apply { id = 99L; status = "new"; customer = Customer().apply { id = ME } })
             }
@@ -451,8 +451,15 @@ class DataPolicyTest {
     // :: Security off
 
     @Test
+    fun aRequestWithNobodyBehindIt_isRefused_neverTakenForSecurityOff() {
+        // "security is off" is asked by name (unrestrictedAccess): a missing requester is not it
+        assertFailsWith<AccessDeniedException> { CUSTOMER_POLICY.accessFor(null) }
+        assertFailsWith<AccessDeniedException> { ORDER_POLICY.accessFor(null) }
+    }
+
+    @Test
     fun withoutSecurity_everyRowAndField_butTheWriteOnlyOnes() = runBlocking {
-        val access = CUSTOMER_POLICY.accessFor(null)
+        val access = CUSTOMER_POLICY.unrestrictedAccess()
         val criteria = CustomerCriteria().login.eq("jdoe")
         val plan = access.prepareRead(criteria)
         assertTrue(criteria.anyOf.isEmpty())
@@ -472,7 +479,7 @@ class DataPolicyTest {
 
         // in a related row too: the repository's default may go into relations
         val order = Order().apply { id = 1L; customer = Customer().apply { id = 2L; name = "C"; secret = "digest" } }
-        ORDER_POLICY.accessFor(null).prepareRead(OrderCriteria()).apply(order)
+        ORDER_POLICY.unrestrictedAccess().prepareRead(OrderCriteria()).apply(order)
         assertEquals("C", order.customer!!.name)
         assertNull(order.customer!!.secret)
 

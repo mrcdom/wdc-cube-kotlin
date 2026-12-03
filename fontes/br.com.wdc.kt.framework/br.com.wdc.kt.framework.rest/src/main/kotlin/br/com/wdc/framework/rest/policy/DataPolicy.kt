@@ -1,5 +1,6 @@
 package br.com.wdc.framework.rest.policy
 
+import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.criteria.Criteria
 import br.com.wdc.framework.rest.security.RestPrincipal
 
@@ -45,12 +46,15 @@ class DataPolicy<E : Any, C : Criteria>(val entity: EntityDescriptor<E, C>, decl
     fun grantsOf(role: String): List<DataGrant<E, C>> = grantsByRole[role] ?: emptyList()
 
     /**
-     * What the requester may do. Without a requester — security is off, in local or test mode — every row and every
-     * field is reached and every write passes, but for the write-only fields ([EntityDescriptor.Builder.writeOnly]),
-     * which nobody reads; a read without a projection keeps the repository's own default.
+     * What the requester may do, by their roles. There must be one: a request with nobody behind it is refused
+     * ([AccessDeniedException]) — it is never taken for "security is off", which is asked by name
+     * ([unrestrictedAccess]). A route of an API with security lets no anonymous caller this far; this keeps a new
+     * one that forgets to from handing an anonymous caller everything. [RestCall.accessTo] picks the one for a call.
+     *
+     * @throws AccessDeniedException without a requester
      */
     fun accessFor(requester: RestPrincipal?): DataAccess<E, C> {
-        if (requester == null) return DataAccess(entity, null, listOf(DataGrant.unrestricted(entity)))
+        if (requester == null) throw AccessDeniedException("Access denied")
         val grants = ArrayList<DataGrant<E, C>>()
         for (role in requester.roles) {
             // a grant shared by two roles counts once
@@ -58,6 +62,13 @@ class DataPolicy<E : Any, C : Criteria>(val entity: EntityDescriptor<E, C>, decl
         }
         return DataAccess(entity, requester, grants)
     }
+
+    /**
+     * Everything, for an API without security (local or test mode): every row and every field is reached and every
+     * write passes, but for the write-only fields ([EntityDescriptor.Builder.writeOnly]), which nobody reads; a read
+     * without a projection keeps the repository's own default.
+     */
+    fun unrestrictedAccess(): DataAccess<E, C> = DataAccess(entity, null, listOf(DataGrant.unrestricted(entity)))
 
     class Builder<E : Any, C : Criteria> internal constructor(private val entity: EntityDescriptor<E, C>) {
         internal val grantsByRole = LinkedHashMap<String, MutableList<DataGrant<E, C>>>()

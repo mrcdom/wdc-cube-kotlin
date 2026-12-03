@@ -92,7 +92,7 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
 
     /**
      * The entity's data policy. When set — before [register] — it is the only authorization of these routes: each
-     * request is checked and adapted by `policy.accessFor(principal)` (reads restricted and shaped, writes checked,
+     * request is checked and adapted by `call.accessTo(policy)` (reads restricted and shaped, writes checked,
      * delete restricted), and [rule], [scope], [sanitizeProjection] and [sanitizeOutput] are not consulted. Its criteria
      * type must be this RPC's.
      */
@@ -201,7 +201,7 @@ class RepositoryRpc<E : Any, C : Any, K : Any>(
     /** What the caller may do, by the [policy]; `null` without one. */
     @Suppress("UNCHECKED_CAST")
     private fun access(call: RestCall): DataAccess<E, Criteria>? =
-        (policy as DataPolicy<E, Criteria>?)?.accessFor(call.request.principal)
+        (policy as DataPolicy<E, Criteria>?)?.let(call::accessTo)
 
     @Suppress("UNCHECKED_CAST")
     private fun asCriteria(criteria: C): Criteria = criteria as? Criteria

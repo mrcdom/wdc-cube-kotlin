@@ -1,5 +1,8 @@
 package br.com.wdc.framework.rest
 
+import br.com.wdc.framework.domain.criteria.Criteria
+import br.com.wdc.framework.rest.policy.DataAccess
+import br.com.wdc.framework.rest.policy.DataPolicy
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.domain.codec.ModelCodec
@@ -274,4 +277,11 @@ class RestCall internal constructor(
     } catch (_: DateTimeParseException) {
         throw mismatch(name, value, typeName)
     }
+
+    /**
+     * What this call may do with the entities of [policy]: by the caller's roles in an API with security — a call
+     * with no caller is refused ([AccessDeniedException]) —, everything in one without ([DataPolicy.unrestrictedAccess]).
+     */
+    fun <E : Any, C : Criteria> accessTo(policy: DataPolicy<E, C>): DataAccess<E, C> =
+        if (api.security == null) policy.unrestrictedAccess() else policy.accessFor(request.principal)
 }
