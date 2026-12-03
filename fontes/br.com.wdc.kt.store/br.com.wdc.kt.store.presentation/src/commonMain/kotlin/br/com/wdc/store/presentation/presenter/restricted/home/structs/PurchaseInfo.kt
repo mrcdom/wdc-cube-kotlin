@@ -1,5 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.home.structs
 
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.store.domain.product.Product
@@ -40,7 +42,7 @@ class PurchaseInfo : ScopeValue {
             val prj = Purchase()
             prj.id = pv.i64
             prj.buyDate = pv.instant
-            prj.items = mutableListOf(itemPrj)
+            prj.items = pv.singletonList(itemPrj, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
 
             return prj
         }

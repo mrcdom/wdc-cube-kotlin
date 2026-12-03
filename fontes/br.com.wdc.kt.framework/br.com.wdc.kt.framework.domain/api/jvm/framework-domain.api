@@ -353,6 +353,7 @@ public final class br/com/wdc/framework/domain/repository/RowCap {
 	public final fun checkSlice (II)V
 	public final fun fetched (ILjava/util/List;)Ljava/util/List;
 	public final fun queryLimit (II)I
+	public final fun requireLimit (Ljava/util/Collection;Ljava/lang/String;I)V
 }
 
 public abstract class br/com/wdc/framework/domain/resource/ResourceCall {

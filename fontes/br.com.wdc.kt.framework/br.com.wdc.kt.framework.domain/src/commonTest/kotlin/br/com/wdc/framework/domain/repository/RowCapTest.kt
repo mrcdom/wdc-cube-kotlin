@@ -1,5 +1,6 @@
 package br.com.wdc.framework.domain.repository
 
+import kotlin.test.assertTrue
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionList
 import kotlin.test.Test
@@ -38,5 +39,23 @@ class RowCapTest {
         assertFailsWith<InvalidRequestException> { ProjectionList(Unit, null, limit = -1) }
         assertFailsWith<InvalidRequestException> { ProjectionList(Unit, null, offset = -1) }
         ProjectionList(Unit, null, limit = 0, offset = 0)
+    }
+
+    @Test
+    fun requireLimit_asksASliceOfAtMostTheMaximum_whenTheCollectionIsProjected() {
+        // not projected: nothing asked
+        RowCap.requireLimit(null, "items", 50)
+        RowCap.requireLimit(emptyList<Any>(), "items", 50)
+        // projected with a limit up to the maximum: fine
+        RowCap.requireLimit(ProjectionList("~", null, limit = 50), "items", 50)
+        RowCap.requireLimit(ProjectionList("~", null, limit = 1, offset = 100), "items", 50)
+
+        val withoutLimit = assertFailsWith<InvalidRequestException> { RowCap.requireLimit(listOf("~"), "items", 50) }
+        assertTrue("'items'" in withoutLimit.message!! && "50" in withoutLimit.message!!, withoutLimit.message)
+        assertFailsWith<InvalidRequestException> { RowCap.requireLimit(ProjectionList("~", null), "items", 50) }
+        assertFailsWith<InvalidRequestException> { RowCap.requireLimit(ProjectionList("~", null, offset = 10), "items", 50) }
+        assertFailsWith<InvalidRequestException> { RowCap.requireLimit(ProjectionList("~", null, limit = 0), "items", 50) }
+        val above = assertFailsWith<InvalidRequestException> { RowCap.requireLimit(ProjectionList("~", null, limit = 51), "items", 50) }
+        assertTrue("at most 50" in above.message!!, above.message)
     }
 }

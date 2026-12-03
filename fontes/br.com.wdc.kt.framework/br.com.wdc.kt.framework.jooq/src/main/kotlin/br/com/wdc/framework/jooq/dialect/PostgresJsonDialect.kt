@@ -57,6 +57,8 @@ object PostgresJsonDialect : JsonDialect {
 
     override fun supportsOrderedAggregation(): Boolean = true
 
+    override fun supportsCorrelatedDerivedTable(): Boolean = true
+
     private fun valueExpr(e: JsonFieldEntry, args: MutableList<QueryPart>): String {
         val ph = "{${args.size}}"
         args.add(e.field)

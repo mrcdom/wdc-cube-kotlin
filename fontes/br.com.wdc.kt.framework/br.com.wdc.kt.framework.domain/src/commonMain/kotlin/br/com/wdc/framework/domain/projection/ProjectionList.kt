@@ -12,8 +12,8 @@ import br.com.wdc.framework.domain.repository.RowCap
  *
  * @param bean the item shape.
  * @param criteria the child entity's criteria (with the order).
- * @param limit maximum child rows to bring, at most [RowCap.MAX_ROWS], or `null` for all — and then a collection of
- *   more rows than the cap is refused by the query, not cut. Order too, or the cut is arbitrary.
+ * @param limit maximum child rows to bring, at most [RowCap.MAX_ROWS], or `null` for all — unless the repository asks
+ *   for a limit on that collection ([RowCap.requireLimit]). Order too, or the cut is arbitrary.
  * @param offset child rows to skip before starting, or `null` for none. Order too, or the skip is
  *   arbitrary.
  */

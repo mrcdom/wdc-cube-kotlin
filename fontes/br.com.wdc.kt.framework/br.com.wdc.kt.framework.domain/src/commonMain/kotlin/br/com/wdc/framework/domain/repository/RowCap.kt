@@ -1,6 +1,7 @@
 package br.com.wdc.framework.domain.repository
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.projection.HasSlice
 
 /**
  * The most rows a query of a repository returns, and the slices it accepts — part of the repository's contract, the
@@ -10,8 +11,9 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
  * that would bring more rows is refused too, instead of cut short: a list cut at the cap would look complete to whoever
  * shows it. The caller pages it with `limit` and `offset`, or with `fetchPage`.
  *
- * The same holds for each **collection** a projection asks for (the items of a purchase): its `limit` is refused above
- * the cap, and without a limit a collection of more rows than the cap is refused, for every row that has one.
+ * A **collection** a projection asks for (the items of a purchase) has its `limit` refused above the cap. Without a
+ * limit it comes whole: which collection of its data may grow so that it must be asked with a limit is for the
+ * repository to say, in the check of the projections it is asked for — [requireLimit].
  *
  * An implementation of [ReadOnlyRepository.fetch] queries with [queryLimit] and returns through [fetched]; the default
  * [ReadOnlyRepository.fetchPage] checks the page with [checkPage]; a remote client checks before sending.
@@ -61,5 +63,23 @@ object RowCap {
     fun checkPage(page: Int, pageSize: Int) {
         if (page < 0) throw InvalidRequestException("'page' must not be negative")
         if (pageSize !in 1..MAX_ROWS) throw InvalidRequestException("'pageSize' must be between 1 and $MAX_ROWS")
+    }
+
+    /**
+     * For a repository's check of the projections it is asked for: the collection [name] of a row may grow so that it
+     * must be asked with a limit, of at most [max] rows — a slice the caller pages with its offset. A collection not
+     * projected (`null` or empty) asks for nothing.
+     *
+     * @throws InvalidRequestException if the collection is projected without a limit, or with one above [max]
+     */
+    fun requireLimit(collection: Collection<*>?, name: String, max: Int) {
+        if (collection.isNullOrEmpty()) return
+        val limit = (collection as? HasSlice)?.limit
+        if (limit == null || limit < 1) {
+            throw InvalidRequestException("The collection '$name' must be asked with a limit (at most $max)")
+        }
+        if (limit > max) {
+            throw InvalidRequestException("The 'limit' of the collection '$name' must be at most $max")
+        }
     }
 }

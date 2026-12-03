@@ -43,6 +43,7 @@ public abstract interface class br/com/wdc/framework/jooq/JsonDialect {
 	public abstract fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public abstract fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;
+	public fun supportsCorrelatedDerivedTable ()Z
 	public fun supportsOrderedAggregation ()Z
 }
 
@@ -54,6 +55,7 @@ public final class br/com/wdc/framework/jooq/JsonDialect$DefaultImpls {
 	public static fun initialize (Lbr/com/wdc/framework/jooq/JsonDialect;Ljava/sql/Connection;)V
 	public static fun insertAndSelect (Lbr/com/wdc/framework/jooq/JsonDialect;Lorg/jooq/DSLContext;Lorg/jooq/InsertReturningStep;Lorg/jooq/Table;Ljava/lang/String;Lorg/jooq/Field;Ljava/util/Map;)Ljava/lang/String;
 	public static fun jsonArrayAgg (Lbr/com/wdc/framework/jooq/JsonDialect;Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
+	public static fun supportsCorrelatedDerivedTable (Lbr/com/wdc/framework/jooq/JsonDialect;)Z
 	public static fun supportsOrderedAggregation (Lbr/com/wdc/framework/jooq/JsonDialect;)Z
 }
 
@@ -191,6 +193,7 @@ public final class br/com/wdc/framework/jooq/dialect/H2JsonDialect : br/com/wdc/
 	public fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;
+	public fun supportsCorrelatedDerivedTable ()Z
 	public fun supportsOrderedAggregation ()Z
 	public static final fun toBase64 ([B)Ljava/lang/String;
 }
@@ -202,6 +205,7 @@ public final class br/com/wdc/framework/jooq/dialect/PostgresJsonDialect : br/co
 	public fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;
+	public fun supportsCorrelatedDerivedTable ()Z
 	public fun supportsOrderedAggregation ()Z
 }
 

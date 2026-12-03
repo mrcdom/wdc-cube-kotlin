@@ -117,12 +117,16 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         /**
          * What a query that starts from the purchases must not be asked for.
          *
+         * The items of a purchase without a limit: nothing bounds how many items a purchase has, so they are asked as a
+         * slice of at most [PurchaseRepository.MAX_ITEMS], paged with its offset.
+         *
          * The items of a purchase do not bring the purchase's items again: an item's `purchase` is the way back of
          * the purchase's `items`, so each of the N items would carry all N — and the way round could be followed again
          * from there, any number of times. Refusing the first turn leaves none. (The repository of items says the same
          * of the queries that start from it.)
          */
         private fun checkProjection(projection: Purchase) {
+            RowCap.requireLimit(projection.items, "items", PurchaseRepository.MAX_ITEMS)
             if (projection.items?.any { !it.purchase?.items.isNullOrEmpty() } == true) {
                 throw InvalidRequestException("The items of a purchase do not bring its items again")
             }

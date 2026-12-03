@@ -95,7 +95,7 @@ class SchemaMigrationTest {
     }
 
     @Test
-    fun newDatabase_hasTheOrderingIndexes_andAVariableLengthImage() {
+    fun newDatabase_hasTheOrderingAndForeignKeyIndexes_andAVariableLengthImage() {
         newDatabase().use { fresh ->
             DBCreate().withConnection(fresh).withSkipReset().run()
             assertEquals(
@@ -104,8 +104,12 @@ class SchemaMigrationTest {
                     "EN_PRODUCT | IX_PRODUCT_PRICE | PRICE",
                     "EN_PURCHASEITEM | IX_PURCHASEITEM_AMOUNT | AMOUNT",
                     "EN_PURCHASEITEM | IX_PURCHASEITEM_PRICE | PRICE",
+                    "EN_PURCHASEITEM | IX_PURCHASEITEM_PRODUCT | PRODUCTID",
+                    "EN_PURCHASEITEM | IX_PURCHASEITEM_PURCHASE | PURCHASEID",
                     "EN_PURCHASE | IX_PURCHASE_BUYDATE | BUYDATE",
+                    "EN_PURCHASE | IX_PURCHASE_USER | USERID",
                     "EN_USER | IX_USER_NAME | NAME",
+                    "EN_USER_SESSION | IX_USER_SESSION_USER | USERID",
                     "EN_USER | IX_USER_USERNAME | USERNAME",
                 ),
                 fresh.orderingIndexes(),

@@ -119,6 +119,8 @@ class DBCreate {
                 "CREATE SEQUENCE IF NOT EXISTS SQ_PURCHASE START WITH 1 INCREMENT BY 1",
                 // backs MOST_RECENT_PURCHASE_FIRST and EARLIEST_PURCHASE_FIRST of PurchaseCriteria
                 "CREATE INDEX IX_PURCHASE_BUYDATE ON EN_PURCHASE (BUYDATE)",
+                // each foreign key has its index: PostgreSQL does not make one (H2 does)
+                "CREATE INDEX IX_PURCHASE_USER ON EN_PURCHASE (USERID)",
             )
             mustResetDb = true
         }
@@ -140,6 +142,9 @@ class DBCreate {
                 // back MOST_EXPENSIVE_FIRST and LARGEST_QUANTITY_FIRST of PurchaseItemCriteria
                 "CREATE INDEX IX_PURCHASEITEM_PRICE ON EN_PURCHASEITEM (PRICE)",
                 "CREATE INDEX IX_PURCHASEITEM_AMOUNT ON EN_PURCHASEITEM (AMOUNT)",
+                // the items of a purchase are read by it; a product's items, when the product is deleted
+                "CREATE INDEX IX_PURCHASEITEM_PURCHASE ON EN_PURCHASEITEM (PURCHASEID)",
+                "CREATE INDEX IX_PURCHASEITEM_PRODUCT ON EN_PURCHASEITEM (PRODUCTID)",
             )
             mustResetDb = true
         }
@@ -172,6 +177,8 @@ class DBCreate {
                     CONSTRAINT FK_US_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
                     CONSTRAINT UQ_US_REFRESH UNIQUE (REFRESH_TOKEN)
                 )""",
+                // a user's sessions are ended by it
+                "CREATE INDEX IX_USER_SESSION_USER ON EN_USER_SESSION (USERID)",
             )
         }
 
@@ -214,6 +221,7 @@ class DBCreate {
             .run(Migration_0011_LoginFailureTable(conn))
             .run(Migration_0012_UniqueLoginKey(conn))
             .run(Migration_0013_ProductNameCaseSensitive(conn))
+            .run(Migration_0014_ForeignKeyIndexes(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

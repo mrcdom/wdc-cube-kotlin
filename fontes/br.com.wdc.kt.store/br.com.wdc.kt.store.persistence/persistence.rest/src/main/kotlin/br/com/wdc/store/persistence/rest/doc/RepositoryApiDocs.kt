@@ -44,9 +44,9 @@ object RepositoryApiDocs {
 
         **Rows.** A query returns at most 1000 rows. A `limit` or `pageSize` above that is refused
         with 400, and so is a `fetch` without `limit` that would bring more — it is not cut short:
-        page it with `limit` and `offset`, or with `fetch-page`. The same holds for each collection a
-        projection asks for (the items of a purchase): its `limit` above 1000 is refused, and so is a
-        collection without one that holds more rows. An item's purchase does not bring its items
+        page it with `limit` and `offset`, or with `fetch-page`. A collection a projection asks for has
+        its `limit` above 1000 refused. The items of a purchase are asked as a slice: without a `limit`
+        (at most 1000) they are refused with 400; page them with `offset`. An item's purchase does not bring its items
         (item → purchase → items): that is refused with 400; ask the purchase for them.
 
         **Keys.** The server assigns the key of every new row. A new row — and each row of its
@@ -745,8 +745,8 @@ object RepositoryApiDocs {
         } else {
             "Invalid request: unknown `orderBy`, a malformed criterion (operands that do not fit the operator, a value that does " +
                 "not read), `limit`, `offset`, `page` or `pageSize` that is not a JSON integer or is negative, `limit` or `pageSize` " +
-                "above ${RowCap.MAX_ROWS}, a query without `limit` that would bring more than ${RowCap.MAX_ROWS} rows, the same for a " +
-                "collection of a projection, an item's purchase asked with its items, an `anyOf` key…"
+                "above ${RowCap.MAX_ROWS}, a query without `limit` that would bring more than ${RowCap.MAX_ROWS} rows, a collection's " +
+                "`limit` above ${RowCap.MAX_ROWS}, the items of a purchase without a `limit`, an item's purchase asked with its items, an `anyOf` key…"
         }
         val conflict = buildString {
             if (write) append("The caller has a remote transaction open and the write came without `X-Tx-Id`. Or the ")

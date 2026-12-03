@@ -37,7 +37,7 @@ class PurchaseRepositoryTest : AbstractPurchaseRepositoryTest() {
     fun theItemsOfAPurchase_doNotBringItsItemsAgain_theRepositoryOfPurchasesRefusesIt() {
         runBlocking {
             val pv = ProjectionValues
-            fun purchaseWith(item: PurchaseItem) = Purchase().apply { id = pv.i64; this.items = mutableListOf(item) }
+            fun purchaseWith(item: PurchaseItem) = Purchase().apply { id = pv.i64; this.items = pv.singletonList(item, null, limit = PurchaseRepository.MAX_ITEMS) }
             val itemWithItsPurchasesItems = PurchaseItem().apply { id = pv.i64; purchase = purchaseWith(PurchaseItem().apply { id = pv.i64 }) }
             assertFailsWith<InvalidRequestException> {
                 repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, purchaseWith(itemWithItsPurchasesItems))
