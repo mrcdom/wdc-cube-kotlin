@@ -89,7 +89,7 @@ export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 - **Reconnection**: Progressive backoff (2s, 4s, 6s, ... up to 120s) with an option to reconnect right away
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
 - **When the bridge stops**: the host refused the protocol version or the session id, another tab took the session over (close code 4002), or the page has no Web Crypto (plain HTTP). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the three texts from the catalog (`browser.outdated`, `browser.takenOver`, `browser.insecure`)
-- **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached, and the Store's `-3`, a catalog message (`args` are the key, then each argument's name and value), translated here
+- **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The Store's unexpected error is not an alert: `RootView` shows the root's `errorMessage` as a toast over the screen when `errorSeq` changes, one per error
 
 ### Activity Indicator
 
@@ -143,4 +143,4 @@ npm run format:check
 npm run lint                # Oxlint: the TypeScript rules and the rules of React hooks
 ```
 
-The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-alert.spec.ts`, `portuguese.spec.ts`).
+The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-toast.spec.ts`, `portuguese.spec.ts`).

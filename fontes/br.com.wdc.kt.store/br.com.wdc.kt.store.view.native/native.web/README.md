@@ -92,7 +92,7 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
   catalog for it): typed accessors such as `messages.productsTitle()`, and `messages.show(message)` for a `Message` a
   presenter put in the scope. Dates follow the language (`formatDate`, `util/FormatUtils.kt`); prices stay in dollars.
 - A listener on the window (the Home's resize) is added in a `useEffect` and removed in its `finally`, when the effect's coroutine is cancelled as the view unmounts.
-- Notices are fields of the scopes: `RootView` shows `RootScope.errorMessage` (unexpected errors) in a snackbar that closes by itself after 6 seconds, and the login and the cart show their own `errorMessage` in place.
+- Notices are fields of the scopes: `RootView` shows `RootScope.errorMessage` (unexpected errors) as a snackbar at the top that closes by itself after 6 seconds over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show their own `errorMessage` in place.
 
 ### Session
 

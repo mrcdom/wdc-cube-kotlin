@@ -106,6 +106,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
             return
         }
         scope.errorMessage = unexpectedError(e)
+        scope.errorSeq++
         logger.error(errorText(message, e), e)
     }
 

@@ -131,8 +131,7 @@ Views take `messages` from the application (`AndroidNativeRootPresenter.messages
 `Message`s presenters put in scopes (`translate(message)`). To try another language on this app only:
 `adb shell cmd locale set-app-locales br.com.wdc.store.nativeui.android --locales pt-BR` (`--locales ""` undoes it).
 
-Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessage` (unexpected errors) as a toast over
-the content, and the login and the cart show their own `errorMessage` in a label of the screen. The root alert is shown once and then taken out of the scope through `safeAction`: a view does not change its scope while it draws.
+Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessage` (unexpected errors) as a toast over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show their own `errorMessage` in a label of the screen.
 
 The saved session is encrypted with AES-GCM under a key kept in the Android Keystore
 (`AndroidPersistentSessionStorage`, over `SharedPreferences`), so it survives closing the app. When the server no
