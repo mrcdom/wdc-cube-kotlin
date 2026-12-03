@@ -141,6 +141,7 @@ public class br/com/wdc/framework/rest/RestApi$Routes {
 }
 
 public final class br/com/wdc/framework/rest/RestCall {
+	public final fun accessTo (Lbr/com/wdc/framework/rest/policy/DataPolicy;)Lbr/com/wdc/framework/rest/policy/DataAccess;
 	public final fun basicCredentials ()Lkotlin/Pair;
 	public final fun bodyBytes ()[B
 	public final fun bodyInput ()Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;
@@ -487,6 +488,7 @@ public final class br/com/wdc/framework/rest/policy/DataPolicy {
 	public final fun accessFor (Lbr/com/wdc/framework/rest/security/RestPrincipal;)Lbr/com/wdc/framework/rest/policy/DataAccess;
 	public final fun getEntity ()Lbr/com/wdc/framework/rest/policy/EntityDescriptor;
 	public final fun grantsOf (Ljava/lang/String;)Ljava/util/List;
+	public final fun unrestrictedAccess ()Lbr/com/wdc/framework/rest/policy/DataAccess;
 }
 
 public final class br/com/wdc/framework/rest/policy/DataPolicy$Builder {

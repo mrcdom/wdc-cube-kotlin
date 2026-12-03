@@ -261,7 +261,7 @@ sequenceDiagram
     participant A as DataAccess
     participant R as Repository
     C->>RPC: POST /api/repo/purchase/fetch {criteria, projection}
-    RPC->>A: policy.accessFor(principal)
+    RPC->>A: call.accessTo(policy) (by the roles, nobody behind the call is refused)
     RPC->>A: prepareRead(criteria)
     Note over A: projected fields seen by some grant?<br/>filtered fields read by one grant?<br/>row groups added to anyOf (also inside collections)<br/>row-check fields added to the projection
     A-->>RPC: ReadPlan (or 403)

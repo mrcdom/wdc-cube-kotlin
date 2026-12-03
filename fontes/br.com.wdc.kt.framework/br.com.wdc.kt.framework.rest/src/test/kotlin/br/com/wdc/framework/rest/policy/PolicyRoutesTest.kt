@@ -100,4 +100,35 @@ class PolicyRoutesTest {
             assertEquals(200, server.client().bearer("t-admin").post("/customers/count", "{}").status)
         }
     }
+
+    /** A route of the application's own that asks the policy itself, public by mistake. */
+    private fun ownRoute(secured: Boolean): RestTestServer = RestTestServer(
+        RestApi {
+            if (secured) {
+                security {
+                    authenticator = BearerAuthenticator { token -> if (token == "t-admin") SimplePrincipal("1", setOf("ADMIN")) else null }
+                    permitAll("/report")
+                }
+            }
+            post("/report") { call ->
+                call.accessTo(CUSTOMER_POLICY)
+                "answered"
+            }
+        },
+    )
+
+    @Test
+    fun aRouteThatAsksThePolicy_withNobodyBehindTheCall_isRefused_inAnApiWithSecurity() {
+        ownRoute(secured = true).use { server ->
+            // public by its URL, but the policy is not "security is off" for an anonymous caller: refused
+            assertEquals(403, server.client().post("/report", "{}").status)
+            assertEquals(200, server.client().bearer("t-admin").post("/report", "{}").status)
+        }
+        // in an API without security, everything: the access asked by name
+        ownRoute(secured = false).use { server ->
+            val answer = server.client().post("/report", "{}")
+            assertEquals(200, answer.status)
+            assertEquals("answered", answer.body)
+        }
+    }
 }

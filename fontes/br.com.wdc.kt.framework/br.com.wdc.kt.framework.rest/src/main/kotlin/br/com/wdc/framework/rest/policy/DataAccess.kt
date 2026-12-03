@@ -129,7 +129,7 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
             when (field.kind) {
                 Kind.VALUE -> field.mark(fetch)
                 Kind.RELATION -> {
-                    val access = field.targetPolicy().accessFor(requester)
+                    val access = accessTo(field.targetPolicy())
                     if (inside != null && field.targetEntity().fieldsSetIn(inside).isNotEmpty() && !(trim && access.readsNothing())) {
                         val shape = access.shape(inside, null, trim)
                         field.setRaw(fetch, shape.fetch)
@@ -139,7 +139,7 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
                     }
                 }
                 Kind.COLLECTION -> {
-                    val access = field.targetPolicy().accessFor(requester)
+                    val access = accessTo(field.targetPolicy())
                     val list = inside as? List<*>
                     if (trim && access.readsNothing()) {
                         unreadable.add(fieldName)
@@ -267,7 +267,7 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
     @Suppress("UNCHECKED_CAST")
     private suspend fun checkCreateChildren(field: EntityDescriptor.Field<E>, row: E) {
         val inverse = field.inverse()
-        val access = field.targetPolicy().accessFor(requester)
+        val access = accessTo(field.targetPolicy())
         for (child in field.get(row) as List<*>) {
             if (child == null) continue
             // the child belongs to the new row while it is checked; what the codec put there is given back after
@@ -415,4 +415,8 @@ class DataAccess<E : Any, C : Criteria> internal constructor(
     }
 
     private fun denied(message: String) = AccessDeniedException(message)
+
+    /** The access to a related entity, of the same requester: everything too, when this one is ([DataPolicy.unrestrictedAccess]). */
+    private fun <T : Any, D : Criteria> accessTo(policy: DataPolicy<T, D>): DataAccess<T, D> =
+        if (requester == null) policy.unrestrictedAccess() else policy.accessFor(requester)
 }

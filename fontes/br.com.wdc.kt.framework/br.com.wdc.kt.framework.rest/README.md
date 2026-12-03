@@ -294,7 +294,7 @@ rpc.policy = POLICY
 - **Deleting**: only the rows of the grants that delete, filtered by fields they read; a caller with no delete grant gets 403.
 - **Security off** (no principal): every row and field is reached and the writes are not checked — but for the key of a new row —, while write-only fields are still refused and never returned, in related rows too; a read without a projection keeps the repository's default.
 
-`DataAccess` (from `policy.accessFor(principal)`) also serves a handler of your own: `prepareRead`, `restrictCount`, `checkCreate`, `checkUpdate`, `restrictDelete` and `readBack`.
+`DataAccess` (from `call.accessTo(policy)`: by the caller's roles in an API with `security`, where a call with nobody behind it is refused with 403 — never taken for "security is off", which is `policy.unrestrictedAccess()`, what an API without `security` gets) also serves a handler of your own: `prepareRead`, `restrictCount`, `checkCreate`, `checkUpdate`, `restrictDelete` and `readBack`.
 
 ## Tests
 
