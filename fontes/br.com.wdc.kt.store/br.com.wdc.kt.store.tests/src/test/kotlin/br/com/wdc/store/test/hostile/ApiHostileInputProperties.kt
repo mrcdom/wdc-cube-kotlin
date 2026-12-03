@@ -84,14 +84,8 @@ class ApiHostileInputProperties {
         headers.forEach { (name, value) -> builder.header(name, value) }
         val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
         builder.method(method, if (method == "GET") HttpRequest.BodyPublishers.noBody() else publisher)
-        val request = builder.build()
-        return try {
-            HTTP.send(request, HttpResponse.BodyHandlers.ofString())
-        } catch (_: java.io.IOException) {
-            // The server may answer a call before reading its whole (huge) body, and close the connection; a call
-            // that finds that connection in the client's pool gets no bytes. Not an answer: sent again, on a new one.
-            HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
-        }
+        // No retry: the server receives the whole body before it answers, so a connection it answered on stays good
+        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
     private suspend fun everyTableReads() {

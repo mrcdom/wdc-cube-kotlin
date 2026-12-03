@@ -151,6 +151,7 @@ class RestApi private constructor(builder: Builder) {
             runBlocking(request.asContextElement()) {
                 var failure: Throwable? = null
                 try {
+                    receiveBody(ctx)
                     befores.forEach { (matcher, filter) -> if (matcher == null || matcher.matches(request.method, request.path)) filter(request) }
                     val urlPublic = route.public || security?.isPublic(request.method, request.path) == true
                     authenticate(request, urlPublic)
@@ -209,6 +210,7 @@ class RestApi private constructor(builder: Builder) {
             runBlocking(request.asContextElement()) {
                 var failure: Throwable = e
                 try {
+                    receiveBody(ctx)
                     befores.forEach { (matcher, filter) -> if (matcher == null || matcher.matches(request.method, request.path)) filter(request) }
                     val security = security
                     if (security?.protectUnmatched == true && !security.isPublic(request.method, request.path)) {
@@ -227,6 +229,17 @@ class RestApi private constructor(builder: Builder) {
                 }
             }
         }
+    }
+
+    /**
+     * Receives the whole request body before anything answers. A route that answers first — one that does not need the
+     * body, a refusal of the path or of the credential, a path with no route — would leave the rest of it on its way:
+     * the server then closes the connection with data unread, which resets it, and the client may lose the very answer
+     * it was sent, or send its next request on a connection already closing. Read here, the body is kept for the route
+     * ([RestCall.bodyBytes], [RestCall.bodyText]); one over [Builder.maxRequestSize] is refused (413).
+     */
+    private fun receiveBody(ctx: Context) {
+        ctx.bodyAsBytes()
     }
 
     private fun isPreflight(ctx: Context): Boolean =

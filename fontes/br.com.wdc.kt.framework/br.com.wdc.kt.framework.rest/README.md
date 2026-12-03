@@ -49,6 +49,7 @@ api.createServer().start(8080)          // or api.install(config) inside the app
 
 ## Pipeline of each route
 
+0. **The whole request body is received** before anything else, kept for the handler (`bodyBytes()`, `bodyText()`); one over `maxRequestSize` gets 413. A step that answers first — a route that does not read the body, a refused credential or path, a path with no route — would leave the rest of the body on its way: the server would then close the connection with data unread, which resets it, and the client could lose the very answer it was sent. The same holds for paths with no route under `handleUnmatched` or `protectUnmatched`. The body is read whole, so a handler cannot read it as a stream.
 1. **`before` filters**, in registration order (all of them, or only those matching a pattern). They can store attributes in the context or refuse by throwing an exception.
 2. **Authentication**: the `Authenticator` turns the credential into a `RestPrincipal`.
 3. **Access rule**: the path's rule (public or `defaultRule`) combined with the route's.
