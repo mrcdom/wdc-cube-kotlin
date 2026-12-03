@@ -44,7 +44,7 @@ open class EnLoginFailure(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -80,7 +80,7 @@ open class EnLoginFailure(
     override fun getPrimaryKey(): UniqueKey<Record> = PK_LOGIN_FAILURE
     override fun `as`(alias: String): EnLoginFailure = EnLoginFailure(DSL.name(alias), this)
     override fun `as`(alias: Name): EnLoginFailure = EnLoginFailure(alias, this)
-    override fun `as`(alias: Table<*>): EnLoginFailure = EnLoginFailure(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnLoginFailure = EnLoginFailure(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnLoginFailure = EnLoginFailure(DSL.name(name), null)
 

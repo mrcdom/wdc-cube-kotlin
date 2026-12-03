@@ -42,7 +42,7 @@ open class EnUserIntentSecret(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -76,7 +76,7 @@ open class EnUserIntentSecret(
     override fun getPrimaryKey(): UniqueKey<Record> = PK_USER_INTENT_SECRET
     override fun `as`(alias: String): EnUserIntentSecret = EnUserIntentSecret(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUserIntentSecret = EnUserIntentSecret(alias, this)
-    override fun `as`(alias: Table<*>): EnUserIntentSecret = EnUserIntentSecret(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnUserIntentSecret = EnUserIntentSecret(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnUserIntentSecret = EnUserIntentSecret(DSL.name(name), null)
 

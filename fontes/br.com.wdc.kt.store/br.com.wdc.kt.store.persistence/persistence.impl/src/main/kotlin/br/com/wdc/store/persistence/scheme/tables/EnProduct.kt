@@ -44,7 +44,7 @@ open class EnProduct(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -84,7 +84,7 @@ open class EnProduct(
     override fun getPrimaryKey(): UniqueKey<Record> = PK_PRODUCT
     override fun `as`(alias: String): EnProduct = EnProduct(DSL.name(alias), this)
     override fun `as`(alias: Name): EnProduct = EnProduct(alias, this)
-    override fun `as`(alias: Table<*>): EnProduct = EnProduct(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnProduct = EnProduct(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnProduct = EnProduct(DSL.name(name), null)
 

@@ -44,7 +44,7 @@ open class EnUser(
     where: Condition?
 ): TableImpl<Record>(
     alias,
-    Public.PUBLIC,
+    if (aliased == null) Public.PUBLIC else null,
     path,
     childPath,
     parentPath,
@@ -87,7 +87,7 @@ open class EnUser(
     override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_USER_USERNAME_KEY)
     override fun `as`(alias: String): EnUser = EnUser(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUser = EnUser(alias, this)
-    override fun `as`(alias: Table<*>): EnUser = EnUser(alias.qualifiedName, this)
+    override fun `as`(alias: Table<*>): EnUser = EnUser(alias.unqualifiedName, this)
 
     override fun rename(name: String): EnUser = EnUser(DSL.name(name), null)
 
