@@ -130,6 +130,7 @@ class RemoteTransactionCoordinatorImpl(
                     false
                 } else {
                     entry.finished = true
+                    entry.rollingBack = true
                     true
                 }
             }
@@ -391,6 +392,9 @@ class RemoteTransactionCoordinatorImpl(
             verifyOwner(entry.owner, ownerKey)
             val action = synchronized(entry) {
                 when {
+                    // being rolled back by another request (or by its own begin, given up): the outcome this
+                    // rollback asks for, recorded or about to be
+                    entry.finished && rollback && entry.rollingBack -> return
                     entry.finished -> Finish.ALREADY
                     entry.inUse.get() -> {
                         // A request is using the transaction now (the client gave up on it by timeout, for example).
@@ -401,6 +405,7 @@ class RemoteTransactionCoordinatorImpl(
                             throw TransactionConflictException("Remote transaction in use by a request: $txId; try again")
                         }
                         entry.finished = true
+                        entry.rollingBack = true
                         closingInUse[txId] = entry
                         Finish.DEFERRED
                     }
@@ -408,6 +413,7 @@ class RemoteTransactionCoordinatorImpl(
                         // finished, but still in the registry until its outcome is recorded: meanwhile the status says
                         // open, never unknown — the answer a client that lost the commit's response decides by
                         entry.finished = true
+                        entry.rollingBack = rollback
                         Finish.NOW
                     }
                 }
@@ -558,6 +564,7 @@ class RemoteTransactionCoordinatorImpl(
                         false
                     } else {
                         entry.finished = true
+                        entry.rollingBack = true
                         true
                     }
                 }
@@ -624,6 +631,12 @@ class RemoteTransactionCoordinatorImpl(
 
         /** Finished (or with deferred rollback): accepts no more requests. Touch only under the entry's lock. */
         var finished = false
+
+        /**
+         * Finished by a rollback, whose outcome may not be recorded yet: a rollback asked meanwhile is the same outcome,
+         * and succeeds. Touch only under the entry's lock.
+         */
+        var rollingBack = false
 
         @Volatile
         var lastUsedAt: Long = createdAt
