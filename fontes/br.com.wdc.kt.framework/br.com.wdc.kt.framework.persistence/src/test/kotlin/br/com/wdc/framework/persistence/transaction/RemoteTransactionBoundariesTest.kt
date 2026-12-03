@@ -1,5 +1,6 @@
 package br.com.wdc.framework.persistence.transaction
 
+import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.TransactionLimitExceededException
 import br.com.wdc.framework.domain.transaction.RemoteTransactionNotFoundException
@@ -290,6 +291,37 @@ class RemoteTransactionBoundariesTest {
     }
 
     // :: The exact instant
+
+    @Test
+    fun aRollbackWhileAnotherRollsTheTransactionBack_isDone_aCommitThenIsRefused() {
+        val coordinator = coordinator()
+        val txId = coordinator.open("user:1")
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        // the first rollback is held inside the connection's rollback, its outcome not recorded yet
+        db.onRollback = {
+            db.onRollback = null
+            inside.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val first = executor.submit { coordinator.rollback(txId, "user:1") }
+            assertTrue(inside.await(10, TimeUnit.SECONDS), "the first rollback did not reach the connection")
+
+            // the same outcome, asked meanwhile: done
+            coordinator.rollback(txId, "user:1")
+            // the opposite one is not known to be possible yet: refused, to be asked again
+            assertFailsWith<TransactionConflictException> { coordinator.commit(txId, "user:1") }
+
+            release.countDown()
+            first.get(10, TimeUnit.SECONDS)
+            assertEquals("rolledback", coordinator.status(txId, "user:1"))
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
+    }
 
     @Test
     fun aBeginAndARollbackOfTheSameIdAtOnce_leaveNoCountNorTurnBehind() {
