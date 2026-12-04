@@ -279,8 +279,8 @@ class LoginViewIos(app: IosNativeRootPresenter, scope: LoginScope) : AbstractVie
 
     internal fun performLogin() {
         safeAction("login") {
-            scope.userName = userField.text ?: ""
-            scope.password = passwordField.text ?: ""
+            scope.setSilently(scope::userName, userField.text ?: "")
+            scope.setSilently(scope::password, passwordField.text ?: "")
             scope.onEnter()
         }
     }

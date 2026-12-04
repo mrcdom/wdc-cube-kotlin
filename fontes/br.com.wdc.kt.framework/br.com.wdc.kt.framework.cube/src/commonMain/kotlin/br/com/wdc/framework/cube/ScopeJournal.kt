@@ -9,44 +9,64 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  *
  * The composition lives in scopes: a child hands its scope to its parent's slot, which puts it in a field of the
  * parent's scope, and what the views show is in fields too. Every scope belongs to its application (each presenter
- * is made with its scope, bound in its constructor; a scope put in a field of a bound one is bound with it), and while a navigation of
- * that application runs, each field that changes keeps here, in the navigation's journal, the value it had first. A
- * redirect takes over the journal of the navigation it interrupts, so undoing it goes back to before the first one.
- * Undoing gives each field that value back, in the reverse order of their first changes, and asks for a repaint where
- * it differs from the current one.
+ * is made with its scope, bound in its constructor; a scope put in a field of a bound one is bound with it), and while
+ * a navigation of that application runs, each field that changes keeps here, in the navigation's journal, the value it
+ * had first and the last value written. A redirect takes over the journal of the navigation it interrupts, so undoing
+ * it goes back to before the first one.
+ *
+ * Undoing gives back only what the navigation still holds: a field that no longer has the last value written was
+ * written since by someone else — the view, with [Scope.setSilently], mirroring what the user types — and keeps that
+ * value. The others get their first value back, in the reverse order of their first changes, and a repaint where it
+ * differs from the current one. A kept field ([Scope.keptField]) never comes here.
  *
  * What a navigation changes in a presenter it reuses, and what a slot does, has to be in a scope field to be undone:
- * a presenter's private field is not, and neither is a change inside an object already assigned (an element added to
- * a list in place). A field does not know who changes it: a change made to the application's scopes while the
- * navigation runs, by something else than the navigation, is recorded and undone too.
+ * a presenter's private field is not, and neither is a change inside an object already assigned (a field of a nested
+ * object; a list, a set or a map is copied when assigned, so it cannot be changed in place). What a navigation starts
+ * or stops outside the fields — a timer, a subscription, a load — goes through [CubeApplication.afterCommit].
  */
 @OptIn(ExperimentalAtomicApi::class)
 internal class ScopeJournal {
 
-    private class Entry(val key: Any, val restore: () -> Unit)
+    /** A field a journal can read and give a value back to. */
+    interface Journaled {
+        val current: Any?
+
+        /** Gives the field [value] back, with a repaint only when that differs from the current one. */
+        fun restore(value: Any?)
+    }
+
+    private class Entry(val field: Journaled, val before: Any?, val written: Any?)
 
     /**
-     * The way to give each changed field its first value back, in the order they first changed. Replaced whole, by
-     * compare-and-set: a field may be changed on another thread than the navigation's (a view's, a socket's).
+     * Each changed field, in the order they first changed, with its first value and the last one written. Replaced
+     * whole, by compare-and-set: a field may be changed on another thread than the navigation's.
      */
     private val entries = AtomicReference<List<Entry>>(emptyList())
 
-    /** A field ([key]) about to change: [restore] gives it the value it has now, if it is the first change. */
-    fun record(key: Any, restore: () -> Unit) {
+    /** [field] changes from [before] to [written]: its first value is kept, and the last one written. */
+    fun record(field: Journaled, before: Any?, written: Any?) {
         while (true) {
             val now = entries.load()
-            if (now.any { it.key === key }) return
-            if (entries.compareAndSet(now, now + Entry(key, restore))) return
+            val at = now.indexOfFirst { it.field === field }
+            val next = if (at < 0) {
+                now + Entry(field, before, written)
+            } else {
+                now.toMutableList().also { it[at] = Entry(field, now[at].before, written) }
+            }
+            if (entries.compareAndSet(now, next)) return
         }
     }
 
-    /** Gives every field changed meanwhile its first value back, the last first changed first. Throws the first failure. */
+    /**
+     * Gives every field changed meanwhile its first value back, the last first changed first, unless it no longer
+     * holds what the navigation wrote. Throws the first failure.
+     */
     fun undo() {
-        val restorers = entries.exchange(emptyList())
+        val changed = entries.exchange(emptyList())
         var failure: Throwable? = null
-        for (entry in restorers.asReversed()) {
+        for (entry in changed.asReversed()) {
             try {
-                entry.restore()
+                if (entry.field.current == entry.written) entry.field.restore(entry.before)
             } catch (e: Throwable) {
                 if (failure == null) failure = e else failure.addSuppressed(e)
             }

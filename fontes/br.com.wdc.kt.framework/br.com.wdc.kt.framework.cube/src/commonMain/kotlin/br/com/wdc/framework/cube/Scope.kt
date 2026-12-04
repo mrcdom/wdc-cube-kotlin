@@ -8,6 +8,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KMutableProperty0
 import kotlin.reflect.KProperty
 
 /**
@@ -25,9 +26,14 @@ import kotlin.reflect.KProperty
  * }
  * ```
  *
- * **What the fields cannot see:** a change *inside* an object already assigned (an item added to a mutable list, a
- * field of a nested object). Assign a new value instead, or call [changed]. A plain `var` (not declared with [field])
- * is not observed either.
+ * **A value is kept as it was given:** a list, a set or a map is copied, unchangeable, when it is assigned — changing
+ * the copy fails, and changing the collection it was made from does not reach the field. A change *inside* another
+ * object already assigned (a field of a nested object) is not seen: assign a new value instead, or call [changed]. A
+ * plain `var` (not declared with [field]) is not observed either.
+ *
+ * **What a navigation that fails gives back:** the fields it changed get their values back ([ScopeJournal]), except
+ * a field declared with [keptField] (a notice to the user) and a value the view wrote since with [setSilently] (what
+ * the user typed meanwhile).
  *
  * Changes made in `commitComputedState()` count too: the technology runs it before it picks the views to paint, so
  * they are painted in the same cycle.
@@ -133,7 +139,37 @@ abstract class Scope {
      * receives.
      */
     protected fun <T> field(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
-        PropertyDelegateProvider { scope, property -> Field(property.name, initial, sent).also { scope.fields += it } }
+        PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial, sent).also { scope.fields += it } }
+
+    /**
+     * An observed field that a failed navigation leaves as it was set: what it holds is not part of the composition but
+     * something said to the user — a notice, the count of notices. A navigation that fails after emitting a notice
+     * leaves it shown, next to the failure.
+     */
+    protected fun <T> keptField(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
+        PropertyDelegateProvider { scope, property ->
+            Field(scope, property.name, initial, sent, kept = true).also { scope.fields += it }
+        }
+
+    /**
+     * Sets [property], a field of this scope (looked up by name: pass a property of this scope), without asking for a repaint and outside any navigation's journal: for
+     * what the view writes back as it goes — what the user types, mirrored at each key with no repaint — and for a
+     * view that consumes a one-shot message while it paints. A navigation that fails meanwhile leaves the value
+     * written here.
+     *
+     * ```kotlin
+     * onValueChange = { userName = it; scope.setSilently(scope::userName, it) }
+     * ```
+     */
+    fun <T> setSilently(property: KMutableProperty0<T>, value: T) {
+        val field = fields.firstOrNull { it.name == property.name }
+            ?: throw IllegalArgumentException("${this::class.simpleName}.${property.name} is not a field of this scope")
+        require(!field.scopes && value !is Scope && field.value !is Scope) {
+            "${this::class.simpleName}.${property.name} holds scopes: change it with an assignment, which the views follow"
+        }
+        @Suppress("UNCHECKED_CAST")
+        (field as Field<T>).setSilently(value)
+    }
 
     /**
      * An observed list of scopes (the rows of a list, each one a view of its own): goes out as `"<name>ViewIds"`,
@@ -142,7 +178,7 @@ abstract class Scope {
      */
     protected fun <S : Scope> scopes(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, List<S>>> =
         PropertyDelegateProvider { scope, property ->
-            Field<List<S>>(property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
+            Field<List<S>>(scope, property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
         }
 
     // :: What a navigation that fails gives back
@@ -156,6 +192,9 @@ abstract class Scope {
      */
     @Volatile
     private var app: CubeApplication? = null
+
+    /** The fields a failed navigation gives back (all but the kept ones), by name, with their values: for a probe. */
+    internal fun journaledFields(): List<Pair<String, Any?>> = fields.filterNot { it.kept }.map { it.name to it.value }
 
     /** Binds this scope, and every scope held in its fields, to [app]. */
     internal fun attachTo(app: CubeApplication) {
@@ -173,25 +212,46 @@ abstract class Scope {
         }
     }
 
-    private class Field<T>(val name: String, var value: T, val sent: Boolean, val scopes: Boolean = false) :
-        ReadWriteProperty<Scope, T> {
+    private class Field<T>(
+        private val owner: Scope,
+        val name: String,
+        initial: T,
+        val sent: Boolean,
+        val scopes: Boolean = false,
+        /** A failed navigation leaves it as it was set ([keptField]). */
+        val kept: Boolean = false,
+    ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
+
+        @Volatile
+        var value: T = frozen(initial)
+            private set
+
+        override val current: Any? get() = value
+
         override fun getValue(thisRef: Scope, property: KProperty<*>): T = value
 
         override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) {
             if (this.value == value) return
             val previous = this.value
-            thisRef.app?.navigation?.journal?.record(this) { restore(thisRef, previous) }
-            this.value = value
-            thisRef.adopt(value, scopes)
-            thisRef.changed()
+            val next = frozen(value)
+            if (!kept) owner.app?.navigation?.journal?.record(this, previous, next)
+            this.value = next
+            owner.adopt(next, scopes)
+            owner.changed()
+        }
+
+        fun setSilently(value: T) {
+            val next = frozen(value)
+            this.value = next
+            owner.adopt(next, scopes)
         }
 
         /** Gives the field a value it had; like a set, it asks for a repaint only when that differs from the current. */
         @Suppress("UNCHECKED_CAST")
-        fun restore(thisRef: Scope, previous: Any?) {
-            if (this.value == previous) return
-            this.value = previous as T
-            thisRef.changed()
+        override fun restore(value: Any?) {
+            if (this.value == value) return
+            this.value = value as T
+            owner.changed()
         }
     }
 

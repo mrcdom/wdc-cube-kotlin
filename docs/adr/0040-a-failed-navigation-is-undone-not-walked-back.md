@@ -1,7 +1,7 @@
 # 0040. A failed navigation is undone, not walked back
 
 - **Date:** 2026-12-03
-- **Status:** Accepted (amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md))
+- **Status:** Accepted (amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md)); amended by [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
 
 ## Context
 

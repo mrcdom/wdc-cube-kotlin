@@ -1,7 +1,7 @@
 # 0004. Actions are guarded fields of the scope, run one at a time
 
 - **Date:** 2026-11-24 (actions as fields); 2026-11-25 (one at a time)
-- **Status:** Accepted
+- **Status:** Accepted; waiting for the user without holding the turn: [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
 
 ## Context
 

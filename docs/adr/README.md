@@ -9,7 +9,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-the-cube-knows-only-scopes.md) | The Cube knows only scopes; each rendering technology owns its views | Accepted |
 | [0003](0003-places-declared-by-keys-classes.md) | Places are declared by keys classes, in a tree | Accepted |
-| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope, run one at a time | Accepted |
+| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope, run one at a time | Accepted; waiting for the user without the turn in [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Accepted |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as data policies | Accepted |
 | [0007](0007-repositories-and-resource-calls.md) | Read-only and read-write repositories; the presentation uses resource calls | Accepted |
@@ -45,7 +45,8 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0037](0037-a-notice-signs-out-only-who-changed.md) | A notice that a user's sessions ended signs out only a user who changed | Accepted; amends [0036](0036-a-remote-view-follows-its-user.md) |
 | [0038](0038-an-entity-met-again-is-not-the-same-rows.md) | An entity met again in a projection is not the same rows | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
 | [0039](0039-a-repository-says-which-collection-needs-a-limit.md) | A repository says which collection needs a limit | Accepted; amends [0030](0030-the-row-cap-holds-for-collections.md) |
-| [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) |
+| [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) | A failed navigation is undone, not walked back | Accepted; amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md); amended by [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
 | [0041](0041-an-unexpected-error-is-a-counted-toast.md) | An unexpected error is a toast, one per error | Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) |
+| [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) | What a failed navigation cannot undo waits for its commit | Accepted; amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0004](0004-actions-are-guarded-scope-fields.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
