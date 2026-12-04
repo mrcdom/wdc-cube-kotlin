@@ -60,8 +60,10 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public fun <init> ()V
 	public fun <init> (Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun afterCommit (Lkotlin/jvm/functions/Function0;)V
 	public fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun await (Lkotlinx/coroutines/Deferred;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun commitComputedState ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -216,8 +218,11 @@ public abstract class br/com/wdc/framework/cube/Scope {
 	public final fun dispatch (ILjava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun field (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
 	public static synthetic fun field$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final fun keptField (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
+	public static synthetic fun keptField$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	public final fun onSync (Lkotlin/jvm/functions/Function1;)V
 	protected final fun scopes ()Lkotlin/properties/PropertyDelegateProvider;
+	public final fun setSilently (Lkotlin/reflect/KMutableProperty0;Ljava/lang/Object;)V
 	public final fun setUpdater (Lkotlin/jvm/functions/Function0;)V
 	public final fun sync (Ljava/util/Map;)V
 	public final fun toJson (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;

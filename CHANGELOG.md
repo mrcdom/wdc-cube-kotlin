@@ -9,11 +9,11 @@ Released versions are immutable.
 See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-release-notes).
 
 - `framework-cube`: every presenter has a scope (`EmptyScope` when it shows nothing), bound to its application; a failed navigation is undone from its journal of the scope fields, without walking the places again ([ADR 0040](docs/adr/0040-a-failed-navigation-is-undone-not-walked-back.md)).
+- `framework-cube`: what a failed navigation cannot undo waits for its commit: `CubeApplication.afterCommit`, `Scope.setSilently`, `keptField`, read-only copies of collections in fields, `CubeApplication.await` for an action that waits for the user, and `UndoProbe` for tests ([ADR 0042](docs/adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 - `framework-jooq`, `framework-domain`: the SQL of a collection counts nothing; the repository says which collection must be asked with a limit (`RowCap.requireLimit`), and on PostgreSQL a collection's slice is cut in a derived table, read once ([ADR 0039](docs/adr/0039-a-repository-says-which-collection-needs-a-limit.md)).
-- `framework-rest`: the whole request body is received before anything answers.
+- `framework-rest`: the whole request body is received before anything answers. A route that answered first left the body on its way, and the reset of the connection could take the answer with it.
 - `framework-persistence`: a rollback of a remote transaction another request is rolling back succeeds, instead of a 409.
-- `framework-rest`: a data access with nobody behind it is refused; "security is off" is asked by name (`DataPolicy.unrestrictedAccess()`), and `RestCall.accessTo(policy)` picks the one for a call. A route that answered first left the body on its way, and the reset of the connection could take the answer with it.
-
+- `framework-rest`: a data access with nobody behind it is refused; "security is off" is asked by name (`DataPolicy.unrestrictedAccess()`), and `RestCall.accessTo(policy)` picks the one for a call.
 - `framework-jooq`: a collection is no longer refused for the entity it is asked from. 0.5.0 took an entity met again in a projection for the same rows, and refused an entity that refers to itself, or one row asked with its siblings. What must not be asked, by the meaning of the relations, is refused by the repository a query starts from, in a projection check of its mapping (`JsonQueryBuilder.setProjectionCheck`) ([ADR 0038](docs/adr/0038-an-entity-met-again-is-not-the-same-rows.md)).
 - Dependencies: jOOQ 3.21.10 (`framework-jooq`), bignum 0.4.0 (`framework-commons`).
 

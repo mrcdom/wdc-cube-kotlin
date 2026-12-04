@@ -107,12 +107,14 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <set-fragment>(kotlin/String?) // br.com.wdc.framework.cube/CubeApplication.fragment.<set-fragment>|<set-fragment>(kotlin.String?){}[0]
 
     final fun <#A1: br.com.wdc.framework.cube/CubeApplication> navigate(): br.com.wdc.framework.cube/CubeNavigation<#A1> // br.com.wdc.framework.cube/CubeApplication.navigate|navigate(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
+    final fun afterCommit(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.afterCommit|afterCommit(kotlin.Function0<kotlin.Unit>){}[0]
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
     final fun getPresenter(kotlin/Int): br.com.wdc.framework.cube/CubePresenter? // br.com.wdc.framework.cube/CubeApplication.getPresenter|getPresenter(kotlin.Int){}[0]
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
     final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
+    final suspend fun <#A1: kotlin/Any?> await(kotlinx.coroutines/Deferred<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.await|await(kotlinx.coroutines.Deferred<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> runAction(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.runAction|runAction(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun flip(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeIntent){}[0]
     final suspend fun flip(br.com.wdc.framework.cube/CubeTreePlace, br.com.wdc.framework.cube/CubeIntent = ...): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeTreePlace;br.com.wdc.framework.cube.CubeIntent){}[0]
@@ -132,6 +134,8 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
 
     final fun <#A1: br.com.wdc.framework.cube/Scope> scopes(): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, kotlin.collections/List<#A1>>> // br.com.wdc.framework.cube/Scope.scopes|scopes(){0§<br.com.wdc.framework.cube.Scope>}[0]
     final fun <#A1: kotlin/Any?> field(#A1, kotlin/Boolean = ...): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, #A1>> // br.com.wdc.framework.cube/Scope.field|field(0:0;kotlin.Boolean){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> keptField(#A1, kotlin/Boolean = ...): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, #A1>> // br.com.wdc.framework.cube/Scope.keptField|keptField(0:0;kotlin.Boolean){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> setSilently(kotlin.reflect/KMutableProperty0<#A1>, #A1) // br.com.wdc.framework.cube/Scope.setSilently|setSilently(kotlin.reflect.KMutableProperty0<0:0>;0:0){0§<kotlin.Any?>}[0]
     final fun changed() // br.com.wdc.framework.cube/Scope.changed|changed(){}[0]
     final fun clearUpdater(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/Scope.clearUpdater|clearUpdater(kotlin.Function0<kotlin.Unit>){}[0]
     final fun onSync(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin/Unit>) // br.com.wdc.framework.cube/Scope.onSync|onSync(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.Any?>,kotlin.Unit>){}[0]

@@ -28,6 +28,25 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     internal var journal: ScopeJournal = ScopeJournal()
         private set
 
+    /**
+     * What runs once the composition is accepted ([CubeApplication.afterCommit]); handed to the navigation that
+     * interrupts this one, like the journal.
+     */
+    private var effects: MutableList<() -> Unit> = ArrayList()
+
+    /** Going back, or running the effects: an effect asked for from here on runs at once. */
+    private var effectsDone = false
+
+    /** A probe's trial ([NavigationProbe]): everything but the commit, then undone as a failure would be. */
+    internal var trial = false
+
+    /**
+     * Whether the application had had its first `applyParameters` before this navigation (or the first of the chain a
+     * redirect interrupts): a failure gives it back, so that the next navigation after a first one that failed is the
+     * first again.
+     */
+    private var appliedBefore = false
+
     /** The commit started: from then on, a failure leaves the new composition as it is. */
     private var committed = false
     private var notInterrupted: Boolean = true
@@ -39,6 +58,10 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     }
 
     suspend fun execute(targetIntent: CubeIntent): Boolean {
+        val probe = app.probe
+        if (probe != null && !trial && app.navigation == null) {
+            probe.beforeNavigation(app, steps.toList(), targetIntent)
+        }
         if (!join(targetIntent)) {
             return false
         }
@@ -93,6 +116,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             }
 
             if (notInterrupted) {
+                if (trial) throw TrialEnd()
                 committed = true
                 commit(nextPresenters)
             }
@@ -138,6 +162,10 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             reflowCount = current.reflowCount + 1
             // and its journal: a failure goes back to the composition from before the first navigation of the chain
             journal = current.journal
+            // and what waits for the commit, and, for a probe, that it must not commit
+            effects = current.effects
+            trial = current.trial
+            appliedBefore = current.appliedBefore
             newPresenterMap.putAll(current.newPresenterMap)
             app.replaceNavigation(this)
             return true
@@ -160,6 +188,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
 
     /** Takes the slot: from now on, what changes in the application's scopes goes to this navigation's journal. */
     private fun start() {
+        appliedBefore = app.applied
         app.startNavigation(this)
     }
 
@@ -188,13 +217,27 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     }
 
     /**
+     * Keeps [effect] for the commit; `false` when the navigation is going back or already running its effects, and it
+     * should run at once.
+     */
+    internal fun addEffect(effect: () -> Unit): Boolean {
+        if (effectsDone) return false
+        effects += effect
+        return true
+    }
+
+    /**
      * Puts the composition from before back as it was, without walking the places again: the presenters this
      * navigation created are released (leaves first), every scope field it changed gets back its first value
      * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back — whatever fails here, which
      * goes along with [caught]. No `applyParameters` runs on the way back, so no rule that depends on data (a guard)
-     * can lead elsewhere.
+     * can lead elsewhere. What the navigation asked to run once accepted ([CubeApplication.afterCommit]) never runs. A
+     * first navigation that fails leaves the next one as the first (`initialization` again for the application).
      */
     private fun rollback(caught: Throwable) {
+        // what waited for the commit never runs; an effect a release asks for from here on runs at once
+        effectsDone = true
+        effects.clear()
         try {
             // the presenters made for the failed composition go first: what their release changes is undone too
             try {
@@ -210,6 +253,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 if (undoFailed !== caught) caught.addSuppressed(undoFailed)
             }
         } finally {
+            app.applied = appliedBefore
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {
@@ -220,7 +264,15 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
         }
     }
 
+    /**
+     * The new composition takes the place of the old: the presenters left out are released, the history follows, and
+     * then what waited for the commit runs ([CubeApplication.afterCommit]); the slot is given back last, so a
+     * navigation waiting for it starts only after the effects. The navigation is accepted by then: nothing an effect
+     * changes is undone, and an effect an effect asks for runs at once. A failure of any of these reaches the caller
+     * with the new composition kept; the effects all run regardless.
+     */
     private fun commit(nextPresenters: List<PresenterHolder>) {
+        var failure: Throwable? = null
         try {
             // Build the final presenter map from accepted presenters
             val finalMap = HashMap<Int, CubePresenter>()
@@ -240,12 +292,34 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             // Update the existing map in-place (preserves thread-safe wrapper)
             app.presenterMap.clear()
             app.presenterMap.putAll(finalMap)
-        } finally {
-            app.lastPlace = acceptedPlace
-            app.endNavigation(success = true)
-            app.updateHistory()
+        } catch (releaseFailed: Throwable) {
+            failure = releaseFailed
         }
+        app.lastPlace = acceptedPlace
+        try {
+            try {
+                app.updateHistory()
+            } catch (historyFailed: Throwable) {
+                failure = failure?.also { it.addSuppressed(historyFailed) } ?: historyFailed
+            }
+            effectsDone = true
+            val toRun = effects.toList()
+            effects.clear()
+            for (effect in toRun) {
+                try {
+                    effect()
+                } catch (effectFailed: Throwable) {
+                    failure = failure?.also { it.addSuppressed(effectFailed) } ?: effectFailed
+                }
+            }
+        } finally {
+            app.endNavigation(success = true)
+        }
+        failure?.let { throw it }
     }
+
+    /** How a probe's trial ends: as a failure at its last moment, so that it is undone. */
+    internal class TrialEnd : RuntimeException("the trial of an undo probe")
 
     private class PresenterHolder {
         var id: Int = 0

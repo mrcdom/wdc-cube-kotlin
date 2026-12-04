@@ -68,6 +68,12 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         return true
     }
 
+    /** The timer of the message goes with the cart: it would clear the message of a cart no longer shown. */
+    override fun release() {
+        pendingErrorClear?.remove()
+        pendingErrorClear = null
+    }
+
     // :: Rows
 
     /**
@@ -222,7 +228,11 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
     // :: Message Methods
 
-    private fun clearErrorAfterDelay() {
+    /**
+     * Clears the message in a while. The timer is swapped once the navigation that asked for it (the cart opened with
+     * the quantity limited) is accepted: a navigation that fails gives the earlier message back, and its timer with it.
+     */
+    private fun clearErrorAfterDelay() = app.afterCommit {
         pendingErrorClear?.remove()
         // as an action: never in the middle of a navigation, which a failure would undo along with the clearing
         pendingErrorClear = ScheduledExecutor.BEAN.get().schedule({

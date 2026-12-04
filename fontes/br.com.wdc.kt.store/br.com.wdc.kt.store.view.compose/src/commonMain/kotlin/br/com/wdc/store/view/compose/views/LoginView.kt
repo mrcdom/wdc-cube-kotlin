@@ -75,7 +75,7 @@ fun LoginView(scope: LoginScope) {
                     value = userName,
                     onValueChange = {
                         userName = it
-                        scope.userName = it
+                        scope.setSilently(scope::userName, it)
                     },
                     label = { Text(messages.loginUsername()) },
                     modifier = Modifier.fillMaxWidth(),
@@ -89,7 +89,7 @@ fun LoginView(scope: LoginScope) {
                     value = password,
                     onValueChange = {
                         password = it
-                        scope.password = it
+                        scope.setSilently(scope::password, it)
                     },
                     label = { Text(messages.loginPassword()) },
                     modifier = Modifier.fillMaxWidth(),

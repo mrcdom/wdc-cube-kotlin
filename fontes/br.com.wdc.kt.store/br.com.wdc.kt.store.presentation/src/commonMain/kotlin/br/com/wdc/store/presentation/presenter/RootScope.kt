@@ -12,13 +12,16 @@ class RootScope : Scope() {
 
     /** The scope of the first level (login or home). */
     var content: Scope? by field(null)
-    /** The last unexpected error, in the user's language: shown as a passing notice over the screen. */
-    var errorMessage: Message? by field(null)
+    /**
+     * The last unexpected error, in the user's language: shown as a passing notice over the screen. Kept, as
+     * [errorSeq]: a navigation that fails leaves the notice it gave.
+     */
+    var errorMessage: Message? by keptField(null)
 
     /**
      * How many unexpected errors there were: each view shows [errorMessage] as a toast when this changes, and ignores
      * the root drawn again for another reason. The same message twice is two toasts. The screen stays as it was: the
      * action failed and nothing changed.
      */
-    var errorSeq: Int by field(0)
+    var errorSeq: Int by keptField(0)
 }

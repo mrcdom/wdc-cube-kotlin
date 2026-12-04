@@ -11,6 +11,15 @@ class CubeIntent {
 
     private var attributes: MutableMap<String, Any?>? = null
 
+    /** Another intent with the same place, parameters and attributes, which can change apart from this one. */
+    internal fun copy(): CubeIntent {
+        val copy = CubeIntent()
+        copy.place = place
+        copy.parameters.putAll(parameters)
+        attributes?.let { copy.attributes = HashMap(it) }
+        return copy
+    }
+
     // :: Attributes
 
     fun setAttribute(name: String, value: Any?) {

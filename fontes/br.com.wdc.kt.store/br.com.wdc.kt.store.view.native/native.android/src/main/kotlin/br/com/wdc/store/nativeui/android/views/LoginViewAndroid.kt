@@ -212,8 +212,8 @@ class LoginViewAndroid(app: AndroidNativeRootPresenter, scope: LoginScope) : Abs
 
     private fun performLogin() {
         safeAction("login") {
-            scope.userName = userField.text.toString()
-            scope.password = passwordField.text.toString()
+            scope.setSilently(scope::userName, userField.text.toString())
+            scope.setSilently(scope::password, passwordField.text.toString())
             scope.onEnter()
         }
     }

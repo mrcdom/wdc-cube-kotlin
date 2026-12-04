@@ -48,8 +48,8 @@ val LoginView = FC<ScopeProps<LoginScope>> { props ->
         val userName = userNameRef.current?.value ?: ""
         val password = passwordRef.current?.value ?: ""
         safeCall {
-            scope.userName = userName
-            scope.password = password
+            scope.setSilently(scope::userName, userName)
+            scope.setSilently(scope::password, password)
             scope.onEnter()
         }
     }

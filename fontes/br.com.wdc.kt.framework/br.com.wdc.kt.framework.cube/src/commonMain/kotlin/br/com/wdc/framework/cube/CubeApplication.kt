@@ -4,6 +4,9 @@ import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,17 +61,91 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /**
      * Runs [block] as the application's only action in progress: an action that starts while another waits on I/O
      * waits for it to finish, so two clicks on "Buy" make one purchase after the other, never interleaved, and an
-     * action never sees another one's state halfway. No thread is blocked meanwhile. An action that starts another
+     * action never sees another one's state halfway. No thread is blocked meanwhile. The actions that wait run in the
+     * order they arrived (the lock is fair): a click and then Back run in that order. An action that starts another
      * (directly, or in a coroutine of its own) runs it at once: the lock goes along with the coroutine context.
      * The guarded actions of [AbstractPresenter] run through here.
      */
     suspend fun <T> runAction(block: suspend () -> T): T {
-        if (currentCoroutineContext()[ActionInProgress]?.app === this) return block()
-        return actionMutex.withLock { withContext(ActionInProgress(this)) { block() } }
+        val mark = currentCoroutineContext()[ActionInProgress]
+        if (mark?.app === this && mark.holdsTurn) return block()
+        return actionMutex.withLock {
+            val own = ActionInProgress(this)
+            withContext(own) {
+                own.owner = currentCoroutineContext()[Job]
+                block()
+            }
+        }
     }
+
+    /**
+     * Waits, inside an action, for an answer another action gives — the click on an "Are you sure?" dialog — and
+     * returns it. Meanwhile the action lets the others run: the click that answers, Back, a push. Once the answer is
+     * given, the action waits for its turn again, behind the ones that arrived before, and goes on. What it read
+     * before waiting may have changed by then: the page it asked from may be gone (its presenter released, which
+     * should give the answer that cancels).
+     *
+     * Only from the action's own coroutine, the one [runAction] runs it in (a nested `runAction` included), directly
+     * in its body: a coroutine the action started — `launch`, `async`, and also `coroutineScope` or `withContext` —
+     * is not the one that holds the turn, and can neither give it up nor take it back. While the
+     * action waits, a coroutine it started takes turns like any other action.
+     *
+     * Not inside a navigation: a navigation is one step, and the actions that ran while it waited would change what
+     * it is composing.
+     *
+     * @throws IllegalStateException outside the coroutine of an action of this application, while it already waits,
+     *   or inside a navigation
+     */
+    suspend fun <T> await(answer: Deferred<T>): T {
+        val context = currentCoroutineContext()
+        val mark = context[ActionInProgress]
+        check(mark?.app === this && mark.owner === context[Job]) {
+            "await is for the coroutine of an action of this application (runAction)"
+        }
+        check(mark.holdsTurn) { "The action already waits for an answer" }
+        check(navigation == null) { "An action cannot wait for an answer inside a navigation" }
+        mark.holdsTurn = false
+        actionMutex.unlock()
+        try {
+            return answer.await()
+        } finally {
+            // the turn comes back even when the wait was cancelled: the action that holds the lock gives it back
+            withContext(NonCancellable) { actionMutex.lock() }
+            mark.holdsTurn = true
+        }
+    }
+
+    /**
+     * Runs [effect] once the navigation in progress is accepted, after its composition took the place of the old
+     * one and the history was written, before the slot is given back; at once when no navigation runs. A navigation
+     * that fails never runs it, so what the journal brings back finds everything outside the scope fields as it was.
+     * For what a navigation starts or stops outside the fields: a timer, a subscription, a load whose answer comes
+     * later.
+     *
+     * The effects run in the order they were asked for, with the navigation accepted: nothing they change is undone,
+     * and an effect an effect asks for runs at once. A redirect inherits them, as it inherits the journal; a release
+     * on the way back of a failed navigation runs its effects at once. A failure of one does not stop the others; the
+     * first reaches the caller of the navigation, as a failure of the history does, with the composition kept. Asked
+     * for from a coroutine that is not the navigation's while one runs, an effect goes with that navigation.
+     */
+    fun afterCommit(effect: () -> Unit) {
+        val running = navigation
+        if (running == null || !running.addEffect(effect)) effect()
+    }
+
+    /** Checks, in tests, that each navigation could be undone (`UndoProbe`); `null` otherwise. */
+    @Volatile
+    internal var probe: NavigationProbe? = null
 
     /** The mark of an action in progress in a coroutine's context. */
     private class ActionInProgress(val app: CubeApplication) : AbstractCoroutineContextElement(ActionInProgress) {
+        /** The coroutine [runAction] runs the action in: the only one that may give up the turn ([await]). */
+        var owner: Job? = null
+
+        /** `false` while the action waits for an answer: a coroutine it started then takes turns like any other. */
+        @Volatile
+        var holdsTurn = true
+
         companion object Key : CoroutineContext.Key<ActionInProgress>
     }
 
@@ -98,7 +175,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
 
     open fun release() {
-        val presenterIds = presenterMap.keys.sortedDescending().toList()
+        // a copy by toTypedArray, safe while the map changes (a navigation ending meanwhile): iterating it for a
+        // sorted list could run past its end
+        val presenterIds = presenterMap.keys.toTypedArray().sortedDescending()
 
         for (presenterId in presenterIds) {
             val presenter = presenterMap.remove(presenterId)
