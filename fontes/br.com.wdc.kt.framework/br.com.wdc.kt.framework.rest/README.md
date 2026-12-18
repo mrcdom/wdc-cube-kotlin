@@ -112,6 +112,8 @@ Repository entities travel through their `ModelCodec`, without reflection. The r
 |---|---|
 | `InvalidRequestException`, including `RequestParameterException`, `RequestBodyException` and `ConstraintViolationException` (the data refuses the change, from `framework-jooq`'s `DataGuard`) | 400 |
 | `AuthenticationException` (no credential, or credential refused) | `unauthenticatedStatus` |
+| `UnauthenticatedException` (an action that needs a caller, called without one) | `unauthenticatedStatus` |
+| `ActionException` (a failure an action declares) | its `error.status`, with `"code"` added to the body when `errorBody` is a map |
 | `AccessDeniedException` | 403 |
 | `NotFoundException` | 404 |
 | `TransactionConflictException` (also a remote transaction in use by another request, and the copy of a write still being carried out) | 409 |
@@ -228,6 +230,25 @@ openApi {
 ```
 
 `GET /swagger-ui.html` redirects (302) to `/swagger-ui/index.html`, which is the page: with one document, just it; with several, the selector at the top. `includeOwn = false` removes the API's own document from the list. Of the webjar's files, only those the page loads are served (`swagger-ui.css`, `swagger-ui-bundle.js`, `swagger-ui-standalone-preset.js`, `favicon-32x32.png`), with `Cache-Control: public, max-age=86400`; the rest is 404. The routes are public and left out of the document.
+
+## Actions
+
+`actions(invoker, declared, prefix = "/api/action", tags) { call -> caller }` serves the actions of `framework-domain` ([Actions](../br.com.wdc.kt.framework.domain/README.md#actions)): one `POST <prefix><path>` each, the request as the body and the response as the answer, both through the action's codecs. What the action does is the `ActionInvoker`'s — the same the server's own presenters call through a `LocalActionRunner` —, for the caller the function reads from the request (its principal, as the application models its user).
+
+```kotlin
+val api = RestApi {
+    security { authenticator = BearerAuthenticator { token -> sessions.principal(token) } }
+    transactions { service = transactionService }
+    openApi { title = "Orders" }
+    actions(invoker, OrderActions.all, tags = listOf("Orders")) { call -> call.principal?.let(users::of) }
+}
+```
+
+- **The pipeline is the API's.** A `public` action is a public route; the others need the credential the API's security asks for. Without `security`, an action that is not `public` is still refused without a caller: the invoker asks for one (401). `actions(…)` fails at once when the declared actions are not exactly what the invoker does.
+- **A command that is not public is a `transactional` route**: carried out once per call (`X-Request-Id`, see [Transactions](#transactions)), in the request's transaction. Give the `ActionInvoker` the same `TransactionService` as `transactions { service }`, so its transaction joins the request's. A query is not transactional, and neither is a public command: the copies of a call are told apart by who sends them, so a public command runs as it comes, in the invoker's transaction, and must be safe to repeat.
+- **A request the codec cannot read is 400** (`RequestBodyException`); an empty body is read as `{}`.
+- **A declared failure** (`ActionException`) is answered with its status and `{"error": <message>, "code": <code>}`; the client's `HttpActionRunner` gives it back as the same error.
+- **The OpenAPI description comes from the declaration**: the summary, `operationId` (the path with dots: `order.place`), the request and response schemas — by reflection of their types, with `@ApiDoc`; a `Unit` response is an empty object —, a 401 for an action that is not public, and a response per status of the declared errors, with their codes. The schema is the types'; the wire is the codecs': keep the codec's field names those of the type (a test that writes a value with the codec and compares the names with the schema's properties catches a mismatch).
 
 ## Generic RPC per entity
 
