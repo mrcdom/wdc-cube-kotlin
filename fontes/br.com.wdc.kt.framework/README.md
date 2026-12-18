@@ -29,7 +29,7 @@ Ten Kotlin modules are on Maven Central (0.5.0); the four `framework-cube-remote
 | `framework-cube-remote-bridge` | JS (browser) | `kotlinx-coroutines` |
 | `framework-cube-remote-bridge-react` | JS (browser) | `framework-cube-remote-bridge`, kotlin-wrappers `react` |
 
-Targets: JVM (Java 21), Android (minSdk 26), JS, WasmJS, iosArm64 and iosSimulatorArm64. 0.4.0 and 0.5.0 are compiled with Kotlin 2.4.21 (0.2.0 and 0.3.0 with Kotlin 2.3): consumers on the JS, WasmJS and iOS targets need a Kotlin at least as new as the one the version was compiled with.
+Targets: JVM (Java 21), Android (minSdk 26), JS, WasmJS, iosArm64 and iosSimulatorArm64. 0.4.0 and 0.5.0 are compiled with Kotlin 2.4.21, 0.5.1 with Kotlin 2.5.0 (0.2.0 and 0.3.0 with Kotlin 2.3): consumers on the JS, WasmJS and iOS targets need a Kotlin at least as new as the one the version was compiled with.
 
 ```kotlin
 // build.gradle.kts of a Kotlin Multiplatform project
@@ -75,6 +75,8 @@ Not yet published. One row per change; **Breaking** means the consumer's code, o
 | `framework-jooq` | **A collection is asked wherever the projection reaches its entity** ([ADR 0038](../../docs/adr/0038-an-entity-met-again-is-not-the-same-rows.md)). 0.5.0 refused a collection asked from a row reached through a to-one relation when the mapping of the collection's elements was anywhere on the way down from the root ("asked from inside one of its own elements"). That took an entity met again for the same rows: an entity that refers to itself (an operator, the operator who changed it, the records that one changed) and one row with its siblings were refused. That refusal is gone, and the builder bounds no depth. In its place, **a mapping takes a projection check** (`JsonQueryBuilder.setProjectionCheck`): the repository a query starts from receives the projection asked for and refuses what must not be asked (`InvalidRequestException`) — it is the one that knows which nesting of its data is a repetition or a way round. The check does not change the projection. | No: nothing 0.5.0 answered is refused. | A repository that relied on the old refusal declares it in a projection check, in each repository the shape can start from: 0.5.0 answered such a projection with 400, and 0.5.1 answers it unless a check refuses. |
 | `framework-jooq` | Dependency: jOOQ 3.21.10 (was 3.21.9). | No | Nothing. |
 | `framework-commons` | Dependency: `com.ionspin.kotlin:bignum` 0.4.0 (was 0.3.10). | No, unless the consumer pins another version of it | Nothing. |
+| All | **Compiled with Kotlin 2.5.0** (0.5.0 was 2.4.21); the Android targets compile against Android 37.1. | **Yes**, for consumers on the JS, WasmJS and iOS targets | Use Kotlin 2.5.0 or newer. |
+| `framework-rest`, `framework-cube-remote-backend-javalin` | Dependency: Javalin 7.3.0 (was 7.2.4). | No | Nothing. |
 
 ## 0.5.0 release notes
 

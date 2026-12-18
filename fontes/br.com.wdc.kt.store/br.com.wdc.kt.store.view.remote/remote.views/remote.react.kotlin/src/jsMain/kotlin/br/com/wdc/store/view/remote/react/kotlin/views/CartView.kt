@@ -272,7 +272,7 @@ val CartItemView = FC<RemoteViewProps> { props ->
                     variant = ButtonVariant.text
                     color = ButtonColor.error
                     onClick = { bridge.submit(props.vsid, ON_REMOVE) }
-                    sx { fontWeight = FontWeight.normal; fontSize = StoreTokens.FontSize.Caption.px; textTransform = None.none }
+                    sx { fontWeight = integer(StoreTokens.FontWeight.Regular).unsafeCast<FontWeight>(); fontSize = StoreTokens.FontSize.Caption.px; textTransform = None.none }
                     +messages.cartRemove()
                 }
             }
