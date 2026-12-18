@@ -4,6 +4,12 @@ The versions of the framework (`io.github.mrcdom.wdc.kt:*`, on Maven Central, an
 
 Released versions are immutable.
 
+## [0.6.0] — not yet published
+
+It follows 0.5.1. See the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes).
+
+- `framework-domain`, `framework-rest`: actions — a use case declared once for the server and its clients, done by one handler for the signed-in caller, run in process or over HTTP (`POST /api/action/<path>`), described in the OpenAPI document from its declaration ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)).
+
 ## [0.5.1] — not yet published
 
 See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-release-notes).

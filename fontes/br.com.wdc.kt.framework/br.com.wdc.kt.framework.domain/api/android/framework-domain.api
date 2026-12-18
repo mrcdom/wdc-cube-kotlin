@@ -1,3 +1,118 @@
+public final class br/com/wdc/framework/domain/action/Action {
+	public static final field Companion Lbr/com/wdc/framework/domain/action/Action$Companion;
+	public final fun error (Ljava/lang/String;)Lbr/com/wdc/framework/domain/action/ActionError;
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getKind ()Lbr/com/wdc/framework/domain/action/ActionKind;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getPublic ()Z
+	public final fun getRequest ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun getRequestType ()Lkotlin/reflect/KType;
+	public final fun getResponse ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun getResponseType ()Lkotlin/reflect/KType;
+	public final fun getSummary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/domain/action/Action$Companion {
+	public final fun create (Ljava/lang/String;Lbr/com/wdc/framework/domain/action/ActionKind;Ljava/lang/String;Lbr/com/wdc/framework/domain/action/ActionCodec;Lbr/com/wdc/framework/domain/action/ActionCodec;Lkotlin/reflect/KType;Lkotlin/reflect/KType;ZLjava/util/List;)Lbr/com/wdc/framework/domain/action/Action;
+}
+
+public final class br/com/wdc/framework/domain/action/ActionAnswer {
+	public fun <init> (ILjava/lang/String;)V
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getOk ()Z
+	public final fun getStatus ()I
+}
+
+public final class br/com/wdc/framework/domain/action/ActionCall {
+	public fun <init> (Lbr/com/wdc/framework/domain/action/Action;Ljava/lang/Object;)V
+	public final fun getAction ()Lbr/com/wdc/framework/domain/action/Action;
+	public final fun getCaller ()Ljava/lang/Object;
+	public final fun requireCaller ()Ljava/lang/Object;
+}
+
+public abstract interface class br/com/wdc/framework/domain/action/ActionCodec {
+	public static final field Companion Lbr/com/wdc/framework/domain/action/ActionCodec$Companion;
+	public abstract fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public abstract fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/domain/action/ActionCodec$Companion {
+	public final fun getBoolean ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun getLong ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun getString ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun getUnit ()Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun list (Lbr/com/wdc/framework/domain/action/ActionCodec;)Lbr/com/wdc/framework/domain/action/ActionCodec;
+	public final fun nullable (Lbr/com/wdc/framework/domain/action/ActionCodec;)Lbr/com/wdc/framework/domain/action/ActionCodec;
+}
+
+public final class br/com/wdc/framework/domain/action/ActionError {
+	public fun <init> (Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getStatus ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public class br/com/wdc/framework/domain/action/ActionException : br/com/wdc/framework/domain/exception/BusinessException {
+	public fun <init> (Lbr/com/wdc/framework/domain/action/ActionError;Ljava/lang/String;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/action/ActionError;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getError ()Lbr/com/wdc/framework/domain/action/ActionError;
+}
+
+public final class br/com/wdc/framework/domain/action/ActionInvoker {
+	public fun <init> (Lbr/com/wdc/framework/domain/action/ActionRegistry;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/action/ActionRegistry;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun invoke (Lbr/com/wdc/framework/domain/action/Action;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requireExactly (Ljava/util/Collection;)V
+}
+
+public final class br/com/wdc/framework/domain/action/ActionKind : java/lang/Enum {
+	public static final field COMMAND Lbr/com/wdc/framework/domain/action/ActionKind;
+	public static final field QUERY Lbr/com/wdc/framework/domain/action/ActionKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/domain/action/ActionKind;
+	public static fun values ()[Lbr/com/wdc/framework/domain/action/ActionKind;
+}
+
+public final class br/com/wdc/framework/domain/action/ActionRegistry {
+	public fun <init> ()V
+	public final fun getActions ()Ljava/util/List;
+	public final fun on (Lbr/com/wdc/framework/domain/action/Action;Lkotlin/jvm/functions/Function3;)V
+	public final fun requireExactly (Ljava/util/Collection;)V
+}
+
+public abstract interface class br/com/wdc/framework/domain/action/ActionRunner {
+	public abstract fun run (Lbr/com/wdc/framework/domain/action/Action;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/domain/action/ActionRunnerKt {
+	public static final fun run (Lbr/com/wdc/framework/domain/action/ActionRunner;Lbr/com/wdc/framework/domain/action/Action;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class br/com/wdc/framework/domain/action/ActionTransport {
+	public abstract fun post (Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/domain/action/HttpActionRunner : br/com/wdc/framework/domain/action/ActionRunner {
+	public static final field Companion Lbr/com/wdc/framework/domain/action/HttpActionRunner$Companion;
+	public static final field DEFAULT_BASE_PATH Ljava/lang/String;
+	public fun <init> (Lbr/com/wdc/framework/domain/action/ActionTransport;Ljava/lang/String;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/action/ActionTransport;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun run (Lbr/com/wdc/framework/domain/action/Action;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/domain/action/HttpActionRunner$Companion {
+}
+
+public final class br/com/wdc/framework/domain/action/LocalActionRunner : br/com/wdc/framework/domain/action/ActionRunner {
+	public fun <init> (Lbr/com/wdc/framework/domain/action/ActionInvoker;ZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/action/ActionInvoker;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun run (Lbr/com/wdc/framework/domain/action/Action;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class br/com/wdc/framework/domain/codec/EntityGraph {
 	public fun <init> ()V
 	public final fun isSeen (Lbr/com/wdc/framework/domain/codec/KeyedEntity;)Z
