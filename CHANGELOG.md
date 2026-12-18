@@ -6,15 +6,10 @@ Released versions are immutable.
 
 ## [0.6.0] — not yet published
 
-It follows 0.5.1. See the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes).
+Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
 - `framework-domain`, `framework-rest`: actions — a use case declared once for the server and its clients, done by one handler for the signed-in caller, run in process or over HTTP (`POST /api/action/<path>`), described in the OpenAPI document from its declaration ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)).
 - Compiled with Kotlin 2.5.0: consumers on JS, WasmJS and iOS need 2.5.0 or newer. Dependencies: Javalin 7.3.0 (`framework-rest`, `framework-cube-remote-backend-javalin`).
-
-## [0.5.1] — not yet published
-
-See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-release-notes).
-
 - `framework-cube`: every presenter has a scope (`EmptyScope` when it shows nothing), bound to its application; a failed navigation is undone from its journal of the scope fields, without walking the places again ([ADR 0040](docs/adr/0040-a-failed-navigation-is-undone-not-walked-back.md)).
 - `framework-cube`: what a failed navigation cannot undo waits for its commit: `CubeApplication.afterCommit`, `Scope.setSilently`, `keptField`, read-only copies of collections in fields, `CubeApplication.await` for an action that waits for the user, and `UndoProbe` for tests ([ADR 0042](docs/adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 - `framework-jooq`, `framework-domain`: the SQL of a collection counts nothing; the repository says which collection must be asked with a limit (`RowCap.requireLimit`), and on PostgreSQL a collection's slice is cut in a derived table, read once ([ADR 0039](docs/adr/0039-a-repository-says-which-collection-needs-a-limit.md)).
@@ -88,7 +83,7 @@ Ten modules. Breaking changes; see the [0.5.0 release notes](fontes/br.com.wdc.k
 
 `framework-commons` and `framework-cube`.
 
-[0.5.1]: https://github.com/mrcdom/wdc-cube-kotlin/compare/v0.5.0...main
+[0.6.0]: https://github.com/mrcdom/wdc-cube-kotlin/compare/v0.5.0...main
 [0.5.0]: https://github.com/mrcdom/wdc-cube-kotlin/releases/tag/v0.5.0
 [0.4.0]: https://github.com/mrcdom/wdc-cube-kotlin/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mrcdom/wdc-cube-kotlin/releases/tag/v0.3.0
