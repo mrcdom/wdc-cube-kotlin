@@ -236,6 +236,11 @@ public final class br/com/wdc/framework/rest/ServerTimingOptions {
 	public final fun setNames (Z)V
 }
 
+public final class br/com/wdc/framework/rest/action/ActionRoutesKt {
+	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/domain/action/ActionInvoker;Ljava/util/Collection;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/domain/action/ActionInvoker;Ljava/util/Collection;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
 public final class br/com/wdc/framework/rest/error/ErrorResponse {
 	public fun <init> (ILjava/lang/Object;Ljava/util/Map;)V
 	public synthetic fun <init> (ILjava/lang/Object;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
