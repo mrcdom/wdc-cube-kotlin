@@ -1,7 +1,7 @@
 # 0014. The backend runs from an explicit work directory
 
 - **Date:** 2026-10-06
-- **Status:** Accepted
+- **Status:** Accepted. Since [0044](0044-the-store-calls-actions.md), a fresh clone needs `security.jwt.secret`, or `security.insecure = true` for a local run with a key made at startup: the backend no longer runs without security
 
 ## Context
 

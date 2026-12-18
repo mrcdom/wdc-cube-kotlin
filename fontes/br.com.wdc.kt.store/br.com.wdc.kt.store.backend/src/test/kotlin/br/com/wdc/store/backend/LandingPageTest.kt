@@ -10,7 +10,7 @@ class LandingPageTest {
 
     @Test
     fun aDeployedClient_isOpen_andOneNotDeployed_showsHowToDeployIt() {
-        val html = LandingPage(available = setOf("remote-react", "native"), securityOn = true).html
+        val html = LandingPage(available = setOf("remote-react", "native"), keyMadeAtStartup = false).html
 
         assertContains(html, """<article class="card available">""" + "\n        <h3>React · TypeScript</h3>")
         assertContains(html, """<article class="card missing">""" + "\n        <h3>React · Kotlin</h3>")
@@ -20,8 +20,8 @@ class LandingPageTest {
     }
 
     @Test
-    fun withoutSecurity_itWarnsThatTheLocalViewsCannotSignIn() {
-        assertTrue("Security is off" in LandingPage(available = emptySet(), securityOn = false).html)
-        assertFalse("Security is off" in LandingPage(available = emptySet(), securityOn = true).html)
+    fun withAKeyMadeAtStartup_itWarnsOfALocalRun() {
+        assertTrue("Local run" in LandingPage(available = emptySet(), keyMadeAtStartup = true).html)
+        assertFalse("Local run" in LandingPage(available = emptySet(), keyMadeAtStartup = false).html)
     }
 }

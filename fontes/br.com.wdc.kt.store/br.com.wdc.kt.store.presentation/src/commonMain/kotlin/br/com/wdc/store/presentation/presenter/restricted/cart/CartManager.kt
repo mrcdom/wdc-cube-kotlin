@@ -1,11 +1,13 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
+import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.checkout
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
-import br.com.wdc.store.presentation.presenter.restricted.cart.calls.PurchaseCreate
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import kotlinx.coroutines.CancellationException
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 class CartManager {
 
@@ -58,6 +60,21 @@ class CartManager {
 
     private val cart: MutableList<CartItem> = ArrayList()
 
+    /**
+     * The id under which [commit] buys this cart, made at the first attempt and kept until the cart changes or the
+     * purchase is made: an attempt whose answer was lost is sent again under the same id, and the server answers the
+     * purchase it already made instead of making a second one. It lives with the cart in memory, not across a reload.
+     */
+    private var checkoutId: String? = null
+
+    /** The cart changed: what [commit] buys next is another purchase. */
+    private fun changed() {
+        checkoutId = null
+        for (listener in ArrayList(changeListenerMap.values)) {
+            listener()
+        }
+    }
+
     private var listenerIdGen: Int = 0
     private val commitListenerMap: MutableMap<Int, suspend () -> Unit> = HashMap()
     private val changeListenerMap: MutableMap<Int, () -> Unit> = HashMap()
@@ -100,9 +117,7 @@ class CartManager {
             cart.add(CartItem.create(product, kept.quantity))
         }
         // in both cases the cart changed: the header counter depends on this notice
-        for (listener in ArrayList(changeListenerMap.values)) {
-            listener()
-        }
+        changed()
         return kept
     }
 
@@ -112,20 +127,21 @@ class CartManager {
      */
     fun modifyProductQuantity(productId: Long, quantity: Int): Kept? {
         var kept: Kept? = null
+        var modified = false
 
         for (cartItem in cart) {
             if (cartItem.id == productId) {
                 kept = kept(quantity.toLong())
-                cartItem.quantity = kept.quantity
+                if (cartItem.quantity != kept.quantity) {
+                    cartItem.quantity = kept.quantity
+                    modified = true
+                }
                 break
             }
         }
 
-        if (kept != null) {
-            for (listener in ArrayList(changeListenerMap.values)) {
-                listener()
-            }
-        }
+        // the same quantity again is the same cart: a checkout tried before is still the same purchase
+        if (modified) changed()
 
         return kept
     }
@@ -143,11 +159,7 @@ class CartManager {
             }
         }
 
-        if (modified) {
-            for (listener in ArrayList(changeListenerMap.values)) {
-                listener()
-            }
-        }
+        if (modified) changed()
 
         return modified
     }
@@ -172,26 +184,22 @@ class CartManager {
         }
 
         // the header counter and the cart kept for a reload hold quantities, not prices: they change only with an item
-        if (gone.isNotEmpty()) {
-            for (listener in ArrayList(changeListenerMap.values)) {
-                listener()
-            }
-        }
+        if (gone.isNotEmpty()) changed()
 
         return gone
     }
 
     /**
-     * Buys what is in the cart ([PurchaseCreate]), empties it and tells the listeners; answers the purchase id.
+     * Buys what is in the cart (the server's checkout, [checkout]), empties it and tells the listeners; answers the purchase id.
      * Once the purchase is recorded it is made, whatever a listener does: a listener that fails (the home reloading
      * its panels with the network gone) is logged, and the caller still gets the purchase — told of a failure, the
-     * user would buy it all again.
+     * user would buy it all again. A failed attempt keeps its checkout id: the next one, of the same cart, is the same
+     * purchase, whether or not the server had made it.
      */
-    suspend fun commit(subject: Subject): Long {
-        val purchaseId = PurchaseCreate(
-            userId = subject.id!!,
-            cartItems = cart.map { it.copy() },
-        ).run()
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun commit(app: RootPresenter): Long {
+        val id = checkoutId ?: Uuid.random().toHexString().also { checkoutId = it }
+        val purchaseId = app.checkout(id, cart.map { it.copy() })
         clear()
 
         for (listener in ArrayList(changeListenerMap.values)) {
@@ -229,5 +237,6 @@ class CartManager {
 
     fun clear() {
         cart.clear()
+        checkoutId = null
     }
 }

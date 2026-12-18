@@ -72,7 +72,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0014_AddProductCategory(private val connection: Connection) {
+class Migration_0016_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -93,8 +93,8 @@ class Migration_0014_AddProductCategory(private val connection: Connection) {
 ```kotlin
 MigrationRunner(conn)
     // …the previous ones
-    .run(Migration_0013_ProductNameCaseSensitive(conn))
-    .run(Migration_0014_AddProductCategory(conn))  // new
+    .run(Migration_0015_PurchaseCheckoutId(conn))
+    .run(Migration_0016_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -128,6 +128,8 @@ Rules for steps:
 | `Migration_0011_LoginFailureTable` | 1 | Creates `EN_LOGIN_FAILURE`: failed sign-ins per user, shared by every instance |
 | `Migration_0012_UniqueLoginKey` | 3 | Adds `EN_USER.USERNAME_KEY` — the login as a sign-in compares it (`LoginKey`: trimmed, lower case), worked out by the application, not by the database — fills it for every user and makes it required and unique. **Stops before changing anything when two existing logins have the same key; checks again before adding the constraint (a user written meanwhile), and then stops with the column already added and filled.** (the message names them): change one and start again |
 | `Migration_0013_ProductNameCaseSensitive` | 1 | H2 only: `EN_PRODUCT.NAME` goes from `VARCHAR_IGNORECASE` to a plain `VARCHAR` of the same size, so a name is compared as written on both databases. Nothing to do on PostgreSQL (`TEXT`) |
+| `Migration_0014_ForeignKeyIndexes` | 1 | An index on each foreign key, in databases created before `DBCreate` made them: PostgreSQL does not index a foreign key on its own |
+| `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`): a checkout sent again answers the purchase it made. Null in the purchases made before it |
 
 ## Use in the Modules
 

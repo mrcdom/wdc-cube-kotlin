@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.ios
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,12 +33,12 @@ import br.com.wdc.store.view.compose.util.PlatformConfig
 import br.com.wdc.store.view.compose.views.*
 import platform.UIKit.UIViewController
 
-private class IosRootPresenter : RootPresenter() {
+private class IosRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
     override fun createSessionStorage(): SessionStorage = IosPersistentSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     // Configure platform base URL for image loading
     PlatformConfig.baseUrl = baseUrl
 
@@ -49,7 +50,7 @@ private fun initializePlatform(baseUrl: String) {
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
 }
 
 /**
@@ -57,9 +58,9 @@ private fun initializePlatform(baseUrl: String) {
  * Call from Swift: MainViewControllerKt.MainViewController(baseUrl: "http://...")
  */
 fun MainViewController(baseUrl: String): UIViewController {
-    initializePlatform(baseUrl)
+    val actions = initializePlatform(baseUrl)
 
-    val app = IosRootPresenter()
+    val app = IosRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives

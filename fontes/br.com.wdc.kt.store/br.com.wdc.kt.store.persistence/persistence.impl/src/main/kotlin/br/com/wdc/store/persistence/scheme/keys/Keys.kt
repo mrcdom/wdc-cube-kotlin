@@ -29,6 +29,7 @@ val PK_AUTH_NONCE: UniqueKey<Record> = Internal.createUniqueKey(EnAuthNonce.EN_A
 val PK_LOGIN_FAILURE: UniqueKey<Record> = Internal.createUniqueKey(EnLoginFailure.EN_LOGIN_FAILURE, DSL.name("PK_LOGIN_FAILURE"), arrayOf(EnLoginFailure.EN_LOGIN_FAILURE.USERNAME), true)
 val PK_PRODUCT: UniqueKey<Record> = Internal.createUniqueKey(EnProduct.EN_PRODUCT, DSL.name("PK_PRODUCT"), arrayOf(EnProduct.EN_PRODUCT.ID), true)
 val PK_PURCHASE: UniqueKey<Record> = Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("PK_PURCHASE"), arrayOf(EnPurchase.EN_PURCHASE.ID), true)
+val UQ_PURCHASE_CHECKOUT: UniqueKey<Record> = Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("UQ_PURCHASE_CHECKOUT"), arrayOf(EnPurchase.EN_PURCHASE.USERID, EnPurchase.EN_PURCHASE.CHECKOUT_ID), true)
 val PK_PURCHASEITEM: UniqueKey<Record> = Internal.createUniqueKey(EnPurchaseitem.EN_PURCHASEITEM, DSL.name("PK_PURCHASEITEM"), arrayOf(EnPurchaseitem.EN_PURCHASEITEM.ID), true)
 val PK_USER: UniqueKey<Record> = Internal.createUniqueKey(EnUser.EN_USER, DSL.name("PK_USER"), arrayOf(EnUser.EN_USER.ID), true)
 val UQ_USER_USERNAME_KEY: UniqueKey<Record> = Internal.createUniqueKey(EnUser.EN_USER, DSL.name("UQ_USER_USERNAME_KEY"), arrayOf(EnUser.EN_USER.USERNAME_KEY), true)

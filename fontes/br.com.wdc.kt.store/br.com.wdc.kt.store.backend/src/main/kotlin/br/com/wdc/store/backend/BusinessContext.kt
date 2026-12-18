@@ -46,6 +46,13 @@ class BusinessContext(private val config: AppConfig) {
     lateinit var observability: Observability
         private set
 
+    /**
+     * `true` when no `security.jwt.secret` was set and the run is a local one (`security.insecure = true`): the key that
+     * signs the sessions was made at startup ([requireSecurityOrInsecure]).
+     */
+    var keyMadeAtStartup: Boolean = false
+        private set
+
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
     private val peers: List<String> = config.getList("cluster.peers")
 
@@ -98,30 +105,25 @@ class BusinessContext(private val config: AppConfig) {
             val remoteApps = RemoteRootPresenter.REGISTRY.startCleanup(scheduledExecutor)
             cleanUp.push { remoteApps.close() }
 
-            val jwtSecret = StoreConfig.jwtSecret
+            // set, or made at startup for a local run ([requireSecurityOrInsecure]): security is always on
+            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor made" }
             val cluster = createCluster(jwtSecret)
-            if (!jwtSecret.isNullOrBlank()) {
-                // the remote view's session ids are signed with a key every instance of this configuration shares
-                RemoteAppSecurity.useKey(RemoteSigningKey.from(jwtSecret))
-                StoreRepositoryBootstrap.initializeSecurity(
-                    jwtSecret = jwtSecret,
-                    refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
-                    cleanUp = cleanUp,
-                    events = cluster?.sessionEvents,
-                )
-                // drops the expired sessions and the unanswered login challenges, even when no one signs in
-                (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.let { auth ->
-                    val cleanup = auth.startCleanup(scheduledExecutor)
-                    cleanUp.push { cleanup.close() }
-                    // a remote view is signed in as its user with no token to refuse: it is signed out when the
-                    // user's sessions are ended, on this instance or on another
-                    val remoteUsers = RemoteUserSessions().follow(auth)
-                    cleanUp.push { remoteUsers.close() }
-                }
-            }
-
-            if (jwtSecret.isNullOrBlank()) {
-                LOG.info("Remote session ids are signed with a key of this process: one instance only (security.jwt.secret shares one)")
+            // the remote view's session ids are signed with a key every instance of this configuration shares
+            RemoteAppSecurity.useKey(RemoteSigningKey.from(jwtSecret))
+            StoreRepositoryBootstrap.initializeSecurity(
+                jwtSecret = jwtSecret,
+                refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
+                cleanUp = cleanUp,
+                events = cluster?.sessionEvents,
+            )
+            // drops the expired sessions and the unanswered login challenges, even when no one signs in
+            (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.let { auth ->
+                val cleanup = auth.startCleanup(scheduledExecutor)
+                cleanUp.push { cleanup.close() }
+                // a remote view is signed in as its user with no token to refuse: it is signed out when the
+                // user's sessions are ended, on this instance or on another
+                val remoteUsers = RemoteUserSessions().follow(auth)
+                cleanUp.push { remoteUsers.close() }
             }
 
             LOG.info("WDC Store backend context initialized with database {}", dataSourceSupport.jdbcUrl)
@@ -131,9 +133,13 @@ class BusinessContext(private val config: AppConfig) {
     }
 
     /**
-     * Without `security.jwt.secret` there is no sign-in and no data policy: the REST API would serve anyone everything.
-     * The backend starts that way only when `security.insecure = true` says it is a local run. A secret that is set
-     * has to be one ([JwtSecretRule]): too short, or the example's text, and the backend does not start either.
+     * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
+     * ([JwtSecretRule]) — too short, or the example's text, and the backend does not start.
+     *
+     * Without it the backend starts only when `security.insecure = true` says it is a local run, and then makes a key
+     * of its own ([JwtSecretRule.generate]): the sign-in, the tokens and the actions work as with a secret, but a
+     * restart signs everyone out (the tokens and the stored sessions were the old key's), and no other instance can
+     * share the key — so `cluster.peers` is refused.
      */
     internal fun requireSecurityOrInsecure() {
         val jwtSecret = StoreConfig.jwtSecret
@@ -142,21 +148,26 @@ class BusinessContext(private val config: AppConfig) {
             return
         }
         check(config.getBoolean("security.insecure", false)) {
-            "security.jwt.secret is not set: the REST API would answer without authentication. " +
+            "security.jwt.secret is not set: the sessions would have no key to sign them with. " +
                 "Set it, or set security.insecure = true for a local run only"
         }
-        LOG.warn("security.insecure: the REST API answers without authentication or data policy")
+        check(peers.isEmpty()) {
+            "cluster.peers needs security.jwt.secret: the instances prove to each other a key derived from it"
+        }
+        StoreConfig.Internals.setJwtSecret(JwtSecretRule.generate())
+        keyMadeAtStartup = true
+        LOG.warn(
+            "security.insecure: no security.jwt.secret, so a key made at startup signs the sessions; " +
+                "a restart signs everyone out, and this instance is the only one",
+        )
     }
 
     /**
      * The mesh to the other instances, when `cluster.peers` names them. Their proof of being one of them is a key
      * derived from the JWT secret, so the mesh needs it.
      */
-    private fun createCluster(jwtSecret: String?): StoreCluster? {
+    private fun createCluster(jwtSecret: String): StoreCluster? {
         if (peers.isEmpty()) return null
-        check(!jwtSecret.isNullOrBlank()) {
-            "cluster.peers needs security.jwt.secret: the instances prove to each other a key derived from it"
-        }
         val mesh = ClusterMesh(ClusterKey.from(jwtSecret))
         cleanUp.push { mesh.close() }
         val cluster = StoreCluster(mesh)

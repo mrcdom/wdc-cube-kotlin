@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.ios
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.framework.commons.storage.IosPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
@@ -26,7 +27,7 @@ import platform.Foundation.preferredLanguages
  * kind of scope, and the view of each scope drawn, until it is released. Views are UIKit objects: everything here
  * runs on the main thread.
  */
-class IosNativeRootPresenter : RootPresenter() {
+class IosNativeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
     override fun createSessionStorage(): SessionStorage = IosPersistentSessionStorage()
 

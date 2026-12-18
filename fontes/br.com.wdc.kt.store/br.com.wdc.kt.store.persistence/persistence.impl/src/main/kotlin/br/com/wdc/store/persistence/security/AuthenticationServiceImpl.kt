@@ -136,6 +136,7 @@ class AuthenticationServiceImpl(
                 roles = user.roles,
                 verifier = user.password,
             ),
+            displayName = user.name,
 )
     }
 

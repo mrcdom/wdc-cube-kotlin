@@ -7,9 +7,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * Runs the same tests as [StoreServiceTest], but using
- * [RestTestEnvironment] — the repositories are REST client implementations
- * that communicate over HTTP with an in-process Javalin.
+ * Runs the repository read of [StoreServiceTest], but using [RestTestEnvironment] — the repositories are REST client
+ * implementations that communicate over HTTP with an in-process Javalin. The workflow over HTTP goes through the
+ * actions, in [StoreActionsRestTest].
  */
 class StoreServiceRestTest {
 
@@ -23,7 +23,4 @@ class StoreServiceRestTest {
 
     @Test
     fun test1() = runBlocking { StoreServiceTestAlgorithm.testPurchaseItemFetch(env) }
-
-    @Test
-    fun test() = runBlocking { StoreServiceTestAlgorithm.testFullShoppingWorkflow(env) }
 }

@@ -1,5 +1,8 @@
 package br.com.wdc.store.test.service
 
+import br.com.wdc.framework.domain.action.LocalActionRunner
+import br.com.wdc.store.persistence.action.StoreActionHandlers
+import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
@@ -20,5 +23,10 @@ class StoreServiceTest {
     fun test1() = runBlocking { StoreServiceTestAlgorithm.testPurchaseItemFetch(env) }
 
     @Test
-    fun test() = runBlocking { StoreServiceTestAlgorithm.testFullShoppingWorkflow(env) }
+    fun test() = runBlocking {
+        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = actionsOf(DBReset.ADMIN_ID), other = actionsOf(DBReset.FULANO_ID))
+    }
+
+    /** The actions inside the server, for [userId]: through their codecs, as over the network. */
+    private fun actionsOf(userId: Long) = LocalActionRunner(StoreActionHandlers.invoker, throughCodecs = true) { userId }
 }

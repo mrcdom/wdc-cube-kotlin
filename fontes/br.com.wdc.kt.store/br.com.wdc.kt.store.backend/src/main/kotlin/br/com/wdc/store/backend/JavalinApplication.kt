@@ -335,7 +335,7 @@ class JavalinApplication(
         RepositoryApiRoutes.configure(config)
 
         // the landing page: what the demo is, and which client to open
-        val landing = LandingPage(availableClients(), securityOn = !StoreConfig.jwtSecret.isNullOrBlank())
+        val landing = LandingPage(availableClients(), keyMadeAtStartup = businessContext.keyMadeAtStartup)
         config.routes.get("/") { ctx -> ctx.html(landing.html) }
 
         // Deployed frontend context routes: /{context} and /{context}/ → /{context}/index.html

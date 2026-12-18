@@ -1,7 +1,7 @@
 # 0036. A remote view follows its user
 
 - **Date:** 2026-12-02
-- **Status:** Accepted (amends [0035](0035-a-login-is-one-users-however-it-is-typed.md))
+- **Status:** Accepted (amends [0035](0035-a-login-is-one-users-however-it-is-typed.md)); amended by [0044](0044-the-store-calls-actions.md): security is always on, so there is always a session to follow
 
 ## Context
 
@@ -28,4 +28,3 @@ A remote view has no such token. Its presenters run on the server, with the user
 - A notice goes by the user, and may arrive late (a link that was down delivers what it kept): a page signed in after the change, with the new password, is then signed out once, and signs in again.
 - What a page keeps at sign-in is read just after the sign-in, not taken from the row the proof was checked against: a change that commits between the two, and whose notice is then lost, is not seen by the check after missed notices.
 - On PostgreSQL without the mesh, an instance that dies between committing the change and giving the notice leaves the other instances untold; with the mesh, its return makes them check.
-- Without security there are no sessions, and nothing of this applies.

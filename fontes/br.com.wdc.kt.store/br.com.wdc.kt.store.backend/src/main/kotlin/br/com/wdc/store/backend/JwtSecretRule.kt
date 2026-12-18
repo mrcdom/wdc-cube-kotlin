@@ -1,6 +1,8 @@
 package br.com.wdc.store.backend
 
 import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * What `security.jwt.secret` must be for the backend to start with it.
@@ -37,4 +39,10 @@ object JwtSecretRule {
     fun require(secret: String) {
         refusalOf(secret)?.let { throw IllegalStateException(it) }
     }
+
+    /**
+     * A secret made now, for a local run without one (`security.insecure = true`): 48 random bytes, as Base64 (64
+     * characters). It lives as long as the process, and is known to no other.
+     */
+    fun generate(): String = Base64.getEncoder().encodeToString(ByteArray(48).also(SecureRandom()::nextBytes))
 }

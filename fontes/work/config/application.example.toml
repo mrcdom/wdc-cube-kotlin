@@ -73,13 +73,13 @@
 # cors.allowAll = false
 
 [security]
-# JWT secret. With it, /api/repo and /api/tx require authentication and /api/auth exists. Without it, the backend
-# refuses to start, unless insecure = true below. It must be a random value of at least 32 bytes — the output of
+# JWT secret: the key that signs the sessions; /api/action, /api/repo and /api/tx require authentication. Without it,
+# the backend refuses to start, unless insecure = true below. It must be a random value of at least 32 bytes — the output of
 # `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
-# Starts without jwt.secret: the API is then OPEN to anyone — no sign-in, every row and field readable and writable,
-# except the password and the key of a new row — a local run only.
+# Starts without jwt.secret, for a local run only: a random key made at startup signs the sessions. Sign-in and the
+# API work as with a secret, but a restart signs everyone out, and cluster.peers is refused (one instance only).
 # insecure = false
 
 # Refresh token validity, in days, counted from the end of the access token it came with.

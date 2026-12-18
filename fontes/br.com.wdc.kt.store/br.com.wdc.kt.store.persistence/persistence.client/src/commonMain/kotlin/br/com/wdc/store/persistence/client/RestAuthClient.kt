@@ -1,6 +1,7 @@
 package br.com.wdc.store.persistence.client
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
+import br.com.wdc.framework.commons.serialization.SerializationToken
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.exception.BusinessException
 import br.com.wdc.store.domain.security.AuthResult
@@ -199,6 +200,7 @@ class RestAuthClient(private val config: RestConfig) {
         var publicKey = ""
         var intentSignKey = ""
         var serverSignature = ""
+        var displayName: String? = null
         input.beginObject()
         while (input.hasNext()) {
             when (input.nextName()) {
@@ -209,10 +211,15 @@ class RestAuthClient(private val config: RestConfig) {
                 "publicKey" -> publicKey = input.nextString()
                 "intentSignKey" -> intentSignKey = input.nextString()
                 "serverSignature" -> serverSignature = input.nextString()
+                "displayName" -> displayName =
+                    if (input.peek() == SerializationToken.NULL) input.nextNull() else input.nextString()
                 else -> input.skipValue()
             }
         }
         input.endObject()
-        return AuthResult(userId, accessToken, refreshToken, expiresAt, publicKey, intentSignKey, serverSignature)
+        return AuthResult(
+            userId, accessToken, refreshToken, expiresAt, publicKey, intentSignKey, serverSignature,
+            displayName = displayName,
+        )
     }
 }

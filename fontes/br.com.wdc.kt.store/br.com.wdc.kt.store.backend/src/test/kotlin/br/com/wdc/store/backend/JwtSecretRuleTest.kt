@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -94,8 +95,23 @@ class JwtSecretRuleTest {
         assertTrue("security.jwt.secret is not set" in refused.message!!, refused.message)
         assertFailsWith<IllegalStateException> { contextWith("   ", "insecure = false").requireSecurityOrInsecure() }
 
-        contextWith(null, "insecure = true").requireSecurityOrInsecure()
-        contextWith("", "insecure = true").requireSecurityOrInsecure()
+        for (none in listOf(null, "")) {
+            val local = contextWith(none, "insecure = true")
+            local.requireSecurityOrInsecure()
+            // a key of its own, made now: one that passes the rule, and another on each run
+            val made = StoreConfig.jwtSecret!!
+            assertTrue(local.keyMadeAtStartup)
+            assertNull(JwtSecretRule.refusalOf(made))
+            assertNotEquals(made, contextWith(none, "insecure = true").also { it.requireSecurityOrInsecure() }.let { StoreConfig.jwtSecret })
+        }
+    }
+
+    @Test
+    fun aLocalRun_isOneInstance() {
+        val refused = assertFailsWith<IllegalStateException> {
+            contextWith(null, "insecure = true", "[cluster]", "peers = [\"http://127.0.0.1:9999\"]").requireSecurityOrInsecure()
+        }
+        assertTrue("cluster.peers needs security.jwt.secret" in refused.message!!, refused.message)
     }
 
     @Test

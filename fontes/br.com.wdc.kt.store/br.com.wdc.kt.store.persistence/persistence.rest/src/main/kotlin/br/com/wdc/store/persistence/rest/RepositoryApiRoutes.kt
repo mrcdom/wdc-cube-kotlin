@@ -1,11 +1,14 @@
 package br.com.wdc.store.persistence.rest
 
 import br.com.wdc.framework.rest.RestApi
+import br.com.wdc.framework.rest.action.actions
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.transaction.RemoteTransactionRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
+import br.com.wdc.store.domain.action.StoreActions
 import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.persistence.action.StoreActionHandlers
 import br.com.wdc.store.persistence.rest.doc.RepositoryApiDocs
 import io.javalin.config.JavalinConfig
 
@@ -20,6 +23,9 @@ import io.javalin.config.JavalinConfig
  *
  * Transactions come from the holders on each request: [StoreTransactions] (one per write request) and
  * [RemoteTransactions] (the ones the client opens through `/api/tx`).
+ *
+ * The presentation's actions ([StoreActions]) are served under `/api/action`, for the user the token names: an action
+ * that is not public is refused (401) without one. A command runs in one transaction of the same [StoreTransactions].
  */
 object RepositoryApiRoutes {
 
@@ -44,6 +50,9 @@ object RepositoryApiRoutes {
 
             if (authService != null) {
                 AuthApiController.register(this, authService, authRequestsPerMinute)
+            }
+            actions(StoreActionHandlers.invoker, StoreActions.ALL, tags = listOf("Actions")) { call ->
+                (call.principal as? StorePrincipal)?.context?.userId
             }
             UserApiController.register(this)
             ProductApiController.register(this)

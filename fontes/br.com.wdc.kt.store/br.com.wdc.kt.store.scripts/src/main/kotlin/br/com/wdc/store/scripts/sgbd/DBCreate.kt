@@ -107,14 +107,17 @@ class DBCreate {
         }
 
         if ("EN_PURCHASE" !in existing) {
+            // CHECKOUT_ID: the client's id of a checkout, unique per user — a checkout sent again is the purchase it made
             conn.execute(
                 """
                 CREATE TABLE EN_PURCHASE (
                     ID BIGINT NOT NULL,
                     USERID BIGINT NOT NULL,
                     BUYDATE TIMESTAMP NOT NULL,
+                    CHECKOUT_ID VARCHAR(64),
                     CONSTRAINT PK_PURCHASE PRIMARY KEY (ID),
-                    CONSTRAINT FK_PURCHASE_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
+                    CONSTRAINT FK_PURCHASE_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
+                    CONSTRAINT UQ_PURCHASE_CHECKOUT UNIQUE (USERID, CHECKOUT_ID)
                 )""",
                 "CREATE SEQUENCE IF NOT EXISTS SQ_PURCHASE START WITH 1 INCREMENT BY 1",
                 // backs MOST_RECENT_PURCHASE_FIRST and EARLIEST_PURCHASE_FIRST of PurchaseCriteria
@@ -222,6 +225,7 @@ class DBCreate {
             .run(Migration_0012_UniqueLoginKey(conn))
             .run(Migration_0013_ProductNameCaseSensitive(conn))
             .run(Migration_0014_ForeignKeyIndexes(conn))
+            .run(Migration_0015_PurchaseCheckoutId(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

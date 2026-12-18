@@ -4,9 +4,8 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.user.User
-import br.com.wdc.store.domain.user.UserCriteria
-import br.com.wdc.store.domain.user.UserRepository
+import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.domain.security.ChallengeResult
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnectionFailed
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
@@ -47,21 +46,21 @@ class SignInAndOutTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    /** The users' repository when it cannot be read: every query fails the way the test says. */
+    /** The sign-in when the users cannot be read: the challenge fails the way the test says. */
     private class UnreadableUsers(
-        private val real: UserRepository,
+        private val real: AuthenticationService,
         private val failure: () -> Throwable,
-    ) : UserRepository by real {
-        override suspend fun fetch(criteria: UserCriteria, offset: Int, limit: Int): List<User> = throw failure()
+    ) : AuthenticationService by real {
+        override suspend fun challenge(userName: String): ChallengeResult = throw failure()
     }
 
     private val session = JvmSessionStorage()
     private val apps = ArrayList<RootPresenterMock>()
-    private val users: UserRepository = UserRepository.BEAN.get()
+    private val users: AuthenticationService = AuthenticationService.BEAN.get()
 
     @AfterEach
     fun tearDown() {
-        UserRepository.BEAN.set(users)
+        AuthenticationService.BEAN.set(users)
         apps.forEach { it.release() }
     }
 
@@ -106,7 +105,7 @@ class SignInAndOutTest {
             val app = newApp()
             LoginKeys(app).flip()
 
-            UserRepository.BEAN.set(UnreadableUsers(users) { OfflineException(IllegalStateException("database is down")) })
+            AuthenticationService.BEAN.set(UnreadableUsers(users) { OfflineException(IllegalStateException("database is down")) })
             enter(app, "admin", "admin")
 
             assertEquals(4, login(app).errorCode)
@@ -114,7 +113,7 @@ class SignInAndOutTest {
             assertFalse(login(app).loading)
             assertNull(app.subject)
 
-            UserRepository.BEAN.set(UnreadableUsers(users) { IllegalStateException("connection reset") })
+            AuthenticationService.BEAN.set(UnreadableUsers(users) { IllegalStateException("connection reset") })
             enter(app, "admin", "admin")
 
             assertEquals(5, login(app).errorCode)
@@ -124,7 +123,7 @@ class SignInAndOutTest {
             assertNull(app.scope.errorMessage, "the login tells it: no alert of an unexpected error besides")
 
             // and once they can be read again, the same screen lets the user in
-            UserRepository.BEAN.set(users)
+            AuthenticationService.BEAN.set(users)
             enter(app, "admin", "admin")
 
             assertEquals(DBReset.ADMIN_ID, app.subject!!.id)

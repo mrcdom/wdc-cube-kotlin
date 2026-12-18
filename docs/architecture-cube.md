@@ -888,8 +888,8 @@ The table below summarizes which framework operations are `suspend` and which ar
 | `Action` / `ActionOf` / `ActionOf2` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
 | `XxxKeys(app).flip()` | ✅ | Calls `navigate().execute()` |
 | `repository.fetch/insert/update()` | ✅ | Network or database access |
-| Calls (`ProductQuery(id).run()`, `PurchaseCreate(…).run()`) | ✅ | Reach a repository |
-| Action bodies with I/O (`onBuy()`) | ✅ | Call repositories or navigate |
+| Actions of the server (`actions.run(StoreActions.product, id)`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |
+| Action bodies with I/O (`onBuy()`) | ✅ | Run the server's actions or navigate |
 | Action bodies without I/O (`onModifyQuantity()`) | ❌ | Only mutate the scope (the action field itself is still `suspend`) |
 
 ### The safeCall Pattern — Bridge between View and Presenter
@@ -1022,15 +1022,15 @@ sequenceDiagram
     participant Home as HomePresenter
     participant Seg as ProductsPanelScope (segment)
     participant View as HomeView
-    participant Repo as ProductListQuery (→ ProductRepository)
+    participant Repo as app.actions (ActionRunner)
 
     Note over Home: constructor
     Home->>Seg: products = ProductsPanelScope()
     Home->>Seg: products.onOpenProduct = actionOf(1, …, target = products)
 
     Note over Home: applyParameters() — SUSPEND
-    Home->>Repo: ProductListQuery(limit = 1000).run() — SUSPEND (I/O)
-    Repo-->>Home: List<ProductInfo>
+    Home->>Repo: app.fetchProducts() → actions.run(StoreActions.products) — SUSPEND (I/O)
+    Repo-->>Home: List<ProductSummary> → List<ProductInfo>
     Home->>Seg: products.products = result — SYNC
     Home->>Home: scope.productsPanel = products — SYNC
 
@@ -1090,8 +1090,8 @@ private suspend fun onRemove(productId: Long?) {
 
 // ✅ suspend — does I/O (the prices read again, cart.commit) and navigates (ReceiptKeys.flip)
 private suspend fun onBuy() {
-    // … reads the current prices (ProductPricesQuery); a total other than the one shown is shown, not bought …
-    val purchaseId = cart.commit(app.subject!!)  // ← suspend: persists the purchase
+    // … reads the current prices (app.fetchPrices); a total other than the one shown is shown, not bought …
+    val purchaseId = cart.commit(app)  // ← suspend: the server's checkout action records the purchase
     ReceiptKeys(app).apply { this.purchaseId = purchaseId; purchaseMade = true }.flip()  // ← suspend: navigates
 }
 ```
@@ -1100,7 +1100,7 @@ The action fields that call them (`action { … }`, `actionOf { … }`) are alwa
 
 ### Practical Rules for the Developer
 
-1. **Mark a function `suspend` if and only if** it calls another suspend function (repository, `flip`, an action). Do not add `suspend` "just in case".
+1. **Mark a function `suspend` if and only if** it calls another suspend function (the server's actions, `flip`, a scope action). Do not add `suspend` "just in case".
 
 2. **Never call `runBlocking` inside a presenter.** The `presenterScope` already is the coroutine; using `runBlocking` inside it causes a deadlock.
 

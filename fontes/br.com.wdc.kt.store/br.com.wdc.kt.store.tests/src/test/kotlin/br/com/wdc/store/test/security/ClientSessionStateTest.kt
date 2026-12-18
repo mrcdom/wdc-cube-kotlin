@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.domain.action.ActionAnswer
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -40,6 +41,7 @@ class ClientSessionStateTest {
         override var refreshHandler: (suspend (staleToken: String) -> Boolean)? = null
         override var onAuthFailure: (() -> Unit)? = null
         override val clientId: String = "scripted-client"
+        override suspend fun post(path: String, body: String, public: Boolean): ActionAnswer = error("unexpected call: $path")
 
         /** Each public call made: its path and its body. */
         val calls = ArrayList<Pair<String, String>>()

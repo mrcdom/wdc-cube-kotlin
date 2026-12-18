@@ -1,9 +1,9 @@
 package br.com.wdc.store.presentation.presenter.restricted.products.structs
 
+import br.com.wdc.store.domain.action.ProductDetails
+import br.com.wdc.store.domain.action.ProductSummary
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.domain.product.Product
-import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class ProductInfo : ScopeValue {
 
@@ -24,26 +24,23 @@ class ProductInfo : ScopeValue {
     }
 
     companion object {
-        fun projection(): Product {
-            val pv = ProjectionValues
-            val prj = Product()
-            prj.id = pv.i64
-            prj.name = pv.str
-            prj.price = pv.f64
-            prj.description = pv.str
-            return prj
+        /** A product of a list: no description. */
+        fun of(product: ProductSummary): ProductInfo = ProductInfo().also {
+            it.id = product.id
+            it.name = product.name
+            it.price = product.price
+            it.image = imageOf(product.id)
         }
 
-        fun create(product: Product?): ProductInfo? {
-            if (product == null) return null
-            val item = ProductInfo()
-            item.id = product.id ?: -1L
-            item.name = product.name ?: "unknown"
-            item.price = product.price ?: 0.0
-            // not read (outside the projection) or empty in the database: stays null, and each view decides; no made-up text
-            item.description = product.description
-            item.image = "image/product/${item.id}.png"
-            return item
+        /** A product whole; without a description it stays `null`, and each view decides: no made-up text. */
+        fun of(product: ProductDetails): ProductInfo = ProductInfo().also {
+            it.id = product.id
+            it.name = product.name
+            it.price = product.price
+            it.description = product.description
+            it.image = imageOf(product.id)
         }
+
+        private fun imageOf(productId: Long) = "image/product/$productId.png"
     }
 }

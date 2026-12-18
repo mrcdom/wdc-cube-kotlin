@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -40,12 +41,12 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = StoreColors.Primary
 
         val baseUrl = BuildConfig.BASE_URL
-        initializePlatform(baseUrl)
+        val actions = initializePlatform(baseUrl)
         ViewUtils.baseUrl = baseUrl
         RootViewAndroid.appContext = this
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        val app = AndroidNativeRootPresenter(AndroidPersistentSessionStorage(prefs))
+        val app = AndroidNativeRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -62,13 +63,13 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun initializePlatform(baseUrl: String) {
+    private fun initializePlatform(baseUrl: String): ActionRunner {
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()
         ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
         val transport = OkHttpTransport(baseUrl)
         val config = RestConfig(transport)
-        RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+        return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
     }
 }

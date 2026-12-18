@@ -1,5 +1,6 @@
 package br.com.wdc.store.desktop
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,10 +16,6 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.persistence.client.OkHttpTransport
 import br.com.wdc.store.persistence.client.RestConfig
@@ -35,7 +32,7 @@ fun main() {
     System.setProperty("apple.awt.application.name", "WDC Store")
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
-    initializePlatform(baseUrl)
+    val actions = initializePlatform(baseUrl)
 
     // Set macOS Dock icon
     try {
@@ -48,7 +45,7 @@ fun main() {
         }
     } catch (_: Exception) { }
 
-    val app = DesktopRootPresenter()
+    val app = DesktopRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
@@ -73,12 +70,12 @@ fun main() {
     }
 }
 
-private class DesktopRootPresenter : RootPresenter() {
+private class DesktopRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
     override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -86,5 +83,5 @@ private fun initializePlatform(baseUrl: String) {
 
     val transport = OkHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
 }

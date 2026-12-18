@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
+import br.com.wdc.store.presentation.presenter.fetchPrices
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
@@ -9,6 +10,7 @@ import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
@@ -19,7 +21,6 @@ import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.store.presentation.presenter.restricted.cart.calls.ProductPricesQuery
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
@@ -180,7 +181,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
         val shown = cents(scope.total)
         val prices = try {
-            ProductPricesQuery(productIds = cart.getCartItems().map { it.id }).run()
+            app.fetchPrices(cart.getCartItems().map { it.id })
         } catch (caught: OfflineException) {
             alertDatabaseOffline()
             LOG.error("onBuy.alertDatabaseOffline: {}", scope.errorMessage, caught)
@@ -200,10 +201,15 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         }
 
         val purchaseId = try {
-            cart.commit(app.subject!!)
+            cart.commit(app)
         } catch (caught: InvalidCartItemException) {
             alertThereIsItemWhichValueIsLessThanOne()
             LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.errorMessage, caught)
+            return
+        } catch (caught: ProductNotFoundException) {
+            // removed after the prices were read: the next attempt reads them again, and the cart loses the product
+            alertProductNotFound()
+            LOG.warn("onBuy.alertProductNotFound: {}", scope.errorMessage, caught)
             return
         } catch (caught: OfflineException) {
             alertDatabaseOffline()

@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt
 
+import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -9,7 +10,6 @@ import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import br.com.wdc.store.presentation.exception.WrongParametersException
-import br.com.wdc.store.presentation.presenter.restricted.receipt.calls.ReceiptQuery
 
 class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ReceiptScope>(app, ReceiptScope()) {
 
@@ -71,10 +71,7 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
     // :: Data Loaders
 
     private suspend fun loadReceipt(purchaseId: Long): ReceiptForm {
-        val userId = app.subject?.id ?: throw WrongParametersException()
-        return ReceiptQuery(
-            purchaseId = purchaseId,
-            userId = userId,
-        ).run() ?: throw PurchaseNotFoundException()
+        if (app.subject == null) throw WrongParametersException()
+        return app.fetchReceipt(purchaseId) ?: throw PurchaseNotFoundException()
     }
 }

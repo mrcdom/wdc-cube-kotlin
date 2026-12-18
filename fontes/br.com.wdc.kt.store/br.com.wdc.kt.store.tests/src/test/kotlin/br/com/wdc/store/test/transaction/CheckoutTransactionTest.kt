@@ -1,10 +1,13 @@
 package br.com.wdc.store.test.transaction
 
+import br.com.wdc.framework.domain.action.Action
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.exception.InvalidCartItemException
+import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
+import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.user.User
@@ -12,6 +15,7 @@ import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.mock.RootPresenterMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
@@ -35,16 +39,35 @@ class CheckoutTransactionTest {
 
     private fun product(id: Long, price: Double) = ProductInfo().apply { this.id = id; this.price = price; name = "p$id" }
 
-    private fun fulano() = Subject().apply { id = DBReset.FULANO_ID }
+    /** The app of a signed-in fulano: its checkout is the server's action, run here for him. */
+    private fun fulano() = RootPresenterMock().apply { subject = Subject().apply { id = DBReset.FULANO_ID } }
 
     private suspend fun purchases() = env.purchaseRepo.count(PurchaseCriteria())
 
     private suspend fun items() = env.purchaseItemRepo.count(PurchaseItemCriteria())
 
-    /** A cart whose second item is of a product that does not exist: the first is written, the second refused. */
-    private fun cartThatFailsOnTheSecondItem() = CartManager().apply {
+    private fun aCart() = CartManager().apply {
         addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
-        addProduct(product(NO_SUCH_PRODUCT, 10.5), 2)
+        addProduct(product(DBReset.WILSON_BALL_ID, 45.30), 2)
+    }
+
+    /**
+     * Runs [block] with a purchase repository that records the purchase and its items, and then fails: the failure
+     * comes after every write of the checkout.
+     */
+    private suspend fun <T> withACheckoutThatFailsAfterItsWrites(block: suspend () -> T): T {
+        val real = PurchaseRepository.BEAN.get()
+        PurchaseRepository.BEAN.set(object : PurchaseRepository by real {
+            override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
+                real.insert(bean, projection)
+                throw IllegalStateException("fails after the purchase and its items")
+            }
+        })
+        try {
+            return block()
+        } finally {
+            PurchaseRepository.BEAN.set(real)
+        }
     }
 
     @Test
@@ -110,9 +133,11 @@ class CheckoutTransactionTest {
 
     @Test
     fun failureInTheMiddleOfTheCheckout_leavesNoOrphanPurchase() = runBlocking {
-        val cart = cartThatFailsOnTheSecondItem()
+        val cart = aCart()
 
-        assertThrows(Exception::class.java) { runBlocking { cart.commit(fulano()) } }
+        withACheckoutThatFailsAfterItsWrites {
+            assertThrows(IllegalStateException::class.java) { runBlocking { cart.commit(fulano()) } }
+        }
 
         assertEquals(2, purchases(), "the purchase was stored without its items")
         assertEquals(3, items(), "an item of a purchase that did not complete was left behind")
@@ -125,12 +150,14 @@ class CheckoutTransactionTest {
         val transactions = StoreTransactions.BEAN.get()
         StoreTransactions.BEAN.set(null)
         try {
-            assertThrows(Exception::class.java) { runBlocking { cartThatFailsOnTheSecondItem().commit(fulano()) } }
+            withACheckoutThatFailsAfterItsWrites {
+                assertThrows(IllegalStateException::class.java) { runBlocking { aCart().commit(fulano()) } }
+            }
         } finally {
             StoreTransactions.BEAN.set(transactions)
         }
         assertEquals(3, purchases())
-        assertEquals(4, items())
+        assertEquals(5, items())
     }
 
     @Test
@@ -161,6 +188,62 @@ class CheckoutTransactionTest {
 
         assertEquals(2, purchases())
         assertEquals(3, items())
+    }
+
+    /**
+     * The purchase is recorded but its answer is lost on the way back (the network fails after the server's commit):
+     * the cart stays full, and buying it again is the same purchase, not a second one.
+     */
+    @Test
+    fun aCheckoutWhoseAnswerIsLost_isBoughtOnceWhenTriedAgain() = runBlocking {
+        val app = fulano()
+        val real = app.actions
+        var lose = true
+        app.actions = object : ActionRunner {
+            override suspend fun <Q, R> run(action: Action<Q, R>, request: Q): R {
+                val answer = real.run(action, request)
+                if (lose) {
+                    lose = false
+                    throw OfflineException(java.io.IOException("the answer is lost"))
+                }
+                return answer
+            }
+        }
+        val cart = aCart()
+
+        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app) } }
+        assertEquals(3, purchases(), "the server made the purchase")
+        assertEquals(2, cart.getSize(), "the cart, told of a failure, is still full")
+
+        val purchaseId = cart.commit(app)
+        assertEquals(3, purchases(), "tried again: the purchase it made, not another")
+        assertEquals(5, items())
+        assertEquals(DBReset.FULANO_ID, env.purchaseRepo.fetchById(purchaseId)!!.userId)
+        assertEquals(0, cart.getSize())
+    }
+
+    /** A cart that changed after a failed attempt is another purchase: its id is not the attempt's. */
+    @Test
+    fun aCartChangedAfterAFailedAttempt_isAnotherPurchase() = runBlocking {
+        val app = fulano()
+        val real = app.actions
+        var lose = true
+        app.actions = object : ActionRunner {
+            override suspend fun <Q, R> run(action: Action<Q, R>, request: Q): R {
+                val answer = real.run(action, request)
+                if (lose) {
+                    lose = false
+                    throw OfflineException(java.io.IOException("the answer is lost"))
+                }
+                return answer
+            }
+        }
+        val cart = aCart()
+        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app) } }
+
+        cart.addProduct(product(DBReset.WILSON_BALL_ID, 45.30), 1)
+        cart.commit(app)
+        assertEquals(4, purchases(), "the changed cart was bought too")
     }
 
     @Test

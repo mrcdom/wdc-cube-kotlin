@@ -1,5 +1,7 @@
 package br.com.wdc.store.test.util
 
+import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.domain.action.HttpActionRunner
 import br.com.wdc.store.persistence.rest.ProductImageCache
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
@@ -84,6 +86,22 @@ class RestTestEnvironment(
         restConfig.setAuthClientInstance(authClient)
         runBlocking { authClient.login(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
     }
+
+    /**
+     * The server's actions over HTTP, for a client of its own signed in as [userName] (the demo seed password is the
+     * login itself): the caller is the one its token names. Needs the environment's security (a JWT secret).
+     */
+    fun actionsAs(userName: String, password: String = userName): ActionRunner {
+        val transport = OkHttpTransport("http://127.0.0.1:$port")
+        val config = RestConfig(transport)
+        val authClient = RestAuthClient(config)
+        config.setAuthClientInstance(authClient)
+        runBlocking { authClient.login(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        return HttpActionRunner(transport)
+    }
+
+    /** The server's actions over HTTP, for a client with no session: no token. */
+    fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"))
 
     // :: The transport's calls, waited for: for tests that talk to the API without the repositories
 

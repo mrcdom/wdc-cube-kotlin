@@ -31,28 +31,31 @@ graph LR
     subgraph "Server (JVM)"
         SKEL["Remote host<br/>(one view per scope)"]
         PRES["Presenters<br/>(presentation logic)"]
+        ACT["Actions<br/>(StoreActionHandlers, in process)"]
         REPO["Repositories<br/>(JDBC data access)"]
         DB[(H2 or PostgreSQL)]
     end
 
     REACT <-->|"WebSocket<br/>bidirectional JSON"| SKEL
     SKEL <--> PRES
-    PRES <--> REPO
+    PRES <--> ACT
+    ACT <--> REPO
     REPO <--> DB
 ```
 
-This contrasts with the Compose Multiplatform architecture, where the presenters run on the client and access data over REST:
+This contrasts with the Compose Multiplatform architecture, where the presenters run on the client and run the same actions over HTTP:
 
 ```mermaid
 graph LR
     subgraph "Client (Desktop/iOS/Web/Android)"
         COMP["Compose UI"]
         PRES2["Presenters"]
-        REST_C["REST Client"]
+        REST_C["HttpActionRunner"]
     end
 
     subgraph "Server (JVM)"
-        REST_S["REST API"]
+        REST_S["REST API<br/>(/api/action)"]
+        ACT2["Actions<br/>(StoreActionHandlers)"]
         REPO2["Repositories"]
         DB2[(H2 or PostgreSQL)]
     end
@@ -60,7 +63,8 @@ graph LR
     COMP <--> PRES2
     PRES2 <--> REST_C
     REST_C <-->|"HTTP/REST"| REST_S
-    REST_S <--> REPO2
+    REST_S <--> ACT2
+    ACT2 <--> REPO2
     REPO2 <--> DB2
 ```
 
@@ -71,7 +75,7 @@ graph LR
 | Aspect | Compose (Local View) | React (Remote View) |
 |---------|---------------------|---------------------|
 | **Presenter execution** | On the client | On the server |
-| **Data access** | Via REST (network) | Direct JDBC (in-process) |
+| **Data access** | The server's actions over HTTP (`HttpActionRunner`) | The same actions in process (`LocalActionRunner`) |
 | **Data latency** | HTTP round trip | Zero (same JVM) |
 | **Session state** | On the device | On the server |
 | **Client logic** | Presenters + UI | UI only |
@@ -101,7 +105,7 @@ graph TB
         SKEL["remote.host<br/>The Store's remote application"]
         FCR["framework-cube-remote-backend<br/>Remote backend: sessions, views, protocol<br/>(+ backend-javalin: the routes)"]
         PRES["presentation<br/>Presenters (KMP commonMain)"]
-        PERS["persistence<br/>Repositories jOOQ"]
+        PERS["persistence<br/>Repositories jOOQ + action handlers"]
         PERSR["persistence.rest<br/>REST API (for Compose)"]
         DOM["domain<br/>Entities + Interfaces"]
         CUBE["framework-cube<br/>MVP Engine"]
@@ -118,7 +122,7 @@ graph TB
     BACK --> PERSR
     SKEL --> PRES
     PRES --> DOM
-    PRES --> PERS
+    SKEL --> PERS
     PERS --> DOM
     SKEL --> CUBE
     PRES --> CUBE
@@ -134,8 +138,8 @@ graph TB
 | **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteRootPresenter` (its root presenter, implementing `RemoteApplication`, with the vid of each of its scopes and its registry), plus the Store's own route for product images and the client bundle. |
 | **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{id}`), serves the React static files, and exposes the REST API for Compose clients. |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
-| **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL) — used directly by the presenters in the React architecture. |
-| **persistence.rest** (`:persistence-rest`) | REST endpoints — used by Compose clients via `persistence.client` (`:store-persistence-client`). |
+| **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL), and the handlers of the presentation's actions (`StoreActionHandlers`) — which the remote host's presenters run in process (`RemoteRootPresenter.actions`, a `LocalActionRunner`), for the signed-in user. |
+| **persistence.rest** (`:persistence-rest`) | REST endpoints, the actions among them (`/api/action`) — used by Compose and native clients via `persistence.client` (`:store-persistence-client`). |
 
 ---
 
@@ -148,7 +152,7 @@ sequenceDiagram
     participant Dispatch as RemoteApplicationSupport (dispatch)
     participant ViewImpl as RemoteViewImpl (login)
     participant Presenter as LoginPresenter
-    participant Repo as UserRepository (JDBC)
+    participant Repo as AuthenticationServiceImpl (in process)
     participant Response as RemoteApplicationSupport (respond)
 
     Browser->>WS: JSON with event and formData
@@ -158,7 +162,7 @@ sequenceDiagram
     Dispatch->>ViewImpl: submit(eventCode=1, ...)
     ViewImpl->>Presenter: scope.dispatch(1, formData) → onEnter
     Presenter->>Repo: CredentialsCheck(user, pass).run()
-    Note over Repo: Direct JDBC access<br/>no network round trip
+    Note over Repo: SCRAM exchange in the same JVM<br/>no network round trip
     Repo-->>Presenter: Subject
     Presenter->>ViewImpl: update() via markDirty (the scope asks)
     Response->>Presenter: app.commitComputedState() (every live presenter)
@@ -462,16 +466,16 @@ stateDiagram-v2
 
 ### 1. Zero Data Latency
 
-The presenters access JDBC repositories directly in the same JVM. There is no HTTP serialization, JSON parsing, or network round trip for each database query. An operation that in the Compose model requires:
+The presenters run the server's actions in the same JVM (`LocalActionRunner`): the same actions a Compose client sends over HTTP, with no HTTP serialization, JSON parsing, or network round trip. An operation that in the Compose model requires:
 
 ```
-Client → HTTP Request → REST Endpoint → Repository → DB → Response → HTTP Response → Client
+Client → HTTP Request → /api/action → Action → Repository → DB → Response → HTTP Response → Client
 ```
 
 In the React model is reduced to:
 
 ```
-Presenter → Repository → DB → Presenter
+Presenter → Action → Repository → DB → Presenter
 ```
 
 ### 2. Minimal Attack Surface
@@ -492,7 +496,7 @@ It does not contain: business validations, data access, complex state management
 
 ### 4. Transactional Consistency
 
-Because presenters and repositories share the same JVM, regular JDBC transactions spanning multiple data operations can be used — something hard to coordinate when data travels over REST.
+Because presenters and actions share the same JVM, the user's work never needs a transaction opened across the network: a command (the checkout) runs in one JDBC transaction on the server — as it does when a Compose client calls it over HTTP.
 
 ### 5. Instant Updates
 
@@ -539,7 +543,7 @@ sequenceDiagram
     participant Disp as RemoteApplicationSupport (dispatch)
     participant LView as RemoteViewImpl (login)
     participant LPres as LoginPresenter
-    participant URepo as UserRepository (JDBC)
+    participant URepo as AuthenticationServiceImpl (in process)
     participant Resp as RemoteApplicationSupport (respond)
 
     User->>React: Fills in user name and password and clicks Sign in
@@ -559,13 +563,13 @@ sequenceDiagram
     LView->>LPres: scope.dispatch(1) → scope.onEnter()
 
     LPres->>URepo: CredentialsCheck(admin, password).run()
-    Note over URepo: Direct SQL (H2 or PostgreSQL)<br/>no intermediate REST
+    Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it makes is ended at once
     URepo-->>LPres: Subject(id, nickName)
 
     LPres->>LPres: app.startSession(subject)
     LPres->>LPres: HomeKeys(app).flip()
 
-    Note over LPres: Creates HomePresenter<br/>(its panels are segments of HomeScope)
+    Note over LPres: Creates HomePresenter, which loads the products<br/>(app.fetchProducts(): an action, run in process;<br/>its panels are segments of HomeScope)
 
     Resp->>LPres: app.commitComputedState()
     Resp->>Resp: Collects dirty views
@@ -581,6 +585,6 @@ sequenceDiagram
 
 Note that throughout the flow:
 1. The **password never travels in clear text** — it is encrypted with AES-GCM on the client and decrypted on the server
-2. **Database access is direct** — `UserRepository` runs SQL in the same JVM as the presenter
+2. **Nothing goes over HTTP inside the server** — the sign-in talks to `AuthenticationServiceImpl`, and the presenters' actions run in `StoreActionHandlers` (`LocalActionRunner`), in the same JVM as the presenter; the presentation still never reads a repository
 3. The **client does not know how to navigate** — the server decides that the next screen is Home and sends the corresponding scopes
 4. Only **views that changed** are included in the response (dirty tracking)

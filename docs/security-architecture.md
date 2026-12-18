@@ -1,15 +1,15 @@
 # Security Architecture
 
-How WDC Store protects its data and its sessions, and why it is built this way: the trust boundaries of each kind of view, authentication, the authorization of the REST API by data policies, what the presenters must do where they run on the server, and the limitations an adopter has to weigh. It is written for whoever evaluates or extends the design; the API reference of the policies is in [`framework-rest`'s README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.rest/README.md#data-policy), and the persistence side in [Persistence architecture — Security](architecture-persistence.md#security).
+How WDC Store protects its data and its sessions, and why it is built this way: the trust boundaries of each kind of view, authentication, the authorization of the server's actions, the authorization of the repository API by data policies, and the limitations an adopter has to weigh. It is written for whoever evaluates or extends the design; the API reference of the policies is in [`framework-rest`'s README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.rest/README.md#data-policy), and the persistence side in [Persistence architecture — Security](architecture-persistence.md#security).
 
 ## Contents
 
 - [Scope and threat model](#scope-and-threat-model)
 - [Trust boundaries per view](#trust-boundaries-per-view)
-- [Two modes: with and without security](#two-modes-with-and-without-security)
+- [Security is always on](#security-is-always-on)
 - [Authentication](#authentication)
 - [Authorization at the REST API — data policies](#authorization-at-the-rest-api--data-policies)
-- [Authorization where the presenters run on the server](#authorization-where-the-presenters-run-on-the-server)
+- [Authorization of the actions](#authorization-of-the-actions)
 - [Navigation signing](#navigation-signing)
 - [Remote transactions](#remote-transactions)
 - [Known limitations and hardening](#known-limitations-and-hardening)
@@ -29,7 +29,7 @@ How WDC Store protects its data and its sessions, and why it is built this way: 
 | Administrator | Everything on the data | Read passwords back |
 | Network observer | See the traffic | Read credentials — assumes TLS in production (the login exchange can't be replayed, but a captured one lets an observer guess the password offline at a PBKDF2 run per guess) |
 
-Every client is assumed to be modifiable. The Compose and native views run the presenters **on the user's device** and reach the data through the REST API, so their code is no more trustworthy than a hand-written HTTP call.
+Every client is assumed to be modifiable. The Compose and native views run the presenters **on the user's device** and reach the data through the server's actions over HTTP (`/api/action`), so their code is no more trustworthy than a hand-written HTTP call — which can also reach the repository API (`/api/repo`, `/api/tx`), still served though the presenters no longer use it.
 
 Out of scope: denial of service, the hosting infrastructure, and the security of the database server itself.
 
@@ -48,35 +48,40 @@ graph LR
         HC["Any HTTP client"]
     end
     subgraph Trusted["Trusted — runs on the server"]
-        REST["REST API<br/><small>data policies</small>"]
+        ACT["Actions<br/><small>handlers, for the caller</small>"]
+        REST["Repository API<br/><small>data policies</small>"]
         HOST["Remote view host<br/><small>presenters on the server</small>"]
         REPO["Repositories"]
     end
-    CV -->|"HTTP + JWT"| REST
-    NV -->|"HTTP + JWT"| REST
-    HC -->|"HTTP + JWT"| REST
+    CV -->|"HTTP + JWT: /api/action"| ACT
+    NV -->|"HTTP + JWT: /api/action"| ACT
+    HC -->|"HTTP + JWT"| ACT
+    HC -->|"HTTP + JWT: /api/repo"| REST
     RR -->|"WebSocket: events"| HOST
+    HOST -->|"in process"| ACT
+    ACT --> REPO
     REST --> REPO
-    HOST --> REPO
 ```
 
 | View | Where the presenters run | What crosses the boundary | Who authorizes |
 |------|--------------------------|---------------------------|----------------|
-| **Compose** (web, desktop, Android, iOS) and **native** (web, Android, iOS) | On the device | Repository calls: criteria, projections, entities | The **data policy** of each entity, at the REST API |
-| **Remote React** | On the server | Events with their form data; scopes back | The **presenter**: it builds every query; the ids it receives are untrusted |
-| **External HTTP clients** | — | Repository calls | The data policies |
+| **Compose** (web, desktop, Android, iOS) and **native** (web, Android, iOS) | On the device | Action calls: each action's own request, never a criteria, a projection or an entity | The action's **handler**, for the user the token names |
+| **Remote React** | On the server | Events with their form data; scopes back | The same **handlers**, run in process for the session's user; the **presenter** decides what goes into its scope |
+| **External HTTP clients** | — | Action calls; repository calls (`/api/repo`) | The handlers; the data policies |
 
-Hence the two authorization mechanisms below: **data policies** where the client composes the request, and **presenter responsibility** where the server does. **The repositories check nothing**: inside the server their caller is the presentation, which the user cannot tamper with.
+Hence the two authorization mechanisms below: the **action handlers**, the only way every view's presentation reaches the data, each acting for its caller ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md)); and **data policies** at the repository API, where the client composes the request. **The repositories check nothing**: inside the server their caller is a handler, which the user cannot tamper with.
 
 ---
 
-## Two modes: with and without security
+## Security is always on
 
-Security is switched on by `security.jwt.secret` in `config/application.toml` of the backend's working directory. With it, `StoreRepositoryBootstrap.initializeSecurity` registers the `AuthenticationService`, and `RepositoryApiRoutes.create()` builds the API with a bearer authenticator: `Authorization: Bearer` on everything except `/api/auth/**`, `GET /api/repo/product/{id}/image` and `GET /openapi.json`.
+The backend's key is `security.jwt.secret` in `config/application.toml` of its working directory. With it, `StoreRepositoryBootstrap.initializeSecurity` registers the `AuthenticationService`, and `RepositoryApiRoutes.create()` builds the API with a bearer authenticator: `Authorization: Bearer` on everything except `/api/auth/**`, `GET /api/repo/product/{id}/image` and `GET /openapi.json` — `/api/action` included.
 
 **The secret has to be one.** The backend refuses to start with a `security.jwt.secret` shorter than 32 bytes (of its UTF-8 text), or equal to the text the example configuration shows (`JwtSecretRule`, checked by `BusinessContext` before anything else starts): the secret signs the access tokens with HMAC-SHA256, and the keys that encrypt the sessions' private keys, sign the remote view's session ids and let the instances of a cluster recognise each other are derived from it — a short one can be guessed off line from a single token. The start-up error names the key and the rule, never the value. `openssl rand -hex 32` gives one.
 
-Without the secret the backend **refuses to start**, unless `security.insecure = true` says it is a local run (it then logs a warning). That mode — and the tests that don't deal with security — has an open API, no `/api/auth`, and no caller: the data policies reach every row and every field and do not check writes, **except the password, which is refused and never returned in either mode, not even inside a related row**, and the key of a new row, which the server always assigns.
+Without the secret the backend **refuses to start**, unless `security.insecure = true` says it is a local run. Then it makes a random key at startup (`JwtSecretRule.generate`, in `BusinessContext.requireSecurityOrInsecure`) and logs a warning, and the landing page says so: sign-in, tokens, data policies and actions work as with a secret, but a restart signs everyone out (the tokens and stored sessions were the old key's), and `cluster.peers` is refused, since no other instance can share the key. There is no mode with an open API.
+
+Only a test builds the repository API without an authentication service (`RestTestEnvironment` without a `jwtSecret`): there is then no `/api/auth` and no caller, and the data policies reach every row and every field and do not check writes, **except the password, which is refused and never returned, not even inside a related row**, and the key of a new row, which the server always assigns. Every action but a public one (the Store has none) is then refused, having no caller.
 
 ---
 
@@ -94,9 +99,9 @@ The login is SCRAM-SHA-256 (RFC 5802, RFC 7677), the scheme PostgreSQL uses. The
    proof = ClientKey XOR HMAC(StoredKey, AuthMessage)
 3. POST /api/auth/login { userName, proof, nonce }
                                            → { userId, accessToken, refreshToken, expiresAt, publicKey, intentSignKey,
-                                               serverSignature }
+                                               serverSignature, displayName }
 4. the client checks serverSignature = HMAC(ServerKey, AuthMessage), ServerKey = HMAC(SaltedPassword, "Server Key")
-5. Authorization: Bearer <accessToken>     on every repository call
+5. Authorization: Bearer <accessToken>     on every action and repository call
 ```
 
 **What the server stores** (`EN_USER.PASSWORD`) is a verifier, in PostgreSQL's encoding: `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>` (`ScramVerifier`). The salt is random per user (`PasswordVerifiers`), and the iteration count (4096, RFC 7677's minimum and PostgreSQL's default) is kept per verifier, so it can be raised later. From the verifier, `AuthenticationServiceImpl` checks a proof — `SHA-256(proof XOR HMAC(StoredKey, AuthMessage))` must be the StoredKey, compared in constant time — but cannot produce one: a leak of the user table does not let anyone sign in, and guessing a password from it costs a PBKDF2 run per guess. The client answers a challenge only when its iteration count is between 4096 and 1,000,000 and its salt has at least 16 bytes (`Scram.respond`): the proof goes out before the server has proved anything, and whoever answers in the server's place must not get one made with a single iteration, nor keep the device busy.
@@ -111,7 +116,7 @@ The login is SCRAM-SHA-256 (RFC 5802, RFC 7677), the scheme PostgreSQL uses. The
 
 **Failed sign-ins slow down, per user.** `LoginThrottle`, inside `AuthenticationServiceImpl`: five failures in a row are free; then each attempt on that account waits 30 seconds, doubling with each failure up to 15 minutes, and a success clears the count. It applies whichever way the login comes — `/api/auth` or a remote view whose presenters call the service in the server's own process. A wait, not a lock: nobody can lock an account out for good by failing on purpose. The count is kept in the database (`EN_LOGIN_FAILURE`: the count and the last attempt; an attempt reads the row and changes it only if it is still as read, reading again otherwise), so attempts spread over several backend instances count as one. Failures older than an hour are forgotten (`LoginThrottle.forgetAfter`), and the authentication service's cleanup, every minute, deletes them. The refusal is `TooManyRequestsException`: 429 with `Retry-After` at the API, and the login screen says how long to wait. `/api/auth` also keeps its limit per client address and minute (`AuthRateLimit`). An attempt is counted **before** it is judged, in one step with the check of the wait (`LoginThrottle.attempt`): attempts sent together are held to the same count as attempts sent one after the other, and a success clears the count.
 
-**Who runs the exchange.** `CredentialsCheck` (the login's resource call), wherever the presenters run: in a client app it goes through `RestAuthenticationService` to `/api/auth`; in the remote view, in the server's process, straight to `AuthenticationServiceImpl`. `RestAuthClient.login(userName, password)` runs the same exchange for code that talks to the API directly (the tests, the live smoke test). In a client the session the exchange makes is the client's from then on (`AuthenticationService.holdsSession`). In a remote view nothing would ever send its tokens — the user is the remote session's, and the page reads through the server's own repositories —, so there the session only proves the password and `CredentialsCheck` ends it at once: a remote sign-in leaves no session of the API behind.
+**Who runs the exchange.** `CredentialsCheck` (the login; no action: it is what gives the actions their caller), wherever the presenters run: in a client app it goes through `RestAuthenticationService` to `/api/auth`; in the remote view, in the server's process, straight to `AuthenticationServiceImpl`. `RestAuthClient.login(userName, password)` runs the same exchange for code that talks to the API directly (the tests, the live smoke test). In a client the session the exchange makes is the client's from then on (`AuthenticationService.holdsSession`). The login's answer carries the user's display name (`AuthResult.displayName`, `displayName` in the `/api/auth/login` JSON), so the sign-in reads no repository. In a remote view nothing would ever send its tokens — the user is the remote session's, and its actions run in the server's process for that user —, so there the session only proves the password and `CredentialsCheck` ends it at once: a remote sign-in leaves no session of the API behind.
 
 **A remote view follows its user.** With no token for the server to refuse, a remote view is signed out another way when its user's sessions are ended (a change of the password, roles or login through the API, or the user's deletion):
 
@@ -120,7 +125,7 @@ The login is SCRAM-SHA-256 (RFC 5802, RFC 7677), the scheme PostgreSQL uses. The
 - The browser gets the login at the registry's next flush (every 50 ms); a page whose socket is down gets it when it reconnects within the session's life (3 minutes; later it gets a new session, at the login).
 - **When notices between instances may have been missed** (the mesh's connection or the PostgreSQL listener's came back), nobody knows whose sessions ended meanwhile. Each remote application then checks its user against the database (`RemoteRootPresenter.signOutUserIfChanged`): at sign-in it kept a digest of what the user's sessions stand on — login, roles and the password's verifier (`AuthenticationServiceImpl.userStamp`) — and it is signed out if the digest is no longer the same, if the user is gone, or if the user cannot be read. A password written meanwhile always changes the digest (each write gets a new salt); roles or a login changed and changed back meanwhile do not. The check costs one read per signed-in remote view each time it runs.
 
-Without security (`security.insecure`) there is no authentication service: no sessions to end, and nothing signs a remote view out.
+On a local run without `security.jwt.secret` (`security.insecure = true`) all of this works the same; only the key is the process's own.
 
 ### Sessions and tokens
 
@@ -139,7 +144,7 @@ On the server, the authenticated caller is a `StorePrincipal` over the session's
 
 ### Passwords sent by clients
 
-When a client creates or changes a user, the password goes encrypted with the session's RSA public key (RSA-OAEP with SHA-256; the `publicKey` of the login response; `RestAuthClient.encryptPassword`). `UserApiController` decrypts it with the session's private key and stores it as a SCRAM-SHA-256 verifier with a fresh salt (`PasswordVerifiers.fromPassword`), in `beforeInsert`/`beforeUpdate`, after the policy's check. One that does not decrypt is refused (400), never stored as it came. Without security there is no key, and the password comes as typed.
+When a client creates or changes a user, the password goes encrypted with the session's RSA public key (RSA-OAEP with SHA-256; the `publicKey` of the login response; `RestAuthClient.encryptPassword`). `UserApiController` decrypts it with the session's private key and stores it as a SCRAM-SHA-256 verifier with a fresh salt (`PasswordVerifiers.fromPassword`), in `beforeInsert`/`beforeUpdate`, after the policy's check. One that does not decrypt is refused (400), never stored as it came. Only an API built without an authentication service (some tests) has no session key, and there the password comes as typed; the backend always has one.
 
 ---
 
@@ -147,7 +152,7 @@ When a client creates or changes a user, the password goes encrypted with the se
 
 ### The problem
 
-The REST repository API is flexible on purpose: the client sends any criteria and any projection, and gets back exactly the fields it asked for. That is what lets the Compose and native views run the same presenters as the server without a transfer object per screen. At a boundary open to modified clients, the same flexibility means that a check written by hand per endpoint — "remove the password from this projection", "add `userId = me` to that criteria" — has to be remembered for every new field and endpoint, and gives no way to say that a role reads a field only partially, or only on some rows. That is how the API was protected until 0.5.0 (`entity:operation` permissions per role, a `data:all` permission, a per-user scope and a password filter in each controller); the data policies replaced all of it.
+The REST repository API is flexible on purpose: the client sends any criteria and any projection, and gets back exactly the fields it asked for. That is what let the Compose and native views run the same presenters as the server without a transfer object per screen; the presenters now run the server's actions instead ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)), and the repository API is still served for the tests and other clients. At a boundary open to modified clients, the same flexibility means that a check written by hand per endpoint — "remove the password from this projection", "add `userId = me` to that criteria" — has to be remembered for every new field and endpoint, and gives no way to say that a role reads a field only partially, or only on some rows. That is how the API was protected until 0.5.0 (`entity:operation` permissions per role, a `data:all` permission, a per-user scope and a password filter in each controller); the data policies replaced all of it.
 
 **The design:** one declaration per entity — per role, which rows, which fields, which masks, which writes — applied to every request by the generic RPC. **The projection stays the contract**: no transfer object is created; the client asks with the projection it already uses, and the policy decides whether it may.
 
@@ -306,12 +311,13 @@ sequenceDiagram
 
 ---
 
-## Authorization where the presenters run on the server
+## Authorization of the actions
 
-In the remote React view there is no policy: the presenter is server code, and it chooses every query, every projection, and what goes into its scope. Two duties come with that:
+The presenters reach the data only through the server's actions (`StoreActions`), wherever they run: over HTTP from a device (`POST /api/action/<path>`, `HttpActionRunner`), in process in the remote view (`RemoteRootPresenter.actions`, a `LocalActionRunner`). Both take the same path, `StoreActionHandlers.invoker`, and there is no policy there: each handler is server code, and chooses every query and every projection. An action that is not public is refused without a caller (401 over HTTP); each answers types of its own (`ProductSummary`, `Receipt`, …), never an entity, so no client asks for a field the screen does not show. Two duties come with that, and a third where the presenters run on the server:
 
-1. **Ids that come from the client are untrusted.** A route parameter, or an id in an event, is chosen by the user. Every query that takes one must be restricted to whoever is logged in: `ReceiptQuery(purchaseId, userId)` looks up a purchase by id **and** buyer, so another user's receipt is "not found". The user's identity never comes from the address; it comes from the session.
-2. **The scope crosses the wire.** Whatever the presenter puts in its scope reaches the browser. It must not carry a field the screen does not show; a field that must never be sent is declared `field(initial, sent = false)` (the password the user types in `LoginScope`).
+1. **The user is the caller, never a request field.** Over HTTP it is the user the token names; in a remote view, the session's user (`subject`). No action takes a user id.
+2. **Ids that come from the client are untrusted.** A route parameter, or an id in a request, is chosen by the user. Every handler that takes one must restrict it to the caller: `/purchases/receipt` looks up a purchase by id **and** by the caller's user id, so another user's receipt is "not found" (`null`); `/purchases/checkout` records the purchase for the caller and prices each item from its product.
+3. **The scope crosses the wire** (remote view). Whatever the presenter puts in its scope reaches the browser. It must not carry a field the screen does not show; a field that must never be sent is declared `field(initial, sent = false)` (the password the user types in `LoginScope`).
 
 The remote channel itself — the HMAC-SHA256-signed session id, the per-connection ECDH handshake that sets up an AES-256-GCM key for sensitive values, the HMAC-signed navigation — is described in [React architecture — Security](architecture-react.md#security).
 
@@ -346,8 +352,8 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | Roles | Read at sign-in and at each renewal, and carried by the session; a change of the user's roles, login or password through the API, or the user's deletion, ends the user's sessions on every instance | A change made straight in the database, outside the API, reaches a session only at its next renewal (within 30 minutes), and a **remote view** not at all (it is signed out when the user's sessions are ended through the API; it checks its user against the database only after the instances' notices may have been missed). On H2 without the mesh, a remote view on another instance is not told | Change users through the API, or end their sessions by hand; with several instances, use the mesh or PostgreSQL |
 | Product descriptions | HTML, stored with only the basic markup (jsoup's `Safelist.basic()`: paragraphs, lists, emphasis, links); scripts, event handlers, images and `javascript:` links are dropped when written | The views show the description as text; a client that draws it as markup draws nothing that runs | — |
 | Metrics | `/metrics` on the public port, only with `management.token` set, behind `Authorization: Bearer`; the health checks are open and tell only whether the process and the database answer and, with `cluster.peers`, how many mesh connections are up | Without TLS, the token can be read on the way | Serve the backend behind TLS; or keep `/metrics` from the outside at the proxy |
-| Navigation signing | Signed and verified on the client; the anonymous key is fixed and known | Protects the UI from stale or edited addresses, not the data | Nothing to add: the data policies protect the data |
-| Data policies | Apply only at the REST API | Server-side presenters must restrict client-provided ids themselves | Review each query that takes an id from the client |
+| Navigation signing | Signed and verified on the client; the anonymous key is fixed and known | Protects the UI from stale or edited addresses, not the data | Nothing to add: the action handlers and the data policies protect the data |
+| Data policies | Apply only at the repository API (`/api/repo`), not to the actions | Each action handler must restrict client-provided ids to the caller itself | Review each handler that takes an id from the client |
 
 ---
 
@@ -355,7 +361,7 @@ The reference implementation favors clarity over a hardened deployment. Before p
 
 | Topic | Decision |
 |-------|----------|
-| Where authorization lives | At the REST API, by data policies; where the presenters run on the server, in the presenter. Never in the repositories (no `SecuredXxxRepository`) |
+| Where authorization lives | In the action handlers, for the caller, for every view's presentation; at the repository API, by data policies. Never in the repositories (no `SecuredXxxRepository`) |
 | Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — the policies grant by role name |
 | Policy declaration | Kotlin DSL over property references (`EntityDescriptor`, `DataPolicy`) |
 | Several roles | Allow-wins, resolved row by row |

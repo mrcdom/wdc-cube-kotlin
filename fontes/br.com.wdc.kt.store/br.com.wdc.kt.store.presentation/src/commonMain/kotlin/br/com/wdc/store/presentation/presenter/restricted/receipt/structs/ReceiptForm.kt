@@ -1,11 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt.structs
 
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.domain.purchase.PurchaseRepository
+import br.com.wdc.store.domain.action.Receipt
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.domain.purchase.Purchase
-import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class ReceiptForm : ScopeValue {
 
@@ -26,40 +23,11 @@ class ReceiptForm : ScopeValue {
     }
 
     companion object {
-        fun projection(): Purchase {
-            val pv = ProjectionValues
-
-            val prj = Purchase()
-            prj.id = pv.i64
-            prj.buyDate = pv.instant
-            prj.items = pv.singletonList(ReceiptItem.projection(), PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
-
-            return prj
-        }
-
-        fun create(src: Purchase?): ReceiptForm? {
-            if (src == null) return null
-
-            val tgt = ReceiptForm()
-
-            tgt.purchaseId = src.id
-            tgt.date = src.buyDate?.toEpochMilliseconds()
-            tgt.items = mutableListOf()
-
-            var total = 0.0
-            if (src.items != null) {
-                for (purchaseItem in src.items!!) {
-                    if (purchaseItem.price != null) {
-                        val amount = purchaseItem.amount ?: 0
-                        total += purchaseItem.price!! * amount
-                    }
-
-                    ReceiptItem.create(purchaseItem)?.let { tgt.items.add(it) }
-                }
-            }
-            tgt.total = total
-
-            return tgt
+        fun of(receipt: Receipt): ReceiptForm = ReceiptForm().also {
+            it.purchaseId = receipt.purchaseId
+            it.date = receipt.purchasedAt
+            it.total = receipt.total
+            it.items = receipt.lines.mapTo(mutableListOf(), ReceiptItem::of)
         }
     }
 }

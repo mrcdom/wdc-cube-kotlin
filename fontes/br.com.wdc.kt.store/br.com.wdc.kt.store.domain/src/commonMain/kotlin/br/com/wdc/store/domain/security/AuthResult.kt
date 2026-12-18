@@ -17,4 +17,6 @@ data class AuthResult(
      * server: the API's answer does not carry it.
      */
     val userStamp: String? = null,
+    /** On a sign-in, the name the user goes by (what the screens show); `null` on a renewal. */
+    val displayName: String? = null,
 )

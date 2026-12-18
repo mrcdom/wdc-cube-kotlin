@@ -6,10 +6,12 @@ package br.com.wdc.store.persistence.scheme.tables
 
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_PURCHASE
+import br.com.wdc.store.persistence.scheme.keys.UQ_PURCHASE_CHECKOUT
 
 import java.time.LocalDateTime
 
 import kotlin.collections.Collection
+import kotlin.collections.List
 
 import org.jooq.Condition
 import org.jooq.Field
@@ -67,6 +69,8 @@ open class EnPurchase(
 
     val BUYDATE: TableField<Record, LocalDateTime?> = createField(DSL.name("BUYDATE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
 
+    val CHECKOUT_ID: TableField<Record, String?> = createField(DSL.name("CHECKOUT_ID"), SQLDataType.VARCHAR(64), this, "")
+
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<Record>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -78,6 +82,7 @@ open class EnPurchase(
     constructor(): this(DSL.name("EN_PURCHASE"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<Record> = PK_PURCHASE
+    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_PURCHASE_CHECKOUT)
     override fun `as`(alias: String): EnPurchase = EnPurchase(DSL.name(alias), this)
     override fun `as`(alias: Name): EnPurchase = EnPurchase(alias, this)
     override fun `as`(alias: Table<*>): EnPurchase = EnPurchase(alias.unqualifiedName, this)

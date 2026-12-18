@@ -1,10 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt.structs
 
+import br.com.wdc.store.domain.action.ReceiptLine
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.domain.product.Product
-import br.com.wdc.store.domain.purchaseitem.PurchaseItem
-import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class ReceiptItem : ScopeValue {
 
@@ -22,33 +20,11 @@ class ReceiptItem : ScopeValue {
     }
 
     companion object {
-        fun projection(): PurchaseItem {
-            val pv = ProjectionValues
-
-            val prdPrj = Product()
-            prdPrj.name = pv.str
-
-            val prj = PurchaseItem()
-            prj.id = pv.i64
-            prj.price = pv.f64
-            prj.amount = pv.i32
-            prj.product = prdPrj
-            return prj
-        }
-
-        fun create(src: PurchaseItem?): ReceiptItem? {
-            if (src == null) return null
-
-            val tgt = ReceiptItem()
-            tgt.id = src.id ?: 0
-            tgt.value = src.price ?: 0.0
-            tgt.quantity = src.amount ?: 0
-
-            if (src.product != null) {
-                tgt.description = src.product!!.name
-            }
-
-            return tgt
+        fun of(line: ReceiptLine): ReceiptItem = ReceiptItem().also {
+            it.id = line.id
+            it.description = line.productName
+            it.value = line.price
+            it.quantity = line.quantity
         }
     }
 }

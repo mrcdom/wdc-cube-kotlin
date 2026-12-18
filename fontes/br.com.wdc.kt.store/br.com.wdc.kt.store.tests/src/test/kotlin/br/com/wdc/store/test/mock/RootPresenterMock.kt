@@ -1,5 +1,8 @@
 package br.com.wdc.store.test.mock
 
+import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.domain.action.LocalActionRunner
+import br.com.wdc.store.persistence.action.StoreActionHandlers
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
@@ -61,6 +64,12 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
     override fun b64Decipher(b64Text: String): String = String(Base64.getDecoder().decode(b64Text), Charsets.UTF_8)
 
     override fun createSessionStorage(): SessionStorage = storage
+
+    /**
+     * The server's actions, run here for the signed-in user, as a remote view runs them; through their codecs, as a
+     * client's would go: what an action answers is what crosses the network.
+     */
+    override var actions: ActionRunner = LocalActionRunner(StoreActionHandlers.invoker, throughCodecs = true) { subject?.id }
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
     fun getRootView(): RootViewMock? = viewOf(scope) as? RootViewMock

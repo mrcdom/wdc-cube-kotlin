@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.i18n
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
@@ -27,6 +28,7 @@ class DesktopLanguageTest {
 
     private class TestApp : RootPresenter() {
         override fun createSessionStorage(): SessionStorage = error("not used")
+        override val actions: ActionRunner get() = error("not used")
     }
 
     private val savedLocale: Locale = Locale.getDefault()

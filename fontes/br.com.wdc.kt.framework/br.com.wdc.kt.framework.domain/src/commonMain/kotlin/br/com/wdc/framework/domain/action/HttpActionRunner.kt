@@ -54,6 +54,9 @@ class HttpActionRunner(
         if (!answer.ok) throw failure(action, answer)
         return try {
             action.response.read(JsonStreamReader(answer.body))
+        } catch (e: InvalidRequestException) {
+            // what a codec says of a request it cannot read is, of an answer, the server's fault, not the caller's
+            throw BusinessException("The answer of ${action.path} is not what the action declares: ${e.message}", e)
         } catch (e: IllegalStateException) {
             throw BusinessException("The answer of ${action.path} is not what the action declares: ${e.message}", e)
         } catch (e: IllegalArgumentException) {

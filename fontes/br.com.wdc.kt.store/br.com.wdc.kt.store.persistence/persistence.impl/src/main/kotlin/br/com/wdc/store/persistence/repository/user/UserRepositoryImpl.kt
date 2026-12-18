@@ -192,7 +192,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
         /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
         fun findByLogin(userName: String): User? =
-            dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES)
+            dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES, EN_USER.NAME)
                 .from(EN_USER)
                 .where(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
                 .fetchOne()
@@ -202,6 +202,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
                         this.userName = row.value2()
                         password = row.value3()
                         roles = row.value4()
+                        name = row.value5()
                     }
                 }
 

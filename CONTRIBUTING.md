@@ -38,7 +38,7 @@ cd fontes
 ## Conventions worth knowing
 
 - Presenters only make scopes and bind their actions in the constructor; the method an action runs carries the action's name (`scope.onBuy = action(1) { onBuy() }`).
-- The presentation reaches data through resource calls (`calls/` next to each presenter), which read the repository from its `BEAN`.
+- The presentation reaches data only through the server's actions (`StoreActions`, run on `RootPresenter.actions` through the helpers in `StoreActionCalls.kt`); the repositories stay in the server ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)).
 - Calls with two or more arguments pass them by name, one per line.
 - Scopes that make up the same screen live in the same file.
 

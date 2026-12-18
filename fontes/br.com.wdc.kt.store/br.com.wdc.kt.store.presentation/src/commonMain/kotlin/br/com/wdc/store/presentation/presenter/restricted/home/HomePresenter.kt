@@ -1,6 +1,9 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 
+import br.com.wdc.store.presentation.presenter.fetchProduct
+import br.com.wdc.store.presentation.presenter.fetchProducts
+import br.com.wdc.store.presentation.presenter.fetchPurchases
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -18,10 +21,7 @@ import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
-import br.com.wdc.store.presentation.presenter.restricted.home.calls.PurchasesPageQuery
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductListQuery
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlinx.coroutines.CancellationException
 import kotlin.math.ceil
@@ -145,7 +145,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         if (snapshot.userId != app.subject?.id) return
         for ((productId, quantity) in snapshot.quantities) {
             try {
-                cart!!.addProduct(ProductQuery(productId = productId).run(), quantity)
+                cart!!.addProduct(app.fetchProduct(productId), quantity)
             } catch (_: ProductNotFoundException) {
                 LOG.info("restoreCart: product {} is no longer available", productId)
             } catch (caught: CancellationException) {
@@ -270,7 +270,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
 
     private suspend fun loadProducts() {
         try {
-            products.products = ProductListQuery(limit = 1000).run()
+            products.products = app.fetchProducts()
         } catch (caught: Exception) {
             LOG.error("Failed to load products", caught)
         }
@@ -307,11 +307,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     private suspend fun loadPurchases() {
         val subject = app.subject
         if (subject != null && purchases.pageSize > 0) {
-            var page = PurchasesPageQuery(
-                userId = subject.id!!,
-                page = purchases.page,
-                pageSize = purchases.pageSize,
-            ).run()
+            var page = app.fetchPurchases(purchases.page, purchases.pageSize)
 
             purchases.totalCount = page.totalItems
 
@@ -320,11 +316,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
                 // the requested page is past the end (the view capacity changed, or purchases disappeared): show the
                 // last one, with its items — the result above is the one of the page that does not exist
                 purchases.page = totalPages - 1
-                page = PurchasesPageQuery(
-                    userId = subject.id!!,
-                    page = purchases.page,
-                    pageSize = purchases.pageSize,
-                ).run()
+                page = app.fetchPurchases(purchases.page, purchases.pageSize)
                 purchases.totalCount = page.totalItems
             }
 
