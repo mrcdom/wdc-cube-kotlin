@@ -9,6 +9,7 @@ Released versions are immutable.
 It follows 0.5.1. See the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes).
 
 - `framework-domain`, `framework-rest`: actions — a use case declared once for the server and its clients, done by one handler for the signed-in caller, run in process or over HTTP (`POST /api/action/<path>`), described in the OpenAPI document from its declaration ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)).
+- Compiled with Kotlin 2.5.0: consumers on JS, WasmJS and iOS need 2.5.0 or newer. Dependencies: Javalin 7.3.0 (`framework-rest`, `framework-cube-remote-backend-javalin`).
 
 ## [0.5.1] — not yet published
 
@@ -21,7 +22,7 @@ See the [0.5.1 release notes](fontes/br.com.wdc.kt.framework/README.md#051-relea
 - `framework-persistence`: a rollback of a remote transaction another request is rolling back succeeds, instead of a 409.
 - `framework-rest`: a data access with nobody behind it is refused; "security is off" is asked by name (`DataPolicy.unrestrictedAccess()`), and `RestCall.accessTo(policy)` picks the one for a call.
 - `framework-jooq`: a collection is no longer refused for the entity it is asked from. 0.5.0 took an entity met again in a projection for the same rows, and refused an entity that refers to itself, or one row asked with its siblings. What must not be asked, by the meaning of the relations, is refused by the repository a query starts from, in a projection check of its mapping (`JsonQueryBuilder.setProjectionCheck`) ([ADR 0038](docs/adr/0038-an-entity-met-again-is-not-the-same-rows.md)).
-- Compiled with Kotlin 2.5.0 (consumers on JS, WasmJS and iOS need 2.5.0 or newer). Dependencies: jOOQ 3.21.10 (`framework-jooq`), bignum 0.4.0 (`framework-commons`), Javalin 7.3.0 (`framework-rest`, `framework-cube-remote-backend-javalin`).
+- Dependencies: jOOQ 3.21.10 (`framework-jooq`), bignum 0.4.0 (`framework-commons`).
 
 ## [0.5.0] — 2026-12-02
 
