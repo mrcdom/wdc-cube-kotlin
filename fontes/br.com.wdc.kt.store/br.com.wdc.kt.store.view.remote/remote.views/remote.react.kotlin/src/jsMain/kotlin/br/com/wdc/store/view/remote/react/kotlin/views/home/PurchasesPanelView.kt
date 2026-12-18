@@ -200,7 +200,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                                             Typography {
                                                 variant = TypographyVariant.body2
                                                 noWrap = true
-                                                sx { fontWeight = FontWeight.normal }
+                                                sx { fontWeight = integer(StoreTokens.FontWeight.Regular).unsafeCast<FontWeight>() }
                                                 +purchase.strings("items").joinToString(", ")
                                             }
                                         }

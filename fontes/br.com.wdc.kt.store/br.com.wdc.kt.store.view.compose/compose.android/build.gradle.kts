@@ -8,7 +8,7 @@ val baseUrl = project.findProperty("baseUrl")?.toString() ?: "http://10.0.2.2:80
 
 android {
     namespace = "br.com.wdc.store.android"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "br.com.wdc.store.android"

@@ -9,7 +9,7 @@ kotlin {
     jvm()
     android {
         namespace = "br.com.wdc.framework.domain"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
         minSdk = 26
     }
     js {
