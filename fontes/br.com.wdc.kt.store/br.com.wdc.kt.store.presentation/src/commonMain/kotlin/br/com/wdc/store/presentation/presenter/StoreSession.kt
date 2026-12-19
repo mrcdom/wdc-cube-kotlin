@@ -43,6 +43,14 @@ class StoreSession(private val actions: () -> ActionRunner) {
     var intentSignKey: String? = null
         private set
 
+    /**
+     * The names of the user's roles, as the server said at the sign-in or at the last renewal: a renewal brings the
+     * roles the user has now. Empty with no session.
+     */
+    @Volatile
+    var roles: Set<String> = emptySet()
+        private set
+
     /** One renewal at a time: the server replaces the refresh token on each, so a second with the same would be refused. */
     private val renewing = Mutex()
 
@@ -130,12 +138,14 @@ class StoreSession(private val actions: () -> ActionRunner) {
         accessToken = null
         refreshToken = null
         intentSignKey = null
+        roles = emptySet()
     }
 
     private fun start(signedIn: SignedIn) {
         accessToken = signedIn.accessToken
         refreshToken = signedIn.refreshToken
         intentSignKey = signedIn.intentSignKey
+        roles = signedIn.user.roles.toSet()
     }
 
     private suspend fun quietlySignOut(refresh: String?, persistentToken: String? = null) {

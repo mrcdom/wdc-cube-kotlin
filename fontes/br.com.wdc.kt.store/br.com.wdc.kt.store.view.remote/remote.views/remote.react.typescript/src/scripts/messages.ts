@@ -46,6 +46,9 @@ export type MessageKey =
   | 'error.productCodeNotFound'
   | 'error.productCodeRequired'
   | 'error.productNotInDatabase'
+  | 'error.productPriceForbidden'
+  | 'error.productPriceInvalid'
+  | 'error.productPriceMalformed'
   | 'error.quantityAboveMaximum'
   | 'error.quantityAtLeastOne'
   | 'error.receiptCodeNotFound'
@@ -68,7 +71,9 @@ export type MessageKey =
   | 'login.username'
   | 'product.addToCart'
   | 'product.back'
+  | 'product.changePrice'
   | 'product.loading'
+  | 'product.newPrice'
   | 'product.quantity'
   | 'products.empty'
   | 'products.loading'
@@ -125,6 +130,9 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Product code not found.',
     'error.productCodeRequired': 'Product code is a required argument.',
     'error.productNotInDatabase': 'Product not found in the database.',
+    'error.productPriceForbidden': 'You may not change prices.',
+    'error.productPriceInvalid': 'The price must be more than zero, at most one million dollars, in whole cents.',
+    'error.productPriceMalformed': 'Enter the price as a number, such as 19.99.',
     'error.quantityAboveMaximum': 'The quantity was limited to {maximum}, the most a cart holds of one product.',
     'error.quantityAtLeastOne': 'The quantity of items in the cart must be at least 1 (one).',
     'error.receiptCodeNotFound': 'Receipt code not found.',
@@ -147,7 +155,9 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.username': 'Username',
     'product.addToCart': 'Add to Cart',
     'product.back': 'Back',
+    'product.changePrice': 'Change Price',
     'product.loading': 'Loading product...',
+    'product.newPrice': 'New price:',
     'product.quantity': 'Qty:',
     'products.empty': 'No products available',
     'products.loading': 'Loading products...',
@@ -203,6 +213,9 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Código de produto não encontrado.',
     'error.productCodeRequired': 'O código do produto é obrigatório.',
     'error.productNotInDatabase': 'Produto não encontrado no banco de dados.',
+    'error.productPriceForbidden': 'Você não pode mudar preços.',
+    'error.productPriceInvalid': 'O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.',
+    'error.productPriceMalformed': 'Digite o preço como um número, por exemplo 19.99.',
     'error.quantityAboveMaximum': 'A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.',
     'error.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',
     'error.receiptCodeNotFound': 'Código de recibo não encontrado.',
@@ -225,7 +238,9 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.username': 'Usuário',
     'product.addToCart': 'Adicionar ao carrinho',
     'product.back': 'Voltar',
+    'product.changePrice': 'Mudar o preço',
     'product.loading': 'Carregando produto...',
+    'product.newPrice': 'Novo preço:',
     'product.quantity': 'Qtd.:',
     'products.empty': 'Nenhum produto disponível',
     'products.loading': 'Carregando produtos...',

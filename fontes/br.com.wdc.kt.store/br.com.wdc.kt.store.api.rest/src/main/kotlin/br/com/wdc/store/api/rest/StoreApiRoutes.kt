@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.rest
 
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.action.actions
 import br.com.wdc.framework.rest.security.BearerAuthenticator
@@ -39,7 +40,7 @@ object StoreApiRoutes {
 
             // an invoker of its own: the sign-ins are counted per client address for this API
             actions(StoreApiImpls.newInvoker(), StoreApi.ALL) { call ->
-                (call.principal as? StorePrincipal)?.context?.userId
+                StoreCaller.of((call.principal as? StorePrincipal)?.context)
             }
             ProductImageRoute.register(this)
         }

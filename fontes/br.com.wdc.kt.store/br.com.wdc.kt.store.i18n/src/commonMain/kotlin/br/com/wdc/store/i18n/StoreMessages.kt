@@ -62,6 +62,9 @@ object MessageKeys {
     const val ErrorProductCodeNotFound = "error.productCodeNotFound"
     const val ErrorProductCodeRequired = "error.productCodeRequired"
     const val ErrorProductNotInDatabase = "error.productNotInDatabase"
+    const val ErrorProductPriceForbidden = "error.productPriceForbidden"
+    const val ErrorProductPriceInvalid = "error.productPriceInvalid"
+    const val ErrorProductPriceMalformed = "error.productPriceMalformed"
     const val ErrorQuantityAboveMaximum = "error.quantityAboveMaximum"
     const val ErrorQuantityAtLeastOne = "error.quantityAtLeastOne"
     const val ErrorReceiptCodeNotFound = "error.receiptCodeNotFound"
@@ -84,7 +87,9 @@ object MessageKeys {
     const val LoginUsername = "login.username"
     const val ProductAddToCart = "product.addToCart"
     const val ProductBack = "product.back"
+    const val ProductChangePrice = "product.changePrice"
     const val ProductLoading = "product.loading"
+    const val ProductNewPrice = "product.newPrice"
     const val ProductQuantity = "product.quantity"
     const val ProductsEmpty = "products.empty"
     const val ProductsLoading = "products.loading"
@@ -220,6 +225,15 @@ fun Messages.errorProductCodeRequired(): String = text(MessageKeys.ErrorProductC
 /** Product not found in the database. */
 fun Messages.errorProductNotInDatabase(): String = text(MessageKeys.ErrorProductNotInDatabase)
 
+/** You may not change prices. */
+fun Messages.errorProductPriceForbidden(): String = text(MessageKeys.ErrorProductPriceForbidden)
+
+/** The price must be more than zero, at most one million dollars, in whole cents. */
+fun Messages.errorProductPriceInvalid(): String = text(MessageKeys.ErrorProductPriceInvalid)
+
+/** Enter the price as a number, such as 19.99. */
+fun Messages.errorProductPriceMalformed(): String = text(MessageKeys.ErrorProductPriceMalformed)
+
 /** The quantity was limited to {maximum}, the most a cart holds of one product. */
 fun Messages.errorQuantityAboveMaximum(maximum: Any?): String = text(MessageKeys.ErrorQuantityAboveMaximum, "maximum" to maximum)
 
@@ -286,8 +300,14 @@ fun Messages.productAddToCart(): String = text(MessageKeys.ProductAddToCart)
 /** Back */
 fun Messages.productBack(): String = text(MessageKeys.ProductBack)
 
+/** Change Price */
+fun Messages.productChangePrice(): String = text(MessageKeys.ProductChangePrice)
+
 /** Loading product... */
 fun Messages.productLoading(): String = text(MessageKeys.ProductLoading)
+
+/** New price: */
+fun Messages.productNewPrice(): String = text(MessageKeys.ProductNewPrice)
 
 /** Qty: */
 fun Messages.productQuantity(): String = text(MessageKeys.ProductQuantity)
@@ -374,6 +394,9 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Product code not found.",
     "error.productCodeRequired" to "Product code is a required argument.",
     "error.productNotInDatabase" to "Product not found in the database.",
+    "error.productPriceForbidden" to "You may not change prices.",
+    "error.productPriceInvalid" to "The price must be more than zero, at most one million dollars, in whole cents.",
+    "error.productPriceMalformed" to "Enter the price as a number, such as 19.99.",
     "error.quantityAboveMaximum" to "The quantity was limited to {maximum}, the most a cart holds of one product.",
     "error.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
     "error.receiptCodeNotFound" to "Receipt code not found.",
@@ -396,7 +419,9 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "login.username" to "Username",
     "product.addToCart" to "Add to Cart",
     "product.back" to "Back",
+    "product.changePrice" to "Change Price",
     "product.loading" to "Loading product...",
+    "product.newPrice" to "New price:",
     "product.quantity" to "Qty:",
     "products.empty" to "No products available",
     "products.loading" to "Loading products...",
@@ -453,6 +478,9 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Código de produto não encontrado.",
     "error.productCodeRequired" to "O código do produto é obrigatório.",
     "error.productNotInDatabase" to "Produto não encontrado no banco de dados.",
+    "error.productPriceForbidden" to "Você não pode mudar preços.",
+    "error.productPriceInvalid" to "O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.",
+    "error.productPriceMalformed" to "Digite o preço como um número, por exemplo 19.99.",
     "error.quantityAboveMaximum" to "A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.",
     "error.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
     "error.receiptCodeNotFound" to "Código de recibo não encontrado.",
@@ -475,7 +503,9 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "login.username" to "Usuário",
     "product.addToCart" to "Adicionar ao carrinho",
     "product.back" to "Voltar",
+    "product.changePrice" to "Mudar o preço",
     "product.loading" to "Carregando produto...",
+    "product.newPrice" to "Novo preço:",
     "product.quantity" to "Qtd.:",
     "products.empty" to "Nenhum produto disponível",
     "products.loading" to "Carregando produtos...",

@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.api.purchase.PurchaseCreate
@@ -94,6 +95,29 @@ class StoreActionsRestTest {
         )
     }
 
+    /** Only ADMIN or MANAGER change a price: over HTTP, the role comes from the session the token names. */
+    @Test
+    fun aPrice_isChangedByAnAdmin_andRefusedToACustomer() = runBlocking {
+        val changed = env.actionsAs("admin").run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 49.90)).product
+        assertEquals(49.90, changed.price, 1e-9)
+        assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("fulano"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
+        assertSame(Api.Error.SESSION_EXPIRED, errorOf(env.anonymousActions(), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
+
+        // what any HTTP client sees: the route, and 403 with the error's code
+        env.loginAs("fulano")
+        val refused = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}/api/products/${DBReset.WILSON_BALL_ID}/price"))
+                .header("Authorization", "Bearer ${env.session!!.accessToken}")
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString("""{"price":1.0}""")).build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        env.logout()
+        assertEquals(403, refused.statusCode())
+        assertTrue(refused.body().contains("\"code\":\"api.FORBIDDEN\""), refused.body())
+        assertEquals(49.90, env.actionsAs("fulano").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
+    }
+
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */
     @Test
     fun eachActionHasItsRoute_andAnErrorItsCode() {
@@ -108,7 +132,7 @@ class StoreActionsRestTest {
         assertTrue(missing.body().contains("\"code\":\"product.NOT_FOUND\""), missing.body())
 
         val spec = get("/openapi.json").body()
-        for (route in listOf("/api/products/{productId}", "/api/products/prices", "/api/purchases", "/api/purchases/{purchaseId}/receipt")) {
+        for (route in listOf("/api/products/{productId}", "/api/products/prices", "/api/purchases", "/api/purchases/{purchaseId}/receipt", "/api/products/{productId}/price")) {
             assertTrue(spec.contains("\"$route\""), "the API describes $route")
         }
     }

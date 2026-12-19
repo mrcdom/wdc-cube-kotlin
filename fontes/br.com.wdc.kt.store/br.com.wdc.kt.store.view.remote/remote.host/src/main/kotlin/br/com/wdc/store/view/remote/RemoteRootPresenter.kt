@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote
 
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
@@ -67,7 +68,7 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
      * HTTP: an expired token is refused the same way, and the session renewed the same way.
      */
     override val actions = LocalActionRunner(StoreApiImpls.invoker) {
-        session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token)?.userId }
+        StoreCaller.of(session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token) })
     }
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */

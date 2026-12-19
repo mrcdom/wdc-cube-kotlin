@@ -8,10 +8,11 @@ Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-server` (fr
 |---|---|
 | `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user): `on(contract) { action -> … }`; `on(contract, ownTransactions = true) { … }` for an implementation of a write that opens its own transactions, because some of its work must stay even when it fails (a refused sign-in still counts the failure). `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, or two take the same method and route. |
 | `ApiContext<P>` | What an implementation gets besides the action: the `caller` (from the session, never from the request; `null` for a public action), `requireCaller()`, the client's address (`null` in process), and `header(name, value)` for the answer. |
+| `ApiCaller`, `requireRole(roles)` | A caller that holds roles (`val roles: Set<String>`), for an application whose actions check who may run them. `ApiContext<P : ApiCaller>.requireRole(roles)` answers the caller if it holds any of `roles`: none is `api.SESSION_EXPIRED` (401), one holding none of them is `api.FORBIDDEN` (403); an empty set is held by no one. A role is only a name: what it allows is what the actions that name it do ([ADR 0048](../../../docs/adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). |
 | `ApiInvoker<P>` | Does an action: one that is not public without a caller is `api.SESSION_EXPIRED`; a write (`POST`, `PUT`, `PATCH`, `DELETE`) runs in a `required` transaction of the service it is given, unless its implementation owns its transactions; a `GET` without one of its own; every failure leaves as an `ApiException`. The domain's exceptions become the `Api.Error` they mean (`OfflineException` `UNAVAILABLE`, `AccessDeniedException` `FORBIDDEN`, `UnauthenticatedException` `SESSION_EXPIRED`, `TooManyRequestsException` `TOO_MANY_REQUESTS` with `seconds`, `NotFoundException` `NOT_FOUND`, `InvalidRequestException` `INVALID_INPUT`); anything else is `api.INTERNAL`, logged, with no message for the client. It answers the body, the headers the implementation added and the time it took. |
 | `LocalActionRunner<P>` | An `ActionRunner` in the server's process, for the caller its function gives at each call (a remote view's presenters hold one). The outcome is made by the contract, as over REST, with both times measured here. `throughCodecs = true` sends the action and the answer through the contract's codecs, so a test in process proves them too. |
 
-**The access rule lives in the implementation**: what it reads and writes is the caller's, never an id the request names. The repositories under it answer whatever they are asked.
+**The access rule lives in the implementation**: what it reads and writes is the caller's, never an id the request names; an action for some roles names them in its contract and checks them on its first line, before it reads anything, so a caller who may not run it learns nothing about the data. The repositories under it answer whatever they are asked.
 
 ## Example
 
@@ -30,6 +31,15 @@ val invoker = ApiInvoker(registry) { transactions }   // a write runs in one tra
 // inside the server: the same actions, in process, for the session's user
 val actions: ActionRunner = LocalActionRunner(invoker) { session.userId }
 
+// an action for some roles: the caller holds them (P : ApiCaller), the implementation checks them first
+data class Clerk(val id: Long, override val roles: Set<String>) : ApiCaller
+val staff = ApiRegistry<Clerk>().apply {
+    on(OrderCancel) { action ->
+        requireRole(OrderCancel.ROLES)                           // api.FORBIDDEN before any lookup
+        orders.cancel(action.orderId) ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
+    }
+}
+
 // over REST, with framework-rest: each contract at its route under /api
 RestApi { actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.id } }
 ```
@@ -39,10 +49,12 @@ RestApi { actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.id } }
 ```
 src/main/kotlin/br/com/wdc/framework/api/server/
 ├── ApiRegistry.kt        # ApiContext, ApiImpl, ApiRegistry
+├── ApiCaller.kt          # ApiCaller, requireRole
 ├── ApiInvoker.kt         # ApiInvoker: the caller, the transaction, the failures
 └── LocalActionRunner.kt  # LocalActionRunner
 src/test/kotlin/br/com/wdc/framework/api/server/
 ├── Orders.kt             # The contract of the tests
 ├── ShopImpls.kt          # Its implementations, in memory
-└── ApiInvokerTest.kt
+├── ApiInvokerTest.kt
+└── ApiCallerTest.kt      # requireRole: no caller, none of the roles, any of them
 ```

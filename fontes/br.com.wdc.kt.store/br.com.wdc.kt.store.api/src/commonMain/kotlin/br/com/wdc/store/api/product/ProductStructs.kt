@@ -10,9 +10,12 @@ import br.com.wdc.store.api.CodecFields
 /** What more than one action of the products uses. */
 object ProductStructs {
 
-    /** The products' failures: `product.NOT_FOUND`. */
+    /** The products' failures: `product.NOT_FOUND`, `product.INVALID_PRICE`. */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         NOT_FOUND(404, "The product does not exist"),
+
+        /** A price that is not more than zero, is above the highest one, or has a fraction of a cent. */
+        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents"),
         ;
 
         override val subject: String get() = "product"

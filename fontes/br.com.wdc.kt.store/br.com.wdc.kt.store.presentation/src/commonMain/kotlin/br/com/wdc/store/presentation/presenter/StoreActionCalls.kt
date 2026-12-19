@@ -9,6 +9,7 @@ import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
@@ -37,6 +38,21 @@ import kotlinx.coroutines.CancellationException
 suspend fun RootPresenter.fetchProduct(productId: Long): ProductInfo {
     val outcome = try {
         call(ProductQuery(productId))
+    } catch (caught: ApiException) {
+        if (caught.error == ProductStructs.Error.NOT_FOUND) throw ProductNotFoundException()
+        throw caught
+    }
+    return ProductInfo.of(outcome.product)
+}
+
+/**
+ * Changes the price of a product to [price]; answers the product with it. Only a user holding one of
+ * [ProductPriceUpdate.ROLES] may: anyone else is refused with an [ApiException] `api.FORBIDDEN`, as a price the server
+ * refuses is with `product.INVALID_PRICE`. [ProductNotFoundException] if the product does not exist.
+ */
+suspend fun RootPresenter.changePrice(productId: Long, price: Double): ProductInfo {
+    val outcome = try {
+        call(ProductPriceUpdate(productId, price))
     } catch (caught: ApiException) {
         if (caught.error == ProductStructs.Error.NOT_FOUND) throw ProductNotFoundException()
         throw caught
@@ -127,6 +143,8 @@ private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = presentati
             sessionLost()
             throw refused
         }
+        // the renewal brings the roles the user has now: the screens offer what they allow
+        subject?.roles = session.roles
         try {
             actions.run(action)
         } catch (again: ApiException) {

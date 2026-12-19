@@ -3,6 +3,7 @@ package br.com.wdc.store.test.mock
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
@@ -71,7 +72,7 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
      * through their codecs, as a client's would go: what an action answers is what crosses the network.
      */
     override var actions: ActionRunner = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) {
-        session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token)?.userId }
+        StoreCaller.of(session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token) })
     }
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */

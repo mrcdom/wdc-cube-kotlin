@@ -25,24 +25,30 @@ import mui.material.Paper
 import mui.material.Size
 import mui.material.Stack
 import mui.material.StackDirection
+import mui.material.TextField
 import mui.material.Typography
 import mui.material.styles.TypographyVariant
 import mui.system.responsive
 import mui.system.sx
 import react.FC
+import react.ReactNode
 import react.create
 import react.dom.html.ReactHTML.img
 import react.useEffect
+import react.useRef
 import react.useState
 import web.cssom.*
+import web.html.HTMLInputElement
 
 // :: Events of the product view
 private const val ON_OPEN_PRODUCTS = 1
 private const val ON_ADD_TO_CART = 2
+private const val ON_CHANGE_PRICE = 3
 
 /**
  * A product: name, description, price and image, with a quantity chosen here (client-side state, starting at 1) that
- * goes as `p.quantity` with "Add to Cart".
+ * goes as `p.quantity` with "Add to Cart". A user who may change prices (`priceEditable`) also gets a price editor,
+ * whose text goes as `p.price` with "Change Price"; the server checks the role again.
  */
 val ProductView = FC<RemoteViewProps> { props ->
     val bridge = useBridge()
@@ -51,6 +57,7 @@ val ProductView = FC<RemoteViewProps> { props ->
     val productId = product?.get("id")
 
     var quantity by useState(1)
+    val newPriceRef = useRef<HTMLInputElement>(null)
     // another product, a fresh quantity
     useEffect(productId) { quantity = 1 }
 
@@ -148,6 +155,30 @@ val ProductView = FC<RemoteViewProps> { props ->
                                     fontSize = StoreTokens.FontSize.BodyLarge.px
                                 }
                                 +"\$${formatPrice(product.double("price"))}"
+                            }
+                        }
+
+                        if (scope.boolean("priceEditable")) {
+                            Stack {
+                                direction = responsive(StackDirection.row)
+                                spacing = responsive(1)
+                                sx { alignItems = AlignItems.center }
+                                TextField {
+                                    label = ReactNode(messages.productNewPrice())
+                                    this.name = "product-new-price"
+                                    inputRef = newPriceRef
+                                    size = Size.small
+                                    asDynamic().inputMode = "decimal"
+                                }
+                                Button {
+                                    variant = ButtonVariant.outlined
+                                    sx { borderRadius = StoreTokens.Radius.Md.px; textTransform = None.none }
+                                    onClick = {
+                                        bridge.setFormField(props.vsid, "p.price", newPriceRef.current?.value ?: "")
+                                        bridge.submit(props.vsid, ON_CHANGE_PRICE)
+                                    }
+                                    +messages.productChangePrice()
+                                }
                             }
                         }
 

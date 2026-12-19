@@ -1,3 +1,11 @@
+public abstract interface class br/com/wdc/framework/api/server/ApiCaller {
+	public abstract fun getRoles ()Ljava/util/Set;
+}
+
+public final class br/com/wdc/framework/api/server/ApiCallerKt {
+	public static final fun requireRole (Lbr/com/wdc/framework/api/server/ApiContext;Ljava/util/Collection;)Lbr/com/wdc/framework/api/server/ApiCaller;
+}
+
 public final class br/com/wdc/framework/api/server/ApiContext {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/String;)V
 	public final fun getAnswerHeaders ()Ljava/util/Map;

@@ -221,6 +221,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         subject = Subject().also {
             it.id = signedIn.user.id
             it.nickName = signedIn.user.name
+            it.roles = signedIn.user.roles.toSet()
         }
         signedIn.persistentToken?.let { sessionStorage.set(AUTH_TOKEN_KEY, it) }
     }
