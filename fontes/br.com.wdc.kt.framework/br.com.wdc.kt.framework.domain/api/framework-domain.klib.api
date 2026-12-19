@@ -45,40 +45,6 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wd
     open suspend fun insertOrUpdate(#A, #A?, #A? = ...): kotlin/Boolean // br.com.wdc.framework.domain.repository/Repository.insertOrUpdate|insertOrUpdate(1:0;1:0?;1:0?){}[0]
 }
 
-abstract interface <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.domain.codec/ModelCodec { // br.com.wdc.framework.domain.codec/ModelCodec|null[0]
-    abstract fun computeProjection(#A, #A): #A // br.com.wdc.framework.domain.codec/ModelCodec.computeProjection|computeProjection(1:0;1:0){}[0]
-    abstract fun getProjection(#B): #A? // br.com.wdc.framework.domain.codec/ModelCodec.getProjection|getProjection(1:1){}[0]
-    abstract fun readCriteriaField(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/String, #B): kotlin/Boolean // br.com.wdc.framework.domain.codec/ModelCodec.readCriteriaField|readCriteriaField(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;kotlin.String;1:1){}[0]
-    abstract fun readEntity(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): #A // br.com.wdc.framework.domain.codec/ModelCodec.readEntity|readEntity(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
-    abstract fun readEntityForUpdate(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): br.com.wdc.framework.domain.codec/ModelCodec.UpdateData<#A> // br.com.wdc.framework.domain.codec/ModelCodec.readEntityForUpdate|readEntityForUpdate(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
-    abstract fun setGeneratedId(#A, kotlin/Long) // br.com.wdc.framework.domain.codec/ModelCodec.setGeneratedId|setGeneratedId(1:0;kotlin.Long){}[0]
-    abstract fun writeCriteriaFields(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #B) // br.com.wdc.framework.domain.codec/ModelCodec.writeCriteriaFields|writeCriteriaFields(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:1){}[0]
-    abstract fun writeEntity(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A, br.com.wdc.framework.domain.codec/EntityGraph) // br.com.wdc.framework.domain.codec/ModelCodec.writeEntity|writeEntity(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0;br.com.wdc.framework.domain.codec.EntityGraph){}[0]
-    abstract fun writeEntityProjected(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A, #A) // br.com.wdc.framework.domain.codec/ModelCodec.writeEntityProjected|writeEntityProjected(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0;1:0){}[0]
-    open fun readEntityList(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): kotlin.collections/List<#A> // br.com.wdc.framework.domain.codec/ModelCodec.readEntityList|readEntityList(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
-    open fun writeEntity(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A) // br.com.wdc.framework.domain.codec/ModelCodec.writeEntity|writeEntity(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0){}[0]
-
-    final class <#A1: kotlin/Any?> UpdateData { // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData|null[0]
-        constructor <init>(#A1, #A1) // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.<init>|<init>(1:0;1:0){}[0]
-
-        final val entity // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.entity|{}entity[0]
-            final fun <get-entity>(): #A1 // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.entity.<get-entity>|<get-entity>(){}[0]
-        final val projection // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.projection|{}projection[0]
-            final fun <get-projection>(): #A1 // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.projection.<get-projection>|<get-projection>(){}[0]
-
-        final fun component1(): #A1 // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.component1|component1(){}[0]
-        final fun component2(): #A1 // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.component2|component2(){}[0]
-        final fun copy(#A1 = ..., #A1 = ...): br.com.wdc.framework.domain.codec/ModelCodec.UpdateData<#A1> // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.copy|copy(1:0;1:0){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.toString|toString(){}[0]
-    }
-}
-
-abstract interface br.com.wdc.framework.domain.codec/KeyedEntity { // br.com.wdc.framework.domain.codec/KeyedEntity|null[0]
-    abstract fun key(): kotlin/Any? // br.com.wdc.framework.domain.codec/KeyedEntity.key|key(){}[0]
-}
-
 abstract interface br.com.wdc.framework.domain.criteria/Criteria { // br.com.wdc.framework.domain.criteria/Criteria|null[0]
     open val anyOf // br.com.wdc.framework.domain.criteria/Criteria.anyOf|{}anyOf[0]
         open fun <get-anyOf>(): kotlin.collections/List<br.com.wdc.framework.domain.criteria/Criteria> // br.com.wdc.framework.domain.criteria/Criteria.anyOf.<get-anyOf>|<get-anyOf>(){}[0]
@@ -241,13 +207,6 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
     final fun asJsReadonlyArrayView(): kotlin.js.collections/JsReadonlyArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsReadonlyArrayView|asJsReadonlyArrayView(){}[0]
 }
 
-final class br.com.wdc.framework.domain.codec/EntityGraph { // br.com.wdc.framework.domain.codec/EntityGraph|null[0]
-    constructor <init>() // br.com.wdc.framework.domain.codec/EntityGraph.<init>|<init>(){}[0]
-
-    final fun isSeen(br.com.wdc.framework.domain.codec/KeyedEntity?): kotlin/Boolean // br.com.wdc.framework.domain.codec/EntityGraph.isSeen|isSeen(br.com.wdc.framework.domain.codec.KeyedEntity?){}[0]
-    final fun track(br.com.wdc.framework.domain.codec/KeyedEntity?): kotlin/Boolean // br.com.wdc.framework.domain.codec/EntityGraph.track|track(br.com.wdc.framework.domain.codec.KeyedEntity?){}[0]
-}
-
 final class br.com.wdc.framework.domain.transaction/AfterCommitTasks { // br.com.wdc.framework.domain.transaction/AfterCommitTasks|null[0]
     constructor <init>() // br.com.wdc.framework.domain.transaction/AfterCommitTasks.<init>|<init>(){}[0]
 
@@ -258,10 +217,6 @@ final class br.com.wdc.framework.domain.transaction/AfterCommitTasks { // br.com
     final object Companion { // br.com.wdc.framework.domain.transaction/AfterCommitTasks.Companion|null[0]
         final suspend fun runAll(kotlin.collections/List<kotlin.coroutines/SuspendFunction0<kotlin/Unit>>) // br.com.wdc.framework.domain.transaction/AfterCommitTasks.Companion.runAll|runAll(kotlin.collections.List<kotlin.coroutines.SuspendFunction0<kotlin.Unit>>){}[0]
     }
-}
-
-final class br.com.wdc.framework.domain.transaction/RemoteTransactionNotFoundException : br.com.wdc.framework.domain.transaction/TransactionException { // br.com.wdc.framework.domain.transaction/RemoteTransactionNotFoundException|null[0]
-    constructor <init>(kotlin/String) // br.com.wdc.framework.domain.transaction/RemoteTransactionNotFoundException.<init>|<init>(kotlin.String){}[0]
 }
 
 final class br.com.wdc.framework.domain.transaction/TransactionNotAllowedException : br.com.wdc.framework.domain.transaction/TransactionException { // br.com.wdc.framework.domain.transaction/TransactionNotAllowedException|null[0]
@@ -371,59 +326,12 @@ open class br.com.wdc.framework.domain.exception/TransactionConflictException : 
     constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/TransactionConflictException.<init>|<init>(kotlin.String){}[0]
 }
 
-open class br.com.wdc.framework.domain.exception/TransactionLimitExceededException : br.com.wdc.framework.domain.exception/TooManyRequestsException { // br.com.wdc.framework.domain.exception/TransactionLimitExceededException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ...) // br.com.wdc.framework.domain.exception/TransactionLimitExceededException.<init>|<init>(kotlin.String;kotlin.Long?){}[0]
-}
-
 open class br.com.wdc.framework.domain.exception/UnauthenticatedException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/UnauthenticatedException|null[0]
     constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/UnauthenticatedException.<init>|<init>(kotlin.String){}[0]
 }
 
 open class br.com.wdc.framework.domain.transaction/TransactionException : kotlin/RuntimeException { // br.com.wdc.framework.domain.transaction/TransactionException|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.domain.transaction/TransactionException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
-}
-
-final object br.com.wdc.framework.domain.criteria/CriterionCodec { // br.com.wdc.framework.domain.criteria/CriterionCodec|null[0]
-    final const val ANY_OF // br.com.wdc.framework.domain.criteria/CriterionCodec.ANY_OF|{}ANY_OF[0]
-        final fun <get-ANY_OF>(): kotlin/String // br.com.wdc.framework.domain.criteria/CriterionCodec.ANY_OF.<get-ANY_OF>|<get-ANY_OF>(){}[0]
-
-    final val BOOL_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.BOOL_IN|{}BOOL_IN[0]
-        final fun <get-BOOL_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Boolean?> // br.com.wdc.framework.domain.criteria/CriterionCodec.BOOL_IN.<get-BOOL_IN>|<get-BOOL_IN>(){}[0]
-    final val BOOL_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.BOOL_OUT|{}BOOL_OUT[0]
-        final fun <get-BOOL_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Boolean, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.BOOL_OUT.<get-BOOL_OUT>|<get-BOOL_OUT>(){}[0]
-    final val DOUBLE_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.DOUBLE_IN|{}DOUBLE_IN[0]
-        final fun <get-DOUBLE_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Double?> // br.com.wdc.framework.domain.criteria/CriterionCodec.DOUBLE_IN.<get-DOUBLE_IN>|<get-DOUBLE_IN>(){}[0]
-    final val DOUBLE_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.DOUBLE_OUT|{}DOUBLE_OUT[0]
-        final fun <get-DOUBLE_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Double, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.DOUBLE_OUT.<get-DOUBLE_OUT>|<get-DOUBLE_OUT>(){}[0]
-    final val INSTANT_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.INSTANT_IN|{}INSTANT_IN[0]
-        final fun <get-INSTANT_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin.time/Instant?> // br.com.wdc.framework.domain.criteria/CriterionCodec.INSTANT_IN.<get-INSTANT_IN>|<get-INSTANT_IN>(){}[0]
-    final val INSTANT_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.INSTANT_OUT|{}INSTANT_OUT[0]
-        final fun <get-INSTANT_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin.time/Instant, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.INSTANT_OUT.<get-INSTANT_OUT>|<get-INSTANT_OUT>(){}[0]
-    final val INT_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.INT_IN|{}INT_IN[0]
-        final fun <get-INT_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Int?> // br.com.wdc.framework.domain.criteria/CriterionCodec.INT_IN.<get-INT_IN>|<get-INT_IN>(){}[0]
-    final val INT_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.INT_OUT|{}INT_OUT[0]
-        final fun <get-INT_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Int, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.INT_OUT.<get-INT_OUT>|<get-INT_OUT>(){}[0]
-    final val LONG_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.LONG_IN|{}LONG_IN[0]
-        final fun <get-LONG_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Long?> // br.com.wdc.framework.domain.criteria/CriterionCodec.LONG_IN.<get-LONG_IN>|<get-LONG_IN>(){}[0]
-    final val LONG_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.LONG_OUT|{}LONG_OUT[0]
-        final fun <get-LONG_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Long, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.LONG_OUT.<get-LONG_OUT>|<get-LONG_OUT>(){}[0]
-    final val STRING_IN // br.com.wdc.framework.domain.criteria/CriterionCodec.STRING_IN|{}STRING_IN[0]
-        final fun <get-STRING_IN>(): kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/String?> // br.com.wdc.framework.domain.criteria/CriterionCodec.STRING_IN.<get-STRING_IN>|<get-STRING_IN>(){}[0]
-    final val STRING_OUT // br.com.wdc.framework.domain.criteria/CriterionCodec.STRING_OUT|{}STRING_OUT[0]
-        final fun <get-STRING_OUT>(): kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/String, kotlin/Unit> // br.com.wdc.framework.domain.criteria/CriterionCodec.STRING_OUT.<get-STRING_OUT>|<get-STRING_OUT>(){}[0]
-
-    final fun <#A1: kotlin/Any> read(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, br.com.wdc.framework.domain.criteria/Criterion<*, #A1>, kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, #A1?>) // br.com.wdc.framework.domain.criteria/CriterionCodec.read|read(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;br.com.wdc.framework.domain.criteria.Criterion<*,0:0>;kotlin.Function1<br.com.wdc.framework.commons.serialization.ExtensibleObjectInput,0:0?>){0§<kotlin.Any>}[0]
-    final fun <#A1: kotlin/Any> write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/String, br.com.wdc.framework.domain.criteria/Criterion<*, #A1>?, kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A1, kotlin/Unit>) // br.com.wdc.framework.domain.criteria/CriterionCodec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.String;br.com.wdc.framework.domain.criteria.Criterion<*,0:0>?;kotlin.Function2<br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput,0:0,kotlin.Unit>){0§<kotlin.Any>}[0]
-    final fun <#A1: kotlin/Enum<#A1>> readOrderBy(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin.collections/List<#A1>): #A1? // br.com.wdc.framework.domain.criteria/CriterionCodec.readOrderBy|readOrderBy(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
-    final fun anyOfDoesNotTravel(): br.com.wdc.framework.domain.exception/InvalidRequestException // br.com.wdc.framework.domain.criteria/CriterionCodec.anyOfDoesNotTravel|anyOfDoesNotTravel(){}[0]
-    final fun readSliceNumber(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/String): kotlin/Int // br.com.wdc.framework.domain.criteria/CriterionCodec.readSliceNumber|readSliceNumber(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;kotlin.String){}[0]
-    final fun refuseAnyOf(br.com.wdc.framework.domain.criteria/Criteria?) // br.com.wdc.framework.domain.criteria/CriterionCodec.refuseAnyOf|refuseAnyOf(br.com.wdc.framework.domain.criteria.Criteria?){}[0]
-}
-
-final object br.com.wdc.framework.domain.projection/ProjectionCollectionCodec { // br.com.wdc.framework.domain.projection/ProjectionCollectionCodec|null[0]
-    final fun <#A1: kotlin/Any?> read(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, #A1>, kotlin/Function1<br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/Any?>): br.com.wdc.framework.domain.projection/ProjectionList<#A1> // br.com.wdc.framework.domain.projection/ProjectionCollectionCodec.read|read(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;kotlin.Function1<br.com.wdc.framework.commons.serialization.ExtensibleObjectInput,0:0>;kotlin.Function1<br.com.wdc.framework.commons.serialization.ExtensibleObjectInput,kotlin.Any?>){0§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/String, kotlin.collections/Collection<#A1>, kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A1, kotlin/Unit>, kotlin/Function2<br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Any, kotlin/Unit>?) // br.com.wdc.framework.domain.projection/ProjectionCollectionCodec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.String;kotlin.collections.Collection<0:0>;kotlin.Function2<br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput,0:0,kotlin.Unit>;kotlin.Function2<br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput,kotlin.Any,kotlin.Unit>?){0§<kotlin.Any?>}[0]
-    final fun isProjectionEnvelope(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionCollectionCodec.isProjectionEnvelope|isProjectionEnvelope(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
 }
 
 final object br.com.wdc.framework.domain.projection/ProjectionValues { // br.com.wdc.framework.domain.projection/ProjectionValues|null[0]
@@ -469,5 +377,3 @@ final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.frame
     final fun queryLimit(kotlin/Int, kotlin/Int): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.queryLimit|queryLimit(kotlin.Int;kotlin.Int){}[0]
     final fun requireLimit(kotlin.collections/Collection<*>?, kotlin/String, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.requireLimit|requireLimit(kotlin.collections.Collection<*>?;kotlin.String;kotlin.Int){}[0]
 }
-
-final inline fun <#A: kotlin/Any?, #B: kotlin/Any> br.com.wdc.framework.domain.codec/ref(kotlin/Function0<#A>, #B?, kotlin/Function2<#A, #B, kotlin/Unit>): #A? // br.com.wdc.framework.domain.codec/ref|ref(kotlin.Function0<0:0>;0:1?;kotlin.Function2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any>}[0]

@@ -103,7 +103,7 @@ The API session lives in memory (`app.session`); only the persistent token of th
 ```bash
 cd fontes
 
-# Development with hot reload (port 8083; /api goes to the backend on 8080)
+# Development with hot reload (port 8083; /api and /image go to the backend on 8080)
 ./gradlew :view-native-web:jsBrowserDevelopmentRun --continuous
 
 # Production build

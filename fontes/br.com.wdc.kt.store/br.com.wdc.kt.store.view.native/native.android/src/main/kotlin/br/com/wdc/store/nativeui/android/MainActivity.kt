@@ -17,9 +17,8 @@ import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.views.RootViewAndroid
-import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
+import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
 
 class MainActivity : AppCompatActivity() {
@@ -70,7 +69,6 @@ class MainActivity : AppCompatActivity() {
         ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
         val transport = OkHttpTransport(baseUrl)
-        val config = RestConfig(transport)
-        return RestRepositoryBootstrap.initialize(config, JceCryptoProvider(), accessToken)
+        return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
     }
 }

@@ -8,6 +8,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.ScramVerifier
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
@@ -58,12 +59,15 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
         val step = dsl().update(EN_USER).set(EN_USER.ID, id)
         var hasChanges = false
+        // what the user's sessions were made with: a change of it ends them
+        var endsSessions = false
         if (changed(newBean, base, prj) { it.userName }) {
             requireLoginThatSignsIn(newBean.userName)
             step.set(EN_USER.USERNAME, newBean.userName)
             // the key goes wherever the login goes: it is what keeps the login one user's, and what a sign-in finds
             step.set(EN_USER.USERNAME_KEY, newBean.userName?.let(LoginKey::of))
             hasChanges = true
+            endsSessions = true
         }
         // no value never clears the password (the column requires one): it is left as it is
         val password = newBean.password
@@ -71,6 +75,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             requireVerifier(password)
             step.set(EN_USER.PASSWORD, password)
             hasChanges = true
+            endsSessions = true
         }
         if (changed(newBean, base, prj) { it.name }) {
             step.set(EN_USER.NAME, newBean.name)
@@ -79,17 +84,31 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         if (changed(newBean, base, prj) { it.roles }) {
             step.set(EN_USER.ROLES, newBean.roles)
             hasChanges = true
+            endsSessions = true
         }
         if (!hasChanges) {
             return false
         }
-        return step.where(EN_USER.ID.eq(id)).execute() > 0
+        val updated = step.where(EN_USER.ID.eq(id)).execute() > 0
+        if (updated && endsSessions) endSessionsOf(id)
+        return updated
+    }
+
+    /**
+     * The user's sessions end when what they were made with changes — the login, the roles or the password —, and a
+     * new sign-in carries what the user is now. A new password ends them too: it is changed to shut out whoever knew
+     * the old one, session in hand or not. The authentication service does it once the write commits, and tells the
+     * remote views signed in as the user, here and on the other instances (ADR 0037). Whatever writes the user — an
+     * action, a script, a test — gets it, since it is the repository's.
+     */
+    private suspend fun endSessionsOf(userId: Long) {
+        AuthenticationService.BEAN.getOrNull()?.endSessionsOf(userId)
     }
 
     /**
      * The repository stores verifiers only ([ScramVerifier]): a password as typed, or anything else, would be kept in
      * the clear — or be a login no one can use. Whoever has the password makes its verifier first
-     * (`PasswordVerifiers.fromPassword`), as the REST API does.
+     * (`PasswordVerifiers.fromPassword`).
      */
     private fun requireVerifier(password: String) {
         if (ScramVerifier.parse(password) == null) {
@@ -102,8 +121,10 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             throw InvalidRequestException("user delete requires at least one criteria field set")
         }
         // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
-        // refer to its row
+        // refer to its row. The sessions are ended first, as on a change ([endSessionsOf]): the copies held in memory
+        // and the remote views signed in as the user go too, not only the rows
         val users = DSL.select(EN_USER.ID).from(EN_USER).where(conditions(EN_USER, criteria))
+        for (userId in dsl().fetch(users).map { it.value1() }) if (userId != null) endSessionsOf(userId)
         dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.USERID.`in`(users)).execute()
         dsl().deleteFrom(EN_PERSISTENT_LOGIN).where(EN_PERSISTENT_LOGIN.USERID.`in`(users)).execute()
         dsl().deleteFrom(EN_USER_INTENT_SECRET).where(EN_USER_INTENT_SECRET.USERID.`in`(users)).execute()

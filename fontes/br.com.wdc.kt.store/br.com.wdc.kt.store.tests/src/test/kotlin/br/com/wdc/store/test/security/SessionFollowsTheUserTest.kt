@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.security.AuthenticationService
@@ -9,6 +8,7 @@ import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -25,12 +25,12 @@ import org.junit.jupiter.api.extension.RegisterExtension
 /**
  * A session decides with what the user is now: a renewal carries the user's current roles and login, a change of
  * either ends the user's sessions, and a deleted user's sessions end with it. A new password ends them too: whoever
- * signed in with the old one does not stay in.
+ * signed in with the old one does not stay in. The repository does it ([UserRepository]), whoever writes the user.
  */
 class SessionFollowsTheUserTest {
 
     companion object {
-        private val env = RestTestEnvironment("wedocode-store-session-follows-user", jwtSecret = "session-follows-user-secret-0123456789")
+        private val env = RestTestEnvironment("wedocode-store-session-follows-user")
 
         @JvmField
         @RegisterExtension
@@ -56,7 +56,7 @@ class SessionFollowsTheUserTest {
         val (access, refresh) = sessionOf("fulano")
         assertEquals(setOf("CUSTOMER"), rolesOf(access))
 
-        // changed behind the API's back: the session is not ended, but its renewal reads the user again
+        // changed behind the repository's back: the session is not ended, but its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
 
         val renewed = assertNotNull(server.refresh(refresh))
@@ -64,24 +64,11 @@ class SessionFollowsTheUserTest {
     }
 
     @Test
-    fun aDeletedUser_renewsNothing() = runBlocking {
-        env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
-        assertTrue(env.userRepo.insert(temp))
-        val (_, refresh) = sessionOf("temp", "t3mp")
-
-        // deleted on the server, not through the API: its sessions go with it, and no renewal brings one back
-        assertEquals(1, UserRepository.BEAN.get().delete(UserCriteria().withUserId(temp.id)))
-        assertNull(server.refresh(refresh))
-    }
-
-    @Test
-    fun changingTheRolesOrTheLogin_throughTheApi_endsTheUsersSessions() = runBlocking {
+    fun changingTheRolesOrTheLogin_endsTheUsersSessions() = runBlocking {
         val (fulanoAccess, fulanoRefresh) = sessionOf("fulano")
         val (beotranoAccess, _) = sessionOf("beotrano")
 
         // a change of the name only: what the sessions decide with is the same, they go on
-        env.loginAs("admin")
         val renamed = env.userRepo.update(
             User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
             null,
@@ -102,7 +89,6 @@ class SessionFollowsTheUserTest {
         assertNotNull(rolesOf(beotranoAccess), "another user's session goes on")
 
         val (beforeRename, _) = sessionOf("beotrano")
-        env.loginAs("admin")
         val loginChanged = env.userRepo.update(
             User().apply { id = DBReset.BEOTRANO_ID; userName = "jane" },
             null,
@@ -113,14 +99,14 @@ class SessionFollowsTheUserTest {
     }
 
     @Test
-    fun changingThePassword_throughTheApi_endsTheUsersSessions_andOnlyTheirs() {
+    fun changingThePassword_endsTheUsersSessions_andOnlyTheirs() {
         runBlocking {
             val (fulanoAccess, fulanoRefresh) = sessionOf("fulano")
             val (beotranoAccess, _) = sessionOf("beotrano")
 
-            env.loginAs("admin")
+            val (adminAccess, _) = sessionOf("admin")
             val changed = env.userRepo.update(
-                User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
+                User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
                 null,
                 User().apply { password = ProjectionValues.str },
             )
@@ -129,7 +115,7 @@ class SessionFollowsTheUserTest {
             assertNull(rolesOf(fulanoAccess), "the session made with the old password no longer resolves")
             assertNull(server.refresh(fulanoRefresh), "and its refresh token renews nothing")
             assertNotNull(rolesOf(beotranoAccess), "another user's session goes on")
-            assertNotNull(rolesOf(env.session!!.accessToken!!), "and so does the session of who changed it")
+            assertNotNull(rolesOf(adminAccess), "and so does an admin's")
 
             assertFailsWith<UnauthenticatedException> { env.loginAs("fulano", "fulano") }
             assertNotNull(rolesOf(sessionOf("fulano", "n3w-password").first), "the user signs in again, with the new password")
@@ -142,7 +128,6 @@ class SessionFollowsTheUserTest {
             val (fulanoAccess, _) = sessionOf("fulano")
 
             // the password marked but not given is left as it is (the repository never clears it): nothing changed
-            env.loginAs("admin")
             val renamed = env.userRepo.update(
                 User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
                 null,
@@ -157,10 +142,9 @@ class SessionFollowsTheUserTest {
     @Test
     fun anAdminWhoChangesTheirOwnPassword_isSignedOutToo() {
         runBlocking {
-            env.loginAs("admin")
-            val ownAccess = env.session!!.accessToken!!
+            val (ownAccess, _) = sessionOf("admin")
             val changed = env.userRepo.update(
-                User().apply { id = DBReset.ADMIN_ID; password = env.session!!.encryptPassword("n3w-admin") },
+                User().apply { id = DBReset.ADMIN_ID; password = PasswordVerifiers.fromPassword("n3w-admin") },
                 null,
                 User().apply { password = ProjectionValues.str },
             )
@@ -172,33 +156,12 @@ class SessionFollowsTheUserTest {
     }
 
     @Test
-    fun onlyAnAdmin_changesAPassword_throughTheApi() {
-        runBlocking {
-            val (fulanoAccess, _) = sessionOf("fulano")
-
-            // a user has no grant to update a user, their own included: the password is not theirs to change here
-            assertFailsWith<AccessDeniedException> {
-                env.userRepo.update(
-                    User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("mine-now") },
-                    null,
-                    User().apply { password = ProjectionValues.str },
-                )
-            }
-            assertNotNull(rolesOf(fulanoAccess), "a refused change ends nothing")
-            env.logout()
-            assertNotNull(rolesOf(sessionOf("fulano").first), "and the password is the same")
-        }
-    }
-
-    @Test
-    fun deletingAUserWithASession_throughTheApi_endsIt() = runBlocking {
-        env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+    fun deletingAUserWithASession_endsIt() = runBlocking {
+        val temp = User().apply { userName = "temp"; password = PasswordVerifiers.fromPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         assertTrue(env.userRepo.insert(temp))
         val (access, refresh) = sessionOf("temp", "t3mp")
 
         // the session refers to the user's row: the delete used to fail on it
-        env.loginAs("admin")
         assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id)))
         assertNull(rolesOf(access))
         assertNull(server.refresh(refresh))

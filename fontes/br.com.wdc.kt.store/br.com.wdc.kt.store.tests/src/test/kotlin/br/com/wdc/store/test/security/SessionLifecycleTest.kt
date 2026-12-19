@@ -5,8 +5,6 @@ import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
@@ -25,7 +23,6 @@ import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -37,13 +34,13 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * A REST client's side of a session's life, on the repositories' calls: a renewal replaces the refresh token; a
- * renewal the server refuses loses the session; signing out ends it on the server.
+ * A client's side of a session's life, over HTTP: a renewal replaces the refresh token; a renewal the server refuses
+ * loses the session; signing out ends it on the server.
  */
 class RestSessionLifecycleTest {
 
     companion object {
-        private val env = RestTestEnvironment("wedocode-store-session-lifecycle", jwtSecret = "session-lifecycle-secret-0123456789-01")
+        private val env = RestTestEnvironment("wedocode-store-session-lifecycle")
 
         @JvmField
         @RegisterExtension
@@ -56,23 +53,13 @@ class RestSessionLifecycleTest {
     @AfterEach
     fun signOut() = env.logout()
 
-    /** Makes the next call present an access token the server does not accept: the effect of an expired one. */
-    private fun expireAccessToken() {
-        val client = env.session!!
-        var stale = true
-        val renew = env.transport.refreshHandler!!
-        env.transport.accessTokenSupplier = { if (stale) "expired.access.token" else client.accessToken }
-        env.transport.refreshHandler = { renew(client.accessToken!!).also { if (it) stale = false } }
-    }
-
     @Test
     fun aRenewal_replacesTheRefreshToken(): Unit = runBlocking {
         env.loginAs("fulano")
         val client = env.session!!
         val oldRefreshToken = client.refreshToken!!
 
-        expireAccessToken()
-        assertEquals(4, env.productRepo.count(ProductCriteria()))
+        assertTrue(client.renew(client.accessToken!!))
 
         assertNotEquals(oldRefreshToken, client.refreshToken)
         assertNull(server.refresh(oldRefreshToken), "the old refresh token no longer works")
@@ -84,8 +71,7 @@ class RestSessionLifecycleTest {
         val client = env.session!!
         server.logout(client.refreshToken!!)
 
-        expireAccessToken()
-        assertFailsWith<UnauthenticatedException> { env.productRepo.count(ProductCriteria()) }
+        assertEquals(false, client.renew(client.accessToken!!))
 
         assertNull(client.accessToken, "the client forgot the session")
         assertNull(client.refreshToken)

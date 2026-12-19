@@ -1,7 +1,7 @@
 # 0006. Access control lives at the REST boundary, as data policies
 
 - **Date:** 2026-10-05 (no secured repositories); 2026-11-24 (data policies)
-- **Status:** Accepted
+- **Status:** Superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md): the repositories are no longer served over HTTP, and the data policies are gone
 
 ## Context
 

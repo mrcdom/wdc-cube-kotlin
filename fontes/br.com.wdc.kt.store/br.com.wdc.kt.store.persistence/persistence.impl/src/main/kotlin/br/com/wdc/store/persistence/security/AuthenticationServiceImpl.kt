@@ -134,7 +134,7 @@ class AuthenticationServiceImpl(
 
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.publicKeyBase64, session.intentSignSecret, serverSignature, persistentToken,
+            session.intentSignSecret, serverSignature, persistentToken,
         )
     }
 
@@ -146,7 +146,7 @@ class AuthenticationServiceImpl(
             cache.accessTokenTtl, cache.jwtSecret)
 
         // a refresh proves nothing about the password: no server signature
-        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), session.publicKeyBase64, session.intentSignSecret, "")
+        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), session.intentSignSecret, "")
     }
 
     override suspend fun loginWithPersistentToken(token: String): AuthResult? {
@@ -170,7 +170,7 @@ class AuthenticationServiceImpl(
         // nothing about the password was proved: no server signature
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.publicKeyBase64, session.intentSignSecret, "",
+            session.intentSignSecret, "",
         )
     }
 

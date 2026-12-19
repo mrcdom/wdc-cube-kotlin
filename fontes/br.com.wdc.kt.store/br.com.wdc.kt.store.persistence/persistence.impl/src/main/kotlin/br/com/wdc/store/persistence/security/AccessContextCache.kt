@@ -1,8 +1,6 @@
 package br.com.wdc.store.persistence.security
 
 import br.com.wdc.framework.commons.log.Log
-import java.security.KeyPairGenerator
-import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -34,19 +32,12 @@ class AccessContextCache(
 
     companion object {
         private val LOG = Log.getLogger("AccessContextCache")
-        private const val RSA_KEY_SIZE = 2048
         private val ACCESS_TOKEN_TTL = Duration.ofMinutes(30)
-
-        private fun generateRsaKeyPair(): java.security.KeyPair {
-            val gen = KeyPairGenerator.getInstance("RSA")
-            gen.initialize(RSA_KEY_SIZE, SecureRandom())
-            return gen.generateKeyPair()
-        }
     }
 
     private val refreshTokenTtl: Duration = Duration.ofDays(refreshTokenTtlDays.toLong())
 
-    private val sessionStore = SessionStore(jwtSecret)
+    private val sessionStore = SessionStore()
     private val bySessionId = ConcurrentHashMap<String, AccessContext>()
     private val refreshTokenIndex = ConcurrentHashMap<String, String>() // refreshToken → sessionId
 
@@ -105,13 +96,12 @@ class AccessContextCache(
      * being made (the sign-in is then to be done again).
      */
     fun createSession(userId: Long, userName: String, roles: Set<String>): AccessContext? {
-        val keyPair = generateRsaKeyPair()
         val sessionId = UUID.randomUUID().toString()
         val refreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
         val intentSignSecret = intentSecretStore.getOrCreate(userId)
 
-        val ctx = AccessContext(sessionId, userId, userName, roles, keyPair, expiresAt, refreshToken, intentSignSecret)
+        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken, intentSignSecret)
 
         hold(ctx)
         sessionStore.save(ctx)
@@ -153,7 +143,7 @@ class AccessContextCache(
             val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
             existing = AccessContext(
                 existing.sessionId, existing.userId, existing.userName,
-                existing.roles, existing.rsaKeyPair, existing.expiresAt,
+                existing.roles, existing.expiresAt,
                 existing.refreshToken, intentSignSecret
             )
         }
@@ -185,7 +175,7 @@ class AccessContextCache(
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
         val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
         val ctx = AccessContext(newSessionId, existing.userId, userName, roles,
-            generateRsaKeyPair(), expiresAt, newRefreshToken, intentSignSecret)
+            expiresAt, newRefreshToken, intentSignSecret)
         sessionStore.save(ctx)
 
         // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
@@ -240,7 +230,7 @@ class AccessContextCache(
         val intentSignSecret = intentSecretStore.getOrCreate(ctx.userId!!)
         ctx = AccessContext(
             ctx.sessionId, ctx.userId, ctx.userName,
-            ctx.roles, ctx.rsaKeyPair, ctx.expiresAt,
+            ctx.roles, ctx.expiresAt,
             ctx.refreshToken, intentSignSecret
         )
 
@@ -272,7 +262,7 @@ class AccessContextCache(
         if (stored == null) {
             refreshTokenIndex[refreshToken]?.let(::drop)
             refreshTokenIndex.remove(refreshToken)
-            // a row this server cannot restore (older format, another secret) still ends
+            // a row this server cannot restore (an older format) still ends
             sessionStore.deleteByRefreshToken(refreshToken)
             return false
         }

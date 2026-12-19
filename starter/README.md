@@ -15,7 +15,7 @@ It shows the pieces every Cube application has, and nothing else:
 - **A React view per scope**, in Kotlin/JS: the views read their scope and call its actions; nothing else.
 - **Persistence on the framework's contracts**, in the backend: `TaskRepository` is the framework's `Repository` (criteria, projections, partial updates), implemented with `framework-jooq` on H2 through an Agroal pool, and every write call runs in a transaction of `framework-persistence` (`TaskTransactions`). The repository never opens or commits: a write action that throws leaves nothing written.
 
-The decisions behind these rules are in the [architecture decision records](../docs/adr/README.md); the [WDC Store](../README.md) is the complete application (login, data policies, remote transactions, six rendering technologies).
+The decisions behind these rules are in the [architecture decision records](../docs/adr/README.md); the [WDC Store](../README.md) is the complete application (login, actions over HTTP and in process, several backend instances, six rendering technologies).
 
 ## Run it
 

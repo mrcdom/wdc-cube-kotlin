@@ -18,14 +18,9 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
+import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
@@ -79,6 +74,5 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
     ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
 }

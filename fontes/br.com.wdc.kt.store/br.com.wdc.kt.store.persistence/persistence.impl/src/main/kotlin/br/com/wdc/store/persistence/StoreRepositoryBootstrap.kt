@@ -81,8 +81,8 @@ object StoreRepositoryBootstrap {
     }
 
     /**
-     * Turns authentication on: registers the [AuthenticationService], after which the REST API requires and
-     * checks access. The repositories do not change — access control belongs to the HTTP boundary.
+     * Turns authentication on: registers the [AuthenticationService], which the actions resolve their caller with, and
+     * which the user repository tells when a user's sessions must end.
      *
      * The backend instances tell each other of the sessions that end: by [events] when given (the servers' own
      * mesh); otherwise, on PostgreSQL, through the database ([PostgresSessionEvents], listening until [cleanUp]); on

@@ -1,7 +1,7 @@
 # 0008. Remote transactions over REST
 
 - **Date:** 2026-10-05; refined 2026-11-22
-- **Status:** Accepted; its `begin` is superseded by [0024](0024-a-call-is-carried-out-once.md) and its limits by [0025](0025-one-remote-transaction-per-user-at-a-time.md)
+- **Status:** Accepted; its `begin` is superseded by [0024](0024-a-call-is-carried-out-once.md) and its limits by [0025](0025-one-remote-transaction-per-user-at-a-time.md); superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md): `/api/tx` and the remote transactions are gone
 
 ## Context
 

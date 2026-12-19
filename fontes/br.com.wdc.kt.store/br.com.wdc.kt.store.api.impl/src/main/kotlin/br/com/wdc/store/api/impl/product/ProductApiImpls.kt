@@ -3,10 +3,8 @@ package br.com.wdc.store.api.impl.product
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
-import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
-import br.com.wdc.store.api.product.ProductImageQuery
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice
@@ -61,13 +59,6 @@ object ProductApiImpls {
             products.fetch(criteria, limit = ids.size).mapNotNull { product ->
                 ProductPrice(product.id ?: return@mapNotNull null, product.price ?: return@mapNotNull null)
             }
-        }
-        on(ProductImageQuery) { action ->
-            try {
-                products.fetchImage(action.productId)
-            } catch (_: NotFoundException) {
-                null
-            } ?: throw ApiException(ProductStructs.Error.NOT_FOUND, "Product ${action.productId} has no image")
         }
     }
 }

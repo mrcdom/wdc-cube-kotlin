@@ -15,7 +15,7 @@ object ViewUtils {
     fun productImageUrl(productId: Long): String {
         val density = RootViewAndroid.appContext.resources.displayMetrics.density
         val size = (160 * density).toInt() // ~160dp in pixels
-        return "$baseUrl/api/repo/product/$productId/image?size=$size"
+        return "$baseUrl/image/product/$productId.png?size=$size"
     }
 
     fun formatPrice(value: Double): String {

@@ -14,12 +14,12 @@ import kotlinx.coroutines.asContextElement
  * **sharing the owner's connection** (a single physical transaction) — or opens a new one and becomes the
  * owner. Only the owner commits/rolls back and closes the connection in [close]; for participants [close] is a no-op.
  *
- * **Suspension (REQUIRES_NEW / NOT_SUPPORTED):** [suspend] unbinds the current transaction from the thread (the
- * connection/transaction stays alive, with no owner on the thread) and [resume] rebinds it. A new scope opened in
- * that interval uses a **second connection** from the pool, independent of the suspended one.
+ * **Another transaction beside it (REQUIRES_NEW / NOT_SUPPORTED):** [TransactionServiceImpl] runs the block with
+ * another scope, or none, in the coroutine context ([asContextElement]); a new scope opened there uses a **second
+ * connection** from the pool, independent of the outer one, which is back when the block ends.
  *
- * Used by [TransactionServiceImpl] (CMT style), by the remote transaction coordinator and by the
- * repositories, which get the current transaction's connection via [current].
+ * Used by [TransactionServiceImpl] (CMT style) and by the repositories, which get the current transaction's
+ * connection via [current].
  *
  * **Coroutines:** the scope lives in a `ThreadLocal` because whoever reads it is blocking code (jOOQ's connection
  * provider), which receives no context. For a `suspend` block, [asContextElement] carries the scope along with
@@ -27,7 +27,7 @@ import kotlinx.coroutines.asContextElement
  *
  * **JDBC only.** The shape already separates the three points a JTA mode would need to touch, without changing
  * the contract: the decision of how to open lives in [open]; commit/rollback, in the owner's [close]; and
- * binding/unbinding from the thread, in [suspend]/[resume] (with JTA, the transaction gets thread affinity, and
+ * binding to the thread, in [asContextElement] (with JTA, the transaction gets thread affinity, and
  * the transactional block can no longer switch threads).
  */
 class TransactionScope private constructor(
@@ -211,8 +211,8 @@ class TransactionScope private constructor(
         }
 
         /**
-         * Unconditionally opens a new owner transaction and installs it as current. Must be preceded by
-         * [suspend] if a transaction is already active (REQUIRES_NEW case).
+         * Unconditionally opens a new owner transaction and installs it as current, in place of one already
+         * active.
          */
         @Throws(SQLException::class)
         fun beginNew(dataSource: DataSource): TransactionScope {
@@ -239,25 +239,6 @@ class TransactionScope private constructor(
                     e.addSuppressed(suppressed)
                 }
                 throw e
-            }
-        }
-
-        // :: Suspension / resumption (REQUIRES_NEW, NOT_SUPPORTED, remote transaction)
-
-        /**
-         * Unbinds the current transaction from the thread and returns it for a later [resume]. `null` if there is
-         * no active transaction. The suspended transaction stays alive (it is not committed).
-         */
-        fun suspend(): TransactionScope? {
-            val current = current()
-            CURRENT.remove()
-            return current
-        }
-
-        /** Rebinds a transaction previously suspended by [suspend]. No-op if [suspended] is `null`. */
-        fun resume(suspended: TransactionScope?) {
-            if (suspended != null) {
-                CURRENT.set(suspended)
             }
         }
 

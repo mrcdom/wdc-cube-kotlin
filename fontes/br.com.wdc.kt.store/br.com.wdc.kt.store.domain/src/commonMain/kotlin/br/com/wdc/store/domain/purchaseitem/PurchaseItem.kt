@@ -1,6 +1,5 @@
 package br.com.wdc.store.domain.purchaseitem
 
-import br.com.wdc.framework.domain.codec.KeyedEntity
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 
@@ -9,7 +8,7 @@ import br.com.wdc.store.domain.purchase.Purchase
  *
  * The fields are nullable because `null` has two roles: missing data and, in a projection, "do not fetch this field".
  */
-class PurchaseItem : KeyedEntity {
+class PurchaseItem {
     var id: Long? = null
     var amount: Int? = null
     var price: Double? = null
@@ -18,6 +17,4 @@ class PurchaseItem : KeyedEntity {
 
     val purchaseId: Long? get() = purchase?.id
     val productId: Long? get() = product?.id
-
-    override fun key(): Any? = id
 }

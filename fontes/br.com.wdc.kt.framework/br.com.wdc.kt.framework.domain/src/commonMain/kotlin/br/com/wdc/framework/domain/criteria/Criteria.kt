@@ -25,11 +25,9 @@ interface Criteria {
      * Only the filter fields of a group count: its projection and its ordering are ignored, since the query has one
      * of each, and they belong to the outer criteria.
      *
-     * **The groups are for code on the server** — the data policy of `framework-rest` uses them to restrict the rows
-     * a role reaches — and do not travel: the codecs refuse them on both sides of the wire
-     * ([CriterionCodec.refuseAnyOf], [CriterionCodec.anyOfDoesNotTravel]). A disjunction chosen by the client would be
-     * any tree of `OR`s over any columns; what a client needs, a term searched in several columns, is a criteria field
-     * of its own, translated by the repository.
+     * **The groups are for code on the server**, which builds them for a purpose of its own; no request of a client
+     * carries them. A disjunction chosen by the client would be any tree of `OR`s over any columns; what a client
+     * needs, a term searched in several columns, is a criteria field of its own, translated by the repository.
      *
      * The default is no groups: a criteria that supports them overrides it with its own type and offers a
      * `withAnyOf(...)`.

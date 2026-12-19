@@ -17,7 +17,7 @@ object ViewUtils {
     fun productImageUrl(productId: Long): String {
         val scale = UIScreen.mainScreen.scale.toInt()
         val size = 160 * scale // ~160pt in pixels
-        return "$baseUrl/api/repo/product/$productId/image?size=$size"
+        return "$baseUrl/image/product/$productId.png?size=$size"
     }
 
     /**

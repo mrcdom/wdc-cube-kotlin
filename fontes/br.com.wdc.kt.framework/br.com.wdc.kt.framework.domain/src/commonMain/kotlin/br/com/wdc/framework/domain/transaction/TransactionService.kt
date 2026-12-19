@@ -14,11 +14,8 @@ package br.com.wdc.framework.domain.transaction
  * report as done a write that was undone. Only an explicit [TransactionContext.setRollbackOnly] rolls back without
  * throwing. [TransactionContext.isRollbackOnly] is `true` in both cases.
  *
- * The contract is the same on the server (JDBC transaction) and on the client (remote transaction via REST).
- *
  * **The transactional block must not really suspend** — `delay`, dispatcher switch, waiting on network
- * unrelated to the transaction. On the server the transaction holds a pool connection during the wait; on the
- * client, the calls of a remote transaction must be serialized. The `suspend` implementations of the
+ * unrelated to the transaction. The transaction holds a pool connection during the wait. The `suspend` implementations of the
  * repositories respect this.
  */
 interface TransactionService {

@@ -141,21 +141,16 @@ public class br/com/wdc/framework/rest/RestApi$Routes {
 }
 
 public final class br/com/wdc/framework/rest/RestCall {
-	public final fun accessTo (Lbr/com/wdc/framework/rest/policy/DataPolicy;)Lbr/com/wdc/framework/rest/policy/DataAccess;
 	public final fun basicCredentials ()Lkotlin/Pair;
 	public final fun bodyBytes ()[B
-	public final fun bodyInput ()Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;
 	public final fun bodyOrNull (Ljava/lang/reflect/Type;)Ljava/lang/Object;
 	public final fun bodyText ()Ljava/lang/String;
-	public final fun entity (Lbr/com/wdc/framework/domain/codec/ModelCodec;)Ljava/lang/Object;
-	public final fun entityForUpdate (Lbr/com/wdc/framework/domain/codec/ModelCodec;)Lbr/com/wdc/framework/domain/codec/ModelCodec$UpdateData;
 	public final fun explicitNulls ()Ljava/util/Set;
 	public final fun getHttp ()Lio/javalin/http/Context;
 	public final fun getPrincipal ()Lbr/com/wdc/framework/rest/security/RestPrincipal;
 	public final fun getRequest ()Lbr/com/wdc/framework/rest/RequestContext;
 	public final fun header (Ljava/lang/String;)Ljava/lang/String;
 	public final fun header (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/rest/RestCall;
-	public final fun inRemoteTransaction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun inTransaction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun mismatch (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
 	public final fun missingQuery (Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
@@ -174,7 +169,6 @@ public final class br/com/wdc/framework/rest/RestCall {
 	public final fun queryLocalDateTime (Ljava/lang/String;)Ljava/time/LocalDateTime;
 	public final fun queryLong (Ljava/lang/String;)Ljava/lang/Long;
 	public final fun queryUuid (Ljava/lang/String;)Ljava/util/UUID;
-	public final fun readingBody (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun requiredHeader (Ljava/lang/String;)Ljava/lang/String;
 	public final fun requiredQuery (Ljava/lang/String;)Ljava/lang/String;
 	public final fun requiredQueryBoolean (Ljava/lang/String;)Z
@@ -451,175 +445,6 @@ public final class br/com/wdc/framework/rest/openapi/SwaggerUiOptions {
 	public final fun setTitle (Ljava/lang/String;)V
 }
 
-public final class br/com/wdc/framework/rest/policy/DataAccess {
-	public final fun checkCreate (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun checkUpdate (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun getEntity ()Lbr/com/wdc/framework/rest/policy/EntityDescriptor;
-	public final fun prepareRead (Lbr/com/wdc/framework/domain/criteria/Criteria;)Lbr/com/wdc/framework/rest/policy/DataAccess$ReadPlan;
-	public final fun readBack (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun restrictCount (Lbr/com/wdc/framework/domain/criteria/Criteria;)V
-	public final fun restrictDelete (Lbr/com/wdc/framework/domain/criteria/Criteria;)V
-}
-
-public abstract interface class br/com/wdc/framework/rest/policy/DataAccess$ReadPlan {
-	public abstract fun apply (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun applyAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class br/com/wdc/framework/rest/policy/DataAccess$ReadPlan$DefaultImpls {
-	public static fun applyAll (Lbr/com/wdc/framework/rest/policy/DataAccess$ReadPlan;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class br/com/wdc/framework/rest/policy/DataGrant {
-	public final fun getCreate ()Ljava/util/Set;
-	public final fun getDelete ()Z
-	public final fun getMasked ()Ljava/util/Map;
-	public final fun getRead ()Ljava/util/Set;
-	public final fun getReads ()Z
-	public final fun getRows ()Lbr/com/wdc/framework/rest/policy/RowScope;
-	public final fun getUpdate ()Ljava/util/Set;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/rest/policy/DataGrant$Builder {
-	public final fun create ([Lkotlin/reflect/KProperty1;)V
-	public final fun delete ()V
-	public final fun mask (Lbr/com/wdc/framework/rest/policy/Mask;[Lkotlin/reflect/KProperty1;)V
-	public final fun read ([Lkotlin/reflect/KProperty1;)V
-	public final fun rows (Lbr/com/wdc/framework/rest/policy/RowScope;)V
-	public final fun update ([Lkotlin/reflect/KProperty1;)V
-}
-
-public final class br/com/wdc/framework/rest/policy/DataPolicy {
-	public fun <init> (Lbr/com/wdc/framework/rest/policy/EntityDescriptor;Lkotlin/jvm/functions/Function1;)V
-	public final fun accessFor (Lbr/com/wdc/framework/rest/security/RestPrincipal;)Lbr/com/wdc/framework/rest/policy/DataAccess;
-	public final fun getEntity ()Lbr/com/wdc/framework/rest/policy/EntityDescriptor;
-	public final fun grantsOf (Ljava/lang/String;)Ljava/util/List;
-	public final fun unrestrictedAccess ()Lbr/com/wdc/framework/rest/policy/DataAccess;
-}
-
-public final class br/com/wdc/framework/rest/policy/DataPolicy$Builder {
-	public final fun grant ([Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-}
-
-public final class br/com/wdc/framework/rest/policy/EntityDescriptor {
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public final fun getFieldNames ()Ljava/util/List;
-	public final fun getKeyName ()Ljava/lang/String;
-	public final fun getName ()Ljava/lang/String;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/rest/policy/EntityDescriptor$Builder {
-	public final fun anyOf (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
-	public final fun collection (Lkotlin/reflect/KMutableProperty1;Lkotlin/reflect/KMutableProperty1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public static synthetic fun collection$default (Lbr/com/wdc/framework/rest/policy/EntityDescriptor$Builder;Lkotlin/reflect/KMutableProperty1;Lkotlin/reflect/KMutableProperty1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public final fun criterion (Ljava/lang/String;Lkotlin/reflect/KProperty1;)V
-	public final fun defaultShape (Lkotlin/jvm/functions/Function0;)V
-	public final fun key (Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;)V
-	public static synthetic fun key$default (Lbr/com/wdc/framework/rest/policy/EntityDescriptor$Builder;Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
-	public final fun orderings (Lkotlin/jvm/functions/Function1;)V
-	public final fun projection (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
-	public final fun relation (Lkotlin/reflect/KMutableProperty1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public static synthetic fun relation$default (Lbr/com/wdc/framework/rest/policy/EntityDescriptor$Builder;Lkotlin/reflect/KMutableProperty1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
-	public final fun value (Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;)V
-	public static synthetic fun value$default (Lbr/com/wdc/framework/rest/policy/EntityDescriptor$Builder;Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
-	public final fun writeOnly (Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;)V
-	public static synthetic fun writeOnly$default (Lbr/com/wdc/framework/rest/policy/EntityDescriptor$Builder;Lkotlin/reflect/KMutableProperty1;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)V
-}
-
-public final class br/com/wdc/framework/rest/policy/EntityDescriptor$Field {
-	public final fun getName ()Ljava/lang/String;
-	public final fun getTextual ()Z
-	public final fun getWriteOnly ()Z
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class br/com/wdc/framework/rest/policy/Mask {
-	public static final field Companion Lbr/com/wdc/framework/rest/policy/Mask$Companion;
-	public static final field FILL C
-	public abstract fun apply (Ljava/lang/String;)Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/rest/policy/Mask$Companion {
-	public static final field FILL C
-	public final fun keepFirst (I)Lbr/com/wdc/framework/rest/policy/Mask;
-	public final fun keepLast (I)Lbr/com/wdc/framework/rest/policy/Mask;
-}
-
-public abstract interface class br/com/wdc/framework/rest/policy/RowScope {
-	public static final field Companion Lbr/com/wdc/framework/rest/policy/RowScope$Companion;
-	public abstract fun covers (Ljava/lang/Object;Lbr/com/wdc/framework/rest/security/RestPrincipal;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun projection ()Ljava/lang/Object;
-	public abstract fun restrict (Ljava/lang/Object;Lbr/com/wdc/framework/rest/security/RestPrincipal;)V
-}
-
-public final class br/com/wdc/framework/rest/policy/RowScope$Companion {
-	public final fun all ()Lbr/com/wdc/framework/rest/policy/RowScope;
-}
-
-public final class br/com/wdc/framework/rest/policy/RowScope$DefaultImpls {
-	public static fun projection (Lbr/com/wdc/framework/rest/policy/RowScope;)Ljava/lang/Object;
-}
-
-public final class br/com/wdc/framework/rest/rpc/RepositoryRpc {
-	public static final field Companion Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Companion;
-	public static final field DEFAULT_MAX_LIMIT I
-	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/domain/codec/ModelCodec;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
-	public final fun getBasePath ()Ljava/lang/String;
-	public final fun getBeforeDelete ()Lkotlin/jvm/functions/Function3;
-	public final fun getBeforeInsert ()Lkotlin/jvm/functions/Function3;
-	public final fun getBeforeUpdate ()Lkotlin/jvm/functions/Function3;
-	public final fun getCodec ()Lbr/com/wdc/framework/domain/codec/ModelCodec;
-	public final fun getDoc ()Lkotlin/jvm/functions/Function1;
-	public final fun getIdOf ()Lkotlin/jvm/functions/Function1;
-	public final fun getMaxLimit ()Ljava/lang/Integer;
-	public final fun getNewCriteria ()Lkotlin/jvm/functions/Function0;
-	public final fun getParseId ()Lkotlin/jvm/functions/Function1;
-	public final fun getPolicy ()Lbr/com/wdc/framework/rest/policy/DataPolicy;
-	public final fun getRepository ()Lkotlin/jvm/functions/Function0;
-	public final fun getRestrictToId ()Lkotlin/jvm/functions/Function2;
-	public final fun getRule ()Lkotlin/jvm/functions/Function1;
-	public final fun getSanitizeOutput ()Lkotlin/jvm/functions/Function1;
-	public final fun getSanitizeProjection ()Lkotlin/jvm/functions/Function1;
-	public final fun getScope ()Lkotlin/jvm/functions/Function3;
-	public final fun getSetProjection ()Lkotlin/jvm/functions/Function2;
-	public final fun getWriteId ()Lkotlin/jvm/functions/Function2;
-	public final fun getWrites ()Z
-	public final fun register (Lbr/com/wdc/framework/rest/RestApi$Routes;)V
-	public final fun setBeforeDelete (Lkotlin/jvm/functions/Function3;)V
-	public final fun setBeforeInsert (Lkotlin/jvm/functions/Function3;)V
-	public final fun setBeforeUpdate (Lkotlin/jvm/functions/Function3;)V
-	public final fun setDoc (Lkotlin/jvm/functions/Function1;)V
-	public final fun setMaxLimit (Ljava/lang/Integer;)V
-	public final fun setPolicy (Lbr/com/wdc/framework/rest/policy/DataPolicy;)V
-	public final fun setRule (Lkotlin/jvm/functions/Function1;)V
-	public final fun setSanitizeOutput (Lkotlin/jvm/functions/Function1;)V
-	public final fun setSanitizeProjection (Lkotlin/jvm/functions/Function1;)V
-	public final fun setScope (Lkotlin/jvm/functions/Function3;)V
-	public final fun setWriteId (Lkotlin/jvm/functions/Function2;)V
-	public final fun setWrites (Z)V
-}
-
-public final class br/com/wdc/framework/rest/rpc/RepositoryRpc$Companion {
-}
-
-public final class br/com/wdc/framework/rest/rpc/RepositoryRpc$Operation : java/lang/Enum {
-	public static final field COUNT Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field DELETE Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field FETCH Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field FETCH_BY_ID Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field FETCH_PAGE Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field GET_BY_ID Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field INSERT Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static final field UPDATE Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getRoute ()Ljava/lang/String;
-	public final fun getWrite ()Z
-	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-	public static fun values ()[Lbr/com/wdc/framework/rest/rpc/RepositoryRpc$Operation;
-}
-
 public abstract interface class br/com/wdc/framework/rest/security/AccessRule {
 	public abstract fun allows (Lbr/com/wdc/framework/rest/RequestContext;)Z
 	public fun and (Lbr/com/wdc/framework/rest/security/AccessRule;)Lbr/com/wdc/framework/rest/security/AccessRule;
@@ -795,38 +620,21 @@ public final class br/com/wdc/framework/rest/transaction/IdempotentWrites {
 public final class br/com/wdc/framework/rest/transaction/IdempotentWrites$Companion {
 }
 
-public final class br/com/wdc/framework/rest/transaction/RemoteTransactionRoutes {
-	public static final field INSTANCE Lbr/com/wdc/framework/rest/transaction/RemoteTransactionRoutes;
-	public final fun register (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/rest/transaction/RestTransactions;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun register$default (Lbr/com/wdc/framework/rest/transaction/RemoteTransactionRoutes;Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/rest/transaction/RestTransactions;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-}
-
 public final class br/com/wdc/framework/rest/transaction/RestTransactions {
 	public fun <init> ()V
 	public final fun getClientHeader ()Ljava/lang/String;
-	public final fun getCoordinator ()Lbr/com/wdc/framework/persistence/transaction/RemoteTransactionCoordinator;
-	public final fun getCoordinatorSource ()Lkotlin/jvm/functions/Function0;
 	public final fun getIdempotentWrites ()Lbr/com/wdc/framework/rest/transaction/IdempotentWrites;
 	public final fun getOwnerKey ()Lkotlin/jvm/functions/Function1;
-	public final fun getQuotaKey ()Lkotlin/jvm/functions/Function1;
-	public final fun getRefuseWritesOutsideOpenTransaction ()Z
 	public final fun getRequestHeader ()Ljava/lang/String;
 	public final fun getService ()Lbr/com/wdc/framework/domain/transaction/TransactionService;
 	public final fun getServiceSource ()Lkotlin/jvm/functions/Function0;
-	public final fun getTxHeader ()Ljava/lang/String;
-	public final fun joinRemote (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun once (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun run (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setClientHeader (Ljava/lang/String;)V
-	public final fun setCoordinator (Lbr/com/wdc/framework/persistence/transaction/RemoteTransactionCoordinator;)V
-	public final fun setCoordinatorSource (Lkotlin/jvm/functions/Function0;)V
 	public final fun setIdempotentWrites (Lbr/com/wdc/framework/rest/transaction/IdempotentWrites;)V
 	public final fun setOwnerKey (Lkotlin/jvm/functions/Function1;)V
-	public final fun setQuotaKey (Lkotlin/jvm/functions/Function1;)V
-	public final fun setRefuseWritesOutsideOpenTransaction (Z)V
 	public final fun setRequestHeader (Ljava/lang/String;)V
 	public final fun setService (Lbr/com/wdc/framework/domain/transaction/TransactionService;)V
 	public final fun setServiceSource (Lkotlin/jvm/functions/Function0;)V
-	public final fun setTxHeader (Ljava/lang/String;)V
 }
 

@@ -1,12 +1,8 @@
 package br.com.wdc.framework.rest.transaction
 
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinatorImpl
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions
 import br.com.wdc.framework.persistence.transaction.TransactionScope
 import br.com.wdc.framework.persistence.transaction.TransactionServiceImpl
 import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.BearerAuthenticator
-import br.com.wdc.framework.rest.security.SimplePrincipal
 import br.com.wdc.framework.rest.testing.RestTestServer
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -26,8 +22,6 @@ class RestTransactionsTest {
         password = "sa"
     }.also { ds -> ds.connection.use { it.createStatement().execute("CREATE TABLE T (ID INT PRIMARY KEY)") } }
 
-    private val coordinator = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions.defaults())
-
     private fun insert(id: Int) {
         val connection = TransactionScope.current()?.connection() ?: error("no transaction")
         connection.prepareStatement("INSERT INTO T (ID) VALUES (?)").use {
@@ -41,13 +35,9 @@ class RestTransactionsTest {
     private fun idsOn(c: java.sql.Connection): List<Int> =
         c.createStatement().executeQuery("SELECT ID FROM T ORDER BY ID").use { rs -> buildList { while (rs.next()) add(rs.getInt(1)) } }
 
-    /** A read as a repository does it: on the current transaction's connection, if there is one. */
-    private fun idsInCurrentTxOrCommitted(): List<Int> = TransactionScope.current()?.connection()?.let { idsOn(it) } ?: ids()
-
     private val api = RestApi {
         transactions {
             service = TransactionServiceImpl { dataSource }
-            coordinator = this@RestTransactionsTest.coordinator
         }
         post("/rows/{id}", transactional = true) { call ->
             insert(call.pathInt("id"))
@@ -60,14 +50,12 @@ class RestTransactionsTest {
             val id = call.pathInt("id")
             mapOf("deleted" to connection.createStatement().use { it.executeUpdate("DELETE FROM T WHERE ID IN ($id, ${id + 1000})") })
         }
-        get("/rows") { call -> call.inRemoteTransaction { idsInCurrentTxOrCommitted() } }
         post("/slow/{id}", transactional = true) { call ->
             slowStarted.countDown()
             slowMayEnd.await(10, TimeUnit.SECONDS)
             insert(call.pathInt("id"))
             mapOf("written" to slowRuns.incrementAndGet())
         }
-        RemoteTransactionRoutes.register(this, transactions)
     }
 
     private val slowStarted = CountDownLatch(1)
@@ -82,159 +70,10 @@ class RestTransactionsTest {
     }
 
     @Test
-    fun theHeader_onAServerWithoutRemoteTransactions_isRefused() {
-        // the client believes it is in a transaction: a write made outside it could not be undone
-        val plain = RestApi {
-            transactions { service = TransactionServiceImpl { dataSource } }
-            post("/rows/{id}", transactional = true) { call -> insert(call.pathInt("id")); mapOf("ok" to true) }
-            get("/rows") { call -> call.inRemoteTransaction { idsInCurrentTxOrCommitted() } }
-        }
-        RestTestServer(plain).use { server ->
-            assertEquals(400, server.client().header("X-Tx-Id", "abc").post("/rows/1").status)
-            assertEquals(400, server.client().header("X-Tx-Id", "abc").get("/rows").status)
-            assertEquals(emptyList(), ids(), "nothing written")
-            // without the header, as before
-            assertEquals(200, server.client().post("/rows/2").status)
-            assertEquals(200, server.client().get("/rows").status)
-        }
-    }
-
-    @Test
     fun perRequest_commitsOnSuccess_andRollsBackOnFailure_withoutTheHeader() {
         assertEquals(200, server.client().post("/rows/1").status)
         assertEquals(500, server.client().post("/rows/2?fail=1").status)
         assertEquals(listOf(1, 1001), ids())
-    }
-
-    @Test
-    fun remoteTransaction_joinsTheWrites_andTheClientDecides() {
-        val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
-        client.header("X-Tx-Id", txId)
-        assertEquals(200, client.post("/rows/5").status)
-        assertEquals(200, client.post("/rows/6").status)
-        assertEquals(emptyList(), ids(), "nothing committed before the commit")
-
-        // the same owner, without the header, with the transaction open: refused
-        assertEquals(409, server.client().header("X-Client-Id", "c1").post("/rows/7").status)
-        // another owner is not affected
-        assertEquals(200, server.client().header("X-Client-Id", "c2").post("/rows/8").status)
-
-        assertEquals("""{"status":"open"}""", client.get("/api/tx/status").body)
-        assertEquals("""{"status":"committed"}""", client.post("/api/tx/commit").body)
-        assertEquals(listOf(5, 6, 8, 1005, 1006, 1008), ids())
-    }
-
-    @Test
-    fun readWithTheHeader_seesTheTransactionsOwnWrites() {
-        val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
-        client.header("X-Tx-Id", txId)
-        client.post("/rows/5")
-
-        assertEquals("[5,1005]", client.get("/rows").body, "inside the transaction")
-        assertEquals("[]", server.client().header("X-Client-Id", "c2").get("/rows").body, "outside it, only what is committed")
-        // a read does not hold the transaction: the commit right after is not "in use"
-        assertEquals("""{"status":"committed"}""", client.post("/api/tx/commit").body)
-        assertEquals("[5,1005]", server.client().get("/rows").body)
-    }
-
-    @Test
-    fun remoteTransaction_rollback_andForeignOwner() {
-        val client = server.client().header("X-Client-Id", "c1")
-        val txId = client.post("/api/tx/begin", """{"txId":"tx-of-the-test"}""").json().asJsonObject["txId"].asString
-        client.header("X-Tx-Id", txId)
-        client.post("/rows/9")
-        assertEquals(403, server.client().header("X-Client-Id", "intruso").header("X-Tx-Id", txId).post("/api/tx/commit").status)
-        // a request without the header is malformed (400), not a refusal of access (403)
-        for (op in listOf("commit", "rollback")) {
-            assertEquals(400, server.client().post("/api/tx/$op").status, "$op without X-Tx-Id")
-        }
-        assertEquals(400, server.client().get("/api/tx/status").status, "status without X-Tx-Id")
-        assertEquals("""{"status":"rolledback"}""", client.post("/api/tx/rollback").body)
-        assertEquals(emptyList(), ids())
-    }
-
-    // :: The client names the transaction it begins
-
-    @Test
-    fun begin_takesTheClientsId_andTheSameBeginAgainIsTheSameTransaction() {
-        val client = server.client().header("X-Client-Id", "c1")
-        assertEquals(400, client.post("/api/tx/begin").status, "the client names the transaction")
-        assertEquals(400, client.post("/api/tx/begin", """{"txId":"not a token"}""").status)
-
-        assertEquals("""{"txId":"tx-1"}""", client.post("/api/tx/begin", """{"txId":"tx-1"}""").body)
-        // the answer was lost, and the client asks again
-        assertEquals("""{"txId":"tx-1"}""", client.post("/api/tx/begin", """{"txId":"tx-1"}""").body)
-        // someone else's id, and an id already finished
-        assertEquals(409, server.client().header("X-Client-Id", "c2").post("/api/tx/begin", """{"txId":"tx-1"}""").status)
-        client.header("X-Tx-Id", "tx-1").post("/api/tx/rollback")
-        assertEquals(409, client.header("X-Tx-Id", null).post("/api/tx/begin", """{"txId":"tx-1"}""").status)
-    }
-
-    @Test
-    fun aBeginWhoseAnswerWasLost_isRolledBackByItsId_evenBeforeItArrives() {
-        val client = server.client().header("X-Client-Id", "c1")
-        assertEquals("""{"status":"rolledback"}""", client.header("X-Tx-Id", "lost").post("/api/tx/rollback").body)
-        assertEquals(409, client.header("X-Tx-Id", null).post("/api/tx/begin", """{"txId":"lost"}""").status, "the begin arriving late")
-        // a write of that client is not held back by a transaction nobody will finish
-        assertEquals(200, client.post("/rows/1").status)
-    }
-
-    @Test
-    fun aSecondBeginOfTheSameCaller_waitsItsTurn_andOneBesideTheFirstDoesNot() {
-        val quick = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions(queueWaitMs = 300))
-        val api = RestApi {
-            transactions {
-                service = TransactionServiceImpl { dataSource }
-                coordinator = quick
-            }
-            RemoteTransactionRoutes.register(this, transactions)
-        }
-        RestTestServer(api).use { server ->
-            val client = server.client().header("X-Client-Id", "c1")
-            assertEquals(200, client.post("/api/tx/begin", """{"txId":"outer"}""").status)
-            // a requiresNew names the transaction it is opened beside
-            assertEquals(200, client.post("/api/tx/begin", """{"txId":"inner","parentTxId":"outer"}""").status)
-            // one of its own waits for the turn, and gives up with the seconds to wait
-            val refused = client.post("/api/tx/begin", """{"txId":"another"}""")
-            assertEquals(429, refused.status)
-            assertEquals("1", refused.header("Retry-After"))
-            for (txId in listOf("inner", "outer")) client.header("X-Tx-Id", txId).post("/api/tx/rollback")
-        }
-    }
-
-    @Test
-    fun theTurnIsTheUsers_whateverTheClient_andEachAnonymousClientHasItsOwn() {
-        val quick = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions(queueWaitMs = 300))
-        val api = RestApi {
-            security {
-                authenticator = BearerAuthenticator { token -> SimplePrincipal(token) }
-                permitAll("/api/tx/**")
-            }
-            transactions {
-                service = TransactionServiceImpl { dataSource }
-                coordinator = quick
-            }
-            RemoteTransactionRoutes.register(this, transactions)
-        }
-        RestTestServer(api).use { server ->
-            val desktop = server.client().bearer("u1").header("X-Client-Id", "desktop")
-            val web = server.client().bearer("u1").header("X-Client-Id", "web")
-            assertEquals(200, desktop.post("/api/tx/begin", """{"txId":"from-desktop"}""").status)
-            // another client header does not get the same user a second transaction of their own
-            assertEquals(429, web.post("/api/tx/begin", """{"txId":"from-web"}""").status)
-
-            // callers with no user are told apart by the client, and one does not take the turn of another
-            val anonymousA = server.client().header("X-Client-Id", "a")
-            val anonymousB = server.client().header("X-Client-Id", "b")
-            assertEquals(200, anonymousA.post("/api/tx/begin", """{"txId":"from-a"}""").status)
-            assertEquals(200, anonymousB.post("/api/tx/begin", """{"txId":"from-b"}""").status)
-
-            desktop.header("X-Tx-Id", "from-desktop").post("/api/tx/rollback")
-            anonymousA.header("X-Tx-Id", "from-a").post("/api/tx/rollback")
-            anonymousB.header("X-Tx-Id", "from-b").post("/api/tx/rollback")
-        }
     }
 
     // :: A write is carried out once per call

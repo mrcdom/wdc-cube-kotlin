@@ -1,7 +1,7 @@
 # 0009. HTTP suspends on every client; the remote transaction goes with the coroutine
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md): there is no remote transaction to go with the coroutine; the HTTP still suspends
 
 ## Context
 

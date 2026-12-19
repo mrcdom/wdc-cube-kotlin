@@ -38,7 +38,7 @@ kotlin {
             implementation(project(":store-design"))
             implementation(project(":store-presentation"))
             implementation(project(":store-i18n"))
-            implementation(project(":store-persistence-client"))
+            implementation(project(":store-api-client"))
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

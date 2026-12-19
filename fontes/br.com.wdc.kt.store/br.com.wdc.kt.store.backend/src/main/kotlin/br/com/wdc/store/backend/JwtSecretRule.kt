@@ -8,8 +8,7 @@ import java.util.Base64
  * What `security.jwt.secret` must be for the backend to start with it.
  *
  * Everything the backend proves hangs on this one value: it signs the access tokens (HMAC-SHA256), and the keys that
- * encrypt the sessions' private keys, sign the remote view's session ids and let the instances of a cluster recognise
- * each other are derived from it. A short secret can be guessed from one captured token, off line; the text of the
+ * sign the remote view's session ids and let the instances of a cluster recognise each other are derived from it. A short secret can be guessed from one captured token, off line; the text of the
  * example configuration is known to everyone who has read it. Neither is a secret, and a backend that started with one
  * would look protected without being so — so it does not start.
  */

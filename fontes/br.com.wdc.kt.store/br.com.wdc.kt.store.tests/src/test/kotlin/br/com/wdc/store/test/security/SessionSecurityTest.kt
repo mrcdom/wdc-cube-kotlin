@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
-/** Sessions on the server: the refresh token's window and single use, and the private key stored encrypted. */
+/** Sessions on the server: the refresh token's window and its single use. */
 class SessionSecurityTest {
 
     companion object {
@@ -45,11 +45,11 @@ class SessionSecurityTest {
         override fun instant() = now
     }
 
-    private fun cache(clock: Clock = Clock.systemUTC(), secret: String = SECRET) =
-        AccessContextCache(secret, IntentSecretStore(), refreshTokenTtlDays = 7, clock = clock)
+    private fun cache(clock: Clock = Clock.systemUTC()) =
+        AccessContextCache(SECRET, IntentSecretStore(), refreshTokenTtlDays = 7, clock = clock)
 
-    private fun storedPrivateKey(sessionId: String): String? =
-        StoreDSLContext.BEAN.get().select(EN_USER_SESSION.RSA_PRIVATE_KEY).from(EN_USER_SESSION)
+    private fun storedSession(sessionId: String): String? =
+        StoreDSLContext.BEAN.get().select(EN_USER_SESSION.SESSION_ID).from(EN_USER_SESSION)
             .where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).fetchOne()?.value1()
 
     @Test
@@ -65,7 +65,7 @@ class SessionSecurityTest {
         // the window counts from the end of the access token the refresh token came with: 30 min + 7 days
         clock.now = clock.now.plus(Duration.ofDays(7)).plus(Duration.ofMinutes(31))
         assertNull(cache.refresh(second!!.refreshToken), "past its window, the refresh token is refused")
-        assertNull(storedPrivateKey(second.sessionId), "and its session is gone")
+        assertNull(storedSession(second.sessionId), "and its session is gone")
     }
 
     /** Runs [refresh] on [callers] threads at once and returns what each got. */
@@ -89,8 +89,8 @@ class SessionSecurityTest {
         val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
 
         assertEquals(1, sessions.size, "one call spends the token; the others get nothing")
-        assertNull(storedPrivateKey(first.sessionId), "the old session is gone")
-        assertNotNull(storedPrivateKey(sessions.single().sessionId), "and only the winner's new one is there")
+        assertNull(storedSession(first.sessionId), "the old session is gone")
+        assertNotNull(storedSession(sessions.single().sessionId), "and only the winner's new one is there")
     }
 
     @Test
@@ -105,21 +105,6 @@ class SessionSecurityTest {
     }
 
     @Test
-    fun thePrivateKey_isStoredEncrypted_andOnlyThisSecretRestoresTheSession() {
-        val session = cache().createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
-
-        val stored = storedPrivateKey(session.sessionId)!!
-        assertTrue(stored.startsWith("v1:"), "encrypted, not the PKCS#8 key in Base64")
-
-        // another server instance (empty memory) restores it from the database
-        val restored = cache().getBySessionId(session.sessionId)
-        assertEquals(session.rsaKeyPair.private.encoded.toList(), restored!!.rsaKeyPair.private.encoded.toList())
-
-        // with another secret, the key doesn't decrypt: the session is not restored
-        assertNull(cache(secret = "another-secret-0123456789-0123456789").getBySessionId(session.sessionId))
-    }
-
-    @Test
     fun evictExpired_dropsTheSessionsPastTheirWindow_fromTheDatabase() {
         val clock = MovableClock()
         val cache = cache(clock)
@@ -128,7 +113,7 @@ class SessionSecurityTest {
         clock.now = clock.now.plus(Duration.ofDays(8))
         cache.evictExpired()
 
-        assertNull(storedPrivateKey(session.sessionId))
+        assertNull(storedSession(session.sessionId))
     }
 }
 

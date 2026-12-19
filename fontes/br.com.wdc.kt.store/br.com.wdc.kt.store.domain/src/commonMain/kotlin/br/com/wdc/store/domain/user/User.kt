@@ -1,13 +1,11 @@
 package br.com.wdc.store.domain.user
 
-import br.com.wdc.framework.domain.codec.KeyedEntity
-
 /**
  * Application user.
  *
  * The fields are nullable because `null` has two roles: missing data and, in a projection, "do not fetch this field".
  */
-class User : KeyedEntity {
+class User {
     var id: Long? = null
     var userName: String? = null
 
@@ -17,6 +15,4 @@ class User : KeyedEntity {
 
     /** Comma-separated roles (see `Role`). */
     var roles: String? = null
-
-    override fun key(): Any? = id
 }

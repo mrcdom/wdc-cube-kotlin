@@ -39,31 +39,6 @@
 # Maximum age of a connection; 0 turns off recycling by age.
 # pool.maxLifetimeMinutes = 30
 
-# --- Remote transactions (the ones a REST client opens at /api/tx/begin) ----------------------------------
-# Each open one holds a pooled connection until it ends: they are for short units of work.
-# Idle time until the transaction is rolled back.
-# remoteTransaction.idleTimeoutSeconds = 5
-# Maximum lifetime, even while in use.
-# remoteTransaction.maxLifetimeSeconds = 30
-# How long the outcome is kept, so commit/rollback can be repeated without error.
-# remoteTransaction.outcomeRetentionSeconds = 300
-# Open transactions in total. Default: pool.maxSize less reservedConnections, so they never take the whole pool.
-# remoteTransaction.maxOpen = 10
-# remoteTransaction.reservedConnections = 10
-# A user has this many transactions of its own open at once, whatever X-Client-Id it sends; its other begins wait
-# their turn — this many at once, this long each — and past that get a 429 with Retry-After.
-# remoteTransaction.maxOpenPerUser = 1
-# remoteTransaction.maxQueuedPerUser = 4
-# remoteTransaction.queueWaitSeconds = 10
-# Transactions opened beside an open one (requiresNew), which wait for no turn: this many at once per transaction,
-# and a user's transactions in all, those included.
-# remoteTransaction.maxNestedPerTransaction = 1
-# remoteTransaction.maxOpenPerOwner = 4
-# Rollbacks of ids never begun here (a begin whose answer was lost) recorded at most, at any one time.
-# remoteTransaction.maxRetainedOutcomes = 10000
-# How often abandoned transactions are looked for (rolled back once past the times above).
-# remoteTransaction.reapIntervalSeconds = 1
-
 [server]
 # HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
@@ -73,10 +48,10 @@
 # cors.allowAll = false
 
 [security]
-# JWT secret: the key that signs the sessions; the actions (but the public ones), /api/repo and /api/tx require
-# authentication. Without it, the backend refuses to start, unless insecure = true below. It must be a random value of
-# at least 32 bytes — the output of `openssl rand -hex 32`, for example: the backend refuses to start with a shorter
-# one, and with the text shown here.
+# JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote
+# view's session ids and the instances' shared key are derived from it too. Without it, the backend refuses to start,
+# unless insecure = true below. It must be a random value of at least 32 bytes — the output of `openssl rand -hex 32`,
+# for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
 # Starts without jwt.secret, for a local run only: a random key made at startup signs the sessions. Sign-in and the
@@ -86,7 +61,7 @@
 # Refresh token validity, in days, counted from the end of the access token it came with.
 # refresh.token.ttl.days = 7
 
-# Requests to /api/auth (challenge, login, refresh) per client address and minute; above it, 429. 0 = no limit.
+# Requests to /api/auth (challenge, login, resume, refresh) per client address and minute; above it, 429. 0 = no limit.
 # auth.requestsPerMinute = 60
 
 [management]

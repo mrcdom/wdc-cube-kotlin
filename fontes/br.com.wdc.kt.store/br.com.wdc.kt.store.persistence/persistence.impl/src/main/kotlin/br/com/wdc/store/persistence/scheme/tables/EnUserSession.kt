@@ -75,10 +75,6 @@ open class EnUserSession(
 
     val PERMISSIONS: TableField<Record, String?> = createField(DSL.name("PERMISSIONS"), SQLDataType.VARCHAR(4000), this, "")
 
-    val RSA_PUBLIC_KEY: TableField<Record, String?> = createField(DSL.name("RSA_PUBLIC_KEY"), SQLDataType.VARCHAR(2000).nullable(false), this, "")
-
-    val RSA_PRIVATE_KEY: TableField<Record, String?> = createField(DSL.name("RSA_PRIVATE_KEY"), SQLDataType.VARCHAR(4000).nullable(false), this, "")
-
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<Record>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

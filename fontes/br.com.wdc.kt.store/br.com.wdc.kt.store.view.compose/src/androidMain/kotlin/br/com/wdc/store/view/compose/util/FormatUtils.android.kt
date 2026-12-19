@@ -5,5 +5,5 @@ object PlatformConfig {
 }
 
 actual fun productImageUrl(productId: Long): String {
-    return "${PlatformConfig.baseUrl}/api/repo/product/$productId/image"
+    return "${PlatformConfig.baseUrl}/image/product/$productId.png"
 }

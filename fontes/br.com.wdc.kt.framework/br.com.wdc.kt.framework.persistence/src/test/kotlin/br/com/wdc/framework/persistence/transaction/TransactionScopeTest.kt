@@ -74,53 +74,12 @@ class TransactionScopeTest {
     }
 
     @Test
-    fun suspend_keepsTheTransactionAlive_andResumeRestoresIt() {
-        val first = TransactionScope.beginNew(db.dataSource)
-        db.insertInCurrentTx(1)
-
-        val suspended = TransactionScope.suspend()
-        assertSame(first, suspended)
-        assertNull(TransactionScope.current())
-
-        val second = TransactionScope.beginNew(db.dataSource)
-        assertNotSame(first.connection(), second.connection())
-        db.insertInCurrentTx(2)
-        second.close()
-        assertEquals(listOf(2), db.ids())
-
-        TransactionScope.resume(suspended)
-        assertSame(first, TransactionScope.current())
-        first.close()
-        assertEquals(listOf(1, 2), db.ids())
-    }
-
-    @Test
-    fun suspend_withoutTransaction_isNull_andResumeNullIsNoOp() {
-        assertNull(TransactionScope.suspend())
-        TransactionScope.resume(null)
-        assertNull(TransactionScope.current())
-    }
-
-    @Test
     fun close_isIdempotent_andConnectionIsRefusedAfterwards() {
         val scope = TransactionScope.beginNew(db.dataSource)
         scope.close()
         scope.close()
         assertFailsWith<IllegalStateException> { scope.connection() }
         assertEquals(1, db.acquired.get())
-    }
-
-    @Test
-    fun close_ofASuspendedScope_doesNotDisturbTheCurrentOne() {
-        val first = TransactionScope.beginNew(db.dataSource)
-        val suspended = TransactionScope.suspend()!!
-        val second = TransactionScope.beginNew(db.dataSource)
-
-        suspended.close()
-        assertSame(second, TransactionScope.current())
-
-        second.close()
-        assertSame(first, suspended)
     }
 
     @Test

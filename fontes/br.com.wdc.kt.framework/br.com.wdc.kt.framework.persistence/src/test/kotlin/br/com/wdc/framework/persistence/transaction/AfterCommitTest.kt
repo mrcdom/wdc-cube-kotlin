@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
-/** [TransactionServiceImpl.afterCommit] and the commit of a remote transaction. */
+/** [TransactionServiceImpl.afterCommit]. */
 class AfterCommitTest {
 
     private lateinit var db: TestDatabase
@@ -209,53 +209,5 @@ class AfterCommitTest {
         assertFalse(returned, "the cancelled caller carried on")
         assertEquals(listOf(1), db.ids())
         assertEquals(listOf("task:[1]"), ran)
-    }
-
-    @Test
-    fun remoteTransaction_aTaskThatTimesOut_isNotAFailureOfTheCommit() {
-        val coordinator = RemoteTransactionCoordinatorImpl({ db.dataSource }, RemoteTransactionOptions.defaults()) { 0L }
-        val txId = coordinator.open(null)
-        coordinator.resume(txId, null)
-        try {
-            runBlocking {
-                tx.required {
-                    tx.afterCommit { withTimeout(10) { awaitCancellation() } }
-                    tx.afterCommit { ran += "next" }
-                }
-            }
-        } finally {
-            coordinator.suspend(txId)
-        }
-        coordinator.commit(txId, null)
-        assertEquals(listOf("next"), ran)
-        assertEquals("committed", coordinator.status(txId, null))
-    }
-
-    // :: remote transaction
-
-    @Test
-    fun remoteTransaction_runsTasksOnCommit_andDiscardsOnRollback() {
-        val coordinator = RemoteTransactionCoordinatorImpl({ db.dataSource }, RemoteTransactionOptions.defaults()) { 0L }
-
-        val committed = coordinator.open(null)
-        coordinator.resume(committed, null)
-        try {
-            runBlocking { tx.required { db.insertInCurrentTx(1); tx.afterCommit { ran += "commit:${db.ids()}" } } }
-        } finally {
-            coordinator.suspend(committed)
-        }
-        assertEquals(emptyList(), ran, "waits for the remote transaction commit")
-        coordinator.commit(committed, null)
-        assertEquals(listOf("commit:[1]"), ran)
-
-        val rolledBack = coordinator.open(null)
-        coordinator.resume(rolledBack, null)
-        try {
-            runBlocking { tx.required { tx.afterCommit { ran += "rollback" } } }
-        } finally {
-            coordinator.suspend(rolledBack)
-        }
-        coordinator.rollback(rolledBack, null)
-        assertEquals(listOf("commit:[1]"), ran)
     }
 }

@@ -8,7 +8,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 fun productImageUrl(productId: Long): String {
-    return "${window.location.origin}/api/repo/product/$productId/image"
+    return "${window.location.origin}/image/product/$productId.png"
 }
 
 fun formatPrice(value: Double): String {

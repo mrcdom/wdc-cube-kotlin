@@ -19,7 +19,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -310,10 +309,13 @@ class SessionCacheTest {
     @Test
     fun aSessionThisServerCannotRead_stillEndsWhenSignedOut() {
         val session = cache().signIn()
-        val withAnotherSecret = cache(secret = "another-secret-0123456789-0123456789")
-        assertNull(withAnotherSecret.getBySessionId(session.sessionId))
+        // stored in an older form: permissions in place of role names
+        dsl().update(EN_USER_SESSION).set(EN_USER_SESSION.PERMISSIONS, "product:read,purchase:insert")
+            .where(EN_USER_SESSION.SESSION_ID.eq(session.sessionId)).execute()
+        val restarted = cache()
+        assertNull(restarted.getBySessionId(session.sessionId))
 
-        withAnotherSecret.removeByRefreshToken(session.refreshToken)
+        restarted.removeByRefreshToken(session.refreshToken)
 
         assertFalse(isStored(session.sessionId))
     }
@@ -457,7 +459,6 @@ class SessionCacheTest {
         assertEquals(setOf("ADMIN", "MANAGER"), restored.roles)
         assertEquals(clock.now.plus(Duration.ofMinutes(30)), restored.expiresAt)
         assertEquals(session.refreshToken, restored.refreshToken)
-        assertEquals(session.publicKeyBase64, restored.publicKeyBase64)
         assertEquals(session.intentSignSecret, restored.intentSignSecret)
     }
 
@@ -477,19 +478,11 @@ class SessionCacheTest {
         val withPermissions = cache().signIn()
         dsl().update(t).set(t.PERMISSIONS, "product:read,purchase:insert")
             .where(t.SESSION_ID.eq(withPermissions.sessionId)).execute()
-        val keyInTheClear = cache().signIn()
-        dsl().update(t).set(t.RSA_PRIVATE_KEY, Base64.getEncoder().encodeToString(keyInTheClear.rsaKeyPair.private.encoded))
-            .where(t.SESSION_ID.eq(keyInTheClear.sessionId)).execute()
-        val keyDamaged = cache().signIn()
-        dsl().update(t).set(t.RSA_PRIVATE_KEY, "v1:this is not Base64")
-            .where(t.SESSION_ID.eq(keyDamaged.sessionId)).execute()
 
-        // an instance that has none of them in memory
+        // an instance that does not have it in memory
         val restarted = cache()
         assertNull(restarted.getBySessionId(withPermissions.sessionId), "permissions in place of role names")
         assertNull(restarted.refresh(withPermissions.refreshToken))
-        assertNull(restarted.getBySessionId(keyInTheClear.sessionId), "a private key that was not encrypted")
-        assertNull(restarted.getBySessionId(keyDamaged.sessionId), "a private key that cannot be read")
     }
 
     // :: The intent signing secret

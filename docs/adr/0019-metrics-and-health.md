@@ -1,7 +1,7 @@
 # 0019. Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md): `store_remote_transactions_total` is gone with the remote transactions
 
 ## Context
 

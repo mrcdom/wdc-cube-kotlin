@@ -1,7 +1,7 @@
 # 0027. The outcome of a remote commit is asked about whenever it is in doubt
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0024](0024-a-call-is-carried-out-once.md) and [0025](0025-one-remote-transaction-per-user-at-a-time.md))
+- **Status:** Accepted (amends [0024](0024-a-call-is-carried-out-once.md) and [0025](0025-one-remote-transaction-per-user-at-a-time.md)); superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md): there is no remote commit to ask about
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0045. An action is a REST route, declared in a contract module
 
 - **Date:** 2026-12-19
-- **Status:** Accepted; amends [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) (how an action is declared, served and fails) and [0044](0044-the-store-calls-actions.md) (where the Store's actions live and what they are called)
+- **Status:** Accepted; amends [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) (how an action is declared, served and fails) and [0044](0044-the-store-calls-actions.md) (where the Store's actions live and what they are called); amended by [0047](0047-the-repositories-are-not-served-over-http.md): `ProductImageQuery` is gone; the images have a route of their own
 
 ## Context
 
