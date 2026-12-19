@@ -17,6 +17,12 @@ class ProductScope : Scope() {
     var errorCode: Int by field(0)
     var errorMessage: Message? by field(null)
 
+    /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
+    var priceEditable: Boolean by field(false)
+
     var onAddToCart: ActionOf<Int?> = ActionOf.noop()
     var onOpenProducts: Action = Action.NOOP
+
+    /** Changes the price to what the user typed (form param `p.price`). */
+    var onChangePrice: ActionOf<String?> = ActionOf.noop()
 }

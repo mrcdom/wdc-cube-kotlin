@@ -36,10 +36,11 @@ It needs only Python.
 1. nginx answers, and both instances are ready.
 2. Each instance sees the other on the mesh.
 3. A sign-in through nginx works, and its token works on both instances.
-4. After a sign-out on one instance, the other refuses the token.
-5. The instances' mesh (`/cluster`, with or without a slash at the end) is not reachable through nginx.
-6. nginx answers 429 to a burst on `/api/auth`.
-7. Prometheus scrapes both instances.
+4. A customer (`fulano`) is refused a price change (403), and the admin's change of a price, made on one instance, is read on the other (the price is then put back).
+5. After a sign-out on one instance, the other refuses the token.
+6. The instances' mesh (`/cluster`, with or without a slash at the end) is not reachable through nginx.
+7. nginx answers 429 to a burst on `/api/auth`.
+8. Prometheus scrapes both instances.
 
 The CI's `docker` job runs it on every pull request and on `main`, then runs the browser tests through nginx: `E2E_PORT=8080 E2E_REUSE=1 npx playwright test` in `br.com.wdc.kt.store.e2e`.
 

@@ -4,13 +4,14 @@ The WDC Store's actions: what its presenters ask of the server, and nothing else
 
 **Platforms:** JVM, Android, iOS, JS, wasmJs
 
-A package per subject holds its actions and its `XxxStructs` (the error enum and what more than one action uses); a structure only one action uses is nested in it. Every action is for the user who calls it, the one the session says: none takes a user id. The session itself is made of actions too (package `session`, [ADR 0046](../../../docs/adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)): all public but `SessionQuery`.
+A package per subject holds its actions and its `XxxStructs` (the error enum and what more than one action uses); a structure only one action uses is nested in it. Every action is for the user who calls it, the one the session says: none takes a user id. An action that only some roles may run names them in its contract (`ProductPriceUpdate.ROLES`), and lists `api.FORBIDDEN` among its errors ([ADR 0048](../../../docs/adr/0048-an-action-for-some-roles-declares-and-checks-them.md)); a screen reads the same set to know what to offer. The session itself is made of actions too (package `session`, [ADR 0046](../../../docs/adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)): all public but `SessionQuery`.
 
 | Action | Route (under `/api`) | Answers | Errors |
 |---|---|---|---|
 | `ProductListQuery(limit)` | `GET /products?limit` | The products by name, without descriptions (`ProductItem`) | — |
 | `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
 | `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
+| `ProductPriceUpdate(productId, price)` | `PUT /products/{productId}/price` (body `{"price"}`) | The product with its new price; **roles `ADMIN` or `MANAGER`** (`ROLES`). The price is more than zero, at most `MAX_PRICE` (1,000,000), in whole cents (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_PRICE` |
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
@@ -39,10 +40,11 @@ src/commonMain/kotlin/br/com/wdc/store/api/
 ├── StoreApi.kt                # StoreApi.ALL: every contract
 ├── CodecFields.kt             # The fields of one JSON object, for the codecs
 ├── product/
-│   ├── ProductStructs.kt      # product.NOT_FOUND, ProductItem
+│   ├── ProductStructs.kt      # product.NOT_FOUND, INVALID_PRICE, ProductItem
 │   ├── ProductListQuery.kt
 │   ├── ProductQuery.kt
-│   └── ProductPricesQuery.kt  # with ProductPrice
+│   ├── ProductPricesQuery.kt  # with ProductPrice
+│   └── ProductPriceUpdate.kt  # with NewPrice; ROLES, MAX_PRICE, isValid
 └── purchase/
     ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND
     ├── PurchasesPageQuery.kt  # with PurchasePage, PurchaseSummary

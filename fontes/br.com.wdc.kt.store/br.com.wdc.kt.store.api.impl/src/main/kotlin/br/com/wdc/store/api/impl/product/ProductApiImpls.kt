@@ -1,13 +1,16 @@
 package br.com.wdc.store.api.impl.product
 
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.requireRole
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice
+import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.api.product.ProductStructs.ProductItem
@@ -23,7 +26,7 @@ object ProductApiImpls {
 
     private val products: ProductRepository get() = ProductRepository.BEAN.get()
 
-    fun register(registry: ApiRegistry<Long>) = with(registry) {
+    fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
         on(ProductListQuery) { action ->
             val limit = action.limit ?: RowCap.MAX_ROWS
             if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit is 1 to ${RowCap.MAX_ROWS}")
@@ -37,15 +40,18 @@ object ProductApiImpls {
                 ProductItem(product.id ?: return@mapNotNull null, product.name.orEmpty(), product.price ?: 0.0)
             }
         }
-        on(ProductQuery) { action ->
-            val projection = Product().apply {
-                id = ProjectionValues.i64
-                name = ProjectionValues.str
-                price = ProjectionValues.f64
-                description = ProjectionValues.str
-            }
-            val product = products.fetchById(action.productId, projection) ?: throw ApiException(ProductStructs.Error.NOT_FOUND)
-            ProductItem(action.productId, product.name.orEmpty(), product.price ?: 0.0, product.description)
+        on(ProductQuery) { action -> productOf(action.productId) }
+        on(ProductPriceUpdate) { action ->
+            // the role first: a user who may not change prices learns nothing about the products either
+            requireRole(ProductPriceUpdate.ROLES)
+            if (!ProductPriceUpdate.isValid(action.price)) throw ApiException(ProductStructs.Error.INVALID_PRICE)
+            val changed = products.update(
+                Product().apply { id = action.productId; price = action.price },
+                null,
+                Product().apply { price = ProjectionValues.f64 },
+            )
+            if (!changed) throw ApiException(ProductStructs.Error.NOT_FOUND)
+            productOf(action.productId)
         }
         on(ProductPricesQuery) { action ->
             val ids = action.productIds.toSet()
@@ -60,5 +66,17 @@ object ProductApiImpls {
                 ProductPrice(product.id ?: return@mapNotNull null, product.price ?: return@mapNotNull null)
             }
         }
+    }
+
+    /** A product as a screen shows it, with its description; `product.NOT_FOUND` when there is none. */
+    private suspend fun productOf(productId: Long): ProductItem {
+        val projection = Product().apply {
+            id = ProjectionValues.i64
+            name = ProjectionValues.str
+            price = ProjectionValues.f64
+            description = ProjectionValues.str
+        }
+        val product = products.fetchById(productId, projection) ?: throw ApiException(ProductStructs.Error.NOT_FOUND)
+        return ProductItem(productId, product.name.orEmpty(), product.price ?: 0.0, product.description)
     }
 }

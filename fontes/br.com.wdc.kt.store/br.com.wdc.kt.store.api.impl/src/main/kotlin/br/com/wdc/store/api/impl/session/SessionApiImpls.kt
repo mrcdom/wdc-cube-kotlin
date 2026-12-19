@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.session
 
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
@@ -27,7 +28,7 @@ import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 internal object SessionApiImpls {
 
     /** Registers them, the sign-ins counted per client address in [addressLimit]. */
-    fun register(registry: ApiRegistry<Long>, addressLimit: AddressRateLimit) = with(registry) {
+    fun register(registry: ApiRegistry<StoreCaller>, addressLimit: AddressRateLimit) = with(registry) {
         on(SignInChallenge, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val challenge = auth().challenge(required(action.userName, "userName"))
@@ -60,7 +61,7 @@ internal object SessionApiImpls {
             auth().logout(action.token, action.persistentToken)
         }
         on(SessionQuery) {
-            userOf(requireCaller()) ?: throw ApiException(Api.Error.SESSION_EXPIRED, "The session's user no longer exists")
+            userOf(requireCaller().userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED, "The session's user no longer exists")
         }
     }
 

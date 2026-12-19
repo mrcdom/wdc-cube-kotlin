@@ -2,9 +2,12 @@ package br.com.wdc.store.nativeui.android.views
 
 import br.com.wdc.store.i18n.productAddToCart
 import br.com.wdc.store.i18n.productBack
+import br.com.wdc.store.i18n.productChangePrice
+import br.com.wdc.store.i18n.productNewPrice
 import br.com.wdc.store.i18n.productQuantity
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Typeface
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +17,7 @@ import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 
 class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
@@ -25,8 +29,13 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
     private lateinit var quantityLabel: TextView
     private lateinit var addButton: Button
     private lateinit var backButton: Button
+    private lateinit var errorLabel: TextView
+    private lateinit var priceEditor: LinearLayout
+    private lateinit var newPriceField: EditText
 
     private var lastProductId: Long = -1
+    private var lastPrice: Double? = null
+    private var lastError: Message? = null
     private var quantity = 1
 
     override fun createView(): View {
@@ -41,6 +50,13 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
                 vStack(spacing = (Dimens.spacingLg * density).toInt(), configure = {
                     setPadding((Dimens.spacingLg * density).toInt(), (Dimens.spacingLg * density).toInt(), (Dimens.spacingLg * density).toInt(), (Dimens.spacingLg * density).toInt())
                 }) {
+                    // Error label
+                    errorLabel = textView {
+                        setTextColor(StoreColors.Error)
+                        textSize = StoreTokens.FontSize.Body.toFloat()
+                        visibility = View.GONE
+                    }
+
                     // Title
                     nameLabel = textView {
                         textSize = 26f
@@ -95,6 +111,34 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
                                         width = ViewGroup.LayoutParams.MATCH_PARENT
                                         height = ViewGroup.LayoutParams.MATCH_PARENT
                                         gravity = Gravity.CENTER
+                                    }
+                                }
+                            }
+
+                            // Price editor: offered only to a user who may change prices; the server checks it again
+                            priceEditor = hStack(configure = {
+                                gravity = Gravity.CENTER_VERTICAL
+                                visibility = View.GONE
+                            }) {
+                                newPriceField = editText(messages.productNewPrice()) {
+                                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                                    textSize = StoreTokens.FontSize.Body.toFloat()
+                                    (layoutParams as LinearLayout.LayoutParams).apply {
+                                        width = 0
+                                        weight = 1f
+                                    }
+                                }
+                                button(messages.productChangePrice()) {
+                                    textSize = 14f
+                                    setTextColor(StoreColors.Primary)
+                                    background = StoreStyles.borderPill(StoreColors.Primary, Dimens.radiusMd * density)
+                                    (layoutParams as LinearLayout.LayoutParams).apply {
+                                        width = ViewGroup.LayoutParams.WRAP_CONTENT
+                                        marginStart = (Dimens.spacingSm * density).toInt()
+                                    }
+                                    setOnClickListener {
+                                        val typed = newPriceField.text.toString()
+                                        safeAction("changePrice") { scope.onChangePrice(typed) }
                                     }
                                 }
                             }
@@ -223,17 +267,30 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
     }
 
     override fun doUpdate() {
+        val errorMessage = scope.errorMessage
+        if (errorMessage != lastError) {
+            lastError = errorMessage
+            errorLabel.text = translate(errorMessage) ?: ""
+            errorLabel.visibility = if (errorMessage != null) View.VISIBLE else View.GONE
+        }
+        priceEditor.visibility = if (scope.priceEditable) View.VISIBLE else View.GONE
+
         val product = scope.product ?: return
+        if (product.price != lastPrice) {
+            // a price changed here keeps the product: painted on its own
+            lastPrice = product.price
+            priceLabel.text = "\$${ViewUtils.formatPrice(product.price)}"
+        }
         if (product.id == lastProductId) return
         lastProductId = product.id
 
         nameLabel.text = product.name ?: ""
         descriptionLabel.text = ViewUtils.stripHtml(product.description)
-        priceLabel.text = "\$${ViewUtils.formatPrice(product.price)}"
         ViewUtils.loadImageAsync(imageView, ViewUtils.productImageUrl(product.id))
 
-        // Reset quantity
+        // Reset quantity and the price being typed
         quantity = 1
         quantityLabel.text = "1"
+        newPriceField.setText("")
     }
 }

@@ -3,6 +3,9 @@ import { expect, type Page } from '@playwright/test'
 /** The demo customer: the password is the user name. */
 export const USER = { name: 'fulano', password: 'fulano', greeting: 'Hello, John Doe' }
 
+/** The demo administrator, who may change prices: the password is the user name. */
+export const ADMIN = { name: 'admin', password: 'admin', greeting: 'Hello, John Smith' }
+
 /** Collects the page's script errors; a test ends by checking there were none. */
 export function watchErrors(page: Page): string[] {
   const errors: string[] = []
@@ -41,6 +44,7 @@ function parse(payload: string | Buffer) {
 export async function signIn(
   page: Page,
   texts: { signIn: string; greeting: string } = { signIn: 'Sign in', greeting: USER.greeting },
+  user: { name: string; password: string } = USER,
 ) {
   const fields = page.locator('input')
   await expect(fields.nth(1)).toBeVisible({ timeout: 20_000 })
@@ -48,8 +52,8 @@ export async function signIn(
   await expect(fields.nth(1)).toHaveAttribute('type', 'password')
   await expect(fields.nth(1)).toHaveAttribute('autocomplete', 'current-password')
 
-  await fields.nth(0).fill(USER.name)
-  await fields.nth(1).fill(USER.password)
+  await fields.nth(0).fill(user.name)
+  await fields.nth(1).fill(user.password)
   await page.getByRole('button', { name: texts.signIn }).click()
   await expect(page.getByText(texts.greeting)).toBeVisible({ timeout: 20_000 })
 }

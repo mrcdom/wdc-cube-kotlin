@@ -68,7 +68,7 @@ class RemoteHostileInputProperties {
         private val CIPHER = Regex("\\\$CIPHER:([a-z0-9]*)")
 
         private val PARAMS = listOf(
-            "p.path", "p.productId", "p.quantity", "p.capacity", "p.page", "p.purchaseId", "userName", "password", "p.label",
+            "p.path", "p.productId", "p.quantity", "p.price", "p.capacity", "p.page", "p.purchaseId", "userName", "password", "p.label",
             "p", "", "__proto__",
         )
 

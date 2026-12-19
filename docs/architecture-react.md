@@ -289,7 +289,7 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun updateHistory() = remote.updateHistory()
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; release → remote.release(), then super.release()
-    // actions = LocalActionRunner(StoreApiImpls.invoker) { the user of session.accessToken }: as over HTTP
+    // actions = LocalActionRunner(StoreApiImpls.invoker) { StoreCaller of session.accessToken: user and roles }: as over HTTP
     // signOutUser(userId), signOutUserIfChanged() → launchNavigation { signOutIfChanged() }: the user's sessions were
     // ended (RemoteUserSessions asks every application of the registry); SessionQuery tells whether this one still stands
 }
@@ -361,7 +361,7 @@ The mapping between hexadecimal View IDs and views is fixed and shared between c
 | Home | `473dbdd7a36a` | HomeView.tsx | `RemoteViewImpl` (`HomeScope`) | 1 exit, 2 open cart |
 | Cart | `7eb485e5f843` | CartView.tsx | `RemoteViewImpl` (`CartScope`) | 1 buy, 3 open products |
 | Cart row | `5d9e3c7a1f42` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove, 2 quantity (`p.quantity`) |
-| Product | `48b693f67410` | ProductView.tsx | `RemoteViewImpl` (`ProductScope`) | 1 open products, 2 add to cart (`p.quantity`) |
+| Product | `48b693f67410` | ProductView.tsx | `RemoteViewImpl` (`ProductScope`) | 1 open products, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; offered when `priceEditable`, checked again on the server) |
 | Receipt | `e8d0bd8ae3bc` | ReceiptView.tsx | `RemoteViewImpl` (`ReceiptScope`) | 1 open products |
 | ProductsPanel | `a1b2c3d4e5f6` | home/ProductsPanel.tsx | `RemoteViewImpl` (`ProductsPanelScope`) | 1 open product (`p.productId`) |
 | PurchasesPanel | `b3c4d5e6f7a8` | home/PurchasesPanel.tsx | `RemoteViewImpl` (`PurchasesPanelScope`) | 1 open receipt (`p.purchaseId`), 2 page (`p.page`), 3 capacity (`p.capacity`) |

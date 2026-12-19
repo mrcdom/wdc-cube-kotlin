@@ -41,6 +41,7 @@ fun ProductView(scope: ProductScope) {
 
     val product = scope.product
     var quantity by remember { mutableIntStateOf(1) }
+    var newPrice by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier.fillMaxSize().padding(StoreTokens.Spacing.Lg.dp),
@@ -122,6 +123,28 @@ fun ProductView(scope: ProductScope) {
                                     fontWeight = FontWeight.Bold,
                                     color = PriceColor
                                 )
+                            }
+
+                            // Price editor: offered only to a user who may change prices; the server checks it again
+                            if (scope.priceEditable) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(StoreTokens.Spacing.Md.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = newPrice,
+                                        onValueChange = { newPrice = it },
+                                        label = { Text(messages.productNewPrice()) },
+                                        singleLine = true,
+                                        modifier = Modifier.width(160.dp)
+                                    )
+                                    OutlinedButton(
+                                        onClick = { safeCall { scope.onChangePrice(newPrice) } },
+                                        shape = RoundedCornerShape(StoreTokens.Radius.Md.dp)
+                                    ) {
+                                        Text(messages.productChangePrice(), fontWeight = FontWeight.Medium)
+                                    }
+                                }
                             }
 
                             // Quantity selector

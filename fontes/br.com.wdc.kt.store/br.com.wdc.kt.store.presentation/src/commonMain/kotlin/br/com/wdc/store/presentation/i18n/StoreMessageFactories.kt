@@ -123,6 +123,15 @@ fun Message.Companion.errorProductCodeRequired(): Message = Message(MessageKeys.
 /** Product not found in the database. */
 fun Message.Companion.errorProductNotInDatabase(): Message = Message(MessageKeys.ErrorProductNotInDatabase)
 
+/** You may not change prices. */
+fun Message.Companion.errorProductPriceForbidden(): Message = Message(MessageKeys.ErrorProductPriceForbidden)
+
+/** The price must be more than zero, at most one million dollars, in whole cents. */
+fun Message.Companion.errorProductPriceInvalid(): Message = Message(MessageKeys.ErrorProductPriceInvalid)
+
+/** Enter the price as a number, such as 19.99. */
+fun Message.Companion.errorProductPriceMalformed(): Message = Message(MessageKeys.ErrorProductPriceMalformed)
+
 /** The quantity was limited to {maximum}, the most a cart holds of one product. */
 fun Message.Companion.errorQuantityAboveMaximum(maximum: Any): Message = Message(MessageKeys.ErrorQuantityAboveMaximum, mapOf("maximum" to maximum.toString()))
 
@@ -189,8 +198,14 @@ fun Message.Companion.productAddToCart(): Message = Message(MessageKeys.ProductA
 /** Back */
 fun Message.Companion.productBack(): Message = Message(MessageKeys.ProductBack)
 
+/** Change Price */
+fun Message.Companion.productChangePrice(): Message = Message(MessageKeys.ProductChangePrice)
+
 /** Loading product... */
 fun Message.Companion.productLoading(): Message = Message(MessageKeys.ProductLoading)
+
+/** New price: */
+fun Message.Companion.productNewPrice(): Message = Message(MessageKeys.ProductNewPrice)
 
 /** Qty: */
 fun Message.Companion.productQuantity(): Message = Message(MessageKeys.ProductQuantity)

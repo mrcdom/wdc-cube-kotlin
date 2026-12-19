@@ -7,6 +7,7 @@ import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart'
@@ -23,6 +24,7 @@ import { messages, translate, type ScopeMessage } from '@root/i18n'
 
 const ON_OPEN_PRODUCTS = 1
 const ON_ADD_TO_CART = 2
+const ON_CHANGE_PRICE = 3
 
 // :: Types
 
@@ -46,6 +48,8 @@ export type ProductScope = {
   product: Product
   quantity: number
   errorMessage?: ScopeMessage
+  /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
+  priceEditable?: boolean
 }
 
 function stripHtml(html: string): string {
@@ -63,6 +67,9 @@ function stripHtml(html: string): string {
 }
 
 class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
+  /** The price being typed: client-side state, sent as `p.price` with "Change Price". */
+  private newPrice = ''
+
   override render() {
     const { scope } = this
     const quantity = (scope.quantity = scope.quantity ?? 1)
@@ -138,6 +145,26 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
                     ${NumberUtils.format(product.price)}
                   </Typography>
                 </Box>
+
+                {/* Price editor: offered only to a user who may change prices */}
+                {scope.priceEditable && (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <TextField
+                      size="small"
+                      name="product-new-price"
+                      label={messages.text('product.newPrice')}
+                      inputMode="decimal"
+                      onChange={this.emitNewPriceTyped}
+                    />
+                    <Button
+                      variant="outlined"
+                      onClick={this.emitChangePrice}
+                      sx={{ borderRadius: toPx(StoreTokens.radius.md), textTransform: 'none' }}
+                    >
+                      {messages.text('product.changePrice')}
+                    </Button>
+                  </Stack>
+                )}
 
                 {/* Quantity selector */}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -222,6 +249,16 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
     const { vsid, scope } = this
     bridge.setFormField(vsid, 'p.quantity', scope.quantity)
     bridge.submit(vsid, ON_ADD_TO_CART)
+  }
+
+  readonly emitNewPriceTyped = (event: React.ChangeEvent<HTMLInputElement>) => {
+    this.newPrice = event.target.value
+  }
+
+  readonly emitChangePrice = () => {
+    const { vsid } = this
+    bridge.setFormField(vsid, 'p.price', this.newPrice)
+    bridge.submit(vsid, ON_CHANGE_PRICE)
   }
 
   readonly emitGoHome = () => {

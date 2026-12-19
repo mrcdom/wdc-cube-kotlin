@@ -24,7 +24,8 @@ object StoreApiDocs {
         **Security.** The server always runs with a JWT secret: every action requires
         `Authorization: Bearer <accessToken>`, except the session's, which give the token
         (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),
-        and the product image. Without `security.jwt.secret` the server does not start, unless its
+        and the product image. An action for some roles only says which in its summary, and refuses
+        anyone else with 403 `api.FORBIDDEN`. Without `security.jwt.secret` the server does not start, unless its
         configuration says `security.insecure = true` (a local run): then it makes a secret of its own
         at startup, and a restart signs everyone out.
         """.trimIndent()
@@ -34,7 +35,11 @@ object StoreApiDocs {
         config.version = "1.0.0"
         config.description = DESCRIPTION
         // the actions are tagged by their subject
-        config.tag("product", "The catalog, as the presentation reads it, and the products' images.")
+        config.tag(
+            "product",
+            "The catalog, as the presentation reads it, the products' images, and the change of a price, which only " +
+                "the roles ADMIN and MANAGER may make.",
+        )
         config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
         // every call but a public one carries the token: the server always runs with security

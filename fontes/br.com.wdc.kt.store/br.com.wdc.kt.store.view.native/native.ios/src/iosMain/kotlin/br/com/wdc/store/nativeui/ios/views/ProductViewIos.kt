@@ -21,7 +21,8 @@ import platform.objc.sel_registerName
 import platform.darwin.NSObject
 
 /**
- * Product detail view — image, name, description, price, quantity selector, add-to-cart button.
+ * Product detail view — image, name, description, price, quantity selector, add-to-cart button, and a price editor for
+ * a user who may change prices (`priceEditable`; the server checks it again).
  */
 @OptIn(ExperimentalForeignApi::class)
 class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : AbstractViewIos<ProductScope>("product-view", app, scope) {
@@ -39,6 +40,8 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
     private lateinit var addToCartButton: UIButton
     private lateinit var backButton: UIButton
     private lateinit var errorLabel: UILabel
+    private lateinit var priceEditor: UIStackView
+    private lateinit var newPriceField: UITextField
 
     private var quantity = 1
     private val actions = ProductActions(this).also { retainForGC(it) }
@@ -106,6 +109,29 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
                                 priceLabel.leadingAnchor.constraintEqualToAnchor(parent().leadingAnchor, Spacing.Lg.pt),
                                 priceLabel.trailingAnchor.constraintEqualToAnchor(parent().trailingAnchor, -Spacing.Lg.pt)
                             ))
+                        }
+                        // Price editor
+                        priceEditor = hStack(spacing = Spacing.Sm.pt, configure = {
+                            alignment = UIK.StackAlignCenter
+                            hidden = true
+                        }) {
+                            newPriceField = textField(messages.productNewPrice()) {
+                                keyboardType = UIKeyboardTypeDecimalPad
+                                NSLayoutConstraint.activateConstraints(listOf(
+                                    heightAnchor.constraintEqualToConstant(40.0),
+                                    widthAnchor.constraintEqualToConstant(120.0)
+                                ))
+                            }
+                            button(messages.productChangePrice()) {
+                                setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
+                                titleLabel?.font = UIFont.systemFontOfSize(15.0)
+                                layer.borderWidth = 1.0
+                                layer.borderColor = StoreColors.Primary.CGColor
+                                layer.cornerRadius = Radius.Md.pt
+                                contentEdgeInsets = UIEdgeInsetsMake(0.0, Spacing.Md.pt, 0.0, Spacing.Md.pt)
+                                addGestureRecognizer(UITapGestureRecognizer(target = actions, action = sel_registerName("onChangePrice")))
+                                heightAnchor.constraintEqualToConstant(40.0).active = true
+                            }
                         }
                         // Quantity selector
                         hStack(spacing = Spacing.Xs.pt, configure = { alignment = UIK.StackAlignCenter }) {
@@ -227,6 +253,8 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
             ViewUtils.loadImageAsync(imageView, imageUrl)
         }
 
+        priceEditor.hidden = !scope.priceEditable
+
         // Error
         val errorMessage = scope.errorMessage
         if (errorMessage != null) {
@@ -255,6 +283,12 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
         safeAction("addToCart") { scope.onAddToCart(quantity) }
     }
 
+    internal fun changePrice() {
+        val typed = newPriceField.text ?: ""
+        newPriceField.resignFirstResponder()
+        safeAction("changePrice") { scope.onChangePrice(typed) }
+    }
+
     internal fun goBack() {
         safeAction("back") { scope.onOpenProducts() }
     }
@@ -276,6 +310,11 @@ private class ProductActions(private val view: ProductViewIos) : NSObject() {
     @ObjCAction
     fun onAddToCart() {
         view.addToCart()
+    }
+
+    @ObjCAction
+    fun onChangePrice() {
+        view.changePrice()
     }
 
     @ObjCAction

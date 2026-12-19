@@ -31,6 +31,7 @@ import mui.material.Divider
 import mui.material.IconButton
 import mui.material.Paper
 import mui.material.Stack
+import mui.material.TextField
 import mui.material.StackDirection
 import mui.material.Typography
 import mui.material.styles.TypographyVariant
@@ -40,9 +41,11 @@ import react.FC
 import react.ReactNode
 import react.dom.html.ReactHTML.img
 import react.dom.events.MouseEventHandler
+import react.useRef
 import react.useState
 import web.cssom.*
 import web.html.HTMLButtonElement
+import web.html.HTMLInputElement
 
 val ProductView = FC<ScopeProps<ProductScope>> { props ->
     val scope = useScope(props.scope)
@@ -63,6 +66,14 @@ val ProductView = FC<ScopeProps<ProductScope>> { props ->
     val onAddToCart: MouseEventHandler<HTMLButtonElement> = {
         val chosen = quantity
         safeCall { scope.onAddToCart(chosen) }
+    }
+
+    /** The price being typed, read when the user changes it: offered only to a user who may change prices. */
+    val newPriceRef = useRef<HTMLInputElement>(null)
+
+    val onChangePrice: MouseEventHandler<HTMLButtonElement> = {
+        val typed = newPriceRef.current?.value ?: ""
+        safeCall { scope.onChangePrice(typed) }
     }
 
     val product = scope.product
@@ -146,6 +157,29 @@ val ProductView = FC<ScopeProps<ProductScope>> { props ->
                                     color = StoreColors.PriceColor.unsafeCast<Color>()
                                     height = 40.px
                                     borderRadius = StoreTokens.Radius.Md.px
+                                }
+                            }
+
+                            // Price editor: the server checks the role again
+                            if (scope.priceEditable) {
+                                Stack {
+                                    direction = responsive(StackDirection.row)
+                                    spacing = responsive(1)
+                                    sx { alignItems = AlignItems.center }
+
+                                    TextField {
+                                        label = ReactNode(messages.productNewPrice())
+                                        inputRef = newPriceRef
+                                        size = mui.material.Size.small
+                                        asDynamic().inputMode = "decimal"
+                                    }
+
+                                    Button {
+                                        variant = ButtonVariant.outlined
+                                        onClick = onChangePrice
+                                        sx { borderRadius = StoreTokens.Radius.Md.px; textTransform = None.none }
+                                        +messages.productChangePrice()
+                                    }
                                 }
                             }
 
