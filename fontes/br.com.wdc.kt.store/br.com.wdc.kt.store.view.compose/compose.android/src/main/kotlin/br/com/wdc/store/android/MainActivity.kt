@@ -1,5 +1,6 @@
 package br.com.wdc.store.android
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,10 +42,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val baseUrl = BuildConfig.BASE_URL
-        initializePlatform(baseUrl)
+        val actions = initializePlatform(baseUrl)
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs))
+        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -64,13 +65,14 @@ class MainActivity : ComponentActivity() {
 }
 
 private class AndroidRootPresenter(
-    private val persistentStorage: AndroidPersistentSessionStorage
+    private val persistentStorage: AndroidPersistentSessionStorage,
+    override val actions: ActionRunner,
 ) : RootPresenter() {
 
     override fun createSessionStorage(): SessionStorage = persistentStorage
 }
 
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -78,5 +80,5 @@ private fun initializePlatform(baseUrl: String) {
 
     val transport = OkHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
 }

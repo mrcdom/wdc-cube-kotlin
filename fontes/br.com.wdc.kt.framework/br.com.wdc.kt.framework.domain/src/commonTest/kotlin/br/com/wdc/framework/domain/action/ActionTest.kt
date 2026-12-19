@@ -325,6 +325,24 @@ class ActionTest {
     }
 
     @Test
+    fun theHttpRunner_blamesTheServer_forAnAnswerItsCodecRefuses() = runTest {
+        // a codec refuses what it cannot read as the request's fault; read from an answer, it is the server's
+        val picky = Action.query<Unit, Long>(
+            path = "/picky",
+            summary = "Answers a number its codec refuses",
+            request = ActionCodec.unit,
+            response = object : ActionCodec<Long> {
+                override fun write(out: ExtensibleObjectOutput, value: Long) { out.value(value) }
+                override fun read(input: ExtensibleObjectInput): Long = throw InvalidRequestException("not a number of mine")
+            },
+        )
+        val transport = RecordingTransport { _, _ -> ActionAnswer(200, "7") }
+        val e = assertFailsWith<BusinessException> { HttpActionRunner(transport).run(picky, Unit) }
+        assertFalse(e is InvalidRequestException, "not the caller's fault")
+        assertTrue(e.message!!.startsWith("The answer of /picky"), e.message)
+    }
+
+    @Test
     fun theHttpRunner_refusesAnAnswerThatIsNotWhatTheActionDeclares() = runTest {
         val transport = RecordingTransport { _, _ -> ActionAnswer(200, """{"id":42}""") }
         val e = assertFailsWith<BusinessException> { HttpActionRunner(transport).run(placeOrder, Order("jane", listOf("ball"))) }

@@ -1,28 +1,26 @@
 package br.com.wdc.store.test.service
 
-import br.com.wdc.store.domain.product.ProductCriteria
-import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
+import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.domain.action.run
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
-import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
-import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
-import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
+import br.com.wdc.store.domain.action.Checkout
+import br.com.wdc.store.domain.action.CheckoutLine
+import br.com.wdc.store.domain.action.PageRequest
+import br.com.wdc.store.domain.action.StoreActions
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.StoreTestEnvironment
-import kotlin.time.Clock
 import org.junit.jupiter.api.Assertions.*
 
 /**
- * Test algorithms shared between [StoreServiceTest] and [StoreServiceRestTest]: the queries the presentation
- * makes, with its projections and structs, run against the repositories the environment gives — in process or over
- * REST. The calls themselves (which reach the repositories through their BEANs) are tested in process, in
- * `StoreCallTest`.
+ * Test algorithms shared between [StoreServiceTest] and [StoreServiceRestTest], in process and over HTTP: a read of the
+ * repositories the environment gives, and the shopping workflow through the server's actions, for the runners each
+ * test gives — the same answers whichever way the actions travel. Each action's rules are tested in process, in
+ * [StoreActionsTest].
  */
 object StoreServiceTestAlgorithm {
 
@@ -57,123 +55,57 @@ object StoreServiceTestAlgorithm {
         assertEquals(3, purchaseItemList.size, "purchaseItemList.size()")
     }
 
-    suspend fun testFullShoppingWorkflow(env: StoreTestEnvironment) {
-        // Authenticates through the repository
-        val users = env.userRepo.fetch(
-            UserCriteria().withUserName("admin").withProjection(Subject.projection()),
-            limit = 1,
+    /**
+     * The workflow of a buyer, through the actions: the catalog, the statement, a checkout and its receipt. [admin] is
+     * the runner of the seed's admin; [other], of another user, for whom the admin's purchase does not exist.
+     */
+    suspend fun testFullShoppingWorkflow(admin: ActionRunner, other: ActionRunner) {
+        val products = admin.run(StoreActions.products)
+        assertEquals(
+            listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.FLASH_DRIVE_2GB_ID, DBReset.WILSON_BALL_ID),
+            products.map { it.id },
+            "by name",
         )
-        assertFalse(users.isEmpty(), "Missing subject")
-        val subject = Subject.create(users[0])
-        assertNotNull(subject, "Missing subject")
-
-        assertTrue(subject!!.id is Long, "Subject.id must be a Long type")
-        val userId = subject.id!!
-
-        assertEquals(DBReset.ADMIN_ID, userId, "UserId must be administrator")
-
-        assertEquals("John Smith", subject.nickName, "User name did not match")
-
-        val products = env.productRepo.fetch(ProductCriteria())
-            .mapNotNull { ProductInfo.create(it) }
-
-        assertNotNull(products)
-        assertEquals(4, products.size)
-        assertEquals(DBReset.COFFEE_MAKER_ID, products[0].id)
-        assertEquals(DBReset.WILSON_BALL_ID, products[1].id)
-        assertEquals(DBReset.THREAD_SEAL_TAPE_ID, products[2].id)
-        assertEquals(DBReset.FLASH_DRIVE_2GB_ID, products[3].id)
-
         for (product in products) {
-            assertTrue(!product.name.isNullOrBlank(), "Product name can not be empty")
-            assertTrue(product.image!!.endsWith(".png"), "Product image name can not end differently than .png")
-            assertTrue(product.price >= 0.0, "Product price must be grater than or equal to 0.0")
-            assertTrue(!product.description.isNullOrBlank(), "Product description can not be empty")
+            assertTrue(product.name.isNotBlank(), "Product name can not be empty")
+            assertTrue(product.price >= 0.0, "Product price must be greater than or equal to 0.0")
 
-            val sameProduct = ProductInfo.create(env.productRepo.fetchById(product.id, ProductInfo.projection()))!!
+            val sameProduct = admin.run(StoreActions.product, product.id)
             assertEquals(product.id, sameProduct.id)
             assertEquals(product.name, sameProduct.name)
-            assertEquals(product.image, sameProduct.image)
             assertEquals(product.price, sameProduct.price, 0.001)
-            assertEquals(product.description, sameProduct.description)
+            assertFalse(sameProduct.description.isNullOrBlank(), "Product description can not be empty")
         }
 
-        var purchases: List<PurchaseInfo> = env.purchaseRepo
-            .fetch(PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST).withProjection(PurchaseInfo.projectionWithItems()))
-            .mapNotNull { PurchaseInfo.create(it) }
+        var statement = admin.run(StoreActions.purchases, PageRequest(page = 0, pageSize = 10))
+        assertEquals(2, statement.totalItems)
+        assertEquals(listOf(DBReset.ADMIN_SECOND_PURCHASE_ID, DBReset.ADMIN_FIRST_PURCHASE_ID), statement.items.map { it.id })
+        assertEquals(listOf(2, 1), statement.items.map { it.productNames.size })
 
-        assertNotNull(purchases)
-        assertEquals(2, purchases.size)
-
-        assertEquals(DBReset.ADMIN_FIRST_PURCHASE_ID, purchases[0].id)
-        assertNotNull(purchases[0].items)
-        assertEquals(1, purchases[0].items.size)
-
-        assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, purchases[1].id)
-        assertNotNull(purchases[1].items)
-        assertEquals(2, purchases[1].items.size)
-
-        val purchase = Purchase()
-        purchase.user = User()
-        purchase.user!!.id = userId
-        purchase.buyDate = Clock.System.now()
-        purchase.items = mutableListOf()
-        purchase.items!!.add(PurchaseItem().also { item ->
-            item.product = Product()
-            item.product!!.id = DBReset.FLASH_DRIVE_2GB_ID
-            item.price = 16.0 // the products' current prices: through the API, the server sets them
-            item.amount = 1
-        })
-        purchase.items!!.add(PurchaseItem().also { item ->
-            item.product = Product()
-            item.product!!.id = DBReset.THREAD_SEAL_TAPE_ID
-            item.price = 2.67
-            item.amount = 2
-        })
-
-        env.purchaseRepo.insert(purchase)
-        val purchaseId = purchase.id!!
+        val purchaseId = admin.run(
+            StoreActions.checkout,
+            Checkout("workflow-1", listOf(CheckoutLine(DBReset.FLASH_DRIVE_2GB_ID, 1), CheckoutLine(DBReset.THREAD_SEAL_TAPE_ID, 2))),
+        )
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID + 1, purchaseId)
 
-        purchases = env.purchaseRepo
-            .fetch(
-                PurchaseCriteria()
-                    .withUserId(userId)
-                    .withProjection(PurchaseInfo.projectionWithItems())
-                    .withOrderBy(PurchaseCriteria.OrderBy.MOST_RECENT_PURCHASE_FIRST)
-            )
-            .mapNotNull { PurchaseInfo.create(it) }
-
-        assertNotNull(purchases)
-        assertEquals(3, purchases.size)
-
-        val lastPurchase = purchases[0]
+        statement = admin.run(StoreActions.purchases, PageRequest(page = 0, pageSize = 10))
+        assertEquals(3, statement.totalItems)
+        val lastPurchase = statement.items[0]
         assertEquals(purchaseId, lastPurchase.id)
-        assertEquals(2, lastPurchase.items.size)
-        assertEquals(21.34, lastPurchase.total)
+        assertEquals(2, lastPurchase.productNames.size)
+        assertEquals(21.34, lastPurchase.total, 1e-9)
 
-        val receipt = receiptOf(env, purchaseId, userId)
+        val receipt = admin.run(StoreActions.receipt, purchaseId)
         assertNotNull(receipt)
-        assertEquals(21.34, receipt!!.total)
-        assertEquals(2, receipt.items.size)
+        assertEquals(21.34, receipt!!.total, 1e-9)
+        assertEquals(
+            listOf(Triple("USB Flash Drive 2GB", 16.0, 1), Triple("Thread Seal Tape", 2.67, 2)),
+            receipt.lines.map { Triple(it.productName, it.price, it.quantity) },
+            "each line at its product's price when it was bought",
+        )
 
         // the receipt belongs to the buyer: for another user, the purchase does not exist
-        val otherUser = if (userId == DBReset.FULANO_ID) DBReset.BEOTRANO_ID else DBReset.FULANO_ID
-        assertNull(receiptOf(env, purchaseId, otherUser))
-
-        val item0 = purchase.items!![0]
-        assertEquals(item0.price, receipt.items[0].value)
-        assertEquals(item0.amount, receipt.items[0].quantity)
-        assertEquals("USB Flash Drive 2GB", receipt.items[0].description)
-
-        val item1 = purchase.items!![1]
-        assertEquals(item1.price, receipt.items[1].value)
-        assertEquals(item1.amount, receipt.items[1].quantity)
-        assertEquals("Thread Seal Tape", receipt.items[1].description)
-    }
-
-    private suspend fun receiptOf(env: StoreTestEnvironment, purchaseId: Long, userId: Long): ReceiptForm? {
-        val criteria = PurchaseCriteria().withPurchaseId(purchaseId).withUserId(userId).withProjection(ReceiptForm.projection())
-        return ReceiptForm.create(env.purchaseRepo.fetch(criteria, limit = 1).firstOrNull())?.also { r -> r.items.sortBy { it.id } }
+        assertNull(other.run(StoreActions.receipt, purchaseId))
+        assertTrue(other.run(StoreActions.purchases, PageRequest(0, 10)).items.none { it.id == purchaseId })
     }
 }

@@ -17,6 +17,7 @@ import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
@@ -66,6 +67,14 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     )
 
     val sessionStorage: SessionStorage by lazy { createSessionStorage() }
+
+    /**
+     * The server's actions ([br.com.wdc.store.domain.action.StoreActions]): the only way the presenters reach the
+     * data. Inside the server it runs them there, for [subject] ([br.com.wdc.framework.domain.action.LocalActionRunner]);
+     * in a client it sends them to the server, for the session's user
+     * ([br.com.wdc.framework.domain.action.HttpActionRunner]). Each platform gives its own.
+     */
+    abstract val actions: ActionRunner
 
     var subject: Subject? = null
 

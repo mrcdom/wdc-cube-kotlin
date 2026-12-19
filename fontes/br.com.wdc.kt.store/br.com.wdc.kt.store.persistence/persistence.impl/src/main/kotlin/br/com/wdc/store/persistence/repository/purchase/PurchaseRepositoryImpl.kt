@@ -20,6 +20,7 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import java.time.LocalDateTime
 import org.jooq.Condition
 import org.jooq.SortField
@@ -114,6 +115,28 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     }
 
     companion object {
+        /**
+         * The purchase [userId] made with the checkout [checkoutId], or `null`. Inside the server only: the checkout
+         * action asks it before it writes, so a checkout its client sends again answers the purchase it already made.
+         *
+         * It first locks the user's row until the transaction ends: the checkouts of one user run one after the
+         * other. A checkout sent again while the first is still being recorded waits for it and then finds its
+         * purchase, instead of recording another one and failing on the unique id.
+         */
+        fun idOfCheckout(userId: Long, checkoutId: String): Long? {
+            val dsl = BaseRepositoryImpl.dsl()
+            dsl.select(EN_USER.ID).from(EN_USER).where(EN_USER.ID.eq(userId)).forUpdate().fetch()
+            return dsl.select(EN_PURCHASE.ID).from(EN_PURCHASE)
+                .where(EN_PURCHASE.USERID.eq(userId).and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
+                .fetchOne()?.value1()
+        }
+
+        /** Records that [purchaseId] is the purchase of the checkout [checkoutId] (unique per user). */
+        fun recordCheckout(purchaseId: Long, checkoutId: String) {
+            check(BaseRepositoryImpl.dsl().update(EN_PURCHASE).set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+                .where(EN_PURCHASE.ID.eq(purchaseId)).execute() == 1) { "Purchase $purchaseId not found" }
+        }
+
         /**
          * What a query that starts from the purchases must not be asked for.
          *

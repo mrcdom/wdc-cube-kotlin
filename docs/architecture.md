@@ -67,7 +67,7 @@ graph TB
     end
 
     subgraph "Domain Layer"
-        SVC["Resource calls<br/>(Query, Create, …)"]
+        SVC["Actions<br/>(StoreActions)"]
         REPO[Repositories]
         MODEL[Domain Models]
     end
@@ -163,7 +163,7 @@ graph TB
 |--------|-----------------|
 | `:framework-cube` | MVP engine — transactional navigation, presenter lifecycle, Places, Intent |
 | `:framework-commons` | Shared utilities — logging, JSON, HTTP, crypto, schedulers |
-| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions |
+| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, actions and resource calls, the domain exceptions |
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) and the coordinator of remote transactions |
 | `:framework-jooq` | Criteria and projections translated to SQL by jOOQ (`JsonQuery`) |
 | `:framework-rest` | REST APIs over Javalin — the request pipeline, repository RPC, data policies, CORS, OpenAPI |
@@ -202,7 +202,7 @@ graph TB
     subgraph "Shared Code (commonMain)"
         FW[Framework Cube + Commons]
         PRES[Presenters + Scopes]
-        DOM[Domain Models + Resource calls]
+        DOM[Domain Models + Actions]
         VIEW[Compose Views]
     end
 
@@ -258,7 +258,7 @@ The project demonstrates two distinct ways of implementing the view layer, both 
 
 ### Local View — Compose Multiplatform
 
-Presenters run on the **client**. The Compose view renders the local presenter's `scope` directly. Communication with the backend goes through REST.
+Presenters run on the **client**. The Compose view renders the local presenter's `scope` directly. Communication with the backend goes through HTTP: the sign-in (`/api/auth`) and the server's actions (`POST /api/action/<path>`).
 
 The **native views** are local views too, with the same presenters and the same REST client, drawn with each platform's own toolkit instead of Compose: React + MUI in Kotlin/JS (`:view-native-web`), UIKit (`:view-native-ios`) and Android Views (`:view-native-android`).
 
@@ -267,7 +267,7 @@ graph LR
     subgraph "Client (all platforms)"
         VIEW["Compose View"] --> PRES["Presenter"]
         PRES --> SCOPE["Scope"]
-        PRES --> SVC["Resource calls<br/>→ HTTP repositories"]
+        PRES --> SVC["Actions<br/>→ HttpActionRunner"]
     end
     SVC -->|HTTP/REST| BACK["Backend"]
 ```
@@ -320,7 +320,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
     private suspend fun onEnter() {
         scope.loading = true
 
-        // a resource call: a new instance per use, the request in its constructor
+        // the sign-in: a SCRAM exchange with the authentication service; the answer carries the user's name
         val subject = CredentialsCheck(
             userName = scope.userName ?: "",
             password = scope.password ?: "",
@@ -423,10 +423,11 @@ The domain layer contains:
 
 - **Models** — business entities (`Product`, `Purchase`, `Subject`, etc.)
 - **Repository interfaces** — contracts with search criteria (Query Object Pattern)
+- **Actions** — the use cases the server offers the presentation (`StoreActions`, package `action` of `:store-domain`), each with request and answer types of its own
 
 Models and interfaces are shared across all platforms (`commonMain`). Repository implementations vary: REST client for local views, jOOQ for the backend.
 
-The presentation reaches the repositories through **resource calls** (`framework-domain`, package `resource`): one class per operation, named by its verb (`ProductQuery`, `PurchaseCreate`, …), in a `calls/` package next to the presenter; a write's `run()` opens a transaction. See the [framework-domain README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.domain/README.md#resource-calls).
+The presentation never reaches the repositories: it runs the server's **actions** (`framework-domain`, package `action`) on `RootPresenter.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). Six of them — `/catalog/products`, `/catalog/product`, `/catalog/prices`, `/purchases/page`, `/purchases/receipt` (queries) and `/purchases/checkout` (a command, in one transaction) — answer types of their own (`ProductSummary`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. The server runs them in `StoreActionHandlers` (`:store-persistence`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner` (`POST /api/action/<path>`). See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md) and the [framework-domain README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.domain/README.md#actions).
 
 See [architecture-persistence.md](architecture-persistence.md) for details of the criteria-based repository pattern.
 
@@ -436,7 +437,7 @@ See [architecture-persistence.md](architecture-persistence.md) for details of th
 
 | Implementation | Module | Use |
 |---------------|--------|-----|
-| **REST Client** | `:store-persistence-client` | Local views (Compose) — calls the backend over HTTP |
+| **REST Client** | `:store-persistence-client` | Local views (Compose, native) — calls the backend over HTTP; the presenters use only its action runner |
 | **jOOQ** | `:store-persistence` | Backend — direct database access (H2 or PostgreSQL) |
 
 Both implement the same contract. The REST implementation sends the criteria and the projection as JSON, using the same codec the server uses to read them; the jOOQ implementation translates them into a single SQL query with bind parameters.
@@ -447,7 +448,7 @@ Both implement the same contract. The REST implementation sends the criteria and
 
 HTTP server based on **Javalin** (Java 21) with:
 
-- **REST API** — repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`) and authentication (`/api/auth/…`, only with security on). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` opens the API for a local run
+- **REST API** — the presentation's actions (`/api/action/…`), repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`) and authentication (`/api/auth/…`). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` says it is a local run: then it makes a key at startup, and a restart signs everyone out
 - **Calls carried out once** — every call carries an `X-Request-Id`, and a write sent again gets the first one's answer; the client names the remote transaction it begins, and a user has one at a time, the other begins waiting their turn ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [ADR 0025](adr/0025-one-remote-transaction-per-user-at-a-time.md), [architecture-persistence.md](architecture-persistence.md))
 - **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
@@ -599,7 +600,7 @@ sequenceDiagram
 
     LP->>LS: CredentialsCheck(admin, ***).run()
     LS->>API: POST /api/auth/challenge, POST /api/auth/login (SCRAM-SHA-256)
-    API-->>LS: tokens + user id + server signature (checked), then the name, via the user repository
+    API-->>LS: tokens + user id + display name + server signature (checked)
     LS-->>LP: Subject(id, nickName)
 
     LP->>LP: scope.loading = false
@@ -611,7 +612,7 @@ sequenceDiagram
     Nav->>Nav: app.applyParameters() — offers the content slot
     Nav->>Nav: RestrictedPresenter — there is a subject: goes on
     Nav->>HP: applyParameters(init=true, deepest=true)
-    Note over HP: Creates CartManager, loads the products<br/>(its panels are segments of HomeScope)
+    Note over HP: Creates CartManager, loads the products<br/>(app.fetchProducts() → POST /api/action/catalog/products;<br/>its panels are segments of HomeScope)
     HP->>HP: Hands its scope to the Root slot
 
     Nav->>Nav: release LoginPresenter, then OpenPresenter

@@ -28,7 +28,9 @@ object RepositoryApiDocs {
 
     private val DESCRIPTION = """
         REST access to the Store repositories. Every entity has the same operations, and the client
-        and the server read and write with the same codecs.
+        and the server read and write with the same codecs. The Store's own clients do not use it:
+        they call the actions (`/api/action/…`, tag Actions), each a use case for the user the token
+        names.
 
         **Criteria.** Each filterable field is sent as a `Criterion`: an object carrying one or more
         comparison requests. Requests on the same field combine with `AND`, or with `OR` when the field
@@ -60,12 +62,11 @@ object RepositoryApiDocs {
         caller, id, method and address (the path as sent, with its query string), so a call your HTTP
         client sends again gets the first one's answer and is not made twice.
 
-        **Security.** The server runs with a JWT secret: `/api/repo` and `/api/tx` require
-        `Authorization: Bearer <accessToken>` (the product image is public to read) and `/api/auth`
-        gives the token. It does not start without the secret, unless its configuration says
-        `security.insecure = true` (a local run): then the API is open, `/api/auth` is not served and
-        the roles below decide nothing — but the password stays write-only and the key of a new row
-        the server's. What each role may do with each entity — the rows it reaches, the fields it
+        **Security.** The server always runs with a JWT secret: `/api/repo`, `/api/tx` and
+        `/api/action` require `Authorization: Bearer <accessToken>` (the product image is public to
+        read) and `/api/auth` gives the token. Without `security.jwt.secret` it does not start, unless
+        its configuration says `security.insecure = true` (a local run): then it makes a secret of its
+        own at startup, and a restart signs everyone out. What each role may do with each entity — the rows it reaches, the fields it
         reads (as they are or masked), the fields it writes — is the entity's data policy. Projecting,
         filtering or sorting by a field the caller's roles do not read is refused with 403, naming the
         field; the alternative groups of a criteria (`anyOf`) are server-side only, and refused with
@@ -117,12 +118,13 @@ object RepositoryApiDocs {
         config.version = "1.0.0"
         config.description = DESCRIPTION
         entities.forEach { config.tag(it.name, it.scope) }
+        config.tag("Actions", "The use cases of the presentation, for the user the token names.")
         config.tag("Transaction", "Client-driven remote transactions.")
-        config.tag("Auth", "Challenge–response login. Not served when the server runs without security (`security.insecure`).")
+        config.tag("Auth", "Challenge–response login.")
         config.schemas.putAll(schemas(entities))
         config.parameters.putAll(parameters())
-        // security is optional in the document: it covers both server modes
-        config.raw["security"] = listOf(mapOf("bearerAuth" to emptyList<String>()), emptyMap<String, Any>())
+        // every call but a public one (the login's) carries the token: the server always runs with security
+        config.raw["security"] = listOf(mapOf("bearerAuth" to emptyList<String>()))
     }
 
     // :: Documento
@@ -157,8 +159,8 @@ object RepositoryApiDocs {
                 "password" to string(
                     "**Write-only.** Accepted on insert and update; never returned — projecting it is refused (403). It " +
                         "comes encrypted with the session's `publicKey` (RSA-OAEP with SHA-256, the JCE's " +
-                        "`RSA/ECB/OAEPWithSHA-256AndMGF1Padding`), in Base64 — as typed only when the server runs without " +
-                        "security. One that does not decrypt, or is blank, is refused (400).",
+                        "`RSA/ECB/OAEPWithSHA-256AndMGF1Padding`), in Base64. One that does not decrypt, or is blank, is " +
+                        "refused (400).",
                 ) + mapOf("writeOnly" to true),
                 "name" to string("Display name."),
                 "roles" to string("Comma-separated roles (`ADMIN`, `MANAGER`, `CUSTOMER`)."),
@@ -276,6 +278,7 @@ object RepositoryApiDocs {
             "publicKey" to string("RSA public key (Base64) to encrypt a password sent on a user write."),
             "intentSignKey" to string("Per-user key the web clients use to sign navigation intents."),
             "serverSignature" to string("On login only: the Base64 SCRAM server signature. A client that does not get the one it expects is not talking to the real server."),
+            "displayName" to string("On login only: the name the user goes by, for the screens to show."),
         )
 
         return schemas
@@ -294,12 +297,12 @@ object RepositoryApiDocs {
                 "succeeded is carried out once per caller, id, method and address (the path as sent, with its query string): the same " +
                 "call again, within two minutes, gets the first one's answer; one that arrives while the first is still running waits " +
                 "for it, and gets 409 if it has not ended in 30 seconds. The same id on another method or address is another call. " +
-                "The caller is the authenticated user and its `X-Client-Id` (the `X-Client-Id` alone without security).",
+                "The caller is the authenticated user and its `X-Client-Id`.",
         ),
         "ClientId" to mapOf(
             "name" to "X-Client-Id", "in" to "header", "required" to false, "schema" to mapOf("type" to "string"),
             "description" to "Identifies the client instance. A remote transaction belongs to the authenticated user **and** this id — " +
-                "send the same one on every call of the transaction —, or to this id alone when the server runs without security.",
+                "send the same one on every call of the transaction.",
         ),
     )
 
@@ -546,7 +549,7 @@ object RepositoryApiDocs {
                     tag, "Open a remote transaction",
                     "The client names the transaction (`txId`), so that a begin whose answer is lost can be rolled back by " +
                         "that id; the same begin again answers the transaction already open. The owner is the authenticated " +
-                        "user and its `X-Client-Id` or, without security, the `X-Client-Id`. While it is open, a write of the " +
+                        "user and its `X-Client-Id`. While it is open, a write of the " +
                         "same owner **without** `X-Tx-Id` is refused with 409. A user has one transaction of its own at a " +
                         "time, whatever `X-Client-Id` it sends: another begin waits its turn for a few seconds, then gets 429. " +
                         "A transaction idle for a few seconds, or open for too long, is rolled back by the server: a call " +
@@ -756,7 +759,7 @@ object RepositoryApiDocs {
         }
         return linkedMapOf(
             "400" to error(invalid),
-            "401" to error("Missing or invalid token (security on)."),
+            "401" to error("Missing or invalid token."),
             "403" to error(
                 "The caller's roles do not allow the operation, or a field it names (the message lists them). " +
                     "Or `X-Tx-Id` names someone else's transaction.",

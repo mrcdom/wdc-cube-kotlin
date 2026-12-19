@@ -48,7 +48,7 @@ internal object AuthApiController {
             // too many failures for the user: TooManyRequestsException, 429 with Retry-After
             val result = authService.login(body.userName, body.proof, body.nonce)
                 ?: return@post RestResponse.status(401, mapOf("error" to "Invalid credentials"))
-            tokens(result) + ("serverSignature" to result.serverSignature)
+            tokens(result) + ("serverSignature" to result.serverSignature) + ("displayName" to result.displayName)
         }
 
         routes.post("/api/auth/refresh", doc = RepositoryApiDocs.authDoc("refresh")) { call ->

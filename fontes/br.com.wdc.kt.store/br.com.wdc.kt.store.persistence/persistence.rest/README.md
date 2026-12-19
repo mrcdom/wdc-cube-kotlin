@@ -6,8 +6,9 @@ REST endpoints of the repositories, on top of [`framework-rest`](../../../br.com
 |---|---|
 | `/api/repo/<entity>/…` | The repository operations (`insert`, `update`, `delete`, `count`, `fetch`, `fetch-page`, `fetch-by-id`, `GET {id}`), for `user`, `product`, `purchase` and `purchase-item` |
 | `/api/repo/product/{id}/image` | The product image: `GET` (public; `?size=N` scales it down; 204 without an image, 404 without the product; revalidated by `ETag`) and `PUT` (checked as an update of the `image` field). The images served are cached in memory (`ProductImageCache`), cleared after the commit of a change |
+| `/api/action/<path>` | The presentation's actions (`StoreActions`: `/catalog/products`, `/catalog/product`, `/catalog/prices`, `/purchases/page`, `/purchases/receipt`, `/purchases/checkout`), `POST`, run by `StoreActionHandlers.invoker` for the user the token names (401 without one); the checkout in one transaction. What the presenters use |
 | `/api/tx/…` | Client-driven remote transaction (`begin`, with the id the client names it by, `commit`, `rollback`, `status`) |
-| `/api/auth/…` | SCRAM-SHA-256 login (`challenge`, `login`), session renewal and logout — only with security on; limited per client address (`security.auth.requestsPerMinute`) and, on failed sign-ins, per user (`LoginThrottle`, counted in the database); 429 with `Retry-After` above either |
+| `/api/auth/…` | SCRAM-SHA-256 login (`challenge`, `login`), session renewal and logout — served whenever the authentication service is registered (always, in the backend); limited per client address (`security.auth.requestsPerMinute`) and, on failed sign-ins, per user (`LoginThrottle`, counted in the database); 429 with `Retry-After` above either |
 | `/openapi.json` | The API's OpenAPI description, derived from the domain |
 
 Each controller configures the `RepositoryRpc` of its entity, which reads and writes with the domain codec — the same one the client uses. **Access is decided by the entity's data policy** (package `security`, on `framework-rest`'s [data policy](../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.rest/README.md#data-policy)) — the only authorization of the repository API; the routes only require an authenticated caller. Every write is atomic, and carried out once per call (`X-Request-Id`); errors are mapped to status codes (400, 401, 403, 404, 409, 410 for an unknown or expired remote transaction, 429).
@@ -30,6 +31,6 @@ Each controller configures the `RepositoryRpc` of its entity, which reads and wr
 - Projecting, filtering or sorting by a field the caller's roles do not read is 403, naming it; the alternative groups of a criteria (`anyOf`) are refused (400).
 - The security context carries the user's **role names** (`Role.ADMIN`, `CUSTOMER`, `MANAGER`); roles carry no permissions of their own.
 
-`RepositoryApiRoutes.create()` builds the `RestApi`; `RepositoryApiRoutes.configure(config)` installs it on a Javalin. Used by the backend and the tests. Security is on if an `AuthenticationService` is registered when the API is built.
+`RepositoryApiRoutes.create()` builds the `RestApi`; `RepositoryApiRoutes.configure(config)` installs it on a Javalin. Used by the backend and the tests. Security is on if an `AuthenticationService` is registered when the API is built; the backend always registers one, so only a test builds the API without it.
 
 See the [persistence architecture](../../../../docs/architecture-persistence.md#rest-api) and the [security architecture](../../../../docs/security-architecture.md).

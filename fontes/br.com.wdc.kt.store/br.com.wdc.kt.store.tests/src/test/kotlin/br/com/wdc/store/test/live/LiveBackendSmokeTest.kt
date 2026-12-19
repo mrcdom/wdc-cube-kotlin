@@ -3,9 +3,13 @@ package br.com.wdc.store.test.live
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.domain.action.HttpActionRunner
+import br.com.wdc.framework.domain.action.run
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.StoreTransactions
+import br.com.wdc.store.domain.action.Checkout
+import br.com.wdc.store.domain.action.CheckoutLine
+import br.com.wdc.store.domain.action.StoreActions
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.purchase.Purchase
@@ -24,10 +28,6 @@ import br.com.wdc.store.persistence.client.HttpUserRepository
 import br.com.wdc.store.persistence.client.OkHttpTransport
 import br.com.wdc.store.persistence.client.RestAuthClient
 import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestTransactionService
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
-import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
-import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * End-to-end smoke test against a **running backend**, along the same path as a REST client (Compose, native):
- * login, catalog, checkout in a remote transaction and statement.
+ * login, catalog, checkout (the server's action) and statement.
  *
  * Only runs with `STORE_LIVE_BACKEND_URL` in the environment (e.g. `http://localhost:8080`); without it, it is
  * skipped. The backend must have security on and the demo seed (user `fulano`). **It writes a purchase to that
@@ -78,22 +78,12 @@ class LiveBackendSmokeTest {
             runBlocking { products.insert(Product().apply { name = "x"; price = 1.5; description = "x" }) }
         }
 
-        // checkout, in the remote transaction the REST client registers
+        // checkout: the server's action, for the user the token names
         val before = purchases.count(PurchaseCriteria())
-        // as a client application: the calls reach the repositories through their BEANs (no server in this JVM)
-        val serverSide = StoreTransactions.BEAN.getOrNull()
-        val serverPurchases = PurchaseRepository.BEAN.getOrNull()
-        StoreTransactions.BEAN.set(RestTransactionService(transport))
-        PurchaseRepository.BEAN.set(purchases)
-        val purchaseId = try {
-            CartManager().apply {
-                addProduct(ProductInfo().apply { id = catalog[0].id!!; price = catalog[0].price!!; name = catalog[0].name }, 2)
-                addProduct(ProductInfo().apply { id = catalog[1].id!!; price = catalog[1].price!!; name = catalog[1].name }, 1)
-            }.commit(Subject().apply { id = me.id })
-        } finally {
-            StoreTransactions.BEAN.set(serverSide)
-            PurchaseRepository.BEAN.set(serverPurchases)
-        }
+        val purchaseId = HttpActionRunner(transport).run(
+            StoreActions.checkout,
+            Checkout("smoke-" + System.nanoTime(), listOf(CheckoutLine(catalog[0].id!!, 2), CheckoutLine(catalog[1].id!!, 1))),
+        )
         assertNotNull(purchaseId)
         assertEquals(before + 1, purchases.count(PurchaseCriteria()))
 

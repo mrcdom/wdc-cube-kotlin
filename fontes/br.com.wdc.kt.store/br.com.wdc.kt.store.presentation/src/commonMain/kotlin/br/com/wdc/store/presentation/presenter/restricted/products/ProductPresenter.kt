@@ -1,5 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.products
 
+import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -13,7 +14,6 @@ import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
-import br.com.wdc.store.presentation.presenter.restricted.products.calls.ProductQuery
 
 class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ProductScope>(app, ProductScope()) {
 
@@ -46,7 +46,7 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
         }
 
         if (scope.product == null || newProductId != oldProductId) {
-            scope.product = ProductQuery(productId = newProductId).run()
+            scope.product = app.fetchProduct(newProductId)
         }
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put

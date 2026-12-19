@@ -247,8 +247,8 @@ sequenceDiagram
     SCH->>CR: snapshot change → recomposition
     Note over View: Renders: spinner + disabled fields
 
-    P->>API: CredentialsCheck(userName, password).run()
-    API-->>P: Subject(id, nickName)
+    P->>API: CredentialsCheck(userName, password).run() — SCRAM over /api/auth
+    API-->>P: Subject(id, nickName), both from the sign-in's answer
 
     P->>S: scope.loading = false
     P->>P: app.startSession(subject), then HomeKeys(app).flip()

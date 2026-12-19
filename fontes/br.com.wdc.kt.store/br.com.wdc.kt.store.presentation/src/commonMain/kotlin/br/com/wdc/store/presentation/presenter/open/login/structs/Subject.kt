@@ -4,8 +4,6 @@ import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.InputCoerceUtils
-import br.com.wdc.store.domain.user.User
-import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class Subject : Externalizable {
 
@@ -35,23 +33,5 @@ class Subject : Externalizable {
             }
         }
         input.endObject()
-    }
-
-    companion object {
-        fun projection(): User {
-            val pv = ProjectionValues
-            val prj = User()
-            prj.id = pv.i64
-            prj.name = pv.str
-            return prj
-        }
-
-        fun create(src: User?): Subject? {
-            if (src == null) return null
-            val tgt = Subject()
-            tgt.id = src.id
-            tgt.nickName = src.name
-            return tgt
-        }
     }
 }

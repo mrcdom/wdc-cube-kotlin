@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.ios
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.framework.commons.concurrent.IosScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -18,14 +19,14 @@ import platform.UIKit.*
 /**
  * Initializes platform services (serialization, HTTP transport, repositories).
  */
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
 }
 
 /**
@@ -35,13 +36,13 @@ private fun initializePlatform(baseUrl: String) {
 @OptIn(ExperimentalForeignApi::class)
 fun createRootViewController(baseUrl: String): UIViewController {
     // Initialize platform services
-    initializePlatform(baseUrl)
+    val actions = initializePlatform(baseUrl)
 
     // Configure view utilities
     ViewUtils.baseUrl = baseUrl
 
     // Create the application (it holds the view catalog)
-    val app = IosNativeRootPresenter()
+    val app = IosNativeRootPresenter(actions)
 
     // Create root ViewController
     val viewController = UIViewController()

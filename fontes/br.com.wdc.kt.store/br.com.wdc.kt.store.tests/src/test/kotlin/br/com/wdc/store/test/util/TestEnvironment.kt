@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.util
 
+import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.persistence.rest.ProductImageCache
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -19,8 +20,13 @@ import java.nio.file.Paths
 
 class TestEnvironment(
     private val dbName: String = "wedocode-store",
-    /** With a secret, security is on (authentication service + access control); `null` = no security. */
-    private val jwtSecret: String? = null,
+    /**
+     * The key of the authentication service: security is always on, as in the backend, so a sign-in goes through it and
+     * the actions have a caller.
+     */
+    private val jwtSecret: String = TEST_JWT_SECRET,
+    /** How the instances tell each other of the sessions that end; `null` = by the database's kind (as the backend). */
+    private val sessionEvents: SessionEvents? = null,
     /** What goes between the repositories and the database: a test that makes the database fail wraps it here. */
     private val wrapDataSource: (javax.sql.DataSource) -> javax.sql.DataSource = { it },
 ) : StoreTestEnvironment {
@@ -50,12 +56,10 @@ class TestEnvironment(
         StoreConfig.Internals.setLogDir(basePath.resolve("log"))
         StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
-        // login without an authentication service checks the password digest in the presentation
+        // the sign-in's SCRAM exchange is computed in the presentation, with the platform's crypto
         CryptoProvider.BEAN.set(JceCryptoProvider())
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        if (jwtSecret != null) {
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp)
-        }
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp, events = sessionEvents)
 
         userRepo = UserRepository.BEAN.get()
         productRepo = ProductRepository.BEAN.get()
@@ -77,3 +81,6 @@ class TestEnvironment(
         ProductImageCache.clear()
     }
 }
+
+/** The JWT secret of the tests: long enough for the rule the backend applies, and known to be no secret. */
+const val TEST_JWT_SECRET = "test-secret-with-enough-length-0123456789"

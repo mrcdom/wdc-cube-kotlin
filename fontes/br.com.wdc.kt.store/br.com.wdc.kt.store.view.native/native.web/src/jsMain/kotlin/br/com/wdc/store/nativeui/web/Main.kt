@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.web
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.JsScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
@@ -9,10 +10,6 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.JsSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JsCryptoProvider
@@ -45,7 +42,7 @@ private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 /** REST configuration holding the auth client with the user's intent signing secret. */
 private lateinit var platformConfig: RestConfig
 
-private class JsRootPresenter : RootPresenter() {
+private class JsRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
@@ -86,7 +83,7 @@ private class JsRootPresenter : RootPresenter() {
     override fun createSessionStorage(): SessionStorage = JsSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -96,7 +93,7 @@ private fun initializePlatform(baseUrl: String) {
     val transport = JsHttpTransport(baseUrl)
     val config = RestConfig(transport)
     platformConfig = config
-    RestRepositoryBootstrap.initialize(config, JsCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JsCryptoProvider())
 }
 
 fun main() {
@@ -116,9 +113,9 @@ fun main() {
     }
 
     val baseUrl = window.location.origin
-    initializePlatform(baseUrl)
+    val actions = initializePlatform(baseUrl)
 
-    val app = JsRootPresenter()
+    val app = JsRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
 
 

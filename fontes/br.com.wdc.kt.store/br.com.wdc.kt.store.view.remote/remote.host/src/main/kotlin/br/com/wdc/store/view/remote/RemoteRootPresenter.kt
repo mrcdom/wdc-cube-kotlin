@@ -8,7 +8,9 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.domain.action.LocalActionRunner
 import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.persistence.action.StoreActionHandlers
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
@@ -56,6 +58,9 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
 
     override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
+
+    /** Inside the server: each action runs here, for the user signed in to this session. */
+    override val actions = LocalActionRunner(StoreActionHandlers.invoker) { subject?.id }
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */
     override fun keepsSessionWithoutConnection(): Boolean = subject != null

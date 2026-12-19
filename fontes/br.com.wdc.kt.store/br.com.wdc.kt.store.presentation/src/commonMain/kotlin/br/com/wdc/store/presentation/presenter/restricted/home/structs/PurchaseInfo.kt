@@ -1,13 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.home.structs
 
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.domain.purchase.PurchaseRepository
+import br.com.wdc.store.domain.action.PurchaseSummary
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.domain.product.Product
-import br.com.wdc.store.domain.purchase.Purchase
-import br.com.wdc.store.domain.purchaseitem.PurchaseItem
-import br.com.wdc.framework.domain.projection.ProjectionValues
 
 class PurchaseInfo : ScopeValue {
 
@@ -28,51 +23,11 @@ class PurchaseInfo : ScopeValue {
     }
 
     companion object {
-        fun projectionWithItems(): Purchase {
-            val pv = ProjectionValues
-
-            val prdPrj = Product()
-            prdPrj.name = pv.str
-
-            val itemPrj = PurchaseItem()
-            itemPrj.price = pv.f64
-            itemPrj.amount = pv.i32
-            itemPrj.product = prdPrj
-
-            val prj = Purchase()
-            prj.id = pv.i64
-            prj.buyDate = pv.instant
-            prj.items = pv.singletonList(itemPrj, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
-
-            return prj
-        }
-
-        fun create(src: Purchase?): PurchaseInfo? {
-            if (src == null) return null
-
-            val pv = ProjectionValues
-
-            val tgt = PurchaseInfo()
-            tgt.id = src.id ?: -1L
-
-            tgt.date = src.buyDate?.toEpochMilliseconds() ?: 115754400000L
-            val itemsList = mutableListOf<String>()
-
-            var total = 0.0
-            for (item in src.items ?: emptyList()) {
-                val price = item.price ?: 0.0
-                val amount = item.amount ?: 0
-                total += price * amount
-
-                if (item.product != null && !item.product!!.name.isNullOrBlank()) {
-                    itemsList.add(item.product!!.name!!)
-                }
-            }
-
-            tgt.total = total
-            tgt.items = itemsList
-
-            return tgt
+        fun of(purchase: PurchaseSummary): PurchaseInfo = PurchaseInfo().also {
+            it.id = purchase.id
+            it.date = purchase.purchasedAt
+            it.total = purchase.total
+            it.items = purchase.productNames
         }
     }
 }

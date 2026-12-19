@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
@@ -27,7 +28,8 @@ import kotlin.reflect.KClass
  * everything here.
  */
 class AndroidNativeRootPresenter(
-    private val persistentStorage: AndroidPersistentSessionStorage
+    private val persistentStorage: AndroidPersistentSessionStorage,
+    override val actions: ActionRunner,
 ) : RootPresenter() {
 
     override fun updateHistory() { /* No browser history on Android */ }

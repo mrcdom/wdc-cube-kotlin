@@ -1,5 +1,7 @@
 package br.com.wdc.store.persistence.client
 
+import br.com.wdc.framework.domain.action.ActionAnswer
+
 /**
  * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, session token,
  * remote transaction), the renewal of the session when the server refuses its token, and reading each kind of answer. A
@@ -45,6 +47,16 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
 
     override suspend fun getJsonPublic(path: String): String =
         send("GET", path, null, null, authorization = null, txId = null, requestId = newId()).textOrThrow()
+
+    override suspend fun post(path: String, body: String, public: Boolean): ActionAnswer {
+        val bytes = body.encodeToByteArray()
+        val answer = if (public) {
+            send("POST", path, bytes, JSON_CONTENT_TYPE, authorization = null, txId = null, requestId = newId())
+        } else {
+            session("POST", path, bytes, JSON_CONTENT_TYPE)
+        }
+        return ActionAnswer(answer.status, answer.text())
+    }
 
     override suspend fun getBytes(path: String): ByteArray? {
         val answer = session("GET", path, null, null)

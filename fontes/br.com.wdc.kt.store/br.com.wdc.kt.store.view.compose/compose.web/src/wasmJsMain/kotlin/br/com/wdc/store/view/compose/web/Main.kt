@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.web
 
+import br.com.wdc.framework.domain.action.ActionRunner
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,7 +42,7 @@ private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 /** REST configuration holding the auth client with the user's intent signing secret. */
 private lateinit var platformConfig: RestConfig
 
-private class ComposeRootPresenter : RootPresenter() {
+private class ComposeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
@@ -83,7 +84,7 @@ private class ComposeRootPresenter : RootPresenter() {
     override fun createSessionStorage(): SessionStorage = WasmSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String) {
+private fun initializePlatform(baseUrl: String): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -93,15 +94,15 @@ private fun initializePlatform(baseUrl: String) {
     val transport = WasmHttpTransport(baseUrl)
     val config = RestConfig(transport)
     platformConfig = config
-    RestRepositoryBootstrap.initialize(config, WasmCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, WasmCryptoProvider())
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val baseUrl = getBaseUrl()
-    initializePlatform(baseUrl)
+    val actions = initializePlatform(baseUrl)
 
-    val app = ComposeRootPresenter()
+    val app = ComposeRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
 
 
