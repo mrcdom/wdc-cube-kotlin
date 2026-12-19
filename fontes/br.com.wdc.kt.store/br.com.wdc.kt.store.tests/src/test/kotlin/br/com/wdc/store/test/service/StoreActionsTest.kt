@@ -1,16 +1,23 @@
 package br.com.wdc.store.test.service
 
-import br.com.wdc.framework.domain.action.ActionException
-import br.com.wdc.framework.domain.action.LocalActionRunner
-import br.com.wdc.framework.domain.action.run
-import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.action.Checkout
-import br.com.wdc.store.domain.action.CheckoutLine
-import br.com.wdc.store.domain.action.PageRequest
-import br.com.wdc.store.domain.action.StoreActions
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiError
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.store.api.StoreApi
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductPricesQuery
+import br.com.wdc.store.api.product.ProductQuery
+import br.com.wdc.store.api.product.ProductStructs
+import br.com.wdc.store.api.purchase.PurchaseCreate
+import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine
+import br.com.wdc.store.api.purchase.PurchaseStructs
+import br.com.wdc.store.api.purchase.PurchasesPageQuery
+import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.persistence.action.StoreActionHandlers
 import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
@@ -22,7 +29,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -30,8 +36,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * The server's actions, in process, for a caller: through their codecs, as over the network. Each answers for the
- * caller, whoever the request names; each failure it declares comes back as that failure.
+ * The Store's actions, in process, for a caller: through their codecs, as over the network. Each answers for the
+ * caller, whoever the request names; each error it declares comes back as that error.
  */
 class StoreActionsTest {
 
@@ -43,14 +49,21 @@ class StoreActionsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreActionHandlers.invoker, throughCodecs = true) { userId }
+    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId }
 
     // the id read at each call: the database, and on PostgreSQL its ids, are made again before each test
-    private val fulano = LocalActionRunner(StoreActionHandlers.invoker, throughCodecs = true) { DBReset.FULANO_ID }
+    private val fulano = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { DBReset.FULANO_ID }
+
+    private fun purchasesOf(runner: LocalActionRunner<Long>) =
+        runBlocking { runner.run(PurchasesPageQuery(page = 0, pageSize = 10)).page }
+
+    /** The error [action] answers; fails if it answers anything else. */
+    private fun errorOf(runner: LocalActionRunner<Long>, action: ApiAction<*>): ApiError =
+        assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     @Test
-    fun theHandlers_areExactlyTheDeclaredActions() {
-        StoreActionHandlers.registry().requireExactly(StoreActions.ALL)
+    fun theImplementations_areExactlyTheDeclaredActions() {
+        StoreApiImpls.registry().requireExactly(StoreApi.ALL)
     }
 
     @Test
@@ -58,91 +71,86 @@ class StoreActionsTest {
         val subject = CredentialsCheck(userName = "admin", password = "admin").run()
         assertEquals(DBReset.ADMIN_ID, subject!!.id)
         assertEquals("John Smith", subject.nickName, "the sign-in answers the name the user goes by")
-        assertNull(CredentialsCheck(userName = "admin", password = "wrong").run())
+        assertEquals(null, CredentialsCheck(userName = "admin", password = "wrong").run())
     }
 
     @Test
     fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runBlocking {
-        val ball = fulano.run(StoreActions.product, DBReset.WILSON_BALL_ID)
+        val ball = fulano.run(ProductQuery(DBReset.WILSON_BALL_ID)).product
         assertEquals("Wilson Ball", ball.name)
         assertFalse(ball.description.isNullOrBlank())
-        val missing = assertThrows(ActionException::class.java) {
-            runBlocking { fulano.run(StoreActions.product, 987_654L) }
-        }
-        assertSame(StoreActions.ProductNotFound, missing.error)
+        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(fulano, ProductQuery(987_654L)))
 
-        val list = fulano.run(StoreActions.products)
+        val list = fulano.run(ProductListQuery()).products
         assertEquals(
             listOf("Italian Design Coffee Maker", "Thread Seal Tape", "USB Flash Drive 2GB", "Wilson Ball"),
             list.map { it.name },
         )
+        assertTrue(list.all { it.description == null }, "a list brings no description")
+        assertEquals(2, fulano.run(ProductListQuery(limit = 2)).products.size)
     }
 
     @Test
     fun prices_leaveOutAProductThatIsGone() = runBlocking {
-        val prices = fulano.run(StoreActions.prices, listOf(DBReset.WILSON_BALL_ID, 987_654L))
+        val prices = fulano.run(ProductPricesQuery(listOf(DBReset.WILSON_BALL_ID, 987_654L))).prices
         assertEquals(listOf(DBReset.WILSON_BALL_ID to 45.30), prices.map { it.productId to it.price })
     }
 
     @Test
     fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runBlocking {
-        val purchaseId = fulano.run(
-            StoreActions.checkout,
-            Checkout("c1", listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 2), CheckoutLine(DBReset.FLASH_DRIVE_2GB_ID, 1))),
-        )
+        val lines = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 2), PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1))
+        val purchaseId = fulano.run(PurchaseCreate(Checkout("c1", lines))).purchaseId
 
         val purchase = env.purchaseRepo.fetchById(purchaseId)!!
         assertEquals(DBReset.FULANO_ID, purchase.userId, "the purchase is the caller's")
         val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchaseId)).associate { it.productId to it.price }
         assertEquals(mapOf(DBReset.WILSON_BALL_ID to 45.30, DBReset.FLASH_DRIVE_2GB_ID to 16.0), items)
 
-        val page = fulano.run(StoreActions.purchases, PageRequest(page = 0, pageSize = 10))
+        val page = purchasesOf(fulano)
         assertEquals(purchaseId, page.items.first().id, "the newest purchase comes first")
         assertEquals(2 * 45.30 + 16.0, page.items.first().total, 1e-9)
 
-        val receipt = fulano.run(StoreActions.receipt, purchaseId)!!
+        val receipt = fulano.run(ReceiptQuery(purchaseId)).receipt
         assertEquals(2 * 45.30 + 16.0, receipt.total, 1e-9)
         assertEquals(listOf("Wilson Ball", "USB Flash Drive 2GB"), receipt.lines.map { it.productName })
-        assertNull(
-            actionsOf(DBReset.BEOTRANO_ID).run(StoreActions.receipt, purchaseId),
-            "someone else's purchase does not exist",
-        )
-        assertTrue(actionsOf(DBReset.BEOTRANO_ID).run(StoreActions.purchases, PageRequest(0, 10)).items.none { it.id == purchaseId })
+        val beotrano = actionsOf(DBReset.BEOTRANO_ID)
+        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(beotrano, ReceiptQuery(purchaseId)), "someone else's purchase does not exist")
+        assertTrue(purchasesOf(beotrano).items.none { it.id == purchaseId })
     }
 
     @Test
-    fun checkout_ofACartTheServerRefuses_writesNothing() = runBlocking {
-        val before = fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems
-        val ball = listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 1))
+    fun checkout_ofACartTheServerRefuses_writesNothing() {
+        val before = purchasesOf(fulano).totalItems
+        val ball = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))
         for ((checkout, error) in listOf(
-            Checkout("c1", emptyList()) to StoreActions.InvalidCartItem,
-            Checkout("c1", listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 0))) to StoreActions.InvalidCartItem,
-            Checkout("", ball) to StoreActions.InvalidCartItem,
-            Checkout("a".repeat(65), ball) to StoreActions.InvalidCartItem,
-            Checkout("not an id", ball) to StoreActions.InvalidCartItem,
-            Checkout("c1", ball + CheckoutLine(987_654L, 1)) to StoreActions.ProductNotFound,
+            Checkout("c1", emptyList()) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("", ball) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("a".repeat(65), ball) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("not an id", ball) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("c1", ball + PurchaseLine(987_654L, 1)) to PurchaseStructs.Error.PRODUCT_NOT_FOUND,
         )) {
-            val refused = assertThrows(ActionException::class.java) { runBlocking { fulano.run(StoreActions.checkout, checkout) } }
-            assertSame(error, refused.error, "$checkout")
+            assertSame(error, errorOf(fulano, PurchaseCreate(checkout)), "$checkout")
         }
-        assertEquals(before, fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems)
+        assertEquals(before, purchasesOf(fulano).totalItems)
     }
 
     /** The answer of a checkout was lost, and the client sends it again: the purchase it made, and nothing bought twice. */
     @Test
     fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
-        val before = fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems
-        val checkout = Checkout("lost-answer", listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 1)))
-        val first = fulano.run(StoreActions.checkout, checkout)
-        assertEquals(first, fulano.run(StoreActions.checkout, checkout))
+        val before = purchasesOf(fulano).totalItems
+        val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
+        suspend fun buy(runner: LocalActionRunner<Long>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
+        val first = buy(fulano, checkout)
+        assertEquals(first, buy(fulano, checkout))
         // the id names the attempt, not its lines: the lines of a repeat are not read again
-        assertEquals(first, fulano.run(StoreActions.checkout, checkout.copy(lines = listOf(CheckoutLine(DBReset.FLASH_DRIVE_2GB_ID, 3)))))
-        assertEquals(before + 1, fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems)
+        assertEquals(first, buy(fulano, checkout.copy(lines = listOf(PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 3)))))
+        assertEquals(before + 1, purchasesOf(fulano).totalItems)
 
-        assertNotEquals(first, fulano.run(StoreActions.checkout, checkout.copy(checkoutId = "another")), "another id, another purchase")
-        val beotranos = actionsOf(DBReset.BEOTRANO_ID).run(StoreActions.checkout, checkout)
+        assertNotEquals(first, buy(fulano, checkout.copy(checkoutId = "another")), "another id, another purchase")
+        val beotranos = buy(actionsOf(DBReset.BEOTRANO_ID), checkout)
         assertNotEquals(first, beotranos, "the id is the caller's: the same one from someone else is their own purchase")
-        assertNull(fulano.run(StoreActions.receipt, beotranos))
+        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(fulano, ReceiptQuery(beotranos)))
     }
 
     /**
@@ -151,28 +159,29 @@ class StoreActionsTest {
      */
     @Test
     fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runBlocking {
-        val before = fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems
+        val before = purchasesOf(fulano).totalItems
         repeat(10) { round ->
-            val checkout = Checkout("at-once-$round", listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 1)))
-            val answers = (1..2).map { async(Dispatchers.IO) { fulano.run(StoreActions.checkout, checkout) } }.awaitAll()
+            val checkout = PurchaseCreate(Checkout("at-once-$round", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
+            val answers = (1..2).map { async(Dispatchers.IO) { fulano.run(checkout).purchaseId } }.awaitAll()
             assertEquals(1, answers.toSet().size, "round $round: $answers")
         }
-        assertEquals(before + 10, fulano.run(StoreActions.purchases, PageRequest(0, 10)).totalItems)
+        assertEquals(before + 10, purchasesOf(fulano).totalItems)
     }
 
     @Test
     fun aPageOutsideTheCap_isTheRequestsFault() {
-        for (request in listOf(PageRequest(-1, 10), PageRequest(0, 0), PageRequest(0, 1001))) {
-            assertThrows(InvalidRequestException::class.java) { runBlocking { fulano.run(StoreActions.purchases, request) } }
+        for (request in listOf(PurchasesPageQuery(-1, 10), PurchasesPageQuery(0, 0), PurchasesPageQuery(0, 1001))) {
+            assertSame(Api.Error.INVALID_INPUT, errorOf(fulano, request), "$request")
         }
     }
 
     @Test
     fun withoutACaller_everyActionIsRefused() {
         val nobody = actionsOf(null)
-        assertThrows(UnauthenticatedException::class.java) { runBlocking { nobody.run(StoreActions.products) } }
-        assertThrows(UnauthenticatedException::class.java) {
-            runBlocking { nobody.run(StoreActions.checkout, Checkout("c1", listOf(CheckoutLine(DBReset.WILSON_BALL_ID, 1)))) }
-        }
+        assertSame(Api.Error.SESSION_EXPIRED, errorOf(nobody, ProductListQuery()))
+        assertSame(
+            Api.Error.SESSION_EXPIRED,
+            errorOf(nobody, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))),
+        )
     }
 }

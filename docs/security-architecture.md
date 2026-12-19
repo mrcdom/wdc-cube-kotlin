@@ -29,7 +29,7 @@ How WDC Store protects its data and its sessions, and why it is built this way: 
 | Administrator | Everything on the data | Read passwords back |
 | Network observer | See the traffic | Read credentials — assumes TLS in production (the login exchange can't be replayed, but a captured one lets an observer guess the password offline at a PBKDF2 run per guess) |
 
-Every client is assumed to be modifiable. The Compose and native views run the presenters **on the user's device** and reach the data through the server's actions over HTTP (`/api/action`), so their code is no more trustworthy than a hand-written HTTP call — which can also reach the repository API (`/api/repo`, `/api/tx`), still served though the presenters no longer use it.
+Every client is assumed to be modifiable. The Compose and native views run the presenters **on the user's device** and reach the data through the server's actions over HTTP (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), so their code is no more trustworthy than a hand-written HTTP call — which can also reach the repository API (`/api/repo`, `/api/tx`), still served though the presenters no longer use it.
 
 Out of scope: denial of service, the hosting infrastructure, and the security of the database server itself.
 
@@ -48,13 +48,13 @@ graph LR
         HC["Any HTTP client"]
     end
     subgraph Trusted["Trusted — runs on the server"]
-        ACT["Actions<br/><small>handlers, for the caller</small>"]
+        ACT["Actions<br/><small>implementations, for the caller</small>"]
         REST["Repository API<br/><small>data policies</small>"]
         HOST["Remote view host<br/><small>presenters on the server</small>"]
         REPO["Repositories"]
     end
-    CV -->|"HTTP + JWT: /api/action"| ACT
-    NV -->|"HTTP + JWT: /api/action"| ACT
+    CV -->|"HTTP + JWT: /api/products…, /api/purchases…"| ACT
+    NV -->|"HTTP + JWT: /api/products…, /api/purchases…"| ACT
     HC -->|"HTTP + JWT"| ACT
     HC -->|"HTTP + JWT: /api/repo"| REST
     RR -->|"WebSocket: events"| HOST
@@ -65,17 +65,17 @@ graph LR
 
 | View | Where the presenters run | What crosses the boundary | Who authorizes |
 |------|--------------------------|---------------------------|----------------|
-| **Compose** (web, desktop, Android, iOS) and **native** (web, Android, iOS) | On the device | Action calls: each action's own request, never a criteria, a projection or an entity | The action's **handler**, for the user the token names |
-| **Remote React** | On the server | Events with their form data; scopes back | The same **handlers**, run in process for the session's user; the **presenter** decides what goes into its scope |
-| **External HTTP clients** | — | Action calls; repository calls (`/api/repo`) | The handlers; the data policies |
+| **Compose** (web, desktop, Android, iOS) and **native** (web, Android, iOS) | On the device | Action calls: each action's own request, never a criteria, a projection or an entity | The action's **implementation**, for the user the token names |
+| **Remote React** | On the server | Events with their form data; scopes back | The same **implementations**, run in process for the session's user; the **presenter** decides what goes into its scope |
+| **External HTTP clients** | — | Action calls; repository calls (`/api/repo`) | The action implementations; the data policies |
 
-Hence the two authorization mechanisms below: the **action handlers**, the only way every view's presentation reaches the data, each acting for its caller ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md)); and **data policies** at the repository API, where the client composes the request. **The repositories check nothing**: inside the server their caller is a handler, which the user cannot tamper with.
+Hence the two authorization mechanisms below: the **action implementations**, the only way every view's presentation reaches the data, each acting for its caller ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)); and **data policies** at the repository API, where the client composes the request. **The repositories check nothing**: inside the server their caller is an action's implementation, which the user cannot tamper with.
 
 ---
 
 ## Security is always on
 
-The backend's key is `security.jwt.secret` in `config/application.toml` of its working directory. With it, `StoreRepositoryBootstrap.initializeSecurity` registers the `AuthenticationService`, and `RepositoryApiRoutes.create()` builds the API with a bearer authenticator: `Authorization: Bearer` on everything except `/api/auth/**`, `GET /api/repo/product/{id}/image` and `GET /openapi.json` — `/api/action` included.
+The backend's key is `security.jwt.secret` in `config/application.toml` of its working directory. With it, `StoreRepositoryBootstrap.initializeSecurity` registers the `AuthenticationService`, and `RepositoryApiRoutes.create()` builds the API with a bearer authenticator: `Authorization: Bearer` on everything except `/api/auth/**`, `GET /api/repo/product/{id}/image`, `GET /openapi.json` and the actions' routes. The actions' routes are public to the API's pipeline, which still reads the token when one is sent: the route itself refuses an action that is not public without a caller (401, `api.SESSION_EXPIRED`). Of the Store's actions only the product image (`GET /api/products/{productId}/image`) is public.
 
 **The secret has to be one.** The backend refuses to start with a `security.jwt.secret` shorter than 32 bytes (of its UTF-8 text), or equal to the text the example configuration shows (`JwtSecretRule`, checked by `BusinessContext` before anything else starts): the secret signs the access tokens with HMAC-SHA256, and the keys that encrypt the sessions' private keys, sign the remote view's session ids and let the instances of a cluster recognise each other are derived from it — a short one can be guessed off line from a single token. The start-up error names the key and the rule, never the value. `openssl rand -hex 32` gives one.
 
@@ -313,10 +313,10 @@ sequenceDiagram
 
 ## Authorization of the actions
 
-The presenters reach the data only through the server's actions (`StoreActions`), wherever they run: over HTTP from a device (`POST /api/action/<path>`, `HttpActionRunner`), in process in the remote view (`RemoteRootPresenter.actions`, a `LocalActionRunner`). Both take the same path, `StoreActionHandlers.invoker`, and there is no policy there: each handler is server code, and chooses every query and every projection. An action that is not public is refused without a caller (401 over HTTP); each answers types of its own (`ProductSummary`, `Receipt`, …), never an entity, so no client asks for a field the screen does not show. Two duties come with that, and a third where the presenters run on the server:
+The presenters reach the data only through the server's actions (`StoreApi`, in `:store-api`), wherever they run: over HTTP from a device (each at its own route under `/api`, `HttpActionRunner`), in process in the remote view (`RemoteRootPresenter.actions`, a `LocalActionRunner`). Both take the same path, `StoreApiImpls.invoker` (`:store-api-impl`), and there is no policy there: each implementation is server code, and chooses every query and every projection. An action that is not public is refused without a caller (`api.SESSION_EXPIRED`, 401 over HTTP); each answers structures of its own (`ProductItem`, `Receipt`, …), never an entity, so no client asks for a field the screen does not show. An exception the implementation does not map leaves as `api.INTERNAL`, with its detail only in the server's log. Two duties come with that, and a third where the presenters run on the server:
 
 1. **The user is the caller, never a request field.** Over HTTP it is the user the token names; in a remote view, the session's user (`subject`). No action takes a user id.
-2. **Ids that come from the client are untrusted.** A route parameter, or an id in a request, is chosen by the user. Every handler that takes one must restrict it to the caller: `/purchases/receipt` looks up a purchase by id **and** by the caller's user id, so another user's receipt is "not found" (`null`); `/purchases/checkout` records the purchase for the caller and prices each item from its product.
+2. **Ids that come from the client are untrusted.** A route parameter, or an id in a request, is chosen by the user. Every implementation that takes one must restrict it to the caller: `ReceiptQuery` (`GET /api/purchases/{purchaseId}/receipt`) looks up a purchase by id **and** by the caller's user id, so another user's receipt is `purchase.NOT_FOUND`, the same as one that does not exist; `PurchaseCreate` (`POST /api/purchases`) records the purchase for the caller and the repository prices each item from its product.
 3. **The scope crosses the wire** (remote view). Whatever the presenter puts in its scope reaches the browser. It must not carry a field the screen does not show; a field that must never be sent is declared `field(initial, sent = false)` (the password the user types in `LoginScope`).
 
 The remote channel itself — the HMAC-SHA256-signed session id, the per-connection ECDH handshake that sets up an AES-256-GCM key for sensitive values, the HMAC-signed navigation — is described in [React architecture — Security](architecture-react.md#security).
@@ -352,8 +352,8 @@ The reference implementation favors clarity over a hardened deployment. Before p
 | Roles | Read at sign-in and at each renewal, and carried by the session; a change of the user's roles, login or password through the API, or the user's deletion, ends the user's sessions on every instance | A change made straight in the database, outside the API, reaches a session only at its next renewal (within 30 minutes), and a **remote view** not at all (it is signed out when the user's sessions are ended through the API; it checks its user against the database only after the instances' notices may have been missed). On H2 without the mesh, a remote view on another instance is not told | Change users through the API, or end their sessions by hand; with several instances, use the mesh or PostgreSQL |
 | Product descriptions | HTML, stored with only the basic markup (jsoup's `Safelist.basic()`: paragraphs, lists, emphasis, links); scripts, event handlers, images and `javascript:` links are dropped when written | The views show the description as text; a client that draws it as markup draws nothing that runs | — |
 | Metrics | `/metrics` on the public port, only with `management.token` set, behind `Authorization: Bearer`; the health checks are open and tell only whether the process and the database answer and, with `cluster.peers`, how many mesh connections are up | Without TLS, the token can be read on the way | Serve the backend behind TLS; or keep `/metrics` from the outside at the proxy |
-| Navigation signing | Signed and verified on the client; the anonymous key is fixed and known | Protects the UI from stale or edited addresses, not the data | Nothing to add: the action handlers and the data policies protect the data |
-| Data policies | Apply only at the repository API (`/api/repo`), not to the actions | Each action handler must restrict client-provided ids to the caller itself | Review each handler that takes an id from the client |
+| Navigation signing | Signed and verified on the client; the anonymous key is fixed and known | Protects the UI from stale or edited addresses, not the data | Nothing to add: the action implementations and the data policies protect the data |
+| Data policies | Apply only at the repository API (`/api/repo`), not to the actions | Each action's implementation must restrict client-provided ids to the caller itself | Review each implementation that takes an id from the client |
 
 ---
 
@@ -361,7 +361,7 @@ The reference implementation favors clarity over a hardened deployment. Before p
 
 | Topic | Decision |
 |-------|----------|
-| Where authorization lives | In the action handlers, for the caller, for every view's presentation; at the repository API, by data policies. Never in the repositories (no `SecuredXxxRepository`) |
+| Where authorization lives | In the action implementations, for the caller, for every view's presentation; at the repository API, by data policies. Never in the repositories (no `SecuredXxxRepository`) |
 | Roles | ADMIN, CUSTOMER, MANAGER; a role carries no permissions — the policies grant by role name |
 | Policy declaration | Kotlin DSL over property references (`EntityDescriptor`, `DataPolicy`) |
 | Several roles | Allow-wins, resolved row by row |

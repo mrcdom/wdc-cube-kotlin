@@ -6,26 +6,6 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-domain>
-open annotation class br.com.wdc.framework.domain.doc/ApiDoc : kotlin/Annotation { // br.com.wdc.framework.domain.doc/ApiDoc|null[0]
-    constructor <init>(kotlin/String, kotlin/String = ...) // br.com.wdc.framework.domain.doc/ApiDoc.<init>|<init>(kotlin.String;kotlin.String){}[0]
-
-    final val example // br.com.wdc.framework.domain.doc/ApiDoc.example|{}example[0]
-        final fun <get-example>(): kotlin/String // br.com.wdc.framework.domain.doc/ApiDoc.example.<get-example>|<get-example>(){}[0]
-    final val value // br.com.wdc.framework.domain.doc/ApiDoc.value|{}value[0]
-        final fun <get-value>(): kotlin/String // br.com.wdc.framework.domain.doc/ApiDoc.value.<get-value>|<get-value>(){}[0]
-}
-
-final enum class br.com.wdc.framework.domain.action/ActionKind : kotlin/Enum<br.com.wdc.framework.domain.action/ActionKind> { // br.com.wdc.framework.domain.action/ActionKind|null[0]
-    enum entry COMMAND // br.com.wdc.framework.domain.action/ActionKind.COMMAND|null[0]
-    enum entry QUERY // br.com.wdc.framework.domain.action/ActionKind.QUERY|null[0]
-
-    final val entries // br.com.wdc.framework.domain.action/ActionKind.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.domain.action/ActionKind> // br.com.wdc.framework.domain.action/ActionKind.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): br.com.wdc.framework.domain.action/ActionKind // br.com.wdc.framework.domain.action/ActionKind.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<br.com.wdc.framework.domain.action/ActionKind> // br.com.wdc.framework.domain.action/ActionKind.values|values#static(){}[0]
-}
-
 final enum class br.com.wdc.framework.domain.criteria/Operator : kotlin/Enum<br.com.wdc.framework.domain.criteria/Operator> { // br.com.wdc.framework.domain.criteria/Operator|null[0]
     enum entry BETWEEN // br.com.wdc.framework.domain.criteria/Operator.BETWEEN|null[0]
     enum entry EQ // br.com.wdc.framework.domain.criteria/Operator.EQ|null[0]
@@ -93,33 +73,6 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.domai
         final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // br.com.wdc.framework.domain.codec/ModelCodec.UpdateData.toString|toString(){}[0]
     }
-}
-
-abstract interface <#A: kotlin/Any?> br.com.wdc.framework.domain.action/ActionCodec { // br.com.wdc.framework.domain.action/ActionCodec|null[0]
-    abstract fun read(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): #A // br.com.wdc.framework.domain.action/ActionCodec.read|read(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
-    abstract fun write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A) // br.com.wdc.framework.domain.action/ActionCodec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0){}[0]
-
-    final object Companion { // br.com.wdc.framework.domain.action/ActionCodec.Companion|null[0]
-        final val boolean // br.com.wdc.framework.domain.action/ActionCodec.Companion.boolean|{}boolean[0]
-            final fun <get-boolean>(): br.com.wdc.framework.domain.action/ActionCodec<kotlin/Boolean> // br.com.wdc.framework.domain.action/ActionCodec.Companion.boolean.<get-boolean>|<get-boolean>(){}[0]
-        final val long // br.com.wdc.framework.domain.action/ActionCodec.Companion.long|{}long[0]
-            final fun <get-long>(): br.com.wdc.framework.domain.action/ActionCodec<kotlin/Long> // br.com.wdc.framework.domain.action/ActionCodec.Companion.long.<get-long>|<get-long>(){}[0]
-        final val string // br.com.wdc.framework.domain.action/ActionCodec.Companion.string|{}string[0]
-            final fun <get-string>(): br.com.wdc.framework.domain.action/ActionCodec<kotlin/String> // br.com.wdc.framework.domain.action/ActionCodec.Companion.string.<get-string>|<get-string>(){}[0]
-        final val unit // br.com.wdc.framework.domain.action/ActionCodec.Companion.unit|{}unit[0]
-            final fun <get-unit>(): br.com.wdc.framework.domain.action/ActionCodec<kotlin/Unit> // br.com.wdc.framework.domain.action/ActionCodec.Companion.unit.<get-unit>|<get-unit>(){}[0]
-
-        final fun <#A2: kotlin/Any> nullable(br.com.wdc.framework.domain.action/ActionCodec<#A2>): br.com.wdc.framework.domain.action/ActionCodec<#A2?> // br.com.wdc.framework.domain.action/ActionCodec.Companion.nullable|nullable(br.com.wdc.framework.domain.action.ActionCodec<0:0>){0§<kotlin.Any>}[0]
-        final fun <#A2: kotlin/Any?> list(br.com.wdc.framework.domain.action/ActionCodec<#A2>): br.com.wdc.framework.domain.action/ActionCodec<kotlin.collections/List<#A2>> // br.com.wdc.framework.domain.action/ActionCodec.Companion.list|list(br.com.wdc.framework.domain.action.ActionCodec<0:0>){0§<kotlin.Any?>}[0]
-    }
-}
-
-abstract interface br.com.wdc.framework.domain.action/ActionRunner { // br.com.wdc.framework.domain.action/ActionRunner|null[0]
-    abstract suspend fun <#A1: kotlin/Any?, #B1: kotlin/Any?> run(br.com.wdc.framework.domain.action/Action<#A1, #B1>, #A1): #B1 // br.com.wdc.framework.domain.action/ActionRunner.run|run(br.com.wdc.framework.domain.action.Action<0:0,0:1>;0:0){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-}
-
-abstract interface br.com.wdc.framework.domain.action/ActionTransport { // br.com.wdc.framework.domain.action/ActionTransport|null[0]
-    abstract suspend fun post(kotlin/String, kotlin/String, kotlin/Boolean): br.com.wdc.framework.domain.action/ActionAnswer // br.com.wdc.framework.domain.action/ActionTransport.post|post(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
 }
 
 abstract interface br.com.wdc.framework.domain.codec/KeyedEntity { // br.com.wdc.framework.domain.codec/KeyedEntity|null[0]
@@ -197,70 +150,6 @@ abstract class <#A: kotlin/Any?> br.com.wdc.framework.domain.resource/ResourceUp
 
 abstract class <#A: kotlin/Any?> br.com.wdc.framework.domain.resource/ResourceWrite : br.com.wdc.framework.domain.resource/ResourceCall<#A> { // br.com.wdc.framework.domain.resource/ResourceWrite|null[0]
     final suspend fun run(): #A // br.com.wdc.framework.domain.resource/ResourceWrite.run|run(){}[0]
-}
-
-final class <#A: kotlin/Any> br.com.wdc.framework.domain.action/ActionCall { // br.com.wdc.framework.domain.action/ActionCall|null[0]
-    constructor <init>(br.com.wdc.framework.domain.action/Action<*, *>, #A?) // br.com.wdc.framework.domain.action/ActionCall.<init>|<init>(br.com.wdc.framework.domain.action.Action<*,*>;1:0?){}[0]
-
-    final val action // br.com.wdc.framework.domain.action/ActionCall.action|{}action[0]
-        final fun <get-action>(): br.com.wdc.framework.domain.action/Action<*, *> // br.com.wdc.framework.domain.action/ActionCall.action.<get-action>|<get-action>(){}[0]
-    final val caller // br.com.wdc.framework.domain.action/ActionCall.caller|{}caller[0]
-        final fun <get-caller>(): #A? // br.com.wdc.framework.domain.action/ActionCall.caller.<get-caller>|<get-caller>(){}[0]
-
-    final fun requireCaller(): #A // br.com.wdc.framework.domain.action/ActionCall.requireCaller|requireCaller(){}[0]
-}
-
-final class <#A: kotlin/Any> br.com.wdc.framework.domain.action/ActionInvoker { // br.com.wdc.framework.domain.action/ActionInvoker|null[0]
-    constructor <init>(br.com.wdc.framework.domain.action/ActionRegistry<#A>, kotlin/Function0<br.com.wdc.framework.domain.transaction/TransactionService?> = ...) // br.com.wdc.framework.domain.action/ActionInvoker.<init>|<init>(br.com.wdc.framework.domain.action.ActionRegistry<1:0>;kotlin.Function0<br.com.wdc.framework.domain.transaction.TransactionService?>){}[0]
-
-    final fun requireExactly(kotlin.collections/Collection<br.com.wdc.framework.domain.action/Action<*, *>>) // br.com.wdc.framework.domain.action/ActionInvoker.requireExactly|requireExactly(kotlin.collections.Collection<br.com.wdc.framework.domain.action.Action<*,*>>){}[0]
-    final suspend fun <#A1: kotlin/Any?, #B1: kotlin/Any?> invoke(br.com.wdc.framework.domain.action/Action<#A1, #B1>, #A1, #A?): #B1 // br.com.wdc.framework.domain.action/ActionInvoker.invoke|invoke(br.com.wdc.framework.domain.action.Action<0:0,0:1>;0:0;1:0?){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-}
-
-final class <#A: kotlin/Any> br.com.wdc.framework.domain.action/ActionRegistry { // br.com.wdc.framework.domain.action/ActionRegistry|null[0]
-    constructor <init>() // br.com.wdc.framework.domain.action/ActionRegistry.<init>|<init>(){}[0]
-
-    final val actions // br.com.wdc.framework.domain.action/ActionRegistry.actions|{}actions[0]
-        final fun <get-actions>(): kotlin.collections/List<br.com.wdc.framework.domain.action/Action<*, *>> // br.com.wdc.framework.domain.action/ActionRegistry.actions.<get-actions>|<get-actions>(){}[0]
-
-    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> on(br.com.wdc.framework.domain.action/Action<#A1, #B1>, kotlin.coroutines/SuspendFunction2<br.com.wdc.framework.domain.action/ActionCall<#A>, #A1, #B1>) // br.com.wdc.framework.domain.action/ActionRegistry.on|on(br.com.wdc.framework.domain.action.Action<0:0,0:1>;kotlin.coroutines.SuspendFunction2<br.com.wdc.framework.domain.action.ActionCall<1:0>,0:0,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-    final fun requireExactly(kotlin.collections/Collection<br.com.wdc.framework.domain.action/Action<*, *>>) // br.com.wdc.framework.domain.action/ActionRegistry.requireExactly|requireExactly(kotlin.collections.Collection<br.com.wdc.framework.domain.action.Action<*,*>>){}[0]
-}
-
-final class <#A: kotlin/Any> br.com.wdc.framework.domain.action/LocalActionRunner : br.com.wdc.framework.domain.action/ActionRunner { // br.com.wdc.framework.domain.action/LocalActionRunner|null[0]
-    constructor <init>(br.com.wdc.framework.domain.action/ActionInvoker<#A>, kotlin/Boolean = ..., kotlin/Function0<#A?>) // br.com.wdc.framework.domain.action/LocalActionRunner.<init>|<init>(br.com.wdc.framework.domain.action.ActionInvoker<1:0>;kotlin.Boolean;kotlin.Function0<1:0?>){}[0]
-
-    final suspend fun <#A1: kotlin/Any?, #B1: kotlin/Any?> run(br.com.wdc.framework.domain.action/Action<#A1, #B1>, #A1): #B1 // br.com.wdc.framework.domain.action/LocalActionRunner.run|run(br.com.wdc.framework.domain.action.Action<0:0,0:1>;0:0){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-}
-
-final class <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.domain.action/Action { // br.com.wdc.framework.domain.action/Action|null[0]
-    final val errors // br.com.wdc.framework.domain.action/Action.errors|{}errors[0]
-        final fun <get-errors>(): kotlin.collections/List<br.com.wdc.framework.domain.action/ActionError> // br.com.wdc.framework.domain.action/Action.errors.<get-errors>|<get-errors>(){}[0]
-    final val kind // br.com.wdc.framework.domain.action/Action.kind|{}kind[0]
-        final fun <get-kind>(): br.com.wdc.framework.domain.action/ActionKind // br.com.wdc.framework.domain.action/Action.kind.<get-kind>|<get-kind>(){}[0]
-    final val path // br.com.wdc.framework.domain.action/Action.path|{}path[0]
-        final fun <get-path>(): kotlin/String // br.com.wdc.framework.domain.action/Action.path.<get-path>|<get-path>(){}[0]
-    final val public // br.com.wdc.framework.domain.action/Action.public|{}public[0]
-        final fun <get-public>(): kotlin/Boolean // br.com.wdc.framework.domain.action/Action.public.<get-public>|<get-public>(){}[0]
-    final val request // br.com.wdc.framework.domain.action/Action.request|{}request[0]
-        final fun <get-request>(): br.com.wdc.framework.domain.action/ActionCodec<#A> // br.com.wdc.framework.domain.action/Action.request.<get-request>|<get-request>(){}[0]
-    final val requestType // br.com.wdc.framework.domain.action/Action.requestType|{}requestType[0]
-        final fun <get-requestType>(): kotlin.reflect/KType // br.com.wdc.framework.domain.action/Action.requestType.<get-requestType>|<get-requestType>(){}[0]
-    final val response // br.com.wdc.framework.domain.action/Action.response|{}response[0]
-        final fun <get-response>(): br.com.wdc.framework.domain.action/ActionCodec<#B> // br.com.wdc.framework.domain.action/Action.response.<get-response>|<get-response>(){}[0]
-    final val responseType // br.com.wdc.framework.domain.action/Action.responseType|{}responseType[0]
-        final fun <get-responseType>(): kotlin.reflect/KType // br.com.wdc.framework.domain.action/Action.responseType.<get-responseType>|<get-responseType>(){}[0]
-    final val summary // br.com.wdc.framework.domain.action/Action.summary|{}summary[0]
-        final fun <get-summary>(): kotlin/String // br.com.wdc.framework.domain.action/Action.summary.<get-summary>|<get-summary>(){}[0]
-
-    final fun error(kotlin/String): br.com.wdc.framework.domain.action/ActionError? // br.com.wdc.framework.domain.action/Action.error|error(kotlin.String){}[0]
-    final fun toString(): kotlin/String // br.com.wdc.framework.domain.action/Action.toString|toString(){}[0]
-
-    final object Companion { // br.com.wdc.framework.domain.action/Action.Companion|null[0]
-        final fun <#A2: kotlin/Any?, #B2: kotlin/Any?> create(kotlin/String, br.com.wdc.framework.domain.action/ActionKind, kotlin/String, br.com.wdc.framework.domain.action/ActionCodec<#A2>, br.com.wdc.framework.domain.action/ActionCodec<#B2>, kotlin.reflect/KType, kotlin.reflect/KType, kotlin/Boolean, kotlin.collections/List<br.com.wdc.framework.domain.action/ActionError>): br.com.wdc.framework.domain.action/Action<#A2, #B2> // br.com.wdc.framework.domain.action/Action.Companion.create|create(kotlin.String;br.com.wdc.framework.domain.action.ActionKind;kotlin.String;br.com.wdc.framework.domain.action.ActionCodec<0:0>;br.com.wdc.framework.domain.action.ActionCodec<0:1>;kotlin.reflect.KType;kotlin.reflect.KType;kotlin.Boolean;kotlin.collections.List<br.com.wdc.framework.domain.action.ActionError>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-        final inline fun <#A2: reified kotlin/Any?, #B2: reified kotlin/Any?> command(kotlin/String, kotlin/String, br.com.wdc.framework.domain.action/ActionCodec<#A2>, br.com.wdc.framework.domain.action/ActionCodec<#B2>, kotlin/Boolean = ..., kotlin.collections/List<br.com.wdc.framework.domain.action/ActionError> = ...): br.com.wdc.framework.domain.action/Action<#A2, #B2> // br.com.wdc.framework.domain.action/Action.Companion.command|command(kotlin.String;kotlin.String;br.com.wdc.framework.domain.action.ActionCodec<0:0>;br.com.wdc.framework.domain.action.ActionCodec<0:1>;kotlin.Boolean;kotlin.collections.List<br.com.wdc.framework.domain.action.ActionError>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-        final inline fun <#A2: reified kotlin/Any?, #B2: reified kotlin/Any?> query(kotlin/String, kotlin/String, br.com.wdc.framework.domain.action/ActionCodec<#A2>, br.com.wdc.framework.domain.action/ActionCodec<#B2>, kotlin/Boolean = ..., kotlin.collections/List<br.com.wdc.framework.domain.action/ActionError> = ...): br.com.wdc.framework.domain.action/Action<#A2, #B2> // br.com.wdc.framework.domain.action/Action.Companion.query|query(kotlin.String;kotlin.String;br.com.wdc.framework.domain.action.ActionCodec<0:0>;br.com.wdc.framework.domain.action.ActionCodec<0:1>;kotlin.Boolean;kotlin.collections.List<br.com.wdc.framework.domain.action.ActionError>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-    }
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.domain.criteria/TextCriterion : br.com.wdc.framework.domain.criteria/ComparableCriterion<#A, kotlin/String> { // br.com.wdc.framework.domain.criteria/TextCriterion|null[0]
@@ -352,41 +241,6 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
     final fun asJsReadonlyArrayView(): kotlin.js.collections/JsReadonlyArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsReadonlyArrayView|asJsReadonlyArrayView(){}[0]
 }
 
-final class br.com.wdc.framework.domain.action/ActionAnswer { // br.com.wdc.framework.domain.action/ActionAnswer|null[0]
-    constructor <init>(kotlin/Int, kotlin/String) // br.com.wdc.framework.domain.action/ActionAnswer.<init>|<init>(kotlin.Int;kotlin.String){}[0]
-
-    final val body // br.com.wdc.framework.domain.action/ActionAnswer.body|{}body[0]
-        final fun <get-body>(): kotlin/String // br.com.wdc.framework.domain.action/ActionAnswer.body.<get-body>|<get-body>(){}[0]
-    final val ok // br.com.wdc.framework.domain.action/ActionAnswer.ok|{}ok[0]
-        final fun <get-ok>(): kotlin/Boolean // br.com.wdc.framework.domain.action/ActionAnswer.ok.<get-ok>|<get-ok>(){}[0]
-    final val status // br.com.wdc.framework.domain.action/ActionAnswer.status|{}status[0]
-        final fun <get-status>(): kotlin/Int // br.com.wdc.framework.domain.action/ActionAnswer.status.<get-status>|<get-status>(){}[0]
-}
-
-final class br.com.wdc.framework.domain.action/ActionError { // br.com.wdc.framework.domain.action/ActionError|null[0]
-    constructor <init>(kotlin/String, kotlin/Int = ...) // br.com.wdc.framework.domain.action/ActionError.<init>|<init>(kotlin.String;kotlin.Int){}[0]
-
-    final val code // br.com.wdc.framework.domain.action/ActionError.code|{}code[0]
-        final fun <get-code>(): kotlin/String // br.com.wdc.framework.domain.action/ActionError.code.<get-code>|<get-code>(){}[0]
-    final val status // br.com.wdc.framework.domain.action/ActionError.status|{}status[0]
-        final fun <get-status>(): kotlin/Int // br.com.wdc.framework.domain.action/ActionError.status.<get-status>|<get-status>(){}[0]
-
-    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.action/ActionError.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.action/ActionError.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // br.com.wdc.framework.domain.action/ActionError.toString|toString(){}[0]
-}
-
-final class br.com.wdc.framework.domain.action/HttpActionRunner : br.com.wdc.framework.domain.action/ActionRunner { // br.com.wdc.framework.domain.action/HttpActionRunner|null[0]
-    constructor <init>(br.com.wdc.framework.domain.action/ActionTransport, kotlin/String = ...) // br.com.wdc.framework.domain.action/HttpActionRunner.<init>|<init>(br.com.wdc.framework.domain.action.ActionTransport;kotlin.String){}[0]
-
-    final suspend fun <#A1: kotlin/Any?, #B1: kotlin/Any?> run(br.com.wdc.framework.domain.action/Action<#A1, #B1>, #A1): #B1 // br.com.wdc.framework.domain.action/HttpActionRunner.run|run(br.com.wdc.framework.domain.action.Action<0:0,0:1>;0:0){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-
-    final object Companion { // br.com.wdc.framework.domain.action/HttpActionRunner.Companion|null[0]
-        final const val DEFAULT_BASE_PATH // br.com.wdc.framework.domain.action/HttpActionRunner.Companion.DEFAULT_BASE_PATH|{}DEFAULT_BASE_PATH[0]
-            final fun <get-DEFAULT_BASE_PATH>(): kotlin/String // br.com.wdc.framework.domain.action/HttpActionRunner.Companion.DEFAULT_BASE_PATH.<get-DEFAULT_BASE_PATH>|<get-DEFAULT_BASE_PATH>(){}[0]
-    }
-}
-
 final class br.com.wdc.framework.domain.codec/EntityGraph { // br.com.wdc.framework.domain.codec/EntityGraph|null[0]
     constructor <init>() // br.com.wdc.framework.domain.codec/EntityGraph.<init>|<init>(){}[0]
 
@@ -473,13 +327,6 @@ open class <#A: kotlin/Any?, #B: kotlin/Any> br.com.wdc.framework.domain.criteri
 
         final fun toString(): kotlin/String // br.com.wdc.framework.domain.criteria/Criterion.Predicate.toString|toString(){}[0]
     }
-}
-
-open class br.com.wdc.framework.domain.action/ActionException : br.com.wdc.framework.domain.exception/BusinessException { // br.com.wdc.framework.domain.action/ActionException|null[0]
-    constructor <init>(br.com.wdc.framework.domain.action/ActionError, kotlin/String? = ...) // br.com.wdc.framework.domain.action/ActionException.<init>|<init>(br.com.wdc.framework.domain.action.ActionError;kotlin.String?){}[0]
-
-    final val error // br.com.wdc.framework.domain.action/ActionException.error|{}error[0]
-        final fun <get-error>(): br.com.wdc.framework.domain.action/ActionError // br.com.wdc.framework.domain.action/ActionException.error.<get-error>|<get-error>(){}[0]
 }
 
 open class br.com.wdc.framework.domain.exception/AccessDeniedException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/AccessDeniedException|null[0]
@@ -624,4 +471,3 @@ final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.frame
 }
 
 final inline fun <#A: kotlin/Any?, #B: kotlin/Any> br.com.wdc.framework.domain.codec/ref(kotlin/Function0<#A>, #B?, kotlin/Function2<#A, #B, kotlin/Unit>): #A? // br.com.wdc.framework.domain.codec/ref|ref(kotlin.Function0<0:0>;0:1?;kotlin.Function2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any>}[0]
-final suspend fun <#A: kotlin/Any?> (br.com.wdc.framework.domain.action/ActionRunner).br.com.wdc.framework.domain.action/run(br.com.wdc.framework.domain.action/Action<kotlin/Unit, #A>): #A // br.com.wdc.framework.domain.action/run|run@br.com.wdc.framework.domain.action.ActionRunner(br.com.wdc.framework.domain.action.Action<kotlin.Unit,0:0>){0§<kotlin.Any?>}[0]

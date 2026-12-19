@@ -1,13 +1,13 @@
 package br.com.wdc.store.persistence.client
 
-import br.com.wdc.framework.domain.action.ActionTransport
+import br.com.wdc.framework.api.ActionTransport
 
 /**
  * The HTTP calls of the client to the backend. Every call suspends while it waits for the network, on every platform:
  * no thread is blocked. [BaseHttpTransport] does what is common (the session's token, its renewal on 401, the remote
  * transaction's header); each platform only sends a request ([BaseHttpTransport.exchange]).
  *
- * It carries the actions too ([ActionTransport.post]): an action that is not public goes with the session, renewed
+ * It carries the actions too ([ActionTransport.send]): an action that is not public goes with the session, renewed
  * on 401 like any other call, and keeps its call id when repeated.
  */
 interface HttpTransport : ActionTransport {

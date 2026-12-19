@@ -3,7 +3,7 @@
 The application server, on **Javalin** (port 8080 by default; `server.port` in the configuration, a port argument after `--workdir`, or the `SERVER_PORT` environment variable, which wins).
 
 It has five responsibilities:
-- **REST API** (`/api/action`, `/api/repo`, `/api/tx`, `/api/auth`, `/openapi.json`) — for the Compose and native clients, whose presenters run the actions — [architecture](../../../docs/architecture-persistence.md#rest-api)
+- **REST API** (the actions under `/api/products` and `/api/purchases`, `/api/repo`, `/api/tx`, `/api/auth`, `/openapi.json`) — for the Compose and native clients, whose presenters run the actions — [architecture](../../../docs/architecture-persistence.md#rest-api)
 - **WebSocket** (`/dispatcher/{id}`) — for the React client (remote view) — [architecture](../../../docs/architecture-react.md)
 - **Static files** — serves the web clients: the React client at the root (`/index.html`; its bundle comes from the remote host's resources, or from the folder `STORE_STATIC_FILES_DIR` — or `-Dstore.staticFilesDir` — names) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`: every subfolder of `deployment/` with an `index.html`); the product images the remote views show are at `/image/product/{id}.png`
 - **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users, and a warning on a local run without `security.jwt.secret` (a restart signs everyone out); unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)

@@ -58,7 +58,7 @@ graph TB
 
 Three ideas underpin the design:
 
-1. **One contract, two implementations.** `Repository<E, C, K>` is implemented on the server on top of jOOQ and on the client on top of HTTP. Whoever uses a repository doesn't know which side it is on. The presenters use neither: they run the server's actions (`StoreActions`), whose handlers (`StoreActionHandlers`) are the server-side code that calls the repositories on their behalf ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md)).
+1. **One contract, two implementations.** `Repository<E, C, K>` is implemented on the server on top of jOOQ and on the client on top of HTTP. Whoever uses a repository doesn't know which side it is on. The presenters use neither: they run the server's actions (`StoreApi`, in `:store-api`), whose implementations (`StoreApiImpls`, in `:store-api-impl`) are the server-side code that calls the repositories on their behalf ([ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)).
 2. **The same codec on both sides.** Each entity has an `XxxCodec` that reads and writes the entity and the criteria as JSON. The REST controller and the HTTP client use the same class, without reflection — what one writes, the other reads.
 3. **The transaction belongs to whoever knows the unit of work.** Repositories neither open nor close transactions: they join whichever one is open. The use case draws the boundaries.
 
@@ -68,13 +68,17 @@ Three ideas underpin the design:
 
 | Module | Platform | Contents |
 |---|---|---|
+| `:framework-api` | KMP | The actions' contract: `ActionContract`, `ApiError`/`ApiException`, `ApiTiming`, `JsonCodec`, `ActionRunner`, `HttpActionRunner`, `@ApiDoc` |
+| `:framework-api-server` | JVM | `ApiRegistry`, `ApiInvoker`, `LocalActionRunner` |
 | `:framework-domain` | KMP | `Repository`, `Page`, criteria, projection, codecs, transaction contract, exceptions |
 | `:framework-persistence` | JVM | `TransactionServiceImpl` (JDBC), `TransactionScope`, remote transaction coordinator |
 | `:framework-jooq` | JVM | `JsonQueryBuilder`, H2 and PostgreSQL dialects, `CriterionTranslator` |
-| `:framework-rest` | JVM | REST APIs on Javalin: routes, pluggable security, exception map, per-request context and transaction, OpenAPI, `RepositoryRpc` |
+| `:framework-rest` | JVM | REST APIs on Javalin: routes, pluggable security, exception map, per-request context and transaction, OpenAPI, `RepositoryRpc`, the actions' routes (`actions(…)`) |
 | `:store-domain` | KMP | Entities, `XxxCriteria`, `XxxCodec`, `XxxRepository`, `StoreTransactions` |
+| `:store-api` | KMP | The contracts of the presentation's actions (`StoreApi`), by subject (`product`, `purchase`), with their structures and errors |
+| `:store-api-impl` | JVM | `StoreApiImpls`: what the server does for each action, over the repositories |
 | `:store-persistence` | JVM | `XxxRepositoryImpl`, generated jOOQ classes, authentication, bootstrap |
-| `:persistence-rest` | JVM | The WDC Store API on `framework-rest`: each entity's RPC with access control, `/api/tx`, `/api/auth`, `/openapi.json` |
+| `:persistence-rest` | JVM | The WDC Store API on `framework-rest`: the actions, each entity's RPC with access control, `/api/tx`, `/api/auth`, `/openapi.json` |
 | `:store-persistence-client` | KMP | `HttpRepository`, per-platform transports, `RestTransactionService` |
 | `:store-scripts` | JVM | `DBCreate`, `DBReset`, migrations, jOOQ class generator |
 | `:store-tests` | JVM | The tests of all of it: each repository in process and through REST, the data policies, transactions, sessions, the schema, and the generated properties (contract, hostile input, fault injection) |
@@ -263,7 +267,7 @@ StoreTransactions.BEAN.get().required { tx ->
 - **A normal return commits; any exception rolls back** and propagates intact, with its original type.
 - **A nested block that fails dooms the whole transaction.** If a `required` (or `mandatory`, `supports`) inside another one throws, everything is rolled back even when the caller catches the exception and carries on, and the outer `required` throws `TransactionSystemException` ("The transaction was rolled back: a call inside it failed.") instead of returning its result. Only `setRollbackOnly()` rolls back without throwing. The same holds on the server and in the client's remote transaction.
 - The use case must tolerate the service being absent — `StoreTransactions.BEAN.getOrNull()` — and run directly in that case (tests without persistence).
-- For the presentation, a write is a command action, which `ActionInvoker` runs exactly this way: `required` on `StoreTransactions` when there is one, directly otherwise. This is how checkout works: `CartManager.commit` runs the `/purchases/checkout` action, whose handler (`StoreActionHandlers`) inserts the purchase and its items in one transaction, on the server — called in process (a remote view) or over HTTP (a client). A failure halfway doesn't leave an orphan purchase. **A checkout whose answer is lost is not bought twice:** the cart sends it under an id of its own (`Checkout.checkoutId`), made at the first attempt and kept until the cart changes or the purchase is made. The purchase records the id (`EN_PURCHASE.CHECKOUT_ID`, unique per user), and the same id again answers that purchase and buys nothing — however long after, and also while the first is still being recorded: the handler locks the user's row first, so one user's checkouts run one after the other. The id lives with the cart in memory: a reload of the page starts another.
+- For the presentation, a write is an action whose method writes (`POST`, `PUT`, `PATCH`, `DELETE`), which `ApiInvoker` runs exactly this way: `required` on `StoreTransactions` when there is one, directly otherwise. This is how checkout works: `CartManager.commit` runs `PurchaseCreate` (`POST /api/purchases`), whose implementation (`PurchaseApiImpls`) inserts the purchase and its items in one transaction, on the server — called in process (a remote view) or over HTTP (a client). A failure halfway doesn't leave an orphan purchase. **A checkout whose answer is lost is not bought twice:** the cart sends it under an id of its own (`Checkout.checkoutId`), made at the first attempt and kept until the cart changes or the purchase is made. The purchase records the id (`EN_PURCHASE.CHECKOUT_ID`, unique per user), and the same id again answers that purchase and buys nothing — however long after, and also while the first is still being recorded: the implementation locks the user's row first (`PurchaseRepositoryImpl.idOfCheckout`), so one user's checkouts run one after the other. The id lives with the cart in memory: a reload of the page starts another.
 - `afterCommit { … }` schedules a task for after the current physical transaction commits (notifying a background process, for example): it runs only if the transaction commits, in scheduling order, already outside it; if rolled back, the task is discarded. Without a transaction, it runs immediately. A task failure goes to the log and doesn't change the transaction's outcome. On the server, a task scheduled inside a remote transaction runs on its commit. The tasks of a transaction that committed run even when the caller was cancelled meanwhile; a task that throws an `Error` is logged like any other failure, and a task's own timeout stops neither the other tasks nor the call.
 
 There are two implementations, and the use case doesn't know which one it is using:
@@ -337,7 +341,19 @@ Errors come back as `{"error": "…"}`:
 | 429 | Too many open remote transactions (with `Retry-After` when it is the user's turn that did not come; without it for the caps); `/api/auth` requests from one address above `security.auth.requestsPerMinute`, and a login while the user's failed sign-ins are being slowed down (`LoginThrottle`), both with `Retry-After` |
 | 500 | Unexpected failure: `{"error": "Internal server error"}`, with the error recorded in the log |
 
-**The presentation's actions** are served beside them, by the same API: `POST /api/action/<path>` for each of `StoreActions` (`/catalog/products`, `/catalog/product`, `/catalog/prices`, `/purchases/page`, `/purchases/receipt`, `/purchases/checkout`), the request as the body and the answer through the action's codecs (`actions(…)` of `framework-rest`, in `RepositoryApiRoutes.create`). Each runs in `StoreActionHandlers.invoker` for the user the token names — an action without a token is 401 — and a command (the checkout) in one `StoreTransactions` transaction, carried out once per `X-Request-Id`. A failure the action declares comes back with its status and `{"error", "code"}` (`productNotFound` 404, also for a cart line of a product that does not exist; `invalidCartItem` 400). The presenters use only these; `/api/repo` and `/api/tx` are still served, for the tests and other clients.
+**The presentation's actions** are served beside them, by the same API, each at its own method and route under `/api` (`actions(…)` of `framework-rest`, in `RepositoryApiRoutes.create`):
+
+| Action | Route | What it answers |
+|---|---|---|
+| `ProductListQuery` | `GET /api/products?limit` | The products by name, without their descriptions |
+| `ProductQuery` | `GET /api/products/{productId}` | One product, with its description; `product.NOT_FOUND` |
+| `ProductPricesQuery` | `GET /api/products/prices?productId=…` | What the products cost now |
+| `ProductImageQuery` | `GET /api/products/{productId}/image` | A product's image, as bytes; public; `product.NOT_FOUND` when it has none |
+| `PurchasesPageQuery` | `GET /api/purchases?page&pageSize` | One page of the caller's purchases |
+| `ReceiptQuery` | `GET /api/purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases; `purchase.NOT_FOUND` |
+| `PurchaseCreate` | `POST /api/purchases` | The purchase id; `purchase.INVALID_ITEM` (400), `purchase.PRODUCT_NOT_FOUND` (404) |
+
+The parameters go in the path and the query, a body as JSON, each through the contract's codecs. Each runs in `StoreApiImpls.invoker` for the user the token names — an action that is not public without a token is 401 (`api.SESSION_EXPIRED`) — and a write (the checkout) in one `StoreTransactions` transaction, carried out once per `X-Request-Id`. The answer carries `Server-Timing: action;dur=…`. A failure answers its status and `{"code", "message", "params"}`, the code `subject.NAME`: one the action declares, or one of the `api.*` codes every action may answer (`api.INVALID_INPUT`, `api.INTERNAL`, …). The presenters use only these (but the image, which the views still load from `/api/repo/product/{id}/image`); `/api/repo` and `/api/tx` are still served, for the tests and other clients.
 
 **The full description is at `GET /openapi.json`** (OpenAPI 3). The criteria fields, orderings, and operators it lists are read from the domain at runtime, and `OpenApiSpecTest` checks that every documented route exists, and that what the server answers to each is one of the responses the document gives it.
 
@@ -353,7 +369,7 @@ Errors come back as `{"error": "…"}`:
 - always sends `X-Client-Id`, and `X-Tx-Id` when there is a current remote transaction;
 - turns the error response into the exception the server threw — 400 `InvalidRequestException`, 401 `UnauthenticatedException`, 403 `AccessDeniedException`, 404 `NotFoundException`, 409 `TransactionConflictException`, 410 `RemoteTransactionNotFoundException`, 429 `TooManyRequestsException` (too many open remote transactions, auth requests from the address or failed sign-ins on the user); anything else, `BusinessException`. The message is always `HTTP <status>: <body>` (`HTTP <status>` when the body is empty).
 
-`HttpTransport` is also the framework's `ActionTransport`: an action goes as a `POST` with the session, renewed on 401 like any other call. `RestRepositoryBootstrap.initialize(config, cryptoProvider)` registers the four HTTP repositories, the authentication service, and the `RestTransactionService`, and answers an `HttpActionRunner` over the same transport. Every client entry point calls it and gives the runner to its `RootPresenter` (`actions`): the presenters reach the data only through it.
+`HttpTransport` is also the framework's `ActionTransport` (`send(ApiCall): ApiAnswer`): an action goes with its own method and route, with the session unless it is public, renewed on 401 like any other call; an answer of bytes is asked for with `Accept: application/octet-stream`. `RestRepositoryBootstrap.initialize(config, cryptoProvider)` registers the four HTTP repositories, the authentication service, and the `RestTransactionService`, and answers an `HttpActionRunner` over the same transport. Every client entry point calls it and gives the runner to its `RootPresenter` (`actions`): the presenters reach the data only through it.
 
 ---
 
@@ -362,11 +378,11 @@ Errors come back as `{"error": "…"}`:
 **Repositories check neither permission nor data ownership.** A repository is called from two places:
 
 - **From a client, through `/api/repo`.** The user controls the client and can request anything — any criteria, any projection; that's why every request is checked by the entity's data policy before it runs. The Store's presenters no longer call it; the tests and other clients do.
-- **From inside the server, by the action handlers** (`StoreActionHandlers`), for every presentation: a remote view's presenters run them in process, a client's over `/api/action`. There the user has no way to call a repository: only what an action does is executed, and each handler reads and writes only what is the caller's — the user the session or the token names, never one the request names. The data policies do not apply there: the rule of each use is the handler's.
+- **From inside the server, by the actions' implementations** (`StoreApiImpls`), for every presentation: a remote view's presenters run them in process, a client's over their routes under `/api`. There the user has no way to call a repository: only what an action does is executed, and each implementation reads and writes only what is the caller's — the user the session or the token names, never one the request names. The data policies do not apply there: the rule of each use is the implementation's.
 
 The whole model — authentication, sessions, trust boundaries, limitations — is in [Security architecture](security-architecture.md). This section covers what the persistence layer does.
 
-With `security.jwt.secret` configured, the backend requires `Authorization: Bearer` across the whole API, except `/api/auth`, reading a product image, and `/openapi.json`. A secret shorter than 32 bytes, or the example configuration's text, is refused at start (`JwtSecretRule`). Without the secret, the backend refuses to start unless `security.insecure = true` says it is a local run: then it makes a random key at startup (`JwtSecretRule.generate`), so the API is secured as with a secret, but a restart signs everyone out and `cluster.peers` is refused. The backend always runs with security; an API without it is built only by tests that do not deal with security (`RestTestEnvironment` without a `jwtSecret`).
+With `security.jwt.secret` configured, the backend requires `Authorization: Bearer` across the whole API, except `/api/auth`, reading a product image, `/openapi.json`, and the actions' routes, where the action itself refuses a call without a caller unless it is public. A secret shorter than 32 bytes, or the example configuration's text, is refused at start (`JwtSecretRule`). Without the secret, the backend refuses to start unless `security.insecure = true` says it is a local run: then it makes a random key at startup (`JwtSecretRule.generate`), so the API is secured as with a secret, but a restart signs everyone out and `cluster.peers` is refused. The backend always runs with security; an API without it is built only by tests that do not deal with security (`RestTestEnvironment` without a `jwtSecret`).
 
 ### Data policies
 
@@ -427,7 +443,7 @@ Without security (no authentication service: only in tests, never in the backend
 
 ### In the presentation
 
-There the care is with what arrives through navigation: a route parameter is chosen by the user. When it identifies a piece of data — the receipt's `purchaseId`, for example —, the action fetches it restricted to the caller (`/purchases/receipt`: the handler looks the purchase up by id **and** by the caller's user id), and never by key alone; no action takes the user from the request.
+There the care is with what arrives through navigation: a route parameter is chosen by the user. When it identifies a piece of data — the receipt's `purchaseId`, for example —, the action fetches it restricted to the caller (`ReceiptQuery`: its implementation looks the purchase up by id **and** by the caller's user id, and answers `purchase.NOT_FOUND` for another user's), and never by key alone; no action takes the user from the request.
 
 ---
 
@@ -481,7 +497,7 @@ Each runs 100 cases by default; `-PpropertyTries=2000` digs deeper. Mutation tes
 3. **Server** (`:store-persistence`): the `XxxRepositoryImpl` with the `QUERY` mapping, the conditions, and the ordering; registration in `StoreRepositoryBootstrap`.
 4. **REST** (`:persistence-rest`): the entity's **data policy** in the `security` package — an `EntityDescriptor` (fields by property reference, criteria fields, orderings, default shape) and a `DataPolicy` with a grant per role, plus a `RowScope` if a role reaches only some rows; the `XxxApiController`, which configures a `RepositoryRpc` with `rpc.policy` (and `beforeInsert`/`beforeUpdate` only for transformations, such as the password's verifier), and its call in `RepositoryApiRoutes.create()`; the entity in `RepositoryApiDocs`. Its criteria gets `anyOf`/`withAnyOf`, the codec refuses the key, and the repository translates the groups (`CriterionTranslator.anyOf`).
 5. **Client** (`:store-persistence-client`): the `HttpXxxRepository` and its registration in `RestRepositoryBootstrap`.
-6. **Presentation**: if a screen needs it, an action in `StoreActions` (`:store-domain`, with request and answer types of its own, never the entity), its handler in `StoreActionHandlers` (for the caller: never a user id from the request), and a helper in `StoreActionCalls.kt`. The presentation never reaches the repository.
+6. **Presentation**: if a screen needs it, an action in `:store-api` (a class with its contract, in the package of its subject, answering structures of its own, never the entity; added to `StoreApi.ALL`), its implementation in `:store-api-impl` (for the caller: never a user id from the request), and a helper in `StoreActionCalls.kt`. The presentation never reaches the repository.
 7. **Tests**: an `AbstractXxxRepositoryTest` with the local and REST subclasses, and a REST test with security enabled that covers what the policy refuses.
 
 For read-only data (a dashboard, for example), the interface extends `ReadOnlyRepository`, the client extends `HttpReadOnlyRepository`, and the controller registers the RPC with `writes = false` (only `count`, `fetch`, `fetch-page`, `fetch-by-id`, and `GET {id}`).

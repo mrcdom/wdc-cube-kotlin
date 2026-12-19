@@ -7,6 +7,8 @@ Modules of the WDC Store application, organized in layers: domain, persistence, 
 ### Domain and Data
 
 - [br.com.wdc.kt.store.domain/](br.com.wdc.kt.store.domain/) — Entities and repository interfaces (KMP)
+- [br.com.wdc.kt.store.api/](br.com.wdc.kt.store.api/) — The contracts of the presentation's actions, with the structures they answer (KMP)
+- [br.com.wdc.kt.store.api.impl/](br.com.wdc.kt.store.api.impl/) — What the server does for each action, over the repositories (JVM)
 - [br.com.wdc.kt.store.persistence/](br.com.wdc.kt.store.persistence/) — Persistence layer, in three subprojects:
   - [persistence.impl/](br.com.wdc.kt.store.persistence/persistence.impl/) — Repositories on jOOQ, for H2 and PostgreSQL (JVM)
   - [persistence.rest/](br.com.wdc.kt.store.persistence/persistence.rest/) — REST API of the repositories (JVM)

@@ -1,6 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.home.structs
 
-import br.com.wdc.store.domain.action.PurchaseSummary
+import br.com.wdc.store.api.purchase.PurchasesPageQuery.PurchaseSummary
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 

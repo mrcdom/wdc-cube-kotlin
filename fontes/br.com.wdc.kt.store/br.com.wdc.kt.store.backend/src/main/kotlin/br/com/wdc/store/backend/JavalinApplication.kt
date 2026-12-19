@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.store.backend.supports.LoggingSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
@@ -232,6 +233,8 @@ class JavalinApplication(
             // the backend's own pages pass whatever their host and port (Cors skips same-origin requests); these are
             // the other origins allowed to call it
             Cors.install(config) {
+                // an action's answer says what the server took: unless exposed, a page on another origin cannot read it
+                exposedHeaders += Api.SERVER_TIMING_HEADER
                 if (corsAllowAll) {
                     anyOrigin()
                 } else {

@@ -1,0 +1,37 @@
+public final class br/com/wdc/framework/api/server/ApiContext {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;)V
+	public final fun getAnswerHeaders ()Ljava/util/Map;
+	public final fun getCaller ()Ljava/lang/Object;
+	public final fun getClientAddress ()Ljava/lang/String;
+	public final fun header (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun requireCaller ()Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/server/ApiInvoker {
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getContracts ()Ljava/util/List;
+	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requireExactly (Ljava/util/Collection;)V
+}
+
+public final class br/com/wdc/framework/api/server/ApiInvoker$Answer {
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/util/Map;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBody ()Ljava/lang/Object;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getTime-UwyO8pc ()J
+}
+
+public final class br/com/wdc/framework/api/server/ApiRegistry {
+	public fun <init> ()V
+	public final fun getContracts ()Ljava/util/List;
+	public final fun on (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function3;)V
+	public final fun requireExactly (Ljava/util/Collection;)V
+}
+
+public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

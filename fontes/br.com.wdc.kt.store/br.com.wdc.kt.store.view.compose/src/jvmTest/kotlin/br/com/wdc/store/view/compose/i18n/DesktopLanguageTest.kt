@@ -1,6 +1,6 @@
 package br.com.wdc.store.view.compose.i18n
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest

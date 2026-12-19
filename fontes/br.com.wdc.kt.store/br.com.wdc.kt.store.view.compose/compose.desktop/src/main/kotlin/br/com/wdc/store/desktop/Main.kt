@@ -1,6 +1,6 @@
 package br.com.wdc.store.desktop
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface

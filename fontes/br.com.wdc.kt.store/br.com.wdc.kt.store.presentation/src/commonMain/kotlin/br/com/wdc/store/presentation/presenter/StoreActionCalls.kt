@@ -1,12 +1,20 @@
 package br.com.wdc.store.presentation.presenter
 
-import br.com.wdc.framework.domain.action.ActionException
-import br.com.wdc.framework.domain.action.run
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.domain.exception.OfflineException
+import br.com.wdc.framework.domain.exception.TooManyRequestsException
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.pagination.Page
-import br.com.wdc.store.domain.action.Checkout
-import br.com.wdc.store.domain.action.CheckoutLine
-import br.com.wdc.store.domain.action.PageRequest
-import br.com.wdc.store.domain.action.StoreActions
+import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductPricesQuery
+import br.com.wdc.store.api.product.ProductQuery
+import br.com.wdc.store.api.product.ProductStructs
+import br.com.wdc.store.api.purchase.PurchaseCreate
+import br.com.wdc.store.api.purchase.PurchaseStructs
+import br.com.wdc.store.api.purchase.PurchasesPageQuery
+import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
@@ -15,40 +23,44 @@ import br.com.wdc.store.presentation.presenter.restricted.products.structs.Produ
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 
 /*
- * What the presenters ask the server, in the presentation's terms: each runs one of [StoreActions] on the app's
- * runner ([RootPresenter.actions]) and turns what it answers into the scopes' values, and a failure it declares into
- * the presentation's exception for it. None names the user: the action is for the session's.
+ * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
+ * ([br.com.wdc.store.api.StoreApi]) on the app's runner ([RootPresenter.actions]) and turns what it answers into the
+ * scopes' values, and an error it declares into the presentation's exception for it. None names the user: the action
+ * is for the session's.
  */
 
 /** One product, with its description; [ProductNotFoundException] if it does not exist. */
 suspend fun RootPresenter.fetchProduct(productId: Long): ProductInfo {
-    val product = try {
-        actions.run(StoreActions.product, productId)
-    } catch (caught: ActionException) {
-        if (caught.error == StoreActions.ProductNotFound) throw ProductNotFoundException()
+    val outcome = try {
+        call(ProductQuery(productId))
+    } catch (caught: ApiException) {
+        if (caught.error == ProductStructs.Error.NOT_FOUND) throw ProductNotFoundException()
         throw caught
     }
-    return ProductInfo.of(product)
+    return ProductInfo.of(outcome.product)
 }
 
 /** The products by name, without their descriptions. */
-suspend fun RootPresenter.fetchProducts(): List<ProductInfo> = actions.run(StoreActions.products).map(ProductInfo::of)
+suspend fun RootPresenter.fetchProducts(): List<ProductInfo> = call(ProductListQuery()).products.map(ProductInfo::of)
 
 /** What each of [productIds] costs now, by product id; a product that no longer exists is not in the answer. */
 suspend fun RootPresenter.fetchPrices(productIds: Collection<Long>): Map<Long, Double> {
     if (productIds.isEmpty()) return emptyMap()
-    return actions.run(StoreActions.prices, productIds.distinct()).associate { it.productId to it.price }
+    return call(ProductPricesQuery(productIds.distinct())).prices.associate { it.productId to it.price }
 }
 
 /** One page of the user's statement, from the most recent purchase to the oldest. */
 suspend fun RootPresenter.fetchPurchases(page: Int, pageSize: Int): Page<PurchaseInfo> {
-    val answer = actions.run(StoreActions.purchases, PageRequest(page, pageSize))
+    val answer = call(PurchasesPageQuery(page, pageSize)).page
     return Page(answer.items.map(PurchaseInfo::of), answer.page, answer.totalPages, answer.totalItems)
 }
 
 /** The receipt of one of the user's purchases, or `null`: someone else's is the same as one that does not exist. */
-suspend fun RootPresenter.fetchReceipt(purchaseId: Long): ReceiptForm? =
-    actions.run(StoreActions.receipt, purchaseId)?.let(ReceiptForm::of)
+suspend fun RootPresenter.fetchReceipt(purchaseId: Long): ReceiptForm? = try {
+    ReceiptForm.of(call(ReceiptQuery(purchaseId)).receipt)
+} catch (caught: ApiException) {
+    if (caught.error == PurchaseStructs.Error.NOT_FOUND) null else throw caught
+}
 
 /**
  * The user buys [items], at what each product costs when it is recorded; answers the purchase id. The same
@@ -56,12 +68,33 @@ suspend fun RootPresenter.fetchReceipt(purchaseId: Long): ReceiptForm? =
  * [InvalidCartItemException] for a cart the server refuses (empty, a quantity below 1); [ProductNotFoundException]
  * for a product gone.
  */
-suspend fun RootPresenter.checkout(checkoutId: String, items: List<CartItem>): Long = try {
-    actions.run(StoreActions.checkout, Checkout(checkoutId, items.map { CheckoutLine(it.id, it.quantity) }))
-} catch (caught: ActionException) {
-    when (caught.error) {
-        StoreActions.InvalidCartItem -> throw InvalidCartItemException()
-        StoreActions.ProductNotFound -> throw ProductNotFoundException()
-        else -> throw caught
+suspend fun RootPresenter.checkout(checkoutId: String, items: List<CartItem>): Long {
+    val checkout = PurchaseCreate.Checkout(checkoutId, items.map { PurchaseCreate.PurchaseLine(it.id, it.quantity) })
+    return try {
+        call(PurchaseCreate(checkout)).purchaseId
+    } catch (caught: ApiException) {
+        when (caught.error) {
+            PurchaseStructs.Error.INVALID_ITEM -> throw InvalidCartItemException()
+            PurchaseStructs.Error.PRODUCT_NOT_FOUND -> throw ProductNotFoundException()
+            else -> throw caught
+        }
+    }
+}
+
+/**
+ * Runs [action], and turns three errors every action may answer into the exceptions the presentation already treats
+ * on its own: a lost session ([UnauthenticatedException], which takes the user to the login), a server that cannot
+ * reach its data ([OfflineException]) and too many calls ([TooManyRequestsException], with the seconds to wait). Any
+ * other error stays an [ApiException], for the caller or the error message.
+ */
+private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = try {
+    actions.run(action)
+} catch (caught: ApiException) {
+    throw when (caught.error) {
+        Api.Error.SESSION_EXPIRED -> UnauthenticatedException(caught.message ?: caught.error.message)
+        Api.Error.UNAVAILABLE -> OfflineException(caught)
+        Api.Error.TOO_MANY_REQUESTS ->
+            TooManyRequestsException(caught.message ?: caught.error.message, caught.params["seconds"]?.toLongOrNull())
+        else -> caught
     }
 }

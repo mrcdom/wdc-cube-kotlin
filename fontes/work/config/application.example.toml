@@ -73,9 +73,10 @@
 # cors.allowAll = false
 
 [security]
-# JWT secret: the key that signs the sessions; /api/action, /api/repo and /api/tx require authentication. Without it,
-# the backend refuses to start, unless insecure = true below. It must be a random value of at least 32 bytes — the output of
-# `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
+# JWT secret: the key that signs the sessions; the actions (but the public ones), /api/repo and /api/tx require
+# authentication. Without it, the backend refuses to start, unless insecure = true below. It must be a random value of
+# at least 32 bytes — the output of `openssl rand -hex 32`, for example: the backend refuses to start with a shorter
+# one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
 # Starts without jwt.secret, for a local run only: a random key made at startup signs the sessions. Sign-in and the

@@ -1,6 +1,6 @@
 package br.com.wdc.store.view.compose.bridge
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable

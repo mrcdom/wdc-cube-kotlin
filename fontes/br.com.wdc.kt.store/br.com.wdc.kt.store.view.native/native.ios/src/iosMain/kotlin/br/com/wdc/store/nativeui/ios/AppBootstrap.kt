@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.ios
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.concurrent.IosScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory

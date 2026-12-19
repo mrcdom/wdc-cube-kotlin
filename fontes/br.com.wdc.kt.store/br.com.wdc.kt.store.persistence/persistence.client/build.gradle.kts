@@ -42,6 +42,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":store-domain"))
+            api(project(":framework-api"))
             implementation(libs.kotlinx.coroutines.core)
         }
 

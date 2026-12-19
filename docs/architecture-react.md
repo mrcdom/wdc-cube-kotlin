@@ -31,7 +31,7 @@ graph LR
     subgraph "Server (JVM)"
         SKEL["Remote host<br/>(one view per scope)"]
         PRES["Presenters<br/>(presentation logic)"]
-        ACT["Actions<br/>(StoreActionHandlers, in process)"]
+        ACT["Actions<br/>(StoreApiImpls, in process)"]
         REPO["Repositories<br/>(JDBC data access)"]
         DB[(H2 or PostgreSQL)]
     end
@@ -54,8 +54,8 @@ graph LR
     end
 
     subgraph "Server (JVM)"
-        REST_S["REST API<br/>(/api/action)"]
-        ACT2["Actions<br/>(StoreActionHandlers)"]
+        REST_S["REST API<br/>(/api/products…, /api/purchases…)"]
+        ACT2["Actions<br/>(StoreApiImpls)"]
         REPO2["Repositories"]
         DB2[(H2 or PostgreSQL)]
     end
@@ -138,8 +138,9 @@ graph TB
 | **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteRootPresenter` (its root presenter, implementing `RemoteApplication`, with the vid of each of its scopes and its registry), plus the Store's own route for product images and the client bundle. |
 | **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{id}`), serves the React static files, and exposes the REST API for Compose clients. |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
-| **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL), and the handlers of the presentation's actions (`StoreActionHandlers`) — which the remote host's presenters run in process (`RemoteRootPresenter.actions`, a `LocalActionRunner`), for the signed-in user. |
-| **persistence.rest** (`:persistence-rest`) | REST endpoints, the actions among them (`/api/action`) — used by Compose and native clients via `persistence.client` (`:store-persistence-client`). |
+| **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL). |
+| **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteRootPresenter.actions`, a `LocalActionRunner`), for the signed-in user. |
+| **persistence.rest** (`:persistence-rest`) | REST endpoints, the actions among them (each at its own route under `/api`) — used by Compose and native clients via `persistence.client` (`:store-persistence-client`). |
 
 ---
 
@@ -469,7 +470,7 @@ stateDiagram-v2
 The presenters run the server's actions in the same JVM (`LocalActionRunner`): the same actions a Compose client sends over HTTP, with no HTTP serialization, JSON parsing, or network round trip. An operation that in the Compose model requires:
 
 ```
-Client → HTTP Request → /api/action → Action → Repository → DB → Response → HTTP Response → Client
+Client → HTTP Request → GET /api/products → Action → Repository → DB → Response → HTTP Response → Client
 ```
 
 In the React model is reduced to:
@@ -585,6 +586,6 @@ sequenceDiagram
 
 Note that throughout the flow:
 1. The **password never travels in clear text** — it is encrypted with AES-GCM on the client and decrypted on the server
-2. **Nothing goes over HTTP inside the server** — the sign-in talks to `AuthenticationServiceImpl`, and the presenters' actions run in `StoreActionHandlers` (`LocalActionRunner`), in the same JVM as the presenter; the presentation still never reads a repository
+2. **Nothing goes over HTTP inside the server** — the sign-in talks to `AuthenticationServiceImpl`, and the presenters' actions run in `StoreApiImpls` (`LocalActionRunner`), in the same JVM as the presenter; the presentation still never reads a repository
 3. The **client does not know how to navigate** — the server decides that the next screen is Home and sends the corresponding scopes
 4. Only **views that changed** are included in the response (dirty tracking)

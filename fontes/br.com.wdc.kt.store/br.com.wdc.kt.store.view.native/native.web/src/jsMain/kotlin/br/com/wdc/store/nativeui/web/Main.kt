@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.web
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.JsScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor

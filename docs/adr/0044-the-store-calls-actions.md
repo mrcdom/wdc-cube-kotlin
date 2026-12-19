@@ -1,7 +1,7 @@
 # 0044. The WDC Store calls actions, and its security is always on
 
 - **Date:** 2026-12-18
-- **Status:** Accepted; applies [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) to the WDC Store and amends [0007](0007-repositories-and-resource-calls.md) (the Store's presentation no longer has resource calls) and [0036](0036-a-remote-view-follows-its-user.md) (there is always a session to follow)
+- **Status:** Accepted; applies [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) to the WDC Store and amends [0007](0007-repositories-and-resource-calls.md) (the Store's presentation no longer has resource calls) and [0036](0036-a-remote-view-follows-its-user.md) (there is always a session to follow); amended by [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the actions are the contracts of `:store-api`, implemented in `:store-api-impl`)
 
 ## Context
 

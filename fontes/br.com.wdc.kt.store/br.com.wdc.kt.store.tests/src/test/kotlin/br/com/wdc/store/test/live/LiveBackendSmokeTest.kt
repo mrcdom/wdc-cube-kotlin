@@ -3,13 +3,12 @@ package br.com.wdc.store.test.live
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.domain.action.HttpActionRunner
-import br.com.wdc.framework.domain.action.run
+import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.action.Checkout
-import br.com.wdc.store.domain.action.CheckoutLine
-import br.com.wdc.store.domain.action.StoreActions
+import br.com.wdc.store.api.purchase.PurchaseCreate
+import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout
+import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.purchase.Purchase
@@ -80,10 +79,8 @@ class LiveBackendSmokeTest {
 
         // checkout: the server's action, for the user the token names
         val before = purchases.count(PurchaseCriteria())
-        val purchaseId = HttpActionRunner(transport).run(
-            StoreActions.checkout,
-            Checkout("smoke-" + System.nanoTime(), listOf(CheckoutLine(catalog[0].id!!, 2), CheckoutLine(catalog[1].id!!, 1))),
-        )
+        val lines = listOf(PurchaseLine(catalog[0].id!!, 2), PurchaseLine(catalog[1].id!!, 1))
+        val purchaseId = HttpActionRunner(transport).run(PurchaseCreate(Checkout("smoke-" + System.nanoTime(), lines))).purchaseId
         assertNotNull(purchaseId)
         assertEquals(before + 1, purchases.count(PurchaseCriteria()))
 

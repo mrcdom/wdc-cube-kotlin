@@ -2,7 +2,7 @@
 
 REST APIs on **Javalin 7** (JVM, Java 21). The module was written to reimplement a backend that already has a fixed contract, so it controls what goes out in the response: status, error body, nulls, dates and the response to callers without credentials.
 
-Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-rest`. Brings along `framework-persistence` (and, through it, `framework-domain` and `framework-commons`), Javalin and Gson.
+Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-rest`. Brings along `framework-persistence` (and, through it, `framework-domain` and `framework-commons`), `framework-api-server` (and `framework-api`), Javalin and Gson.
 
 ```kotlin
 dependencies {
@@ -113,7 +113,7 @@ Repository entities travel through their `ModelCodec`, without reflection. The r
 | `InvalidRequestException`, including `RequestParameterException`, `RequestBodyException` and `ConstraintViolationException` (the data refuses the change, from `framework-jooq`'s `DataGuard`) | 400 |
 | `AuthenticationException` (no credential, or credential refused) | `unauthenticatedStatus` |
 | `UnauthenticatedException` (an action that needs a caller, called without one) | `unauthenticatedStatus` |
-| `ActionException` (a failure an action declares) | its `error.status`, with `"code"` added to the body when `errorBody` is a map |
+| `ApiException` (an action's failure, `framework-api`) | its `error.status`, with its own body `{"code", "message", "params"}` (not `errorBody`), and `Retry-After` on a 429 whose `params` have `seconds` |
 | `AccessDeniedException` | 403 |
 | `NotFoundException` | 404 |
 | `TransactionConflictException` (also a remote transaction in use by another request, and the copy of a write still being carried out) | 409 |
@@ -233,22 +233,24 @@ openApi {
 
 ## Actions
 
-`actions(invoker, declared, prefix = "/api/action", tags) { call -> caller }` serves the actions of `framework-domain` ([Actions](../br.com.wdc.kt.framework.domain/README.md#actions)): one `POST <prefix><path>` each, the request as the body and the response as the answer, both through the action's codecs. What the action does is the `ActionInvoker`'s — the same the server's own presenters call through a `LocalActionRunner` —, for the caller the function reads from the request (its principal, as the application models its user).
+`actions(invoker, contracts, prefix = "/api") { call -> caller }` serves the actions of [`framework-api`](../br.com.wdc.kt.framework.api/README.md): each contract at its own method and route under `prefix` (`GET /api/orders/{orderId}`, `POST /api/orders`), the action read from the path, the query and the body through its contract. What the action does is the `ApiInvoker`'s ([`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md)) — the same the server's own presenters call through a `LocalActionRunner` —, for the caller the function reads from the request (its principal, as the application models its user).
 
 ```kotlin
 val api = RestApi {
     security { authenticator = BearerAuthenticator { token -> sessions.principal(token) } }
     transactions { service = transactionService }
+    serverTiming()
     openApi { title = "Orders" }
-    actions(invoker, OrderActions.all, tags = listOf("Orders")) { call -> call.principal?.let(users::of) }
+    actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.let(users::of) }
 }
 ```
 
-- **The pipeline is the API's.** A `public` action is a public route; the others need the credential the API's security asks for. Without `security`, an action that is not `public` is still refused without a caller: the invoker asks for one (401). `actions(…)` fails at once when the declared actions are not exactly what the invoker does.
-- **A command that is not public is a `transactional` route**: carried out once per call (`X-Request-Id`, see [Transactions](#transactions)), in the request's transaction. Give the `ActionInvoker` the same `TransactionService` as `transactions { service }`, so its transaction joins the request's. A query is not transactional, and neither is a public command: the copies of a call are told apart by who sends them, so a public command runs as it comes, in the invoker's transaction, and must be safe to repeat.
-- **A request the codec cannot read is 400** (`RequestBodyException`); an empty body is read as `{}`.
-- **A declared failure** (`ActionException`) is answered with its status and `{"error": <message>, "code": <code>}`; the client's `HttpActionRunner` gives it back as the same error.
-- **The OpenAPI description comes from the declaration**: the summary, `operationId` (the path with dots: `order.place`), the request and response schemas — by reflection of their types, with `@ApiDoc`; a `Unit` response is an empty object —, a 401 for an action that is not public, and a response per status of the declared errors, with their codes. The schema is the types'; the wire is the codecs': keep the codec's field names those of the type (a test that writes a value with the codec and compares the names with the schema's properties catches a mismatch).
+- **The action decides who may call it, not the route.** Every action route is public to the API's pipeline, which still reads the token when one is sent. The route refuses an action that is not `public` without a caller (`api.SESSION_EXPIRED`, 401), before it reads the request; a `public` one runs for nobody. `actions(…)` fails at once when the contracts are not exactly what the invoker does, when one is not sound (`ActionContract.validate`), or when two take the same method and route.
+- **Fixed segments win**: the routes go in by how few variables they have, so `/orders/mine` is matched before `/orders/{orderId}`.
+- **A write that is not public is a `transactional` route**: carried out once per call (`X-Request-Id`, see [Transactions](#transactions)), in the request's transaction. Give the `ApiInvoker` the same `TransactionService` as `transactions { service }`, so its transaction joins the request's. A `GET` is not transactional, and neither is a public write: the copies of a call are told apart by who sends them, so a public write runs as it comes, in the invoker's transaction, and must be safe to repeat.
+- **The answer** is the body as JSON through the contract's codec, the bytes (`application/octet-stream`) when the answer is bytes, or `204` when there is none (or the body is `null`); with the headers the implementation added and `Server-Timing: action;dur=…`. With `serverTiming()` on, the action's time is its `action` measurement, before `total`.
+- **Every failure is an `ApiException`**, answered with its status and `{"code", "message", "params"}` (see [Errors](#errors)): a value the contract cannot read is `api.INVALID_INPUT` (400); an exception the implementation does not map is `api.INTERNAL` (500), its detail only in the log. The client's `HttpActionRunner` gives it back as the same error.
+- **The OpenAPI description comes from the contract**: the subject as the tag, the summary and description, `operationId` (the action's class name: `OrderQuery`), the path and query parameters with their types (a `queryList` as an exploded array), the body and the answer schemas — by reflection of their types, with `@ApiDoc`; bytes as `string`/`binary`, no answer as `204` —, and a response per status with the codes it may answer: the declared ones and `api.INVALID_INPUT`, `api.SESSION_EXPIRED` (unless public), `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE` and `api.INTERNAL`. The schema is the types'; the wire is the codecs': keep the codec's field names those of the type (a test that writes a value with the codec and compares the names with the schema's properties catches a mismatch).
 
 ## Generic RPC per entity
 

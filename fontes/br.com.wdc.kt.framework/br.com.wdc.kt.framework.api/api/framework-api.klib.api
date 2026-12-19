@@ -1,0 +1,367 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.mrcdom.wdc.kt:framework-api>
+open annotation class br.com.wdc.framework.api.doc/ApiDoc : kotlin/Annotation { // br.com.wdc.framework.api.doc/ApiDoc|null[0]
+    constructor <init>(kotlin/String, kotlin/String = ...) // br.com.wdc.framework.api.doc/ApiDoc.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val example // br.com.wdc.framework.api.doc/ApiDoc.example|{}example[0]
+        final fun <get-example>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.example.<get-example>|<get-example>(){}[0]
+    final val value // br.com.wdc.framework.api.doc/ApiDoc.value|{}value[0]
+        final fun <get-value>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.value.<get-value>|<get-value>(){}[0]
+}
+
+final enum class br.com.wdc.framework.api/HttpMethod : kotlin/Enum<br.com.wdc.framework.api/HttpMethod> { // br.com.wdc.framework.api/HttpMethod|null[0]
+    enum entry DELETE // br.com.wdc.framework.api/HttpMethod.DELETE|null[0]
+    enum entry GET // br.com.wdc.framework.api/HttpMethod.GET|null[0]
+    enum entry PATCH // br.com.wdc.framework.api/HttpMethod.PATCH|null[0]
+    enum entry POST // br.com.wdc.framework.api/HttpMethod.POST|null[0]
+    enum entry PUT // br.com.wdc.framework.api/HttpMethod.PUT|null[0]
+
+    final val entries // br.com.wdc.framework.api/HttpMethod.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.api/HttpMethod> // br.com.wdc.framework.api/HttpMethod.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val writes // br.com.wdc.framework.api/HttpMethod.writes|{}writes[0]
+        final fun <get-writes>(): kotlin/Boolean // br.com.wdc.framework.api/HttpMethod.writes.<get-writes>|<get-writes>(){}[0]
+
+    final fun valueOf(kotlin/String): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/HttpMethod.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<br.com.wdc.framework.api/HttpMethod> // br.com.wdc.framework.api/HttpMethod.values|values#static(){}[0]
+}
+
+final enum class br.com.wdc.framework.api/ParamLocation : kotlin/Enum<br.com.wdc.framework.api/ParamLocation> { // br.com.wdc.framework.api/ParamLocation|null[0]
+    enum entry PATH // br.com.wdc.framework.api/ParamLocation.PATH|null[0]
+    enum entry QUERY // br.com.wdc.framework.api/ParamLocation.QUERY|null[0]
+
+    final val entries // br.com.wdc.framework.api/ParamLocation.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.api/ParamLocation> // br.com.wdc.framework.api/ParamLocation.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): br.com.wdc.framework.api/ParamLocation // br.com.wdc.framework.api/ParamLocation.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<br.com.wdc.framework.api/ParamLocation> // br.com.wdc.framework.api/ParamLocation.values|values#static(){}[0]
+}
+
+abstract interface <#A: kotlin/Any?> br.com.wdc.framework.api/ApiAction { // br.com.wdc.framework.api/ApiAction|null[0]
+    abstract val contract // br.com.wdc.framework.api/ApiAction.contract|{}contract[0]
+        abstract fun <get-contract>(): br.com.wdc.framework.api/ActionContract<*, *, #A> // br.com.wdc.framework.api/ApiAction.contract.<get-contract>|<get-contract>(){}[0]
+}
+
+abstract interface <#A: kotlin/Any?> br.com.wdc.framework.api/JsonCodec { // br.com.wdc.framework.api/JsonCodec|null[0]
+    abstract fun read(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): #A // br.com.wdc.framework.api/JsonCodec.read|read(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
+    abstract fun write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A) // br.com.wdc.framework.api/JsonCodec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0){}[0]
+}
+
+abstract interface br.com.wdc.framework.api/ActionRunner { // br.com.wdc.framework.api/ActionRunner|null[0]
+    abstract suspend fun <#A1: kotlin/Any?> run(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.api/ActionRunner.run|run(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
+}
+
+abstract interface br.com.wdc.framework.api/ActionTransport { // br.com.wdc.framework.api/ActionTransport|null[0]
+    abstract suspend fun send(br.com.wdc.framework.api/ApiCall): br.com.wdc.framework.api/ApiAnswer // br.com.wdc.framework.api/ActionTransport.send|send(br.com.wdc.framework.api.ApiCall){}[0]
+}
+
+abstract interface br.com.wdc.framework.api/ApiError { // br.com.wdc.framework.api/ApiError|null[0]
+    abstract val message // br.com.wdc.framework.api/ApiError.message|{}message[0]
+        abstract fun <get-message>(): kotlin/String // br.com.wdc.framework.api/ApiError.message.<get-message>|<get-message>(){}[0]
+    abstract val name // br.com.wdc.framework.api/ApiError.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String // br.com.wdc.framework.api/ApiError.name.<get-name>|<get-name>(){}[0]
+    abstract val status // br.com.wdc.framework.api/ApiError.status|{}status[0]
+        abstract fun <get-status>(): kotlin/Int // br.com.wdc.framework.api/ApiError.status.<get-status>|<get-status>(){}[0]
+    abstract val subject // br.com.wdc.framework.api/ApiError.subject|{}subject[0]
+        abstract fun <get-subject>(): kotlin/String // br.com.wdc.framework.api/ApiError.subject.<get-subject>|<get-subject>(){}[0]
+    open val code // br.com.wdc.framework.api/ApiError.code|{}code[0]
+        open fun <get-code>(): kotlin/String // br.com.wdc.framework.api/ApiError.code.<get-code>|<get-code>(){}[0]
+}
+
+abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.api/ActionContract { // br.com.wdc.framework.api/ActionContract|null[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String, kotlin/String, br.com.wdc.framework.api/ActionAnswer<#B>, kotlin.collections/List<br.com.wdc.framework.api/ApiError> = ..., kotlin/Boolean = ..., kotlin/String? = ...) // br.com.wdc.framework.api/ActionContract.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String;kotlin.String;br.com.wdc.framework.api.ActionAnswer<1:1>;kotlin.collections.List<br.com.wdc.framework.api.ApiError>;kotlin.Boolean;kotlin.String?){}[0]
+
+    final val answer // br.com.wdc.framework.api/ActionContract.answer|{}answer[0]
+        final fun <get-answer>(): br.com.wdc.framework.api/ActionAnswer<#B> // br.com.wdc.framework.api/ActionContract.answer.<get-answer>|<get-answer>(){}[0]
+    final val description // br.com.wdc.framework.api/ActionContract.description|{}description[0]
+        final fun <get-description>(): kotlin/String? // br.com.wdc.framework.api/ActionContract.description.<get-description>|<get-description>(){}[0]
+    final val errors // br.com.wdc.framework.api/ActionContract.errors|{}errors[0]
+        final fun <get-errors>(): kotlin.collections/List<br.com.wdc.framework.api/ApiError> // br.com.wdc.framework.api/ActionContract.errors.<get-errors>|<get-errors>(){}[0]
+    final val method // br.com.wdc.framework.api/ActionContract.method|{}method[0]
+        final fun <get-method>(): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/ActionContract.method.<get-method>|<get-method>(){}[0]
+    final val params // br.com.wdc.framework.api/ActionContract.params|{}params[0]
+        final fun <get-params>(): kotlin.collections/List<br.com.wdc.framework.api/ActionParam<*>> // br.com.wdc.framework.api/ActionContract.params.<get-params>|<get-params>(){}[0]
+    final val public // br.com.wdc.framework.api/ActionContract.public|{}public[0]
+        final fun <get-public>(): kotlin/Boolean // br.com.wdc.framework.api/ActionContract.public.<get-public>|<get-public>(){}[0]
+    final val route // br.com.wdc.framework.api/ActionContract.route|{}route[0]
+        final fun <get-route>(): kotlin/String // br.com.wdc.framework.api/ActionContract.route.<get-route>|<get-route>(){}[0]
+    final val routeVariables // br.com.wdc.framework.api/ActionContract.routeVariables|{}routeVariables[0]
+        final fun <get-routeVariables>(): kotlin.collections/List<kotlin/String> // br.com.wdc.framework.api/ActionContract.routeVariables.<get-routeVariables>|<get-routeVariables>(){}[0]
+    final val subject // br.com.wdc.framework.api/ActionContract.subject|{}subject[0]
+        final fun <get-subject>(): kotlin/String // br.com.wdc.framework.api/ActionContract.subject.<get-subject>|<get-subject>(){}[0]
+    final val summary // br.com.wdc.framework.api/ActionContract.summary|{}summary[0]
+        final fun <get-summary>(): kotlin/String // br.com.wdc.framework.api/ActionContract.summary.<get-summary>|<get-summary>(){}[0]
+
+    final var body // br.com.wdc.framework.api/ActionContract.body|{}body[0]
+        final fun <get-body>(): br.com.wdc.framework.api/ActionBody<*>? // br.com.wdc.framework.api/ActionContract.body.<get-body>|<get-body>(){}[0]
+
+    abstract fun outcome(br.com.wdc.framework.api/ApiReply<#B>): #C // br.com.wdc.framework.api/ActionContract.outcome|outcome(br.com.wdc.framework.api.ApiReply<1:1>){}[0]
+    abstract fun read(br.com.wdc.framework.api/ActionRequest): #A // br.com.wdc.framework.api/ActionContract.read|read(br.com.wdc.framework.api.ActionRequest){}[0]
+    abstract fun write(br.com.wdc.framework.api/ActionRequest, #A) // br.com.wdc.framework.api/ActionContract.write|write(br.com.wdc.framework.api.ActionRequest;1:0){}[0]
+    final fun <#A1: kotlin/Any> path(kotlin/String, br.com.wdc.framework.api/ParamType<#A1>, kotlin/String): br.com.wdc.framework.api/ActionParam<#A1> // br.com.wdc.framework.api/ActionContract.path|path(kotlin.String;br.com.wdc.framework.api.ParamType<0:0>;kotlin.String){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> query(kotlin/String, br.com.wdc.framework.api/ParamType<#A1>, kotlin/String): br.com.wdc.framework.api/ActionParam<#A1?> // br.com.wdc.framework.api/ActionContract.query|query(kotlin.String;br.com.wdc.framework.api.ParamType<0:0>;kotlin.String){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> queryList(kotlin/String, br.com.wdc.framework.api/ParamType<#A1>, kotlin/String): br.com.wdc.framework.api/ActionParam<kotlin.collections/List<#A1>> // br.com.wdc.framework.api/ActionContract.queryList|queryList(kotlin.String;br.com.wdc.framework.api.ParamType<0:0>;kotlin.String){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any?> body(br.com.wdc.framework.api/JsonCodec<#A1>, kotlin.reflect/KType, kotlin/String? = ...): br.com.wdc.framework.api/ActionBody<#A1> // br.com.wdc.framework.api/ActionContract.body|body(br.com.wdc.framework.api.JsonCodec<0:0>;kotlin.reflect.KType;kotlin.String?){0§<kotlin.Any?>}[0]
+    final fun error(kotlin/String): br.com.wdc.framework.api/ApiError? // br.com.wdc.framework.api/ActionContract.error|error(kotlin.String){}[0]
+    final fun validate() // br.com.wdc.framework.api/ActionContract.validate|validate(){}[0]
+    open fun toString(): kotlin/String // br.com.wdc.framework.api/ActionContract.toString|toString(){}[0]
+
+    final object Companion // br.com.wdc.framework.api/ActionContract.Companion|null[0]
+}
+
+final class <#A: kotlin/Any> br.com.wdc.framework.api/ParamType { // br.com.wdc.framework.api/ParamType|null[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<kotlin/String, #A?>) // br.com.wdc.framework.api/ParamType.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Function1<1:0,kotlin.String>;kotlin.Function1<kotlin.String,1:0?>){}[0]
+
+    final val schemaFormat // br.com.wdc.framework.api/ParamType.schemaFormat|{}schemaFormat[0]
+        final fun <get-schemaFormat>(): kotlin/String? // br.com.wdc.framework.api/ParamType.schemaFormat.<get-schemaFormat>|<get-schemaFormat>(){}[0]
+    final val schemaType // br.com.wdc.framework.api/ParamType.schemaType|{}schemaType[0]
+        final fun <get-schemaType>(): kotlin/String // br.com.wdc.framework.api/ParamType.schemaType.<get-schemaType>|<get-schemaType>(){}[0]
+
+    final object Companion { // br.com.wdc.framework.api/ParamType.Companion|null[0]
+        final val BOOLEAN // br.com.wdc.framework.api/ParamType.Companion.BOOLEAN|{}BOOLEAN[0]
+            final fun <get-BOOLEAN>(): br.com.wdc.framework.api/ParamType<kotlin/Boolean> // br.com.wdc.framework.api/ParamType.Companion.BOOLEAN.<get-BOOLEAN>|<get-BOOLEAN>(){}[0]
+        final val DOUBLE // br.com.wdc.framework.api/ParamType.Companion.DOUBLE|{}DOUBLE[0]
+            final fun <get-DOUBLE>(): br.com.wdc.framework.api/ParamType<kotlin/Double> // br.com.wdc.framework.api/ParamType.Companion.DOUBLE.<get-DOUBLE>|<get-DOUBLE>(){}[0]
+        final val INT // br.com.wdc.framework.api/ParamType.Companion.INT|{}INT[0]
+            final fun <get-INT>(): br.com.wdc.framework.api/ParamType<kotlin/Int> // br.com.wdc.framework.api/ParamType.Companion.INT.<get-INT>|<get-INT>(){}[0]
+        final val LONG // br.com.wdc.framework.api/ParamType.Companion.LONG|{}LONG[0]
+            final fun <get-LONG>(): br.com.wdc.framework.api/ParamType<kotlin/Long> // br.com.wdc.framework.api/ParamType.Companion.LONG.<get-LONG>|<get-LONG>(){}[0]
+        final val STRING // br.com.wdc.framework.api/ParamType.Companion.STRING|{}STRING[0]
+            final fun <get-STRING>(): br.com.wdc.framework.api/ParamType<kotlin/String> // br.com.wdc.framework.api/ParamType.Companion.STRING.<get-STRING>|<get-STRING>(){}[0]
+    }
+}
+
+final class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionAnswer { // br.com.wdc.framework.api/ActionAnswer|null[0]
+    constructor <init>(br.com.wdc.framework.api/JsonCodec<#A>, kotlin.reflect/KType) // br.com.wdc.framework.api/ActionAnswer.<init>|<init>(br.com.wdc.framework.api.JsonCodec<1:0>;kotlin.reflect.KType){}[0]
+
+    final val bytes // br.com.wdc.framework.api/ActionAnswer.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val codec // br.com.wdc.framework.api/ActionAnswer.codec|{}codec[0]
+        final fun <get-codec>(): br.com.wdc.framework.api/JsonCodec<#A> // br.com.wdc.framework.api/ActionAnswer.codec.<get-codec>|<get-codec>(){}[0]
+    final val type // br.com.wdc.framework.api/ActionAnswer.type|{}type[0]
+        final fun <get-type>(): kotlin.reflect/KType // br.com.wdc.framework.api/ActionAnswer.type.<get-type>|<get-type>(){}[0]
+    final val void // br.com.wdc.framework.api/ActionAnswer.void|{}void[0]
+        final fun <get-void>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.void.<get-void>|<get-void>(){}[0]
+}
+
+final class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionBody { // br.com.wdc.framework.api/ActionBody|null[0]
+    constructor <init>(br.com.wdc.framework.api/JsonCodec<#A>, kotlin.reflect/KType, kotlin/String?) // br.com.wdc.framework.api/ActionBody.<init>|<init>(br.com.wdc.framework.api.JsonCodec<1:0>;kotlin.reflect.KType;kotlin.String?){}[0]
+
+    final val codec // br.com.wdc.framework.api/ActionBody.codec|{}codec[0]
+        final fun <get-codec>(): br.com.wdc.framework.api/JsonCodec<#A> // br.com.wdc.framework.api/ActionBody.codec.<get-codec>|<get-codec>(){}[0]
+    final val doc // br.com.wdc.framework.api/ActionBody.doc|{}doc[0]
+        final fun <get-doc>(): kotlin/String? // br.com.wdc.framework.api/ActionBody.doc.<get-doc>|<get-doc>(){}[0]
+    final val type // br.com.wdc.framework.api/ActionBody.type|{}type[0]
+        final fun <get-type>(): kotlin.reflect/KType // br.com.wdc.framework.api/ActionBody.type.<get-type>|<get-type>(){}[0]
+}
+
+final class <#A: kotlin/Any?> br.com.wdc.framework.api/ApiReply { // br.com.wdc.framework.api/ApiReply|null[0]
+    constructor <init>(#A, br.com.wdc.framework.api/ApiTiming, kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // br.com.wdc.framework.api/ApiReply.<init>|<init>(1:0;br.com.wdc.framework.api.ApiTiming;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+    final val body // br.com.wdc.framework.api/ApiReply.body|{}body[0]
+        final fun <get-body>(): #A // br.com.wdc.framework.api/ApiReply.body.<get-body>|<get-body>(){}[0]
+    final val headers // br.com.wdc.framework.api/ApiReply.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ApiReply.headers.<get-headers>|<get-headers>(){}[0]
+    final val timing // br.com.wdc.framework.api/ApiReply.timing|{}timing[0]
+        final fun <get-timing>(): br.com.wdc.framework.api/ApiTiming // br.com.wdc.framework.api/ApiReply.timing.<get-timing>|<get-timing>(){}[0]
+
+    final fun header(kotlin/String): kotlin/String? // br.com.wdc.framework.api/ApiReply.header|header(kotlin.String){}[0]
+}
+
+final class br.com.wdc.framework.api/ActionRequest { // br.com.wdc.framework.api/ActionRequest|null[0]
+    constructor <init>() // br.com.wdc.framework.api/ActionRequest.<init>|<init>(){}[0]
+
+    final val path // br.com.wdc.framework.api/ActionRequest.path|{}path[0]
+        final fun <get-path>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ActionRequest.path.<get-path>|<get-path>(){}[0]
+    final val query // br.com.wdc.framework.api/ActionRequest.query|{}query[0]
+        final fun <get-query>(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // br.com.wdc.framework.api/ActionRequest.query.<get-query>|<get-query>(){}[0]
+
+    final var bodyJson // br.com.wdc.framework.api/ActionRequest.bodyJson|{}bodyJson[0]
+        final fun <get-bodyJson>(): kotlin/String? // br.com.wdc.framework.api/ActionRequest.bodyJson.<get-bodyJson>|<get-bodyJson>(){}[0]
+        final fun <set-bodyJson>(kotlin/String?) // br.com.wdc.framework.api/ActionRequest.bodyJson.<set-bodyJson>|<set-bodyJson>(kotlin.String?){}[0]
+
+    final fun <#A1: kotlin/Any?> body(br.com.wdc.framework.api/ActionBody<#A1>): #A1 // br.com.wdc.framework.api/ActionRequest.body|body(br.com.wdc.framework.api.ActionBody<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> body(br.com.wdc.framework.api/ActionBody<#A1>, #A1) // br.com.wdc.framework.api/ActionRequest.body|body(br.com.wdc.framework.api.ActionBody<0:0>;0:0){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> get(br.com.wdc.framework.api/ActionParam<#A1>): #A1 // br.com.wdc.framework.api/ActionRequest.get|get(br.com.wdc.framework.api.ActionParam<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> set(br.com.wdc.framework.api/ActionParam<#A1>, #A1) // br.com.wdc.framework.api/ActionRequest.set|set(br.com.wdc.framework.api.ActionParam<0:0>;0:0){0§<kotlin.Any?>}[0]
+    final fun pathValue(kotlin/String, kotlin/String) // br.com.wdc.framework.api/ActionRequest.pathValue|pathValue(kotlin.String;kotlin.String){}[0]
+    final fun queryValue(kotlin/String, kotlin/String) // br.com.wdc.framework.api/ActionRequest.queryValue|queryValue(kotlin.String;kotlin.String){}[0]
+    final fun uri(kotlin/String): kotlin/String // br.com.wdc.framework.api/ActionRequest.uri|uri(kotlin.String){}[0]
+}
+
+final class br.com.wdc.framework.api/ApiAnswer { // br.com.wdc.framework.api/ApiAnswer|null[0]
+    constructor <init>(kotlin/Int, kotlin/ByteArray, kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // br.com.wdc.framework.api/ApiAnswer.<init>|<init>(kotlin.Int;kotlin.ByteArray;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+    final val body // br.com.wdc.framework.api/ApiAnswer.body|{}body[0]
+        final fun <get-body>(): kotlin/ByteArray // br.com.wdc.framework.api/ApiAnswer.body.<get-body>|<get-body>(){}[0]
+    final val headers // br.com.wdc.framework.api/ApiAnswer.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ApiAnswer.headers.<get-headers>|<get-headers>(){}[0]
+    final val status // br.com.wdc.framework.api/ApiAnswer.status|{}status[0]
+        final fun <get-status>(): kotlin/Int // br.com.wdc.framework.api/ApiAnswer.status.<get-status>|<get-status>(){}[0]
+
+    final fun header(kotlin/String): kotlin/String? // br.com.wdc.framework.api/ApiAnswer.header|header(kotlin.String){}[0]
+    final fun text(): kotlin/String // br.com.wdc.framework.api/ApiAnswer.text|text(){}[0]
+}
+
+final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCall|null[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val acceptsBytes // br.com.wdc.framework.api/ApiCall.acceptsBytes|{}acceptsBytes[0]
+        final fun <get-acceptsBytes>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.acceptsBytes.<get-acceptsBytes>|<get-acceptsBytes>(){}[0]
+    final val body // br.com.wdc.framework.api/ApiCall.body|{}body[0]
+        final fun <get-body>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.body.<get-body>|<get-body>(){}[0]
+    final val method // br.com.wdc.framework.api/ApiCall.method|{}method[0]
+        final fun <get-method>(): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/ApiCall.method.<get-method>|<get-method>(){}[0]
+    final val public // br.com.wdc.framework.api/ApiCall.public|{}public[0]
+        final fun <get-public>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.public.<get-public>|<get-public>(){}[0]
+    final val uri // br.com.wdc.framework.api/ApiCall.uri|{}uri[0]
+        final fun <get-uri>(): kotlin/String // br.com.wdc.framework.api/ApiCall.uri.<get-uri>|<get-uri>(){}[0]
+}
+
+final class br.com.wdc.framework.api/ApiErrorBody { // br.com.wdc.framework.api/ApiErrorBody|null[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // br.com.wdc.framework.api/ApiErrorBody.<init>|<init>(kotlin.String;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+    final val code // br.com.wdc.framework.api/ApiErrorBody.code|{}code[0]
+        final fun <get-code>(): kotlin/String // br.com.wdc.framework.api/ApiErrorBody.code.<get-code>|<get-code>(){}[0]
+    final val message // br.com.wdc.framework.api/ApiErrorBody.message|{}message[0]
+        final fun <get-message>(): kotlin/String? // br.com.wdc.framework.api/ApiErrorBody.message.<get-message>|<get-message>(){}[0]
+    final val params // br.com.wdc.framework.api/ApiErrorBody.params|{}params[0]
+        final fun <get-params>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ApiErrorBody.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): kotlin/String // br.com.wdc.framework.api/ApiErrorBody.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // br.com.wdc.framework.api/ApiErrorBody.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ApiErrorBody.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): br.com.wdc.framework.api/ApiErrorBody // br.com.wdc.framework.api/ApiErrorBody.copy|copy(kotlin.String;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.api/ApiErrorBody.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.api/ApiErrorBody.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.api/ApiErrorBody.toString|toString(){}[0]
+
+    final object Codec : br.com.wdc.framework.api/JsonCodec<br.com.wdc.framework.api/ApiErrorBody> { // br.com.wdc.framework.api/ApiErrorBody.Codec|null[0]
+        final fun of(br.com.wdc.framework.api/ApiException): br.com.wdc.framework.api/ApiErrorBody // br.com.wdc.framework.api/ApiErrorBody.Codec.of|of(br.com.wdc.framework.api.ApiException){}[0]
+        final fun read(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): br.com.wdc.framework.api/ApiErrorBody // br.com.wdc.framework.api/ApiErrorBody.Codec.read|read(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
+        final fun write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, br.com.wdc.framework.api/ApiErrorBody) // br.com.wdc.framework.api/ApiErrorBody.Codec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;br.com.wdc.framework.api.ApiErrorBody){}[0]
+    }
+}
+
+final class br.com.wdc.framework.api/ApiTiming { // br.com.wdc.framework.api/ApiTiming|null[0]
+    constructor <init>(kotlin.time/Duration, kotlin.time/Duration) // br.com.wdc.framework.api/ApiTiming.<init>|<init>(kotlin.time.Duration;kotlin.time.Duration){}[0]
+
+    final val server // br.com.wdc.framework.api/ApiTiming.server|{}server[0]
+        final fun <get-server>(): kotlin.time/Duration // br.com.wdc.framework.api/ApiTiming.server.<get-server>|<get-server>(){}[0]
+    final val total // br.com.wdc.framework.api/ApiTiming.total|{}total[0]
+        final fun <get-total>(): kotlin.time/Duration // br.com.wdc.framework.api/ApiTiming.total.<get-total>|<get-total>(){}[0]
+
+    final fun component1(): kotlin.time/Duration // br.com.wdc.framework.api/ApiTiming.component1|component1(){}[0]
+    final fun component2(): kotlin.time/Duration // br.com.wdc.framework.api/ApiTiming.component2|component2(){}[0]
+    final fun copy(kotlin.time/Duration = ..., kotlin.time/Duration = ...): br.com.wdc.framework.api/ApiTiming // br.com.wdc.framework.api/ApiTiming.copy|copy(kotlin.time.Duration;kotlin.time.Duration){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.api/ApiTiming.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.api/ApiTiming.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.api/ApiTiming.toString|toString(){}[0]
+
+    final object Companion { // br.com.wdc.framework.api/ApiTiming.Companion|null[0]
+        final val NONE // br.com.wdc.framework.api/ApiTiming.Companion.NONE|{}NONE[0]
+            final fun <get-NONE>(): br.com.wdc.framework.api/ApiTiming // br.com.wdc.framework.api/ApiTiming.Companion.NONE.<get-NONE>|<get-NONE>(){}[0]
+
+        final fun serverOf(kotlin/String?): kotlin.time/Duration // br.com.wdc.framework.api/ApiTiming.Companion.serverOf|serverOf(kotlin.String?){}[0]
+        final fun serverTimingOf(kotlin.time/Duration): kotlin/String // br.com.wdc.framework.api/ApiTiming.Companion.serverTimingOf|serverTimingOf(kotlin.time.Duration){}[0]
+    }
+}
+
+final class br.com.wdc.framework.api/HttpActionRunner : br.com.wdc.framework.api/ActionRunner { // br.com.wdc.framework.api/HttpActionRunner|null[0]
+    constructor <init>(br.com.wdc.framework.api/ActionTransport, kotlin/String = ...) // br.com.wdc.framework.api/HttpActionRunner.<init>|<init>(br.com.wdc.framework.api.ActionTransport;kotlin.String){}[0]
+
+    final suspend fun <#A1: kotlin/Any?> run(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.api/HttpActionRunner.run|run(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
+
+    final object Companion { // br.com.wdc.framework.api/HttpActionRunner.Companion|null[0]
+        final const val DEFAULT_BASE_PATH // br.com.wdc.framework.api/HttpActionRunner.Companion.DEFAULT_BASE_PATH|{}DEFAULT_BASE_PATH[0]
+            final fun <get-DEFAULT_BASE_PATH>(): kotlin/String // br.com.wdc.framework.api/HttpActionRunner.Companion.DEFAULT_BASE_PATH.<get-DEFAULT_BASE_PATH>|<get-DEFAULT_BASE_PATH>(){}[0]
+    }
+}
+
+open class br.com.wdc.framework.api/ApiException : kotlin/RuntimeException { // br.com.wdc.framework.api/ApiException|null[0]
+    constructor <init>(br.com.wdc.framework.api/ApiError, kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Throwable? = ...) // br.com.wdc.framework.api/ApiException.<init>|<init>(br.com.wdc.framework.api.ApiError;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Throwable?){}[0]
+
+    final val code // br.com.wdc.framework.api/ApiException.code|{}code[0]
+        final fun <get-code>(): kotlin/String // br.com.wdc.framework.api/ApiException.code.<get-code>|<get-code>(){}[0]
+    final val error // br.com.wdc.framework.api/ApiException.error|{}error[0]
+        final fun <get-error>(): br.com.wdc.framework.api/ApiError // br.com.wdc.framework.api/ApiException.error.<get-error>|<get-error>(){}[0]
+    final val params // br.com.wdc.framework.api/ApiException.params|{}params[0]
+        final fun <get-params>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.api/ApiException.params.<get-params>|<get-params>(){}[0]
+
+    open fun toString(): kotlin/String // br.com.wdc.framework.api/ApiException.toString|toString(){}[0]
+}
+
+sealed class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionParam { // br.com.wdc.framework.api/ActionParam|null[0]
+    abstract val required // br.com.wdc.framework.api/ActionParam.required|{}required[0]
+        abstract fun <get-required>(): kotlin/Boolean // br.com.wdc.framework.api/ActionParam.required.<get-required>|<get-required>(){}[0]
+    final val doc // br.com.wdc.framework.api/ActionParam.doc|{}doc[0]
+        final fun <get-doc>(): kotlin/String // br.com.wdc.framework.api/ActionParam.doc.<get-doc>|<get-doc>(){}[0]
+    final val location // br.com.wdc.framework.api/ActionParam.location|{}location[0]
+        final fun <get-location>(): br.com.wdc.framework.api/ParamLocation // br.com.wdc.framework.api/ActionParam.location.<get-location>|<get-location>(){}[0]
+    final val name // br.com.wdc.framework.api/ActionParam.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.api/ActionParam.name.<get-name>|<get-name>(){}[0]
+    final val type // br.com.wdc.framework.api/ActionParam.type|{}type[0]
+        final fun <get-type>(): br.com.wdc.framework.api/ParamType<*> // br.com.wdc.framework.api/ActionParam.type.<get-type>|<get-type>(){}[0]
+    open val many // br.com.wdc.framework.api/ActionParam.many|{}many[0]
+        open fun <get-many>(): kotlin/Boolean // br.com.wdc.framework.api/ActionParam.many.<get-many>|<get-many>(){}[0]
+}
+
+final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null[0]
+    final const val REQUEST_ID_HEADER // br.com.wdc.framework.api/Api.REQUEST_ID_HEADER|{}REQUEST_ID_HEADER[0]
+        final fun <get-REQUEST_ID_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.REQUEST_ID_HEADER.<get-REQUEST_ID_HEADER>|<get-REQUEST_ID_HEADER>(){}[0]
+    final const val SERVER_TIMING_HEADER // br.com.wdc.framework.api/Api.SERVER_TIMING_HEADER|{}SERVER_TIMING_HEADER[0]
+        final fun <get-SERVER_TIMING_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.SERVER_TIMING_HEADER.<get-SERVER_TIMING_HEADER>|<get-SERVER_TIMING_HEADER>(){}[0]
+
+    final enum class Error : br.com.wdc.framework.api/ApiError, kotlin/Enum<br.com.wdc.framework.api/Api.Error> { // br.com.wdc.framework.api/Api.Error|null[0]
+        enum entry FORBIDDEN // br.com.wdc.framework.api/Api.Error.FORBIDDEN|null[0]
+        enum entry INTERNAL // br.com.wdc.framework.api/Api.Error.INTERNAL|null[0]
+        enum entry INVALID_INPUT // br.com.wdc.framework.api/Api.Error.INVALID_INPUT|null[0]
+        enum entry METHOD_NOT_ALLOWED // br.com.wdc.framework.api/Api.Error.METHOD_NOT_ALLOWED|null[0]
+        enum entry NOT_FOUND // br.com.wdc.framework.api/Api.Error.NOT_FOUND|null[0]
+        enum entry SESSION_EXPIRED // br.com.wdc.framework.api/Api.Error.SESSION_EXPIRED|null[0]
+        enum entry TOO_MANY_REQUESTS // br.com.wdc.framework.api/Api.Error.TOO_MANY_REQUESTS|null[0]
+        enum entry UNAVAILABLE // br.com.wdc.framework.api/Api.Error.UNAVAILABLE|null[0]
+
+        final val entries // br.com.wdc.framework.api/Api.Error.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.api/Api.Error> // br.com.wdc.framework.api/Api.Error.entries.<get-entries>|<get-entries>#static(){}[0]
+        final val message // br.com.wdc.framework.api/Api.Error.message|{}message[0]
+            final fun <get-message>(): kotlin/String // br.com.wdc.framework.api/Api.Error.message.<get-message>|<get-message>(){}[0]
+        final val status // br.com.wdc.framework.api/Api.Error.status|{}status[0]
+            final fun <get-status>(): kotlin/Int // br.com.wdc.framework.api/Api.Error.status.<get-status>|<get-status>(){}[0]
+        final val subject // br.com.wdc.framework.api/Api.Error.subject|{}subject[0]
+            final fun <get-subject>(): kotlin/String // br.com.wdc.framework.api/Api.Error.subject.<get-subject>|<get-subject>(){}[0]
+
+        final fun valueOf(kotlin/String): br.com.wdc.framework.api/Api.Error // br.com.wdc.framework.api/Api.Error.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<br.com.wdc.framework.api/Api.Error> // br.com.wdc.framework.api/Api.Error.values|values#static(){}[0]
+    }
+}
+
+final object br.com.wdc.framework.api/Codecs { // br.com.wdc.framework.api/Codecs|null[0]
+    final val BOOLEAN // br.com.wdc.framework.api/Codecs.BOOLEAN|{}BOOLEAN[0]
+        final fun <get-BOOLEAN>(): br.com.wdc.framework.api/JsonCodec<kotlin/Boolean> // br.com.wdc.framework.api/Codecs.BOOLEAN.<get-BOOLEAN>|<get-BOOLEAN>(){}[0]
+    final val BYTES // br.com.wdc.framework.api/Codecs.BYTES|{}BYTES[0]
+        final fun <get-BYTES>(): br.com.wdc.framework.api/JsonCodec<kotlin/ByteArray> // br.com.wdc.framework.api/Codecs.BYTES.<get-BYTES>|<get-BYTES>(){}[0]
+    final val DOUBLE // br.com.wdc.framework.api/Codecs.DOUBLE|{}DOUBLE[0]
+        final fun <get-DOUBLE>(): br.com.wdc.framework.api/JsonCodec<kotlin/Double> // br.com.wdc.framework.api/Codecs.DOUBLE.<get-DOUBLE>|<get-DOUBLE>(){}[0]
+    final val INT // br.com.wdc.framework.api/Codecs.INT|{}INT[0]
+        final fun <get-INT>(): br.com.wdc.framework.api/JsonCodec<kotlin/Int> // br.com.wdc.framework.api/Codecs.INT.<get-INT>|<get-INT>(){}[0]
+    final val LONG // br.com.wdc.framework.api/Codecs.LONG|{}LONG[0]
+        final fun <get-LONG>(): br.com.wdc.framework.api/JsonCodec<kotlin/Long> // br.com.wdc.framework.api/Codecs.LONG.<get-LONG>|<get-LONG>(){}[0]
+    final val STRING // br.com.wdc.framework.api/Codecs.STRING|{}STRING[0]
+        final fun <get-STRING>(): br.com.wdc.framework.api/JsonCodec<kotlin/String> // br.com.wdc.framework.api/Codecs.STRING.<get-STRING>|<get-STRING>(){}[0]
+    final val VOID // br.com.wdc.framework.api/Codecs.VOID|{}VOID[0]
+        final fun <get-VOID>(): br.com.wdc.framework.api/JsonCodec<kotlin/Unit> // br.com.wdc.framework.api/Codecs.VOID.<get-VOID>|<get-VOID>(){}[0]
+
+    final fun <#A1: kotlin/Any> nullable(br.com.wdc.framework.api/JsonCodec<#A1>): br.com.wdc.framework.api/JsonCodec<#A1?> // br.com.wdc.framework.api/Codecs.nullable|nullable(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any?> listOf(br.com.wdc.framework.api/JsonCodec<#A1>): br.com.wdc.framework.api/JsonCodec<kotlin.collections/List<#A1>> // br.com.wdc.framework.api/Codecs.listOf|listOf(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Enum<#A1>> enumOf(kotlin/Function1<kotlin/String, #A1>): br.com.wdc.framework.api/JsonCodec<#A1> // br.com.wdc.framework.api/Codecs.enumOf|enumOf(kotlin.Function1<kotlin.String,0:0>){0§<kotlin.Enum<0:0>>}[0]
+    final fun isNull(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): kotlin/Boolean // br.com.wdc.framework.api/Codecs.isNull|isNull(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
+}
+
+final fun br.com.wdc.framework.api/noAnswer(): br.com.wdc.framework.api/ActionAnswer<kotlin/Unit> // br.com.wdc.framework.api/noAnswer|noAnswer(){}[0]
+final inline fun <#A: reified kotlin/Any?> br.com.wdc.framework.api/answer(br.com.wdc.framework.api/JsonCodec<#A>): br.com.wdc.framework.api/ActionAnswer<#A> // br.com.wdc.framework.api/answer|answer(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]

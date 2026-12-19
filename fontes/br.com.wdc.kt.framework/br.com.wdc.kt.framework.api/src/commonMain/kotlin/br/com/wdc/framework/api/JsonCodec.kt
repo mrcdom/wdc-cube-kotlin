@@ -1,0 +1,126 @@
+package br.com.wdc.framework.api
+
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.commons.serialization.SerializationToken
+
+/**
+ * Writes and reads one value of an action, the same on every platform: the streaming API of `framework-commons`,
+ * without reflection. Each structure of an action writes its own, by hand, in its companion object.
+ */
+interface JsonCodec<T> {
+
+    /** Writes [value] as one JSON value (an object, usually). */
+    fun write(out: ExtensibleObjectOutput, value: T)
+
+    /** Reads one value from the current position. A name it does not know is skipped. */
+    fun read(input: ExtensibleObjectInput): T
+}
+
+/** The codecs of the plain values, and the ones that make a codec of another. */
+object Codecs {
+
+    /**
+     * No body: an action that answers nothing answers `204 No Content`, and its outcome holds only its timing. Never
+     * written or read as JSON.
+     */
+    val VOID: JsonCodec<Unit> = object : JsonCodec<Unit> {
+        override fun write(out: ExtensibleObjectOutput, value: Unit) = error("An answer without a body is not written")
+
+        override fun read(input: ExtensibleObjectInput) = error("An answer without a body is not read")
+    }
+
+    /**
+     * The body as bytes, not JSON (an image): answered as `application/octet-stream`, and asked for with that
+     * `Accept`. Never written or read as JSON.
+     */
+    val BYTES: JsonCodec<ByteArray> = object : JsonCodec<ByteArray> {
+        override fun write(out: ExtensibleObjectOutput, value: ByteArray) = error("Bytes are not written as JSON")
+
+        override fun read(input: ExtensibleObjectInput) = error("Bytes are not read as JSON")
+    }
+
+    val STRING: JsonCodec<String> = object : JsonCodec<String> {
+        override fun write(out: ExtensibleObjectOutput, value: String) {
+            out.value(value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): String = input.nextString()
+    }
+
+    val BOOLEAN: JsonCodec<Boolean> = object : JsonCodec<Boolean> {
+        override fun write(out: ExtensibleObjectOutput, value: Boolean) {
+            out.value(value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): Boolean = input.nextBoolean()
+    }
+
+    val INT: JsonCodec<Int> = object : JsonCodec<Int> {
+        override fun write(out: ExtensibleObjectOutput, value: Int) {
+            out.value(value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): Int = input.nextInt()
+    }
+
+    val LONG: JsonCodec<Long> = object : JsonCodec<Long> {
+        override fun write(out: ExtensibleObjectOutput, value: Long) {
+            out.value(value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): Long = input.nextLong()
+    }
+
+    val DOUBLE: JsonCodec<Double> = object : JsonCodec<Double> {
+        override fun write(out: ExtensibleObjectOutput, value: Double) {
+            out.value(value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): Double = input.nextDouble()
+    }
+
+    /** `null`, or the value. */
+    fun <T : Any> nullable(codec: JsonCodec<T>): JsonCodec<T?> = Nullable(codec)
+
+    /** A JSON array of values. */
+    fun <T> listOf(codec: JsonCodec<T>): JsonCodec<List<T>> = object : JsonCodec<List<T>> {
+        override fun write(out: ExtensibleObjectOutput, value: List<T>) {
+            out.beginArray()
+            value.forEach { codec.write(out, it) }
+            out.endArray()
+        }
+
+        override fun read(input: ExtensibleObjectInput): List<T> {
+            val list = ArrayList<T>()
+            input.beginArray()
+            while (input.hasNext()) list.add(codec.read(input))
+            input.endArray()
+            return list
+        }
+    }
+
+    /** An enum, by its name; [valueOf] fails on a name it does not know. */
+    fun <E : Enum<E>> enumOf(valueOf: (String) -> E): JsonCodec<E> = object : JsonCodec<E> {
+        override fun write(out: ExtensibleObjectOutput, value: E) {
+            out.value(value.name)
+        }
+
+        override fun read(input: ExtensibleObjectInput): E = valueOf(input.nextString())
+    }
+
+    /** Whether the next value is `null`, consuming it if it is. */
+    fun isNull(input: ExtensibleObjectInput): Boolean {
+        if (input.peek() != SerializationToken.NULL) return false
+        input.nextNull<Any>()
+        return true
+    }
+
+    internal class Nullable<T : Any>(val codec: JsonCodec<T>) : JsonCodec<T?> {
+        override fun write(out: ExtensibleObjectOutput, value: T?) {
+            if (value == null) out.nullValue() else codec.write(out, value)
+        }
+
+        override fun read(input: ExtensibleObjectInput): T? = if (isNull(input)) null else codec.read(input)
+    }
+}

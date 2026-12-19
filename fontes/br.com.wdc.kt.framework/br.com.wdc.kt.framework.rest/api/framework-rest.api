@@ -237,8 +237,8 @@ public final class br/com/wdc/framework/rest/ServerTimingOptions {
 }
 
 public final class br/com/wdc/framework/rest/action/ActionRoutesKt {
-	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/domain/action/ActionInvoker;Ljava/util/Collection;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/domain/action/ActionInvoker;Ljava/util/Collection;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/rest/error/ErrorResponse {
@@ -390,6 +390,7 @@ public final class br/com/wdc/framework/rest/openapi/OperationDoc {
 	public final fun getDeprecated ()Z
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getOperationId ()Ljava/lang/String;
+	public final fun getRequiresAuthentication ()Ljava/lang/Boolean;
 	public final fun getSummary ()Ljava/lang/String;
 	public final fun getTags ()Ljava/util/ArrayList;
 	public final fun header (Ljava/lang/String;Ljava/lang/reflect/Type;Ljava/lang/String;Z)V
@@ -408,6 +409,7 @@ public final class br/com/wdc/framework/rest/openapi/OperationDoc {
 	public final fun setDeprecated (Z)V
 	public final fun setDescription (Ljava/lang/String;)V
 	public final fun setOperationId (Ljava/lang/String;)V
+	public final fun setRequiresAuthentication (Ljava/lang/Boolean;)V
 	public final fun setSummary (Ljava/lang/String;)V
 	public final fun tags ([Ljava/lang/String;)V
 }

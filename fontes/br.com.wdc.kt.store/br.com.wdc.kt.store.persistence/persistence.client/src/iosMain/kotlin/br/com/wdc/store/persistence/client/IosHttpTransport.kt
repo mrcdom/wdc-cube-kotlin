@@ -37,8 +37,10 @@ class IosHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
                 if (error != null) {
                     continuation.resumeWithException(BusinessException("Network error: $method $url: ${error.localizedDescription}"))
                 } else {
-                    val status = (response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
-                    continuation.resume(Answer(status, data?.toByteArray() ?: ByteArray(0)))
+                    val http = response as? NSHTTPURLResponse
+                    val status = http?.statusCode?.toInt() ?: 0
+                    val headers = http?.allHeaderFields?.entries?.associate { (k, v) -> k.toString() to v.toString() }.orEmpty()
+                    continuation.resume(Answer(status, data?.toByteArray() ?: ByteArray(0), headers))
                 }
             }
             continuation.invokeOnCancellation { task.cancel() }

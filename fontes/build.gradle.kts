@@ -42,7 +42,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstall
 }
 
 // KMP modules handle their own plugin configuration
-val kmpModules = setOf("framework-commons", "framework-cube", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-domain", "store-presentation", "store-persistence-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
+val kmpModules = setOf("framework-commons", "framework-api", "framework-cube", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-api", "store-domain", "store-presentation", "store-persistence-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
 
 subprojects {
     if (name !in kmpModules) {
@@ -89,6 +89,8 @@ subprojects {
 val publishedModules = mapOf(
     "framework-commons" to "Kotlin Multiplatform base utilities: serialization, logging, concurrency and coercion helpers",
     "framework-cube" to "Cube MVP: transactional navigation and presenter lifecycle for Kotlin Multiplatform",
+    "framework-api" to "The actions' contract for Kotlin Multiplatform: REST routes, codecs without reflection, declared errors, outcomes with timing, and the runner over HTTP",
+    "framework-api-server" to "The server side of the actions: registry, invoker (caller, transaction, errors) and the in-process runner",
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection, codecs and transactions",
     "framework-persistence" to "JDBC transactions with propagation, coroutine-aware, and a coordinator for client-driven remote transactions",
     "framework-jooq" to "Declarative jOOQ queries that load an object graph in one statement, for H2 and PostgreSQL",

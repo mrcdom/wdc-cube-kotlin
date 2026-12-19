@@ -1,7 +1,7 @@
 package br.com.wdc.store.persistence.client
 
-import br.com.wdc.framework.domain.action.ActionRunner
-import br.com.wdc.framework.domain.action.HttpActionRunner
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
@@ -14,7 +14,7 @@ object RestRepositoryBootstrap {
 
     /**
      * Installs the client's persistence over [config]'s transport, and answers the runner of the server's actions over
-     * the same transport: the app the client makes holds it ([br.com.wdc.framework.domain.action.HttpActionRunner]).
+     * the same transport: the app the client makes holds it ([HttpActionRunner]).
      */
     fun initialize(config: RestConfig, cryptoProvider: CryptoProvider): ActionRunner {
         CryptoProvider.BEAN.set(cryptoProvider)

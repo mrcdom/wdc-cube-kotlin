@@ -1,0 +1,76 @@
+# framework-api
+
+The contract of the actions a presentation asks of its server, shared by both sides (KMP). An action is a REST route of its own: the contract says its method and route, what goes in the path, the query and the body, what it answers and the errors it may answer. No entity, repository or HTTP library is here, so a client depends on the contracts without seeing the server ([ADR 0045](../../../docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)).
+
+**Platforms:** JVM, Android, iOS, JS, wasmJs. Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api` (from 0.6.0). Brings along `framework-commons`.
+
+| Type | What it is |
+|---|---|
+| `ApiAction<O>` | An action: an instance of a class, with the request as its fields; `O` is its outcome. Its `contract` is its companion object. |
+| `ActionContract<A, B, O>` | How the action goes over REST: `HttpMethod` (`GET` reads; `POST`, `PUT`, `PATCH`, `DELETE` write), the route (`/orders/{orderId}`), the subject (`order`), a summary, the answer (`answer(codec)`, `answer(Codecs.BYTES)`, `noAnswer()`), the errors it declares and whether it is `public`. Its parameters are `path`, `query`, `queryList` and one JSON `body`; `write`/`read` put an action into an `ActionRequest` and take it back, `outcome` makes the outcome of an `ApiReply`. `validate()` checks that the route is well formed, its variables are the path parameters, a `GET` has no body and no error is declared twice. |
+| `ApiError` | A failure an action may answer: an enum item per subject, with its HTTP status. Its `code` is `subject.NAME` (`order.NOT_FOUND`). |
+| `Api.Error` | The eight every action may answer without declaring them (subject `api`): `SESSION_EXPIRED` 401, `FORBIDDEN` 403, `INVALID_INPUT` 400, `NOT_FOUND` 404, `METHOD_NOT_ALLOWED` 405, `TOO_MANY_REQUESTS` 429, `UNAVAILABLE` 503, `INTERNAL` 500. |
+| `ApiException` | A failure as it is thrown, on both sides: the error, a message and string `params` (`seconds`, on a 429). On the wire it is `ApiErrorBody`, `{"code", "message", "params"}`. |
+| `ApiTiming` | How long the call took: `server`, from `Server-Timing: action;dur=…`, and `total`, measured by the runner. An outcome carries it. |
+| `JsonCodec<T>`, `Codecs` | Writes and reads one value with the streaming JSON of `framework-commons`, without reflection: each structure writes its own by hand. `Codecs` has the plain values, `nullable`, `listOf`, `enumOf`, and the markers `BYTES` and `VOID`. |
+| `ActionRunner` | `suspend fun run(action)`: what a presentation holds, without knowing where the action runs. In the server's process it is `LocalActionRunner`, of [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md). |
+| `HttpActionRunner` | Runs over REST, under `/api` unless told otherwise, through an `ActionTransport` the application implements over its HTTP client (`send(ApiCall): ApiAnswer`: the session's token and its renewal, `X-Request-Id` on a write). A failure comes back as the same `ApiException` when the action declares its code or it is one of `Api.Error`. An answer without a code (the server's pipeline refused before the action) becomes the `Api.Error` of its status. A code the contract does not declare is an `IllegalStateException`. |
+| `doc.ApiDoc` | Documents a type or a field for the OpenAPI description `framework-rest` generates (moved here from `framework-domain` in 0.6.0). |
+
+## Example
+
+```kotlin
+// common code, seen by the server and its clients
+object OrderStructs {
+    enum class Error(override val status: Int, override val message: String) : ApiError {
+        NOT_FOUND(404, "No such order");
+        override val subject get() = "order"
+    }
+
+    data class Order(val customer: String, val items: List<String>) {
+        companion object Codec : JsonCodec<Order> { /* writes and reads its fields by hand */ }
+    }
+}
+
+data class OrderQuery(val orderId: Long) : ApiAction<OrderQuery.Outcome> {
+    override val contract get() = Contract
+
+    data class Outcome(val order: OrderStructs.Order, val timing: ApiTiming)
+
+    companion object Contract : ActionContract<OrderQuery, OrderStructs.Order, Outcome>(
+        HttpMethod.GET, "/orders/{orderId}", "order", "One of the caller's orders",
+        answer = answer(OrderStructs.Order), errors = listOf(OrderStructs.Error.NOT_FOUND),
+    ) {
+        private val orderId = path("orderId", ParamType.LONG, "The order")
+        override fun write(request: ActionRequest, action: OrderQuery) { request[orderId] = action.orderId }
+        override fun read(request: ActionRequest) = OrderQuery(request[orderId])
+        override fun outcome(reply: ApiReply<OrderStructs.Order>) = Outcome(reply.body, reply.timing)
+    }
+}
+
+// a client: GET /api/orders/42
+val actions: ActionRunner = HttpActionRunner(transport)
+val order = try {
+    actions.run(OrderQuery(42)).order
+} catch (e: ApiException) {
+    if (e.error == OrderStructs.Error.NOT_FOUND) null else throw e
+}
+```
+
+The server side (who does each action, for whom) is [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md), and [`framework-rest`](../br.com.wdc.kt.framework.rest/README.md#actions) serves the contracts over HTTP.
+
+## Files
+
+```
+src/commonMain/kotlin/br/com/wdc/framework/api/
+├── ActionContract.kt   # HttpMethod, ApiAction, ActionContract, the parameters and the body, ActionRequest
+├── ActionRunner.kt     # ActionRunner, ApiCall, ApiAnswer, ActionTransport, HttpActionRunner
+├── ApiError.kt         # ApiError, Api (Api.Error, the header names), ApiException, ApiErrorBody
+├── ApiTiming.kt        # ApiTiming, ApiReply
+├── JsonCodec.kt        # JsonCodec, Codecs
+└── doc/
+    └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI generator of framework-rest
+src/commonTest/kotlin/br/com/wdc/framework/api/
+├── Orders.kt           # A small contract of a shop's orders, for the tests
+└── ActionContractTest.kt
+```

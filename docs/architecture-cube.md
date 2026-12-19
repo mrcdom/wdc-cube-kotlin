@@ -888,7 +888,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | `Action` / `ActionOf` / `ActionOf2` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
 | `XxxKeys(app).flip()` | ✅ | Calls `navigate().execute()` |
 | `repository.fetch/insert/update()` | ✅ | Network or database access |
-| Actions of the server (`actions.run(StoreActions.product, id)`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |
+| Actions of the server (`actions.run(ProductQuery(id))`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |
 | Action bodies with I/O (`onBuy()`) | ✅ | Run the server's actions or navigate |
 | Action bodies without I/O (`onModifyQuantity()`) | ❌ | Only mutate the scope (the action field itself is still `suspend`) |
 
@@ -1029,8 +1029,8 @@ sequenceDiagram
     Home->>Seg: products.onOpenProduct = actionOf(1, …, target = products)
 
     Note over Home: applyParameters() — SUSPEND
-    Home->>Repo: app.fetchProducts() → actions.run(StoreActions.products) — SUSPEND (I/O)
-    Repo-->>Home: List<ProductSummary> → List<ProductInfo>
+    Home->>Repo: app.fetchProducts() → actions.run(ProductListQuery()) — SUSPEND (I/O)
+    Repo-->>Home: ProductListQuery.Outcome (List<ProductItem>) → List<ProductInfo>
     Home->>Seg: products.products = result — SYNC
     Home->>Home: scope.productsPanel = products — SYNC
 

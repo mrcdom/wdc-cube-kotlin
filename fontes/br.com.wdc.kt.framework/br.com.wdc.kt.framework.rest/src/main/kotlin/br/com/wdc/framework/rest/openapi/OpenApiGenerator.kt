@@ -93,7 +93,8 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         if (responses.isEmpty()) responses["200"] = mapOf("description" to "OK")
         op["responses"] = responses
 
-        if (api.security != null && isPublic(route)) op["security"] = emptyList<Any>()
+        val public = doc.requiresAuthentication?.not() ?: isPublic(route)
+        if (api.security != null && public) op["security"] = emptyList<Any>()
         op.putAll(doc.raw)
         return op
     }

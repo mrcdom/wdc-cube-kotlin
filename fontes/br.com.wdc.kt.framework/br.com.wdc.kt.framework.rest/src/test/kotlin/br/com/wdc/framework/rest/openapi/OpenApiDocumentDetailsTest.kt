@@ -1,6 +1,6 @@
 package br.com.wdc.framework.rest.openapi
 
-import br.com.wdc.framework.domain.doc.ApiDoc
+import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.rest.RestApi
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser

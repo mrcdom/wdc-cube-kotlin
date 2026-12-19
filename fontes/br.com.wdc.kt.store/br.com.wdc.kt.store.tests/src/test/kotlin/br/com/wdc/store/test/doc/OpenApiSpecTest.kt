@@ -187,7 +187,7 @@ class OpenApiSpecTest {
         val routes = paths.keySet().sortedBy { it == "/api/tx/begin" }
         for (path in routes) {
             for (method in paths.getAsJsonObject(path).keySet()) {
-                val url = path.replace("{id}", "0")
+                val url = path.replace(Regex("\\{\\w+\\}"), "0")
                 // the client names the transaction it begins
                 val body = if (path == "/api/tx/begin") """{"txId":"openapi-spec-test"}""" else "{}"
                 val response = send(method.uppercase(), url, if (method == "get") null else body, token)
