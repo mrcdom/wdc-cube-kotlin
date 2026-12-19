@@ -6,7 +6,7 @@
 cd fontes && ./gradlew :view-compose-web:wasmJsBrowserDevelopmentRun
 ```
 
-The webpack proxy forwards `/api/*` to the backend on port 8080 (another one: the `BASE_URL` environment variable).
+The webpack proxy forwards `/api/*` and `/image/*` to the backend on port 8080 (another one: the `BASE_URL` environment variable).
 
 `./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm`; the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through the session's actions, `/api/auth/*`).
 
@@ -103,8 +103,8 @@ back to the current place, or to the root when there is none yet.
 
 ### Session Persistence
 
-Authentication sessions (RSA key pairs, the private key encrypted; refresh
-tokens; role names) are persisted in the database's `EN_USER_SESSION` table. This means that **restarting the
+Authentication sessions (the user, its role names, the refresh token and the
+expiry) are persisted in the database's `EN_USER_SESSION` table. This means that **restarting the
 server does not invalidate existing sessions** — the client keeps navigating
 normally without having to re-authenticate.
 

@@ -72,7 +72,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0016_AddProductCategory(private val connection: Connection) {
+class Migration_0018_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -93,8 +93,8 @@ class Migration_0016_AddProductCategory(private val connection: Connection) {
 ```kotlin
 MigrationRunner(conn)
     // …the previous ones
-    .run(Migration_0015_PurchaseCheckoutId(conn))
-    .run(Migration_0016_AddProductCategory(conn))  // new
+    .run(Migration_0017_SessionWithoutKeyPair(conn))
+    .run(Migration_0018_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -117,7 +117,7 @@ Rules for steps:
 |-----------|-------|-------------|
 | `Migration_0001_AddUserRoles` | 2 | Adds the `ROLES` column to the `EN_USER` table and sets the ADMIN role for the admin user |
 | `Migration_0002_PurchaseBuyDateToTimestamp` | 1 | Changes the `BUYDATE` column from DATE to TIMESTAMP |
-| `Migration_0003_CreateSecurityTables` | 2 | Creates the tables `EN_USER_INTENT_SECRET` (per-user HMAC secrets) and `EN_USER_SESSION` (persistent sessions with RSA key pairs) |
+| `Migration_0003_CreateSecurityTables` | 2 | Creates the tables `EN_USER_INTENT_SECRET` (per-user HMAC secrets) and `EN_USER_SESSION` (persistent sessions, then with an RSA key pair each, dropped by `Migration_0017`) |
 | `Migration_0004_ImageVarbinaryAndOrderingIndexes` | 3 | Variable-size product image (removes the zero padding) and the ordering indexes |
 | `Migration_0005_UnsignedPasswordDigest` | 1 | Rewrites the password digests that the old seed stored as signed |
 | `Migration_0006_PurchaseBuyDateToUtc` | 1 | Moves the purchase date from local time to UTC |
@@ -131,6 +131,7 @@ Rules for steps:
 | `Migration_0014_ForeignKeyIndexes` | 1 | An index on each foreign key, in databases created before `DBCreate` made them: PostgreSQL does not index a foreign key on its own |
 | `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`): a checkout sent again answers the purchase it made. Null in the purchases made before it |
 | `Migration_0016_PersistentLoginTable` | 1 | Creates `EN_PERSISTENT_LOGIN`: the persistent sign-ins, each kept only as the SHA-256 of its token (`TOKEN_HASH`), with whose it is, the user's stamp (`STAMP`, never sent to anyone) and its expiry (`EXPIRES_AT`, UTC); indexed by user |
+| `Migration_0017_SessionWithoutKeyPair` | 1 | Drops `RSA_PUBLIC_KEY` and `RSA_PRIVATE_KEY` from `EN_USER_SESSION`: a session is its user, roles, refresh token and expiry ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)) |
 
 ## Use in the Modules
 

@@ -4,8 +4,6 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinatorImpl
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -18,7 +16,6 @@ import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
-import br.com.wdc.store.persistence.rest.RemoteTransactions
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import br.com.wdc.store.view.remote.RemoteRootPresenter
@@ -89,18 +86,10 @@ class BusinessContext(private val config: AppConfig) {
                 token = config.get("management.token")?.takeIf { it.isNotBlank() },
                 dataSource = dataSource,
                 remoteApps = RemoteRootPresenter.REGISTRY,
-                transactions = { RemoteTransactions.COORDINATOR.getOrNull() },
                 cluster = { cluster },
             )
             observability.start(cleanUp)
 
-            // the transactions the REST clients open and close on their own
-            val coordinator = RemoteTransactionCoordinatorImpl({ dataSource }, RemoteTransactionOptions.fromConfig("", config::getInt))
-            RemoteTransactions.COORDINATOR.set(coordinator)
-            cleanUp.push { RemoteTransactions.COORDINATOR.set(null) }
-            // rolls back abandoned transactions even when no one opens a new one
-            val reaper = coordinator.startReaper(scheduledExecutor)
-            cleanUp.push { reaper.close() }
             // releases the remote React applications whose client went away
             val remoteApps = RemoteRootPresenter.REGISTRY.startCleanup(scheduledExecutor)
             cleanUp.push { remoteApps.close() }

@@ -1,7 +1,6 @@
 package br.com.wdc.store.api
 
 import br.com.wdc.framework.api.ActionContract
-import br.com.wdc.store.api.product.ProductImageQuery
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -30,7 +29,6 @@ object StoreApi {
         ProductListQuery.Contract,
         ProductPricesQuery.Contract,
         ProductQuery.Contract,
-        ProductImageQuery.Contract,
         PurchasesPageQuery.Contract,
         ReceiptQuery.Contract,
         PurchaseCreate.Contract,

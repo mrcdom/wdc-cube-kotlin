@@ -1,7 +1,7 @@
 # 0024. A call is carried out once: the client names its transactions and its writes
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md))
+- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md)); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the remote transactions go; a write is still carried out once per `X-Client-Id` and `X-Request-Id`
 
 ## Context
 

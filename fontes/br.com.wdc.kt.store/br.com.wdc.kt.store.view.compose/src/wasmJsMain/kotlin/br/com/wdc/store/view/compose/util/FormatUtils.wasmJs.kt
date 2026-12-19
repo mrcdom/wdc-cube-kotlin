@@ -4,5 +4,5 @@ package br.com.wdc.store.view.compose.util
 private external fun jsOrigin(): JsString
 
 actual fun productImageUrl(productId: Long): String {
-    return "${jsOrigin()}/api/repo/product/$productId/image"
+    return "${jsOrigin()}/image/product/$productId.png"
 }

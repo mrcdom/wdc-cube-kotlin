@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A client sends each call with an id of its own (`X-Request-Id`). An HTTP client may send a call again by itself — a
  * browser does, when the connection it reused drops before the response — and the server may have carried the first
  * one out: the write would be made twice. Here the answer of a write that succeeded is kept, for its requester (the
- * remote transactions' owner key), its id and what it asked for (the method and the address), for [retentionMs]: the
+ * owner key: the caller and its client), its id and what it asked for (the method and the address), for [retentionMs]: the
  * same call again gets that answer, and is not carried out. One that comes while the first is still running waits for
  * it.
  *
@@ -26,8 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * carried out — answering it with what a different write returned would tell the client that something it asked for
  * was done when it was not.
  *
- * A write that failed is not kept: it left nothing behind (its transaction rolled back, or the remote transaction it
- * joined is doomed), so the same call again is carried out. A call with no id, or from a requester with no key (no
+ * A write that failed is not kept: it left nothing behind (its transaction rolled back), so the same call again is carried out. A call with no id, or from a requester with no key (no
  * principal and no client header), runs as it comes.
  *
  * What is kept is the value the handler returned, rendered again for the copy. A stream cannot be rendered twice: the

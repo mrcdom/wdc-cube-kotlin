@@ -17,9 +17,8 @@ import br.com.wdc.store.nativeui.web.bridge.ScopeComponentsContext
 import br.com.wdc.store.nativeui.web.bridge.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.web.theme.StoreTheme
 import br.com.wdc.store.nativeui.web.views.*
-import br.com.wdc.store.persistence.client.JsHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
+import br.com.wdc.store.api.client.JsHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
@@ -91,8 +90,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
-    val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, JsCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JsCryptoProvider(), accessToken)
 }
 
 fun main() {

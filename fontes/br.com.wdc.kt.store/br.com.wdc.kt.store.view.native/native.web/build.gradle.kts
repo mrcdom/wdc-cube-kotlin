@@ -14,7 +14,7 @@ kotlin {
                     port = 8083
                     proxy = mutableListOf(
                         KotlinWebpackConfig.DevServer.Proxy(
-                            mutableListOf("/api"),
+                            mutableListOf("/api", "/image"),
                             "http://localhost:8080"
                         )
                     )
@@ -33,7 +33,7 @@ kotlin {
                 implementation(project(":store-design"))
                 implementation(project(":store-presentation"))
                 implementation(project(":store-i18n"))
-                implementation(project(":store-persistence-client"))
+                implementation(project(":store-api-client"))
 
                 implementation(kotlinWrappers.react)
                 implementation(kotlinWrappers.reactDom)

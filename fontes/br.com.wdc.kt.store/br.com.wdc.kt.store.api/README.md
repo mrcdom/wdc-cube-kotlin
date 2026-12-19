@@ -11,7 +11,6 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `ProductListQuery(limit)` | `GET /products?limit` | The products by name, without descriptions (`ProductItem`) | — |
 | `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
 | `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
-| `ProductImageQuery(productId)` | `GET /products/{productId}/image` | The image, as bytes; **public** | `product.NOT_FOUND` |
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
@@ -21,6 +20,8 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `SessionRenew(token)` | `POST /auth/refresh` (body `{"token"}`, the refresh token) | `SignedIn`, the refresh token replaced; **public** | `session.INVALID_CREDENTIALS` |
 | `SignOut(token)` | `POST /auth/logout` (body `{"token"}`, the refresh token) | Nothing; **public** | — |
 | `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
+
+A product's image is not an action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
 
 `StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
 
@@ -41,8 +42,7 @@ src/commonMain/kotlin/br/com/wdc/store/api/
 │   ├── ProductStructs.kt      # product.NOT_FOUND, ProductItem
 │   ├── ProductListQuery.kt
 │   ├── ProductQuery.kt
-│   ├── ProductPricesQuery.kt  # with ProductPrice
-│   └── ProductImageQuery.kt
+│   └── ProductPricesQuery.kt  # with ProductPrice
 └── purchase/
     ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND
     ├── PurchasesPageQuery.kt  # with PurchasePage, PurchaseSummary

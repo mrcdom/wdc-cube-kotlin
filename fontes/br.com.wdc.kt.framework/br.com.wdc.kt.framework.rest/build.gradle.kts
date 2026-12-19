@@ -1,6 +1,7 @@
 dependencies {
-    api(project(":framework-persistence"))
+    testImplementation(project(":framework-persistence"))
     api(project(":framework-api-server"))
+    api(libs.kotlinx.coroutines.core)
     api(libs.javalin)
     api(libs.gson)
     implementation(libs.kotlin.reflect)

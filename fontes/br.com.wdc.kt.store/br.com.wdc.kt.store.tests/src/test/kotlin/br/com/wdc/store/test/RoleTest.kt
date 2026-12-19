@@ -4,7 +4,7 @@ import br.com.wdc.store.domain.security.Role
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** The roles a user record carries, and the names a security context gets — what the REST data policies grant by. */
+/** The roles a user record carries, and the names a security context gets — what the actions decide by. */
 class RoleTest {
 
     @Test

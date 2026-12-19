@@ -115,7 +115,7 @@ class TransactionServiceImpl(private val dataSource: () -> DataSource?) : Transa
 
     /** Runs `work` as a participant of the ambient transaction. */
     private suspend fun <T> join(ambient: TransactionScope, work: suspend (TransactionContext) -> T): T =
-        // the element guarantees the ambient transaction also when it was bound directly on the thread (remote coordinator)
+        // the element guarantees the ambient transaction also when it was bound directly on the thread
         withTransaction(ambient) { finish(ambient.participant(), work) }
 
     /**

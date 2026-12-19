@@ -9,10 +9,10 @@ Modules of the WDC Store application, organized in layers: domain, persistence, 
 - [br.com.wdc.kt.store.domain/](br.com.wdc.kt.store.domain/) — Entities and repository interfaces (KMP)
 - [br.com.wdc.kt.store.api/](br.com.wdc.kt.store.api/) — The contracts of the presentation's actions, with the structures they answer (KMP)
 - [br.com.wdc.kt.store.api.impl/](br.com.wdc.kt.store.api.impl/) — What the server does for each action, over the repositories (JVM)
-- [br.com.wdc.kt.store.persistence/](br.com.wdc.kt.store.persistence/) — Persistence layer, in three subprojects:
+- [br.com.wdc.kt.store.api.rest/](br.com.wdc.kt.store.api.rest/) — The HTTP API: each action at its own route, and the products' images (JVM)
+- [br.com.wdc.kt.store.api.client/](br.com.wdc.kt.store.api.client/) — HTTP client of the actions, with one transport per platform (KMP)
+- [br.com.wdc.kt.store.persistence/](br.com.wdc.kt.store.persistence/) — Persistence layer:
   - [persistence.impl/](br.com.wdc.kt.store.persistence/persistence.impl/) — Repositories on jOOQ, for H2 and PostgreSQL (JVM)
-  - [persistence.rest/](br.com.wdc.kt.store.persistence/persistence.rest/) — REST API of the repositories (JVM)
-  - [persistence.client/](br.com.wdc.kt.store.persistence/persistence.client/) — REST client of the repositories (KMP)
 - [br.com.wdc.kt.store.scripts/](br.com.wdc.kt.store.scripts/) — Database creation and migration scripts, and the generators of jOOQ classes, design tokens and UI texts (JVM)
 
 ### Design and Texts
@@ -32,7 +32,7 @@ Modules of the WDC Store application, organized in layers: domain, persistence, 
 
 ### Server and Tests
 
-- [br.com.wdc.kt.store.backend/](br.com.wdc.kt.store.backend/) — Javalin server: the REST API, the remote view's host, the published web clients and the landing page
-- [br.com.wdc.kt.store.tests/](br.com.wdc.kt.store.tests/) — Integration tests (on H2 and PostgreSQL), the contract, hostile-input and fault-injection properties, and the mutation-testing script
+- [br.com.wdc.kt.store.backend/](br.com.wdc.kt.store.backend/) — Javalin server: the HTTP API, the remote view's host, the published web clients and the landing page
+- [br.com.wdc.kt.store.tests/](br.com.wdc.kt.store.tests/) — Integration tests (on H2 and PostgreSQL), the hostile-input and fault-injection properties, and the mutation-testing script
 - [br.com.wdc.kt.store.e2e/](br.com.wdc.kt.store.e2e/) — Browser tests of the web clients against a real backend (Playwright)
 - [br.com.wdc.kt.store.docker/](br.com.wdc.kt.store.docker/) — Two instances on the mesh behind nginx, with PostgreSQL and Prometheus (Docker compose)

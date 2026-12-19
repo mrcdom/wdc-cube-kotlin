@@ -25,7 +25,7 @@ class RestResponse(
 }
 
 /**
- * Ready-made JSON, written with the streaming API — this is how entities go out through the `ModelCodec`s, without
+ * Ready-made JSON, written with the streaming API — this is how answers go out through their codecs, without
  * reflection. The handler returns one of these and the library doesn't pass it through the DTO mapper.
  */
 class RawJson(val json: String) {

@@ -16,15 +16,10 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.commons.storage.WasmSessionStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.WasmCryptoProvider
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
-import br.com.wdc.store.persistence.client.WasmHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
+import br.com.wdc.store.api.client.WasmHttpTransport
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
@@ -92,8 +87,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, WasmCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, WasmCryptoProvider(), accessToken)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

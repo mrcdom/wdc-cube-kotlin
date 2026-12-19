@@ -9,9 +9,8 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.store.domain.security.IosCryptoProvider
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
-import br.com.wdc.store.persistence.client.IosHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
+import br.com.wdc.store.api.client.IosHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.*
@@ -25,8 +24,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
-    val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, IosCryptoProvider(), accessToken)
 }
 
 /**

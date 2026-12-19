@@ -1,7 +1,7 @@
 dependencies {
     testImplementation(project(":store-persistence"))
-    testImplementation(project(":store-persistence-client"))
-    testImplementation(project(":persistence-rest"))
+    testImplementation(project(":store-api-client"))
+    testImplementation(project(":store-api-rest"))
     testImplementation(project(":store-scripts"))
     testImplementation(project(":store-presentation"))
     // the remote host, for the hostile input and fault injection properties over the remote channel
@@ -19,7 +19,7 @@ dependencies {
     testImplementation(libs.javalin)
     testImplementation(libs.gson)
     testImplementation(libs.okhttp)
-    // generated cases: the contract, hostile input and fault injection properties
+    // generated cases: the hostile input and fault injection properties
     testImplementation(libs.kotest.property)
 }
 
@@ -41,7 +41,7 @@ val testPostgres = tasks.register<Test>("testPostgres") {
 
 tasks.named("check") { dependsOn(testPostgres) }
 
-// How many cases each property generates (contract, hostile input, fault injection): `-PpropertyTries=2000` digs deeper.
+// How many cases each property generates (hostile input, fault injection): `-PpropertyTries=2000` digs deeper.
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("propertyTries").orNull?.let { systemProperty("store.test.property.tries", it) }
 }

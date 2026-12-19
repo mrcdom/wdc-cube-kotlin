@@ -394,7 +394,7 @@ sequenceDiagram
     Main->>Compose: Shows StoreApp(app)
 ```
 
-The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the platform's `SessionStorage` keeps one (`RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`RestRepositoryBootstrap.initialize`), which carries the token of the application's session (`app.session.accessToken`).
+The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the platform's `SessionStorage` keeps one (`RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`StoreApiClient.connect`), which carries the token of the application's session (`app.session.accessToken`).
 
 ### Desktop (JVM)
 

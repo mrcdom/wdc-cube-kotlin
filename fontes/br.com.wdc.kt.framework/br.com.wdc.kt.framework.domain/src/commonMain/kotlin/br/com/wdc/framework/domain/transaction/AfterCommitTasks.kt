@@ -11,8 +11,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * discard the queue.
  *
  * It is not safe for concurrent use, nor does it need to be: a transaction is used by one coroutine at a time, and
- * the handoff from one thread to another is already ordered by whoever does it (the coroutine dispatcher, the
- * remote transaction registry).
+ * the handoff from one thread to another is already ordered by whoever does it (the coroutine dispatcher).
  */
 class AfterCommitTasks {
 

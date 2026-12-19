@@ -174,8 +174,6 @@ class DBCreate {
                     REFRESH_TOKEN VARCHAR(36) NOT NULL,
                     EXPIRES_AT TIMESTAMP NOT NULL,
                     PERMISSIONS VARCHAR(4000),
-                    RSA_PUBLIC_KEY VARCHAR(2000) NOT NULL,
-                    RSA_PRIVATE_KEY VARCHAR(4000) NOT NULL,
                     CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
                     CONSTRAINT FK_US_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
                     CONSTRAINT UQ_US_REFRESH UNIQUE (REFRESH_TOKEN)
@@ -231,6 +229,7 @@ class DBCreate {
             .run(Migration_0014_ForeignKeyIndexes(conn))
             .run(Migration_0015_PurchaseCheckoutId(conn))
             .run(Migration_0016_PersistentLoginTable(conn))
+            .run(Migration_0017_SessionWithoutKeyPair(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

@@ -1,9 +1,7 @@
 package br.com.wdc.store.domain.security
 
 /**
- * CryptoProvider implementation for iOS, in pure Kotlin (MD5 and HMAC-SHA256, no platform crypto API).
- * For the client side, only md5 and hmacSha256 are typically needed.
- * rsaEncryptOaep is provided as a stub since RSA operations are handled server-side.
+ * CryptoProvider implementation for iOS, in pure Kotlin (MD5, SHA-256 and HMAC-SHA256, no platform crypto API).
  */
 class IosCryptoProvider : CryptoProvider {
 
@@ -17,10 +15,6 @@ class IosCryptoProvider : CryptoProvider {
     }
 
     override fun sha256(input: ByteArray): ByteArray = sha256Hash(input)
-
-    override fun rsaEncryptOaep(publicKeyBase64: String, data: ByteArray): ByteArray {
-        throw UnsupportedOperationException("RSA encryption is not supported in the iOS client")
-    }
 }
 
 // --- Pure Kotlin MD5 implementation ---

@@ -29,7 +29,7 @@ kotlin {
             implementation(compose.material3)
             implementation(project(":view-compose"))
             implementation(project(":store-presentation"))
-            implementation(project(":store-persistence-client"))
+            implementation(project(":store-api-client"))
         }
     }
 }

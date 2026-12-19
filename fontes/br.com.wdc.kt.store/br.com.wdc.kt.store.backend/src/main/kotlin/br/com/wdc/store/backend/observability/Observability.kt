@@ -3,14 +3,12 @@ package br.com.wdc.store.backend.observability
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinator
 import br.com.wdc.store.backend.cluster.StoreCluster
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import com.google.gson.Gson
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
-import io.micrometer.core.instrument.FunctionCounter
 import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Metrics
@@ -34,9 +32,9 @@ import javax.sql.DataSource
  * **Metrics**, in Prometheus format at `GET /metrics`, only when `management.token` is set, and only with
  * `Authorization: Bearer <token>`: the JVM (memory, GC, threads, CPU, uptime), every HTTP request by method, route and
  * status (`http.server.requests`), and the WDC Store's own — sign-ins by outcome, sessions (live here, renewed, ended
- * elsewhere), the remote views (live sessions, each message's handling), the REST API's remote transactions, and the
- * mesh between instances. What the lower layers count goes to Micrometer's global registry, to which this one is added;
- * the framework's counts (remote transactions, remote views) are read from what it exposes.
+ * elsewhere), the remote views (live sessions, each message's handling), and the mesh between
+ * instances. What the lower layers count goes to Micrometer's global registry, to which this one is added;
+ * the framework's counts (remote views) are read from what it exposes.
  *
  * **Health**, open, for load balancers: `GET /health/live` (the process answers; also `/health`) and
  * `GET /health/ready` (the database answers; 503 if not; with the mesh, how many peers are connected — reported, not
@@ -48,7 +46,6 @@ class Observability(
     private val token: String?,
     private val dataSource: DataSource,
     private val remoteApps: RemoteApplicationRegistry,
-    private val transactions: () -> RemoteTransactionCoordinator?,
     private val cluster: () -> StoreCluster?,
 ) {
 
@@ -76,7 +73,6 @@ class Observability(
             .forEach { it.bindTo(registry) }
         bindSessions(registry)
         bindRemoteViews(registry, cleanUp)
-        bindRemoteTransactions(registry)
         bindCluster(registry)
         if (token == null) LOG.info("Metrics off: management.token is not set")
     }
@@ -101,22 +97,6 @@ class Observability(
         cleanUp.push { listening.close() }
     }
 
-    private fun bindRemoteTransactions(registry: MeterRegistry) {
-        Gauge.builder("store.remote.transactions.open") { transactions()?.stats()?.openNow ?: 0 }
-            .description("REST remote transactions open now").register(registry)
-        val events = mapOf<String, (br.com.wdc.framework.persistence.transaction.RemoteTransactionStats) -> Long>(
-            "begun" to { it.begun },
-            "committed" to { it.committed },
-            "rolledback" to { it.rolledBack },
-            "reaped" to { it.reaped },
-            "refused" to { it.rejectedByLimit },
-        )
-        for ((event, read) in events) {
-            FunctionCounter.builder("store.remote.transactions", this) { transactions()?.stats()?.let(read)?.toDouble() ?: 0.0 }
-                .description("REST remote transactions, by what happened to them").tag("event", event).register(registry)
-        }
-    }
-
     private fun bindCluster(registry: MeterRegistry) {
         Gauge.builder("store.cluster.peers") { cluster()?.mesh?.connectedPeers?.size ?: 0 }
             .description("Other instances connected to this one").register(registry)
@@ -139,7 +119,7 @@ class Observability(
 
     private fun record(ctx: Context) {
         val started = ctx.attribute<Long>(STARTED) ?: return
-        // the route as declared (`/api/repo/product/{id}/image`), not the address, so that the series stay few
+        // the route as declared (`/image/product/{productId}.png`), not the address, so that the series stay few
         val route = try {
             ctx.endpoints().matchedHttpEndpoint()?.path
         } catch (_: Exception) {

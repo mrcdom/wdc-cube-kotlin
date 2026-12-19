@@ -17,14 +17,9 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.IosPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.security.IosCryptoProvider
-import br.com.wdc.store.persistence.client.IosHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
+import br.com.wdc.store.api.client.IosHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
@@ -49,8 +44,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
-    val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, IosCryptoProvider(), accessToken)
 }
 
 /**

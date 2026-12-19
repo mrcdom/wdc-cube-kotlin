@@ -1,11 +1,5 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.domain.criteria.Criteria
-import br.com.wdc.framework.rest.policy.DataAccess
-import br.com.wdc.framework.rest.policy.DataPolicy
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.JsonStreamReader
-import br.com.wdc.framework.domain.codec.ModelCodec
 import br.com.wdc.framework.rest.error.RequestBodyException
 import br.com.wdc.framework.rest.error.RequestParameterException
 import br.com.wdc.framework.rest.security.RestPrincipal
@@ -58,13 +52,6 @@ class RestCall internal constructor(
      * to demarcate only part of their work.
      */
     suspend fun <T> inTransaction(block: suspend () -> T): T = api.transactions.run(request, block)
-
-    /**
-     * Runs a read in the client's remote transaction, when the request carries its id (`X-Tx-Id`): it sees what the
-     * transaction already wrote. Without the header, it runs directly and sees only what is committed. See
-     * [br.com.wdc.framework.rest.transaction.RestTransactions.joinRemote].
-     */
-    suspend fun <T> inRemoteTransaction(block: suspend () -> T): T = api.transactions.joinRemote(request, block)
 
     /**
      * Records a measurement for the `Server-Timing` header (see [ServerTimingOptions]): it goes out before `total`, in
@@ -238,26 +225,6 @@ class RestCall internal constructor(
         return root.asJsonObject.entrySet().filter { it.value.isJsonNull }.mapTo(LinkedHashSet()) { it.key }
     }
 
-    /** The body as a streaming reader, for the `ModelCodec`s. An empty body is read as `{}`. */
-    fun bodyInput(): ExtensibleObjectInput = JsonStreamReader(http.body().ifBlank { "{}" })
-
-    /** The body as an entity, through its codec. */
-    fun <E> entity(codec: ModelCodec<E, *>): E = readingBody { codec.readEntity(bodyInput()) }
-
-    /** The body as an entity for update: the entity and the projection of the fields present. */
-    fun <E> entityForUpdate(codec: ModelCodec<E, *>): ModelCodec.UpdateData<E> = readingBody { codec.readEntityForUpdate(bodyInput()) }
-
-    /** Reads the body with [read]; a read failure that isn't the application's becomes [RequestBodyException]. */
-    fun <T> readingBody(read: () -> T): T = try {
-        read()
-    } catch (e: br.com.wdc.framework.domain.exception.BusinessException) {
-        throw e
-    } catch (e: IllegalStateException) {
-        throw RequestBodyException("Malformed JSON body: ${e.message}", e)
-    } catch (e: IllegalArgumentException) {
-        throw RequestBodyException("Malformed JSON body: ${e.message}", e)
-    }
-
     // :: Support
 
     @PublishedApi
@@ -277,11 +244,4 @@ class RestCall internal constructor(
     } catch (_: DateTimeParseException) {
         throw mismatch(name, value, typeName)
     }
-
-    /**
-     * What this call may do with the entities of [policy]: by the caller's roles in an API with security — a call
-     * with no caller is refused ([AccessDeniedException]) —, everything in one without ([DataPolicy.unrestrictedAccess]).
-     */
-    fun <E : Any, C : Criteria> accessTo(policy: DataPolicy<E, C>): DataAccess<E, C> =
-        if (api.security == null) policy.unrestrictedAccess() else policy.accessFor(request.principal)
 }

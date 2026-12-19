@@ -12,6 +12,7 @@ import br.com.wdc.framework.jooq.JsonQueryBuilder
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductCriteria.OrderBy
+import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.persistence.repository.BaseRepositoryImpl
 import br.com.wdc.store.persistence.scheme.sequences.SQ_PRODUCT
@@ -53,21 +54,29 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
             step.set(EN_PRODUCT.DESCRIPTION, ProductDescriptions.sanitized(newBean.description))
             hasChanges = true
         }
-        if (changed(newBean, base, prj) { it.image }) {
+        val imageWritten = changed(newBean, base, prj) { it.image }
+        if (imageWritten) {
             step.set(EN_PRODUCT.IMAGE, newBean.image?.takeIf { it.isNotEmpty() }) // an empty image is no image
             hasChanges = true
         }
         if (!hasChanges) {
             return false
         }
-        return step.where(EN_PRODUCT.ID.eq(id)).execute() > 0
+        val updated = step.where(EN_PRODUCT.ID.eq(id)).execute() > 0
+        if (updated && imageWritten) imageChanged(id)
+        return updated
     }
 
     override suspend fun delete(criteria: ProductCriteria): Int {
         if (criteria.criterions().none { it.isSet() }) {
             throw InvalidRequestException("product delete requires at least one criteria field set")
         }
-        return dsl().deleteFrom(EN_PRODUCT).where(conditions(EN_PRODUCT, criteria)).execute()
+        val condition = conditions(EN_PRODUCT, criteria)
+        // a deleted product's image goes from the cache with it: the route that serves it is public
+        val ids = dsl().select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID)
+        val deleted = dsl().deleteFrom(EN_PRODUCT).where(condition).execute()
+        for (id in ids) if (id != null) imageChanged(id)
+        return deleted
     }
 
     override suspend fun count(criteria: ProductCriteria): Int =
@@ -94,9 +103,22 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
     }
 
     /** An empty [image] is no image: the column goes back to `NULL`, and [fetchImage] answers `null`. */
-    override suspend fun updateImage(productId: Long, image: ByteArray): Boolean =
-        dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image.takeIf { it.isNotEmpty() })
+    override suspend fun updateImage(productId: Long, image: ByteArray): Boolean {
+        val updated = dsl().update(EN_PRODUCT).set(EN_PRODUCT.IMAGE, image.takeIf { it.isNotEmpty() })
             .where(EN_PRODUCT.ID.eq(productId)).execute() > 0
+        if (updated) imageChanged(productId)
+        return updated
+    }
+
+    /**
+     * The product's image changed: drop it from [ProductImageCache] only once the write commits — dropping earlier
+     * would let a read in between (which sees the committed, old image) put it back, and a write rolled back changed
+     * nothing. Outside a transaction, "once it commits" is now.
+     */
+    private suspend fun imageChanged(productId: Long) {
+        val transactions = StoreTransactions.BEAN.getOrNull()
+        if (transactions == null) ProductImageCache.changed(productId) else transactions.afterCommit { ProductImageCache.changed(productId) }
+    }
 
     /** The criteria's projection, with the id ensured; without one, the default. */
     private fun projectionFrom(criteria: ProductCriteria): Product {

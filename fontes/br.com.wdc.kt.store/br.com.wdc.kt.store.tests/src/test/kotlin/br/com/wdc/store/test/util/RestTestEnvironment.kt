@@ -2,34 +2,25 @@ package br.com.wdc.store.test.util
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.HttpActionRunner
-import br.com.wdc.store.persistence.rest.ProductImageCache
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
+import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
-import br.com.wdc.store.domain.user.UserRepository
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.domain.security.PasswordUtil
-import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionCoordinatorImpl
-import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions
+import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
-import br.com.wdc.store.persistence.rest.RemoteTransactions
-import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
-import br.com.wdc.store.persistence.client.HttpProductRepository
-import br.com.wdc.store.persistence.client.HttpPurchaseItemRepository
-import br.com.wdc.store.persistence.client.HttpPurchaseRepository
-import br.com.wdc.store.persistence.client.HttpUserRepository
-import br.com.wdc.store.persistence.rest.RepositoryApiRoutes
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import com.google.gson.Gson
 import io.javalin.Javalin
@@ -41,21 +32,21 @@ import java.nio.file.Paths
 import kotlinx.coroutines.runBlocking
 
 /**
- * Test environment that starts an in-process Javalin with the
- * persistence layer (H2 + JDBC repos) and configures the BEANs with
- * REST client implementations that communicate over HTTP.
+ * Test environment that starts an in-process Javalin serving what the server serves over HTTP — the actions and the
+ * products' images ([StoreApiRoutes]) — over the persistence layer (H2 + JDBC repositories), always with security on.
  *
- * Validates the full round trip: REST client → HTTP → Javalin →
- * persistence repos → H2, without security/auth.
+ * A test talks to it as a client does: through the actions, signed in ([actionsAs], [loginAs]) or not
+ * ([anonymousActions]), or by plain HTTP on [port]. The repositories it exposes are the server's own, in process: to
+ * arrange the data a test needs, and to check what a call wrote.
  */
 class RestTestEnvironment(
     private val dbName: String = "wedocode-store-rest-test",
-    /** With a secret, the server starts with security on (JWT + access control); `null` = no security. */
-    private val jwtSecret: String? = null,
-    private val remoteTransactionOptions: RemoteTransactionOptions = RemoteTransactionOptions.defaults(),
+    /** The server's secret: it signs the tokens. The server always runs with one. */
+    private val jwtSecret: String = "rest-test-environment-secret-0123456789",
     /** What goes between the server and the database: a test that makes the database fail wraps it here. */
     private val wrapDataSource: (javax.sql.DataSource) -> javax.sql.DataSource = { it },
 ) : StoreTestEnvironment {
+
 
     private lateinit var database: TestDatabase
 
@@ -73,11 +64,8 @@ class RestTestEnvironment(
     var port: Int = 0
         private set
 
-    /** The client transport, for tests that talk to the API without going through the repositories. */
+    /** The client transport of [loginAs]'s session, for tests that call the server with it. */
     lateinit var transport: OkHttpTransport; private set
-
-    lateinit var restConfig: RestConfig
-        private set
 
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
@@ -100,14 +88,6 @@ class RestTestEnvironment(
     /** The server's actions over HTTP, for a client with no session: no token. */
     fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"))
 
-    // :: The transport's calls, waited for: for tests that talk to the API without the repositories
-
-    fun postJson(path: String, body: String): String = runBlocking { transport.postJson(path, body) }
-
-    fun postJsonNullable(path: String, body: String): String? = runBlocking { transport.postJsonNullable(path, body) }
-
-    fun getJsonPublic(path: String): String = runBlocking { transport.getJsonPublic(path) }
-
     /** The client's session ([loginAs]), or `null` without login. */
     var session: TestSession? = null
         private set
@@ -116,8 +96,6 @@ class RestTestEnvironment(
     fun logout() {
         session = null
         transport.accessTokenSupplier = null
-        transport.refreshHandler = null
-        transport.onAuthFailure = null
     }
 
     override fun start() {
@@ -138,11 +116,7 @@ class RestTestEnvironment(
         StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        RemoteTransactions.COORDINATOR.set(RemoteTransactionCoordinatorImpl({ ds }, remoteTransactionOptions))
-        cleanUp.push { RemoteTransactions.COORDINATOR.set(null) }
-        if (jwtSecret != null) {
-            StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp)
-        }
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp)
 
         // Starts Javalin on a random port
         val gson = Gson()
@@ -165,22 +139,19 @@ class RestTestEnvironment(
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            RepositoryApiRoutes.configure(config)
+            StoreApiRoutes.configure(config)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()
 
-        // Creates REST client instances (does NOT replace the BEANs — the server uses the JDBC repos through BEAN)
-        val transport = OkHttpTransport("http://127.0.0.1:$port")
-        val restConfig = RestConfig(transport)
-        this.transport = transport
-        this.restConfig = restConfig
-
+        transport = OkHttpTransport("http://127.0.0.1:$port")
         CryptoProvider.BEAN.set(JceCryptoProvider())
-        userRepo = HttpUserRepository(transport)
-        productRepo = HttpProductRepository(transport)
-        purchaseRepo = HttpPurchaseRepository(transport)
-        purchaseItemRepo = HttpPurchaseItemRepository(transport)
+
+        // the server's own repositories, in process: the HTTP side is the actions'
+        userRepo = UserRepository.BEAN.get()
+        productRepo = ProductRepository.BEAN.get()
+        purchaseRepo = PurchaseRepository.BEAN.get()
+        purchaseItemRepo = PurchaseItemRepository.BEAN.get()
     }
 
     override fun stop() {

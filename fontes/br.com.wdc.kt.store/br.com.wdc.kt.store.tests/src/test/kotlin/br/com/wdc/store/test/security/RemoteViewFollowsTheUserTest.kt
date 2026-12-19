@@ -1,17 +1,16 @@
 package br.com.wdc.store.test.security
 
 import kotlin.test.assertFailsWith
-import br.com.wdc.store.persistence.client.RestTransactionService
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
-import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -40,7 +39,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * A remote view is signed in as its user on the server, with no token to refuse. When the user's sessions are ended —
- * the password, the roles or the login changed through the API, or the user was deleted — the page is signed out too:
+ * the password, the roles or the login changed through the repository, or the user was deleted — the page is signed out too:
  * its application forgets the user and shows the login, saying the session expired, and the browser gets it at once.
  * Another user's page goes on.
  *
@@ -50,7 +49,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class RemoteViewFollowsTheUserTest {
 
     companion object {
-        private val env = RestTestEnvironment("wedocode-store-remote-follows-user", jwtSecret = "remote-follows-user-secret-0123456789")
+        private val env = RestTestEnvironment("wedocode-store-remote-follows-user")
 
         @JvmField
         @RegisterExtension
@@ -157,20 +156,19 @@ class RemoteViewFollowsTheUserTest {
         assertTrue(page.client.views.any { it.startsWith(HomeScope.VID + ":") })
     }
 
-    /** A change of a user through the API, by the admin signed in to it. */
+    /** A change of a user, through the server's repository. */
     private fun updateUser(entity: User, projection: User) {
         val updated = runBlocking { env.userRepo.update(entity, null, projection) }
         assertTrue(updated)
     }
 
     @Test
-    fun changingThePassword_throughTheApi_signsOutTheUsersRemoteView_andOnlyTheirs() {
+    fun changingThePassword_signsOutTheUsersRemoteView_andOnlyTheirs() {
         val fulano = pageOf("fulano")
         val beotrano = pageOf("beotrano")
 
-        env.loginAs("admin")
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
+            entity = User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
 
@@ -192,11 +190,10 @@ class RemoteViewFollowsTheUserTest {
     }
 
     @Test
-    fun changingTheRoles_throughTheApi_signsOutTheUsersRemoteView() {
+    fun changingTheRoles_signsOutTheUsersRemoteView() {
         val fulano = pageOf("fulano")
         val admin = pageOf("admin")
 
-        env.loginAs("admin")
         updateUser(
             entity = User().apply { id = DBReset.FULANO_ID; roles = "CUSTOMER,MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },
@@ -212,8 +209,7 @@ class RemoteViewFollowsTheUserTest {
     @Test
     fun aChangeSignsNoOneOut_beforeItCommits_norWhenItIsRolledBack() {
         val fulano = pageOf("fulano")
-        env.loginAs("admin")
-        val transactions = RestTransactionService(env.transport)
+        val transactions = StoreTransactions.BEAN.get()
         val newRoles = User().apply { id = DBReset.FULANO_ID; roles = "CUSTOMER,MANAGER" }
         val rolesOnly = User().apply { roles = ProjectionValues.str }
 
@@ -231,7 +227,7 @@ class RemoteViewFollowsTheUserTest {
             userId = DBReset.FULANO_ID,
         )
 
-        // committed by another request than the one that changed the user: only then is the page signed out
+        // committed: only then is the page signed out
         runBlocking {
             transactions.required {
                 env.userRepo.update(newRoles, null, rolesOnly)
@@ -245,10 +241,9 @@ class RemoteViewFollowsTheUserTest {
     }
 
     @Test
-    fun changingTheLogin_throughTheApi_signsOutTheUsersRemoteView() {
+    fun changingTheLogin_signsOutTheUsersRemoteView() {
         val beotrano = pageOf("beotrano")
 
-        env.loginAs("admin")
         updateUser(
             entity = User().apply { id = DBReset.BEOTRANO_ID; userName = "jane" },
             projection = User().apply { userName = ProjectionValues.str },
@@ -258,16 +253,14 @@ class RemoteViewFollowsTheUserTest {
     }
 
     @Test
-    fun deletingTheUser_throughTheApi_signsOutTheirRemoteView() {
-        env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+    fun deletingTheUser_signsOutTheirRemoteView() {
+        val temp = User().apply { userName = "temp"; password = PasswordVerifiers.fromPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         runBlocking { assertTrue(env.userRepo.insert(temp)) }
         val page = pageOf(
             userName = "temp",
             password = "t3mp",
         )
 
-        env.loginAs("admin")
         runBlocking { assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id))) }
 
         assertSignedOut(page)
@@ -277,7 +270,6 @@ class RemoteViewFollowsTheUserTest {
     fun aChangeOfWhatNoSessionDecidesWith_signsNoOneOut() {
         val fulano = pageOf("fulano")
 
-        env.loginAs("admin")
         updateUser(
             entity = User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
             projection = User().apply { name = ProjectionValues.str },
@@ -304,7 +296,6 @@ class RemoteViewFollowsTheUserTest {
         fulano.client.close()
         runBlocking { withTimeout(10_000) { while (app.remote.wsSession != null) delay(20) } }
 
-        env.loginAs("admin")
         updateUser(
             entity = User().apply { id = DBReset.FULANO_ID; roles = "MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },

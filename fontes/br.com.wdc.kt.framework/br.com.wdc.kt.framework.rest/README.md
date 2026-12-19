@@ -2,7 +2,7 @@
 
 REST APIs on **Javalin 7** (JVM, Java 21). The module was written to reimplement a backend that already has a fixed contract, so it controls what goes out in the response: status, error body, nulls, dates and the response to callers without credentials.
 
-Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-rest`. Brings along `framework-persistence` (and, through it, `framework-domain` and `framework-commons`), `framework-api-server` (and `framework-api`), Javalin and Gson.
+Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-rest`. Brings along `framework-api-server` (and, through it, `framework-api`, `framework-domain` and `framework-commons`), Javalin, Gson and kotlinx-coroutines. The transactions come from the application (`transactions { service }`), usually `framework-persistence`'s `TransactionServiceImpl`.
 
 ```kotlin
 dependencies {
@@ -74,7 +74,6 @@ The handler receives a `RestCall`:
 | Required query | `requiredQuery` and the typed `requiredQueryLong`, `requiredQueryInt`, `requiredQueryDouble`, `requiredQueryBoolean`, `requiredQueryEnum<T>`, `requiredQueryUuid`, `requiredQueryLocalDate`, `requiredQueryLocalDateTime` |
 | Header | `header`, `requiredHeader`, `basicCredentials()` (user and password from `Authorization: Basic`, or `null`) |
 | DTO body | `body<T>()` (requires a body), `bodyOrNull<T>()`; accepts an array at the root (`body<List<Item>>()`); `explicitNulls()` |
-| Entity body | `entity(codec)`, `entityForUpdate(codec)`, `bodyInput()` |
 | Other | `bodyText`, `bodyBytes`, `principal`, `requirePrincipal<P>()`, `inTransaction { }`, `http` (Javalin's `Context`) |
 
 A missing or malformed parameter throws `RequestParameterException`; an unreadable body throws `RequestBodyException`. Both answer 400.
@@ -89,14 +88,14 @@ A missing or malformed parameter throws `RequestParameterException`; an unreadab
 |---|---|
 | `Unit` or `null` | empty body, 200 (unless `call.status(…)`) |
 | `RestResponse` | its status, headers, Content-Type and body: `ok`, `created`, `noContent`, `status` |
-| `RawJson` | the JSON as is (this is how entities go out through the `ModelCodec`s) |
+| `RawJson` | the JSON as is |
 | `String` | `text/plain` |
 | `ByteArray`, `InputStream` | `application/octet-stream` (other content type: `RestResponse(contentType = …)`) |
 | any other value | JSON through the DTO mapper; `Boolean` goes out as `true` |
 
 ## JSON
 
-Repository entities travel through their `ModelCodec`, without reflection. The rest (DTOs) goes through the `GsonJsonMapper`, configured by `JsonOptions`:
+DTOs go through the `GsonJsonMapper`, configured by `JsonOptions` (an action's input and answer go through its contract's codec instead, see [Actions](#actions)):
 
 - **Nulls**: `nulls = INCLUDE` writes `"field": null` (like Jackson and Spring) and `nulls = OMIT` omits the field (like Gson). The `@JsonNulls(…)` annotation on a class or field overrides the global policy, and the field's overrides the class's.
 - **Dates**: there is one formatter per type in `dates` (`localDate`, `localDateTime`, `instant`, `offsetDateTime`, `zonedDateTime`, `localTime` and `java.util.Date`). The default is Jackson's without timestamps (`2026-09-27T09:00:00`, with a fraction only when there are nanos). On reading, `LocalDateTime` also accepts `…Z` or an offset, which is converted to UTC. To change the format of a single field, use Gson's `@JsonAdapter`.
@@ -116,10 +115,9 @@ Repository entities travel through their `ModelCodec`, without reflection. The r
 | `ApiException` (an action's failure, `framework-api`) | its `error.status`, with its own body `{"code", "message", "params"}` (not `errorBody`), and `Retry-After` on a 429 whose `params` have `seconds` |
 | `AccessDeniedException` | 403 |
 | `NotFoundException` | 404 |
-| `TransactionConflictException` (also a remote transaction in use by another request, and the copy of a write still being carried out) | 409 |
-| `TooManyRequestsException` (including `TransactionLimitExceededException`) | 429, with `Retry-After` when it knows the wait |
+| `TransactionConflictException` (the copy of a write still being carried out, or whose answer was not kept) | 409 |
+| `TooManyRequestsException` | 429, with `Retry-After` when it knows the wait |
 | `RateLimitedException` (per-minute limit) | 429, with `Retry-After` |
-| `RemoteTransactionNotFoundException` (unknown or expired remote transaction) | 410 |
 | Javalin's `HttpResponseException` (`NotFoundResponse`…) | its status |
 
 The body of all of these comes from `errorBody(status, message, request)`, which by default is `{"error": "<message>"}`. For paths without a route (404/405) to go through the map too, set `handleUnmatched = true`; without it, the body is Javalin's.
@@ -169,15 +167,9 @@ To carry the context into a coroutine launched outside the pipeline, use `reques
 
 ## Transactions
 
-`transactions { service = …; coordinator = … }`. On a `transactional = true` route, everything the handler writes is committed together, or nothing is. `X-Tx-Id` is optional:
+`transactions { service = … }`. On a `transactional = true` route, everything the handler writes is committed together, or nothing is: one transaction per request (`TransactionService.required`); without a service, the handler runs directly.
 
-1. If `X-Tx-Id` came and there is a coordinator, the write joins the client's remote transaction and is only committed on its commit. A server without a coordinator refuses the header with 400, in reads and writes: the client believes it is in a transaction, and a write made outside it could not be undone.
-2. If the header didn't come but the owner has an open remote transaction, the write is refused with 409, so it isn't committed outside the transaction. `refuseWritesOutsideOpenTransaction = false` turns that off.
-3. Otherwise, there is one transaction per request (`TransactionService.required`).
-
-The owner of a remote transaction is `user:<principal.id>/client:<X-Client-Id>` (or `user:<principal.id>` without the header), or `anon:<X-Client-Id>` without a principal (configurable in `ownerKey`): the same user on two clients doesn't block itself. The limits are counted by `quotaKey` (`user:<principal.id>`), and changing the `X-Client-Id` doesn't get around them: a user has one transaction of its own at a time (and few in all, counting those opened beside it), and its other begins wait their turn a moment, then get 429 with `Retry-After`. With `X-Tx-Id`, the request runs as a participant: if it fails, the remote transaction is doomed, and the commit answers 409. `RemoteTransactionRoutes.register(this, transactions)` publishes `begin`, `commit`, `rollback` and `status` under `/api/tx`; the client names the transaction it begins (`{"txId"}`, and `"parentTxId"` for one opened beside an open one), so a begin whose answer was lost can be rolled back by that id: a begin without `txId` is 400, the same begin again answers the transaction already open, and an id of another owner or already finished is 409. The reasons are in [ADR 0024](../../../docs/adr/0024-a-call-is-carried-out-once.md) and [0025](../../../docs/adr/0025-one-remote-transaction-per-user-at-a-time.md).
-
-**A write is carried out once per call.** A `transactional` route keeps the answer of a write that succeeded, per caller (`ownerKey`), `X-Request-Id` (`requestHeader`), method and address, for two minutes (`IdempotentWrites`): the same call again — an HTTP client sends a call again on its own when its connection drops before the response — gets that answer, and one that arrives while the first runs waits for it (up to 30 seconds, then 409). The address is the one the client sent — the request's path, not the route's pattern, with the query string: the same id on another method, path or query string is another call, and is carried out. A write that failed is not kept, and a call without the header or without an owner key runs as it comes; an id longer than 64 characters is refused (400). The answers are kept in the instance's memory (20 000 at most). What is kept is the value the handler returned (a stream cannot be given twice: its copy gets 409). `idempotentWrites = null` turns it off. `serviceSource` and `coordinatorSource` are queried on each request, for those who keep the services in holders.
+**A write is carried out once per call.** A `transactional` route keeps the answer of a write that succeeded, per caller (`ownerKey`), `X-Request-Id` (`requestHeader`), method and address, for two minutes (`IdempotentWrites`): the same call again — an HTTP client sends a call again on its own when its connection drops before the response — gets that answer, and one that arrives while the first runs waits for it (up to 30 seconds, then 409). The caller is `user:<principal.id>/client:<X-Client-Id>` (or `user:<principal.id>` without the header), or `anon:<X-Client-Id>` without a principal (configurable in `ownerKey`). The address is the one the client sent — the request's path, not the route's pattern, with the query string: the same id on another method, path or query string is another call, and is carried out. A write that failed is not kept, and a call without the header or without an owner key runs as it comes; an id longer than 64 characters is refused (400). The answers are kept in the instance's memory (20 000 at most). What is kept is the value the handler returned (a stream cannot be given twice: its copy gets 409). `idempotentWrites = null` turns it off. `serviceSource` is queried on each request, for those who keep the service in a holder.
 
 ## CORS, compression and body limit
 
@@ -251,73 +243,6 @@ val api = RestApi {
 - **The answer** is the body as JSON through the contract's codec, the bytes (`application/octet-stream`) when the answer is bytes, or `204` when there is none (or the body is `null`); with the headers the implementation added and `Server-Timing: action;dur=…`. With `serverTiming()` on, the action's time is its `action` measurement, before `total`.
 - **Every failure is an `ApiException`**, answered with its status and `{"code", "message", "params"}` (see [Errors](#errors)): a value the contract cannot read is `api.INVALID_INPUT` (400); an exception the implementation does not map is `api.INTERNAL` (500), its detail only in the log. The client's `HttpActionRunner` gives it back as the same error.
 - **The OpenAPI description comes from the contract**: the subject as the tag, the summary and description, `operationId` (the action's class name: `OrderQuery`), the path and query parameters with their types (a `queryList` as an exploded array), the body and the answer schemas — by reflection of their types, with `@ApiDoc`; bytes as `string`/`binary`, no answer as `204` —, and a response per status with the codes it may answer: the declared ones and `api.INVALID_INPUT`, `api.SESSION_EXPIRED` (unless public), `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE` and `api.INTERNAL`. The schema is the types'; the wire is the codecs': keep the codec's field names those of the type (a test that writes a value with the codec and compares the names with the schema's properties catches a mismatch).
-
-## Generic RPC per entity
-
-`RepositoryRpc(basePath, codec, repository, …)` publishes a repository's operations: `insert`, `update`, `delete`, `count`, `fetch`, `fetch-page`, `fetch-by-id` and `GET {id}`. It is the protocol the WDC Store `HttpRepository` client speaks. Access stays with the application, in one of two ways: a **data policy** (`policy`, below), or `rule` (per operation), `scope` (restricts the criteria to the caller), `sanitizeProjection` and `sanitizeOutput`. The write hooks, `beforeInsert`, `beforeUpdate` and `beforeDelete` (with the criteria already restricted to what the caller may delete), run inside the transaction either way. For a read-only repository, use `writes = false`. In the OpenAPI document its routes have only a summary and `200 OK` unless `doc` describes each operation (the WDC Store does it in `RepositoryApiDocs`). The criteria's alternative groups (`anyOf`) do not travel: the key is refused (400).
-
-**`scope` also guards `update`** (without a policy; a policy has [its own rule](#data-policy)): before `beforeUpdate`, the RPC checks that the target row is within the caller's reach (the key plus `scope`) and answers 404 otherwise — the same as a row that doesn't exist, so the refusal doesn't tell the row is there. What the scope cannot see — moving the row to another owner — stays with `beforeUpdate`.
-
-**`scope` adds the reach to criteria that came from the caller**, with the disjunction the caller chose on each field. Use the conjunctive field, `criteria.ownerId.and().eq(owner)`, and never just `eq`: on a field sent with `"or": true`, `eq` becomes one more alternative (`ownerId IS NOT NULL OR ownerId = :owner`) and the caller reaches everything.
-
-**Reads join the client's remote transaction.** With `X-Tx-Id`, `count`, `fetch`, `fetch-page`, `fetch-by-id` and `GET {id}` run in it, as participants: they see what it already wrote and are not blocked by the rows it locked. Without the header, they run with no transaction. A handler of your own does the same with `call.inRemoteTransaction { … }`.
-
-**Queries have a cap**, `maxLimit` (1000 by default; `null` turns it off). A `limit` or `pageSize` above it is 400, and so is a `fetch` without `limit` that would bring more rows: it is refused, not cut short, so the client never takes a partial list for the whole one. Page with `limit` and `offset`, or with `fetch-page`. The same rules are the repository's own contract (`RowCap`, in `framework-domain`): a repository that follows it refuses past the cap by itself, in-process too, and the RPC passes the slice through. For the collections a projection asks for, a `limit` above the cap is 400; without a limit a collection comes whole, unless the repository requires one (`RowCap.requireLimit`, in its projection check), and then it is 400 too.
-
-`limit`, `offset`, `page` and `pageSize` are JSON integers: text, a boolean, a fraction or `null` is 400 — leave out what is not given.
-
-`insert` receives `{"entity", "projection"?}` (or, as before 0.4.0, the bare entity) and answers `{"success", "id", "entity"}`, with the entity as the repository left it — the generated key and the column defaults —, passed through `sanitizeOutput` (with a policy, shaped as a read of what it carries). When nothing was inserted, only `{"success": false}`.
-
-## Data policy
-
-The client of a repository RPC assembles the request: any criteria, any projection. A **data policy** (package `policy`) says, per role, what it may do with an entity's data — the rows it reaches, the fields it reads as they are or masked, the fields it writes, whether it deletes —, and the RPC applies it to every request. Set `rpc.policy` before `register`; it then takes over the authorization of the routes (`rule`, `scope` and the `sanitize*` hooks are not consulted) and the routes only require an authenticated caller. The model is **allow-wins**: a caller gets the grants of all their roles (`RestPrincipal.roles`), and the fields are decided **per row**, by the grants that reach that row. With a policy, every route of the RPC asks for an authenticated caller when the API has `security` — also on a path declared public: to a policy, a caller with no principal means security is off.
-
-```kotlin
-val ORDER = EntityDescriptor("order", ::Order, ::OrderCriteria) {
-    projection(OrderCriteria::projection, OrderCriteria::withProjection)
-    anyOf(OrderCriteria::anyOf, OrderCriteria::withAnyOf)
-    key(Order::id, ProjectionValues.i64)
-    value(Order::status, ProjectionValues.str)
-    value(Order::document, ProjectionValues.str)
-    relation(Order::customer) { CustomerPolicy.POLICY }                     // read through the customer's policy
-    collection(Order::items, inverse = OrderItem::order) { ItemPolicy.POLICY }
-    criterion("orderId", Order::id)                                          // criteria field → entity field
-    criterion("customerId", Order::customer)
-    orderings { c -> if (c.orderBy == OrderBy.BY_STATUS) setOf(Order::status) else emptySet() }
-    defaultShape { Order().apply { status = ProjectionValues.str; items = ProjectionValues.singletonList(ItemPolicy.defaultShape(), null) } }
-}
-
-object OwnOrders : RowScope<Order, OrderCriteria> {
-    override fun restrict(group: OrderCriteria, requester: RestPrincipal) { group.customerId.eq(requester.id.toLong()) }
-    override suspend fun covers(row: Order, requester: RestPrincipal) = row.customer?.id == requester.id.toLong()
-    override fun projection() = Order().apply { customer = Customer().apply { id = ProjectionValues.i64 } }
-}
-
-val POLICY = DataPolicy(ORDER) {
-    grant("ADMIN") {
-        read(Order::status, Order::document, Order::customer, Order::items)
-        update(Order::status)
-        delete()
-    }
-    grant("CUSTOMER") {
-        rows(OwnOrders)
-        read(Order::status, Order::customer, Order::items)
-        mask(Mask.keepLast(2), Order::document)
-        create(Order::status, Order::customer, Order::items)
-    }
-}
-
-rpc.policy = POLICY
-```
-
-- **The entity description** names each field by its property reference (the wire name defaults to the property's): a **value**, a **relation** to one row of another entity, or a **collection** of rows of another entity — the latter two read through the other entity's policy, so an entity has one set of rules wherever it appears. `writeOnly(...)` declares a field no one reads through the API (a password): no grant may read it, and asking for it is refused even with security off. Every criteria field must map to an entity field (`criterion`, or the same name), checked when the description is built.
-- **Reading** (`fetch`, `fetch-page`, `fetch-by-id`, `GET {id}`, `count`): a projected field no grant reads is refused with 403, **naming the fields**; filtering or sorting by a field counts as reading it, and takes a grant that reads it as it is — only the rows of such grants are returned. The rows of scoped grants are added to the criteria as alternative groups (`Criteria.anyOf`, translated by the repository as an `OR` of the groups, each the `AND` of its fields, joined with the rest of the criteria by `AND`). Each row then shows, per field, what the grants that reach it allow: as it is, masked, or nothing. What is asked inside a relation or a collection goes through the related policy; the rows of a collection are restricted by it too. **Without a projection**, the entity's default shape (`defaultShape`, or every field but collections and write-only ones), cut to what the caller reads — never refused.
-- **Creating**: the new row and the rows of its collections come without their key — the server assigns it (400 otherwise, with security on or off); one grant must allow every field sent and reach the new row; a relation is written by its key only; the rows of a collection are created through their entity's policy, as rows of the new one — one that names an owner other than the row it comes in is refused. A relation sent with neither key nor fields names no row and is refused (403), on an update too. The answer's `entity` is shaped as a read.
-- **Updating**: one grant must reach the stored row, allow every changed field, and still reach the row after the change (an owner cannot hand a row to someone else). A caller with no update grant on the entity gets 403. A row no updating grant reaches is 404 when the caller cannot read it either, 403 when it can; a row that does not exist is the same 404 to a caller who does not update every row (to one who does, the update changes nothing).
-- **Deleting**: only the rows of the grants that delete, filtered by fields they read; a caller with no delete grant gets 403.
-- **Security off** (no principal): every row and field is reached and the writes are not checked — but for the key of a new row —, while write-only fields are still refused and never returned, in related rows too; a read without a projection keeps the repository's default.
-
-`DataAccess` (from `call.accessTo(policy)`: by the caller's roles in an API with `security`, where a call with nobody behind it is refused with 403 — never taken for "security is off", which is `policy.unrestrictedAccess()`, what an API without `security` gets) also serves a handler of your own: `prepareRead`, `restrictCount`, `checkCreate`, `checkUpdate`, `restrictDelete` and `readBack`.
 
 ## Tests
 

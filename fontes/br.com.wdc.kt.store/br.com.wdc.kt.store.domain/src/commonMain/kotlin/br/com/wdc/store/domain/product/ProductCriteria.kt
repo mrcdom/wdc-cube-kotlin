@@ -37,8 +37,7 @@ class ProductCriteria : Criteria {
     override fun criterions(): List<Criterion<*, *>> = listOf(productId, name, price, description)
 
     /**
-     * The alternative groups (see [Criteria.anyOf]): server-side only — the REST data policies restrict the rows a
-     * role reaches with them, and the codec refuses them on the wire.
+     * The alternative groups (see [Criteria.anyOf]): built by the server's own code; no request carries them.
      */
     override var anyOf: List<ProductCriteria> = emptyList()
         private set

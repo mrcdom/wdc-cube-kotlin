@@ -13,9 +13,8 @@ import br.com.wdc.store.backend.supports.LoggingSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
-import br.com.wdc.store.persistence.rest.RepositoryApiRoutes
+import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.view.remote.RemoteRootPresenter
-import br.com.wdc.store.view.remote.controller.ImageController
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
@@ -332,10 +331,9 @@ class JavalinApplication(
 
         // times every request; /metrics (with management.token) and the health checks
         businessContext.observability.configure(config)
-        ImageController.configure(config)
 
-        // Repository REST API
-        RepositoryApiRoutes.configure(config)
+        // the actions and the products' images
+        StoreApiRoutes.configure(config)
 
         // the landing page: what the demo is, and which client to open
         val landing = LandingPage(availableClients(), keyMadeAtStartup = businessContext.keyMadeAtStartup)

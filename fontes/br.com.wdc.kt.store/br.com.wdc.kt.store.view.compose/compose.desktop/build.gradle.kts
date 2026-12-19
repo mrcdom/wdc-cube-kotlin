@@ -12,7 +12,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(project(":view-compose"))
     implementation(project(":store-presentation"))
-    implementation(project(":store-persistence-client"))
+    implementation(project(":store-api-client"))
     implementation(project(":store-domain"))
     implementation(project(":framework-commons"))
     implementation(project(":framework-cube"))

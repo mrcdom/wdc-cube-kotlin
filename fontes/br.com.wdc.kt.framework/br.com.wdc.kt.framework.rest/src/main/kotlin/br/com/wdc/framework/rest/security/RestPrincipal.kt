@@ -6,7 +6,7 @@ package br.com.wdc.framework.rest.security
  */
 interface RestPrincipal {
 
-    /** Stable identifier of the caller. It is what distinguishes the owner of a remote transaction. */
+    /** Stable identifier of the caller. It is what tells one caller's writes from another's. */
     val id: String
 
     /** The roles, as the application writes them (`ADMIN`, `ROLE_ADMIN`…): the library only compares strings. */

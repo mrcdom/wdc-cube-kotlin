@@ -30,7 +30,7 @@ class ProjectionList<E> private constructor(
     }
 
     init {
-        // as through the wire (ProjectionCollectionCodec): a negative slice would fail in the SQL
+        // a negative slice would fail in the SQL
         if (limit != null && limit < 0) throw InvalidRequestException("'limit' of a collection must not be negative")
         // a collection follows the cap of a query: what a fetch refuses at the top is not asked one level down
         if (limit != null && limit > RowCap.MAX_ROWS) {

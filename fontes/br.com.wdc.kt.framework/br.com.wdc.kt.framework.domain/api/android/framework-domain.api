@@ -1,49 +1,3 @@
-public final class br/com/wdc/framework/domain/codec/EntityGraph {
-	public fun <init> ()V
-	public final fun isSeen (Lbr/com/wdc/framework/domain/codec/KeyedEntity;)Z
-	public final fun track (Lbr/com/wdc/framework/domain/codec/KeyedEntity;)Z
-}
-
-public abstract interface class br/com/wdc/framework/domain/codec/KeyedEntity {
-	public abstract fun key ()Ljava/lang/Object;
-}
-
-public final class br/com/wdc/framework/domain/codec/KeyedEntityKt {
-	public static final fun ref (Lkotlin/jvm/functions/Function0;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)Ljava/lang/Object;
-}
-
-public abstract interface class br/com/wdc/framework/domain/codec/ModelCodec {
-	public abstract fun computeProjection (Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-	public abstract fun getProjection (Ljava/lang/Object;)Ljava/lang/Object;
-	public abstract fun readCriteriaField (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/lang/Object;)Z
-	public abstract fun readEntity (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
-	public abstract fun readEntityForUpdate (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/domain/codec/ModelCodec$UpdateData;
-	public fun readEntityList (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/util/List;
-	public abstract fun setGeneratedId (Ljava/lang/Object;J)V
-	public abstract fun writeCriteriaFields (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
-	public fun writeEntity (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
-	public abstract fun writeEntity (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;Lbr/com/wdc/framework/domain/codec/EntityGraph;)V
-	public abstract fun writeEntityProjected (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;Ljava/lang/Object;)V
-}
-
-public final class br/com/wdc/framework/domain/codec/ModelCodec$DefaultImpls {
-	public static fun readEntityList (Lbr/com/wdc/framework/domain/codec/ModelCodec;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/util/List;
-	public static fun writeEntity (Lbr/com/wdc/framework/domain/codec/ModelCodec;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
-}
-
-public final class br/com/wdc/framework/domain/codec/ModelCodec$UpdateData {
-	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
-	public final fun component1 ()Ljava/lang/Object;
-	public final fun component2 ()Ljava/lang/Object;
-	public final fun copy (Ljava/lang/Object;Ljava/lang/Object;)Lbr/com/wdc/framework/domain/codec/ModelCodec$UpdateData;
-	public static synthetic fun copy$default (Lbr/com/wdc/framework/domain/codec/ModelCodec$UpdateData;Ljava/lang/Object;Ljava/lang/Object;ILjava/lang/Object;)Lbr/com/wdc/framework/domain/codec/ModelCodec$UpdateData;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getEntity ()Ljava/lang/Object;
-	public final fun getProjection ()Ljava/lang/Object;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public class br/com/wdc/framework/domain/criteria/ComparableCriterion : br/com/wdc/framework/domain/criteria/Criterion {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/String;)V
 	public fun and ()Lbr/com/wdc/framework/domain/criteria/ComparableCriterion;
@@ -95,29 +49,6 @@ public final class br/com/wdc/framework/domain/criteria/Criterion$Predicate {
 	public final fun getValue ()Ljava/lang/Object;
 	public final fun getValues ()Ljava/util/List;
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/domain/criteria/CriterionCodec {
-	public static final field ANY_OF Ljava/lang/String;
-	public static final field INSTANCE Lbr/com/wdc/framework/domain/criteria/CriterionCodec;
-	public final fun anyOfDoesNotTravel ()Lbr/com/wdc/framework/domain/exception/InvalidRequestException;
-	public final fun getBOOL_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getBOOL_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun getDOUBLE_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getDOUBLE_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun getINSTANT_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getINSTANT_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun getINT_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getINT_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun getLONG_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getLONG_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun getSTRING_IN ()Lkotlin/jvm/functions/Function1;
-	public final fun getSTRING_OUT ()Lkotlin/jvm/functions/Function2;
-	public final fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Lbr/com/wdc/framework/domain/criteria/Criterion;Lkotlin/jvm/functions/Function1;)V
-	public final fun readOrderBy (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/util/List;)Ljava/lang/Enum;
-	public final fun readSliceNumber (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;)I
-	public final fun refuseAnyOf (Lbr/com/wdc/framework/domain/criteria/Criteria;)V
-	public final fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/String;Lbr/com/wdc/framework/domain/criteria/Criterion;Lkotlin/jvm/functions/Function2;)V
 }
 
 public final class br/com/wdc/framework/domain/criteria/Operator : java/lang/Enum {
@@ -202,11 +133,6 @@ public class br/com/wdc/framework/domain/exception/TransactionConflictException 
 	public fun <init> (Ljava/lang/String;)V
 }
 
-public class br/com/wdc/framework/domain/exception/TransactionLimitExceededException : br/com/wdc/framework/domain/exception/TooManyRequestsException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
 public class br/com/wdc/framework/domain/exception/UnauthenticatedException : java/lang/RuntimeException {
 	public fun <init> (Ljava/lang/String;)V
 }
@@ -240,13 +166,6 @@ public abstract interface class br/com/wdc/framework/domain/projection/HasCriter
 public abstract interface class br/com/wdc/framework/domain/projection/HasSlice {
 	public abstract fun getLimit ()Ljava/lang/Integer;
 	public abstract fun getOffset ()Ljava/lang/Integer;
-}
-
-public final class br/com/wdc/framework/domain/projection/ProjectionCollectionCodec {
-	public static final field INSTANCE Lbr/com/wdc/framework/domain/projection/ProjectionCollectionCodec;
-	public final fun isProjectionEnvelope (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
-	public final fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/domain/projection/ProjectionList;
-	public final fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/String;Ljava/util/Collection;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
 }
 
 public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMutableList {
@@ -394,10 +313,6 @@ public final class br/com/wdc/framework/domain/transaction/AfterCommitTasks {
 
 public final class br/com/wdc/framework/domain/transaction/AfterCommitTasks$Companion {
 	public final fun runAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class br/com/wdc/framework/domain/transaction/RemoteTransactionNotFoundException : br/com/wdc/framework/domain/transaction/TransactionException {
-	public fun <init> (Ljava/lang/String;)V
 }
 
 public abstract interface class br/com/wdc/framework/domain/transaction/TransactionContext {

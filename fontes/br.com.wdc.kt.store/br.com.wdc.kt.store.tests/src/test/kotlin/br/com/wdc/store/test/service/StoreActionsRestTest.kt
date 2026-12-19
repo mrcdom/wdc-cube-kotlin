@@ -5,7 +5,6 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.store.api.product.ProductImageQuery
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
@@ -47,8 +46,10 @@ class StoreActionsRestTest {
     private fun errorOf(runner: ActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
-    private fun get(path: String): HttpResponse<String> = HttpClient.newHttpClient().send(
-        HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}$path")).GET().build(),
+    private fun get(path: String, token: String? = null): HttpResponse<String> = HttpClient.newHttpClient().send(
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}$path"))
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .GET().build(),
         HttpResponse.BodyHandlers.ofString(),
     )
 
@@ -84,17 +85,13 @@ class StoreActionsRestTest {
     }
 
     @Test
-    fun withoutAToken_onlyAPublicActionIsAnswered() {
+    fun withoutAToken_aRestrictedActionIsRefused() {
         val anonymous = env.anonymousActions()
         assertSame(Api.Error.SESSION_EXPIRED, errorOf(anonymous, ProductListQuery()))
         assertSame(
             Api.Error.SESSION_EXPIRED,
             errorOf(anonymous, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))),
         )
-
-        val image = runBlocking { anonymous.run(ProductImageQuery(DBReset.WILSON_BALL_ID)) }.image
-        assertEquals(listOf(0x89, 'P'.code, 'N'.code, 'G'.code), image.take(4).map { it.toInt() and 0xFF }, "a PNG")
-        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(anonymous, ProductImageQuery(987_654L)))
     }
 
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */
@@ -104,7 +101,9 @@ class StoreActionsRestTest {
         assertEquals(401, refused.statusCode())
         assertTrue(refused.body().contains("\"code\":\"api.SESSION_EXPIRED\""), refused.body())
 
-        val missing = get("/api/products/987654/image")
+        env.loginAs("fulano")
+        val missing = get("/api/products/987654", env.session!!.accessToken)
+        env.logout()
         assertEquals(404, missing.statusCode())
         assertTrue(missing.body().contains("\"code\":\"product.NOT_FOUND\""), missing.body())
 

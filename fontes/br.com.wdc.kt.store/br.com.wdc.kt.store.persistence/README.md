@@ -1,22 +1,19 @@
 # persistence
 
-The WDC Store persistence layer: how data is stored on the server, exposed over HTTP and consumed by the clients.
-
-Each of the three subprojects implements, on its own side, the contracts of [store-domain](../br.com.wdc.kt.store.domain/) — the same repositories and the same transaction service hold on server and client.
+The WDC Store persistence layer: how data is stored on the server. It implements the contracts of [store-domain](../br.com.wdc.kt.store.domain/) — the repositories and the transaction service — and is reached only inside the server: the clients call the actions ([`:store-api-client`](../br.com.wdc.kt.store.api.client/README.md) → [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md) → [`:store-api-impl`](../br.com.wdc.kt.store.api.impl/README.md)), and the repositories are not served over HTTP ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)).
 
 ## Subprojects
 
 | Subproject | Gradle project | Platform | Role |
 |---|---|---|---|
-| [persistence.impl/](persistence.impl/) | `:store-persistence` | JVM | Repositories over jOOQ (H2 and PostgreSQL), schema classes, authentication |
-| [persistence.rest/](persistence.rest/) | `:persistence-rest` | JVM | REST API of the repositories, with access control; remote transaction; OpenAPI |
-| [persistence.client/](persistence.client/) | `:store-persistence-client` | KMP | Repositories and transaction service over HTTP, with one transport per platform |
+| [persistence.impl/](persistence.impl/) | `:store-persistence` | JVM | Repositories over jOOQ (H2 and PostgreSQL), schema classes, authentication, the products' image cache |
 
 ```mermaid
 graph LR
-    CLI["persistence.client<br/>(Compose, native)"] -- "HTTP" --> REST["persistence.rest"]
-    REST --> IMPL["persistence.impl"]
-    PRES["presentation on the server<br/>(remote view)"] --> IMPL
+    CLI["store-api-client<br/>(Compose, native)"] -- "HTTP" --> REST["store-api-rest"]
+    REST --> ACT["store-api-impl"]
+    PRES["presentation on the server<br/>(remote view)"] --> ACT
+    ACT --> IMPL["persistence.impl"]
     IMPL --> DB[("H2 / PostgreSQL")]
 ```
 

@@ -16,7 +16,6 @@ import br.com.wdc.framework.rest.security.AuthenticationRequiredException
 import br.com.wdc.framework.rest.security.RateLimiter
 import br.com.wdc.framework.rest.security.RequestMatcher
 import br.com.wdc.framework.rest.security.SecurityConfig
-import br.com.wdc.framework.rest.transaction.RemoteTransactionRoutes
 import br.com.wdc.framework.rest.transaction.RestTransactions
 import io.javalin.Javalin
 import io.javalin.compression.CompressionStrategy
@@ -407,7 +406,7 @@ class RestApi private constructor(builder: Builder) {
         internal var securityConfig: SecurityConfig? = null
         internal val errors = ExceptionMapping()
 
-        /** The transaction bridge; the remote transaction routes ([RemoteTransactionRoutes]) receive it. */
+        /** The transaction bridge of the `transactional` routes ([RestTransactions]). */
         val transactions = RestTransactions()
 
         internal var corsOptions: CorsOptions? = null

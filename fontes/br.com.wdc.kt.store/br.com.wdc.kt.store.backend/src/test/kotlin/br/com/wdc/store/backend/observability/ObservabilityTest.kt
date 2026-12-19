@@ -48,7 +48,6 @@ class ObservabilityTest {
             token = token,
             dataSource = dataSource,
             remoteApps = RemoteApplicationRegistry { error("no sessions here") },
-            transactions = { null },
             cluster = { null },
         )
         observability.start(cleanUp)
@@ -82,7 +81,6 @@ class ObservabilityTest {
         assertContains(text, """http_server_requests_seconds_count{method="GET",route="/health/live",status="200"}""")
         assertContains(text, "jvm_memory_used_bytes")
         assertContains(text, "store_remote_sessions")
-        assertContains(text, "store_remote_transactions_total")
         assertContains(text, "store_cluster_peers")
     }
 

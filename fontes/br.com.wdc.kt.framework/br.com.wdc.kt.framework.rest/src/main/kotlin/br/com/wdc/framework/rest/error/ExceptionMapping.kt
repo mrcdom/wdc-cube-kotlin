@@ -11,7 +11,6 @@ import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.framework.domain.transaction.RemoteTransactionNotFoundException
 import br.com.wdc.framework.rest.RequestContext
 import br.com.wdc.framework.rest.security.AuthenticationException
 import br.com.wdc.framework.rest.security.RateLimitedException
@@ -39,9 +38,8 @@ fun interface ExceptionHandler<in E : Throwable> {
  * | `ApiException` (an action's failure) | its `error.status`, with the body `{"code", "message", "params"}` (not [errorBody]) and `Retry-After` on a 429 with `seconds` |
  * | `AccessDeniedException` | 403 |
  * | `NotFoundException` | 404 |
- * | `TransactionConflictException` (including a remote transaction in use by another request) | 409 |
- * | `RemoteTransactionNotFoundException` (unknown or expired remote transaction) | 410 |
- * | `TooManyRequestsException` (including `TransactionLimitExceededException`) | 429, with `Retry-After` when it knows the wait |
+ * | `TransactionConflictException` (a copy of a call still running, or whose answer was not kept) | 409 |
+ * | `TooManyRequestsException` | 429, with `Retry-After` when it knows the wait |
  * | `RateLimitedException` (per-minute limit) | 429, with `Retry-After` |
  * | Javalin's `HttpResponseException` | its status |
  *
@@ -77,7 +75,6 @@ class ExceptionMapping {
         status(AccessDeniedException::class.java, 403)
         status(NotFoundException::class.java, 404)
         status(TransactionConflictException::class.java, 409)
-        status(RemoteTransactionNotFoundException::class.java, 410)
         on(TooManyRequestsException::class.java) { e, r ->
             val retryAfter = e.retryAfterSeconds?.let { mapOf("Retry-After" to it.toString()) } ?: emptyMap()
             ErrorResponse(429, errorBody(429, e.message, r), retryAfter)

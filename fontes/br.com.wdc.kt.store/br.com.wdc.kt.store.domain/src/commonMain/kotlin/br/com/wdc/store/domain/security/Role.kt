@@ -3,9 +3,8 @@ package br.com.wdc.store.domain.security
 /**
  * The access roles of the WDC Store.
  *
- * A role carries no permissions of its own: what each one may do with the data, through the REST API, is declared by
- * the data policies of the REST layer (`UserDataPolicy`, `PurchaseDataPolicy`, …), by the role name. A user may have
- * several roles; the model is *allow-wins*.
+ * A role carries no permissions of its own: what each one may do is decided by the actions that ask for it, by the role
+ * name. A user may have several roles.
  */
 enum class Role {
     ADMIN,

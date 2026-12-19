@@ -1,6 +1,5 @@
 package br.com.wdc.store.domain.purchase
 
-import br.com.wdc.framework.domain.codec.KeyedEntity
 import br.com.wdc.store.domain.model.PlatformDateTime
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
@@ -12,13 +11,11 @@ import br.com.wdc.store.domain.user.User
  * In [items], the projection is a collection with **one** element — the item's shape — and may carry criteria,
  * ordering and slicing (`ProjectionValues.singletonList`).
  */
-class Purchase : KeyedEntity {
+class Purchase {
     var id: Long? = null
     var buyDate: PlatformDateTime? = null
     var user: User? = null
     var items: MutableList<PurchaseItem>? = null
 
     val userId: Long? get() = user?.id
-
-    override fun key(): Any? = id
 }

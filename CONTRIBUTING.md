@@ -5,7 +5,7 @@ Thanks for taking the time. This repository is a reference architecture: the fra
 ## Before you start
 
 - **Read the documentation of the area you will touch** ([docs/](docs/README.md)): architecture, Cube framework, persistence, security. Where a document and the code disagree, the code is right — fix the document in the same change.
-- **Read the [decision records](docs/adr/README.md).** Several choices depart on purpose from common practice or from the Java version of the architecture (no secured repositories, access control only as data policies at the REST boundary, actions run one at a time…). A change that goes against a record supersedes it with a new one, saying why.
+- **Read the [decision records](docs/adr/README.md).** Several choices depart on purpose from common practice or from the Java version of the architecture (no secured repositories, the repositories not served over HTTP and access control only in the actions' implementations, actions run one at a time…). A change that goes against a record supersedes it with a new one, saying why.
 - **For anything bigger than a fix, open an issue first** to agree on the approach.
 
 ## Build and test

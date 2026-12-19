@@ -7,6 +7,7 @@ import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -115,7 +116,7 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     /**
-     * Makes the two instances, each with its end of the notices: A becomes the service the API answers with, and B's
+     * Makes the two instances, each with its end of the notices: A becomes the service the server's repository tells, and B's
      * remote views follow B.
      */
     private fun twoInstances(eventsA: SessionEvents, eventsB: SessionEvents) {
@@ -170,7 +171,7 @@ class RemoteViewOnAnotherInstanceTest {
         assertTrue(app.scope.content is HomeScope)
     }
 
-    /** A change of a user through the API (instance A), by the admin signed in to it. */
+    /** A change of a user on instance A, through its repository. */
     private fun updateUser(entity: User, projection: User) {
         val updated = runBlocking { env.userRepo.update(entity, null, projection) }
         assertTrue(updated)
@@ -178,7 +179,7 @@ class RemoteViewOnAnotherInstanceTest {
 
     private fun changeFulanosPassword() {
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
+            entity = User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
     }
@@ -193,7 +194,6 @@ class RemoteViewOnAnotherInstanceTest {
         val fulano = remoteViewOnB("fulano")
         val beotrano = remoteViewOnB("beotrano")
 
-        env.loginAs("admin")
         changeFulanosPassword()
 
         assertSignedOut(
@@ -215,7 +215,6 @@ class RemoteViewOnAnotherInstanceTest {
         )
         val fulano = remoteViewOnB("fulano")
 
-        env.loginAs("admin")
         changeFulanosPassword()
 
         assertStillSignedIn(
@@ -231,8 +230,7 @@ class RemoteViewOnAnotherInstanceTest {
             eventsA = link.a,
             eventsB = link.b,
         )
-        env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+        val temp = User().apply { userName = "temp"; password = PasswordVerifiers.fromPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         runBlocking { assertTrue(env.userRepo.insert(temp)) }
 
         val newPassword = remoteViewOnB("fulano")
@@ -294,7 +292,6 @@ class RemoteViewOnAnotherInstanceTest {
         val fulano = remoteViewOnB("fulano")
         val beotrano = remoteViewOnB("beotrano")
 
-        env.loginAs("admin")
         changeFulanosPassword()
 
         assertSignedOut(

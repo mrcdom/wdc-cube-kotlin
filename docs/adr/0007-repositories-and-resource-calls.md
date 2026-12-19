@@ -1,7 +1,7 @@
 # 0007. Read-only and read-write repositories; the presentation uses resource calls
 
 - **Date:** 2026-10-06 (two levels); 2026-11-24 (resource calls)
-- **Status:** Accepted; amended by [0044](0044-the-store-calls-actions.md): the WDC Store's presentation calls actions, and has no resource calls
+- **Status:** Accepted; amended by [0044](0044-the-store-calls-actions.md): the WDC Store's presentation calls actions, and has no resource calls; amended by [0047](0047-the-repositories-are-not-served-over-http.md): the repositories over HTTP (`HttpReadOnlyRepository` and the others) and `RestTransactionService` are gone
 
 ## Context
 

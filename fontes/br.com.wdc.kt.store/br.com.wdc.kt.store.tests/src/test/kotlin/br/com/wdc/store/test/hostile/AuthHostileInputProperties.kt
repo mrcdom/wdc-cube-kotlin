@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * The sign-in endpoints called with bodies no client sends, and the repository API called with tokens nobody issued:
+ * The sign-in endpoints called with bodies no client sends, and an action called with tokens nobody issued:
  * never a server failure (5xx), and a forged token never reads anything.
  */
 class AuthHostileInputProperties {
@@ -38,7 +38,7 @@ class AuthHostileInputProperties {
             StoreConfig.Internals.setAuthRequestsPerMinute(0)
         }
 
-        private val env = RestTestEnvironment("wedocode-store-hostile-auth", jwtSecret = "hostile-auth-secret-0123456789-0123456789")
+        private val env = RestTestEnvironment("wedocode-store-hostile-auth")
 
         @JvmField
         @RegisterExtension
@@ -79,7 +79,7 @@ class AuthHostileInputProperties {
         runBlocking {
             checkAll(PropTestConfig(iterations = HostileJson.TRIES * 3), authorizations) { authorization ->
                 val response = try {
-                    post("/api/repo/user/fetch", "{}", authorization)
+                    post("/api/purchases", "{}", authorization)
                 } catch (_: IllegalArgumentException) {
                     return@checkAll // not a header value the HTTP client sends
                 }

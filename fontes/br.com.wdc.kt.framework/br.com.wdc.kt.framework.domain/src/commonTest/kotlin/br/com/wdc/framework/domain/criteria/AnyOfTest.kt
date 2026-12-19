@@ -1,10 +1,8 @@
 package br.com.wdc.framework.domain.criteria
 
 import br.com.wdc.framework.domain.SampleCriteria
-import br.com.wdc.framework.domain.exception.InvalidRequestException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** The alternative groups of a criteria: server-side only, refused on the wire. */
@@ -17,8 +15,6 @@ class AnyOfTest {
     @Test
     fun aCriteriaThatDoesNotDeclareGroups_hasNone() {
         assertTrue(Plain().anyOf.isEmpty())
-        // and it travels as before
-        CriterionCodec.refuseAnyOf(Plain())
     }
 
     @Test
@@ -29,23 +25,5 @@ class AnyOfTest {
         assertEquals(listOf(a, b), c.anyOf)
         val asInterface: Criteria = c
         assertEquals(2, asInterface.anyOf.size)
-    }
-
-    @Test
-    fun aCriteriaWithGroups_doesNotTravel() {
-        CriterionCodec.refuseAnyOf(null)
-        CriterionCodec.refuseAnyOf(SampleCriteria())
-        val e = assertFailsWith<InvalidRequestException> {
-            CriterionCodec.refuseAnyOf(SampleCriteria().withAnyOf(SampleCriteria().name.eq("x")))
-        }
-        assertTrue("anyOf" in e.message!!, e.message)
-    }
-
-    @Test
-    fun theReaderFailure_isARequestError() {
-        // what a codec throws when it meets the key: 400 in the REST layer, never a skipped key and a looser filter
-        val e: Throwable = CriterionCodec.anyOfDoesNotTravel()
-        assertTrue(e is InvalidRequestException)
-        assertEquals("anyOf", CriterionCodec.ANY_OF)
     }
 }
