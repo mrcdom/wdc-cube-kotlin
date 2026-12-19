@@ -19,14 +19,14 @@ import platform.UIKit.*
 /**
  * Initializes platform services (serialization, HTTP transport, repositories).
  */
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider(), accessToken)
 }
 
 /**
@@ -36,13 +36,14 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
 @OptIn(ExperimentalForeignApi::class)
 fun createRootViewController(baseUrl: String): UIViewController {
     // Initialize platform services
-    val actions = initializePlatform(baseUrl)
+    lateinit var app: IosNativeRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
     // Configure view utilities
     ViewUtils.baseUrl = baseUrl
 
     // Create the application (it holds the view catalog)
-    val app = IosNativeRootPresenter(actions)
+    app = IosNativeRootPresenter(actions)
 
     // Create root ViewController
     val viewController = UIViewController()

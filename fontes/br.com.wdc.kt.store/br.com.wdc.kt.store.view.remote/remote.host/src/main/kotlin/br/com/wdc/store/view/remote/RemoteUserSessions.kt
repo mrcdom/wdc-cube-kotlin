@@ -8,13 +8,13 @@ import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
  * changed, or the user was deleted —, every remote view signed in as that user on this instance is signed out, as a
  * client app is when the server refuses its session.
  *
- * A remote view's presenters run here, with the user they signed in and the server's own repositories: there is no
- * token for the server to refuse, so nothing else would end them. The authentication service says whose sessions
+ * A remote view's presenters run here, and hold an API session like any client: its next action would be refused,
+ * but a page left open would go on showing the user until then. The authentication service says whose sessions
  * ended, on this instance or on another ([AuthenticationServiceImpl.onUserSessionsEnded]); each application is then
- * asked, as an action of its own, to sign that user out ([RemoteRootPresenter.signOutUser]).
+ * asked, as an action of its own, to check that its session still stands ([RemoteRootPresenter.signOutUser]).
  *
  * When notices of the other instances may have been missed, nobody knows whose sessions ended meanwhile: each
- * application checks its user against the database ([RemoteRootPresenter.signOutUserIfChanged]).
+ * application checks its session ([RemoteRootPresenter.signOutUserIfChanged]).
  */
 class RemoteUserSessions(private val registry: RemoteApplicationRegistry = RemoteRootPresenter.REGISTRY) {
 

@@ -16,6 +16,7 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -42,7 +43,8 @@ import org.h2.jdbcx.JdbcConnectionPool
  * Two backend instances on one database, joined by their mesh, with real servers on free ports. Instance A ends a
  * user's sessions, as the API does when the user's password, roles or login change; instance B holds the remote views.
  * The mesh tells B, which signs that user's remote view out; and when an instance connects to B — what it published
- * before may have been missed — B checks the user of each of its remote views against the database.
+ * before may have been missed — B lets go of its copies of the sessions, and each of its remote views asks for its own
+ * session again, from the database.
  */
 class RemoteViewsAcrossTheMeshTest {
 
@@ -185,19 +187,22 @@ class RemoteViewsAcrossTheMeshTest {
     }
 
     @Test
-    fun aNoticeForAUserWhoIsStillWhatTheySignedInAs_signsNoOneOut() {
-        // a notice names a user, not a moment, and may come late: a page signed in after the change stays
+    fun aLateNotice_signsOutNoOneWhoSignedInAfterTheChange() {
+        // a notice names a user, not a moment, and may come late: a page signed in after the change has a session of
+        // its own, which the change did not end
         val (a, b) = twoInstances()
-        val fulano = remoteViewOn(
-            b = b,
-            userName = "fulano",
-        )
-
         val heard = java.util.concurrent.atomic.AtomicInteger()
         b.auth.onUserSessionsEnded { heard.incrementAndGet() }.use {
             runBlocking { a.auth.endSessionsOf(DBReset.FULANO_ID) }
             waitFor("the notice to reach the other instance") { heard.get() > 0 }
         }
+        val fulano = remoteViewOn(
+            b = b,
+            userName = "fulano",
+        )
+
+        // the same notice again, late
+        runBlocking { fulano.signOutUser(DBReset.FULANO_ID).join() }
 
         assertStillSignedIn(
             app = fulano,
@@ -217,10 +222,10 @@ class RemoteViewsAcrossTheMeshTest {
             userName = "beotrano",
         )
 
-        // fulano's password is written and nobody tells B: the notice was lost on the way
-        StoreDSLContext.BEAN.get().update(EN_USER)
-            .set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("n3w-password"))
-            .where(EN_USER.ID.eq(DBReset.FULANO_ID))
+        // fulano's sessions are ended in the database, as a change of his password on another instance ends them, and
+        // nobody tells B: the notice was lost on the way, and B still holds its copy of the session
+        StoreDSLContext.BEAN.get().deleteFrom(EN_USER_SESSION)
+            .where(EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID))
             .execute()
         assertStillSignedIn(
             app = fulano,

@@ -2,8 +2,6 @@ package br.com.wdc.store.presentation.presenter
 
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.commons.serialization.JsonInputFactory
-import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
@@ -11,8 +9,7 @@ import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.PresenterBase
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.SessionListener
+import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
@@ -70,11 +67,14 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
 
     /**
      * The server's actions ([br.com.wdc.store.api.StoreApi]): the only way the presenters reach the
-     * data. Inside the server it runs them there, for [subject] (`LocalActionRunner`, in `framework-api-server`);
-     * in a client it sends them to the server, for the session's user
-     * ([br.com.wdc.framework.api.HttpActionRunner]). Each platform gives its own.
+     * data, for the user [session]'s access token names. Inside the server it runs them there (`LocalActionRunner`,
+     * in `framework-api-server`); in a client it sends them to the server ([br.com.wdc.framework.api.HttpActionRunner]).
+     * Each platform gives its own, and makes it carry the session's token.
      */
     abstract val actions: ActionRunner
+
+    /** The API session: the tokens every action that is not public carries ([StoreSession]). */
+    val session = StoreSession { actions }
 
     var subject: Subject? = null
 
@@ -105,7 +105,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     /**
      * Logs the failure with its stack trace and shows the user only what failed and the cause's message. A call
      * refused because the session was lost is not shown: the user is already on the way to the login
-     * ([sessionListener]).
+     * ([sessionLost]).
      */
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         if (e is UnauthenticatedException && subject == null) {
@@ -162,7 +162,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      */
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (initialization) {
-            restoreSubjectFromSession()
+            resumeSession()
         }
 
         if (deepest) {
@@ -178,11 +178,11 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     companion object {
         private val LOG = Log.getLogger("RootPresenter")
 
-        /** Where [sessionStorage] keeps the signed-in user. */
-        const val SUBJECT_KEY = "subject"
-
-        /** Where [sessionStorage] keeps the session's tokens ([AuthenticationService.writeAuthState]). */
-        const val AUTH_STATE_KEY = "authState"
+        /**
+         * Where [sessionStorage] keeps the persistent token of the last sign-in, which opens a new session on the next
+         * run ([StoreSession.resume]). Nothing else of the session is kept: its tokens live as long as the app.
+         */
+        const val AUTH_TOKEN_KEY = "auth.token"
 
         /**
          * Every place an address can name, given to [CubeApplication], which resolves addresses among them. Listed
@@ -214,119 +214,107 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     // :: Session
 
     /**
-     * The user signed in: keeps who it is and the session's tokens, here and between runs ([sessionStorage]), and
-     * listens to the session from now on.
+     * The user signed in ([StoreSession.signIn]): keeps who it is, and the persistent token for the next runs
+     * ([sessionStorage]).
      */
-    open fun startSession(subject: Subject) {
-        this.subject = subject
-        val out = JsonOutputFactory.createStringOutput()
-        subject.writeExternal(out.output)
-        sessionStorage.set(SUBJECT_KEY, out.resultString())
-        saveAuthState()
-        AuthenticationService.BEAN.getOrNull()?.setSessionListener(sessionListener)
+    open fun startSession(signedIn: SignedIn) {
+        subject = Subject().also {
+            it.id = signedIn.user.id
+            it.nickName = signedIn.user.name
+        }
+        signedIn.persistentToken?.let { sessionStorage.set(AUTH_TOKEN_KEY, it) }
     }
 
     /**
-     * Undoes a sign-in whose first screen could not open: the server revokes the session, and the user is forgotten
+     * Undoes a sign-in whose first screen could not open: the server ends the session, and the user is forgotten
      * here and between runs. The saved cart stays, for the same user to find after signing in.
      */
     suspend fun undoSignIn() {
         try {
-            AuthenticationService.BEAN.getOrNull()?.signOut()
+            session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
         } finally {
             forgetSubject()
         }
     }
 
-    /** The user signs out: the server revokes the session, and nothing of it stays here, not even the saved cart. */
+    /**
+     * The user signs out: the server ends the session and the persistent sign-in, and nothing of it stays here, not
+     * even the saved cart.
+     */
     suspend fun endSession() {
-        AuthenticationService.BEAN.getOrNull()?.signOut()
+        session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
         subject = null
         sessionStorage.clear()
     }
 
     /**
-     * The session's tokens change when the client renews it, and the old refresh token stops working: the ones kept
-     * between runs are replaced each time. When the server will not renew the session, the user is forgotten and
-     * goes to the login, with a word on why; the saved cart stays, for the same user to find after signing in.
+     * The server would not renew the session an action was refused with ([StoreSession.renew]): the user is
+     * forgotten and goes to the login, with a word on why, after the action that found it out; the saved cart stays,
+     * for the same user to find after signing in. Nothing happens without a user.
      */
-    private val sessionListener = object : SessionListener {
-
-        override fun sessionRenewed() {
-            if (subject != null) saveAuthState()
-        }
-
-        override fun sessionLost() {
-            if (subject == null) return
-            LOG.info("The session of user {} was lost", subject?.id)
-            forgetSubject()
-            // after the call that found it out: that one fails, and this navigation waits for it
-            launchNavigation { goToLoginExpired() }
+    internal fun sessionLost() {
+        if (subject == null) return
+        LOG.info("The session of user {} was lost", subject?.id)
+        // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
+        val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)
+        forgetSubject()
+        launchNavigation {
+            if (persistentToken != null) session.signOut(persistentToken)
+            goToLoginExpired()
         }
     }
 
     /**
      * The user's session ended without the user asking: the user is forgotten and goes to the login, with a word on
-     * why. Nothing happens without a user. A client app does the same from its [sessionListener]; where the presenters
-     * run on the server (a remote view), the host asks for it when the user's sessions are ended. It navigates: call
-     * it as an action of the application ([launchNavigation]), never in the middle of another.
+     * why. Nothing happens without a user. Where the presenters run on the server (a remote view), the host asks for
+     * it when the user's sessions are ended. It navigates: call it as an action of the application
+     * ([launchNavigation]), never in the middle of another.
      */
     suspend fun expireSession() {
         if (subject == null) return
         LOG.info("The session of user {} expired", subject?.id)
+        session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
         forgetSubject()
         goToLoginExpired()
     }
 
-    /** Forgets who is signed in and the session's tokens; the saved cart stays. */
+    /** Forgets who is signed in, the session and the persistent token; the saved cart stays. */
     private fun forgetSubject() {
         subject = null
-        sessionStorage.remove(SUBJECT_KEY)
-        sessionStorage.remove(AUTH_STATE_KEY)
+        session.clear()
+        sessionStorage.remove(AUTH_TOKEN_KEY)
     }
 
     private suspend fun goToLoginExpired() {
         LoginKeys(this).apply { sessionExpired = true }.flip()
     }
 
-    private fun saveAuthState() {
-        val authService = AuthenticationService.BEAN.getOrNull() ?: return
-        val out = JsonOutputFactory.createStringOutput()
-        authService.writeAuthState(out.output)
-        sessionStorage.set(AUTH_STATE_KEY, out.resultString())
-    }
+    /** Whether the persistent token was tried already: once per run. */
+    private var resumeTried = false
 
-    private fun restoreSubjectFromSession() {
-        if (subject != null) return
-
-        val json = sessionStorage.getString(SUBJECT_KEY) ?: return
-        try {
-            val inp = JsonInputFactory.createStringInput(json).input
-            val stored = Subject()
-            stored.readExternal(inp)
-            if (stored.id != null) {
-                subject = stored
-            }
+    /**
+     * Signs in again with the persistent token of the last sign-in, if one is kept: a new session, for the user as
+     * they are now. A token the server no longer takes is forgotten; a server that cannot be reached keeps it, for
+     * the next run, and the app starts without a user. Once per run: the first navigation does it, and an entry point
+     * that needs the session before (the web clients, for the key that signs their addresses) calls it first.
+     */
+    suspend fun resumeSession() {
+        if (resumeTried || subject != null) return
+        resumeTried = true
+        val token = sessionStorage.getString(AUTH_TOKEN_KEY) ?: return
+        val signedIn = try {
+            session.resume(token)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            LOG.error("restoreSubjectFromSession", e)
-            sessionStorage.remove(SUBJECT_KEY)
+            LOG.warn("The session could not be resumed: {}", e.message)
+            return
         }
-
-        restoreAuthStateFromSession()
-        if (subject != null) {
-            AuthenticationService.BEAN.getOrNull()?.setSessionListener(sessionListener)
+        if (signedIn == null) {
+            LOG.info("The persistent token is no longer good")
+            sessionStorage.remove(AUTH_TOKEN_KEY)
+            return
         }
-    }
-
-    private fun restoreAuthStateFromSession() {
-        val json = sessionStorage.getString(AUTH_STATE_KEY) ?: return
-        try {
-            val authService = AuthenticationService.BEAN.getOrNull() ?: return
-            val inp = JsonInputFactory.createStringInput(json).input
-            authService.readAuthState(inp)
-        } catch (e: Exception) {
-            LOG.error("restoreAuthStateFromSession", e)
-            sessionStorage.remove(AUTH_STATE_KEY)
-        }
+        startSession(signedIn)
     }
 }

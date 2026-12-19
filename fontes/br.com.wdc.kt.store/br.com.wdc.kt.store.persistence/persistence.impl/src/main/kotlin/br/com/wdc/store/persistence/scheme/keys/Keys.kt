@@ -7,6 +7,7 @@ package br.com.wdc.store.persistence.scheme.keys
 
 import br.com.wdc.store.persistence.scheme.tables.EnAuthNonce
 import br.com.wdc.store.persistence.scheme.tables.EnLoginFailure
+import br.com.wdc.store.persistence.scheme.tables.EnPersistentLogin
 import br.com.wdc.store.persistence.scheme.tables.EnProduct
 import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.EnPurchaseitem
@@ -27,6 +28,7 @@ import org.jooq.impl.Internal
 
 val PK_AUTH_NONCE: UniqueKey<Record> = Internal.createUniqueKey(EnAuthNonce.EN_AUTH_NONCE, DSL.name("PK_AUTH_NONCE"), arrayOf(EnAuthNonce.EN_AUTH_NONCE.NONCE), true)
 val PK_LOGIN_FAILURE: UniqueKey<Record> = Internal.createUniqueKey(EnLoginFailure.EN_LOGIN_FAILURE, DSL.name("PK_LOGIN_FAILURE"), arrayOf(EnLoginFailure.EN_LOGIN_FAILURE.USERNAME), true)
+val PK_PERSISTENT_LOGIN: UniqueKey<Record> = Internal.createUniqueKey(EnPersistentLogin.EN_PERSISTENT_LOGIN, DSL.name("PK_PERSISTENT_LOGIN"), arrayOf(EnPersistentLogin.EN_PERSISTENT_LOGIN.TOKEN_HASH), true)
 val PK_PRODUCT: UniqueKey<Record> = Internal.createUniqueKey(EnProduct.EN_PRODUCT, DSL.name("PK_PRODUCT"), arrayOf(EnProduct.EN_PRODUCT.ID), true)
 val PK_PURCHASE: UniqueKey<Record> = Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("PK_PURCHASE"), arrayOf(EnPurchase.EN_PURCHASE.ID), true)
 val UQ_PURCHASE_CHECKOUT: UniqueKey<Record> = Internal.createUniqueKey(EnPurchase.EN_PURCHASE, DSL.name("UQ_PURCHASE_CHECKOUT"), arrayOf(EnPurchase.EN_PURCHASE.USERID, EnPurchase.EN_PURCHASE.CHECKOUT_ID), true)

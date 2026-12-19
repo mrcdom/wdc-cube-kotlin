@@ -100,6 +100,7 @@ class SchemaMigrationTest {
             DBCreate().withConnection(fresh).withSkipReset().run()
             assertEquals(
                 listOf(
+                    "EN_PERSISTENT_LOGIN | IX_PERSISTENT_LOGIN_USER | USERID",
                     "EN_PRODUCT | IX_PRODUCT_NAME | NAME",
                     "EN_PRODUCT | IX_PRODUCT_PRICE | PRICE",
                     "EN_PURCHASEITEM | IX_PURCHASEITEM_AMOUNT | AMOUNT",

@@ -178,7 +178,7 @@ class RemoteViewOnAnotherInstanceTest {
 
     private fun changeFulanosPassword() {
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("n3w-password") },
+            entity = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
     }
@@ -232,7 +232,7 @@ class RemoteViewOnAnotherInstanceTest {
             eventsB = link.b,
         )
         env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.authClient!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         runBlocking { assertTrue(env.userRepo.insert(temp)) }
 
         val newPassword = remoteViewOnB("fulano")

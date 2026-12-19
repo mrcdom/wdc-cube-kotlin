@@ -47,11 +47,17 @@ class ApiRegistry<P : Any> {
     /** The contracts with an implementation, in registration order. */
     val contracts: List<ActionContract<*, *, *>> get() = impls.keys.toList()
 
-    /** What the action of [contract] does. One implementation per contract. */
-    fun <A : ApiAction<O>, B, O> on(contract: ActionContract<A, B, O>, impl: ApiImpl<P, A, B>) {
+    /**
+     * What the action of [contract] does. One implementation per contract.
+     *
+     * @param ownTransactions the implementation of a write runs in no transaction of the invoker's: it opens its own,
+     *   because some of its work must stay even when it fails (a refused sign-in still counts the failure and spends
+     *   the nonce)
+     */
+    fun <A : ApiAction<O>, B, O> on(contract: ActionContract<A, B, O>, ownTransactions: Boolean = false, impl: ApiImpl<P, A, B>) {
         require(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
-        impls[contract] = Entry(contract, impl as ApiImpl<P, Any?, Any?>)
+        impls[contract] = Entry(contract, impl as ApiImpl<P, Any?, Any?>, ownTransactions)
     }
 
     /**
@@ -77,7 +83,7 @@ class ApiRegistry<P : Any> {
     internal fun entry(contract: ActionContract<*, *, *>): Entry<P> =
         impls[contract] ?: throw IllegalStateException("$contract has no implementation")
 
-    internal class Entry<P : Any>(val contract: ActionContract<*, *, *>, val impl: ApiImpl<P, Any?, Any?>)
+    internal class Entry<P : Any>(val contract: ActionContract<*, *, *>, val impl: ApiImpl<P, Any?, Any?>, val ownTransactions: Boolean)
 
     private companion object {
         val VARIABLE = Regex("\\{[A-Za-z][A-Za-z0-9]*\\}")

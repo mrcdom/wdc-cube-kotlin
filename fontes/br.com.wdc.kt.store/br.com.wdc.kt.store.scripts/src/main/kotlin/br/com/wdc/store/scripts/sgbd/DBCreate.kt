@@ -185,6 +185,10 @@ class DBCreate {
             )
         }
 
+        if ("EN_PERSISTENT_LOGIN" !in existing) {
+            conn.execute(PERSISTENT_LOGIN_TABLE, PERSISTENT_LOGIN_INDEX)
+        }
+
         if ("EN_AUTH_NONCE" !in existing) {
             conn.execute(
                 """
@@ -226,6 +230,7 @@ class DBCreate {
             .run(Migration_0013_ProductNameCaseSensitive(conn))
             .run(Migration_0014_ForeignKeyIndexes(conn))
             .run(Migration_0015_PurchaseCheckoutId(conn))
+            .run(Migration_0016_PersistentLoginTable(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

@@ -133,8 +133,9 @@ Views take `messages` from the application (`AndroidNativeRootPresenter.messages
 
 Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessage` (unexpected errors) as a toast over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show their own `errorMessage` in a label of the screen.
 
-The saved session is encrypted with AES-GCM under a key kept in the Android Keystore
-(`AndroidPersistentSessionStorage`, over `SharedPreferences`), so it survives closing the app. When the server no
+The persistent token of the sign-in is encrypted with AES-GCM under a key kept in the Android Keystore
+(`AndroidPersistentSessionStorage`, over `SharedPreferences`), so the sign-in survives closing the app: the next run
+opens a new session with it. When the server no
 longer renews it, the application forgets the user and goes to the login, which says that the session expired.
 
 `MainActivity` starts the first navigation with `app.launchNavigation { RootKeys(app).flip() }`: it runs in the

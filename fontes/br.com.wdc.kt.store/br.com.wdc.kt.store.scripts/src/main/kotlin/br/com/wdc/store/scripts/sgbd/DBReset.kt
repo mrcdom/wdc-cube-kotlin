@@ -40,6 +40,7 @@ object DBReset {
         "EN_AUTH_NONCE",
         // sessions and secrets reference the user: without clearing them first, the seed fails after any login
         "EN_USER_SESSION",
+        "EN_PERSISTENT_LOGIN",
         "EN_USER_INTENT_SECRET",
         "EN_PURCHASEITEM",
         "EN_PURCHASE",

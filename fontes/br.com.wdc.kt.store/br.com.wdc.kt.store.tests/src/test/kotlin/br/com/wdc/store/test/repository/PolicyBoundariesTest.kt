@@ -51,7 +51,7 @@ class PolicyBoundariesTest {
     /** A manager, created by the administrator, and signed in. */
     private fun signInAsManager(): Long = runBlocking {
         env.loginAs("admin")
-        val manager = User().apply { userName = "manager"; password = env.authClient!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
+        val manager = User().apply { userName = "manager"; password = env.session!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
         assertTrue(env.userRepo.insert(manager))
         env.loginAs("manager", "m4nager")
         manager.id!!
@@ -72,7 +72,7 @@ class PolicyBoundariesTest {
         val managerId = signInAsManager()
 
         assertHttp(403) {
-            env.userRepo.insert(User().apply { userName = "ally"; password = env.authClient!!.encryptPassword("s3cret"); name = "Ally"; roles = "ADMIN" })
+            env.userRepo.insert(User().apply { userName = "ally"; password = env.session!!.encryptPassword("s3cret"); name = "Ally"; roles = "ADMIN" })
         }
         assertHttp(403) {
             env.userRepo.update(
@@ -161,7 +161,7 @@ class PolicyBoundariesTest {
         }
         assertHttp(403) {
             env.userRepo.update(
-                newBean = User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("another") },
+                newBean = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("another") },
                 oldBean = null,
                 projection = User().apply { password = pv.str },
             )
@@ -179,13 +179,13 @@ class PolicyBoundariesTest {
 
         assertHttp(400) {
             env.userRepo.update(
-                newBean = User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("   ") },
+                newBean = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("   ") },
                 oldBean = null,
                 projection = User().apply { password = pv.str },
             )
         }
         assertHttp(400) {
-            env.userRepo.insert(User().apply { userName = "blank"; password = env.authClient!!.encryptPassword(" "); name = "Blank"; roles = "CUSTOMER" })
+            env.userRepo.insert(User().apply { userName = "blank"; password = env.session!!.encryptPassword(" "); name = "Blank"; roles = "CUSTOMER" })
         }
         runBlocking { assertEquals(3, env.userRepo.count(UserCriteria())) }
         env.loginAs("fulano")
@@ -246,7 +246,7 @@ class PolicyBoundariesTest {
     fun manager_changesNoPurchaseAndNoItem_notEvenTheirOwn() {
         env.loginAs("admin")
         val bought = runBlocking {
-            val manager = User().apply { userName = "manager"; password = env.authClient!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
+            val manager = User().apply { userName = "manager"; password = env.session!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
             assertTrue(env.userRepo.insert(manager))
             val purchase = Purchase().apply {
                 user = User().apply { id = manager.id }

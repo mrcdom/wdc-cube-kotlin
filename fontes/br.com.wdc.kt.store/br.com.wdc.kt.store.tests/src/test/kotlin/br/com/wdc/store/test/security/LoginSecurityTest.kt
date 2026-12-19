@@ -8,7 +8,6 @@ import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.domain.security.Scram
 import br.com.wdc.store.domain.security.ScramVerifier
-import br.com.wdc.store.persistence.client.RestAuthClient
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
@@ -16,7 +15,15 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.LoginThrottle
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.session.SessionStructs
+import br.com.wdc.store.api.session.SessionStructs.SignedIn
+import br.com.wdc.store.api.session.SignIn
+import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -170,7 +177,7 @@ class LoginThrottleTest {
     }
 }
 
-/** Signing in through `/api/auth` with SCRAM-SHA-256: what the exchange proves, and what it does not tell. */
+/** Signing in through the session's actions over HTTP, with SCRAM-SHA-256: what the exchange proves, and what it does not tell. */
 class ScramLoginTest {
 
     companion object {
@@ -181,12 +188,39 @@ class ScramLoginTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun client() = RestAuthClient(env.restConfig)
+    /** A client of the session's actions over HTTP, with no session of its own. */
+    private inner class Client {
+        private val actions = env.anonymousActions()
+
+        suspend fun challenge(userName: String): ChallengeResult {
+            val c = actions.run(SignInChallenge(userName)).challenge
+            return ChallengeResult(c.nonce, c.salt, c.iterations, kotlin.time.Instant.parse(c.expiresAt))
+        }
+
+        /** The proof's answer; `null` when it is refused (`session.INVALID_CREDENTIALS`). */
+        suspend fun login(userName: String, proof: String, nonce: String): SignedIn? = try {
+            actions.run(SignIn(SignIn.Credentials(userName, proof, nonce))).signedIn
+        } catch (refused: ApiException) {
+            if (refused.error != SessionStructs.Error.INVALID_CREDENTIALS) throw refused
+            null
+        }
+
+        /** The whole sign-in, the server's signature checked. */
+        suspend fun login(userName: String, password: String): SignedIn? {
+            val challenge = challenge(userName)
+            val response = Scram(JceCryptoProvider()).respond(userName, password, challenge)
+            return login(userName, response.proof, challenge.nonce)?.also {
+                assertTrue(response.serverIsAuthentic(it.serverSignature!!), "the server proves it holds the verifier")
+            }
+        }
+    }
+
+    private fun client() = Client()
 
     @Test
     fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier(): Unit = runBlocking {
         val result = assertNotNull(client().login("fulano", "fulano"))
-        assertTrue(result.serverSignature.isNotEmpty())
+        assertTrue(result.serverSignature!!.isNotEmpty())
     }
 
     @Test
@@ -215,7 +249,7 @@ class ScramLoginTest {
 
     @Test
     fun aLoginTypedAnotherWay_isTheSameLogin_toTheChallenge(): Unit = runBlocking {
-        // asked of the service itself: /api/auth counts the requests of one address
+        // asked of the service itself: the challenge action counts the requests of one address
         val server = AuthenticationService.BEAN.get()
         val fulano = server.challenge("fulano").salt
         val ghost = server.challenge("ghost").salt
@@ -231,7 +265,7 @@ class ScramLoginTest {
     fun aLoginTypedAnotherWay_signsInAsTheSameUser(): Unit = runBlocking {
         for (typed in listOf("Fulano", " fulano ", "FULANO")) {
             val result = assertNotNull(client().login(typed, "fulano"), typed)
-            assertTrue(result.serverSignature.isNotEmpty())
+            assertTrue(result.serverSignature!!.isNotEmpty())
             // the session is the user's, and carries the login as it is stored, not as it was typed
             val session = assertNotNull(AuthenticationService.BEAN.get().resolveToken(result.accessToken))
             assertEquals(DBReset.FULANO_ID, session.userId)
@@ -353,8 +387,9 @@ class ScramLoginTest {
     @Test
     fun manyFailuresOnOneUser_makeItWait_evenWithTheRightPassword(): Unit = runBlocking {
         repeat(6) { assertNull(client().login("beotrano", "wrong-$it")) }
-        val e = assertFailsWith<TooManyRequestsException> { client().login("beotrano", "beotrano") }
-        assertTrue(e.message!!.startsWith("HTTP 429"), e.message)
+        val e = assertFailsWith<ApiException> { client().login("beotrano", "beotrano") }
+        assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
+        assertNotNull(e.params["seconds"], "with the seconds to wait")
     }
 
     @Test
@@ -364,8 +399,8 @@ class ScramLoginTest {
 }
 
 /**
- * The same limit when the presenters run on the server (the remote React view): the login does not go through
- * `/api/auth`, it calls the service in the same process.
+ * The same limit when the presenters run on the server (the remote React view): the session's actions run in the
+ * same process, with no client address.
  */
 class InProcessLoginThrottleTest {
 
@@ -378,15 +413,17 @@ class InProcessLoginThrottleTest {
     }
 
     @Test
-    fun credentialsCheck_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
+    fun theSignIn_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
         AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
         try {
-            assertNotNull(CredentialsCheck(userName = "fulano", password = "fulano").run())
-            repeat(6) { assertNull(CredentialsCheck(userName = "fulano", password = "wrong-$it").run()) }
-            val e = assertFailsWith<TooManyRequestsException> { CredentialsCheck(userName = "fulano", password = "fulano").run() }
-            assertNotNull(e.retryAfterSeconds)
+            val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
+            assertNotNull(session.signIn(userName = "fulano", password = "fulano"))
+            repeat(6) { assertNull(session.signIn(userName = "fulano", password = "wrong-$it")) }
+            val e = assertFailsWith<ApiException> { session.signIn(userName = "fulano", password = "fulano") }
+            assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
+            assertNotNull(e.params["seconds"])
         } finally {
             AuthenticationService.BEAN.set(previous)
         }

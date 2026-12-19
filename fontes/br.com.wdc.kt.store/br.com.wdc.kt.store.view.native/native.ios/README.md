@@ -178,7 +178,7 @@ in scopes (`textOf(message)`).
 
 Notices are fields of the scopes: `RootViewIos` shows `RootScope.errorMessage` (unexpected errors) as a toast over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show their own `errorMessage` in a label of the screen.
 
-The saved session lives on the Keychain (`IosPersistentSessionStorage`), so it survives closing the app. When the
+The persistent token of the sign-in lives on the Keychain (`IosPersistentSessionStorage`), so the sign-in survives closing the app: the next run opens a new session with it. When the
 server no longer renews it, the application forgets the user and goes to the login, which says that the session
 expired.
 

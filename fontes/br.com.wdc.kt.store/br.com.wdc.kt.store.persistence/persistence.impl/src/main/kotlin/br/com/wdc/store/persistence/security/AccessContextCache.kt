@@ -26,7 +26,7 @@ class AccessContextCache(
     private val clock: Clock = Clock.systemUTC(),
     /** How the other instances learn that a session ended here, and this one learns of theirs. */
     private val events: SessionEvents = SessionEvents.LOCAL,
-    /** Told when another instance says it ended the sessions of a user: for what is signed in as the user without one. */
+    /** Told when another instance says it ended the sessions of a user: for what is signed in as the user here, such as a remote view, to check its session at once. */
     private val onUserEndedElsewhere: (userId: Long) -> Unit = {},
     /** Told, after the copies held here are let go of, when notices of the other instances may have been missed. */
     private val onNoticesMissed: () -> Unit = {},
@@ -304,9 +304,10 @@ class AccessContextCache(
     }
 
     /**
-     * Tells the other instances that the sessions of [userId] were ended, for what is signed in as the user there and
-     * holds no session ([SessionEvents.userSessionsEnded]). A notice that fails is a notice missed, not a failure of
-     * the change that ended them.
+     * Tells the other instances that the sessions of [userId] were ended, for what is signed in as the user there —
+     * a remote view, which would only find its session ended at its next action — to check its session at once
+     * ([SessionEvents.userSessionsEnded]). A notice that fails is a notice missed, not a failure of the change that
+     * ended them.
      */
     fun tellUserSessionsEnded(userId: Long) {
         try {

@@ -63,8 +63,9 @@ object RepositoryApiDocs {
         client sends again gets the first one's answer and is not made twice.
 
         **Security.** The server always runs with a JWT secret: `/api/repo`, `/api/tx` and
-        the actions require `Authorization: Bearer <accessToken>` (the product image is public to
-        read) and `/api/auth` gives the token. Without `security.jwt.secret` it does not start, unless
+        the actions require `Authorization: Bearer <accessToken>`, except the product image and
+        the session's actions, which give the token (`/api/auth/challenge`, then `/api/auth/login`;
+        `/api/auth/refresh` renews it). Without `security.jwt.secret` it does not start, unless
         its configuration says `security.insecure = true` (a local run): then it makes a secret of its
         own at startup, and a restart signs everyone out. What each role may do with each entity — the rows it reaches, the fields it
         reads (as they are or masked), the fields it writes — is the entity's data policy. Projecting,
@@ -91,7 +92,6 @@ object RepositoryApiDocs {
         entities().forEach { paths.putAll(entityPaths(it)) }
         paths.putAll(imagePaths())
         paths.putAll(transactionPaths())
-        paths.putAll(authPaths())
         paths
     }
 
@@ -109,8 +109,6 @@ object RepositoryApiDocs {
 
     fun transactionDoc(name: String) = operation("/api/tx/$name", if (name == "status") "get" else "post")
 
-    fun authDoc(name: String) = operation("/api/auth/$name", "post")
-
     /** What does not come from the routes: intro, tags, schemas and reusable parameters. */
     fun configure(config: OpenApiConfig) {
         val entities = entities()
@@ -122,7 +120,7 @@ object RepositoryApiDocs {
         config.tag("product", "The catalog, as the presentation reads it: actions for the user the token names.")
         config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("Transaction", "Client-driven remote transactions.")
-        config.tag("Auth", "Challenge–response login.")
+        config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
         config.schemas.putAll(schemas(entities))
         config.parameters.putAll(parameters())
         // every call but a public one (the login's) carries the token: the server always runs with security
@@ -160,9 +158,10 @@ object RepositoryApiDocs {
                 ),
                 "password" to string(
                     "**Write-only.** Accepted on insert and update; never returned — projecting it is refused (403). It " +
-                        "comes encrypted with the session's `publicKey` (RSA-OAEP with SHA-256, the JCE's " +
+                        "comes encrypted with the RSA public key of the caller's session (RSA-OAEP with SHA-256, the JCE's " +
                         "`RSA/ECB/OAEPWithSHA-256AndMGF1Padding`), in Base64. One that does not decrypt, or is blank, is " +
-                        "refused (400).",
+                        "refused (400). No action answers that key: a client cannot write a password here, and this " +
+                        "API is going away.",
                 ) + mapOf("writeOnly" to true),
                 "name" to string("Display name."),
                 "roles" to string("Comma-separated roles (`ADMIN`, `MANAGER`, `CUSTOMER`)."),
@@ -270,17 +269,6 @@ object RepositoryApiDocs {
         schemas["TransactionStatus"] = obj(
             "State of a remote transaction.",
             "status" to mapOf("type" to "string", "enum" to listOf("open", "committed", "rolledback", "unknown")),
-        )
-        schemas["AuthTokens"] = obj(
-            "An authenticated session.",
-            "userId" to long("The user."),
-            "accessToken" to string("JWT for the `Authorization: Bearer` header."),
-            "refreshToken" to string("Exchange it for a new session at `/api/auth/refresh`."),
-            "expiresAt" to string("When the access token expires.") + mapOf("format" to "date-time"),
-            "publicKey" to string("RSA public key (Base64) to encrypt a password sent on a user write."),
-            "intentSignKey" to string("Per-user key the web clients use to sign navigation intents."),
-            "serverSignature" to string("On login only: the Base64 SCRAM server signature. A client that does not get the one it expects is not talking to the real server."),
-            "displayName" to string("On login only: the name the user goes by, for the screens to show."),
         )
 
         return schemas
@@ -611,78 +599,6 @@ object RepositoryApiDocs {
                         "400" to error("`X-Tx-Id` is missing."),
                         "403" to error("The transaction belongs to someone else."),
                     ),
-                ),
-            ),
-        )
-    }
-
-    private fun authPaths(): Map<String, Any> {
-        val tag = listOf("Auth")
-        val open = mapOf("security" to listOf(emptyMap<String, Any>()))
-        fun credentials(vararg fields: Pair<String, Any>) =
-            body(mapOf("type" to "object", "required" to fields.map { it.first }, "properties" to mapOf(*fields)))
-        return linkedMapOf(
-            "/api/auth/challenge" to mapOf(
-                "post" to operation(
-                    tag, "Start a sign-in",
-                    "SCRAM-SHA-256 (RFC 5802, RFC 7677): a nonce for the user, and the salt and iteration count of the user's verifier. An unknown user gets made-up parameters, the same every time.",
-                ) + open + mapOf(
-                    "requestBody" to credentials("userName" to string("Login, as typed: the server compares it without the white space around it, in lower case.")),
-                    "responses" to mapOf(
-                        "200" to okResponse(
-                            mapOf(
-                                "type" to "object",
-                                "properties" to mapOf(
-                                    "nonce" to string("Single use, for this user only."),
-                                    "salt" to string("Base64 salt of the user's verifier."),
-                                    "iterations" to mapOf("type" to "integer", "description" to "PBKDF2 iterations of the user's verifier."),
-                                    "expiresAt" to string("When the nonce stops being accepted.") + mapOf("format" to "date-time"),
-                                ),
-                            )
-                        ),
-                        "400" to error("`userName` is missing."),
-                        "429" to tooMany("Too many `/api/auth` requests from this address in this minute."),
-                    ),
-                ),
-            ),
-            "/api/auth/login" to mapOf(
-                "post" to operation(
-                    tag, "Log in",
-                    "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the answer carries the server's signature, for the client to check.",
-                ) + open + mapOf(
-                    "requestBody" to credentials(
-                        "userName" to string("Login."),
-                        "proof" to string("Base64 SCRAM-SHA-256 client proof."),
-                        "nonce" to string("The nonce from `/api/auth/challenge`, made for this user."),
-                    ),
-                    "responses" to responses("AuthTokens") + mapOf(
-                        "400" to error("`userName`, `proof` or `nonce` is missing."),
-                        "401" to error("Invalid credentials: a wrong password, an unknown user, or a nonce that is not this user's, was used or expired."),
-                        "429" to tooMany(
-                            "Too many `/api/auth` requests from this address in this minute; or too many failed sign-ins on this user — " +
-                                "after five in a row each attempt waits, from 30 seconds up to 15 minutes, whatever the password.",
-                        ),
-                    ),
-                ),
-            ),
-            "/api/auth/refresh" to mapOf(
-                "post" to operation(
-                    tag, "Renew the session",
-                    "Answers a new access token **and a new refresh token**: the one sent stops being accepted. The new session " +
-                        "carries the user's roles and login as they are now.",
-                ) + open + mapOf(
-                    "requestBody" to credentials("refreshToken" to string("The refresh token of the session.")),
-                    "responses" to responses("AuthTokens") + mapOf(
-                        "400" to error("`refreshToken` is missing."),
-                        "401" to error("Invalid or expired refresh token, or a session that was ended."),
-                        "429" to tooMany("Too many `/api/auth` requests from this address in this minute."),
-                    ),
-                ),
-            ),
-            "/api/auth/logout" to mapOf(
-                "post" to operation(tag, "End the session", "Answers the same whether or not the token named a session.") + open + mapOf(
-                    "requestBody" to credentials("refreshToken" to string("The refresh token of the session.")),
-                    "responses" to responses("SuccessResponse"),
                 ),
             ),
         )

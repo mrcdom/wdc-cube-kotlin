@@ -3,6 +3,7 @@ package br.com.wdc.store.test.mock
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
@@ -66,10 +67,12 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
     override fun createSessionStorage(): SessionStorage = storage
 
     /**
-     * The server's actions, run here for the signed-in user, as a remote view runs them; through their codecs, as a
-     * client's would go: what an action answers is what crosses the network.
+     * The server's actions, run here for the user the session's access token names, as a remote view runs them;
+     * through their codecs, as a client's would go: what an action answers is what crosses the network.
      */
-    override var actions: ActionRunner = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { subject?.id }
+    override var actions: ActionRunner = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) {
+        session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token)?.userId }
+    }
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
     fun getRootView(): RootViewMock? = viewOf(scope) as? RootViewMock

@@ -62,6 +62,7 @@ class AuthenticationServiceImpl(
         onNoticesMissed = ::noticesMissed,
     )
     private val nonceStore = NonceStore()
+    private val persistentLogins = PersistentLoginStore()
 
     init {
         // the sign-in counters exist from the start, at zero
@@ -85,7 +86,7 @@ class AuthenticationServiceImpl(
         return ChallengeResult(nonce, Base64.getEncoder().encodeToString(salt), iterations, expiresAt.toKotlinInstant())
     }
 
-    override suspend fun login(userName: String, proof: String, nonce: String): AuthResult? {
+    override suspend fun login(userName: String, proof: String, nonce: String, persistent: Boolean): AuthResult? {
         // counted before it is judged: attempts sent together cannot all pass before any of them counts
         try {
             throttle.attempt(userName)
@@ -126,18 +127,15 @@ class AuthenticationServiceImpl(
         SecurityMeters.signedIn.increment()
         val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
+        // for the user as the proof was checked against — the row read above, not the one there is now: a password
+        // changed since must not get a persistent sign-in proved with the old one
+        val persistentToken = if (!persistent) null else
+            persistentLogins.create(user.id!!, UserRepositoryImpl.sessionStampOf(user.userName, user.roles, user.password))
 
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.publicKeyBase64, session.intentSignSecret, serverSignature,
-            // of the very row the proof was checked against (and found unchanged just above)
-            userStamp = UserRepositoryImpl.sessionStampOf(
-                userName = user.userName,
-                roles = user.roles,
-                verifier = user.password,
-            ),
-            displayName = user.name,
-)
+            session.publicKeyBase64, session.intentSignSecret, serverSignature, persistentToken,
+        )
     }
 
     override suspend fun refresh(refreshToken: String): AuthResult? {
@@ -151,46 +149,73 @@ class AuthenticationServiceImpl(
         return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), session.publicKeyBase64, session.intentSignSecret, "")
     }
 
-    override suspend fun logout(refreshToken: String) {
-        cache.removeByRefreshToken(refreshToken)
+    override suspend fun loginWithPersistentToken(token: String): AuthResult? {
+        val entry = persistentLogins.find(token) ?: return null
+        val user = UserRepositoryImpl.findById(entry.userId) ?: return null
+        // a change of the user removes its persistent sign-ins; one given while the change was being committed is
+        // still told apart by what the user was then
+        if (UserRepositoryImpl.sessionStampOf(user.userName, user.roles, user.password) != entry.stamp) {
+            persistentLogins.remove(token)
+            LOG.info("A persistent token of user ({}) opened no session: the user changed since it was given", user.id)
+            return null
+        }
+        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles))) ?: return null
+        // as at a sign-in: a password changed while the session was being made ended the sessions it found, not this one
+        if (UserRepositoryImpl.verifierOf(user.id!!) != user.password) {
+            cache.removeBySessionId(session.sessionId)
+            return null
+        }
+        SecurityMeters.signedIn.increment()
+        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
+        // nothing about the password was proved: no server signature
+        return AuthResult(
+            user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
+            session.publicKeyBase64, session.intentSignSecret, "",
+        )
+    }
+
+    override suspend fun logout(refreshToken: String?, persistentToken: String?) {
+        if (!persistentToken.isNullOrBlank()) persistentLogins.remove(persistentToken)
+        if (!refreshToken.isNullOrBlank()) cache.removeByRefreshToken(refreshToken)
     }
 
     override suspend fun endSessionsOf(userId: Long) {
         val ended = cache.endSessionsOf(userId)
+        persistentLogins.removeAllOf(userId)
         // Once the change commits, again, and by the user, not by the sessions found now: a read under way may put
         // one of those back from a row its transaction still saw, and a sign-in or renewal that came before the
         // commit made a session with what the user still was — which was not there to be found.
         //
-        // And only then are the ones signed in as the user without a session told (the remote views): before the
-        // commit the user could still sign in to one with what they are about to stop being, and a change that is
-        // rolled back signs no one out. Outside a transaction, "once it commits" is now.
+        // And only then are the remote views signed in as the user told to check their session: before the commit
+        // the user could still sign in to one with what they are about to stop being, and a change that is rolled
+        // back signs no one out. Outside a transaction, "once it commits" is now.
         val transactions = StoreTransactions.BEAN.getOrNull()
         if (transactions == null) {
             tellUserSessionsEnded(userId)
             return
         }
         transactions.afterCommit {
-            // The remote views of this instance first — telling them only starts their own work, and needs nothing
-            // that can fail —, and the other instances last, whatever happens to the passes over the sessions in
-            // between (a database that is slow to answer, a notice that fails): one step failing must not leave the
-            // user's remote views signed in with no one the wiser.
-            userSessionsEnded(userId)
+            // The passes over the sessions first: the remote views told check their session, and must not find one a
+            // read under way put back. Then the views of this instance and the other instances, whatever happened to
+            // the passes (a database that is slow to answer): one step failing must not leave the user's remote views
+            // signed in with no one the wiser.
             try {
                 cache.endSessions(ended)
                 cache.endSessionsOf(userId)
+                persistentLogins.removeAllOf(userId)
             } finally {
-                cache.tellUserSessionsEnded(userId)
+                tellUserSessionsEnded(userId)
             }
         }
     }
 
-    // :: What is signed in as a user and holds no session
+    // :: What is signed in as a user on this instance: the remote views
 
     /**
      * Calls [listener] with the id of each user whose sessions were ended ([endSessionsOf]) — here, once the change
      * that ended them is committed, or on another instance, which told this one ([SessionEvents]). For what is signed
-     * in as the user on this instance and holds no session to be refused: a remote view, whose presenters run here.
-     * Closing the result stops it.
+     * in as the user on this instance: a remote view, whose presenters run here, holds a session too, but would only
+     * find it ended at its next action; told, it checks its session at once. Closing the result stops it.
      *
      * The listener runs on the thread that brought the notice — a request's, the mesh's, the database listener's:
      * it must not take long.
@@ -202,21 +227,14 @@ class AuthenticationServiceImpl(
 
     /**
      * Calls [listener] when notices of the other instances may have been missed (the connection that brings them was
-     * lost and is back): a user's sessions may have been ended meanwhile, and nobody said so. Whoever keeps a user
-     * signed in checks it against the database then ([userStamp]). Closing the result stops it.
+     * lost and is back): a user's sessions may have been ended meanwhile, and nobody said so. The copies of the
+     * sessions held here were let go of first, so whoever keeps a user signed in asks for its session again then, and
+     * finds it in the database or not. Closing the result stops it.
      */
     fun onNoticesMissed(listener: () -> Unit): AutoCloseable {
         missedListeners += listener
         return AutoCloseable { missedListeners -= listener }
     }
-
-    /**
-     * What the sessions of user [userId] stand on — the login, the roles and the password's verifier — as one value:
-     * it changes when any of them does (a password written again gets a new salt, so even the same password changes
-     * it). `null` when there is no such user. Kept at a sign-in and compared later, it tells whether the user is still
-     * what they signed in as, when no notice can be trusted to have said so ([onNoticesMissed]).
-     */
-    fun userStamp(userId: Long): String? = UserRepositoryImpl.sessionStampOf(userId)
 
     /** The sessions of [userId] were ended here: this instance's listeners hear it, and the other instances are told. */
     private fun tellUserSessionsEnded(userId: Long) {
@@ -279,10 +297,11 @@ class AuthenticationServiceImpl(
     private fun hmac(key: ByteArray, data: ByteArray): ByteArray =
         Mac.getInstance(HMAC_ALGORITHM).apply { init(SecretKeySpec(key, HMAC_ALGORITHM)) }.doFinal(data)
 
-    /** Drops the expired sessions, the challenges nobody answered and the forgotten failures. */
+    /** Drops the expired sessions and persistent sign-ins, the challenges nobody answered and the forgotten failures. */
     fun evictExpired() {
         cache.evictExpired()
         nonceStore.evictExpired()
+        persistentLogins.evictExpired()
         throttle.evictExpired()
     }
 

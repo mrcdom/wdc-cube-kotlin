@@ -2,6 +2,7 @@ package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -58,16 +59,28 @@ class ApiInvokerTest {
     }
 
     @Test
-    fun aWrite_runsInATransaction_andAReadDoesNot() = runTest {
-        var required = 0
+    fun aCallerThatCannotBeFoundOut_failsAsTheActionWould_andIsNotAskedForAPublicOne() = runTest {
+        var asked = 0
+        val unreachable = LocalActionRunner(shop.invoker) {
+            asked++
+            throw OfflineException(IllegalStateException("the sessions cannot be read"))
+        }
+        assertContentEquals(byteArrayOf(1, 2, 3), unreachable.run(LogoQuery()).image)
+        assertEquals(0, asked, "a public action needs no caller")
+        assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { unreachable.run(OrderQuery(1)) }.error)
+        assertEquals(1, asked)
+    }
+
+    /** A transaction service that only counts the transactions asked of it. */
+    private fun countingTransactions(onRequired: () -> Unit): TransactionService {
         val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {
             override fun setRollbackOnly() {}
             override fun isRollbackOnly() = false
             override fun isActive() = true
         }
-        val service = object : TransactionService {
+        return object : TransactionService {
             override suspend fun <T> required(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T {
-                required++
+                onRequired()
                 return work(context)
             }
             override suspend fun <T> requiresNew(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = error("not used")
@@ -77,10 +90,27 @@ class ApiInvokerTest {
             override suspend fun <T> never(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = error("not used")
             override suspend fun afterCommit(task: suspend () -> Unit) = task()
         }
+    }
+
+    @Test
+    fun aWrite_runsInATransaction_andAReadDoesNot() = runTest {
+        var required = 0
+        val service = countingTransactions { required++ }
         val runner = LocalActionRunner(ApiInvoker(shop.registry) { service }) { "jane" }
         runner.run(PlaceOrder(ball))
         runner.run(OrdersQuery())
         assertEquals(1, required)
+    }
+
+    @Test
+    fun aWriteThatOwnsItsTransactions_runsInNoneOfTheInvokers() = runTest {
+        var required = 0
+        val service = countingTransactions { required++ }
+        // a write whose failure must leave something behind: it opens its own transactions, if any
+        val registry = ApiRegistry<String>().apply { on(PlaceOrder, ownTransactions = true) { 7L } }
+        val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
+        assertEquals(7L, placed.orderId)
+        assertEquals(0, required)
     }
 
     @Test

@@ -38,7 +38,7 @@ private class IosRootPresenter(override val actions: ActionRunner) : RootPresent
     override fun createSessionStorage(): SessionStorage = IosPersistentSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     // Configure platform base URL for image loading
     PlatformConfig.baseUrl = baseUrl
 
@@ -50,7 +50,7 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, IosCryptoProvider(), accessToken)
 }
 
 /**
@@ -58,9 +58,10 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
  * Call from Swift: MainViewControllerKt.MainViewController(baseUrl: "http://...")
  */
 fun MainViewController(baseUrl: String): UIViewController {
-    val actions = initializePlatform(baseUrl)
+    lateinit var app: IosRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = IosRootPresenter(actions)
+    app = IosRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives

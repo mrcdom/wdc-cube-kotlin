@@ -2,6 +2,7 @@ package br.com.wdc.store.domain.security
 
 import kotlin.time.Instant
 
+/** A session opened or renewed by [AuthenticationService]. */
 data class AuthResult(
     val userId: Long,
     val accessToken: String,
@@ -9,14 +10,8 @@ data class AuthResult(
     val expiresAt: Instant,
     val publicKey: String,
     val intentSignKey: String,
-    /** The server's SCRAM signature (Base64): the client checks it to know the server holds its verifier. */
+    /** The server's SCRAM signature (Base64), on a sign-in with the password: the client checks it to know the server holds its verifier. Empty otherwise. */
     val serverSignature: String,
-    /**
-     * What the user was when the sign-in was proved — login, roles and password, as one value —, for who signs a user
-     * in inside the server's own process and keeps no session to be told about (a remote view). It never leaves the
-     * server: the API's answer does not carry it.
-     */
-    val userStamp: String? = null,
-    /** On a sign-in, the name the user goes by (what the screens show); `null` on a renewal. */
-    val displayName: String? = null,
+    /** The persistent token, on a sign-in with the password that asked for one; `null` otherwise. */
+    val persistentToken: String? = null,
 )

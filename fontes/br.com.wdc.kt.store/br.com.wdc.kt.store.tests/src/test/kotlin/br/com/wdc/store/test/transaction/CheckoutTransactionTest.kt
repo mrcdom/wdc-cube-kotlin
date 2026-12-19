@@ -13,7 +13,6 @@ import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.user.User
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -42,7 +41,7 @@ class CheckoutTransactionTest {
     private fun product(id: Long, price: Double) = ProductInfo().apply { this.id = id; this.price = price; name = "p$id" }
 
     /** The app of a signed-in fulano: its checkout is the server's action, run here for him. */
-    private fun fulano() = RootPresenterMock().apply { subject = Subject().apply { id = DBReset.FULANO_ID } }
+    private fun fulano() = RootPresenterMock().apply { runBlocking { startSession(session.signIn("fulano", "fulano")!!) } }
 
     private suspend fun purchases() = env.purchaseRepo.count(PurchaseCriteria())
 

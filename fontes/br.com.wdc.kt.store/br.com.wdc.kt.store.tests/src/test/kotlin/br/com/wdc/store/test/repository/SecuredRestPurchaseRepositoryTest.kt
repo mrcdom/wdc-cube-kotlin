@@ -262,7 +262,7 @@ class SecuredRestPurchaseRepositoryTest {
     @Test
     fun manager_readsTheirOwnPurchases_andWritesNone() = runBlocking {
         env.loginAs("admin")
-        val manager = User().apply { userName = "manager"; password = env.authClient!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
+        val manager = User().apply { userName = "manager"; password = env.session!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
         assertTrue(env.userRepo.insert(manager))
         val bought = Purchase().apply {
             buyDate = Clock.System.now()

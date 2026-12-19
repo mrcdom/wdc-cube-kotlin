@@ -96,7 +96,7 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
 
 ### Session
 
-The signed-in user and the session's tokens are kept in `window.sessionStorage` (`JsSessionStorage`): they survive a reload and end with the tab. `Main.kt` restores the tokens before the first navigation, so an address signed with the user's secret verifies. When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired.
+The API session lives in memory (`app.session`); only the persistent token of the sign-in is kept in `window.sessionStorage` (`JsSessionStorage`): it survives a reload and ends with the tab. `Main.kt` resumes the session with it (`app.resumeSession()`) before the first address is verified, so an address signed with the user's secret (`app.session.intentSignKey`) verifies. When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired.
 
 ## How to build and run
 
@@ -114,7 +114,7 @@ cd fontes
 `fontes/work/deployment/native/`; the backend then serves it at `http://localhost:8080/native/`. Run it again whenever
 the views or what they depend on change.
 
-The app talks to the backend it was loaded from (the page's origin) and signs in through `/api/auth`: the backend must
+The app talks to the backend it was loaded from (the page's origin) and signs in through the session's actions (`/api/auth/*`): the backend must
 run with `security.jwt.secret` set.
 
 ```bash

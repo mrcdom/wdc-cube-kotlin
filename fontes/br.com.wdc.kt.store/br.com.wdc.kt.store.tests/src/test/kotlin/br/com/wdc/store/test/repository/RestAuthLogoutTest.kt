@@ -25,7 +25,7 @@ class RestAuthLogoutTest {
     private fun refreshStatus(refreshToken: String): Int {
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/auth/refresh"))
             .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString("""{"refreshToken":"$refreshToken"}"""))
+            .POST(HttpRequest.BodyPublishers.ofString("""{"token":"$refreshToken"}"""))
             .build()
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
     }
@@ -33,14 +33,14 @@ class RestAuthLogoutTest {
     @Test
     fun withoutLogout_theRefreshTokenWorks() {
         env.loginAs("fulano")
-        assertEquals(200, refreshStatus(env.authClient!!.refreshToken!!))
+        assertEquals(200, refreshStatus(env.session!!.refreshToken!!))
         env.logout()
     }
 
     @Test
     fun logout_revokesTheRefreshToken() {
         env.loginAs("fulano")
-        val client = env.authClient!!
+        val client = env.session!!
         val refreshToken = client.refreshToken!!
         runBlocking { client.logout() }
         assertNull(client.refreshToken)

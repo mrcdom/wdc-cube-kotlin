@@ -18,7 +18,7 @@ import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -67,11 +67,13 @@ class StoreActionsTest {
     }
 
     @Test
-    fun credentialsCheck_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
-        val subject = CredentialsCheck(userName = "admin", password = "admin").run()
-        assertEquals(DBReset.ADMIN_ID, subject!!.id)
-        assertEquals("John Smith", subject.nickName, "the sign-in answers the name the user goes by")
-        assertEquals(null, CredentialsCheck(userName = "admin", password = "wrong").run())
+    fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
+        val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        val user = session.signIn(userName = "admin", password = "admin")!!.user
+        assertEquals(DBReset.ADMIN_ID, user.id)
+        assertEquals("John Smith", user.name, "the sign-in answers the name the user goes by")
+        assertEquals(listOf("ADMIN"), user.roles)
+        assertEquals(null, session.signIn(userName = "admin", password = "wrong"))
     }
 
     @Test

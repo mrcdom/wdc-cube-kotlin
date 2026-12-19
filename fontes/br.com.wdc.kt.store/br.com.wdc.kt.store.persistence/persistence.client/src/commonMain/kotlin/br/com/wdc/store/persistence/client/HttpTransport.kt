@@ -17,7 +17,8 @@ interface HttpTransport : ActionTransport {
     /**
      * Renews the session after the server refused [staleToken] (401); `true` if a call can be repeated with the
      * current token. Several calls refused at once all come here: only one renews, the others find the token
-     * already replaced ([RestConfig]).
+     * already replaced. Not set by the apps: their actions renew the session in the presentation, the same inside
+     * the server and out of it.
      */
     var refreshHandler: (suspend (staleToken: String) -> Boolean)?
 

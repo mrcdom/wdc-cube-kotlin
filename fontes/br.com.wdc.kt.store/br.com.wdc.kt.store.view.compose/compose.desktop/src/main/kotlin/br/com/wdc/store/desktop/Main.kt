@@ -32,7 +32,8 @@ fun main() {
     System.setProperty("apple.awt.application.name", "WDC Store")
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
-    val actions = initializePlatform(baseUrl)
+    lateinit var app: DesktopRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
     // Set macOS Dock icon
     try {
@@ -45,7 +46,7 @@ fun main() {
         }
     } catch (_: Exception) { }
 
-    val app = DesktopRootPresenter(actions)
+    app = DesktopRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
@@ -75,7 +76,7 @@ private class DesktopRootPresenter(override val actions: ActionRunner) : RootPre
     override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -83,5 +84,5 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
 
     val transport = OkHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider(), accessToken)
 }

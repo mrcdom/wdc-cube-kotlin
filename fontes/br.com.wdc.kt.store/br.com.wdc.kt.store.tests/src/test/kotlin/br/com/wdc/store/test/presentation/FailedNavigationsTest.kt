@@ -94,7 +94,7 @@ class FailedNavigationsTest {
             assertEquals(8, login.errorCode)
             assertEquals(false, login.loading)
             assertNull(app.subject, "nobody is left signed in on the login")
-            assertNull(session.getString(RootPresenter.SUBJECT_KEY), "nor kept for the next run")
+            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY), "nor kept for the next run")
 
             // nothing is left waiting: entering again gets to the home
             withTimeout(5_000) { login.onEnter() }

@@ -2,7 +2,9 @@ package br.com.wdc.store.test
 
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.user.UserCriteria
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
+import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -12,8 +14,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * Login through the presentation layer **with security on**, as the remote view server runs it:
- * challenge, HMAC, JWT and the lookup of the display name.
+ * Login through the presentation's session **with security on**, as the remote view server runs it — the session's
+ * actions in the same process: challenge, SCRAM proof, JWT and the user's name.
  */
 class SecuredLoginTest {
 
@@ -26,24 +28,22 @@ class SecuredLoginTest {
     }
 
     private fun login(userName: String, password: String = userName) = runBlocking {
-        CredentialsCheck(
-            userName = userName,
-            password = password,
-        ).run()
+        StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+            .signIn(userName, password)?.user
     }
 
     @Test
     fun admin_logsIn() {
         val subject = login("admin")
         assertEquals(DBReset.ADMIN_ID, subject!!.id)
-        assertEquals("John Smith", subject.nickName)
+        assertEquals("John Smith", subject.name)
     }
 
     @Test
     fun customer_logsIn() {
         val subject = login("fulano")
         assertEquals(DBReset.FULANO_ID, subject!!.id)
-        assertEquals("John Doe", subject.nickName)
+        assertEquals("John Doe", subject.name)
     }
 
     @Test

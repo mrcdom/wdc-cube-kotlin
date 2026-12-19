@@ -1,13 +1,15 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
-import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.SessionListener
+import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.presenter.RootPresenter
@@ -16,6 +18,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.RootPresenterMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
+import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -33,17 +36,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.extension.RegisterExtension
 
-/** Counts what a client hears about its session. */
-private class HeardSession : SessionListener {
-    var renewed = 0
-    var lost = 0
-    override fun sessionRenewed() { renewed++ }
-    override fun sessionLost() { lost++ }
-}
-
 /**
- * The REST client's side of a session's life: a renewal replaces the refresh token and is heard; a renewal the server
- * refuses loses the session; signing out revokes it on the server.
+ * A REST client's side of a session's life, on the repositories' calls: a renewal replaces the refresh token; a
+ * renewal the server refuses loses the session; signing out ends it on the server.
  */
 class RestSessionLifecycleTest {
 
@@ -55,7 +50,7 @@ class RestSessionLifecycleTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    /** The server's own service: it renews and revokes sessions. */
+    /** The server's own service: it renews and ends sessions. */
     private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     @AfterEach
@@ -63,7 +58,7 @@ class RestSessionLifecycleTest {
 
     /** Makes the next call present an access token the server does not accept: the effect of an expired one. */
     private fun expireAccessToken() {
-        val client = env.authClient!!
+        val client = env.session!!
         var stale = true
         val renew = env.transport.refreshHandler!!
         env.transport.accessTokenSupplier = { if (stale) "expired.access.token" else client.accessToken }
@@ -71,40 +66,35 @@ class RestSessionLifecycleTest {
     }
 
     @Test
-    fun aRenewal_replacesTheRefreshToken_andIsHeard(): Unit = runBlocking {
+    fun aRenewal_replacesTheRefreshToken(): Unit = runBlocking {
         env.loginAs("fulano")
-        val client = env.authClient!!
-        val heard = HeardSession().also { client.sessionListener = it }
+        val client = env.session!!
         val oldRefreshToken = client.refreshToken!!
 
         expireAccessToken()
         assertEquals(4, env.productRepo.count(ProductCriteria()))
 
-        assertEquals(1, heard.renewed)
         assertNotEquals(oldRefreshToken, client.refreshToken)
-        assertNull(server.refresh(oldRefreshToken), "the old refresh token no longer works: what was kept must be replaced")
+        assertNull(server.refresh(oldRefreshToken), "the old refresh token no longer works")
     }
 
     @Test
     fun aRenewalTheServerRefuses_losesTheSession(): Unit = runBlocking {
         env.loginAs("fulano")
-        val client = env.authClient!!
-        val heard = HeardSession().also { client.sessionListener = it }
+        val client = env.session!!
         server.logout(client.refreshToken!!)
 
         expireAccessToken()
         assertFailsWith<UnauthenticatedException> { env.productRepo.count(ProductCriteria()) }
 
-        assertEquals(1, heard.lost)
-        assertEquals(0, heard.renewed)
         assertNull(client.accessToken, "the client forgot the session")
         assertNull(client.refreshToken)
     }
 
     @Test
-    fun signingOut_revokesTheSessionOnTheServer() {
+    fun signingOut_endsTheSessionOnTheServer() {
         env.loginAs("fulano")
-        val client = env.authClient!!
+        val client = env.session!!
         val refreshToken = client.refreshToken!!
 
         runBlocking { client.logout() }
@@ -115,8 +105,9 @@ class RestSessionLifecycleTest {
 }
 
 /**
- * The application's side: it keeps the session's tokens between runs each time they change, and when the session is
- * lost, the user goes to the login, told why, with the saved cart kept for after signing in.
+ * The application's side, its actions run for the user its session's access token names: it keeps the token of the
+ * sign-in for the next run; an action refused for its token renews the session and goes on; when the session is lost,
+ * the user goes to the login, told why, with the saved cart kept for after signing in.
  */
 class AppSessionLifecycleTest {
 
@@ -128,51 +119,22 @@ class AppSessionLifecycleTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    /**
-     * The server's service, seen as a client's: each written state is a new one, the listener is the test's to call,
-     * and signing out is recorded.
-     */
-    private class ClientSideAuth(private val server: AuthenticationService) : AuthenticationService by server {
-        var listener: SessionListener? = null
-        var generation = 1
-        var signedOut = false
-
-        /** A client's service holds its session. */
-        override val holdsSession: Boolean get() = true
-
-        override fun writeAuthState(out: ExtensibleObjectOutput) {
-            out.beginObject()
-            out.name("generation").value(generation.toLong())
-            out.endObject()
-        }
-
-        override fun setSessionListener(listener: SessionListener?) {
-            this.listener = listener
-        }
-
-        override suspend fun signOut() {
-            signedOut = true
-        }
-    }
-
     private val storage = JvmSessionStorage()
     private val app = RootPresenterMock(storage)
-    private val server = AuthenticationService.BEAN.get()
-    private val auth = ClientSideAuth(server).also { AuthenticationService.BEAN.set(it) }
+    private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     @AfterEach
     fun tearDown() {
-        AuthenticationService.BEAN.set(server)
         app.release()
     }
 
-    private suspend fun signIn() {
+    private suspend fun signIn(): RestrictedViewMock {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "fulano"
         login.scope.password = "fulano"
         login.scope.onEnter()
-        RestrictedViewMock.cast(app.getRootView()!!.contentView)
+        return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
     /** Waits for the navigation the application started on its own. */
@@ -181,56 +143,57 @@ class AppSessionLifecycleTest {
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 
+    private fun sessionsOfFulano() =
+        StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID))
+
     @Test
-    fun signingIn_keepsTheSession_andEachRenewalReplacesTheKeptTokens(): Unit = runBlocking {
+    fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
         signIn()
-        assertNotNull(storage.getString(RootPresenter.SUBJECT_KEY))
-        assertEquals("""{"generation":1}""", storage.getString(RootPresenter.AUTH_STATE_KEY))
-
-        auth.generation = 2
-        auth.listener!!.sessionRenewed()
-
-        assertEquals("""{"generation":2}""", storage.getString(RootPresenter.AUTH_STATE_KEY))
+        assertTrue(app.session.isOpen)
+        assertNotNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+        assertEquals(1, sessionsOfFulano())
     }
 
     @Test
-    fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart(): Unit = runBlocking {
-        signIn()
-        storage.set(HomePresenter.CART_KEY, "the saved cart")
-
-        auth.listener!!.sessionLost()
-
-        val login = untilTheLogin()
-        assertNull(app.subject)
-        assertNull(storage.getString(RootPresenter.SUBJECT_KEY))
-        assertNull(storage.getString(RootPresenter.AUTH_STATE_KEY))
-        assertEquals("the saved cart", storage.getString(HomePresenter.CART_KEY))
-        assertEquals(Message.errorSessionExpired(), login.scope.errorMessage)
-        assertNull(app.scope.errorMessage, "no unexpected-error alert")
-    }
-
-    @Test
-    fun aSessionLostWhileAScreenOpens_takesTheUserToTheLogin_andTheApplicationGoesOnWorking(): Unit = runBlocking {
-        signIn()
-        val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
-        val products = ProductRepository.BEAN.get()
-        // the call that finds out: the client hears the session is lost, and the call fails
-        ProductRepository.BEAN.set(object : ProductRepository by products {
-            override suspend fun fetchById(id: Long, projection: Product?): Product? {
-                auth.listener!!.sessionLost()
-                throw UnauthenticatedException("HTTP 401")
+    fun anActionRefusedForItsToken_renewsTheSession_andGoesOn(): Unit = runBlocking {
+        val home = signIn()
+        val before = app.session.accessToken
+        // the next action is refused as if its token had expired: the server's answer for one
+        val real = app.actions
+        var refusals = 0
+        app.actions = object : ActionRunner {
+            override suspend fun <O> run(action: ApiAction<O>): O {
+                if (!action.contract.public && app.session.accessToken == before) {
+                    refusals++
+                    throw ApiException(Api.Error.SESSION_EXPIRED)
+                }
+                return real.run(action)
             }
-        })
-        try {
-            // the navigation fails and is undone; the lost session sends the user to the login on its own, after it
-            withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
-        } finally {
-            ProductRepository.BEAN.set(products)
         }
+
+        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+
+        assertEquals(1, refusals)
+        assertNotEquals(before, app.session.accessToken, "renewed")
+        ProductViewMock.cast(home.contentView)
+        assertNotNull(app.subject)
+    }
+
+    @Test
+    fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart_andTheApplicationGoesOnWorking(): Unit = runBlocking {
+        val home = signIn()
+        storage.set(HomePresenter.CART_KEY, "the saved cart")
+        // the user's sessions are ended (a new password, say): the next action is refused, and so is the renewal
+        server.endSessionsOf(DBReset.FULANO_ID)
+
+        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         val login = untilTheLogin()
         withTimeout(5_000) { while (login.scope.errorMessage != Message.errorSessionExpired()) delay(10) }
         assertNull(app.subject)
+        assertTrue(!app.session.isOpen)
+        assertNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+        assertEquals("the saved cart", storage.getString(HomePresenter.CART_KEY))
         assertNull(app.scope.errorMessage, "no unexpected-error alert")
 
         // nothing is left waiting: the user signs in again
@@ -240,15 +203,14 @@ class AppSessionLifecycleTest {
 
     @Test
     fun signingOut_endsTheSessionOnTheServer_andForgetsEverything(): Unit = runBlocking {
-        signIn()
-        val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+        val home = signIn()
 
         home.scope.onExit()
 
-        assertTrue(auth.signedOut)
+        assertEquals(0, sessionsOfFulano())
         assertNull(app.subject)
-        assertNull(storage.getString(RootPresenter.SUBJECT_KEY))
-        assertNull(storage.getString(RootPresenter.AUTH_STATE_KEY))
+        assertTrue(!app.session.isOpen)
+        assertNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 }

@@ -52,7 +52,7 @@ class SecuredRestUserRepositoryTest {
     /** A manager, created by the administrator, and signed in. */
     private fun signInAsManager(): Long = runBlocking {
         env.loginAs("admin")
-        val manager = User().apply { userName = "manager"; password = env.authClient!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
+        val manager = User().apply { userName = "manager"; password = env.session!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
         assertTrue(repo().insert(manager))
         env.loginAs("manager", "m4nager")
         manager.id!!
@@ -86,7 +86,7 @@ class SecuredRestUserRepositoryTest {
     fun admin_writesUsers() = runBlocking {
         env.loginAs("admin")
 
-        val user = User().apply { userName = "newbie"; password = env.authClient!!.encryptPassword("s3cret"); name = "Newbie"; roles = "CUSTOMER" }
+        val user = User().apply { userName = "newbie"; password = env.session!!.encryptPassword("s3cret"); name = "Newbie"; roles = "CUSTOMER" }
         assertTrue(repo().insert(user))
         assertTrue(repo().update(User().apply { id = user.id; name = "New Name" }, null, User().apply { name = ProjectionValues.str }))
         assertEquals("New Name", repo().fetchById(user.id!!)!!.name)
@@ -97,13 +97,13 @@ class SecuredRestUserRepositoryTest {
     fun userCreatedThroughTheApi_logsInWithTheirPassword() = runBlocking {
         env.loginAs("admin")
         // the client encrypts the password with the session's public key; the server stores its digest
-        val user = User().apply { userName = "newcomer"; password = env.authClient!!.encryptPassword("s3cret"); name = "Newcomer"; roles = "CUSTOMER" }
+        val user = User().apply { userName = "newcomer"; password = env.session!!.encryptPassword("s3cret"); name = "Newcomer"; roles = "CUSTOMER" }
         assertTrue(repo().insert(user))
         env.loginAs("newcomer", "s3cret")
         assertEquals(listOf<String?>("newcomer"), repo().fetch(UserCriteria()).map { it.userName })
 
         env.loginAs("admin")
-        val update = User().apply { id = user.id; password = env.authClient!!.encryptPassword("changed") }
+        val update = User().apply { id = user.id; password = env.session!!.encryptPassword("changed") }
         assertTrue(repo().update(update, null, User().apply { password = ProjectionValues.str }))
         env.loginAs("newcomer", "changed")
     }
@@ -184,7 +184,7 @@ class SecuredRestUserRepositoryTest {
         // nor the insert's answer, which carries the entity as stored
         val inserted = env.postJson(
             "/api/repo/user/insert",
-            """{"entity":{"userName":"raw","password":"${env.authClient!!.encryptPassword("s3cret")}","name":"Raw","roles":"CUSTOMER"}}""",
+            """{"entity":{"userName":"raw","password":"${env.session!!.encryptPassword("s3cret")}","name":"Raw","roles":"CUSTOMER"}}""",
         )
         assertTrue("\"userName\":\"raw\"" in inserted, inserted)
         assertFalse("password" in inserted, inserted)

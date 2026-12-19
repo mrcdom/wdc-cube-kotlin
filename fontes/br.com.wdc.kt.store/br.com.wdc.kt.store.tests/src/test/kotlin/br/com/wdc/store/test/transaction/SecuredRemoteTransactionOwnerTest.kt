@@ -35,7 +35,7 @@ class SecuredRemoteTransactionOwnerTest {
     fun sameUser_inAnotherClient_writesWhileTheFirstHasAnOpenTransaction() = runBlocking {
         env.loginAs("fulano")
         // the second client (another X-Client-Id) of the same user, with the same token
-        val other = OkHttpTransport("http://127.0.0.1:${env.port}").apply { accessTokenSupplier = { env.authClient!!.accessToken } }
+        val other = OkHttpTransport("http://127.0.0.1:${env.port}").apply { accessTokenSupplier = { env.session!!.accessToken } }
         val otherPurchases = HttpPurchaseRepository(other)
         val before = env.purchaseRepo.count(PurchaseCriteria())
 

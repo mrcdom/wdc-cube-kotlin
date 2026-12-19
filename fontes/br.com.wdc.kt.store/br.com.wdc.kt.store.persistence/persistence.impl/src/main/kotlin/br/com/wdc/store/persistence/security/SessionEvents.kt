@@ -7,9 +7,9 @@ package br.com.wdc.store.persistence.security
  *   ([AccessContextCache]); without this, one ended on another instance stays valid here until its access token
  *   expires;
  * - **the sessions of a user were ended** — the user's password, roles or login changed, or the user was deleted.
- *   The user's sessions of the API are told one by one, as above; this notice is for what is signed in as the user
- *   and holds no session to be told of: a remote view, whose presenters run on an instance with the user they
- *   signed in ([AuthenticationServiceImpl.onUserSessionsEnded]).
+ *   The user's sessions are told one by one, as above; this notice is for what is signed in as the user on an
+ *   instance: a remote view, whose presenters run there and would only find their session ended at their next
+ *   action. Told, it checks its session at once ([AuthenticationServiceImpl.onUserSessionsEnded]).
  *
  * [LOCAL] tells no one: right for one instance. [PostgresSessionEvents] tells every instance on the same PostgreSQL
  * database; the backend's mesh between instances (`StoreCluster`, with `cluster.peers`) tells the instances it
