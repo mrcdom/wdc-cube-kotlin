@@ -3,7 +3,7 @@
 The application server, on **Javalin** (port 8080 by default; `server.port` in the configuration, a port argument after `--workdir`, or the `SERVER_PORT` environment variable, which wins).
 
 It has five responsibilities:
-- **REST API** (the actions under `/api/products` and `/api/purchases`, `/api/repo`, `/api/tx`, `/api/auth`, `/openapi.json`) — for the Compose and native clients, whose presenters run the actions — [architecture](../../../docs/architecture-persistence.md#rest-api)
+- **REST API** (the actions under `/api/products`, `/api/purchases`, `/api/auth` and `/api/session`, `/api/repo`, `/api/tx`, `/openapi.json`) — for the Compose and native clients, whose presenters run the actions — [architecture](../../../docs/architecture-persistence.md#rest-api)
 - **WebSocket** (`/dispatcher/{id}`) — for the React client (remote view) — [architecture](../../../docs/architecture-react.md)
 - **Static files** — serves the web clients: the React client at the root (`/index.html`; its bundle comes from the remote host's resources, or from the folder `STORE_STATIC_FILES_DIR` — or `-Dstore.staticFilesDir` — names) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`: every subfolder of `deployment/` with an `index.html`); the product images the remote views show are at `/image/product/{id}.png`
 - **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users, and a warning on a local run without `security.jwt.secret` (a restart signs everyone out); unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
@@ -61,8 +61,8 @@ scrape_configs:
 
 What the meters count, where it is not obvious:
 
-- **Sign-ins** are counted on every run: the remote view signs in through the same authentication service, in process. `refused`: wrong password, unknown user, or a bad, expired or foreign nonce; `throttled`: the per-user wait only (the per-address 429 of `/api/auth` never reaches the sign-in). A refused renewal is not counted.
-- `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included, and the session each remote view's sign-in makes and ends at once), whether or not this one held the session. On PostgreSQL without the mesh, an instance hears its own notices too, and counts them.
+- **Sign-ins** are counted on every run: the remote view signs in through the same actions, in process. `ok` counts the sessions opened with a persistent token too (`SessionResume`). `refused`: wrong password, unknown user, or a bad, expired or foreign nonce; `throttled`: the per-user wait only (the per-address 429 of the session's actions, `AddressRateLimit`, never reaches the sign-in). A refused renewal is not counted.
+- `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included), whether or not this one held the session. On PostgreSQL without the mesh, an instance hears its own notices too, and counts them.
 - `store_remote_messages_seconds{outcome="failed"}`: a message that could not be read, or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
 - `store_remote_transactions_total{event="refused"}`: refused by the caps on open transactions (429) only; `rolledback` includes a doomed commit (409).
 - `store_cluster_messages_sent_total` counts each publish once, whatever the number of peers, even with none connected; `store_cluster_connections_total`, this instance's connections to others becoming ready, reconnections included.

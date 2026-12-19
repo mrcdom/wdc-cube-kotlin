@@ -94,7 +94,7 @@ class SignInAndOutTest {
                 assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).errorMessage, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
-                assertNull(session.getString(RootPresenter.SUBJECT_KEY))
+                assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
             }
         }
     }
@@ -166,7 +166,7 @@ class SignInAndOutTest {
             assertEquals(0, login(app).errorCode, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
-            assertNull(session.getString(RootPresenter.SUBJECT_KEY))
+            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
             assertNull(session.getString(HomePresenter.CART_KEY))
 
             enter(app, "fulano", "fulano")
@@ -198,82 +198,34 @@ class SignInAndOutTest {
     }
 
     @Test
-    fun aSessionThatKeptNoUsableUser_startsAtTheLogin() {
+    fun aKeptTokenThatIsNoLongerGood_startsAtTheLogin_andIsForgotten() {
         runBlocking {
-            // what was kept cannot be read: it is thrown away
-            session.set(RootPresenter.SUBJECT_KEY, "[1, 2")
-            val first = newApp()
-            HomeKeys(first).flip()
+            session.set(RootPresenter.AUTH_TOKEN_KEY, "not.a.token")
+            val app = newApp()
+            HomeKeys(app).flip()
 
-            login(first)
-            assertNull(first.subject)
-            assertNull(session.getString(RootPresenter.SUBJECT_KEY))
-
-            // a user without an id is nobody
-            session.set(RootPresenter.SUBJECT_KEY, """{"nickName":"Nobody"}""")
-            val second = newApp()
-            HomeKeys(second).flip()
-
-            login(second)
-            assertNull(second.subject)
-
-            // and a user kept whole is signed in again, without asking
-            session.set(RootPresenter.SUBJECT_KEY, """{"id":${DBReset.FULANO_ID},"nickName":"Kept Name"}""")
-            val third = newApp()
-            HomeKeys(third).flip()
-
-            assertEquals("Kept Name", home(third).scope.nickName)
-            assertEquals(DBReset.FULANO_ID, third.subject!!.id)
+            login(app)
+            assertNull(app.subject)
+            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
         }
-    }
-}
-
-/** With the authentication service on, a user who keeps failing the sign-in is made to wait, and told so. */
-class SignInThrottledTest {
-
-    companion object {
-        private val env = TestEnvironment("wedocode-store-sign-in-throttled", jwtSecret = "sign-in-throttled-secret-0123456789-012")
-
-        @JvmField
-        @RegisterExtension
-        val envExtension = TestEnvironmentExtension(env)
-    }
-
-    private val app = RootPresenterMock()
-
-    @AfterEach
-    fun tearDown() {
-        app.release()
     }
 
     @Test
-    fun afterTooManyWrongPasswords_theLoginTellsTheUserToWait_evenWithTheRightOne() {
+    fun theTokenOfTheLastSignIn_signsTheUserInAgain_asTheUserIsNow() {
         runBlocking {
-            LoginKeys(app).flip()
-            val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
-            login.userName = "beotrano"
+            val first = newApp()
+            LoginKeys(first).flip()
+            enter(first, "fulano", "fulano")
+            assertNotNull(session.getString(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
 
-            var attempts = 0
-            while (login.errorCode != 6 && attempts < 12) {
-                login.password = "wrong-$attempts"
-                login.onEnter()
-                attempts++
-                assertTrue(login.errorCode == 1 || login.errorCode == 6, "attempt $attempts: ${login.errorCode} ${login.errorMessage}")
-            }
+            // the next run: nothing asked, a new session for the same user
+            val second = newApp()
+            HomeKeys(second).flip()
 
-            assertEquals(6, login.errorCode, "after $attempts attempts")
-            assertTrue(attempts > 5, "the first failures are free: $attempts")
-            val seconds = login.errorMessage!!.args["seconds"]
-            assertNotNull(seconds, "how long to wait: ${login.errorMessage}")
-            assertEquals(Message.errorTooManySignInsSeconds(seconds = seconds!!), login.errorMessage)
-            assertTrue(seconds.toLong() in 1..30, seconds)
-
-            login.password = "beotrano"
-            login.onEnter()
-
-            assertEquals(6, login.errorCode, "waiting is for the user, whatever they type")
-            assertNull(app.subject)
-            assertFalse(login.loading)
+            assertEquals(DBReset.FULANO_ID, second.subject!!.id)
+            assertEquals("John Doe", home(second).scope.nickName)
+            assertTrue(second.session.isOpen)
+            assertNotEquals(first.session.accessToken, second.session.accessToken)
         }
     }
 }

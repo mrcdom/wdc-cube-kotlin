@@ -10,7 +10,6 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.JsSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JsCryptoProvider
 import br.com.wdc.store.nativeui.web.bridge.RenderSlot
@@ -22,6 +21,7 @@ import br.com.wdc.store.persistence.client.JsHttpTransport
 import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
 import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.browser.window
 import mui.material.CssBaseline
@@ -39,8 +39,8 @@ import web.dom.document
  */
 private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 
-/** REST configuration holding the auth client with the user's intent signing secret. */
-private lateinit var platformConfig: RestConfig
+/** The app's API session: the key that signs the addresses is the signed-in user's. */
+private lateinit var signingSession: StoreSession
 
 private class JsRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
@@ -83,7 +83,7 @@ private class JsRootPresenter(override val actions: ActionRunner) : RootPresente
     override fun createSessionStorage(): SessionStorage = JsSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -92,8 +92,7 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    platformConfig = config
-    return RestRepositoryBootstrap.initialize(config, JsCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JsCryptoProvider(), accessToken)
 }
 
 fun main() {
@@ -113,17 +112,17 @@ fun main() {
     }
 
     val baseUrl = window.location.origin
-    val actions = initializePlatform(baseUrl)
+    lateinit var app: JsRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = JsRootPresenter(actions)
+    app = JsRootPresenter(actions)
+    signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 
-
-    // Restore auth state BEFORE first navigation
-    restoreAuthState(app)
-
-    // Read initial path from URL hash, verify signature, or default to "public"
+    // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
+    // Then the initial path from the URL hash, its signature verified; the root without one.
     app.launchNavigation {
+        app.resumeSession()
         val hash = getLocationHash()
         if (hash.isNotBlank()) {
             app.safeGo(hash)
@@ -166,21 +165,6 @@ fun main() {
     createRoot(container).render(rootComponent.create())
 }
 
-/**
- * Eagerly restores auth state from session storage so that the user's
- * intentSignSecret is available before the first [safeGo] call.
- */
-private fun restoreAuthState(app: JsRootPresenter) {
-    val authService = AuthenticationService.BEAN.getOrNull() ?: return
-    val json = app.sessionStorage.getString(RootPresenter.AUTH_STATE_KEY) ?: return
-    try {
-        val inp = JsonInputFactory.createStringInput(json).input
-        authService.readAuthState(inp)
-    } catch (_: Exception) {
-        app.sessionStorage.remove(RootPresenter.AUTH_STATE_KEY)
-    }
-}
-
 private fun getLocationHash(): String {
     val h = window.location.hash
     return if (h.startsWith("#")) h.substring(1) else h
@@ -189,7 +173,7 @@ private fun getLocationHash(): String {
 // --- Local HMAC intent signing ---
 
 private fun getSigningKey(): String {
-    return platformConfig.authClient?.intentSignSecret ?: ANONYMOUS_SIGN_KEY
+    return signingSession.intentSignKey ?: ANONYMOUS_SIGN_KEY
 }
 
 private fun signIntent(intentStr: String): String {

@@ -132,8 +132,8 @@ class SessionSecurityTest {
     }
 }
 
-/** `/api/auth` is open (no token yet), so it has a limit of its own, per client address and minute. */
-class AuthRateLimitTest {
+/** The session's actions are public (no token yet), so they have a limit of their own, per client address and minute. */
+class SessionAddressLimitTest {
 
     companion object {
         init {

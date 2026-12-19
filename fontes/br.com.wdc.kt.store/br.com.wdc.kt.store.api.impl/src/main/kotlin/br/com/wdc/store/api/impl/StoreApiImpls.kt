@@ -5,6 +5,9 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.product.ProductApiImpls
 import br.com.wdc.store.api.impl.purchase.PurchaseApiImpls
+import br.com.wdc.store.api.impl.session.AddressRateLimit
+import br.com.wdc.store.api.impl.session.SessionApiImpls
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 
 /**
@@ -14,17 +17,27 @@ import br.com.wdc.store.domain.StoreTransactions
  */
 object StoreApiImpls {
 
-    /** The implementations, checked against [StoreApi.ALL]. */
+    /**
+     * The implementations, checked against [StoreApi.ALL]. Each registry counts the sign-ins per client address on its
+     * own ([AddressRateLimit]): a REST API makes its own ([newInvoker]), as each server instance has its own count.
+     */
     fun registry(): ApiRegistry<Long> = ApiRegistry<Long>().apply {
         ProductApiImpls.register(this)
         PurchaseApiImpls.register(this)
+        SessionApiImpls.register(this, AddressRateLimit(perMinute = { StoreConfig.authRequestsPerMinute }))
         requireExactly(StoreApi.ALL)
     }
 
     /**
-     * Runs the actions: a write in one transaction of the persistence's [StoreTransactions] — the same service the
-     * REST API's writes use, so an action called over REST and one called inside the server are one and the same.
-     * One for the process: it holds no state of its own, and reads the service on each write.
+     * An invoker of its own registry: a write in one transaction of the persistence's [StoreTransactions] — the same
+     * service the REST API's writes use, so an action called over REST and one called inside the server are one and
+     * the same. It reads the service on each write.
      */
-    val invoker: ApiInvoker<Long> by lazy { ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() } }
+    fun newInvoker(): ApiInvoker<Long> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
+
+    /**
+     * The invoker of the actions called inside the server (a remote view's): one for the process. Its calls have no
+     * client address, so the per-address count is never used.
+     */
+    val invoker: ApiInvoker<Long> by lazy { newInvoker() }
 }

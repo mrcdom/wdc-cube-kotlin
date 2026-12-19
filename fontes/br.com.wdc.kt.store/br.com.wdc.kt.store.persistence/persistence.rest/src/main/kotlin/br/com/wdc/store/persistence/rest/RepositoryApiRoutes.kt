@@ -4,7 +4,6 @@ import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.action.actions
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.transaction.RemoteTransactionRoutes
-import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.api.StoreApi
@@ -16,10 +15,10 @@ import io.javalin.config.JavalinConfig
  * The repositories' REST API, built on `framework-rest`.
  *
  * If the [AuthenticationService] is initialized (via `StoreRepositoryBootstrap.initializeSecurity`), the API
- * starts secured: `Authorization: Bearer` on everything, except the `/api/auth` routes, reading a product image
- * and `/openapi.json`. What each role may do with each entity is decided by its data policy (`security.XxxDataPolicy`),
+ * starts secured: `Authorization: Bearer` on everything, except reading a product image, `/openapi.json` and the
+ * actions' routes (each action decides whether it needs a user: the session's — sign-in, renewal… — do not). What each role may do with each entity is decided by its data policy (`security.XxxDataPolicy`),
  * set on the entity's RPC.
- * Without the service, the API is open and `/api/auth` does not exist.
+ * Without the service, the API is open.
  *
  * Transactions come from the holders on each request: [StoreTransactions] (one per write request) and
  * [RemoteTransactions] (the ones the client opens through `/api/tx`).
@@ -32,15 +31,14 @@ object RepositoryApiRoutes {
 
     /**
      * Builds the API from what is registered in the holders now (the authentication service decides security).
-     * [authRequestsPerMinute] limits `/api/auth` per client address (`0` = no limit).
      */
-    fun create(authRequestsPerMinute: Int = StoreConfig.authRequestsPerMinute): RestApi {
+    fun create(): RestApi {
         val authService = AuthenticationService.BEAN.getOrNull()
         return RestApi {
             if (authService != null) {
                 security {
                     authenticator = BearerAuthenticator { token -> authService.resolveToken(token)?.let(::StorePrincipal) }
-                    permitAll("/api/auth/**", "GET /api/repo/product/{id}/image", "GET /openapi.json")
+                    permitAll("GET /api/repo/product/{id}/image", "GET /openapi.json")
                 }
             }
             transactions {
@@ -49,10 +47,8 @@ object RepositoryApiRoutes {
             }
             openApi { RepositoryApiDocs.configure(this) }
 
-            if (authService != null) {
-                AuthApiController.register(this, authService, authRequestsPerMinute)
-            }
-            actions(StoreApiImpls.invoker, StoreApi.ALL) { call ->
+            // an invoker of its own: the sign-ins are counted per client address for this API
+            actions(StoreApiImpls.newInvoker(), StoreApi.ALL) { call ->
                 (call.principal as? StorePrincipal)?.context?.userId
             }
             UserApiController.register(this)

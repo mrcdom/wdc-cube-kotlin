@@ -41,12 +41,13 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = StoreColors.Primary
 
         val baseUrl = BuildConfig.BASE_URL
-        val actions = initializePlatform(baseUrl)
+        lateinit var app: AndroidNativeRootPresenter
+        val actions = initializePlatform(baseUrl) { app.session.accessToken }
         ViewUtils.baseUrl = baseUrl
         RootViewAndroid.appContext = this
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        val app = AndroidNativeRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
+        app = AndroidNativeRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -63,13 +64,13 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun initializePlatform(baseUrl: String): ActionRunner {
+    private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()
         ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
         val transport = OkHttpTransport(baseUrl)
         val config = RestConfig(transport)
-        return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+        return RestRepositoryBootstrap.initialize(config, JceCryptoProvider(), accessToken)
     }
 }

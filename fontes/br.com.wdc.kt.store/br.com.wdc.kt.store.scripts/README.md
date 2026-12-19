@@ -130,6 +130,7 @@ Rules for steps:
 | `Migration_0013_ProductNameCaseSensitive` | 1 | H2 only: `EN_PRODUCT.NAME` goes from `VARCHAR_IGNORECASE` to a plain `VARCHAR` of the same size, so a name is compared as written on both databases. Nothing to do on PostgreSQL (`TEXT`) |
 | `Migration_0014_ForeignKeyIndexes` | 1 | An index on each foreign key, in databases created before `DBCreate` made them: PostgreSQL does not index a foreign key on its own |
 | `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`): a checkout sent again answers the purchase it made. Null in the purchases made before it |
+| `Migration_0016_PersistentLoginTable` | 1 | Creates `EN_PERSISTENT_LOGIN`: the persistent sign-ins, each kept only as the SHA-256 of its token (`TOKEN_HASH`), with whose it is, the user's stamp (`STAMP`, never sent to anyone) and its expiry (`EXPIRES_AT`, UTC); indexed by user |
 
 ## Use in the Modules
 

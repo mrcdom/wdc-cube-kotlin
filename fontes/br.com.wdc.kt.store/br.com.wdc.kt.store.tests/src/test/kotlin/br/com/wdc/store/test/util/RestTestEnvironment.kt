@@ -24,7 +24,6 @@ import br.com.wdc.framework.persistence.transaction.RemoteTransactionOptions
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.rest.RemoteTransactions
 import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestAuthClient
 import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.client.HttpProductRepository
 import br.com.wdc.store.persistence.client.HttpPurchaseItemRepository
@@ -82,9 +81,9 @@ class RestTestEnvironment(
 
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
-        val authClient = RestAuthClient(restConfig)
-        restConfig.setAuthClientInstance(authClient)
-        runBlocking { authClient.login(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        val session = TestSession(transport).attach()
+        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        this.session = session
     }
 
     /**
@@ -93,10 +92,8 @@ class RestTestEnvironment(
      */
     fun actionsAs(userName: String, password: String = userName): ActionRunner {
         val transport = OkHttpTransport("http://127.0.0.1:$port")
-        val config = RestConfig(transport)
-        val authClient = RestAuthClient(config)
-        config.setAuthClientInstance(authClient)
-        runBlocking { authClient.login(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        val session = TestSession(transport).attach()
+        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
         return HttpActionRunner(transport)
     }
 
@@ -111,12 +108,16 @@ class RestTestEnvironment(
 
     fun getJsonPublic(path: String): String = runBlocking { transport.getJsonPublic(path) }
 
-    /** The authentication client of the current session, or `null` without login. */
-    val authClient: RestAuthClient? get() = restConfig.authClient
+    /** The client's session ([loginAs]), or `null` without login. */
+    var session: TestSession? = null
+        private set
 
-    /** Returns the client to the unauthenticated state. */
+    /** Returns the client to the unauthenticated state (the session is forgotten here, not ended on the server). */
     fun logout() {
-        restConfig.setAuthClientInstance(null)
+        session = null
+        transport.accessTokenSupplier = null
+        transport.refreshHandler = null
+        transport.onAuthFailure = null
     }
 
     override fun start() {

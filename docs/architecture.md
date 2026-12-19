@@ -262,7 +262,7 @@ The project demonstrates two distinct ways of implementing the view layer, both 
 
 ### Local View — Compose Multiplatform
 
-Presenters run on the **client**. The Compose view renders the local presenter's `scope` directly. Communication with the backend goes through HTTP: the sign-in (`/api/auth`) and the server's actions, each at its own route under `/api` (`GET /api/products/{productId}`, `POST /api/purchases`, …).
+Presenters run on the **client**. The Compose view renders the local presenter's `scope` directly. Communication with the backend goes through HTTP: the server's actions, each at its own route under `/api` (`GET /api/products/{productId}`, `POST /api/purchases`, …), the sign-in's included (`POST /api/auth/challenge`, `POST /api/auth/login`, …).
 
 The **native views** are local views too, with the same presenters and the same REST client, drawn with each platform's own toolkit instead of Compose: React + MUI in Kotlin/JS (`:view-native-web`), UIKit (`:view-native-ios`) and Android Views (`:view-native-android`).
 
@@ -324,15 +324,15 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
     private suspend fun onEnter() {
         scope.loading = true
 
-        // the sign-in: a SCRAM exchange with the authentication service; the answer carries the user's name
-        val subject = CredentialsCheck(
+        // the sign-in: the session's actions (SCRAM-SHA-256); the answer carries who the user is
+        val signedIn = app.signIn(
             userName = scope.userName ?: "",
             password = scope.password ?: "",
-        ).run()
+        )
         scope.loading = false
 
-        if (subject?.id != null) {
-            app.startSession(subject) // the user and the session's tokens, kept between runs
+        if (signedIn != null) {
+            app.startSession(signedIn) // the user; the persistent token, kept between runs
             HomeKeys(app).flip()
         } else {
             scope.errorMessage = Message.errorUserOrPasswordNotRecognized() // a key; the view translates it
@@ -430,7 +430,7 @@ The domain layer contains:
 
 Models and interfaces are shared across all platforms (`commonMain`). Repository implementations vary: REST client for local views, jOOQ for the backend.
 
-The presentation never reaches the repositories: it runs the server's **actions** on `RootPresenter.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares seven (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductImageQuery` (`GET /products/{productId}/image`, public), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. The presenters run all but the image, which the views still load from `/api/repo/product/{id}/image`. A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
+The presentation never reaches the repositories: it runs the server's **actions** on `RootPresenter.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares thirteen (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductImageQuery` (`GET /products/{productId}/image`, public), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction), and the session's: `SignInChallenge` (`POST /auth/challenge`), `SignIn` (`POST /auth/login`), `SessionResume` (`POST /auth/resume`), `SessionRenew` (`POST /auth/refresh`) and `SignOut` (`POST /auth/logout`), all public, and `SessionQuery` (`GET /session`) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. The presenters run all but the image, which the views still load from `/api/repo/product/{id}/image`. Every app holds an API session (`StoreSession`, `RootPresenter.session`), whose access token each action that is not public carries, and which renews it once when an action is refused for it ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)). A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
 
 See [architecture-persistence.md](architecture-persistence.md) for details of the criteria-based repository pattern.
 
@@ -451,11 +451,11 @@ Both implement the same contract. The REST implementation sends the criteria and
 
 HTTP server based on **Javalin** (Java 21) with:
 
-- **REST API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`) and authentication (`/api/auth/…`). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` says it is a local run: then it makes a key at startup, and a restart signs everyone out
+- **REST API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), repository RPC per entity (`/api/repo/…`: users, products, purchases, purchase items), remote transactions (`/api/tx/…`); the sign-in is made of actions too (`/api/auth/…`). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` says it is a local run: then it makes a key at startup, and a restart signs everyone out
 - **Calls carried out once** — every call carries an `X-Request-Id`, and a write sent again gets the first one's answer; the client names the remote transaction it begins, and a user has one at a time, the other begins waiting their turn ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [ADR 0025](adr/0025-one-remote-transaction-per-user-at-a-time.md), [architecture-persistence.md](architecture-persistence.md))
 - **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
-- **JWT** — authentication with access token + refresh token, sessions persisted in the database
+- **JWT** — authentication with access token + refresh token, sessions persisted in the database; a persistent token (30 days; random, not a JWT, kept by the server only as its SHA-256 in `EN_PERSISTENT_LOGIN`) opens a new session on the app's next run
 - **Data policies** — per role, the rows and fields of each entity the REST API reads and writes ([security architecture](security-architecture.md))
 - **Observability** — `/health/live`, `/health/ready`, and `/metrics` in Prometheus format behind `management.token` ([ADR 0019](adr/0019-metrics-and-health.md))
 - **Several instances** — the instances' mesh (`cluster.peers`) or PostgreSQL `LISTEN`/`NOTIFY` spread the sessions that end and the users whose sessions were ended (their remote views are signed out too — [ADR 0036](adr/0036-a-remote-view-follows-its-user.md)); login nonces and failures live in the database ([running several instances](running-several-instances.md))
@@ -563,7 +563,7 @@ sequenceDiagram
     Main->>App: ViewUpdateScheduler.initialize { app }
     Main->>Keys: app.launchNavigation { RootKeys(app).flip() }
     Keys->>App: app.flip(CubeTreePlace.ROOT, intent) — no steps
-    App->>App: applyParameters(init=true, deepest=true):<br/>restores the session
+    App->>App: applyParameters(init=true, deepest=true):<br/>resumes the session (persistent token, once per run)
     App->>Rs: RestrictedKeys(app, intent).flip() (redirect)
     Rs->>Rs: Checks subject
     Rs->>Keys: HomeKeys(app, intent).flip() when there is one
@@ -586,7 +586,7 @@ sequenceDiagram
     participant LV as LoginView
     participant SC as safeCall
     participant LP as LoginPresenter
-    participant LS as CredentialsCheck
+    participant LS as StoreSession
     participant API as Backend REST
     participant Keys as HomeKeys
     participant Nav as CubeNavigation
@@ -601,13 +601,12 @@ sequenceDiagram
     LP->>LP: scope.loading = true (the scope asks for the repaint)
     Note over LV: Recomposes: spinner + disabled fields
 
-    LP->>LS: CredentialsCheck(admin, ***).run()
+    LP->>LS: app.signIn(admin, ***) → session.signIn
     LS->>API: POST /api/auth/challenge, POST /api/auth/login (SCRAM-SHA-256)
-    API-->>LS: tokens + user id + display name + server signature (checked)
-    LS-->>LP: Subject(id, nickName)
+    API-->>LS: SignedIn: user (id, name, roles) + tokens + server signature (checked)
+    LS-->>LP: SignedIn
 
-    LP->>LP: scope.loading = false
-    LP->>LP: app.startSession(subject)
+    LP->>LP: app.startSession(signedIn): the subject, the persistent token
 
     LP->>Keys: HomeKeys(app).flip()
     Keys->>Nav: navigate().step(RESTRICTED).step(HOME).execute()

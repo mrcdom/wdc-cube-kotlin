@@ -1,21 +1,18 @@
 package br.com.wdc.store.view.remote
 
-import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
+import br.com.wdc.store.presentation.presenter.signOutIfChanged
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
-import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
@@ -24,18 +21,26 @@ import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelSco
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * The WDC Store as a remote application (`framework-cube-remote-backend`): its root presenter, with a remote session around
  * it. The session's work — views, protocol, history, life — is the framework's ([RemoteApplicationSupport]); what is
  * the Store's is here: which client component paints each of its scopes ([VIDS]), that a signed-in user's session
  * outlives its connection, that the user is signed out when their sessions are ended ([RemoteUserSessions]), and the
- * text of an unexpected error.
+ * text of an unexpected error. It holds an API session like any client ([session]): its actions run here, for the
+ * user its access token names.
  */
 class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 
     companion object {
+        /** Where the sign-outs of released pages run: they outlive the page's own scope. */
+        private val SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         /** The vid of each scope the Store shows: each scope declares the one of the client component that paints it. */
         val VIDS: Map<KClass<out Scope>, String> = mapOf(
             RootScope::class to RootScope.VID,
@@ -49,8 +54,6 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
             PurchasesPanelScope::class to PurchasesPanelScope.VID,
         )
 
-        private val LOG = Log.getLogger("RemoteRootPresenter")
-
         /** The Store's remote sessions. */
         val REGISTRY = RemoteApplicationRegistry(::RemoteRootPresenter)
     }
@@ -59,8 +62,13 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 
     override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
 
-    /** Inside the server: each action runs here, for the user signed in to this session. */
-    override val actions = LocalActionRunner(StoreApiImpls.invoker) { subject?.id }
+    /**
+     * Inside the server: each action runs here, for the user the session's access token names — as it would over
+     * HTTP: an expired token is refused the same way, and the session renewed the same way.
+     */
+    override val actions = LocalActionRunner(StoreApiImpls.invoker) {
+        session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token)?.userId }
+    }
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */
     override fun keepsSessionWithoutConnection(): Boolean = subject != null
@@ -68,61 +76,38 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     // :: The user
 
     /**
-     * What the user was when they signed in here — login, roles and password, as one value
-     * ([AuthenticationServiceImpl.userStamp]); `null` when nobody could say (no authentication service, or the user was gone by then).
-     */
-    private var signedInAs: String? = null
-
-    override fun startSession(subject: Subject) {
-        // the one of the row the sign-in was proved against; read now only when the sign-in brought none (and read
-        // first: if the user cannot be read, nobody is signed in)
-        val stamp = subject.stamp ?: subject.id?.let(::stampOf)
-        super.startSession(subject)
-        signedInAs = stamp
-    }
-
-    private fun stampOf(userId: Long): String? =
-        (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.userStamp(userId)
-
-    /**
-     * The sessions of [userId] were ended: if that is the user here, and they are no longer what they signed in as,
-     * the user is forgotten and the page goes to the login, saying the session expired. As an action of this
-     * application, after the one in progress — a sign-in that started before the change, with what the user then was,
-     * is signed out when it ends. The browser sees it at the registry's next flush.
+     * The sessions of [userId] were ended: if that is the user here, and their session no longer stands, the user is
+     * forgotten and the page goes to the login, saying the session expired ([signOutIfChanged]). As an action of this
+     * application, after the one in progress — a sign-in that started before the change is checked once it ends. The
+     * browser sees it at the registry's next flush.
      *
      * The notice names a user, not a moment, and may arrive late (another instance's link that was down; on
-     * PostgreSQL, this instance's own notice coming back): a page signed in after the change, as what the user now is,
-     * stays signed in.
+     * PostgreSQL, this instance's own notice coming back): a page signed in after the change has a session of its
+     * own, which still stands, and stays signed in.
      */
     fun signOutUser(userId: Long): Job = launchNavigation {
-        if (subject?.id == userId) expireSessionIfTheUserChanged()
+        if (subject?.id == userId) signOutIfChanged()
     }
 
-    /**
-     * Signs the user out unless they are still what they signed in as: for when a notice that their sessions ended
-     * may have been missed. Compared by what the sessions stand on, so a login or roles changed and changed back
-     * meanwhile pass; a password written meanwhile never does. A user that cannot be checked is signed out.
-     */
-    fun signOutUserIfChanged(): Job = launchNavigation { expireSessionIfTheUserChanged() }
-
-    private suspend fun expireSessionIfTheUserChanged() {
-        val userId = subject?.id ?: return
-        val now = try {
-            stampOf(userId)
-        } catch (e: Exception) {
-            LOG.warn("The user of session {} could not be checked: {}", RemoteAppSecurity.logName(remote.id), e.message)
-            null
-        }
-        if (now == null || now != signedInAs) expireSession()
-    }
+    /** Signs the user out unless their session still stands: for when a notice that their sessions ended may have been missed. */
+    fun signOutUserIfChanged(): Job = launchNavigation { signOutIfChanged() }
 
     /** What the client ciphered with the session's key (the login's password). */
     override fun b64Decipher(b64Text: String): String = remote.dataSecurity.b64Decipher(b64Text)
 
     override fun updateHistory() = remote.updateHistory()
 
+    /**
+     * The page is gone for good: its session and persistent sign-in end on the server too, instead of staying good
+     * until they expire. Off this application's actions, which end with it.
+     */
     override fun release() {
+        val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)
+        if (session.isOpen || persistentToken != null) {
+            SIGN_OUTS.launch { session.signOut(persistentToken) }
+        }
         remote.release()
         super.release()
     }
+
 }

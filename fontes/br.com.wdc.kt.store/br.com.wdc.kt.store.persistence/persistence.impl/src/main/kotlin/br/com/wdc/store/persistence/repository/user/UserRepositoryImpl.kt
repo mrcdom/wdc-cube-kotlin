@@ -19,6 +19,7 @@ import br.com.wdc.store.persistence.scheme.tables.EnUser
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
+import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
@@ -100,9 +101,11 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         if (criteria.criterions().none { it.isSet() }) {
             throw InvalidRequestException("user delete requires at least one criteria field set")
         }
-        // what belongs to the user goes with it: the sessions and the intent signing secret refer to its row
+        // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
+        // refer to its row
         val users = DSL.select(EN_USER.ID).from(EN_USER).where(conditions(EN_USER, criteria))
         dsl().deleteFrom(EN_USER_SESSION).where(EN_USER_SESSION.USERID.`in`(users)).execute()
+        dsl().deleteFrom(EN_PERSISTENT_LOGIN).where(EN_PERSISTENT_LOGIN.USERID.`in`(users)).execute()
         dsl().deleteFrom(EN_USER_INTENT_SECRET).where(EN_USER_INTENT_SECRET.USERID.`in`(users)).execute()
         return dsl().deleteFrom(EN_USER).where(conditions(EN_USER, criteria)).execute()
     }
@@ -164,21 +167,9 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             dsl().select(EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId)).fetchOne()?.value1()
 
         /**
-         * What the user's sessions stand on now — login, roles and verifier — digested into one value that changes
-         * when any of them does; `null` when there is no such user.
+         * What a user's sessions stand on — login, roles and verifier — digested into one value that changes when any
+         * of them does: what a persistent sign-in keeps of the user it was given to. It never leaves the server.
          */
-        fun sessionStampOf(userId: Long): String? =
-            dsl().select(EN_USER.USERNAME, EN_USER.ROLES, EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId))
-                .fetchOne()
-                ?.let { row ->
-                    sessionStampOf(
-                        userName = row.value1(),
-                        roles = row.value2(),
-                        verifier = row.value3(),
-                    )
-                }
-
-        /** The same value, of a row already read: what a sign-in was proved against. */
         fun sessionStampOf(userName: String?, roles: String?, verifier: String?): String {
             val digest = MessageDigest.getInstance("SHA-256")
             for (value in listOf(userName, roles, verifier)) {
@@ -191,10 +182,15 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         }
 
         /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
-        fun findByLogin(userName: String): User? =
+        fun findByLogin(userName: String): User? = findWhere(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
+
+        /** The user [userId]: the row's id, login, verifier, roles and name; `null` when there is no such user. */
+        fun findById(userId: Long): User? = findWhere(EN_USER.ID.eq(userId))
+
+        private fun findWhere(condition: org.jooq.Condition): User? =
             dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES, EN_USER.NAME)
                 .from(EN_USER)
-                .where(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
+                .where(condition)
                 .fetchOne()
                 ?.let { row ->
                     User().apply {

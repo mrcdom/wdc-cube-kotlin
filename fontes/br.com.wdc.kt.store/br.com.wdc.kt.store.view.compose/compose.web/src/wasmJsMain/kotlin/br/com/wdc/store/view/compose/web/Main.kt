@@ -20,13 +20,13 @@ import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.user.UserRepository
-import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.WasmCryptoProvider
 import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.client.RestRepositoryBootstrap
 import br.com.wdc.store.persistence.client.WasmHttpTransport
 import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.views.*
@@ -39,8 +39,8 @@ import kotlinx.browser.document
  */
 private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 
-/** REST configuration holding the auth client with the user's intent signing secret. */
-private lateinit var platformConfig: RestConfig
+/** The app's API session: the key that signs the addresses is the signed-in user's. */
+private lateinit var signingSession: StoreSession
 
 private class ComposeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
@@ -84,7 +84,7 @@ private class ComposeRootPresenter(override val actions: ActionRunner) : RootPre
     override fun createSessionStorage(): SessionStorage = WasmSessionStorage()
 }
 
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -93,25 +93,23 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    platformConfig = config
-    return RestRepositoryBootstrap.initialize(config, WasmCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, WasmCryptoProvider(), accessToken)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val baseUrl = getBaseUrl()
-    val actions = initializePlatform(baseUrl)
+    lateinit var app: ComposeRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = ComposeRootPresenter(actions)
+    app = ComposeRootPresenter(actions)
+    signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 
-
-    // Restore auth state (including intentSignSecret) BEFORE first navigation,
-    // so that safeGo() can verify URL signatures made with the session key.
-    restoreAuthState(app)
-
-    // Read initial path from URL hash, verify signature, or default to "public"
+    // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
+    // Then the initial path from the URL hash, its signature verified; the root without one.
     app.launchNavigation {
+        app.resumeSession()
         val hash = getLocationHash()
         if (hash.isNotBlank()) {
             app.safeGo(hash)
@@ -153,21 +151,6 @@ fun main() {
 @JsFun("() => window.location.origin")
 private external fun jsLocationOrigin(): JsString
 
-/**
- * Eagerly restores auth state from session storage so that the user's
- * intentSignSecret is available before the first [safeGo] call.
- */
-private fun restoreAuthState(app: ComposeRootPresenter) {
-    val authService = AuthenticationService.BEAN.getOrNull() ?: return
-    val json = app.sessionStorage.getString(RootPresenter.AUTH_STATE_KEY) ?: return
-    try {
-        val inp = JsonInputFactory.createStringInput(json).input
-        authService.readAuthState(inp)
-    } catch (_: Exception) {
-        app.sessionStorage.remove(RootPresenter.AUTH_STATE_KEY)
-    }
-}
-
 private fun getBaseUrl(): String {
     return jsLocationOrigin().toString()
 }
@@ -192,7 +175,7 @@ private external fun jsOnHashChange(callback: () -> Unit)
  * or the fixed anonymous key otherwise.
  */
 private fun getSigningKey(): String {
-    return platformConfig.authClient?.intentSignSecret ?: ANONYMOUS_SIGN_KEY
+    return signingSession.intentSignKey ?: ANONYMOUS_SIGN_KEY
 }
 
 /**

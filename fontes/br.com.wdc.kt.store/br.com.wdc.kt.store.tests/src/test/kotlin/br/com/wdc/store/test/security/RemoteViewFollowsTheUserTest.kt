@@ -9,12 +9,10 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestAuthenticationService
 import br.com.wdc.store.persistence.client.RestConfig
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RemoteChannelClient
@@ -172,7 +170,7 @@ class RemoteViewFollowsTheUserTest {
 
         env.loginAs("admin")
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("n3w-password") },
+            entity = User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
 
@@ -262,7 +260,7 @@ class RemoteViewFollowsTheUserTest {
     @Test
     fun deletingTheUser_throughTheApi_signsOutTheirRemoteView() {
         env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.authClient!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         runBlocking { assertTrue(env.userRepo.insert(temp)) }
         val page = pageOf(
             userName = "temp",
@@ -330,39 +328,15 @@ class RemoteViewFollowsTheUserTest {
         StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(userId))
 
     @Test
-    fun aRemoteSignIn_leavesNoSessionOfTheApiBehind() {
-        // the sign-in proves the password through the authentication service, which makes a session; nothing on the
-        // server ever sends its tokens, and it used to stay for as long as its refresh token lasted
-        val auth = AuthenticationService.BEAN.get() as AuthenticationServiceImpl
-        val heldBefore = auth.liveSessions
-
+    fun aRemoteSignIn_holdsASessionOfTheApi_likeAnyClient_andSigningOutEndsIt() {
+        // the page's actions run here, for the user its access token names: the sign-in opened a session for them
         val fulano = pageOf("fulano")
 
-        assertEquals(0, sessionsOf(DBReset.FULANO_ID), "no session stored")
-        assertEquals(heldBefore, auth.liveSessions, "none held in memory")
-        assertEquals(DBReset.FULANO_ID, fulano.app.subject?.id, "and the page is signed in without it")
-    }
+        assertEquals(DBReset.FULANO_ID, fulano.app.subject?.id)
+        assertTrue(fulano.app.session.isOpen)
+        assertEquals(1, sessionsOf(DBReset.FULANO_ID), "one session stored")
 
-    @Test
-    fun aClientsSignIn_keepsItsSession() {
-        // the same call in a client app: the service there holds the session, and every call that follows needs it
-        val server = AuthenticationService.BEAN.get()
-        val client = object : AuthenticationService by server {
-            override val holdsSession: Boolean get() = true
-        }
-        AuthenticationService.BEAN.set(client)
-        try {
-            val subject = runBlocking {
-                CredentialsCheck(
-                    userName = "fulano",
-                    password = "fulano",
-                ).run()
-            }
-            assertEquals(DBReset.FULANO_ID, subject?.id)
-            assertEquals(1, sessionsOf(DBReset.FULANO_ID))
-        } finally {
-            AuthenticationService.BEAN.set(server)
-        }
-        assertTrue(RestAuthenticationService(RestConfig(OkHttpTransport("http://127.0.0.1:${env.port}"))).holdsSession, "the client's service says it holds it")
+        runBlocking { fulano.app.endSession() }
+        assertEquals(0, sessionsOf(DBReset.FULANO_ID), "ended on the server")
     }
 }

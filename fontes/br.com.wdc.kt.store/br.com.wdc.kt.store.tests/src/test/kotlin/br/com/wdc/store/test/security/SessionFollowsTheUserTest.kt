@@ -45,7 +45,7 @@ class SessionFollowsTheUserTest {
     /** The tokens of a session of [userName]'s, signed in through the API. */
     private fun sessionOf(userName: String, password: String = userName): Pair<String, String> {
         env.loginAs(userName, password)
-        val client = env.authClient!!
+        val client = env.session!!
         return client.accessToken!! to client.refreshToken!!
     }
 
@@ -66,7 +66,7 @@ class SessionFollowsTheUserTest {
     @Test
     fun aDeletedUser_renewsNothing() = runBlocking {
         env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.authClient!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         assertTrue(env.userRepo.insert(temp))
         val (_, refresh) = sessionOf("temp", "t3mp")
 
@@ -120,7 +120,7 @@ class SessionFollowsTheUserTest {
 
             env.loginAs("admin")
             val changed = env.userRepo.update(
-                User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("n3w-password") },
+                User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("n3w-password") },
                 null,
                 User().apply { password = ProjectionValues.str },
             )
@@ -129,7 +129,7 @@ class SessionFollowsTheUserTest {
             assertNull(rolesOf(fulanoAccess), "the session made with the old password no longer resolves")
             assertNull(server.refresh(fulanoRefresh), "and its refresh token renews nothing")
             assertNotNull(rolesOf(beotranoAccess), "another user's session goes on")
-            assertNotNull(rolesOf(env.authClient!!.accessToken!!), "and so does the session of who changed it")
+            assertNotNull(rolesOf(env.session!!.accessToken!!), "and so does the session of who changed it")
 
             assertFailsWith<UnauthenticatedException> { env.loginAs("fulano", "fulano") }
             assertNotNull(rolesOf(sessionOf("fulano", "n3w-password").first), "the user signs in again, with the new password")
@@ -158,9 +158,9 @@ class SessionFollowsTheUserTest {
     fun anAdminWhoChangesTheirOwnPassword_isSignedOutToo() {
         runBlocking {
             env.loginAs("admin")
-            val ownAccess = env.authClient!!.accessToken!!
+            val ownAccess = env.session!!.accessToken!!
             val changed = env.userRepo.update(
-                User().apply { id = DBReset.ADMIN_ID; password = env.authClient!!.encryptPassword("n3w-admin") },
+                User().apply { id = DBReset.ADMIN_ID; password = env.session!!.encryptPassword("n3w-admin") },
                 null,
                 User().apply { password = ProjectionValues.str },
             )
@@ -179,7 +179,7 @@ class SessionFollowsTheUserTest {
             // a user has no grant to update a user, their own included: the password is not theirs to change here
             assertFailsWith<AccessDeniedException> {
                 env.userRepo.update(
-                    User().apply { id = DBReset.FULANO_ID; password = env.authClient!!.encryptPassword("mine-now") },
+                    User().apply { id = DBReset.FULANO_ID; password = env.session!!.encryptPassword("mine-now") },
                     null,
                     User().apply { password = ProjectionValues.str },
                 )
@@ -193,7 +193,7 @@ class SessionFollowsTheUserTest {
     @Test
     fun deletingAUserWithASession_throughTheApi_endsIt() = runBlocking {
         env.loginAs("admin")
-        val temp = User().apply { userName = "temp"; password = env.authClient!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
+        val temp = User().apply { userName = "temp"; password = env.session!!.encryptPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         assertTrue(env.userRepo.insert(temp))
         val (access, refresh) = sessionOf("temp", "t3mp")
 

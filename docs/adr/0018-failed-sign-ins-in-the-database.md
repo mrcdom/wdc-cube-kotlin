@@ -1,7 +1,7 @@
 # 0018. Failed sign-ins are counted in the database; the per-address limit stays per instance
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): the per-address limit is `AddressRateLimit`, on the session's actions over REST
 
 ## Context
 

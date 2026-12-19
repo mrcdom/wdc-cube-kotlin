@@ -21,8 +21,9 @@ import kotlin.time.TimeSource
  * 1. an action that is not [ActionContract.public] without a caller is [Api.Error.SESSION_EXPIRED]; a public one runs
  *    for nobody, whoever calls it;
  * 2. a write ([br.com.wdc.framework.api.HttpMethod.writes]) runs in a transaction (`required`) of the service
- *    [transactions] gives — all of it or nothing —; a read runs without one of its own. Without a service (a test with
- *    no persistence), it runs directly;
+ *    [transactions] gives — all of it or nothing —; a read runs without one of its own, and so does a write whose
+ *    implementation opens its own (`ownTransactions`, [ApiRegistry.on]). Without a service (a test with no
+ *    persistence), it runs directly;
  * 3. a failure leaves as an [ApiException]: the implementation's own as it is; the domain's turned into the item of
  *    [Api.Error] it means — the database out of reach is [Api.Error.UNAVAILABLE], an access the domain refuses
  *    [Api.Error.FORBIDDEN], a request it refuses [Api.Error.INVALID_INPUT] —; anything else is
@@ -51,7 +52,7 @@ class ApiInvoker<P : Any>(
             throw ApiException(Api.Error.SESSION_EXPIRED, "$contract needs a signed-in user")
         }
         val context = ApiContext(if (contract.public) null else caller, clientAddress)
-        val service = if (contract.method.writes) transactions() else null
+        val service = if (contract.method.writes && !entry.ownTransactions) transactions() else null
         val body = try {
             if (service == null) entry.impl(context, action) else service.required { entry.impl(context, action) }
         } catch (e: CancellationException) {
@@ -62,7 +63,7 @@ class ApiInvoker<P : Any>(
         return Answer(body, context.answerHeaders, start.elapsedNow())
     }
 
-    private fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
+    internal fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
         is ApiException -> e.also {
             if (it.error !is Api.Error && it.error !in contract.errors) LOG.warn("{} answered {}, which it does not declare", contract, it.code)
         }

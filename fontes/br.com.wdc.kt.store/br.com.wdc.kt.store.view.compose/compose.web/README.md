@@ -8,10 +8,10 @@ cd fontes && ./gradlew :view-compose-web:wasmJsBrowserDevelopmentRun
 
 The webpack proxy forwards `/api/*` to the backend on port 8080 (another one: the `BASE_URL` environment variable).
 
-`./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm`; the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through `/api/auth`).
+`./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm`; the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through the session's actions, `/api/auth/*`).
 
 - **Language:** the browser's (`Locale.current`): Brazilian Portuguese or, for any other, US English.
-- **Session:** kept in `window.sessionStorage` — it survives a reload and ends with the tab. When the server no longer renews it, the app goes back to the login with a notice.
+- **Session:** the app's API session (`app.session`, `StoreSession`) lives in memory; only the persistent token of the sign-in is kept in `window.sessionStorage`, so a reload opens a new session with it (`app.resumeSession()`) and the tab's end forgets it. When the server no longer renews the session, the app goes back to the login with a notice.
 - **Address:** the place and its parameters are in the hash (`#home`, `#product?pr-id=1&sign=…`). The first navigation, and every change of the hash (back, forward, an edited address), run as an action of the application (`RootPresenter.launchNavigation`): an address change waits for the action in progress instead of navigating in the middle of it.
 - **Headless testing:** Compose draws on a canvas through WebGL; headless Chrome needs `--use-angle=swiftshader --enable-unsafe-swiftshader` (not `--disable-gpu`).
 
@@ -38,9 +38,8 @@ sequenceDiagram
     participant C as Client (Browser)
 
     S->>S: generates random secret (32 bytes)
-    S->>C: login/refresh response { ..., intentSignKey }
-    C->>C: stores secret in RestAuthClient
-    C->>C: persists it in sessionStorage
+    S->>C: login/resume/refresh response { ..., intentSignKey }
+    C->>C: keeps the secret in the app's session (memory)
 
     Note over C: Navigation
     C->>C: HMAC-SHA256(key, intentString)
@@ -52,12 +51,12 @@ sequenceDiagram
     C->>C: fallback: tries the anonymous key
 ```
 
-1. **On login/refresh**, the backend loads (or generates and persists) the user's
+1. **On login, resume or refresh**, the backend loads (or generates and persists) the user's
    secret in the `EN_USER_INTENT_SECRET` table through `IntentSecretStore`. The
    secret is permanent per user — once created, it never changes. It is returned
    in the `intentSignKey` field of the JSON response.
-2. **The client** stores the secret in `RestAuthClient.intentSignSecret` and
-   persists it in session storage (through `writeAuthState`/`readAuthState`).
+2. **The client** keeps the secret in its API session (`StoreSession.intentSignKey`,
+   in memory only); `getSigningKey()` in `Main.kt` reads `app.session.intentSignKey`.
 3. **When navigating**, `Main.kt` computes `HMAC-SHA256(key, intentString)` and
    encodes the result in Base62 (URL-safe). The resulting hash looks like:
    `#product?pr-id=42&sign=7kT9x...`
@@ -73,10 +72,11 @@ verified after login).
 
 ### Session Restore (F5)
 
-On page refresh, the auth state (including `intentSignSecret`) is restored
-from session storage **before** the first navigation (`restoreAuthState` in
-`main()`). This ensures that URLs signed with the user's secret are verified
-correctly, without falling back to the anonymous key.
+On page refresh, the session is resumed from the persistent token kept in
+session storage **before** the first address is verified (`app.resumeSession()`,
+first thing in the initial `launchNavigation` of `main()`): the new session
+brings the user's secret again. This ensures that URLs signed with the user's
+secret are verified correctly, without falling back to the anonymous key.
 
 An address whose signature does not verify is not followed: the hash is put
 back to the current place, or to the root when there is none yet.
@@ -86,18 +86,17 @@ back to the current place, or to the root when there is none yet.
 | Step | File | Function/Field |
 |---|---|---|
 | Secret generation | `IntentSecretStore.kt` | `getOrCreate(userId)` — persists in `EN_USER_INTENT_SECRET` |
-| Transport in auth | `AuthResult.intentSignKey` | field in the login/refresh JSON |
-| Client storage | `RestAuthClient.kt` | `intentSignSecret` |
-| F5 persistence | `RestAuthenticationService.kt` | `writeAuthState()` / `readAuthState()` |
-| Restore before go | `Main.kt` | `restoreAuthState()` in `main()` |
+| Transport in auth | `SignedIn.intentSignKey` (`:store-api`, `session`) | field in the login/resume/refresh JSON |
+| Client storage | `StoreSession.kt` (`:store-presentation`) | `intentSignKey`, in memory |
+| F5 persistence | `RootPresenter.kt` | the persistent token only (`AUTH_TOKEN_KEY`) |
+| Restore before go | `Main.kt` | `app.resumeSession()` in `main()`, before the first address |
 | Local signing | `Main.kt` | `signIntent()` → `CryptoProvider.hmacSha256()` + `Base62` |
 | Local verification | `Main.kt` | `verifyIntent()` — tries the user's secret, anonymous fallback |
 
 ### Limitations
 
-- **It does not replace server-side authorization.** Each REST call carries the
-  JWT, and the entity's data policy decides what the caller's roles may read and
-  write (see [Security architecture](../../../../docs/security-architecture.md)).
+- **It does not replace server-side authorization.** Each action carries the
+  JWT, and its implementation acts only for the caller (see [Security architecture](../../../../docs/security-architecture.md)).
   Intent signing is a defense-in-depth layer in the UI.
 - **The anonymous key is fixed and known.** Public screens have no real protection
   against URL tampering — which is acceptable, since they are public.

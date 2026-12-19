@@ -1,7 +1,7 @@
 # 0012. Sign-in with SCRAM-SHA-256
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): the exchange is the same, through the session's actions (`SignInChallenge`, `SignIn`) instead of `/api/auth`
 
 ## Context
 

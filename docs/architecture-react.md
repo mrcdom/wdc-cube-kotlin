@@ -153,7 +153,7 @@ sequenceDiagram
     participant Dispatch as RemoteApplicationSupport (dispatch)
     participant ViewImpl as RemoteViewImpl (login)
     participant Presenter as LoginPresenter
-    participant Repo as AuthenticationServiceImpl (in process)
+    participant Repo as StoreSession → session's actions (in process)
     participant Response as RemoteApplicationSupport (respond)
 
     Browser->>WS: JSON with event and formData
@@ -162,9 +162,9 @@ sequenceDiagram
     ViewImpl->>Presenter: scope.sync(formData) → onSync: scope.userName = formData.userName
     Dispatch->>ViewImpl: submit(eventCode=1, ...)
     ViewImpl->>Presenter: scope.dispatch(1, formData) → onEnter
-    Presenter->>Repo: CredentialsCheck(user, pass).run()
+    Presenter->>Repo: app.signIn(user, pass)
     Note over Repo: SCRAM exchange in the same JVM<br/>no network round trip
-    Repo-->>Presenter: Subject
+    Repo-->>Presenter: SignedIn
     Presenter->>ViewImpl: update() via markDirty (the scope asks)
     Response->>Presenter: app.commitComputedState() (every live presenter)
     Response->>ViewImpl: writeScope(json)
@@ -289,8 +289,9 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun updateHistory() = remote.updateHistory()
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; release → remote.release(), then super.release()
-    // signOutUser(userId), signOutUserIfChanged() → launchNavigation { … expireSession() }: the user's sessions were
-    // ended (RemoteUserSessions asks every application of the registry)
+    // actions = LocalActionRunner(StoreApiImpls.invoker) { the user of session.accessToken }: as over HTTP
+    // signOutUser(userId), signOutUserIfChanged() → launchNavigation { signOutIfChanged() }: the user's sessions were
+    // ended (RemoteUserSessions asks every application of the registry); SessionQuery tells whether this one still stands
 }
 ```
 
@@ -434,7 +435,7 @@ graph LR
 In the remote view, repository data **never travels directly to the client**. The presenter on the server decides exactly which fields to expose in its scope. This eliminates entire classes of vulnerabilities:
 
 - There is no REST API exposed to the React client — no endpoint to attack
-- There are no JWT tokens on the client — authentication is managed in the server session
+- There are no JWT tokens on the client — the API session's tokens stay with the presenters, in the server
 - Sensitive data never leaves the JVM — the presenter filters it before serializing
 
 ---
@@ -458,7 +459,7 @@ stateDiagram-v2
 - **What a client gets wrong** (a message that is no message of the protocol, an event code no action handles, a form value that does not convert, a password that does not decipher) is discarded with a warning in the host's log: no alert, no error ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md))
 - **Cleanup**: a session ends when its WebSocket closes unauthenticated; an authenticated one lives on without a socket until its life runs out. `RemoteApplicationRegistry.startCleanup`, started by the backend on the Store's registry, runs `removeExpireds()` every 30 seconds: an application past its life with no socket is released, one with a socket gets more life.
 - **Logout/Disconnection**: an unauthenticated session is released immediately when the WebSocket closes
-- **The user's sessions ended**: a remote view holds no token the server could refuse — its sign-in only proves the password, and the session of the API it made is ended at once. When the user's password, roles or login change through the API, or the user is deleted, the host signs out every remote view signed in as that user, on every instance (`RemoteUserSessions`, told by the authentication service): the application forgets the user and goes to the login with the notice that the session expired (`RootPresenter.expireSession`, run as an action of the application), and the browser gets it at the next flush ([security-architecture.md](security-architecture.md))
+- **The user's sessions ended**: a remote view holds an API session like any client ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)), and its actions are refused once the server ends it. When the user's password, roles or login change through the API, or the user is deleted, the host asks every remote view signed in as that user, on every instance, whether its session still stands (`RemoteUserSessions`, told by the authentication service; `signOutIfChanged`, which runs `SessionQuery`): one whose session the server ended forgets the user and goes to the login with the notice that the session expired (run as an action of the application), and the browser gets it at the next flush; a page signed in after the change keeps its own session ([security-architecture.md](security-architecture.md))
 - **Several instances**: a session lives in the memory of the instance that made it, so a tab's socket, and its reconnections, have to reach the same instance. The key that signs session ids is per process unless the application gives one (`RemoteAppSecurity.useKey`); the WDC Store's backend derives it from `security.jwt.secret`, so the page can come from any instance of the same configuration. The registry tells of each session it makes (`onCreated`) and lets go of one whose tab moved elsewhere (`releaseIdle`, only without a socket): with the instances' mesh, the WDC Store's backend uses both, so the instance a tab left frees its copy. See [running-several-instances.md](running-several-instances.md).
 
 ---
@@ -563,11 +564,11 @@ sequenceDiagram
     Disp->>LView: submit(eventCode=1, ...)
     LView->>LPres: scope.dispatch(1) → scope.onEnter()
 
-    LPres->>URepo: CredentialsCheck(admin, password).run()
-    Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it makes is ended at once
-    URepo-->>LPres: Subject(id, nickName)
+    LPres->>URepo: app.signIn(admin, password)
+    Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it opens is the app's
+    URepo-->>LPres: SignedIn (user, tokens)
 
-    LPres->>LPres: app.startSession(subject)
+    LPres->>LPres: app.startSession(signedIn)
     LPres->>LPres: HomeKeys(app).flip()
 
     Note over LPres: Creates HomePresenter, which loads the products<br/>(app.fetchProducts(): an action, run in process;<br/>its panels are segments of HomeScope)
@@ -586,6 +587,6 @@ sequenceDiagram
 
 Note that throughout the flow:
 1. The **password never travels in clear text** — it is encrypted with AES-GCM on the client and decrypted on the server
-2. **Nothing goes over HTTP inside the server** — the sign-in talks to `AuthenticationServiceImpl`, and the presenters' actions run in `StoreApiImpls` (`LocalActionRunner`), in the same JVM as the presenter; the presentation still never reads a repository
+2. **Nothing goes over HTTP inside the server** — the sign-in's actions and the presenters' other actions run in `StoreApiImpls` (`LocalActionRunner`), in the same JVM as the presenter, for the user the app's session's access token names; the presentation still never reads a repository
 3. The **client does not know how to navigate** — the server decides that the next screen is Home and sends the corresponding scopes
 4. Only **views that changed** are included in the response (dirty tracking)

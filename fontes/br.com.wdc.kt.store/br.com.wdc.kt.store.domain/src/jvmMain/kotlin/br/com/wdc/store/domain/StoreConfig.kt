@@ -48,7 +48,7 @@ object StoreConfig {
     var refreshTokenTtlDays: Int = 7
         private set
 
-    /** Requests to `/api/auth` (challenge, login, refresh) per client address and minute; `0` turns the limit off. */
+    /** Requests to `/api/auth` (challenge, login, resume, refresh) per client address and minute; `0` turns the limit off. */
     var authRequestsPerMinute: Int = 60
         private set
 

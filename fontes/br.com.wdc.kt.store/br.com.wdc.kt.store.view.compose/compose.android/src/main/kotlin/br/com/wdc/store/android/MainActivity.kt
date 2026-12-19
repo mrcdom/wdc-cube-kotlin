@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val baseUrl = BuildConfig.BASE_URL
-        val actions = initializePlatform(baseUrl)
+        val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
@@ -72,7 +72,7 @@ private class AndroidRootPresenter(
     override fun createSessionStorage(): SessionStorage = persistentStorage
 }
 
-private fun initializePlatform(baseUrl: String): ActionRunner {
+private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -80,5 +80,5 @@ private fun initializePlatform(baseUrl: String): ActionRunner {
 
     val transport = OkHttpTransport(baseUrl)
     val config = RestConfig(transport)
-    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider())
+    return RestRepositoryBootstrap.initialize(config, JceCryptoProvider(), accessToken)
 }

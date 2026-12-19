@@ -39,11 +39,11 @@ class SecuredRestTokenRefreshTest {
         val renew = env.transport.refreshHandler!!
         var stale = true
         var refreshes = 0
-        env.transport.accessTokenSupplier = { if (stale) "token.vencido.invalido" else env.authClient!!.accessToken }
+        env.transport.accessTokenSupplier = { if (stale) "token.vencido.invalido" else env.session!!.accessToken }
         // the server refused the fake token: renew the session the client really holds
         env.transport.refreshHandler = {
             refreshes++
-            renew(env.authClient!!.accessToken!!).also { renewed -> if (renewed) stale = false }
+            renew(env.session!!.accessToken!!).also { renewed -> if (renewed) stale = false }
         }
         return { refreshes }
     }
@@ -51,13 +51,13 @@ class SecuredRestTokenRefreshTest {
     @Test
     fun expiredToken_isRenewed_andTheCallIsRepeated() = runBlocking {
         env.loginAs("admin")
-        val firstToken = env.authClient!!.accessToken
+        val firstToken = env.session!!.accessToken
         val refreshes = expireAccessToken()
 
         assertEquals(4, env.productRepo.count(ProductCriteria()))
 
         assertEquals(1, refreshes())
-        assertNotEquals(firstToken, env.authClient!!.accessToken)
+        assertNotEquals(firstToken, env.session!!.accessToken)
         // with the new token, the following calls do not renew again
         assertEquals(4, env.productRepo.fetch(ProductCriteria()).size)
         assertEquals(1, refreshes())

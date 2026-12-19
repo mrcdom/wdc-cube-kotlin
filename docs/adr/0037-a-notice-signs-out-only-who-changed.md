@@ -1,7 +1,7 @@
 # 0037. A notice that a user's sessions ended signs out only a user who changed
 
 - **Date:** 2026-12-02
-- **Status:** Accepted (amends [0036](0036-a-remote-view-follows-its-user.md))
+- **Status:** Accepted (amends [0036](0036-a-remote-view-follows-its-user.md)); amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): a page no longer keeps the stamp (it stays only on the server, with each persistent sign-in); a notice asks the page's own session, which a page signed in after the change has anew
 
 ## Context
 

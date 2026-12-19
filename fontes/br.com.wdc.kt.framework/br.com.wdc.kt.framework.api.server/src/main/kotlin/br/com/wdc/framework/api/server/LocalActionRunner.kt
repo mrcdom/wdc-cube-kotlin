@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server
 
+import kotlin.coroutines.cancellation.CancellationException
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ActionRunner
@@ -30,9 +31,24 @@ class LocalActionRunner<P : Any>(
         val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
         val start = TimeSource.Monotonic.markNow()
         val received = if (throughCodecs) copy(contract, action) else action
-        val answer = invoker.invoke(contract, received, caller(), clientAddress = null)
+        val answer = invoker.invoke(contract, received, callerOf(contract), clientAddress = null)
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))
+    }
+
+    /**
+     * Who calls, asked only for an action that is not public; what goes wrong finding out (a database that cannot be
+     * reached) is answered as the action's own failure would be.
+     */
+    private fun callerOf(contract: ActionContract<*, *, *>): P? {
+        if (contract.public) return null
+        return try {
+            caller()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw invoker.failureOf(contract, e)
+        }
     }
 
     private fun <O> copy(contract: ActionContract<ApiAction<O>, Any?, O>, action: ApiAction<O>): ApiAction<O> {

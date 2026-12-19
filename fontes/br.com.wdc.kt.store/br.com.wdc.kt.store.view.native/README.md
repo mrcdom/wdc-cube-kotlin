@@ -50,10 +50,10 @@ graph TD
 |---|---|---|---|
 | **Backend address** | the page's origin | `BuildConfig.BASE_URL` (`-PbaseUrl`, default `http://10.0.2.2:8080`) | `BACKEND_URL` of the launch environment (default `http://localhost:8080`) |
 | **Language** | `navigator.language` | `Locale.getDefault()` | the first of `NSLocale.preferredLanguages` |
-| **Saved session** | `window.sessionStorage` (ends with the tab) | `SharedPreferences`, encrypted with a key in the Android Keystore | the Keychain |
+| **Saved sign-in** (the persistent token) | `window.sessionStorage` (ends with the tab) | `SharedPreferences`, encrypted with a key in the Android Keystore | the Keychain |
 | **Address** | the hash, signed with HMAC; back and forward navigate | none | none |
 
-The three sign in through `/api/auth`, so the backend must run with `security.jwt.secret` set. Each entry point starts its first navigation with `RootPresenter.launchNavigation { RootKeys(app).flip() }` — in the presenters' scope, as an action of the application, without blocking the UI thread: the root view is mounted right away and repaints when the navigation arrives ([ADR 0029](../../../docs/adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired; the saved cart stays for the same user.
+The three sign in through the session's actions (`/api/auth/*`), so the backend must run with `security.jwt.secret` set; the API session lives in memory (`app.session`), and only its persistent token is saved, for the next run to open a new session with. Each entry point starts its first navigation with `RootPresenter.launchNavigation { RootKeys(app).flip() }` — in the presenters' scope, as an action of the application, without blocking the UI thread: the root view is mounted right away and repaints when the navigation arrives ([ADR 0029](../../../docs/adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired; the saved cart stays for the same user.
 
 ## Screens (Native Web version as reference)
 

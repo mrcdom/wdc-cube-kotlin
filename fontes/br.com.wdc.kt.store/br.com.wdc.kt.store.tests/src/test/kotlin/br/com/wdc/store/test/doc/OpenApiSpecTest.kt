@@ -158,7 +158,7 @@ class OpenApiSpecTest {
         assertFalse(responses.has("201"))
 
         env.loginAs("admin")
-        val response = send("POST", "/api/repo/product/insert", """{"name":"doc","price":1.5,"description":"d"}""", env.authClient!!.accessToken)
+        val response = send("POST", "/api/repo/product/insert", """{"name":"doc","price":1.5,"description":"d"}""", env.session!!.accessToken)
         assertEquals(200, response.statusCode())
     }
 
@@ -170,7 +170,7 @@ class OpenApiSpecTest {
         }
 
         env.loginAs("admin")
-        val token = env.authClient!!.accessToken
+        val token = env.session!!.accessToken
         fun served(response: HttpResponse<String>) =
             // a 404 with the application's error body is the route's answer ("row not found"); Javalin's is "no route"
             response.statusCode() != 405 && !(response.statusCode() == 404 && "Endpoint" in response.body())
@@ -219,7 +219,7 @@ class OpenApiSpecTest {
         }
 
         env.loginAs("admin")
-        val token = env.authClient!!.accessToken
+        val token = env.session!!.accessToken
         val stored = send("POST", "/api/repo/product/insert", """{"name":"doc","price":1.5,"description":"d"}""", token)
         val body = JsonParser.parseString(stored.body()).asJsonObject
         assertEquals(setOf("success", "id", "entity"), body.keySet())
@@ -244,7 +244,7 @@ class OpenApiSpecTest {
         assertEquals(RowCap.MAX_ROWS, collection.getAsJsonObject("limit").get("maximum").asInt)
 
         env.loginAs("admin")
-        val token = env.authClient!!.accessToken
+        val token = env.session!!.accessToken
         assertEquals(400, send("POST", "/api/repo/product/fetch", """{"limit":${RowCap.MAX_ROWS + 1}}""", token).statusCode())
         assertEquals(200, send("POST", "/api/repo/product/fetch", """{"limit":${RowCap.MAX_ROWS}}""", token).statusCode())
         assertEquals(400, send("POST", "/api/repo/product/fetch-page", """{"page":0}""", token).statusCode())
@@ -257,7 +257,7 @@ class OpenApiSpecTest {
 
         env.loginAs("admin")
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/repo/product/delete"))
-            .header("Authorization", "Bearer ${env.authClient!!.accessToken}")
+            .header("Authorization", "Bearer ${env.session!!.accessToken}")
             .header("X-Client-Id", "openapi-spec-test")
             .header("X-Request-Id", "r".repeat(IdempotentWrites.MAX_ID_LENGTH + 1))
             .POST(HttpRequest.BodyPublishers.ofString("""{"productId":-1}""")).build()
@@ -281,7 +281,7 @@ class OpenApiSpecTest {
 
         env.loginAs("admin")
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/api/repo/product/count"))
-            .header("Authorization", "Bearer ${env.authClient!!.accessToken}").header("X-Tx-Id", "no-such-transaction")
+            .header("Authorization", "Bearer ${env.session!!.accessToken}").header("X-Tx-Id", "no-such-transaction")
             .POST(HttpRequest.BodyPublishers.ofString("{}")).build()
         assertEquals(410, HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).statusCode())
     }

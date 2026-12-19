@@ -1,7 +1,7 @@
 # 0036. A remote view follows its user
 
 - **Date:** 2026-12-02
-- **Status:** Accepted (amends [0035](0035-a-login-is-one-users-however-it-is-typed.md)); amended by [0044](0044-the-store-calls-actions.md): security is always on, so there is always a session to follow
+- **Status:** Accepted (amends [0035](0035-a-login-is-one-users-however-it-is-typed.md)); amended by [0044](0044-the-store-calls-actions.md): security is always on, so there is always a session to follow; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): the remote sign-in keeps its API session, and the page asks that session (`SessionQuery`) instead of comparing a digest
 
 ## Context
 

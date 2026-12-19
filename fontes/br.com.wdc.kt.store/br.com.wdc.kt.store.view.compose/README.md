@@ -31,7 +31,7 @@ cd fontes
 ./gradlew :view-compose-ios:linkDebugFrameworkIosSimulatorArm64
 ```
 
-Each app needs the backend running (`./gradlew :backend:run`, port 8080) with `security.jwt.secret` set: the Compose apps sign in through `/api/auth`. How each one is pointed at another backend address is in its own README. The web, Android and iOS subprojects have a `deploy.sh` that builds and publishes or installs the app.
+Each app needs the backend running (`./gradlew :backend:run`, port 8080) with `security.jwt.secret` set: the Compose apps sign in through the session's actions (`/api/auth/*`). How each one is pointed at another backend address is in its own README. The web, Android and iOS subprojects have a `deploy.sh` that builds and publishes or installs the app.
 
 ## What the module holds
 

@@ -25,8 +25,7 @@ import br.com.wdc.store.persistence.client.HttpPurchaseItemRepository
 import br.com.wdc.store.persistence.client.HttpPurchaseRepository
 import br.com.wdc.store.persistence.client.HttpUserRepository
 import br.com.wdc.store.persistence.client.OkHttpTransport
-import br.com.wdc.store.persistence.client.RestAuthClient
-import br.com.wdc.store.persistence.client.RestConfig
+import br.com.wdc.store.test.util.TestSession
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -52,16 +51,14 @@ class LiveBackendSmokeTest {
         CryptoProvider.BEAN.set(JceCryptoProvider())
 
         val transport = OkHttpTransport(baseUrl!!)
-        val config = RestConfig(transport)
-        val auth = RestAuthClient(config)
-        config.setAuthClientInstance(auth)
+        val session = TestSession(transport).attach()
         val users = HttpUserRepository(transport)
         val products = HttpProductRepository(transport)
         val purchases = HttpPurchaseRepository(transport)
         val items = HttpPurchaseItemRepository(transport)
 
-        // login
-        auth.login("fulano", "fulano")
+        // login: the session's actions
+        assertNotNull(session.signIn("fulano", "fulano"))
         val me = users.fetch(UserCriteria()).single()
         assertEquals("fulano", me.userName)
         assertNull(me.password)
@@ -108,6 +105,6 @@ class LiveBackendSmokeTest {
         assertEquals(listOf(catalog[0].name, catalog[1].name), newest.items!!.map { it.product!!.name })
         assertEquals(2, items.count(PurchaseItemCriteria().withPurchaseId(purchaseId)))
 
-        auth.logout()
+        session.logout()
     }
 }

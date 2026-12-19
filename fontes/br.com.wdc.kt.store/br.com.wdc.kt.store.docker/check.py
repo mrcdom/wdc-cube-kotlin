@@ -78,11 +78,13 @@ check("each instance sees the other on the mesh",
 session = sign_in(NGINX, "admin", "admin")
 token = session["accessToken"]
 check("signed in through nginx", bool(token))
-check("the token works on instance A", call(STORE_A, "/api/repo/product/count", {}, token)[0] == 200)
-check("and on instance B", call(STORE_B, "/api/repo/product/count", {}, token)[0] == 200)
-call(STORE_A, "/api/auth/logout", {"refreshToken": session["refreshToken"]})
+check("the token works on instance A", call(STORE_A, "/api/session", token=token)[0] == 200)
+check("and on instance B", call(STORE_B, "/api/session", token=token)[0] == 200)
+call(STORE_A, "/api/auth/logout", {"token": session["refreshToken"], "persistentToken": session.get("persistentToken")})
 time.sleep(1)
-check("signed out on A, the token is refused by B (the mesh told it)", call(STORE_B, "/api/repo/product/count", {}, token)[0] == 401)
+check("signed out on A, the token is refused by B (the mesh told it)", call(STORE_B, "/api/session", token=token)[0] == 401)
+check("and the persistent sign-in no longer resumes a session",
+      call(NGINX, "/api/auth/resume", {"token": session.get("persistentToken", "")})[0] == 401)
 
 check("the instances' mesh is not reachable through nginx", call(NGINX, "/cluster")[0] == 404)
 check("nor with a slash at the end", call(NGINX, "/cluster/")[0] == 404)

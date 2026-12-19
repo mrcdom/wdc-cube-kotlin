@@ -49,7 +49,7 @@ class AuthHostileInputProperties {
         fun restoreLimit() = StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
 
         private val HTTP: HttpClient = HttpClient.newHttpClient()
-        private val AUTH = listOf("/api/auth/challenge", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout")
+        private val AUTH = listOf("/api/auth/challenge", "/api/auth/login", "/api/auth/resume", "/api/auth/refresh", "/api/auth/logout")
 
         private fun b64(json: String): String =
             Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray(StandardCharsets.UTF_8))

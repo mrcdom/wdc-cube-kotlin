@@ -4,7 +4,7 @@ The WDC Store's actions: what its presenters ask of the server, and nothing else
 
 **Platforms:** JVM, Android, iOS, JS, wasmJs
 
-A package per subject holds its actions and its `XxxStructs` (the error enum and what more than one action uses); a structure only one action uses is nested in it. Every action is for the user who calls it, the one the session says: none takes a user id.
+A package per subject holds its actions and its `XxxStructs` (the error enum and what more than one action uses); a structure only one action uses is nested in it. Every action is for the user who calls it, the one the session says: none takes a user id. The session itself is made of actions too (package `session`, [ADR 0046](../../../docs/adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)): all public but `SessionQuery`.
 
 | Action | Route (under `/api`) | Answers | Errors |
 |---|---|---|---|
@@ -15,6 +15,12 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
+| `SignInChallenge(userName)` | `POST /auth/challenge` (body `{"userName"}`) | The nonce, salt and iterations of a SCRAM-SHA-256 sign-in (`Challenge`); **public** | — |
+| `SignIn(credentials)` | `POST /auth/login` (body `{"userName", "proof", "nonce"}`) | `SignedIn`: the user (`SessionUser`: id, name, roles), the access and refresh tokens, when the access token expires, the intent signing key, the server's signature and a persistent token; **public** | `session.INVALID_CREDENTIALS` |
+| `SessionResume(token)` | `POST /auth/resume` (body `{"token"}`, the persistent token) | `SignedIn`, a new session; **public** | `session.INVALID_CREDENTIALS` |
+| `SessionRenew(token)` | `POST /auth/refresh` (body `{"token"}`, the refresh token) | `SignedIn`, the refresh token replaced; **public** | `session.INVALID_CREDENTIALS` |
+| `SignOut(token)` | `POST /auth/logout` (body `{"token"}`, the refresh token) | Nothing; **public** | — |
+| `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
 
 `StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
 
@@ -42,4 +48,12 @@ src/commonMain/kotlin/br/com/wdc/store/api/
     ├── PurchasesPageQuery.kt  # with PurchasePage, PurchaseSummary
     ├── ReceiptQuery.kt        # with Receipt, ReceiptLine
     └── PurchaseCreate.kt      # with Checkout, PurchaseLine
+└── session/
+    ├── SessionStructs.kt      # session.INVALID_CREDENTIALS, SessionToken, SessionUser, SignedIn
+    ├── SignInChallenge.kt     # with UserName, Challenge
+    ├── SignIn.kt              # with Credentials
+    ├── SessionResume.kt
+    ├── SessionRenew.kt
+    ├── SignOut.kt
+    └── SessionQuery.kt
 ```

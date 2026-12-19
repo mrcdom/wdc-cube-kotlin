@@ -247,11 +247,11 @@ sequenceDiagram
     SCH->>CR: snapshot change → recomposition
     Note over View: Renders: spinner + disabled fields
 
-    P->>API: CredentialsCheck(userName, password).run() — SCRAM over /api/auth
-    API-->>P: Subject(id, nickName), both from the sign-in's answer
+    P->>API: app.signIn(userName, password) — the session's actions, SCRAM over /api/auth
+    API-->>P: SignedIn: the user (id, name, roles) and the session's tokens
 
+    P->>P: app.startSession(signedIn), then HomeKeys(app).flip()
     P->>S: scope.loading = false
-    P->>P: app.startSession(subject), then HomeKeys(app).flip()
     Note over P: CubeNavigation commit → HomePresenter created,<br/>LoginPresenter released
     Note over View: RootScope.content = HomeScope → RenderSlot draws HomeView.<br/>LoginView leaves the composition and takes its updater back
 ```
@@ -346,7 +346,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
 
     // Runs in every navigation, before the first step
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        if (initialization) restoreSubjectFromSession()
+        if (initialization) resumeSession()  // once per run: a new session from the persistent token, if one is kept
         if (deepest) {                       // navigation to the root itself: the restricted area decides (home or login)
             RestrictedKeys(this, intent).flip()
             return false
@@ -394,15 +394,17 @@ sequenceDiagram
     Main->>Compose: Shows StoreApp(app)
 ```
 
-The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application restores the signed-in user and the session's tokens from the platform's `SessionStorage`.
+The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the platform's `SessionStorage` keeps one (`RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`RestRepositoryBootstrap.initialize`), which carries the token of the application's session (`app.session.accessToken`).
 
 ### Desktop (JVM)
 
 ```kotlin
 fun main() {
-    initializePlatform(baseUrl)  // JSON, HTTP, Crypto, Scheduler; baseUrl is the system property "baseUrl"
+    lateinit var app: DesktopRootPresenter
+    // JSON, HTTP, Crypto, Scheduler; baseUrl is the system property "baseUrl"; the calls carry the session's token
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = DesktopRootPresenter()
+    app = DesktopRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -426,13 +428,14 @@ fun main() {
 
 ```kotlin
 fun main() {
-    initializePlatform(baseUrl)
+    lateinit var app: ComposeRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = ComposeRootPresenter()
+    app = ComposeRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
-    restoreAuthState(app)  // the intent signing secret, before the first address is verified
 
     app.launchNavigation {
+        app.resumeSession()  // the user's intent signing key, before the first address is verified
         val hash = getLocationHash()
         if (hash.isNotBlank()) app.safeGo(hash) else RootKeys(app).flip()
     }
@@ -464,10 +467,10 @@ fun main() {
 ```kotlin
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        initializePlatform(BuildConfig.BASE_URL)
+        val actions = initializePlatform(BuildConfig.BASE_URL) { app.session.accessToken }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs))
+        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -489,9 +492,10 @@ class MainActivity : ComponentActivity() {
 
 ```kotlin
 fun MainViewController(baseUrl: String): UIViewController {
-    initializePlatform(baseUrl)
+    lateinit var app: IosRootPresenter
+    val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    val app = IosRootPresenter()
+    app = IosRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }
     app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -510,10 +514,10 @@ fun MainViewController(baseUrl: String): UIViewController {
 
 ### A session that ends
 
-The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). The application listens to the authentication service (`SessionListener`, in `RootPresenter`), the same way on every platform:
+The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `RootPresenter.session`), the same way on every platform:
 
-- **renewed** — the tokens kept in `SessionStorage` are replaced, since the old refresh token no longer works;
-- **lost** — the user and the tokens are forgotten and the application goes to the login (`launchNavigation`, after the call that found it out), where `LoginScope.errorMessage` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
+- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more (`StoreActionCalls.call`); the tokens live in memory, and only the persistent token is kept in `SessionStorage` (`RootPresenter.AUTH_TOKEN_KEY`), to resume the session on the next run;
+- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.errorMessage` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
 
@@ -548,7 +552,7 @@ An address change runs as an action of the application (`launchNavigation`): it 
 
 The HMAC signature ensures that manually tampered URLs are rejected: an address whose signature does not verify is replaced by the current one. The signing secret is:
 - **Before login:** a fixed anonymous key
-- **After login:** the user's secret, received from the server with the session's tokens
+- **After login:** the user's secret, received from the server with the session's tokens (`app.session.intentSignKey`); a reload resumes the session from the persistent token before the first navigation, so the address it opens is verified with the user's key
 
 ---
 
@@ -585,14 +589,14 @@ private suspend fun onEnter() {
     scope.loading = true  // → UI shows spinner (the view is the scope's updater)
 
     try {
-        val subject = CredentialsCheck(
+        val signedIn = app.signIn(
             userName = scope.userName ?: "",
             password = scope.password ?: "",
-        ).run()
+        )
         scope.loading = false
 
-        if (subject?.id != null) {
-            app.startSession(subject)
+        if (signedIn != null) {
+            app.startSession(signedIn)
             HomeKeys(app).flip()
         } else {
             alertUserOrPasswordNotRecognize()  // scope.errorMessage = Message.errorUserOrPasswordNotRecognized()

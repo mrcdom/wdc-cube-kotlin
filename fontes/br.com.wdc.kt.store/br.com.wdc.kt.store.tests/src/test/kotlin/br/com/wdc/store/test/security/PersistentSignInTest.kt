@@ -1,0 +1,148 @@
+package br.com.wdc.store.test.security
+
+import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
+import br.com.wdc.store.persistence.security.PersistentLoginStore
+import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
+import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
+import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
+import br.com.wdc.store.test.util.TestEnvironment
+import br.com.wdc.store.test.util.TestEnvironmentExtension
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.time.Duration
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.extension.RegisterExtension
+
+/**
+ * The persistent sign-in: a random token the client keeps between runs, which the server knows only by its digest
+ * (`EN_PERSISTENT_LOGIN`). It signs the user in again on the next run; a sign-out ends it, even for a copy kept
+ * elsewhere; so does a change of the user, and a token given for what the user no longer is, or expired, is refused and
+ * forgotten.
+ */
+class PersistentSignInTest {
+
+    companion object {
+        private val env = TestEnvironment("wedocode-store-persistent-sign-in", jwtSecret = "persistent-sign-in-secret-0123456789-01")
+
+        @JvmField
+        @RegisterExtension
+        val envExtension = TestEnvironmentExtension(env)
+    }
+
+    private val storage = JvmSessionStorage()
+    private val app = RootPresenterMock(storage)
+    private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
+
+    private fun dsl() = StoreDSLContext.BEAN.get()
+
+    @BeforeEach
+    fun noPersistentSignIns() {
+        dsl().deleteFrom(EN_PERSISTENT_LOGIN).execute()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        app.release()
+    }
+
+    private suspend fun signIn(): RestrictedViewMock {
+        LoginKeys(app).flip()
+        val login = LoginViewMock.cast(app.getRootView()!!.contentView)
+        login.scope.userName = "fulano"
+        login.scope.password = "fulano"
+        login.scope.onEnter()
+        return RestrictedViewMock.cast(app.getRootView()!!.contentView)
+    }
+
+    private fun keptToken(): String = assertNotNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+
+    private fun digestOf(token: String): String =
+        Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray(StandardCharsets.UTF_8)))
+
+    private fun persistentSignInsOfFulano() = dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.USERID.eq(DBReset.FULANO_ID))
+
+    @Test
+    fun aSignIn_keepsOnTheServerOnlyTheTokensDigest(): Unit = runBlocking {
+        signIn()
+        val token = keptToken()
+
+        assertEquals(1, persistentSignInsOfFulano())
+        assertEquals(1, dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.TOKEN_HASH.eq(digestOf(token))))
+        assertEquals(0, dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.TOKEN_HASH.eq(token)), "not the token itself")
+    }
+
+    @Test
+    fun theKeptToken_signsTheUserInAgain_onTheNextRun(): Unit = runBlocking {
+        signIn()
+        val nextRun = RootPresenterMock(storage)
+        try {
+            nextRun.resumeSession()
+            assertEquals(DBReset.FULANO_ID, nextRun.subject?.id)
+            assertEquals(true, nextRun.session.isOpen)
+        } finally {
+            nextRun.release()
+        }
+    }
+
+    @Test
+    fun signingOut_endsThePersistentSignIn_evenForACopyKeptElsewhere(): Unit = runBlocking {
+        val home = signIn()
+        val copy = keptToken()
+
+        home.scope.onExit()
+
+        assertEquals(0, persistentSignInsOfFulano())
+        assertNull(server.loginWithPersistentToken(copy), "a copy no longer signs anyone in")
+    }
+
+    @Test
+    fun aChangeOfTheUser_endsTheirPersistentSignIns(): Unit = runBlocking {
+        signIn()
+        val copy = keptToken()
+
+        server.endSessionsOf(DBReset.FULANO_ID)
+
+        assertEquals(0, persistentSignInsOfFulano())
+        assertNull(server.loginWithPersistentToken(copy))
+    }
+
+    @Test
+    fun aTokenGivenForWhatTheUserNoLongerIs_isRefused_andForgotten(): Unit = runBlocking {
+        signIn()
+        val token = keptToken()
+        // as if the password changed while the sign-in that gave it was being made
+        dsl().update(EN_PERSISTENT_LOGIN).set(EN_PERSISTENT_LOGIN.STAMP, "what the user was before")
+            .where(EN_PERSISTENT_LOGIN.TOKEN_HASH.eq(digestOf(token))).execute()
+
+        assertNull(server.loginWithPersistentToken(token))
+        assertEquals(0, persistentSignInsOfFulano())
+    }
+
+    @Test
+    fun anExpiredToken_isRefused_andForgotten() {
+        val expired = PersistentLoginStore(ttl = Duration.ofSeconds(-1))
+        val token = expired.create(DBReset.FULANO_ID, "stamp")
+
+        assertNull(expired.find(token))
+        assertEquals(0, persistentSignInsOfFulano())
+    }
+
+    @Test
+    fun aTokenTheServerNeverGave_signsNoOneIn(): Unit = runBlocking {
+        assertNull(server.loginWithPersistentToken("made-up"))
+        assertNull(server.loginWithPersistentToken(""))
+    }
+}

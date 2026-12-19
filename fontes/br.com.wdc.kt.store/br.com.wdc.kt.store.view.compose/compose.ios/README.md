@@ -124,7 +124,7 @@ let baseUrl = ProcessInfo.processInfo.environment["BACKEND_URL"] ?? "http://192.
 
 ## Language and session
 
-The texts follow the device's language (Compose's `Locale.current`): Brazilian Portuguese or, for any other, US English. The session survives closing the app: `IosPersistentSessionStorage` keeps it on the Keychain. When the server no longer renews it, the app goes back to the login with a notice.
+The texts follow the device's language (Compose's `Locale.current`): Brazilian Portuguese or, for any other, US English. The sign-in survives closing the app: `IosPersistentSessionStorage` keeps its persistent token on the Keychain, and the next run opens a new session with it. When the server no longer renews it, the app goes back to the login with a notice.
 
 ## Building from the terminal (without the Xcode UI)
 

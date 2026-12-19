@@ -18,7 +18,7 @@ import br.com.wdc.store.presentation.i18n.errorTooManySignIns
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
 import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.store.presentation.presenter.open.login.calls.CredentialsCheck
+import br.com.wdc.store.presentation.presenter.signIn
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 
 class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
@@ -111,11 +111,8 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
         scope.errorCode = 0
         scope.errorMessage = null
 
-        val subject = try {
-            CredentialsCheck(
-                userName = scope.userName ?: "",
-                password = scope.password ?: "",
-            ).run()
+        val signedIn = try {
+            app.signIn(userName = scope.userName ?: "", password = scope.password ?: "")
         } catch (caught: Exception) {
             scope.loading = false
             when (caught) {
@@ -129,7 +126,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
             return
         }
 
-        if (subject == null || subject.id == null) {
+        if (signedIn == null) {
             scope.loading = false
             app.subject = null
             alertUserOrPasswordNotRecognize()
@@ -139,7 +136,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
         // The credentials are checked apart from the way to the home: the home may fail to open (the navigation is
         // then undone, and the login is back as it was), and then the sign-in is undone too, and the login says so.
         // The fields stay disabled (loading) until the home opened or the sign-in was undone.
-        app.startSession(subject)
+        app.startSession(signedIn)
         try {
             HomeKeys(app).flip()
             scope.loading = false

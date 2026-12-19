@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
@@ -15,12 +16,15 @@ import br.com.wdc.store.api.purchase.PurchaseCreate
 import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
+import br.com.wdc.store.api.session.SessionQuery
+import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
+import kotlinx.coroutines.CancellationException
 
 /*
  * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
@@ -82,13 +86,65 @@ suspend fun RootPresenter.checkout(checkoutId: String, items: List<CartItem>): L
 }
 
 /**
- * Runs [action], and turns three errors every action may answer into the exceptions the presentation already treats
- * on its own: a lost session ([UnauthenticatedException], which takes the user to the login), a server that cannot
- * reach its data ([OfflineException]) and too many calls ([TooManyRequestsException], with the seconds to wait). Any
- * other error stays an [ApiException], for the caller or the error message.
+ * Signs [userName] in ([StoreSession.signIn]); `null` when the user or the password is wrong. A server that cannot reach
+ * its data is an [OfflineException], too many attempts a [TooManyRequestsException] with the seconds to wait.
  */
-private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = try {
-    actions.run(action)
+suspend fun RootPresenter.signIn(userName: String, password: String): SignedIn? = presentationErrors {
+    session.signIn(userName, password)
+}
+
+/**
+ * Signs the user out unless the session still stands: for when the user's sessions were ended — the password, the
+ * roles or the login changed, or the user was deleted — or such a notice may have been missed. The session is asked
+ * for ([SessionQuery]); one the server ended takes the user to the login, as any action refused for it does ([call]).
+ * A server that cannot answer leaves the user signed in: the next action tells.
+ */
+suspend fun RootPresenter.signOutIfChanged() {
+    if (subject == null) return
+    try {
+        call(SessionQuery())
+    } catch (_: UnauthenticatedException) {
+        // the session ended: already forgotten, on the way to the login
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LOG.warn("The signed-in user could not be checked: {}", e.message)
+    }
+}
+
+/**
+ * Runs [action] for the session. An action refused for its token (`api.SESSION_EXPIRED`) renews the session and goes
+ * **once** more ([StoreSession.renew]); a session the server will not renew takes the user to the login
+ * ([RootPresenter.sessionLost]), and the action fails with [UnauthenticatedException].
+ */
+private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = presentationErrors {
+    val token = session.accessToken
+    try {
+        actions.run(action)
+    } catch (refused: ApiException) {
+        if (refused.error != Api.Error.SESSION_EXPIRED || action.contract.public) throw refused
+        if (!session.renew(token)) {
+            sessionLost()
+            throw refused
+        }
+        try {
+            actions.run(action)
+        } catch (again: ApiException) {
+            // refused with a token just renewed: the session ended meanwhile
+            if (again.error == Api.Error.SESSION_EXPIRED) sessionLost()
+            throw again
+        }
+    }
+}
+
+/**
+ * Turns three errors every action may answer into the exceptions the presentation already treats on its own: a lost
+ * session ([UnauthenticatedException], which takes the user to the login), a server that cannot reach its data
+ * ([OfflineException]) and too many calls ([TooManyRequestsException], with the seconds to wait). Any other error stays
+ * an [ApiException], for the caller or the error message.
+ */
+private suspend fun <T> presentationErrors(block: suspend () -> T): T = try {
+    block()
 } catch (caught: ApiException) {
     throw when (caught.error) {
         Api.Error.SESSION_EXPIRED -> UnauthenticatedException(caught.message ?: caught.error.message)
@@ -98,3 +154,5 @@ private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = try {
         else -> caught
     }
 }
+
+private val LOG = Log.getLogger("StoreActionCalls")

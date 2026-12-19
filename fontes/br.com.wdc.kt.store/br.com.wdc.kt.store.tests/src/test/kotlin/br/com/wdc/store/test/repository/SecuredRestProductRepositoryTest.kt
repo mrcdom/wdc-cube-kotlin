@@ -94,7 +94,7 @@ class SecuredRestProductRepositoryTest {
     @Test
     fun manager_writesAndDeletesProducts() = runBlocking {
         env.loginAs("admin")
-        val manager = User().apply { userName = "manager"; password = env.authClient!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
+        val manager = User().apply { userName = "manager"; password = env.session!!.encryptPassword("m4nager"); name = "Mary Major"; roles = "MANAGER" }
         assertTrue(env.userRepo.insert(manager))
         env.loginAs("manager", "m4nager")
 
