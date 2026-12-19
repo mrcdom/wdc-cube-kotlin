@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.repository
 
-import br.com.wdc.framework.domain.action.ActionAnswer
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiCall
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -39,7 +40,7 @@ class HttpRepositoryAnswerTest {
         override var refreshHandler: (suspend (staleToken: String) -> Boolean)? = null
         override var onAuthFailure: (() -> Unit)? = null
         override val clientId: String = "answering-client"
-        override suspend fun post(path: String, body: String, public: Boolean): ActionAnswer = error("unexpected call: $path")
+        override suspend fun send(call: ApiCall): ApiAnswer = error("unexpected call: ${call.uri}")
 
         override suspend fun postJson(path: String, body: String): String = this.body
         override suspend fun postJsonNullable(path: String, body: String): String? = this.body

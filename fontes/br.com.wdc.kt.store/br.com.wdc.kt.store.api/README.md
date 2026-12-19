@@ -1,0 +1,45 @@
+# store-api
+
+The WDC Store's actions: what its presenters ask of the server, and nothing else ([ADR 0045](../../../docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)). Each action is a class with its contract as companion ([`framework-api`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md)), with the structures it answers. No entity, repository or persistence is here: the presentation depends on this module without seeing the server.
+
+**Platforms:** JVM, Android, iOS, JS, wasmJs
+
+A package per subject holds its actions and its `XxxStructs` (the error enum and what more than one action uses); a structure only one action uses is nested in it. Every action is for the user who calls it, the one the session says: none takes a user id.
+
+| Action | Route (under `/api`) | Answers | Errors |
+|---|---|---|---|
+| `ProductListQuery(limit)` | `GET /products?limit` | The products by name, without descriptions (`ProductItem`) | — |
+| `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
+| `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
+| `ProductImageQuery(productId)` | `GET /products/{productId}/image` | The image, as bytes; **public** | `product.NOT_FOUND` |
+| `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
+| `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
+| `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
+
+`StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
+
+```kotlin
+// in a presenter (StoreActionCalls.kt of :store-presentation)
+val product = app.actions.run(ProductQuery(productId)).product
+```
+
+Depends on `framework-api` only. The implementations are the server's: [`:store-api-impl`](../br.com.wdc.kt.store.api.impl/README.md).
+
+## Files
+
+```
+src/commonMain/kotlin/br/com/wdc/store/api/
+├── StoreApi.kt                # StoreApi.ALL: every contract
+├── CodecFields.kt             # The fields of one JSON object, for the codecs
+├── product/
+│   ├── ProductStructs.kt      # product.NOT_FOUND, ProductItem
+│   ├── ProductListQuery.kt
+│   ├── ProductQuery.kt
+│   ├── ProductPricesQuery.kt  # with ProductPrice
+│   └── ProductImageQuery.kt
+└── purchase/
+    ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND
+    ├── PurchasesPageQuery.kt  # with PurchasePage, PurchaseSummary
+    ├── ReceiptQuery.kt        # with Receipt, ReceiptLine
+    └── PurchaseCreate.kt      # with Checkout, PurchaseLine
+```

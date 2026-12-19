@@ -1,5 +1,6 @@
 dependencies {
     api(project(":framework-persistence"))
+    api(project(":framework-api-server"))
     api(libs.javalin)
     api(libs.gson)
     implementation(libs.kotlin.reflect)

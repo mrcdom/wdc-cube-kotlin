@@ -1,6 +1,6 @@
 package br.com.wdc.store.android
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent

@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.transaction
 
-import br.com.wdc.framework.domain.action.ActionAnswer
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiCall
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.domain.exception.BusinessException
@@ -39,7 +40,7 @@ class LostCommitOutcomeTest {
         override var refreshHandler: (suspend (staleToken: String) -> Boolean)? = null
         override var onAuthFailure: (() -> Unit)? = null
         override val clientId: String = "scripted-client"
-        override suspend fun post(path: String, body: String, public: Boolean): ActionAnswer = error("unexpected call: $path")
+        override suspend fun send(call: ApiCall): ApiAnswer = error("unexpected call: ${call.uri}")
 
         /** The calls made, by the last segment of their path (`begin`, `commit`, `status`, `rollback`). */
         val calls = ArrayList<String>()

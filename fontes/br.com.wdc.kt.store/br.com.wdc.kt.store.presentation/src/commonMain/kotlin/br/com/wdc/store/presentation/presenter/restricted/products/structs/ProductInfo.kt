@@ -1,7 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.products.structs
 
-import br.com.wdc.store.domain.action.ProductDetails
-import br.com.wdc.store.domain.action.ProductSummary
+import br.com.wdc.store.api.product.ProductStructs.ProductItem
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
@@ -24,16 +23,11 @@ class ProductInfo : ScopeValue {
     }
 
     companion object {
-        /** A product of a list: no description. */
-        fun of(product: ProductSummary): ProductInfo = ProductInfo().also {
-            it.id = product.id
-            it.name = product.name
-            it.price = product.price
-            it.image = imageOf(product.id)
-        }
-
-        /** A product whole; without a description it stays `null`, and each view decides: no made-up text. */
-        fun of(product: ProductDetails): ProductInfo = ProductInfo().also {
+        /**
+         * A product as the server sent it. A list brings no description, and a product without one neither: it stays
+         * `null`, and each view decides; no made-up text.
+         */
+        fun of(product: ProductItem): ProductInfo = ProductInfo().also {
             it.id = product.id
             it.name = product.name
             it.price = product.price

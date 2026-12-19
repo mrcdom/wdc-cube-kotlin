@@ -1,7 +1,7 @@
 # 0043. The presentation calls actions; the repositories stay in the server
 
 - **Date:** 2026-12-18
-- **Status:** Accepted. Once the WDC Store has moved to actions, it supersedes [0006](0006-access-control-at-the-rest-boundary.md), [0008](0008-remote-transactions-over-rest.md), [0025](0025-one-remote-transaction-per-user-at-a-time.md) and [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md), and amends [0007](0007-repositories-and-resource-calls.md), [0009](0009-suspending-http-on-every-client.md) and [0024](0024-a-call-is-carried-out-once.md) (its remote transactions go; its writes carried out once stay)
+- **Status:** Accepted. Once the WDC Store has moved to actions, it supersedes [0006](0006-access-control-at-the-rest-boundary.md), [0008](0008-remote-transactions-over-rest.md), [0025](0025-one-remote-transaction-per-user-at-a-time.md) and [0027](0027-the-outcome-of-a-remote-commit-is-asked-about.md), and amends [0007](0007-repositories-and-resource-calls.md), [0009](0009-suspending-http-on-every-client.md) and [0024](0024-a-call-is-carried-out-once.md) (its remote transactions go; its writes carried out once stay); amended by [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (each action is a REST route declared in a contract module, and every failure is an `ApiException` with a code)
 
 ## Context
 

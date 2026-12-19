@@ -1,6 +1,7 @@
 dependencies {
     api(project(":store-presentation"))
     api(project(":store-persistence"))
+    api(project(":store-api-impl"))
     api(project(":store-scripts"))
     api(project(":framework-commons"))
     api(project(":framework-cube-remote-backend"))

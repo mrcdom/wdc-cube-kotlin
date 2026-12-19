@@ -1,6 +1,7 @@
 package br.com.wdc.store.persistence.client
 
-import br.com.wdc.framework.domain.action.ActionAnswer
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiCall
 
 /**
  * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, session token,
@@ -14,8 +15,8 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     override var onAuthFailure: (() -> Unit)? = null
     override val clientId: String = newId()
 
-    /** An answer of the server: the status and the body as it came. */
-    class Answer(val status: Int, val body: ByteArray) {
+    /** An answer of the server: the status, the body as it came and the headers (any case). */
+    class Answer(val status: Int, val body: ByteArray, val headers: Map<String, String> = emptyMap()) {
         val ok: Boolean get() = status in 200..299
         fun text(): String = body.decodeToString()
     }
@@ -48,14 +49,17 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     override suspend fun getJsonPublic(path: String): String =
         send("GET", path, null, null, authorization = null, txId = null, requestId = newId()).textOrThrow()
 
-    override suspend fun post(path: String, body: String, public: Boolean): ActionAnswer {
-        val bytes = body.encodeToByteArray()
-        val answer = if (public) {
-            send("POST", path, bytes, JSON_CONTENT_TYPE, authorization = null, txId = null, requestId = newId())
+    override suspend fun send(call: ApiCall): ApiAnswer {
+        val method = call.method.name
+        val bytes = call.body?.encodeToByteArray()
+        val contentType = if (bytes != null) JSON_CONTENT_TYPE else null
+        val accept = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE
+        val answer = if (call.public) {
+            send(method, call.uri, bytes, contentType, authorization = null, txId = null, requestId = newId(), accept = accept)
         } else {
-            session("POST", path, bytes, JSON_CONTENT_TYPE)
+            session(method, call.uri, bytes, contentType, accept)
         }
-        return ActionAnswer(answer.status, answer.text())
+        return ApiAnswer(answer.status, answer.body, answer.headers)
     }
 
     override suspend fun getBytes(path: String): ByteArray? {
@@ -81,11 +85,11 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
      * The call has one id ([REQUEST_HEADER]), the same when it is repeated with the new token: it is one call, which
      * the server carries out once.
      */
-    private suspend fun session(method: String, path: String, body: ByteArray?, contentType: String?): Answer {
+    private suspend fun session(method: String, path: String, body: ByteArray?, contentType: String?, accept: String? = null): Answer {
         val txId = currentTxId()
         val token = accessTokenSupplier?.invoke()
         val requestId = newId()
-        val first = send(method, path, body, contentType, token?.let { "Bearer $it" }, txId, requestId)
+        val first = send(method, path, body, contentType, token?.let { "Bearer $it" }, txId, requestId, accept)
         if (first.status != 401 || token == null) return first
 
         if (refreshHandler?.invoke(token) != true) {
@@ -93,7 +97,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
             return first
         }
         val renewed = accessTokenSupplier?.invoke()
-        return send(method, path, body, contentType, renewed?.let { "Bearer $it" }, txId, requestId)
+        return send(method, path, body, contentType, renewed?.let { "Bearer $it" }, txId, requestId, accept)
     }
 
     private suspend fun send(
@@ -104,6 +108,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         authorization: String?,
         txId: String?,
         requestId: String,
+        accept: String? = null,
     ): Answer {
         val headers = LinkedHashMap<String, String>()
         headers[CLIENT_HEADER] = clientId
@@ -111,6 +116,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         if (contentType != null && body != null) headers["Content-Type"] = contentType
         if (authorization != null) headers["Authorization"] = authorization
         if (txId != null) headers[TX_HEADER] = txId
+        if (accept != null) headers["Accept"] = accept
         return exchange(method, baseUrl + path, headers, body)
     }
 
@@ -121,6 +127,17 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     }
 
     companion object {
+        /**
+         * The headers of an answer written one per line, `name: value` (how the browser's `fetch` gives them to the
+         * JS and Wasm transports). A value cannot hold a line break, so the lines split them apart.
+         */
+        fun headersOfLines(lines: String): Map<String, String> = buildMap {
+            for (line in lines.split('\n')) {
+                val colon = line.indexOf(':')
+                if (colon > 0) put(line.substring(0, colon).trim(), line.substring(colon + 1).trim())
+            }
+        }
+
         const val JSON_CONTENT_TYPE = "application/json; charset=utf-8"
         const val OCTET_CONTENT_TYPE = "application/octet-stream"
     }

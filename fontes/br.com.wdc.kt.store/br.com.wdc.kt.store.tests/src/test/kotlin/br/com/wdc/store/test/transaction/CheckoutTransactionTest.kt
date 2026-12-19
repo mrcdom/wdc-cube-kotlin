@@ -1,7 +1,9 @@
 package br.com.wdc.store.test.transaction
 
-import br.com.wdc.framework.domain.action.Action
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.domain.product.Product
@@ -136,7 +138,8 @@ class CheckoutTransactionTest {
         val cart = aCart()
 
         withACheckoutThatFailsAfterItsWrites {
-            assertThrows(IllegalStateException::class.java) { runBlocking { cart.commit(fulano()) } }
+            assertThrows(ApiException::class.java) { runBlocking { cart.commit(fulano()) } }
+                .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
         }
 
         assertEquals(2, purchases(), "the purchase was stored without its items")
@@ -151,7 +154,8 @@ class CheckoutTransactionTest {
         StoreTransactions.BEAN.set(null)
         try {
             withACheckoutThatFailsAfterItsWrites {
-                assertThrows(IllegalStateException::class.java) { runBlocking { aCart().commit(fulano()) } }
+                assertThrows(ApiException::class.java) { runBlocking { aCart().commit(fulano()) } }
+                    .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
             }
         } finally {
             StoreTransactions.BEAN.set(transactions)
@@ -200,8 +204,8 @@ class CheckoutTransactionTest {
         val real = app.actions
         var lose = true
         app.actions = object : ActionRunner {
-            override suspend fun <Q, R> run(action: Action<Q, R>, request: Q): R {
-                val answer = real.run(action, request)
+            override suspend fun <O> run(action: ApiAction<O>): O {
+                val answer = real.run(action)
                 if (lose) {
                     lose = false
                     throw OfflineException(java.io.IOException("the answer is lost"))
@@ -229,8 +233,8 @@ class CheckoutTransactionTest {
         val real = app.actions
         var lose = true
         app.actions = object : ActionRunner {
-            override suspend fun <Q, R> run(action: Action<Q, R>, request: Q): R {
-                val answer = real.run(action, request)
+            override suspend fun <O> run(action: ApiAction<O>): O {
+                val answer = real.run(action)
                 if (lose) {
                     lose = false
                     throw OfflineException(java.io.IOException("the answer is lost"))

@@ -1,6 +1,6 @@
 package br.com.wdc.framework.rest.openapi
 
-import br.com.wdc.framework.domain.doc.ApiDoc
+import br.com.wdc.framework.api.doc.ApiDoc
 import java.lang.reflect.Field
 import java.lang.reflect.Type
 import kotlin.reflect.javaType
@@ -18,6 +18,13 @@ class OperationDoc {
     var description: String? = null
     var operationId: String? = null
     var deprecated: Boolean = false
+
+    /**
+     * Whether the operation needs the caller's credentials, when the route says otherwise to the pipeline: a route
+     * that is public to the pipeline but refuses an anonymous call itself (an action that is not public). `null` =
+     * what the route's access says.
+     */
+    var requiresAuthentication: Boolean? = null
     val tags = ArrayList<String>()
 
     internal val parameters = ArrayList<Any>()

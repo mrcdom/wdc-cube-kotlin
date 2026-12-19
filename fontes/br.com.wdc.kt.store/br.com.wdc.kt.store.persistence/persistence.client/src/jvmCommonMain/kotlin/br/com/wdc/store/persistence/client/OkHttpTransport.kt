@@ -58,7 +58,7 @@ class OkHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
 
                 override fun onResponse(call: Call, response: Response) {
                     val answer = try {
-                        response.use { Answer(it.code, it.body?.bytes() ?: ByteArray(0)) }
+                        response.use { r -> Answer(r.code, r.body?.bytes() ?: ByteArray(0), r.headers.associate { it.first to it.second }) }
                     } catch (e: IOException) {
                         continuation.resumeWithException(BusinessException.wrap("Network error: $method $url", e))
                         return

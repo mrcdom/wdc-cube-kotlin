@@ -1,7 +1,10 @@
 package br.com.wdc.framework.rest.error
 
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.domain.action.ActionException
+import br.com.wdc.framework.api.ApiErrorBody
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter
+import br.com.wdc.framework.rest.RawJson
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
@@ -33,7 +36,7 @@ fun interface ExceptionHandler<in E : Throwable> {
  * | `InvalidRequestException` (includes malformed parameters and bodies) | 400 |
  * | `AuthenticationException` (no credential, or credential refused) | `unauthenticatedStatus` (default 401) |
  * | `UnauthenticatedException` (an action that needs a caller, called without one) | `unauthenticatedStatus` |
- * | `ActionException` (a failure the action declares) | its `error.status`, with `"code"` in the body (when [errorBody] is a map) |
+ * | `ApiException` (an action's failure) | its `error.status`, with the body `{"code", "message", "params"}` (not [errorBody]) and `Retry-After` on a 429 with `seconds` |
  * | `AccessDeniedException` | 403 |
  * | `NotFoundException` | 404 |
  * | `TransactionConflictException` (including a remote transaction in use by another request) | 409 |
@@ -63,10 +66,13 @@ class ExceptionMapping {
         status(InvalidRequestException::class.java, 400)
         on(AuthenticationException::class.java) { e, r -> ErrorResponse(unauthenticatedStatus, errorBody(unauthenticatedStatus, e.message, r)) }
         on(UnauthenticatedException::class.java) { e, r -> ErrorResponse(unauthenticatedStatus, errorBody(unauthenticatedStatus, e.message, r)) }
-        on(ActionException::class.java) { e, r ->
-            val status = e.error.status
-            val body = errorBody(status, e.message, r)
-            ErrorResponse(status, if (body is Map<*, *>) body + ("code" to e.error.code) else body)
+        on(ApiException::class.java) { e, _ ->
+            // an action's failure is its own body, whatever the API's errorBody: what the action's client reads
+            val out = JsonStreamWriter()
+            ApiErrorBody.write(out, ApiErrorBody.of(e))
+            val seconds = e.params["seconds"]
+            val headers = if (e.error.status == 429 && seconds != null) mapOf("Retry-After" to seconds) else emptyMap()
+            ErrorResponse(e.error.status, RawJson(out.result()), headers)
         }
         status(AccessDeniedException::class.java, 403)
         status(NotFoundException::class.java, 404)

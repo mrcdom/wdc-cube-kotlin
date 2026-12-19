@@ -32,7 +32,9 @@ class JsHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
                 throw BusinessException("Network error: $method $url: ${e.message}")
             }
             val buffer = response.arrayBuffer().unsafeCast<Promise<ArrayBuffer>>().await()
-            return Answer(response.status.unsafeCast<Int>(), Int8Array(buffer).unsafeCast<ByteArray>())
+            val headerLines: dynamic = js("(function (h) { var out = []; h.forEach(function (v, k) { out.push(k + ': ' + v); }); return out.join('\\n'); })")
+            val headers = headersOfLines(headerLines(response.headers).unsafeCast<String>())
+            return Answer(response.status.unsafeCast<Int>(), Int8Array(buffer).unsafeCast<ByteArray>(), headers)
         } catch (e: CancellationException) {
             controller.abort()
             throw e

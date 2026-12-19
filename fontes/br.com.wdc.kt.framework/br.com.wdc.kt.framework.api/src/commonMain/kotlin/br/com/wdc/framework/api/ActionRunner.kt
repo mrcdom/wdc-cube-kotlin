@@ -1,0 +1,119 @@
+package br.com.wdc.framework.api
+
+import br.com.wdc.framework.commons.serialization.JsonStreamReader
+import kotlin.time.TimeSource
+
+/**
+ * Runs actions for one presentation, which holds one: in the server's process (`LocalActionRunner`, of
+ * `framework-api-server`) or over REST ([HttpActionRunner]). The presenter does not know which, and there is no state
+ * of the actions anywhere else: each application is given its runner.
+ */
+interface ActionRunner {
+    suspend fun <O> run(action: ApiAction<O>): O
+}
+
+/** One call of an action as it goes over the wire. */
+class ApiCall(
+    val method: HttpMethod,
+    /** The path under the transport's server, with its query string: `/api/products/42`. */
+    val uri: String,
+    /** The body as JSON, or `null`. */
+    val body: String?,
+    /** The action runs without a session: the call goes without credentials. */
+    val public: Boolean,
+    /** The answer is bytes (`Accept: application/octet-stream`), not JSON. */
+    val acceptsBytes: Boolean,
+)
+
+/** What a call answered: its status, its body as bytes and its headers. */
+class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, String> = emptyMap()) {
+    /** The headers, by lower-case name. */
+    val headers: Map<String, String> = headers.mapKeys { it.key.lowercase() }
+
+    /** The body as text. */
+    fun text(): String = body.decodeToString()
+
+    /** The header [name], whatever its case. */
+    fun header(name: String): String? = headers[name.lowercase()]
+}
+
+/**
+ * Sends a call to the server. The transport owns the credentials: it sends the session's token on a call that is not
+ * [ApiCall.public], renews the token once when it is refused (401), sends `X-Request-Id` on a write — the same on a
+ * retry — and throws when no answer came.
+ */
+interface ActionTransport {
+    suspend fun send(call: ApiCall): ApiAnswer
+}
+
+/**
+ * Runs actions over REST, under [basePath] of the transport's server: the action's route with its path and query
+ * values, the body as JSON, the answer read through the action's codec and its outcome made of the reply, with the
+ * server's time (`Server-Timing`) and the call's.
+ *
+ * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
+ * error when the action declares the code or it is one of [Api.Error]. A failure without a code — the server's
+ * pipeline answered before the action (a refused token, the per-minute limit) — is the [Api.Error] of its status.
+ * Anything else is a mismatch between the two ends: [IllegalStateException].
+ */
+class HttpActionRunner(
+    private val transport: ActionTransport,
+    private val basePath: String = DEFAULT_BASE_PATH,
+) : ActionRunner {
+
+    override suspend fun <O> run(action: ApiAction<O>): O {
+        @Suppress("UNCHECKED_CAST")
+        val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
+        contract.validate()
+        val request = ActionRequest()
+        contract.write(request, action)
+        val call = ApiCall(contract.method, basePath + request.uri(contract.route), request.bodyJson, contract.public, contract.answer.bytes)
+        val start = TimeSource.Monotonic.markNow()
+        val answer = transport.send(call)
+        val total = start.elapsedNow()
+        if (answer.status !in 200..299) throw failure(contract, answer)
+        val body = bodyOf(contract, answer)
+        val timing = ApiTiming(ApiTiming.serverOf(answer.header(Api.SERVER_TIMING_HEADER)), total)
+        return contract.outcome(ApiReply(body, timing, answer.headers))
+    }
+
+    private fun bodyOf(contract: ActionContract<*, *, *>, answer: ApiAnswer): Any? {
+        val codec = contract.answer.codec
+        return when {
+            contract.answer.bytes -> answer.body
+            contract.answer.void -> Unit
+            answer.status == 204 || answer.body.isEmpty() -> {
+                check(codec is Codecs.Nullable<*>) { "$contract answered no body, and its answer is not optional" }
+                null
+            }
+            else -> try {
+                codec.read(JsonStreamReader(answer.text()))
+            } catch (e: RuntimeException) {
+                throw IllegalStateException("$contract answered a body that is not what it declares: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun failure(contract: ActionContract<*, *, *>, answer: ApiAnswer): RuntimeException {
+        val body = try {
+            ApiErrorBody.read(JsonStreamReader(answer.text()))
+        } catch (e: RuntimeException) {
+            null
+        }
+        if (body != null) {
+            val error = contract.error(body.code)
+                ?: return IllegalStateException("$contract answered ${body.code}, which the action does not declare: ${body.message}")
+            return ApiException(error, body.message, body.params)
+        }
+        val error = Api.Error.entries.firstOrNull { it.status == answer.status }
+            ?: return IllegalStateException("$contract answered ${answer.status} without a failure body")
+        val retryAfter = answer.header("Retry-After")
+        val params = if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null) mapOf("seconds" to retryAfter) else emptyMap()
+        return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), params)
+    }
+
+    companion object {
+        /** Where the server's actions are, unless said otherwise. */
+        const val DEFAULT_BASE_PATH = "/api"
+    }
+}

@@ -1,0 +1,48 @@
+# framework-api-server
+
+The server side of the actions declared with [`framework-api`](../br.com.wdc.kt.framework.api/README.md) (JVM): what each one does, for whom, and the one path every call takes, from the server's own process or over REST ([ADR 0045](../../../docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)).
+
+Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-server` (from 0.6.0). Brings along `framework-api` and `framework-domain` (for the transaction service and the domain's exceptions).
+
+| Type | What it is |
+|---|---|
+| `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user): `on(contract) { action -> … }`. `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, or two take the same method and route. |
+| `ApiContext<P>` | What an implementation gets besides the action: the `caller` (from the session, never from the request; `null` for a public action), `requireCaller()`, the client's address (`null` in process), and `header(name, value)` for the answer. |
+| `ApiInvoker<P>` | Does an action: one that is not public without a caller is `api.SESSION_EXPIRED`; a write (`POST`, `PUT`, `PATCH`, `DELETE`) runs in a `required` transaction of the service it is given, a `GET` without one of its own; every failure leaves as an `ApiException`. The domain's exceptions become the `Api.Error` they mean (`OfflineException` `UNAVAILABLE`, `AccessDeniedException` `FORBIDDEN`, `UnauthenticatedException` `SESSION_EXPIRED`, `TooManyRequestsException` `TOO_MANY_REQUESTS` with `seconds`, `NotFoundException` `NOT_FOUND`, `InvalidRequestException` `INVALID_INPUT`); anything else is `api.INTERNAL`, logged, with no message for the client. It answers the body, the headers the implementation added and the time it took. |
+| `LocalActionRunner<P>` | An `ActionRunner` in the server's process, for the caller its function gives at each call (a remote view's presenters hold one). The outcome is made by the contract, as over REST, with both times measured here. `throughCodecs = true` sends the action and the answer through the contract's codecs, so a test in process proves them too. |
+
+**The access rule lives in the implementation**: what it reads and writes is the caller's, never an id the request names. The repositories under it answer whatever they are asked.
+
+## Example
+
+```kotlin
+// the server: what each action does, for whom
+val registry = ApiRegistry<Long>().apply {
+    on(OrderQuery) { action ->
+        orders.find(action.orderId)?.takeIf { it.customer == requireCaller() }
+            ?: throw ApiException(OrderStructs.Error.NOT_FOUND)    // someone else's is one that does not exist
+    }
+    on(PlaceOrder) { action -> orders.place(action.order, owner = requireCaller()) }
+    requireExactly(ORDER_CONTRACTS)
+}
+val invoker = ApiInvoker(registry) { transactions }   // a write runs in one transaction of this service
+
+// inside the server: the same actions, in process, for the session's user
+val actions: ActionRunner = LocalActionRunner(invoker) { session.userId }
+
+// over REST, with framework-rest: each contract at its route under /api
+RestApi { actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.id } }
+```
+
+## Files
+
+```
+src/main/kotlin/br/com/wdc/framework/api/server/
+├── ApiRegistry.kt        # ApiContext, ApiImpl, ApiRegistry
+├── ApiInvoker.kt         # ApiInvoker: the caller, the transaction, the failures
+└── LocalActionRunner.kt  # LocalActionRunner
+src/test/kotlin/br/com/wdc/framework/api/server/
+├── Orders.kt             # The contract of the tests
+├── ShopImpls.kt          # Its implementations, in memory
+└── ApiInvokerTest.kt
+```

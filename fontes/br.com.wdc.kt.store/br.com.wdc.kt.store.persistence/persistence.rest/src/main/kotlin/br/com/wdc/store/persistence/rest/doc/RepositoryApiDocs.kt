@@ -29,8 +29,8 @@ object RepositoryApiDocs {
     private val DESCRIPTION = """
         REST access to the Store repositories. Every entity has the same operations, and the client
         and the server read and write with the same codecs. The Store's own clients do not use it:
-        they call the actions (`/api/action/…`, tag Actions), each a use case for the user the token
-        names.
+        they call the actions (`/api/products…`, `/api/purchases…`, tags product and purchase), each a
+        use case for the user the token names.
 
         **Criteria.** Each filterable field is sent as a `Criterion`: an object carrying one or more
         comparison requests. Requests on the same field combine with `AND`, or with `OR` when the field
@@ -63,7 +63,7 @@ object RepositoryApiDocs {
         client sends again gets the first one's answer and is not made twice.
 
         **Security.** The server always runs with a JWT secret: `/api/repo`, `/api/tx` and
-        `/api/action` require `Authorization: Bearer <accessToken>` (the product image is public to
+        the actions require `Authorization: Bearer <accessToken>` (the product image is public to
         read) and `/api/auth` gives the token. Without `security.jwt.secret` it does not start, unless
         its configuration says `security.insecure = true` (a local run): then it makes a secret of its
         own at startup, and a restart signs everyone out. What each role may do with each entity — the rows it reaches, the fields it
@@ -118,7 +118,9 @@ object RepositoryApiDocs {
         config.version = "1.0.0"
         config.description = DESCRIPTION
         entities.forEach { config.tag(it.name, it.scope) }
-        config.tag("Actions", "The use cases of the presentation, for the user the token names.")
+        // the actions are tagged by their subject
+        config.tag("product", "The catalog, as the presentation reads it: actions for the user the token names.")
+        config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("Transaction", "Client-driven remote transactions.")
         config.tag("Auth", "Challenge–response login.")
         config.schemas.putAll(schemas(entities))

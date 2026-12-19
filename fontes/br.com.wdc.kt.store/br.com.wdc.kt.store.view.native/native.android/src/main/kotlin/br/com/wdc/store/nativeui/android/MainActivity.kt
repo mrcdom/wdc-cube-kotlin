@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.android
 
-import br.com.wdc.framework.domain.action.ActionRunner
+import br.com.wdc.framework.api.ActionRunner
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle

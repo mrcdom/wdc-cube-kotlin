@@ -1,6 +1,6 @@
 package br.com.wdc.framework.rest.openapi
 
-import br.com.wdc.framework.domain.doc.ApiDoc
+import br.com.wdc.framework.api.doc.ApiDoc
 import com.google.gson.FieldNamingStrategy
 import com.google.gson.annotations.SerializedName
 import java.lang.reflect.Field

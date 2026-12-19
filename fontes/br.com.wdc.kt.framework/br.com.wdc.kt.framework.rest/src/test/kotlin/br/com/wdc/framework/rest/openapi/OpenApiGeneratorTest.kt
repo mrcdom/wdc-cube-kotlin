@@ -5,7 +5,7 @@ import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import br.com.wdc.framework.domain.doc.ApiDoc
+import br.com.wdc.framework.api.doc.ApiDoc
 import com.google.gson.annotations.SerializedName
 import java.math.BigDecimal
 import java.time.LocalDate

@@ -24,7 +24,7 @@ class WasmHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
             // fetch rejects only when the server could not be reached; any status is an answer
             throw BusinessException("Network error: $method $url: ${e.message}")
         }
-        return Answer(jsResultStatus(result), jsUint8ArrayToByteArray(jsResultData(result)))
+        return Answer(jsResultStatus(result), jsUint8ArrayToByteArray(jsResultData(result)), headersOfLines(jsResultHeaders(result).toString()))
     }
 }
 
@@ -32,7 +32,11 @@ class WasmHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
 
 @JsFun("""(method, url, headers, body, signal) =>
     fetch(url, { method: method, headers: headers, body: body === null ? undefined : body, signal: signal })
-        .then(response => response.arrayBuffer().then(buffer => ({ status: response.status, data: new Uint8Array(buffer) })))""")
+        .then(response => response.arrayBuffer().then(buffer => ({
+            status: response.status,
+            data: new Uint8Array(buffer),
+            headers: Array.from(response.headers.entries()).map(([k, v]) => k + ': ' + v).join('\n'),
+        })))""")
 private external fun jsFetch(method: JsString, url: JsString, headers: JsAny, body: JsAny?, signal: JsAny): Promise<JsAny>
 
 @JsFun("() => new AbortController()")
@@ -52,6 +56,9 @@ private external fun jsSetString(o: JsAny, k: JsString, v: JsString)
 
 @JsFun("(r) => r.status")
 private external fun jsResultStatus(r: JsAny): Int
+
+@JsFun("(r) => r.headers")
+private external fun jsResultHeaders(r: JsAny): JsString
 
 @JsFun("(r) => r.data")
 private external fun jsResultData(r: JsAny): JsAny

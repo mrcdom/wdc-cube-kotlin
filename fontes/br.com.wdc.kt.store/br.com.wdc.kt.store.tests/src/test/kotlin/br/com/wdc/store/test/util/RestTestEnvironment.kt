@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.util
 
-import br.com.wdc.framework.domain.action.ActionRunner
-import br.com.wdc.framework.domain.action.HttpActionRunner
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.store.persistence.rest.ProductImageCache
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
