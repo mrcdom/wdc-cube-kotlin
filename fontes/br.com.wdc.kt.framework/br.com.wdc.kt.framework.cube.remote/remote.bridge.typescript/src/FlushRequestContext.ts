@@ -6,9 +6,18 @@ import {
   CLOSE_SESSION_INVALID,
   CLOSE_TAKEN_OVER,
   KEEP_ALIVE_INTERVAL,
+  PENDING_HOLD_MS,
   PROTOCOL_VERSION,
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
+
+/** What the host sends that a page draws (the rest of a message is the channel's). */
+type HostMessage = {
+  uri?: string
+  pending?: boolean
+  scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
+  releasedViews?: string[]
+}
 
 export class FlushRequestContext {
   private readonly app: ScopeCoordinator
@@ -43,6 +52,13 @@ export class FlushRequestContext {
   private submittingTimer = 0
   private submittingTimeout = 0
   private userRequestIds = new Set<number>()
+  /**
+   * The messages held since a navigation's message that said more is coming (`"pending": true` with a new `uri`), in
+   * the order they came; `null` when nothing is held. They are drawn together when one comes that does not say so, or
+   * after `PENDING_HOLD_MS`: the user sees the screen they were on, then the new one with its data.
+   */
+  private held: HostMessage[] | null = null
+  private holdTimer = 0
   /** The messages going out, one after the other: each waits for its secrets to be ciphered. */
   private sending: Promise<void> = Promise.resolve()
 
@@ -178,6 +194,7 @@ export class FlushRequestContext {
       if (this.socket !== null && this.socket !== socket) {
         return
       }
+      this.drawHeld()
       this.socket = null
       this.helloSent = false
       this.helloAnswered = false
@@ -236,6 +253,7 @@ export class FlushRequestContext {
     socket.onclose = (event: CloseEvent) => {
       // the host does not know this session: a new page, with the session the host plants with it
       if (event.code === CLOSE_SESSION_INVALID) {
+        this.drawHeld()
         app.sessionInvalid()
         return
       }
@@ -296,22 +314,65 @@ export class FlushRequestContext {
         app.dataSecurity.completeHandshake(response.serverKey, app.id).catch(CAUTHED)
       }
 
-      if (response.uri) {
-        app.path = response.uri
-        window.location.href = `#${response.uri}`
-      }
-
-      if (response.scopes) {
-        app.applyScopes(response.scopes)
-      }
-
-      // after the scopes that let go of them
-      if (response.releasedViews) {
-        app.viewGarbageCollector.released(response.releasedViews)
-      }
+      me.hold(response)
 
       me.flush()
-      me.setSubmitting(me.userRequestIds.size > 0)
+      // a held screen stays busy: the user does not act on the one being left
+      me.setSubmitting(me.userRequestIds.size > 0 || me.held !== null)
+    }
+  }
+
+  /**
+   * Draws `response`, or holds it: a navigation's message that says more is coming is held, with the ones after it,
+   * until one does not say so or `PENDING_HOLD_MS` pass. A navigation is a message whose place (its `uri` up to the
+   * `?`) is not the one shown: the host sends the `uri` with every answer, and an action that only changes the
+   * parameters (another page of a list) stays on the same screen, drawn at once.
+   */
+  private hold(response: HostMessage) {
+    const pending = response.pending === true
+    if (this.held) {
+      this.held.push(response)
+      if (!pending) {
+        this.drawHeld()
+      }
+      return
+    }
+    if (pending && response.uri && placeOf(response.uri) !== placeOf(this.app.path)) {
+      this.held = [response]
+      this.holdTimer = window.setTimeout(() => this.drawHeld(), PENDING_HOLD_MS)
+      return
+    }
+    this.draw(response)
+  }
+
+  /** Draws what is held, in the order it came. */
+  private drawHeld() {
+    const held = this.held
+    if (!held) {
+      return
+    }
+    this.held = null
+    window.clearTimeout(this.holdTimer)
+    for (const response of held) {
+      this.draw(response)
+    }
+    this.setSubmitting(this.userRequestIds.size > 0)
+  }
+
+  private draw(response: HostMessage) {
+    const { app } = this
+    if (response.uri) {
+      app.path = response.uri
+      window.location.href = `#${response.uri}`
+    }
+
+    if (response.scopes) {
+      app.applyScopes(response.scopes)
+    }
+
+    // after the scopes that let go of them
+    if (response.releasedViews) {
+      app.viewGarbageCollector.released(response.releasedViews)
     }
   }
 
@@ -399,4 +460,13 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = window.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
+}
+
+/** The place an address names: the `uri` up to its parameters. */
+function placeOf(uri: string | null | undefined): string {
+  if (!uri) {
+    return ''
+  }
+  const q = uri.indexOf('?')
+  return q === -1 ? uri : uri.substring(0, q)
 }

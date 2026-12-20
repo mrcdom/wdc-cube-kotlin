@@ -1,0 +1,69 @@
+{
+  "description": "A navigation whose loads are still on their way: the host says so (`pending`). The client holds that message, and the ones after it, until one does not say so, and draws them together: the user sees the screen they were on, then the new one with its data. An action's message on the same screen that says more is coming is drawn at once, even when it changes the address's parameters (another page of a list): a navigation is a change of place, the `uri` up to its `?`.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "protocol": 1 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 1,
+        "uri": "first?sign=a",
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "first?sign=a" } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:open", "event": ["c0ffee000001:1:1"] } },
+    {
+      "receive": {
+        "requestId": "${open}",
+        "uri": "second?sign=b",
+        "pending": true,
+        "scopes": [
+          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:2" },
+          { "id": "c0ffee000001:2", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "contentViewId": "c0ffee000001:1" } } },
+    { "expectNoView": "c0ffee000001:2" },
+    {
+      "receive": {
+        "requestId": "${open}",
+        "uri": "second?sign=b",
+        "pending": false,
+        "scopes": [{ "id": "c0ffee000001:2", "count": 5, "rowsViewIds": [] }]
+      }
+    },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "contentViewId": "c0ffee000001:2" } } },
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 5 } } },
+    { "fire": { "vsid": "c0ffee000001:2", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:add", "event": ["c0ffee000001:2:1"] } },
+    {
+      "receive": {
+        "requestId": "${add}",
+        "uri": "second?sign=b",
+        "pending": true,
+        "scopes": [{ "id": "c0ffee000001:2", "count": 6, "rowsViewIds": [] }]
+      }
+    },
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 6 } } },
+    { "fire": { "vsid": "c0ffee000001:2", "event": 2 } },
+    { "expectSent": { "requestId": "$capture:page", "event": ["c0ffee000001:2:2"] } },
+    {
+      "receive": {
+        "requestId": "${page}",
+        "uri": "second?page=2&sign=c",
+        "pending": true,
+        "scopes": [{ "id": "c0ffee000001:2", "count": 7, "rowsViewIds": [] }]
+      }
+    },
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 7 } } }
+  ]
+}

@@ -256,6 +256,7 @@ Version 1. The client sends its version in the handshake (`protocol`, with `clie
 
 - **`scopes`**: only the views that changed (dirty tracking)
 - **`uri`**: the current navigation fragment, signed (for the browser history)
+- **`pending`**: after `uri`; `true` while a load off the turn of the actions is still on its way (the Home's products, ADR 0050), and `false` once in the first message after the last one is answered — with no `scopes` if nothing else changed; left out otherwise. Both bridges hold a message that says `pending: true` and whose place (its `uri` up to the `?`) is not the one shown, keeping the previous screen and the page busy, along with the messages after it; they draw them all together, in order, when one without `pending: true` comes, after 1 second, or when the socket fails or closes, so the user does not see an empty screen first. A message on the place shown (an action that only changes the parameters, as another page of purchases) is drawn at once (ADR 0051)
 - **Fields**: in the scope's declaration order, after `id`; `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` (the login's password) never go
 - **References between views**: `*ViewId` fields point to other views, `*ViewIds` fields to a list of views (the cart rows, `rowsViewIds`, empty included). A view created while writing a message (a scope sent for the first time) goes out in the same message
 - **`releasedViews`**: the ids of the views the server released since the last message (their scopes left the screen), after `scopes`, only when there are any. The server will never send them again; the client drops each one at once, or as soon as it leaves the screen if it is still mounted
@@ -286,6 +287,7 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
     override fun b64Decipher(b64Text: String) = remote.dataSecurity.b64Decipher(b64Text)
     override fun updateHistory() = remote.updateHistory()
+    override fun deliveriesSettled() = remote.deliveriesSettled()   // the loads off the turn answered: `pending: false`
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; release → remote.release(), then super.release()
     // actions = LocalActionRunner(StoreApiImpls.invoker) { StoreCaller of session.accessToken: user and roles }: as over HTTP
@@ -577,12 +579,12 @@ sequenceDiagram
 
     Resp-->>WS: JSON with scopes of Root, Home,<br/>ProductsPanel, PurchasesPanel
 
-    WS-->>React: uri=home?sign=… + scopes=[...]
-    React->>React: Updates browser history
-    React->>React: Renders Home screen
+    WS-->>React: uri=home?sign=… + pending=true + scopes=[...]
+    React->>React: A new place and pending: holds it<br/>(the login stays on screen, busy, for up to 1 s)
 
-    Note over LPres: The products' answer, in a turn of its own:<br/>products.products = … marks ProductsPanel dirty<br/>(when it came before the response, it went in the response)
-    WS-->>React: Server push: scopes=[ProductsPanel]
+    Note over LPres: The products' answer, in a turn of its own:<br/>products.products = … marks ProductsPanel dirty<br/>(when it came before the response, it went in the response, without pending)
+    WS-->>React: Server push: pending=false + scopes=[ProductsPanel]
+    React->>React: Draws both, in order: updates browser history,<br/>renders the Home screen with its products
 
     User->>User: Sees the main screen with products
 ```

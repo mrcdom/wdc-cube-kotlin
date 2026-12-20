@@ -69,12 +69,14 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Lkotlinx/coroutines/Deferred;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun commitComputedState ()V
+	protected fun deliveriesSettled ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun flip$default (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun forEachPresenter (Lkotlin/jvm/functions/Function1;)V
 	public fun getAttribute (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun getDeliveriesPending ()I
 	public final fun getFragment ()Ljava/lang/String;
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getPlaces ()Ljava/util/List;

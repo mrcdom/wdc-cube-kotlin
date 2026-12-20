@@ -56,5 +56,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) | An action for some roles declares them and checks them in its implementation | Accepted |
 | [0049](0049-the-error-a-scope-shows-is-one-field.md) | The error a scope shows is one field: its code and its message together | Accepted; amends [0021](0021-ui-texts-in-one-catalog.md) |
 | [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
+| [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md) | A remote client holds a navigation until its loads come, for at most a second | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

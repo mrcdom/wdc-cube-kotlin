@@ -113,6 +113,9 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
         offTurn.launch { call() }
     }
 
+    /** The last load answered: the client, told more was coming, is told nothing is. */
+    override fun deliveriesSettled() = remote.deliveriesSettled()
+
     override fun release() {
         offTurn.cancel()
         val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)

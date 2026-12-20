@@ -24,7 +24,18 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         /** The close code of a socket another one took the session from: the page stops. */
         const val TAKEN_OVER = 4002.toShort()
+
+        /** The longest a navigation's message is held while its loads are on their way. */
+        const val HOLD_MS = 1_000
     }
+
+    /**
+     * The messages held since a navigation's message that said more is coming (`"pending": true` with a new `uri`),
+     * in the order they came; `null` when nothing is held. They are drawn together when one comes that does not say
+     * so, or after [HOLD_MS]: the user sees the screen they were on, then the new one with its data.
+     */
+    private var held: MutableList<dynamic>? = null
+    private var holdTimer = 0
 
     private var socket: WebSocket? = null
     private val requests = HashMap<Int, dynamic>()
@@ -146,6 +157,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             ended = true
             // the end of a socket another one replaced says nothing of the connection
             if (socket != null && socket !== ws) return
+            drawHeld()
             socket = null
             bridge.isConnected = false
             stopKeepAliveChecks()
@@ -190,6 +202,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
         ws.onerror = { disconnected(it) }
         ws.onclose = { event ->
+            // what this socket brought and was held is drawn; a socket another one replaced holds nothing of it
+            if (socket == null || socket === ws) drawHeld()
             val code = (event as CloseEvent).code
             if (code == SESSION_INVALID) {
                 // the host does not know this session: a new page, with the session the host plants with it
@@ -251,6 +265,48 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             lastProcessedId = i
         }
 
+        hold(response)
+
+        flush()
+        // a held screen stays busy: the user does not act on the one being left
+        setSubmitting(userRequestIds.isNotEmpty() || held != null)
+    }
+
+    /**
+     * Draws [response], or holds it: a navigation's message that says more is coming is held, with the ones after it,
+     * until one does not say so or [HOLD_MS] pass. A navigation is a message whose place (its `uri` up to the `?`)
+     * is not the one shown: the host sends the `uri` with every answer, and an action that only changes the
+     * parameters (another page of a list) stays on the same screen, drawn at once.
+     */
+    private fun hold(response: dynamic) {
+        val pending = response.pending == true
+        val waiting = held
+        if (waiting != null) {
+            waiting.add(response)
+            if (!pending) drawHeld()
+            return
+        }
+        val uri = response.uri
+        if (pending && uri != null && uri != undefined && placeOf(uri as String) != placeOf(bridge.path)) {
+            held = mutableListOf(response)
+            holdTimer = window.setTimeout({ drawHeld() }, HOLD_MS)
+            return
+        }
+        draw(response)
+    }
+
+    /** Draws what is held, in the order it came. */
+    private fun drawHeld() {
+        val waiting = held ?: return
+        held = null
+        window.clearTimeout(holdTimer)
+        waiting.forEach { draw(it) }
+        setSubmitting(userRequestIds.isNotEmpty())
+    }
+
+    private fun placeOf(uri: String?): String = uri?.substringBefore('?') ?: ""
+
+    private fun draw(response: dynamic) {
         val uri = response.uri
         if (uri != null && uri != undefined) {
             bridge.path = uri as String
@@ -261,9 +317,6 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         if (response.releasedViews != undefined) {
             bridge.collector.released(response.releasedViews.unsafeCast<Array<String>>().toList())
         }
-
-        flush()
-        setSubmitting(userRequestIds.isNotEmpty())
     }
 
     private fun initKeepAliveChecks() {
