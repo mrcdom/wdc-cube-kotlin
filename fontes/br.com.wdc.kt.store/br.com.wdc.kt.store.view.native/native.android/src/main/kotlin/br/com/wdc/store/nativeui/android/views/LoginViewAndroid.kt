@@ -188,7 +188,7 @@ class LoginViewAndroid(app: AndroidNativeRootPresenter, scope: LoginScope) : Abs
 
     override fun doUpdate() {
         val loading = scope.loading
-        val error = scope.errorMessage
+        val error = scope.error?.message
 
         if (loading != lastLoading) {
             lastLoading = loading

@@ -2,6 +2,7 @@ package br.com.wdc.store.presentation.presenter.open.login
 
 import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
 
 class LoginScope : Scope() {
@@ -13,8 +14,7 @@ class LoginScope : Scope() {
 
     var userName: String? by field(null)
     var password: String? by field(null, sent = false)
-    var errorCode: Int by field(0)
-    var errorMessage: Message? by field(null)
+    var error: ScopeError<Message>? by field(null)
     var loading: Boolean by field(false)
 
     /**

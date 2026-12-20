@@ -1,12 +1,12 @@
 package br.com.wdc.store.view.remote.react.kotlin.views
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import br.com.wdc.store.view.remote.react.kotlin.util.message
-import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
+import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
+import br.com.wdc.store.view.remote.react.kotlin.util.errorText
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import mui.icons.material.LocalMall
 import mui.material.Alert
 import mui.material.Avatar
@@ -166,7 +166,7 @@ val LoginView = FC<RemoteViewProps> { props ->
                         }
 
                         // Error message
-                        val errorMessage = scope.message("errorMessage")
+                        val errorMessage = scope.errorText()
                         if (!errorMessage.isNullOrBlank()) {
                             Alert {
                                 severity = "error"

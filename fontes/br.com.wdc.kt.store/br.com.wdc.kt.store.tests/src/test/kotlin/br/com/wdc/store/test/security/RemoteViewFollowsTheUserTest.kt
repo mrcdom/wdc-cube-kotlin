@@ -130,7 +130,7 @@ class RemoteViewFollowsTheUserTest {
             for (scope in scopes) {
                 val fields = scope.asJsonObject
                 val id = fields["id"]?.asString ?: continue
-                if (id.startsWith(LoginScope.VID + ":") && fields["errorCode"]?.asInt == SESSION_EXPIRED) return id
+                if (id.startsWith(LoginScope.VID + ":") && fields["error"]?.asJsonObject?.get("code")?.asInt == SESSION_EXPIRED) return id
             }
         }
         fail("the browser never got the login with the notice that the session expired")
@@ -142,7 +142,7 @@ class RemoteViewFollowsTheUserTest {
         assertNull(page.app.subject, "the application forgot the user")
         val shown = page.app.scope.content
         assertTrue(shown is LoginScope, "the application shows the login, not ${shown?.let { it::class.simpleName }}")
-        assertEquals(SESSION_EXPIRED, shown.errorCode)
+        assertEquals(SESSION_EXPIRED, shown.error?.code)
         assertTrue(page.client.views.none { it.startsWith(HomeScope.VID + ":") }, "the browser was told to drop the home")
         return login
     }

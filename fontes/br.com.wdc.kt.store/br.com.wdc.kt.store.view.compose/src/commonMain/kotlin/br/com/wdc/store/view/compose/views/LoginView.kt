@@ -101,7 +101,7 @@ fun LoginView(scope: LoginScope) {
                     keyboardActions = KeyboardActions(onDone = { safeCall { scope.onEnter() } })
                 )
 
-                val errorMessage = scope.errorMessage
+                val errorMessage = scope.error?.message
                 if (errorMessage != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),

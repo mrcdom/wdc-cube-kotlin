@@ -256,7 +256,7 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
         priceEditor.hidden = !scope.priceEditable
 
         // Error
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != null) {
             errorLabel.text = textOf(errorMessage)
             errorLabel.hidden = false

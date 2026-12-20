@@ -55,7 +55,7 @@ fun ProductView(scope: ProductScope) {
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(StoreTokens.Spacing.Md.dp)
             ) {
-                    val errorMessage = scope.errorMessage
+                    val errorMessage = scope.error?.message
                     if (errorMessage != null) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),

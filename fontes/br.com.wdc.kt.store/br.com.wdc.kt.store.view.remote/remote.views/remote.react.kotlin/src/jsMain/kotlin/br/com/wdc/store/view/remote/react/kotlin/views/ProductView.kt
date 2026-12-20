@@ -1,13 +1,13 @@
 package br.com.wdc.store.view.remote.react.kotlin.views
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import br.com.wdc.store.view.remote.react.kotlin.util.message
-import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
+import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
+import br.com.wdc.store.view.remote.react.kotlin.util.errorText
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.util.productImagePath
 import br.com.wdc.store.view.remote.react.kotlin.util.stripHtml
 import mui.icons.material.Add
@@ -91,7 +91,7 @@ val ProductView = FC<RemoteViewProps> { props ->
                 direction = responsive(StackDirection.column)
                 spacing = responsive(2)
 
-                val errorMessage = scope.message("errorMessage")
+                val errorMessage = scope.errorText()
                 if (!errorMessage.isNullOrEmpty()) {
                     Alert {
                         severity = "error"

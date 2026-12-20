@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -234,7 +235,7 @@ class HomePurchasesPanelTest {
 
             assertEquals(0, panel().page, "both purchases fit the first page: it is the last one")
             assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
-            assertEquals(0, home().scope.errorCode)
+            assertNull(home().scope.error)
             assertEquals(null, app.scope.errorMessage)
         }
     }

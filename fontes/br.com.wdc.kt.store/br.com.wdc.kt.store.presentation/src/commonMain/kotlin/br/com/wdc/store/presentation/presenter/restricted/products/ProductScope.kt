@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.products
 import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.ActionOf
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 
@@ -14,8 +15,7 @@ class ProductScope : Scope() {
     }
 
     var product: ProductInfo? by field(null)
-    var errorCode: Int by field(0)
-    var errorMessage: Message? by field(null)
+    var error: ScopeError<Message>? by field(null)
 
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
     var priceEditable: Boolean by field(false)

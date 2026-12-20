@@ -63,7 +63,7 @@ fun CartView(scope: CartScope) {
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                val errorMessage = scope.errorMessage
+                val errorMessage = scope.error?.message
                 if (errorMessage != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),

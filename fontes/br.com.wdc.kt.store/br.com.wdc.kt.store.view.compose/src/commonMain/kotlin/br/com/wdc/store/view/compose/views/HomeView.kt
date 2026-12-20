@@ -47,7 +47,7 @@ fun HomeView(scope: HomeScope) {
         }
 
         // Error message
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = StoreTokens.Spacing.Lg.dp, vertical = StoreTokens.Spacing.Sm.dp),

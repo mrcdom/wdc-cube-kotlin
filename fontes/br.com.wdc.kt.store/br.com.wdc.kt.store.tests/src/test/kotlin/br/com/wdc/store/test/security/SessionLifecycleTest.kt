@@ -175,7 +175,7 @@ class AppSessionLifecycleTest {
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         val login = untilTheLogin()
-        withTimeout(5_000) { while (login.scope.errorMessage != Message.errorSessionExpired()) delay(10) }
+        withTimeout(5_000) { while (login.scope.error?.message != Message.errorSessionExpired()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
         assertNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))

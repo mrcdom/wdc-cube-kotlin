@@ -255,7 +255,7 @@ abstract class Scope {
         }
     }
 
-    private companion object {
+    internal companion object {
 
         fun writeScopes(json: ExtensibleObjectOutput, name: String, rows: List<*>, viewIdOf: ((Scope) -> String)?) {
             if (viewIdOf == null) return

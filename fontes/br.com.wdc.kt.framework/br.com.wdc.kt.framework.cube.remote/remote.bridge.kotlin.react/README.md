@@ -22,7 +22,7 @@ fun main() {
 val LoginView = FC<RemoteViewProps> { props ->
     val bridge = useRequired(RemoteViewsContext).bridge
     val scope = bridge.useView(props.vsid)       // repaints when the host sends the scope
-    // … scope.string("errorMessage"), scope.boolean("loading")
+    // … scope.string("userName"), scope.boolean("loading")
     // a nested scope's view: remoteView(scope.viewId("content"))
 }
 ```

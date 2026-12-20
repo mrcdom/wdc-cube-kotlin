@@ -243,8 +243,7 @@ Version 1. The client sends its version in the handshake (`protocol`, with `clie
       "productsPanelViewId": "a1b2c3d4e5f6:4",
       "purchasesPanelViewId": "b3c4d5e6f7a8:5",
       "nickName": "John Smith",
-      "cartItemCount": 0,
-      "errorCode": 0
+      "cartItemCount": 0
     },
     {
       "id": "a1b2c3d4e5f6:4",
@@ -349,7 +348,7 @@ The login's values arrive by sync, not as form parameters of the event, and the 
 
 The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose actions `RemoteBrowserPresenter` binds with their codes like any presenter; the presentation knows nothing of it.
 
-**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); and -2, an address that could not be reached (the Store's clients know it, `browser.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (`error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)`, `setTakenOverMessage` and `setInsecureMessage` in TypeScript; English by default): the Store passes `browser.outdated`, `browser.takenOver` and `browser.insecure`.
+**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `error` is a `ScopeError` and goes as `{"code": …, "message": {"key": …, "args": {…}}}` (left out when there is none), and the root's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); and -2, an address that could not be reached (the Store's clients know it, `browser.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (`error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)`, `setTakenOverMessage` and `setInsecureMessage` in TypeScript; English by default): the Store passes `browser.outdated`, `browser.takenOver` and `browser.insecure`.
 
 The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `VID` of its scope:
 

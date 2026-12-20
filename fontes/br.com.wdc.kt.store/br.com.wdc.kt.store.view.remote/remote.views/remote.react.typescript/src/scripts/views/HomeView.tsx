@@ -10,7 +10,7 @@ import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-re
 import { COMPACT_BREAKPOINT, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import HeaderPanel from './home/HeaderPanel'
-import { messages, translate, type ScopeMessage } from '@root/i18n'
+import { messages, translate, type ScopeError } from '@root/i18n'
 
 // :: View
 
@@ -20,7 +20,7 @@ export type HomeScope = {
   productsPanelViewId?: string
   purchasesPanelViewId?: string
   contentViewId?: string
-  errorMessage?: ScopeMessage
+  error?: ScopeError
 }
 
 class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
@@ -52,9 +52,9 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
         />
 
         {/* Error */}
-        {scope.errorMessage && (
+        {scope.error?.message && (
           <Alert severity="error" sx={{ mx: 2, mt: 1 }}>
-            {translate(scope.errorMessage)}
+            {translate(scope.error?.message)}
           </Alert>
         )}
 

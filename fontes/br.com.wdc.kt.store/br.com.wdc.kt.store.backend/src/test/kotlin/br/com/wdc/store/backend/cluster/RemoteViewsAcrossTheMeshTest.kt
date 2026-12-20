@@ -149,7 +149,7 @@ class RemoteViewsAcrossTheMeshTest {
 
     private fun assertSignedOut(app: RemoteRootPresenter) {
         waitFor("the remote view to be signed out") { app.subject == null && app.scope.content is LoginScope }
-        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).errorCode, "the login says the session expired")
+        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).error?.code, "the login says the session expired")
     }
 
     private fun assertStillSignedIn(app: RemoteRootPresenter, userId: Long) {

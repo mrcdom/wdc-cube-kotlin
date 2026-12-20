@@ -1,7 +1,7 @@
 # 0021. The UI texts in one catalog per language, translated by the views from keys
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0049](0049-the-error-a-scope-shows-is-one-field.md) (a screen's message travels inside its `error`)
 
 ## Context
 

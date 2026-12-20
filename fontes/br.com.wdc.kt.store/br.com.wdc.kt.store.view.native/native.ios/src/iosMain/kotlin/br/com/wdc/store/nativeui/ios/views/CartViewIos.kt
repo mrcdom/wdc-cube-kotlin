@@ -308,7 +308,7 @@ class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewI
         }
 
         // Error (guard)
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != lastError) {
             lastError = errorMessage
             if (errorMessage != null) {

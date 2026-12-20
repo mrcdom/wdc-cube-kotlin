@@ -1,12 +1,10 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.CancellationException
 import br.com.wdc.framework.commons.lang.CoerceUtils
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.exception.OfflineException
@@ -18,8 +16,11 @@ import br.com.wdc.store.presentation.i18n.errorTooManySignIns
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
 import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.store.presentation.presenter.signIn
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.presenter.signIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
 
@@ -57,38 +58,33 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
     // :: Messages
 
     private fun alertUserOrPasswordNotRecognize() {
-        scope.errorCode = 1
-        scope.errorMessage = Message.errorUserOrPasswordNotRecognized()
+        scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized())
     }
 
     private fun alertDatabaseIsOffline() {
-        scope.errorCode = 4
-        scope.errorMessage = Message.errorDatabaseOffline()
+        scope.error = ScopeError(4, Message.errorDatabaseOffline())
     }
 
     private fun alertTooManyAttempts(retryAfterSeconds: Long?) {
-        scope.errorCode = 6
-        scope.errorMessage = if (retryAfterSeconds != null) {
+        val message = if (retryAfterSeconds != null) {
             Message.errorTooManySignInsSeconds(seconds = retryAfterSeconds)
         } else {
             Message.errorTooManySignIns()
         }
+        scope.error = ScopeError(6, message)
     }
 
     private fun alertSessionExpired() {
-        scope.errorCode = 7
-        scope.errorMessage = Message.errorSessionExpired()
+        scope.error = ScopeError(7, Message.errorSessionExpired())
     }
 
     /** The credentials were right, but the first screen could not open: the sign-in was undone, and the login says why. */
     private fun alertHomeFailed(caught: Throwable) {
-        scope.errorCode = 8
-        scope.errorMessage = app.unexpectedError(caught)
+        scope.error = ScopeError(8, app.unexpectedError(caught))
     }
 
     private fun alertConnectionError(caught: Throwable) {
-        scope.errorCode = 5
-        scope.errorMessage = Message.errorConnectionFailed()
+        scope.error = ScopeError(5, Message.errorConnectionFailed())
     }
 
     // :: User Actions
@@ -108,8 +104,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
 
     private suspend fun onEnter() {
         scope.loading = true
-        scope.errorCode = 0
-        scope.errorMessage = null
+        scope.error = null
 
         val signedIn = try {
             app.signIn(userName = scope.userName ?: "", password = scope.password ?: "")

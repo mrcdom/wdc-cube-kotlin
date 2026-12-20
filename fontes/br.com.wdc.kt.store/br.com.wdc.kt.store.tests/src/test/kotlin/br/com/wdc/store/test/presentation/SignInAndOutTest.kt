@@ -82,16 +82,15 @@ class SignInAndOutTest {
         runBlocking {
             val app = newApp()
             LoginKeys(app).flip()
-            assertEquals(0, login(app).errorCode)
+            assertNull(login(app).error)
 
             for ((user, password) in listOf("admin" to "not-the-password", "nobody" to "nobody", "" to "")) {
-                login(app).errorCode = 0
-                login(app).errorMessage = null
+                login(app).error = null
 
                 enter(app, user, password)
 
-                assertEquals(1, login(app).errorCode, user)
-                assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).errorMessage, user)
+                assertEquals(1, login(app).error?.code, user)
+                assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
                 assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
@@ -108,16 +107,16 @@ class SignInAndOutTest {
             AuthenticationService.BEAN.set(UnreadableUsers(users) { OfflineException(IllegalStateException("database is down")) })
             enter(app, "admin", "admin")
 
-            assertEquals(4, login(app).errorCode)
-            assertEquals(Message.errorDatabaseOffline(), login(app).errorMessage)
+            assertEquals(4, login(app).error?.code)
+            assertEquals(Message.errorDatabaseOffline(), login(app).error?.message)
             assertFalse(login(app).loading)
             assertNull(app.subject)
 
             AuthenticationService.BEAN.set(UnreadableUsers(users) { IllegalStateException("connection reset") })
             enter(app, "admin", "admin")
 
-            assertEquals(5, login(app).errorCode)
-            assertEquals(Message.errorConnectionFailed(), login(app).errorMessage)
+            assertEquals(5, login(app).error?.code)
+            assertEquals(Message.errorConnectionFailed(), login(app).error?.message)
             assertFalse(login(app).loading)
             assertNull(app.subject)
             assertNull(app.scope.errorMessage, "the login tells it: no alert of an unexpected error besides")
@@ -137,14 +136,13 @@ class SignInAndOutTest {
             val app = newApp()
             LoginKeys(app).apply { sessionExpired = true }.flip()
 
-            assertEquals(7, login(app).errorCode)
-            assertEquals(Message.errorSessionExpired(), login(app).errorMessage)
+            assertEquals(7, login(app).error?.code)
+            assertEquals(Message.errorSessionExpired(), login(app).error?.message)
 
             val another = newApp()
             LoginKeys(another).flip()
 
-            assertEquals(0, login(another).errorCode)
-            assertNull(login(another).errorMessage)
+            assertNull(login(another).error)
         }
     }
 
@@ -163,7 +161,7 @@ class SignInAndOutTest {
 
             home(app).scope.onExit()
 
-            assertEquals(0, login(app).errorCode, "signing out is no failure")
+            assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
             assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))

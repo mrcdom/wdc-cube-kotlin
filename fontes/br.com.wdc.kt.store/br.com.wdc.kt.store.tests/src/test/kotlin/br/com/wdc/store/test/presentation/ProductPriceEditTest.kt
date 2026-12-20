@@ -44,8 +44,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         product.dispatch(3, mapOf("p.price" to " 49.90 "))
         assertEquals(49.90, product.product!!.price, 1e-9, "the screen shows the new price")
-        assertEquals(0, product.errorCode)
-        assertNull(product.errorMessage)
+        assertNull(product.error)
         assertEquals(49.90, recordedPrice(), 1e-9, "and it is recorded")
     }
 
@@ -54,12 +53,12 @@ class ProductPriceEditTest : BasePresentationTest() {
         val product = openTheBall("admin")
 
         product.dispatch(3, mapOf("p.price" to "twelve"))
-        assertEquals(4, product.errorCode)
-        assertEquals(Message.errorProductPriceMalformed(), product.errorMessage)
+        assertEquals(4, product.error?.code)
+        assertEquals(Message.errorProductPriceMalformed(), product.error?.message)
 
         product.dispatch(3, mapOf("p.price" to "0"))
-        assertEquals(5, product.errorCode)
-        assertEquals(Message.errorProductPriceInvalid(), product.errorMessage)
+        assertEquals(5, product.error?.code)
+        assertEquals(Message.errorProductPriceInvalid(), product.error?.message)
         assertEquals(45.30, product.product!!.price, 1e-9, "the price stays")
     }
 
@@ -70,8 +69,8 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         // a client that sends the event anyway: the server checks the role
         product.dispatch(3, mapOf("p.price" to "1.00"))
-        assertEquals(5, product.errorCode)
-        assertEquals(Message.errorProductPriceForbidden(), product.errorMessage)
+        assertEquals(5, product.error?.code)
+        assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
         assertEquals(45.30, product.product!!.price, 1e-9)
         assertEquals(45.30, recordedPrice(), 1e-9, "the price stays")
@@ -87,7 +86,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         assertTrue(product.priceEditable)
 
         product.dispatch(3, mapOf("p.price" to "1.00"))
-        assertEquals(Message.errorProductPriceForbidden(), product.errorMessage)
+        assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles, "the roles the server refused are forgotten")
 
@@ -101,7 +100,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         val product = openTheBall("admin")
         for (typed in listOf("NaN", "Infinity", "1e400")) {
             product.dispatch(3, mapOf("p.price" to typed))
-            assertEquals(Message.errorProductPriceMalformed(), product.errorMessage, typed)
+            assertEquals(Message.errorProductPriceMalformed(), product.error?.message, typed)
         }
         assertEquals(45.30, product.product!!.price, 1e-9)
     }

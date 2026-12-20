@@ -335,7 +335,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
             app.startSession(signedIn) // the user; the persistent token, kept between runs
             HomeKeys(app).flip()
         } else {
-            scope.errorMessage = Message.errorUserOrPasswordNotRecognized() // a key; the view translates it
+            scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized()) // a code and a key; the view translates it
         }
     }
 
@@ -355,8 +355,7 @@ The **scope** is what a presenter shows: a simple mutable object holding the dat
 class LoginScope : Scope() {
     var userName: String? by field(null)
     var password: String? by field(null, sent = false) // never sent to a remote view
-    var errorCode: Int by field(0)
-    var errorMessage: Message? by field(null) // a key and its arguments; the view translates it
+    var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
     var loading: Boolean by field(false)
 
     /** Signs in with the user name and password the view put in this scope. */
@@ -515,9 +514,9 @@ private suspend fun onBuy() {
         val purchaseId = cart.commit(app.subject!!)
         ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
     } catch (caught: InvalidCartItemException) {
-        scope.errorMessage = Message.errorItemQuantityBelowOne()
+        scope.error = ScopeError(1, Message.errorItemQuantityBelowOne())
     } catch (caught: OfflineException) {
-        scope.errorMessage = Message.errorDatabaseOfflineRetry()
+        scope.error = ScopeError(4, Message.errorDatabaseOfflineRetry())
     }
 }
 

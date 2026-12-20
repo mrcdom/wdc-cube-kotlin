@@ -18,3 +18,6 @@ fun RemoteScope.message(name: String): String? {
     val names = if (args == null) emptyArray() else js("Object").keys(message["args"]).unsafeCast<Array<String>>()
     return messages.text(key, names.associateWith { args?.string(it) })
 }
+
+/** The error the scope shows, in the page's language: the host sends it as `"error": {"code": …, "message": …}`. */
+fun RemoteScope.errorText(): String? = obj("error")?.message("message")

@@ -1,14 +1,12 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 
-import br.com.wdc.store.presentation.presenter.fetchProduct
-import br.com.wdc.store.presentation.presenter.fetchProducts
-import br.com.wdc.store.presentation.presenter.fetchPurchases
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
@@ -18,14 +16,17 @@ import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
 import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.fetchProduct
+import br.com.wdc.store.presentation.presenter.fetchProducts
+import br.com.wdc.store.presentation.presenter.fetchPurchases
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
-import kotlinx.coroutines.CancellationException
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 
 class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, HomeScope>(app, HomeScope()) {
 
@@ -171,7 +172,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         clearError()
         if (purchaseId == null || purchaseId <= 0) {
             alertPurchaseIdRequired()
-            LOG.warn("onOpenReceipt: {}", scope.errorMessage)
+            LOG.warn("onOpenReceipt: {}", scope.error?.message)
             return
         }
 
@@ -179,7 +180,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
             ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
         } catch (caught: PurchaseNotFoundException) {
             alertPurchaseNotFound()
-            LOG.warn("{}: purchaseId={}", scope.errorMessage, purchaseId)
+            LOG.warn("{}: purchaseId={}", scope.error?.message, purchaseId)
         }
     }
 
@@ -188,7 +189,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         clearError()
         if (productId == null || productId <= 0) {
             alertProductIdRequired()
-            LOG.warn("onOpenProduct: {}", scope.errorMessage)
+            LOG.warn("onOpenProduct: {}", scope.error?.message)
             return
         }
 
@@ -196,7 +197,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
             ProductKeys(app).apply { this.productId = productId }.flip()
         } catch (caught: ProductNotFoundException) {
             alertProductNotFound()
-            LOG.warn("{}: productId={}", scope.errorMessage, productId)
+            LOG.warn("{}: productId={}", scope.error?.message, productId)
         }
     }
 
@@ -230,28 +231,23 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
 
     /** What the last action complained about is over when the user does something else. */
     private fun clearError() {
-        if (scope.errorCode != 0) scope.errorCode = 0
-        if (scope.errorMessage != null) scope.errorMessage = null
+        scope.error = null
     }
 
     private fun alertProductNotFound() {
-        scope.errorCode = 3
-        scope.errorMessage = Message.errorProductCodeNotFound()
+        scope.error = ScopeError(3, Message.errorProductCodeNotFound())
     }
 
     private fun alertPurchaseNotFound() {
-        scope.errorCode = 5
-        scope.errorMessage = Message.errorReceiptCodeNotFound()
+        scope.error = ScopeError(5, Message.errorReceiptCodeNotFound())
     }
 
     private fun alertProductIdRequired() {
-        scope.errorCode = 6
-        scope.errorMessage = Message.errorProductCodeRequired()
+        scope.error = ScopeError(6, Message.errorProductCodeRequired())
     }
 
     private fun alertPurchaseIdRequired() {
-        scope.errorCode = 7
-        scope.errorMessage = Message.errorReceiptCodeRequired()
+        scope.error = ScopeError(7, Message.errorReceiptCodeRequired())
     }
 
     // :: Slots
