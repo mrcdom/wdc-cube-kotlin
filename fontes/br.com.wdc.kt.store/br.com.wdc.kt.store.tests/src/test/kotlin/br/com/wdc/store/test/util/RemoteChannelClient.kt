@@ -15,6 +15,7 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -45,6 +46,9 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
 
     /** The view instances the host sent a scope of, in the order they first appeared, minus the released ones. */
     val views = CopyOnWriteArrayList<String>()
+
+    /** The fields the host sent, as `<vid>.<field>`: what a view has been given, whatever instance. */
+    val fieldsSeen: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Completed with the close code when the socket closes. */
     val closed = CompletableFuture<Int>()
@@ -84,6 +88,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
         answer.getAsJsonArray("scopes")?.forEach { scope ->
             val id = scope.asJsonObject["id"]?.asString ?: return@forEach
             if (id !in views) views += id
+            for (field in scope.asJsonObject.keySet()) fieldsSeen += id.substringBefore(':') + "." + field
         }
         answer.getAsJsonArray("releasedViews")?.forEach { views.remove(it.asString) }
     }
@@ -156,6 +161,16 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
             Thread.sleep(10)
         }
         return null
+    }
+
+    /** Waits until the host sent [field] to a view of [vid]; `false` when it never comes. */
+    fun awaitField(vid: String, field: String, seconds: Long = 10): Boolean {
+        val until = System.currentTimeMillis() + seconds * 1000
+        while (System.currentTimeMillis() < until) {
+            if ("$vid.$field" in fieldsSeen) return true
+            Thread.sleep(10)
+        }
+        return false
     }
 
     fun close() {

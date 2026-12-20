@@ -137,6 +137,8 @@ class ProductsPanelViewIos(app: IosNativeRootPresenter, scope: ProductsPanelScop
         lastProducts = products
 
         if (products.isNullOrEmpty()) {
+            // no list yet: the products are still coming
+            emptyLabel.text = if (products == null) messages.productsLoading() else messages.productsEmpty()
             emptyLabel.hidden = false
             scrollView.hidden = true
             productsSlot.sync(emptyList())

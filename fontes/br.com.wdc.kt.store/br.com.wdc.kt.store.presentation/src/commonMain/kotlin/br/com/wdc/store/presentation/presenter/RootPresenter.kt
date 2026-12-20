@@ -135,6 +135,11 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      */
     fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
 
+    /** A load off the turn ([br.com.wdc.framework.cube.Delivery]) runs on [presenterScope], like everything else here. */
+    override fun startOffTurn(call: suspend () -> Unit) {
+        presenterScope.launch { call() }
+    }
+
     /**
      * Runs [work] as an action of the application, from outside one — a timer, a listener —: one at a time with the
      * others, and so never in the middle of a navigation that runs as an action (the guarded actions,

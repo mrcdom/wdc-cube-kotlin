@@ -8,6 +8,7 @@ import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
+import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
@@ -22,7 +23,9 @@ import br.com.wdc.store.presentation.presenter.fetchPurchases
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
+import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
+import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.ceil
 import kotlin.math.max
@@ -56,6 +59,18 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     private val purchases = PurchasesPanelScope()
     private var onCartCommitListenerRemover: () -> Unit = NOOP
     private var onCartChangeListenerRemover: () -> Unit = NOOP
+
+    /** The products, loaded off the turn of the actions: a slow server does not hold the screen. */
+    private val productsLoad = delivery<List<ProductInfo>>(
+        failed = { caught -> LOG.error("Failed to load products", caught) },
+    ) { products.products = it }
+
+    /** A page of purchases, off the turn too: the page asked last is the one shown. */
+    private val purchasesLoad = delivery<PurchasesPage> { shown ->
+        purchases.page = shown.index
+        purchases.totalCount = shown.page.totalItems
+        purchases.purchases = shown.page.items
+    }
 
     init {
         scope.onExit = action(1) { onExit() }
@@ -258,18 +273,14 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         }
     }
 
-    private suspend fun reloadPurchasesIfNeeded() {
+    private fun reloadPurchasesIfNeeded() {
         loadPurchases()
     }
 
     // :: Products panel
 
-    private suspend fun loadProducts() {
-        try {
-            products.products = app.fetchProducts()
-        } catch (caught: Exception) {
-            LOG.error("Failed to load products", caught)
-        }
+    private fun loadProducts() {
+        productsLoad.start { app.fetchProducts() }
     }
 
     // :: Purchases panel
@@ -278,19 +289,19 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
      * The page the address asks for. Loaded now if it changed and the view already told its capacity; otherwise with
      * the first capacity.
      */
-    private suspend fun restorePage(page: Int) {
+    private fun restorePage(page: Int) {
         val requested = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
         if (requested == purchases.page) return
         purchases.page = requested
         if (purchases.pageSize > 0) loadPurchases()
     }
 
-    private suspend fun changePage(page: Int) {
+    private fun changePage(page: Int) {
         purchases.page = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
         loadPurchases()
     }
 
-    private suspend fun changeCapacity(capacity: Int) {
+    private fun changeCapacity(capacity: Int) {
         val newPageSize = capacity.coerceIn(1, MAX_PAGE_SIZE)
         if (newPageSize != purchases.pageSize) {
             // the first capacity keeps the page the address asked for; a later change goes back to the first page
@@ -300,23 +311,28 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         }
     }
 
-    private suspend fun loadPurchases() {
-        val subject = app.subject
-        if (subject != null && purchases.pageSize > 0) {
-            var page = app.fetchPurchases(purchases.page, purchases.pageSize)
+    /** The page shown and what the server answered for it. */
+    private class PurchasesPage(val index: Int, val page: Page<PurchaseInfo>)
 
-            purchases.totalCount = page.totalItems
-
-            val totalPages = max(1, ceil(purchases.totalCount.toDouble() / purchases.pageSize).toInt())
-            if (purchases.page >= totalPages) {
-                // the requested page is past the end (the view capacity changed, or purchases disappeared): show the
-                // last one, with its items — the result above is the one of the page that does not exist
-                purchases.page = totalPages - 1
-                page = app.fetchPurchases(purchases.page, purchases.pageSize)
-                purchases.totalCount = page.totalItems
+    /**
+     * Loads the page the panel asks for, with the size its view told; what the call needs is read here, as it starts,
+     * since the call runs off the turn.
+     */
+    private fun loadPurchases() {
+        if (app.subject == null || purchases.pageSize <= 0) return
+        val asked = purchases.page
+        val pageSize = purchases.pageSize
+        purchasesLoad.start {
+            val page = app.fetchPurchases(asked, pageSize)
+            val totalPages = max(1, ceil(page.totalItems.toDouble() / pageSize).toInt())
+            if (asked < totalPages) {
+                PurchasesPage(asked, page)
+            } else {
+                // the page asked for is past the end (the view capacity changed, or purchases disappeared): show the
+                // last one, with its items — the answer above is the one of the page that does not exist
+                val last = totalPages - 1
+                PurchasesPage(last, app.fetchPurchases(last, pageSize))
             }
-
-            purchases.purchases = page.items
         }
     }
 }

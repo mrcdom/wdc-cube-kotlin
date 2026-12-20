@@ -1,6 +1,8 @@
 public class br/com/wdc/framework/cube/AbstractCubePresenter : br/com/wdc/framework/cube/AbstractPresenter, br/com/wdc/framework/cube/CubePresenter {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected final fun delivery (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Delivery;
+	public static synthetic fun delivery$default (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Delivery;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 }
 
@@ -57,6 +59,8 @@ public final class br/com/wdc/framework/cube/ClientInputException : java/lang/Il
 }
 
 public abstract class br/com/wdc/framework/cube/CubeApplication {
+	public static final field Companion Lbr/com/wdc/framework/cube/CubeApplication$Companion;
+	public static final field MAX_DELIVERIES_RUNNING I
 	public fun <init> ()V
 	public fun <init> (Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -84,7 +88,11 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun setAttribute (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
 	protected final fun setFragment (Ljava/lang/String;)V
+	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
 	public fun updateHistory ()V
+}
+
+public final class br/com/wdc/framework/cube/CubeApplication$Companion {
 }
 
 public final class br/com/wdc/framework/cube/CubeIntent {
@@ -181,6 +189,11 @@ public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framewor
 
 public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
 	public final fun getROOT ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+}
+
+public final class br/com/wdc/framework/cube/Delivery {
+	public final fun cancel ()V
+	public final fun start (Lkotlin/jvm/functions/Function1;)V
 }
 
 public final class br/com/wdc/framework/cube/EmptyScope : br/com/wdc/framework/cube/Scope {

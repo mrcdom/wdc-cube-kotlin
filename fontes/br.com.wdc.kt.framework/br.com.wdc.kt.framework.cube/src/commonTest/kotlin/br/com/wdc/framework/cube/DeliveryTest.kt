@@ -1,0 +1,229 @@
+package br.com.wdc.framework.cube
+
+import br.com.wdc.framework.commons.log.Log
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/** A load runs off the turn of the actions, and its answer comes in a turn of its own (ADR 0050). */
+class DeliveryTest {
+
+    class RootScope : Scope() {
+        var content: Scope? by field(null)
+    }
+
+    class ListScope : Scope() {
+        var rows: List<String> by field(emptyList())
+        var failure: String? by field(null)
+    }
+
+    private class App : CubeApplication(listOf(LIST, OTHER)), PresenterBase {
+        override val app: CubeApplication get() = this
+        override val scope = RootScope()
+        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
+        override fun release() = super<CubeApplication>.release()
+
+        /** Where the calls run: the test's own scope, so that `runCurrent` moves them. */
+        lateinit var offTurn: CoroutineScope
+
+        /** Run by the list at the start of its applyParameters. */
+        var onApply: (ListPresenter) -> Unit = {}
+
+        /** The list's applyParameters fails after [onApply]. */
+        var listFails = false
+
+        val alerts = mutableListOf<String?>()
+
+        override fun startOffTurn(call: suspend () -> Unit) {
+            offTurn.launch { call() }
+        }
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += e.message
+        }
+    }
+
+    private class ListPresenter(app: App) : AbstractCubePresenter<App, ListScope>(app, ListScope()) {
+        val load = delivery<List<String>>(failed = { scope.failure = it.message }) { scope.rows = it }
+
+        /** With the default failure: it goes on as an action's would. */
+        val plain = delivery<String> { scope.rows = listOf(it) }
+
+        /** An answer its handler cannot take. */
+        val picky = delivery<String> { throw IllegalArgumentException("cannot show $it") }
+
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+            app.onApply(this)
+            if (app.listFails) throw IllegalStateException("list failed")
+            app.scope.content = scope
+            return true
+        }
+    }
+
+    private class Other(app: App) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+            app.scope.content = scope
+            return true
+        }
+    }
+
+    private companion object {
+        val LIST = CubeTreePlace.ROOT.child("delivery-list") { app: App -> ListPresenter(app) }
+        val OTHER = CubeTreePlace.ROOT.child("delivery-other") { app: App -> Other(app) }
+    }
+
+    private val App.list: ListPresenter get() = getPresenter(LIST.id) as ListPresenter
+
+    private suspend fun CoroutineScope.appAtTheList(): App {
+        val app = App()
+        app.offTurn = this
+        assertTrue(app.flip(LIST))
+        return app
+    }
+
+    @Test
+    fun aStartInANavigation_waitsForItsCommit_andAFailedNavigationStartsNothing() = runTest {
+        val app = App()
+        app.offTurn = this
+        var calls = 0
+        app.onApply = { list -> list.load.start { calls++; listOf("a") } }
+        app.listFails = true
+
+        assertFailsWith<IllegalStateException> { app.flip(LIST) }
+        runCurrent()
+        assertEquals(0, calls, "a navigation that fails starts nothing")
+
+        app.listFails = false
+        assertTrue(app.flip(LIST))
+        runCurrent()
+        assertEquals(1, calls)
+        assertEquals(listOf("a"), app.list.scope.rows)
+    }
+
+    @Test
+    fun theCallRunsWhileAnActionHoldsTheTurn_andItsAnswerWaitsForTheTurn() = runTest {
+        val app = appAtTheList()
+        val gate = CompletableDeferred<Unit>()
+        launch { app.runAction { gate.await() } }
+        runCurrent()
+        var called = false
+
+        app.list.load.start { called = true; listOf("b") }
+        runCurrent()
+
+        assertTrue(called, "the call does not wait for the action")
+        assertEquals(emptyList(), app.list.scope.rows, "the answer does")
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("b"), app.list.scope.rows)
+    }
+
+    @Test
+    fun onlyTheLastStart_isApplied_andCancelDropsTheAnswers() = runTest {
+        val app = appAtTheList()
+        val first = CompletableDeferred<List<String>>()
+        val second = CompletableDeferred<List<String>>()
+
+        app.list.load.start { first.await() }
+        app.list.load.start { second.await() }
+        runCurrent()
+        second.complete(listOf("page 2"))
+        runCurrent()
+        first.complete(listOf("page 1"))
+        runCurrent()
+        assertEquals(listOf("page 2"), app.list.scope.rows, "the page asked last, not the one that came last")
+
+        val third = CompletableDeferred<List<String>>()
+        app.list.load.start { third.await() }
+        app.list.load.cancel()
+        third.complete(listOf("page 3"))
+        runCurrent()
+        assertEquals(listOf("page 2"), app.list.scope.rows)
+    }
+
+    @Test
+    fun aReleasedPresenter_getsNoAnswer() = runTest {
+        val app = appAtTheList()
+        val list = app.list
+        val answer = CompletableDeferred<List<String>>()
+        list.load.start { answer.await() }
+        runCurrent()
+
+        assertTrue(app.flip(OTHER))
+        answer.complete(listOf("late"))
+        runCurrent()
+
+        assertEquals(emptyList(), list.scope.rows)
+        assertEquals(emptyList(), app.alerts)
+    }
+
+    @Test
+    fun atMostFourCalls_runAtOnce() = runTest {
+        val app = appAtTheList()
+        val gate = CompletableDeferred<Unit>()
+        var running = 0
+        var most = 0
+        var ran = 0
+
+        repeat(6) {
+            app.list.load.start {
+                running++
+                most = maxOf(most, running)
+                gate.await()
+                running--
+                ran++
+                emptyList()
+            }
+        }
+        runCurrent()
+
+        assertEquals(CubeApplication.MAX_DELIVERIES_RUNNING, running)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(6, ran, "the others ran once a call was done")
+        assertEquals(CubeApplication.MAX_DELIVERIES_RUNNING, most)
+    }
+
+    @Test
+    fun aFailure_goesToTheFailedHandler_andByDefaultToTheAlert() = runTest {
+        val app = appAtTheList()
+
+        app.list.load.start { throw IllegalStateException("offline") }
+        app.list.plain.start { throw IllegalStateException("broken") }
+        runCurrent()
+
+        assertEquals("offline", app.list.scope.failure)
+        assertEquals(listOf<String?>("broken"), app.alerts)
+    }
+
+    @Test
+    fun aFailureOfTheHandler_goesToTheAlert() = runTest {
+        val app = appAtTheList()
+
+        app.list.picky.start { "x" }
+        runCurrent()
+
+        assertEquals(listOf<String?>("cannot show x"), app.alerts)
+    }
+
+    @Test
+    fun anApplicationReleased_appliesNoAnswer() = runTest {
+        val app = appAtTheList()
+        val list = app.list
+        val answer = CompletableDeferred<List<String>>()
+        list.load.start { answer.await() }
+        runCurrent()
+
+        app.release()
+        answer.complete(listOf("late"))
+        runCurrent()
+
+        assertEquals(emptyList(), list.scope.rows)
+    }
+}

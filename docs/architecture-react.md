@@ -570,7 +570,7 @@ sequenceDiagram
     LPres->>LPres: app.startSession(signedIn)
     LPres->>LPres: HomeKeys(app).flip()
 
-    Note over LPres: Creates HomePresenter, which loads the products<br/>(app.fetchProducts(): an action, run in process;<br/>its panels are segments of HomeScope)
+    Note over LPres: Creates HomePresenter, whose panels are segments of HomeScope;<br/>once the navigation is accepted, the products load off the turn<br/>(a Delivery: app.fetchProducts(), an action run in process on Dispatchers.IO)<br/>and come in a later turn of their own
 
     Resp->>LPres: app.commitComputedState()
     Resp->>Resp: Collects dirty views
@@ -580,6 +580,9 @@ sequenceDiagram
     WS-->>React: uri=home?sign=… + scopes=[...]
     React->>React: Updates browser history
     React->>React: Renders Home screen
+
+    Note over LPres: The products' answer, in a turn of its own:<br/>products.products = … marks ProductsPanel dirty<br/>(when it came before the response, it went in the response)
+    WS-->>React: Server push: scopes=[ProductsPanel]
 
     User->>User: Sees the main screen with products
 ```
