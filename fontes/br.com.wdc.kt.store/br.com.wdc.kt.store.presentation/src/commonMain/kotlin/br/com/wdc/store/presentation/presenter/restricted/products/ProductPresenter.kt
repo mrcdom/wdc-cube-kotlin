@@ -1,18 +1,17 @@
 package br.com.wdc.store.presentation.presenter.restricted.products
 
-import br.com.wdc.store.presentation.presenter.changePrice
-import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
-import br.com.wdc.store.api.product.ProductPriceUpdate
-import br.com.wdc.store.api.product.ProductStructs
-import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
+import br.com.wdc.store.api.product.ProductPriceUpdate
+import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorCartNotAvailable
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
@@ -23,6 +22,8 @@ import br.com.wdc.store.presentation.i18n.errorProductPriceInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.presenter.changePrice
+import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 
@@ -64,8 +65,7 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         ownerSlot = keys.parentSlot
         if (initialization) {
-            scope.errorCode = 0
-            scope.errorMessage = null
+            scope.error = null
             if (scope.product == null) {
                 throw AssertionError("Missing Product")
             }
@@ -91,13 +91,13 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
     private suspend fun onAddToCart(quantity: Int?) {
         if (quantity == null) {
             errorInvalidQuantity()
-            LOG.warn("onAddToCart.errorInvalidQuantity: {}", scope.errorMessage)
+            LOG.warn("onAddToCart.errorInvalidQuantity: {}", scope.error?.message)
             return
         }
 
         if (quantity < 1) {
             alertCartItemWidthLessThanOneItem()
-            LOG.warn("onAddToCart.alertCartItemWidthLessThanOneItem: {}", scope.errorMessage)
+            LOG.warn("onAddToCart.alertCartItemWidthLessThanOneItem: {}", scope.error?.message)
             return
         }
 
@@ -109,7 +109,7 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
             CartKeys(app).apply { quantityLimited = kept.limited }.flip()
         } catch (caught: OfflineException) {
             alertDatabaseNotAvailable()
-            LOG.error(scope.errorMessage.toString(), caught)
+            LOG.error(scope.error?.message.toString(), caught)
         }
     }
 
@@ -123,8 +123,7 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
         try {
             scope.product = app.changePrice(scope.product!!.id, price)
-            scope.errorCode = 0
-            scope.errorMessage = null
+            scope.error = null
         } catch (caught: ApiException) {
             when (caught.error) {
                 Api.Error.FORBIDDEN -> {
@@ -143,7 +142,7 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
             LOG.warn("onChangePrice.errorPriceRefused: product {} not found", scope.product?.id)
         } catch (caught: OfflineException) {
             errorPriceRefused(Message.errorDatabaseOfflineRetry())
-            LOG.error(scope.errorMessage.toString(), caught)
+            LOG.error(scope.error?.message.toString(), caught)
         }
     }
 
@@ -154,27 +153,22 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
     // :: Messages
 
     private fun alertDatabaseNotAvailable() {
-        scope.errorCode = 1
-        scope.errorMessage = Message.errorCartNotAvailable()
+        scope.error = ScopeError(1, Message.errorCartNotAvailable())
     }
 
     private fun alertCartItemWidthLessThanOneItem() {
-        scope.errorCode = 2
-        scope.errorMessage = Message.errorQuantityAtLeastOne()
+        scope.error = ScopeError(2, Message.errorQuantityAtLeastOne())
     }
 
     private fun errorPriceMalformed() {
-        scope.errorCode = 4
-        scope.errorMessage = Message.errorProductPriceMalformed()
+        scope.error = ScopeError(4, Message.errorProductPriceMalformed())
     }
 
     private fun errorPriceRefused(message: Message) {
-        scope.errorCode = 5
-        scope.errorMessage = message
+        scope.error = ScopeError(5, message)
     }
 
     private fun errorInvalidQuantity() {
-        scope.errorCode = 3
-        scope.errorMessage = Message.errorInvalidQuantityFormat()
+        scope.error = ScopeError(3, Message.errorInvalidQuantityFormat())
     }
 }

@@ -152,8 +152,7 @@ class CartScope : Scope() {
     var rows: List<CartItemScope> by scopes()
 
     var total: Double by field(0.0)
-    var errorCode: Int by field(0)
-    var errorMessage: Message? by field(null) // a key and its arguments; the view translates it
+    var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
 
     var onBuy: Action = Action.NOOP
     var onOpenProducts: Action = Action.NOOP
@@ -163,8 +162,7 @@ class CartScope : Scope() {
 class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
 
     private fun alertPurchaseOfEmptyCart() {
-        scope.errorCode = 3
-        scope.errorMessage = Message.errorEmptyCartPurchase() // the view repaints; several changes in a row still cost one paint
+        scope.error = ScopeError(3, Message.errorEmptyCartPurchase()) // the view repaints; several changes in a row still cost one paint
     }
 }
 ```
@@ -1158,7 +1156,7 @@ private suspend fun onEnter() {
             }
         } catch (e: Exception) {
             app.presenterScope.launch {
-                scope.errorMessage = Message.errorUnexpectedWithCause(cause = e.message ?: e::class.simpleName.orEmpty())
+                scope.error = ScopeError(1, Message.errorUnexpectedWithCause(cause = e.message ?: e::class.simpleName.orEmpty()))
                 scope.loading = false
             }
         }

@@ -68,17 +68,17 @@ class ProductAndReceiptPlacesTest {
             signIn("admin")
 
             home().getProductsPanelScope().onOpenProduct(0L)
-            assertEquals(6, home().scope.errorCode)
-            assertEquals(Message.errorProductCodeRequired(), home().scope.errorMessage)
+            assertEquals(6, home().scope.error?.code)
+            assertEquals(Message.errorProductCodeRequired(), home().scope.error?.message)
             assertNull(home().contentView)
 
-            home().scope.errorCode = 0
+            home().scope.error = null
             home().getProductsPanelScope().onOpenProduct(null)
-            assertEquals(6, home().scope.errorCode)
+            assertEquals(6, home().scope.error?.code)
 
             home().getPurchasesPanelScope().onOpenReceipt(null)
-            assertEquals(7, home().scope.errorCode)
-            assertEquals(Message.errorReceiptCodeRequired(), home().scope.errorMessage)
+            assertEquals(7, home().scope.error?.code)
+            assertEquals(Message.errorReceiptCodeRequired(), home().scope.error?.message)
             assertNull(home().contentView)
         }
     }
@@ -90,8 +90,8 @@ class ProductAndReceiptPlacesTest {
 
             home().getProductsPanelScope().onOpenProduct(9_999_999L)
 
-            assertEquals(3, home().scope.errorCode)
-            assertEquals(Message.errorProductCodeNotFound(), home().scope.errorMessage)
+            assertEquals(3, home().scope.error?.code)
+            assertEquals(Message.errorProductCodeNotFound(), home().scope.error?.message)
             assertNull(home().contentView)
         }
     }
@@ -101,21 +101,19 @@ class ProductAndReceiptPlacesTest {
         runBlocking {
             signIn("admin")
             home().getProductsPanelScope().onOpenProduct(9_999_999L)
-            assertEquals(3, home().scope.errorCode)
+            assertEquals(3, home().scope.error?.code)
 
             home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
 
             assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
-            assertEquals(0, home().scope.errorCode)
-            assertNull(home().scope.errorMessage)
+            assertNull(home().scope.error)
 
             home().getPurchasesPanelScope().onOpenReceipt(null)
-            assertEquals(7, home().scope.errorCode)
+            assertEquals(7, home().scope.error?.code)
 
             home().scope.onOpenCart()
 
-            assertEquals(0, home().scope.errorCode)
-            assertNull(home().scope.errorMessage)
+            assertNull(home().scope.error)
         }
     }
 
@@ -127,8 +125,8 @@ class ProductAndReceiptPlacesTest {
 
             home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_FIRST_PURCHASE_ID)
 
-            assertEquals(5, home().scope.errorCode)
-            assertEquals(Message.errorReceiptCodeNotFound(), home().scope.errorMessage)
+            assertEquals(5, home().scope.error?.code)
+            assertEquals(Message.errorReceiptCodeNotFound(), home().scope.error?.message)
             assertNull(home().contentView, "nothing of it is shown")
         }
     }
@@ -162,11 +160,11 @@ class ProductAndReceiptPlacesTest {
 
             ProductKeys(app).flip()
             assertNull(home().contentView)
-            assertEquals(0, home().scope.errorCode, "an address is not a mistake of the user")
+            assertNull(home().scope.error, "an address is not a mistake of the user")
 
             ReceiptKeys(app).flip()
             assertNull(home().contentView)
-            assertEquals(0, home().scope.errorCode)
+            assertNull(home().scope.error)
         }
     }
 
@@ -179,15 +177,15 @@ class ProductAndReceiptPlacesTest {
 
             screen.onAddToCart(0)
 
-            assertEquals(2, screen.errorCode)
-            assertEquals(Message.errorQuantityAtLeastOne(), screen.errorMessage)
+            assertEquals(2, screen.error?.code)
+            assertEquals(Message.errorQuantityAtLeastOne(), screen.error?.message)
             assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the user stays on the product")
             assertEquals(0, app.cart!!.getSize())
 
             screen.onAddToCart(null)
 
-            assertEquals(3, screen.errorCode)
-            assertEquals(Message.errorInvalidQuantityFormat(), screen.errorMessage)
+            assertEquals(3, screen.error?.code)
+            assertEquals(Message.errorInvalidQuantityFormat(), screen.error?.message)
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
         }

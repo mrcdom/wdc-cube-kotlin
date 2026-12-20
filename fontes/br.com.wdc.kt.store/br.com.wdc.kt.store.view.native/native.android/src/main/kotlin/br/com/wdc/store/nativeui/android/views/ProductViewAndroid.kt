@@ -267,7 +267,7 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
     }
 
     override fun doUpdate() {
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != lastError) {
             lastError = errorMessage
             errorLabel.text = translate(errorMessage) ?: ""

@@ -161,7 +161,7 @@ class RemoteViewOnAnotherInstanceTest {
     private fun assertSignedOut(app: RemoteRootPresenter, why: String) {
         assertTrue(signedOutSoon(app), why)
         assertNull(app.subject)
-        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).errorCode, "the login says the session expired")
+        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).error?.code, "the login says the session expired")
     }
 
     private fun assertStillSignedIn(app: RemoteRootPresenter, userId: Long) {

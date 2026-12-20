@@ -171,7 +171,7 @@ class CartRowsTest {
             assertSame(flashDrive, cart.rows.single(), "the row that stays is the same one")
             assertEquals(priceOf(DBReset.FLASH_DRIVE_2GB_ID), cart.total, 1e-9)
             assertEquals(1, home().scope.cartItemCount)
-            assertEquals(0, cart.errorCode)
+            assertNull(cart.error)
         }
     }
 
@@ -199,15 +199,15 @@ class CartRowsTest {
 
             row.onModifyQuantity(1)
 
-            assertEquals(0, cart.errorCode)
+            assertNull(cart.error)
             assertEquals(1, row.quantity)
             assertEquals(priceOf(DBReset.WILSON_BALL_ID), cart.total, 1e-9)
             assertEquals(1, home().scope.cartItemCount)
 
             row.onModifyQuantity(0)
 
-            assertEquals(1, cart.errorCode)
-            assertEquals(Message.errorItemQuantityBelowOne(), cart.errorMessage)
+            assertEquals(1, cart.error?.code)
+            assertEquals(Message.errorItemQuantityBelowOne(), cart.error?.message)
             assertEquals(1, row.quantity, "refused: the row keeps what it had")
             assertEquals(1, home().scope.cartItemCount)
         }
@@ -225,16 +225,16 @@ class CartRowsTest {
 
             flashDrive.onModifyQuantity(null)
 
-            assertEquals(6, cart.errorCode)
-            assertEquals(Message.errorMalformedQuantity(), cart.errorMessage)
+            assertEquals(6, cart.error?.code)
+            assertEquals(Message.errorMalformedQuantity(), cart.error?.message)
             assertEquals(1, flashDrive.quantity)
 
             // a view still showing a row whose product has left the cart
             ball.onRemove()
             ball.onModifyQuantity(5)
 
-            assertEquals(2, cart.errorCode)
-            assertEquals(Message.errorProductNotInDatabase(), cart.errorMessage)
+            assertEquals(2, cart.error?.code)
+            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
             assertSame(flashDrive, cart.rows.single())
             assertEquals(1, home().scope.cartItemCount)
 
@@ -256,8 +256,8 @@ class CartRowsTest {
 
             cart.onBuy()
 
-            assertEquals(3, cart.errorCode)
-            assertEquals(Message.errorEmptyCartPurchase(), cart.errorMessage)
+            assertEquals(3, cart.error?.code)
+            assertEquals(Message.errorEmptyCartPurchase(), cart.error?.message)
             assertEquals(before, env.purchaseRepo.count(PurchaseCriteria()))
             assertSame(cart, cart(), "the user stays in the cart, told why")
         }
@@ -315,8 +315,8 @@ class CartRowsTest {
 
             assertEquals(before, purchasesOfAdmin(), "nothing is bought at a total the user never saw")
             assertSame(cart, cart(), "still in the cart")
-            assertEquals(7, cart.errorCode)
-            assertEquals(Message.errorCartPricesChanged(), cart.errorMessage)
+            assertEquals(7, cart.error?.code)
+            assertEquals(Message.errorCartPricesChanged(), cart.error?.message)
             assertSame(ball, cart.rows[0], "the rows are the same ones, repainted")
             assertEquals(dearer, ball.price, 1e-9)
             assertEquals(flashDrivePrice, flashDrive.price, 1e-9)
@@ -354,7 +354,7 @@ class CartRowsTest {
 
             cart.onBuy()
 
-            assertEquals(0, cart.errorCode, "the user is told only when the total on screen is not what will be charged")
+            assertNull(cart.error, "the user is told only when the total on screen is not what will be charged")
             assertEquals(before + 1, purchasesOfAdmin())
             assertEquals(shown, ReceiptViewMock.cast(home().contentView).scope.receipt!!.total!!, 1e-9)
         }
@@ -381,8 +381,8 @@ class CartRowsTest {
 
             assertEquals(before, purchasesOfAdmin())
             assertSame(cart, cart(), "still in the cart")
-            assertEquals(2, cart.errorCode)
-            assertEquals(Message.errorProductNotInDatabase(), cart.errorMessage)
+            assertEquals(2, cart.error?.code)
+            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
             assertSame(ball, cart.rows.single(), "what cannot be bought is no longer there")
             assertEquals(2 * priceOf(DBReset.WILSON_BALL_ID), cart.total, 1e-9)
             assertEquals(2, home().scope.cartItemCount)
@@ -415,8 +415,8 @@ class CartRowsTest {
             cart.onBuy()
 
             assertEquals(before, purchasesOfAdmin())
-            assertEquals(4, cart.errorCode)
-            assertEquals(Message.errorDatabaseOfflineRetry(), cart.errorMessage)
+            assertEquals(4, cart.error?.code)
+            assertEquals(Message.errorDatabaseOfflineRetry(), cart.error?.message)
             assertEquals(shown, cart.total, 1e-9)
             assertEquals(2, cart.rows.single().quantity)
         }
@@ -441,7 +441,7 @@ class CartRowsTest {
             cart.onBuy()
 
             assertEquals(before + 1, purchases.count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)))
-            assertEquals(0, cart.errorCode, "nothing tells the user to try again: that would buy it all twice")
+            assertNull(cart.error, "nothing tells the user to try again: that would buy it all twice")
             assertTrue(ReceiptViewMock.cast(home().contentView).scope.notifySuccess)
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
@@ -468,7 +468,7 @@ class CartRowsTest {
             assertSame(cart, cart(), "the receipt could not be shown: still in the cart")
             assertTrue(cart.rows.isEmpty(), "what was bought is no longer there to buy again")
             assertEquals(0.0, cart.total, 1e-9)
-            assertNotEquals(4, cart.errorCode, "the purchase did not fail")
+            assertNotEquals(4, cart.error?.code, "the purchase did not fail")
             assertNotNull(app.scope.errorMessage, "the failure to show the receipt is told as what it is")
         }
     }
@@ -503,15 +503,13 @@ class CartRowsTest {
 
             val row = cart().rows.single()
             assertEquals(CartManager.MAX_QUANTITY, row.quantity)
-            assertEquals(0, cart().errorCode, "the most is still within what a cart takes")
-            assertNull(cart().errorMessage)
+            assertNull(cart().error, "the most is still within what a cart takes")
 
             row.onModifyQuantity(5)
             row.onModifyQuantity(CartManager.MAX_QUANTITY)
 
             assertEquals(CartManager.MAX_QUANTITY, row.quantity)
-            assertEquals(0, cart().errorCode)
-            assertNull(cart().errorMessage)
+            assertNull(cart().error)
         }
     }
 
@@ -527,11 +525,11 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY, row.quantity)
             assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
-            assertEquals(8, cart().errorCode)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().errorMessage)
+            assertEquals(8, cart().error?.code)
+            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().error?.message)
             assertEquals(
                 mapOf("maximum" to CartManager.MAX_QUANTITY.toString()),
-                cart().errorMessage!!.args,
+                cart().error!!.message.args,
                 "the notice carries the maximum: the views do not know it",
             )
         }
@@ -542,7 +540,7 @@ class CartRowsTest {
         runBlocking {
             signInAsAdmin()
             add(productId = DBReset.WILSON_BALL_ID, quantity = CartManager.MAX_QUANTITY - 1)
-            assertEquals(0, cart().errorCode, "one short of the most: nothing to tell")
+            assertNull(cart().error, "one short of the most: nothing to tell")
 
             add(productId = DBReset.WILSON_BALL_ID, quantity = 2)
 
@@ -550,8 +548,8 @@ class CartRowsTest {
             val cart = cart()
             assertEquals(CartManager.MAX_QUANTITY, cart.rows.single().quantity)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
-            assertEquals(8, cart.errorCode)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.errorMessage)
+            assertEquals(8, cart.error?.code)
+            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.error?.message)
         }
     }
 
@@ -560,13 +558,12 @@ class CartRowsTest {
         runBlocking {
             signInAsAdmin()
             add(productId = DBReset.WILSON_BALL_ID, quantity = CartManager.MAX_QUANTITY + 1)
-            assertEquals(8, cart().errorCode)
+            assertEquals(8, cart().error?.code)
 
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
 
             assertEquals(2, cart().rows.size)
-            assertEquals(0, cart().errorCode, "this addition was kept whole")
-            assertNull(cart().errorMessage)
+            assertNull(cart().error, "this addition was kept whole")
         }
     }
 
@@ -596,8 +593,7 @@ class CartRowsTest {
                     cart.rows.map { it.productId to it.quantity },
                 )
                 assertEquals(CartManager.MAX_QUANTITY + 3, home.scope.cartItemCount)
-                assertEquals(0, cart.errorCode)
-                assertNull(cart.errorMessage)
+                assertNull(cart.error)
             } finally {
                 reloaded.release()
             }

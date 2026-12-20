@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
@@ -41,11 +42,11 @@ class DesktopLanguageTest {
     fun restoreLocale() = Locale.setDefault(savedLocale)
 
     private fun loginWithError() = LoginScope().also {
-        it.errorMessage = Message.errorTooManySignInsSeconds(seconds = "30")
+        it.error = ScopeError(6, Message.errorTooManySignInsSeconds(seconds = "30"))
     }
 
     private fun emptyCartWithError() = CartScope().also {
-        it.errorMessage = Message.errorEmptyCartPurchase()
+        it.error = ScopeError(3, Message.errorEmptyCartPurchase())
     }
 
     @Test

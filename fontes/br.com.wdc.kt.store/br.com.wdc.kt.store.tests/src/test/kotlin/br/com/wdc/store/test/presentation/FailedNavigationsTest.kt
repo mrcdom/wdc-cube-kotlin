@@ -91,7 +91,7 @@ class FailedNavigationsTest {
             // sign-in is undone with it, and the login says why
             withTimeout(5_000) { enter(app) }
             val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
-            assertEquals(8, login.errorCode)
+            assertEquals(8, login.error?.code)
             assertEquals(false, login.loading)
             assertNull(app.subject, "nobody is left signed in on the login")
             assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY), "nor kept for the next run")
@@ -116,7 +116,7 @@ class FailedNavigationsTest {
             withTimeout(5_000) { enter(app) }
 
             val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
-            assertEquals(8, login.errorCode)
+            assertEquals(8, login.error?.code)
             assertNull(app.subject)
 
             storage.failures = 0

@@ -17,7 +17,7 @@ import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-re
 import * as NumberUtils from '@root/utils/NumberUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeMessage } from '@root/i18n'
+import { messages, translate, type ScopeError } from '@root/i18n'
 
 // :: Actions
 
@@ -35,7 +35,7 @@ export type CartScope = {
   rowsViewIds?: string[]
   /** computed on the server */
   total?: number
-  errorMessage?: ScopeMessage
+  error?: ScopeError
 }
 
 class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
@@ -60,9 +60,9 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
           <Divider />
 
           {/* Error message */}
-          {scope.errorMessage && (
+          {scope.error?.message && (
             <Alert severity="error" sx={{ mt: 1.5, borderRadius: toPx(StoreTokens.radius.sm) }}>
-              {translate(scope.errorMessage)}
+              {translate(scope.error?.message)}
             </Alert>
           )}
 

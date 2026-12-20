@@ -1,13 +1,13 @@
 package br.com.wdc.store.view.remote.react.kotlin.views.home
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import br.com.wdc.store.view.remote.react.kotlin.util.message
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.remoteView
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.remote.react.kotlin.theme.COMPACT_BREAKPOINT
+import br.com.wdc.store.view.remote.react.kotlin.util.errorText
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.views.useBridge
 import kotlinx.browser.window
 import kotlinx.coroutines.awaitCancellation
@@ -67,7 +67,7 @@ val HomeView = FC<RemoteViewProps> { props ->
             this.isCompact = isCompact
         }
 
-        val errorMessage = scope.message("errorMessage")
+        val errorMessage = scope.errorText()
         if (!errorMessage.isNullOrEmpty()) {
             Alert {
                 key = Key("error")

@@ -9,6 +9,12 @@ export type ScopeMessage = {
   args?: Record<string, string>
 }
 
+/** The error a scope shows: its code and its message, together (`error`). */
+export type ScopeError = {
+  code: number
+  message: ScopeMessage
+}
+
 /** A presenter's message in the browser's language; `undefined` when there is none. */
 export function translate(message: ScopeMessage | null | undefined): string | undefined {
   return message ? messages.text(message.key, message.args ?? {}) : undefined

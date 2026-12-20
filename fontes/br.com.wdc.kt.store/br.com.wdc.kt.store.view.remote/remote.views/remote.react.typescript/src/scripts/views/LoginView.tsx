@@ -13,7 +13,7 @@ import LocalMallIcon from '@mui/icons-material/LocalMall'
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeMessage } from '@root/i18n'
+import { messages, translate, type ScopeError } from '@root/i18n'
 
 // :: Actions
 
@@ -25,7 +25,7 @@ export type LoginScope = {
   userName?: string
   password?: string
   loading?: boolean
-  errorMessage?: ScopeMessage
+  error?: ScopeError
 }
 
 class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
@@ -116,9 +116,9 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
                 />
 
                 {/* Error message */}
-                {!!scope.errorMessage && (
+                {!!scope.error?.message && (
                   <Alert severity="error" sx={{ width: '100%', borderRadius: toPx(StoreTokens.radius.sm) }}>
-                    {translate(scope.errorMessage)}
+                    {translate(scope.error?.message)}
                   </Alert>
                 )}
 

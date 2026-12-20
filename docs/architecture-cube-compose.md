@@ -517,7 +517,7 @@ fun MainViewController(baseUrl: String): UIViewController {
 The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `RootPresenter.session`), the same way on every platform:
 
 - **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more (`StoreActionCalls.call`); the tokens live in memory, and only the persistent token is kept in `SessionStorage` (`RootPresenter.AUTH_TOKEN_KEY`), to resume the session on the next run;
-- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.errorMessage` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
+- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
 
@@ -599,24 +599,26 @@ private suspend fun onEnter() {
             app.startSession(signedIn)
             HomeKeys(app).flip()
         } else {
-            alertUserOrPasswordNotRecognize()  // scope.errorMessage = Message.errorUserOrPasswordNotRecognized()
+            alertUserOrPasswordNotRecognize()  // scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized())
         }
     } catch (caught: Exception) {
         scope.loading = false
-        alertConnectionError(caught)  // scope.errorMessage = Message.errorConnectionFailed()
+        alertConnectionError(caught)  // scope.error = ScopeError(5, Message.errorConnectionFailed())
     }
 }
 ```
 
-`errorMessage` is a `Message` (a key and its arguments), not a text: the presenter does not know the user's language, and the view translates it with `LocalMessages.current.text(message)`.
+`error` is a `ScopeError` (a code and its message), and `error?.message` is a `Message` (a key and its arguments), not a text: the presenter does not know the user's language, and the view translates it with `LocalMessages.current.text(message)`.
 
 Every notice reaches the screen this way — the presenter puts a `Message` in its scope and the view draws it where the screen has room for it:
 
 | Scope field | Drawn by | As |
 |-------------|----------|----|
 | `RootScope.errorMessage`, `RootScope.errorSeq` (unexpected errors) | `RootView` | a snackbar over the content when the count changes — one per error, the same message twice included; the view never writes to the scope ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)) |
-| `LoginScope.errorMessage` (wrong credentials, too many sign-ins, session expired…) | `LoginView` | a band in the login card, above the button |
-| `CartScope.errorMessage` (empty cart, product gone, prices changed, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
+| `LoginScope.error` (wrong credentials, too many sign-ins, session expired…) | `LoginView` | a band in the login card, above the button |
+| `CartScope.error` (empty cart, product gone, prices changed, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
+| `HomeScope.error` (product or receipt code missing or not found) | `HomeView` | a band under the header bar, above the content |
+| `ProductScope.error` (invalid quantity, product gone, a price that cannot be changed…) | `ProductView` | a band above the product's name |
 
 The cart's "prices changed" notice (`error.cartPricesChanged`) comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope.
 

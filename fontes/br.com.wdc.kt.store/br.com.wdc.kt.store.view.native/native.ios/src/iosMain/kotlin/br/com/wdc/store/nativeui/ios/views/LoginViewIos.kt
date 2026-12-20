@@ -228,7 +228,7 @@ class LoginViewIos(app: IosNativeRootPresenter, scope: LoginScope) : AbstractVie
 
     override fun doUpdate() {
         val loading = scope.loading
-        val error = scope.errorMessage
+        val error = scope.error?.message
 
         // Guard: loading state
         if (loading != lastLoading) {

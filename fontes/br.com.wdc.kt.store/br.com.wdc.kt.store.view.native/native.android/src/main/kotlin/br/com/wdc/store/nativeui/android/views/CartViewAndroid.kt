@@ -257,7 +257,7 @@ class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : Abstr
             totalLabel.text = "\$${ViewUtils.formatPrice(total)}"
         }
 
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != lastError) {
             lastError = errorMessage
             if (errorMessage != null) {

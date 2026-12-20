@@ -668,7 +668,7 @@ class HomeViewIos(app: IosNativeRootPresenter, scope: HomeScope) : AbstractViewI
         }
 
         // Error
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != null) {
             errorLabel.text = textOf(errorMessage)
             errorLabel.hidden = false

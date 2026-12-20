@@ -158,7 +158,7 @@ val LoginView = FC<ScopeProps<LoginScope>> { props ->
                     }
 
                     // Error message
-                    val errorMessage = scope.errorMessage?.let(messages::show)
+                    val errorMessage = scope.error?.message?.let(messages::show)
                     if (!errorMessage.isNullOrBlank()) {
                         Alert {
                             severity = "error"

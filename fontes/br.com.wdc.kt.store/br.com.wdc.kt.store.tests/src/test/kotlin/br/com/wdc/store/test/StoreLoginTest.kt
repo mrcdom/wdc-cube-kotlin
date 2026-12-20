@@ -20,7 +20,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
 
         val mainContent = LoginViewMock.cast(rootView.contentView)
-        assertTrue(mainContent.scope.errorCode == 0, "The user should not have been validated")
+        assertTrue(mainContent.scope.error == null, "The user should not have been validated")
     }
 
     @Test
@@ -36,7 +36,7 @@ class StoreLoginTest : BasePresentationTest() {
 
         // Check if it keeps bean login view
         loginView = LoginViewMock.cast(rootView.contentView)
-        assertTrue(loginView.scope.errorCode == 1, "The user should not have been validated")
+        assertTrue(loginView.scope.error?.code == 1, "The user should not have been validated")
     }
 
     /** A remote view sends what the user typed by sync, the password ciphered; the presenter deciphers it. */
@@ -84,7 +84,7 @@ class StoreLoginTest : BasePresentationTest() {
 
         assertTrue(!restrictedView.scope.nickName.isNullOrBlank(), "Invalid user name")
         assertTrue(restrictedView.scope.cartItemCount >= 0, "The number of items in the cart cannot be negative")
-        assertTrue(restrictedView.scope.errorCode == 0, "The user should have been validated")
+        assertTrue(restrictedView.scope.error == null, "The user should have been validated")
 
         val purchasesState = restrictedView.getPurchasesPanelScope()
         val productsState = restrictedView.getProductsPanelScope()

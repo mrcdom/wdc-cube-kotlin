@@ -169,6 +169,23 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
     }
 }
 
+final class <#A: out kotlin/Any> br.com.wdc.framework.cube/ScopeError : br.com.wdc.framework.cube/ScopeValue { // br.com.wdc.framework.cube/ScopeError|null[0]
+    constructor <init>(kotlin/Int, #A) // br.com.wdc.framework.cube/ScopeError.<init>|<init>(kotlin.Int;1:0){}[0]
+
+    final val code // br.com.wdc.framework.cube/ScopeError.code|{}code[0]
+        final fun <get-code>(): kotlin/Int // br.com.wdc.framework.cube/ScopeError.code.<get-code>|<get-code>(){}[0]
+    final val message // br.com.wdc.framework.cube/ScopeError.message|{}message[0]
+        final fun <get-message>(): #A // br.com.wdc.framework.cube/ScopeError.message.<get-message>|<get-message>(){}[0]
+
+    final fun component1(): kotlin/Int // br.com.wdc.framework.cube/ScopeError.component1|component1(){}[0]
+    final fun component2(): #A // br.com.wdc.framework.cube/ScopeError.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., #A = ...): br.com.wdc.framework.cube/ScopeError<#A> // br.com.wdc.framework.cube/ScopeError.copy|copy(kotlin.Int;1:0){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.cube/ScopeError.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.cube/ScopeError.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.cube/ScopeError.toString|toString(){}[0]
+    final fun writeJson(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput) // br.com.wdc.framework.cube/ScopeError.writeJson|writeJson(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput){}[0]
+}
+
 final class br.com.wdc.framework.cube.util/QueryStringBuilder { // br.com.wdc.framework.cube.util/QueryStringBuilder|null[0]
     constructor <init>() // br.com.wdc.framework.cube.util/QueryStringBuilder.<init>|<init>(){}[0]
 

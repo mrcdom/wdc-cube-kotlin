@@ -3,6 +3,9 @@ package br.com.wdc.store.test.presentation
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeError
+import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -28,8 +31,17 @@ class ScopeJsonTest {
     fun login_neverSendsThePassword() {
         val scope = LoginScope().apply { userName = "admin"; password = "admin"; loading = true }
         val json = scope.toJson("c:1")
-        assertEquals("""{"id":"c:1","userName":"admin","errorCode":0,"loading":true}""", json)
+        assertEquals("""{"id":"c:1","userName":"admin","loading":true}""", json)
         assertFalse("password" in json)
+    }
+
+    @Test
+    fun anError_goesAsItsCodeAndItsMessage_together() {
+        val scope = LoginScope().apply { error = ScopeError(6, Message.errorTooManySignInsSeconds(seconds = 30)) }
+        assertEquals(
+            """{"id":"c:1","error":{"code":6,"message":{"key":"error.tooManySignInsSeconds","args":{"seconds":"30"}}},"loading":false}""",
+            scope.toJson("c:1"),
+        )
     }
 
     @Test
@@ -39,7 +51,7 @@ class ScopeJsonTest {
         val views = mapOf<Scope, String>(cart to "p:7", product to "a:2")
         val scope = HomeScope().apply { content = cart; productsPanel = product; nickName = "John"; cartItemCount = 3 }
         assertEquals(
-            """{"id":"h:1","contentViewId":"p:7","productsPanelViewId":"a:2","nickName":"John","cartItemCount":3,"errorCode":0}""",
+            """{"id":"h:1","contentViewId":"p:7","productsPanelViewId":"a:2","nickName":"John","cartItemCount":3}""",
             scope.toJson("h:1") { views.getValue(it) },
         )
     }
@@ -49,14 +61,14 @@ class ScopeJsonTest {
         val row = CartItemScope().apply { productId = 4; name = "Ball"; price = 12.5; quantity = 2; image = "x.png" }
         val views = mapOf<Scope, String>(row to "i:9")
         assertEquals(
-            """{"id":"c:2","rowsViewIds":["i:9"],"total":25.0,"errorCode":0}""",
+            """{"id":"c:2","rowsViewIds":["i:9"],"total":25.0}""",
             CartScope().apply { rows = listOf(row); total = 25.0 }.toJson("c:2") { views.getValue(it) },
         )
         assertEquals(
             """{"id":"i:9","productId":4,"name":"Ball","image":"x.png","price":12.5,"quantity":2}""",
             row.toJson("i:9"),
         )
-        assertEquals("""{"id":"c:2","rowsViewIds":[],"total":0.0,"errorCode":0}""", CartScope().toJson("c:2") { error("none") })
+        assertEquals("""{"id":"c:2","rowsViewIds":[],"total":0.0}""", CartScope().toJson("c:2") { error("none") })
     }
 
     @Test

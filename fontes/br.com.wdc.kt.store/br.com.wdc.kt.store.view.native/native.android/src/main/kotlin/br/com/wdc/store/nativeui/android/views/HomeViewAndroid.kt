@@ -704,7 +704,7 @@ class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : Abstr
         }
 
         // Error
-        val errorMessage = scope.errorMessage
+        val errorMessage = scope.error?.message
         if (errorMessage != null) {
             errorLabel.text = translate(errorMessage)
             errorLabel.visibility = View.VISIBLE

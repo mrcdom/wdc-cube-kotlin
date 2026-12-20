@@ -18,7 +18,7 @@ import * as NumberUtils from '@root/utils/NumberUtils'
 import * as EndpointUtils from '@root/utils/EndpointUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeMessage } from '@root/i18n'
+import { messages, translate, type ScopeError } from '@root/i18n'
 
 // :: Actions
 
@@ -47,7 +47,7 @@ const DefaultProduct: Product = {
 export type ProductScope = {
   product: Product
   quantity: number
-  errorMessage?: ScopeMessage
+  error?: ScopeError
   /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
   priceEditable?: boolean
 }
@@ -93,9 +93,9 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
         <Box sx={{ maxWidth: 600, width: '100%' }}>
           <Stack direction="column" spacing={2}>
             {/* Error message */}
-            {scope.errorMessage && (
+            {scope.error?.message && (
               <Alert severity="error" sx={{ borderRadius: toPx(StoreTokens.radius.sm) }}>
-                {translate(scope.errorMessage)}
+                {translate(scope.error?.message)}
               </Alert>
             )}
 
@@ -241,7 +241,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   // :: Emissors
 
   readonly emitDismissError = () => {
-    this.scope.errorMessage = undefined
+    this.scope.error = undefined
     this.forceUpdate()
   }
 

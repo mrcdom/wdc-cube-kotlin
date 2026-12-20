@@ -84,8 +84,8 @@ class StoreWorkflowTest : BasePresentationTest() {
         val restrictedView = gotoRestricted()
         restrictedView.getPurchasesPanelScope().onOpenReceipt(9_999_999L)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
-        assertEquals(5, home.scope.errorCode, "receipt not found")
-        assertEquals(Message.errorReceiptCodeNotFound(), home.scope.errorMessage)
+        assertEquals(5, home.scope.error?.code, "receipt not found")
+        assertEquals(Message.errorReceiptCodeNotFound(), home.scope.error?.message)
     }
 
     @Test
@@ -95,17 +95,17 @@ class StoreWorkflowTest : BasePresentationTest() {
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         val cartView = CartViewMock.cast(home.contentView)
         cartView.scope.onBuy()
-        assertEquals(3, cartView.scope.errorCode)
-        assertEquals(Message.errorEmptyCartPurchase(), cartView.scope.errorMessage)
+        assertEquals(3, cartView.scope.error?.code)
+        assertEquals(Message.errorEmptyCartPurchase(), cartView.scope.error?.message)
     }
 
     @Test
     fun openingWithAnIdThatCannotExist_saysItIsRequired() = runBlocking {
         val restrictedView = gotoRestricted()
         restrictedView.getProductsPanelScope().onOpenProduct(Long.MIN_VALUE)
-        assertEquals(6, RestrictedViewMock.cast(app.getRootView()!!.contentView).scope.errorCode)
+        assertEquals(6, RestrictedViewMock.cast(app.getRootView()!!.contentView).scope.error?.code)
         restrictedView.getPurchasesPanelScope().onOpenReceipt(0)
-        assertEquals(7, RestrictedViewMock.cast(app.getRootView()!!.contentView).scope.errorCode)
+        assertEquals(7, RestrictedViewMock.cast(app.getRootView()!!.contentView).scope.error?.code)
     }
 
     @Test
@@ -148,8 +148,8 @@ class StoreWorkflowTest : BasePresentationTest() {
         restrictedView.getProductsPanelScope().onOpenProduct(9_999_999L)
         restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertTrue(
-            restrictedView.scope.errorCode == 3,
-            "The error code must indicate that the product does not exist: ${restrictedView.scope.errorCode}"
+            restrictedView.scope.error?.code == 3,
+            "The error code must indicate that the product does not exist: ${restrictedView.scope.error?.code}"
         )
     }
 
@@ -194,7 +194,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         assertEquals(1, homeView.scope.cartItemCount)
         assertTrue(homeView.updates > homeUpdatesBefore, "the cart change repaints the home header")
         var cartView = CartViewMock.cast(homeView.contentView)
-        assertTrue(cartView.scope.errorCode == 0, "There must be no error indication")
+        assertTrue(cartView.scope.error == null, "There must be no error indication")
         assertTrue(cartView.scope.rows.size == 1, "One item in the cart")
         assertTrue(cartView.scope.rows[0].quantity == 1, "The item must have quantity 1")
         assertTrue(
@@ -208,16 +208,16 @@ class StoreWorkflowTest : BasePresentationTest() {
         assertTrue(cartView.updates > updatesBefore, "an alert repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
-        assertTrue(cartView.scope.errorCode == 1, "Invalid quantity indication")
-        assertEquals(Message.errorItemQuantityBelowOne(), cartView.scope.errorMessage)
-        cartView.scope.errorCode = 0
+        assertTrue(cartView.scope.error?.code == 1, "Invalid quantity indication")
+        assertEquals(Message.errorItemQuantityBelowOne(), cartView.scope.error?.message)
+        cartView.scope.error = null
 
         updatesBefore = cartView.updates
         cartView.scope.rows.single { it.productId == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(2)
         assertTrue(cartView.updates > updatesBefore, "a new quantity repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
-        assertTrue(cartView.scope.errorCode == 0, "It must work without errors")
+        assertTrue(cartView.scope.error == null, "It must work without errors")
         assertTrue(cartView.scope.rows[0].quantity == 2, "The item must have quantity 2")
 
         cartView.scope.onOpenProducts()
