@@ -139,17 +139,18 @@ private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = presentati
         actions.run(action)
     } catch (refused: ApiException) {
         if (refused.error != Api.Error.SESSION_EXPIRED || action.contract.public) throw refused
+        // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
         if (!session.renew(token)) {
-            sessionLost()
+            runAction { sessionLost() }
             throw refused
         }
         // the renewal brings the roles the user has now: the screens offer what they allow
-        subject?.roles = session.roles
+        runAction { subject?.roles = session.roles }
         try {
             actions.run(action)
         } catch (again: ApiException) {
             // refused with a token just renewed: the session ended meanwhile
-            if (again.error == Api.Error.SESSION_EXPIRED) sessionLost()
+            if (again.error == Api.Error.SESSION_EXPIRED) runAction { sessionLost() }
             throw again
         }
     }

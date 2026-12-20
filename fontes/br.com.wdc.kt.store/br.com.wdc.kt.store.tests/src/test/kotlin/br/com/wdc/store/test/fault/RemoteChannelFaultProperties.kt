@@ -57,6 +57,8 @@ class RemoteChannelFaultProperties {
         @BeforeAll
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
+            // as in the backend: what changes outside a request (a load off the turn) is pushed
+            RemoteRootPresenter.REGISTRY.startFlushing()
             errors.start()
         }
 
@@ -64,6 +66,7 @@ class RemoteChannelFaultProperties {
         @AfterAll
         fun stopHost() {
             errors.stop()
+            RemoteRootPresenter.REGISTRY.stopFlushing()
             host.stop()
         }
     }
@@ -94,6 +97,8 @@ class RemoteChannelFaultProperties {
             val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}"""
             client.send(signIn)
             client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
+            // and its products, which come off the turn after it (ADR 0050): a later push names the last request too
+            if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
             // the host ran both (the test sees it); the page is taken to have lost every answer with its socket
             client.close()
 
@@ -146,6 +151,7 @@ class RemoteChannelFaultProperties {
                         """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}""",
                     )
                     client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
+                    if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
 
                     val steps = listOf(
                         Step("open the product", ProductsPanelScope.VID, 1, """{"p.productId":$productId}""", ProductScope.VID),

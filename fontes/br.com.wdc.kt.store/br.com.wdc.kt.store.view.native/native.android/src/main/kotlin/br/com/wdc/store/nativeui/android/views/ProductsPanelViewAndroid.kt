@@ -3,6 +3,7 @@ package br.com.wdc.store.nativeui.android.views
 import br.com.wdc.store.i18n.commonItemCountOne
 import br.com.wdc.store.i18n.commonItemCountOther
 import br.com.wdc.store.i18n.productsEmpty
+import br.com.wdc.store.i18n.productsLoading
 import br.com.wdc.store.i18n.productsTitle
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Typeface
@@ -127,6 +128,8 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
         lastProducts = products
 
         if (products.isNullOrEmpty()) {
+            // no list yet: the products are still coming
+            emptyLabel.text = if (products == null) messages.productsLoading() else messages.productsEmpty()
             emptyLabel.visibility = View.VISIBLE
             scrollView.visibility = View.GONE
             productsSlot.sync(emptyList())

@@ -613,13 +613,15 @@ sequenceDiagram
     Nav->>Nav: app.applyParameters() — offers the content slot
     Nav->>Nav: RestrictedPresenter — there is a subject: goes on
     Nav->>HP: applyParameters(init=true, deepest=true)
-    Note over HP: Creates CartManager, loads the products<br/>(app.fetchProducts() → GET /api/products;<br/>its panels are segments of HomeScope)
+    Note over HP: Creates CartManager; its panels are segments of HomeScope.<br/>Starts the products' load (a Delivery: app.fetchProducts() → GET /api/products),<br/>which runs off the turn once the navigation is accepted
     HP->>HP: Hands its scope to the Root slot
 
     Nav->>Nav: release LoginPresenter, then OpenPresenter
     Nav->>Nav: updateHistory()
-    Note over HV: Next paint: app.commitComputedState(),<br/>then RenderSlot(HomeScope) draws HomeView
+    Nav->>HP: afterCommit: the products' call starts, off the turn
+    Note over HV: Next paint: app.commitComputedState(),<br/>then RenderSlot(HomeScope) draws HomeView<br/>(the products panel shows that they are loading)
 
+    HP->>HP: The answer, in a turn of its own: products.products = …
     Note over HV: Compose recomposes:<br/>renders Home with products
     HV->>User: Shows main screen
 ```

@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
@@ -102,7 +103,18 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
      * The page is gone for good: its session and persistent sign-in end on the server too, instead of staying good
      * until they expire. Off this application's actions, which end with it.
      */
+    /**
+     * The loads off the turn of this page: on the IO threads, since the server's actions run in-process here and
+     * block on the database (on [presenterScope] they would hold its one thread); cancelled with the page.
+     */
+    private val offTurn = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun startOffTurn(call: suspend () -> Unit) {
+        offTurn.launch { call() }
+    }
+
     override fun release() {
+        offTurn.cancel()
         val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)
         if (session.isOpen || persistentToken != null) {
             SIGN_OUTS.launch { session.signOut(persistentToken) }

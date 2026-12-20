@@ -125,8 +125,14 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     open fun release() // br.com.wdc.framework.cube/CubeApplication.release|release(){}[0]
     open fun removeAttribute(kotlin/String): kotlin/Any? // br.com.wdc.framework.cube/CubeApplication.removeAttribute|removeAttribute(kotlin.String){}[0]
     open fun setAttribute(kotlin/String, kotlin/Any?): kotlin/Any? // br.com.wdc.framework.cube/CubeApplication.setAttribute|setAttribute(kotlin.String;kotlin.Any?){}[0]
+    open fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     open fun updateHistory() // br.com.wdc.framework.cube/CubeApplication.updateHistory|updateHistory(){}[0]
     open suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/CubeApplication.Companion|null[0]
+        final const val MAX_DELIVERIES_RUNNING // br.com.wdc.framework.cube/CubeApplication.Companion.MAX_DELIVERIES_RUNNING|{}MAX_DELIVERIES_RUNNING[0]
+            final fun <get-MAX_DELIVERIES_RUNNING>(): kotlin/Int // br.com.wdc.framework.cube/CubeApplication.Companion.MAX_DELIVERIES_RUNNING.<get-MAX_DELIVERIES_RUNNING>|<get-MAX_DELIVERIES_RUNNING>(){}[0]
+    }
 }
 
 abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Scope|null[0]
@@ -152,6 +158,11 @@ final class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framework
     final suspend fun execute(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeNavigation.execute|execute(br.com.wdc.framework.cube.CubeIntent){}[0]
 
     final object Companion // br.com.wdc.framework.cube/CubeNavigation.Companion|null[0]
+}
+
+final class <#A: kotlin/Any?> br.com.wdc.framework.cube/Delivery { // br.com.wdc.framework.cube/Delivery|null[0]
+    final fun cancel() // br.com.wdc.framework.cube/Delivery.cancel|cancel(){}[0]
+    final fun start(kotlin.coroutines/SuspendFunction0<#A>) // br.com.wdc.framework.cube/Delivery.start|start(kotlin.coroutines.SuspendFunction0<1:0>){}[0]
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wdc.framework.cube/FormParam|null[0]
@@ -260,6 +271,7 @@ final class br.com.wdc.framework.cube/EmptyScope : br.com.wdc.framework.cube/Sco
 open class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.framework.cube/Scope> br.com.wdc.framework.cube/AbstractCubePresenter : br.com.wdc.framework.cube/AbstractPresenter<#A, #B>, br.com.wdc.framework.cube/CubePresenter { // br.com.wdc.framework.cube/AbstractCubePresenter|null[0]
     constructor <init>(#A, #B) // br.com.wdc.framework.cube/AbstractCubePresenter.<init>|<init>(1:0;1:1){}[0]
 
+    final fun <#A1: kotlin/Any?> delivery(kotlin.coroutines/SuspendFunction1<kotlin/Exception, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/Delivery<#A1> // br.com.wdc.framework.cube/AbstractCubePresenter.delivery|delivery(kotlin.coroutines.SuspendFunction1<kotlin.Exception,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     open suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/AbstractCubePresenter.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
 }
 

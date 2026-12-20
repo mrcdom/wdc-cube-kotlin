@@ -296,6 +296,7 @@ Abstract base class that holds the global application state:
 - **`runAction(block)`**: runs a block as the application's only action in progress; the guarded actions go through it, and so does whatever else must not run in the middle of one (see [Actions](#actions))
 - **`await(answer)`**: inside an action, waits for an answer another action gives, without holding the turn meanwhile
 - **`afterCommit(effect)`**: runs an effect once the navigation in progress is accepted (at once when none runs); a navigation that fails never runs it (see Rollback)
+- **`startOffTurn(call)`**: where the call of a `Delivery` runs, off the turn of the actions (a coroutine of the application's own on `Dispatchers.Default` by default; overridable); at most `MAX_DELIVERIES_RUNNING` (4) run at once (see Rollback)
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
 
 ```kotlin
@@ -314,6 +315,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     suspend fun <T> runAction(block: suspend () -> T): T
     suspend fun <T> await(answer: Deferred<T>): T
     fun afterCommit(effect: () -> Unit)
+    protected open fun startOffTurn(call: suspend () -> Unit)
     fun newIntent(): CubeIntent
     fun getPresenter(placeId: Int): CubePresenter?
     open fun release()
@@ -432,6 +434,8 @@ flowchart TD
 **What has to be in a scope field to be undone:** what a navigation changes in a presenter it reuses, and what a slot does. A presenter's private field is not undone (the receipt keeps the purchase it shows in the receipt, in its scope, for that reason), and neither is a change made inside an object already assigned, nor state outside the scopes (the user signed in, the cart, what is kept between runs): an action that changes such state and then navigates puts it right itself when the navigation fails (the login undoes the sign-in; the cart syncs its rows before going to the home). A field does not know who changes it, so a change made to the application's scopes during the navigation by something else than the navigation is undone too; work started from outside an action (a timer) runs as an action of the application (`RootPresenter.launchAction`), so it never falls in the middle of a navigation.
 
 **What lives outside the fields waits for the commit.** A navigation that starts or stops something outside the scope fields — a timer, a subscription, a load whose answer comes later — does it with `app.afterCommit { … }`. The effect runs once the navigation is accepted: after the presenters left out are released and the history is written, in the order they were asked for, before the slot is given back (a waiting navigation starts after them); nothing they set is undone, and an effect asked for by an effect runs at once. A navigation that fails never runs them; a redirect inherits them; a release on the way back runs its effects at once. A failure of an effect does not stop the others and reaches the caller with the composition kept. In the Store, the cart swaps its message timer this way. Other rules stay: the token of a load comes from a counter that never goes back; an action that resumes after `await` rereads what it depends on.
+
+**A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A place's presenter (`AbstractCubePresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released. What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `RootPresenter` runs the calls on `presenterScope`, the remote host (`RemoteRootPresenter`) on `Dispatchers.IO`, and the tests' application (`RootPresenterMock`) at once. See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
 
 **The undo probe** (`UndoProbe`, JVM, for tests) checks these rules on the normal path: installed on an application, it tries each navigation that starts with no other one running, fails it at its last moment, and compares by reflection what the live presenters hold before and after — their fields, the scopes' fields (kept ones left out), collections, objects of the application's own classes. What did not come back is reported (`differences`, `assertUndoable()`): a private field a reused presenter changed, a value changed in place, a timer stopped outside `afterCommit`. Each navigation runs twice, so use it with services that allow it.
 
@@ -1013,7 +1017,7 @@ override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean
 
 ### Segments — Panels without a Presenter
 
-A panel inside a screen (the Home's products and purchases panels) or a row of a list (a cart row) has no navigation of its own, so it has **no presenter**: it is a segment, a smaller scope in a field of the owner's scope, with a view of its own. The owner loads its data in its own `applyParameters` (suspend) and binds its actions:
+A panel inside a screen (the Home's products and purchases panels) or a row of a list (a cart row) has no navigation of its own, so it has **no presenter**: it is a segment, a smaller scope in a field of the owner's scope, with a view of its own. The owner binds its actions and puts it in its scope. The Home loads the panels' data with a `Delivery` (see Rollback): started in `applyParameters`, run off the turn once the navigation is accepted, and answered in a later turn of its own:
 
 ```mermaid
 sequenceDiagram
@@ -1025,12 +1029,19 @@ sequenceDiagram
     Note over Home: constructor
     Home->>Seg: products = ProductsPanelScope()
     Home->>Seg: products.onOpenProduct = actionOf(1, …, target = products)
+    Home->>Home: productsLoad = delivery { products.products = it }
 
-    Note over Home: applyParameters() — SUSPEND
-    Home->>Repo: app.fetchProducts() → actions.run(ProductListQuery()) — SUSPEND (I/O)
-    Repo-->>Home: ProductListQuery.Outcome (List<ProductItem>) → List<ProductInfo>
-    Home->>Seg: products.products = result — SYNC
+    Note over Home: applyParameters() — in the navigation
+    Home->>Home: productsLoad.start { app.fetchProducts() } — waits for the commit
     Home->>Home: scope.productsPanel = products — SYNC
+
+    Note over Home: navigation accepted (afterCommit): the call starts, off the turn
+    Home->>Repo: app.fetchProducts() → actions.run(ProductListQuery()) — SUSPEND (I/O)
+    Note over View: meanwhile the screen is painted and answers:<br/>products is null, the panel shows that they are loading
+    Repo-->>Home: ProductListQuery.Outcome (List<ProductItem>) → List<ProductInfo>
+
+    Note over Home: a turn of its own (runAction), guarded: still the last start, presenter still live
+    Home->>Seg: products.products = result — SYNC
 
     Note over View: next paint
     View->>View: RenderSlot(scope.productsPanel) → ProductsPanelView (from the technology's catalog)

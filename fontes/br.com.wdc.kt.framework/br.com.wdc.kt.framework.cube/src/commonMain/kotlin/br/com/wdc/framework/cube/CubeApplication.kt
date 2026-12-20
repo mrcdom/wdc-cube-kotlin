@@ -3,13 +3,22 @@ package br.com.wdc.framework.cube
 import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -133,6 +142,53 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         if (running == null || !running.addEffect(effect)) effect()
     }
 
+    // :: Calls off the turn (Delivery)
+
+    /** At most [MAX_DELIVERIES_RUNNING] calls of a [Delivery] run at once. */
+    private val deliverySlots = Semaphore(MAX_DELIVERIES_RUNNING)
+
+    /**
+     * Where [startOffTurn] runs a call by default; cancelled by [release], after which a start runs nothing. A failure
+     * that gets past the answer's guard (an [Error]) is logged.
+     */
+    private val offTurnScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, failure -> LOG.error("A call off the turn failed", failure) }
+    )
+
+    /**
+     * Runs [call] off the turn ([startOffTurn]), at most [MAX_DELIVERIES_RUNNING] at a time, then hands its outcome to
+     * [answer]: the value, or the failure. A cancellation stops the call and gives no answer.
+     */
+    internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit) {
+        startOffTurn {
+            val value: T
+            try {
+                value = deliverySlots.withPermit { call() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                answer(null, e)
+                return@startOffTurn
+            }
+            answer(value, null)
+        }
+    }
+
+    /**
+     * Starts a [Delivery]'s call off the turn of the actions: the call suspends on its I/O, and the answer then waits
+     * for its turn ([runAction]). By default, a coroutine of the application's own, on [Dispatchers.Default]; an
+     * application whose presenters run on a scope of their own launches it there, and a test may run it at once
+     * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
+     * as the action that started it gives up the turn.
+     */
+    protected open fun startOffTurn(call: suspend () -> Unit) {
+        offTurnScope.launch { call() }
+    }
+
+    /** [presenter] is one of the presenters alive: not released by a navigation nor by [release]. */
+    internal fun isLive(presenter: CubePresenter): Boolean = presenterMap.values.any { it === presenter }
+
     /** Checks, in tests, that each navigation could be undone (`UndoProbe`); `null` otherwise. */
     @Volatile
     internal var probe: NavigationProbe? = null
@@ -191,6 +247,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
 
         presenterMap.clear()
+        offTurnScope.cancel()
     }
 
     fun publishParameters(intent: CubeIntent) {
@@ -285,7 +342,10 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     protected fun getLastPlace(): CubePlace? = lastPlace
 
-    private companion object {
-        val LOG = Log.getLogger("CubeApplication")
+    companion object {
+        /** How many calls of a [Delivery] of one application run at once; the others wait off the turn. */
+        const val MAX_DELIVERIES_RUNNING = 4
+
+        private val LOG = Log.getLogger("CubeApplication")
     }
 }

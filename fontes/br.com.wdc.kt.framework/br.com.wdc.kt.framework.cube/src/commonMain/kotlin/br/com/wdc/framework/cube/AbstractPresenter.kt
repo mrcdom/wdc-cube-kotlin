@@ -77,7 +77,7 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         app.alertUnexpectedError(log, "Unexpected error", caught)
     }
 
-    private suspend fun guard(block: suspend () -> Unit) = app.runAction {
+    internal suspend fun guard(block: suspend () -> Unit) = app.runAction {
         try {
             block()
         } catch (e: CancellationException) {

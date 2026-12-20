@@ -29,6 +29,10 @@ import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.mock.viewimpl.RootViewMock
 import java.util.Base64
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.reflect.KClass
@@ -80,5 +84,14 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
 
     override fun updateHistory() {
         // NOOP
+    }
+
+    /**
+     * A load off the turn runs at once, here: the server's actions run in-process and never really suspend, so the
+     * call is done before [startOffTurn] returns, and its answer is applied as soon as the action or navigation that
+     * started it gives up the turn — a test sees the data when the navigation returns.
+     */
+    override fun startOffTurn(call: suspend () -> Unit) {
+        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) { call() }
     }
 }
