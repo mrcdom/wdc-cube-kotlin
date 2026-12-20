@@ -1,6 +1,11 @@
 package br.com.wdc.framework.cube
 
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.decrementAndFetch
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicBoolean
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CancellationException
@@ -30,6 +35,7 @@ import kotlin.coroutines.CoroutineContext
  *   to [CubeTreePlace.ROOT]). Listed by hand: a place declared in a keys class is only created when that class is
  *   first used, and listing it creates it before the first navigation.
  */
+@OptIn(ExperimentalAtomicApi::class)
 abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** The places an address can name. */
@@ -161,19 +167,50 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * [answer]: the value, or the failure. A cancellation stops the call and gives no answer.
      */
     internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit) {
-        startOffTurn {
-            val value: T
-            try {
-                value = deliverySlots.withPermit { call() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                answer(null, e)
-                return@startOffTurn
+        deliveriesPendingCount.incrementAndFetch()
+        val settled = AtomicBoolean(false)
+        val settle = { if (settled.compareAndSet(false, true)) deliverySettled() }
+        try {
+            startOffTurn {
+                try {
+                    val value: T
+                    try {
+                        value = deliverySlots.withPermit { call() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        answer(null, e)
+                        return@startOffTurn
+                    }
+                    answer(value, null)
+                } finally {
+                    settle()
+                }
             }
-            answer(value, null)
+        } catch (e: Throwable) {
+            settle()
+            throw e
         }
     }
+
+    /** How many calls started off the turn ([Delivery]) have not had their answer applied (nor dropped) yet. */
+    private val deliveriesPendingCount = AtomicInt(0)
+
+    /**
+     * How many calls started off the turn ([Delivery]) have not had their answer applied yet: a remote host tells its
+     * client that more is coming while there are any.
+     */
+    val deliveriesPending: Int get() = deliveriesPendingCount.load()
+
+    private fun deliverySettled() {
+        if (deliveriesPendingCount.decrementAndFetch() == 0) deliveriesSettled()
+    }
+
+    /**
+     * Every call started off the turn has had its answer applied (or dropped): a remote host tells its client that
+     * nothing more is coming. Nothing by default.
+     */
+    protected open fun deliveriesSettled() {}
 
     /**
      * Starts a [Delivery]'s call off the turn of the actions: the call suspends on its I/O, and the answer then waits
@@ -181,6 +218,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * application whose presenters run on a scope of their own launches it there, and a test may run it at once
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
+     *
+     * An override must run [call] to its end, unless the application is being released: until then the call counts
+     * in [deliveriesPending], and a remote host tells its client that more is coming.
      */
     protected open fun startOffTurn(call: suspend () -> Unit) {
         offTurnScope.launch { call() }

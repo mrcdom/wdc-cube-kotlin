@@ -17,6 +17,9 @@ import br.com.wdc.framework.commons.log.Log
  *         remote.browser.alertUnexpectedError(message)
  *     }
  *
+ *     // the client, told that more was coming (a load off the turn), is told nothing is
+ *     override fun deliveriesSettled() = remote.deliveriesSettled()
+ *
  *     override fun release() {
  *         remote.release()
  *         super.release()

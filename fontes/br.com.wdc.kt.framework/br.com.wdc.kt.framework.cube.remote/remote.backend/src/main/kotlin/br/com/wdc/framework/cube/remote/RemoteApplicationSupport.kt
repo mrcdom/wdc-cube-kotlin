@@ -394,11 +394,12 @@ class RemoteApplicationSupport(
             return
         }
         try {
-            if (dirtyViewMap.isEmpty() || !protocolAccepted) return
+            if (!protocolAccepted) return
+            if (dirtyViewMap.isEmpty() && !settleDue()) return
             val ws = wsSession ?: return
 
             val views = takeDirtyViews()
-            if (views.isEmpty()) return
+            if (views.isEmpty() && !settleDue()) return
 
             doUpdateHistory()
             send(
@@ -411,6 +412,24 @@ class RemoteApplicationSupport(
             messageLock.unlock()
         }
     }
+
+    // :: Loads off the turn (protocol: pending)
+
+    /** The last message told the client that more is coming (`"pending": true`). */
+    @Volatile
+    private var pendingAnnounced = false
+
+    /**
+     * Every load the application started off the turn ([br.com.wdc.framework.cube.Delivery]) has been answered: when
+     * the client was told more is coming, the next flush tells it nothing is, even with no view changed. The
+     * application calls it from its `deliveriesSettled()`.
+     */
+    fun deliveriesSettled() {
+        if (pendingAnnounced) registry?.markDirty(this)
+    }
+
+    /** The client was told more is coming, and nothing is any more. */
+    private fun settleDue(): Boolean = pendingAnnounced && app.deliveriesPending == 0
 
     /** Whether a handshake with a version this host speaks was accepted: before it, nothing is read. */
     @Volatile
@@ -610,6 +629,17 @@ class RemoteApplicationSupport(
             serverKey?.let { json.name("serverKey").value(it) }
             if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
             uri?.let { json.name("uri").value(it) }
+            // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
+            // Recorded as written: when the write then fails, the client still holding draws after its time limit
+            if (app.deliveriesPending > 0) {
+                json.name("pending").value(true)
+                pendingAnnounced = true
+                // the last one answered between the count read and the mark: nobody else will ask for the flush
+                if (app.deliveriesPending == 0) registry?.markDirty(this)
+            } else if (pendingAnnounced) {
+                json.name("pending").value(false)
+                pendingAnnounced = false
+            }
             if (views.isNotEmpty()) {
                 json.name("scopes")
                 json.beginArray()

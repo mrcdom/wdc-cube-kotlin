@@ -32,6 +32,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |
 | `uri` | once the host has an address | The address the client shows, signed by the host (it carries a `sign=…` parameter): the current one, in every answer from the first that carries one, changed or not. |
+| `pending` | after `uri`, while a load is on its way, and once when the last one is answered | `true` while a load off the turn of the actions (a `Delivery`) is still on its way: more of this screen is coming. `false`, once, in the first message after the last one is answered — with no `scopes` if no view changed. Left out otherwise. A client holds a message that brings `pending: true` and a `uri` whose place (the part before `?`) is not the one it shows, drawing nothing of it, and the messages after it, until one with no `pending: true` comes, 1 second goes by (`PENDING_HOLD_MS` in the TypeScript bridge, `HOLD_MS` in the Kotlin one), or the socket fails or closes; then it draws them all together, in order. While it holds, the page stays busy (`submitting`). A message on the place shown is drawn at once, also when only its parameters changed. The host sends `uri` in every answer, so a client tells a navigation by its place. |
 | `scopes` | when views changed | Only the views that changed, each whole: `{"id": "<vsid>", <field>: <value>, …}`. A field `<name>ViewId` holds a child view's vsid; `<name>ViewIds`, a list of them (empty included). A view created while answering goes out in the same answer. |
 | `releasedViews` | after `scopes` | The vsids of the views the host let go of since its last message; the client drops each one (at once, or when it leaves the screen). |
 | `error`, `protocols` | refusal | `"unsupported-protocol"`, and the versions the host speaks. |
@@ -85,6 +86,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/07-reconnection.json` | A socket that drops: one failed attempt, a new handshake, the unanswered requests again |
 | `client/08-answer-ahead-of-the-page.json` | A handshake answered with a request the page has not made: the next one is numbered after it |
 | `client/09-drop-before-any-answer.json` | A drop before any answer: the next handshake says the page is not new, and the host's word is taken |
+| `client/10-pending-navigation.json` | A navigation answered with `pending: true`: the old screen stays until `pending: false` comes, and both are drawn together; on the same screen, a pending answer is drawn at once, also one that only changes the address's parameters |
 
 ### Host steps
 

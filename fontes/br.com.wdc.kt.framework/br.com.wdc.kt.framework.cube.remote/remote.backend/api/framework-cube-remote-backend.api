@@ -78,6 +78,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun claimIfIdle ()Z
+	public final fun deliveriesSettled ()V
 	public final fun detach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun extendLife ()V
 	public final fun flushDirtyViews ()V
