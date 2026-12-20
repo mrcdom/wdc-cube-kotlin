@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.impl.purchase
 
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.domain.projection.ProjectionValues
@@ -33,10 +34,10 @@ object PurchaseApiImpls {
     private val products: ProductRepository get() = ProductRepository.BEAN.get()
     private val purchases: PurchaseRepository get() = PurchaseRepository.BEAN.get()
 
-    fun register(registry: ApiRegistry<Long>) = with(registry) {
-        on(PurchasesPageQuery) { action -> page(requireCaller(), action) }
-        on(ReceiptQuery) { action -> receipt(requireCaller(), action.purchaseId) }
-        on(PurchaseCreate) { action -> create(requireCaller(), action.checkout) }
+    fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
+        on(PurchasesPageQuery) { action -> page(requireCaller().userId, action) }
+        on(ReceiptQuery) { action -> receipt(requireCaller().userId, action.purchaseId) }
+        on(PurchaseCreate) { action -> create(requireCaller().userId, action.checkout) }
     }
 
     private suspend fun page(userId: Long, action: PurchasesPageQuery): PurchasePage {

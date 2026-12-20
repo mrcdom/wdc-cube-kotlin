@@ -1,5 +1,8 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.security.AuthenticationService
@@ -61,6 +64,21 @@ class SessionFollowsTheUserTest {
 
         val renewed = assertNotNull(server.refresh(refresh))
         assertEquals(setOf("MANAGER"), rolesOf(renewed.accessToken))
+    }
+
+    /** The client learns them too: a renewal brings the roles the screens offer by ([StoreSession.roles]). */
+    @Test
+    fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
+        val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        assertNotNull(session.signIn(userName = "fulano", password = "fulano"))
+        assertEquals(setOf("CUSTOMER"), session.roles)
+
+        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+
+        assertTrue(session.renew(session.accessToken))
+        assertEquals(setOf("MANAGER"), session.roles)
+        session.clear()
+        assertEquals(emptySet<String>(), session.roles)
     }
 
     @Test

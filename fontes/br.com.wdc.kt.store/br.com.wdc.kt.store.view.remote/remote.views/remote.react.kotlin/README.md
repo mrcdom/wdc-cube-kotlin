@@ -53,7 +53,7 @@ connection — are given to it in `Main.kt`, from the catalog (`browser.outdated
 | Home | `473dbdd7a36a` | 1 sign out, 2 open the cart |
 | Products panel | `a1b2c3d4e5f6` | 1 open a product (`p.productId`) |
 | Purchases panel | `b3c4d5e6f7a8` | 1 open a receipt (`p.purchaseId`), 2 page (`p.page`), 3 rows that fit (`p.capacity`, silent) |
-| Product | `48b693f67410` | 1 back, 2 add to cart (`p.quantity`) |
+| Product | `48b693f67410` | 1 back, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; the editor only when `priceEditable`) |
 | Cart | `7eb485e5f843` | 1 buy, 3 continue shopping |
 | Cart row | `5d9e3c7a1f42` | 1 remove, 2 change the quantity (`p.quantity`) |
 | Receipt | `e8d0bd8ae3bc` | 1 continue shopping |

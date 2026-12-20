@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -49,16 +50,16 @@ class StoreActionsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId }
+    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId?.let { StoreCaller(it, setOf("CUSTOMER")) } }
 
     // the id read at each call: the database, and on PostgreSQL its ids, are made again before each test
-    private val fulano = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { DBReset.FULANO_ID }
+    private val fulano = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.FULANO_ID, setOf("CUSTOMER")) }
 
-    private fun purchasesOf(runner: LocalActionRunner<Long>) =
+    private fun purchasesOf(runner: LocalActionRunner<StoreCaller>) =
         runBlocking { runner.run(PurchasesPageQuery(page = 0, pageSize = 10)).page }
 
     /** The error [action] answers; fails if it answers anything else. */
-    private fun errorOf(runner: LocalActionRunner<Long>, action: ApiAction<*>): ApiError =
+    private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     @Test
@@ -142,7 +143,7 @@ class StoreActionsTest {
     fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
         val before = purchasesOf(fulano).totalItems
         val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
-        suspend fun buy(runner: LocalActionRunner<Long>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
+        suspend fun buy(runner: LocalActionRunner<StoreCaller>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
         val first = buy(fulano, checkout)
         assertEquals(first, buy(fulano, checkout))
         // the id names the attempt, not its lines: the lines of a repeat are not read again

@@ -21,7 +21,7 @@ object StoreApiImpls {
      * The implementations, checked against [StoreApi.ALL]. Each registry counts the sign-ins per client address on its
      * own ([AddressRateLimit]): a REST API makes its own ([newInvoker]), as each server instance has its own count.
      */
-    fun registry(): ApiRegistry<Long> = ApiRegistry<Long>().apply {
+    fun registry(): ApiRegistry<StoreCaller> = ApiRegistry<StoreCaller>().apply {
         ProductApiImpls.register(this)
         PurchaseApiImpls.register(this)
         SessionApiImpls.register(this, AddressRateLimit(perMinute = { StoreConfig.authRequestsPerMinute }))
@@ -33,11 +33,11 @@ object StoreApiImpls {
      * service the REST API's writes use, so an action called over REST and one called inside the server are one and
      * the same. It reads the service on each write.
      */
-    fun newInvoker(): ApiInvoker<Long> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
+    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
 
     /**
      * The invoker of the actions called inside the server (a remote view's): one for the process. Its calls have no
      * client address, so the per-address count is never used.
      */
-    val invoker: ApiInvoker<Long> by lazy { newInvoker() }
+    val invoker: ApiInvoker<StoreCaller> by lazy { newInvoker() }
 }
