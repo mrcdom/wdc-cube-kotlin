@@ -1,0 +1,126 @@
+package br.com.wdc.framework.cube.remote
+
+import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.Scope
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/**
+ * An answer that could not be built, or sent, gives the client nothing: every view it held waits for the next answer,
+ * the views found while writing it included.
+ */
+class FailedAnswerTest {
+
+    init {
+        JsonOutputFactory.installCommon()
+        JsonInputFactory.installCommon()
+    }
+
+    private class PageScope : Scope() {
+        var content: Scope? by field(null)
+    }
+
+    private class PanelScope : Scope() {
+        var name: String? by field(null)
+    }
+
+    /** A scope whose writing fails while [broken] is set. */
+    private class BrokenScope : Scope() {
+        var broken = true
+
+        override fun write(instanceId: String, json: ExtensibleObjectOutput, viewIdOf: ((Scope) -> String)?) {
+            check(!broken) { "the scope could not be written" }
+            super.write(instanceId, json, viewIdOf)
+        }
+    }
+
+    private class PageApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+        val page = PageScope()
+
+        override val remote = RemoteApplicationSupport(
+            id,
+            this,
+            mapOf(PageScope::class to "fa0000000001", PanelScope::class to "fa0000000002", BrokenScope::class to "fa0000000003"),
+            content = page,
+        )
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            logger.error(message, e)
+        }
+
+        override fun updateHistory() = remote.updateHistory()
+
+        override fun release() {
+            remote.release()
+            super.release()
+        }
+    }
+
+    private val registry = RemoteApplicationRegistry(::PageApplication)
+    private val app = registry.getOrCreate("failed-answer", emptyMap()) as PageApplication
+    private val got = ArrayList<String>()
+    private var failing = false
+
+    init {
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {
+                if (failing) throw IOException("Broken pipe")
+                got += text
+            }
+        }
+        val key = java.security.KeyPairGenerator.getInstance("EC")
+            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        app.remote.sendResponse(
+            mapOf(
+                "requestId" to -1.0,
+                "ping" to true,
+                "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
+                "protocol" to RemoteProtocol.VERSION,
+            ),
+        )
+    }
+
+    @AfterTest
+    fun release() = app.release()
+
+    private fun ping(requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
+
+    /** The scopes of the last answer, by view id. */
+    private fun lastScopes(): Map<String, JsonObject> = JsonParser.parseString(got.last()).asJsonObject["scopes"]
+        ?.asJsonArray?.map { it.asJsonObject }?.associateBy { it["id"].asString.substringBefore(':') }.orEmpty()
+
+    @Test
+    fun aViewFound_whileWritingAnAnswerThatCouldNotBeSent_goesInTheNextOne() {
+        failing = true
+        app.page.content = PanelScope().apply { name = "first" }
+        assertFailsWith<IOException> { ping(0.0) }
+
+        failing = false
+        ping(1.0)
+        val scopes = lastScopes()
+        assertTrue(scopes.keys.containsAll(setOf("fa0000000001", "fa0000000002")), got.last())
+        assertEquals("first", scopes.getValue("fa0000000002")["name"]?.asString)
+    }
+
+    @Test
+    fun theViewsOfAnAnswerThatCouldNotBeBuilt_goInTheNextOne() {
+        val broken = BrokenScope()
+        app.page.content = broken
+        assertFailsWith<IOException> { ping(0.0) }
+
+        broken.broken = false
+        ping(1.0)
+        assertTrue(lastScopes().keys.containsAll(setOf("fa0000000001", "fa0000000003")), got.last())
+    }
+}

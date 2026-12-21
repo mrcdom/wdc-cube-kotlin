@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -127,6 +128,34 @@ class PendingLoadsTest {
         val settled = assertNotNull(toClient.poll(2, TimeUnit.SECONDS), "the flush that says nothing more is coming")
         assertEquals(false, pendingOf(settled), settled)
         assertNull(toClient.poll(300, TimeUnit.MILLISECONDS), "nothing more")
+    }
+
+    @Test
+    fun theMessageThatSaysNothingMoreIsComing_whenItCouldNotBeSent_isSaidByTheNextOne() {
+        val toClient = LinkedBlockingQueue<String>()
+        val app = newApp("pending-not-sent", toClient)
+        val answer = CompletableDeferred<String>()
+        app.loader.load.start { answer.await() }
+        hello(app)
+        assertEquals(true, pendingOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))))
+        answer.complete("done")
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (app.deliveriesPending > 0 && System.nanoTime() < deadline) Thread.sleep(10)
+        assertEquals(0, app.deliveriesPending)
+
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
+        }
+        assertFailsWith<java.io.IOException> { ping(app, 1.0) }
+
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) {
+                toClient += text
+            }
+        }
+        ping(app, 2.0)
+        val next = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+        assertEquals(false, pendingOf(next), next)
     }
 
     @Test
