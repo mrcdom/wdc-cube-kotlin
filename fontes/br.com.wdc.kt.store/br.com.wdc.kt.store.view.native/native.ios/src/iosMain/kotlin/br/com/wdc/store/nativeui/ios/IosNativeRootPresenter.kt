@@ -3,11 +3,14 @@ package br.com.wdc.store.nativeui.ios
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.storage.IosPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.i18n.Messages
 import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.ios.views.*
+import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -34,7 +37,8 @@ class IosNativeRootPresenter(override val actions: ActionRunner) : RootPresenter
     /** The UI texts, in the device's preferred language (en-US when the catalog does not have it). */
     val messages: Messages = Messages.of(NSLocale.preferredLanguages.firstOrNull() as? String)
 
-    /** Which view draws each scope class: the presenters', the panels' and the rows'. */
+    /** Which view draws each scope class: the presenters', the panels', the rows' and the dialogs'. */
+    @Suppress("UNCHECKED_CAST")
     private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewIos<*>> = mapOf(
         RootScope::class to { RootViewIos(this, it as RootScope) },
         LoginScope::class to { LoginViewIos(this, it as LoginScope) },
@@ -45,6 +49,8 @@ class IosNativeRootPresenter(override val actions: ActionRunner) : RootPresenter
         CartScope::class to { CartViewIos(this, it as CartScope) },
         CartItemScope::class to { CartItemViewIos(this, it as CartItemScope) },
         ReceiptScope::class to { ReceiptViewIos(this, it as ReceiptScope) },
+        ConfirmScope::class to { ConfirmViewIos(this, it as ConfirmScope<Message>) },
+        AlertScope::class to { AlertViewIos(this, it as AlertScope<Message>) },
     )
 
     /** The view of each scope drawn (scopes compare by identity). */

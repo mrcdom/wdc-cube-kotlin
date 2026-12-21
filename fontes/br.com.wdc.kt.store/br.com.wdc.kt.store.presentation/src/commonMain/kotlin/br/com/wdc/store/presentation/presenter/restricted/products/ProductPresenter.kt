@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
+import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeError
@@ -21,11 +22,14 @@ import br.com.wdc.store.presentation.i18n.errorProductPriceForbidden
 import br.com.wdc.store.presentation.i18n.errorProductPriceInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
+import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
+import br.com.wdc.store.presentation.i18n.productPriceChanged
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.changePrice
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.util.priceText
 
 class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ProductScope>(app, ProductScope()) {
 
@@ -121,9 +125,24 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
             return
         }
 
+        val product = scope.product!!
+        val question = Message.productChangePriceQuestion(
+            product = product.name.orEmpty(),
+            oldPrice = priceText(product.price),
+            newPrice = priceText(price),
+        )
+        // the product on screen when the answer comes is still the one asked about
+        app.dialogs.confirm(this, question) { yes -> if (yes && scope.product?.id == product.id) changePrice(product.id, price) }
+    }
+
+    /** The price the user confirmed: written, and the user told so. */
+    private suspend fun changePrice(productId: Long, price: Double) {
         try {
-            scope.product = app.changePrice(scope.product!!.id, price)
+            val changed = app.changePrice(productId, price)
+            scope.product = changed
             scope.error = null
+            val told = Message.productPriceChanged(product = changed.name.orEmpty(), price = priceText(changed.price))
+            app.dialogs.alert(this, AlertSeverity.SUCCESS, told)
         } catch (caught: ApiException) {
             when (caught.error) {
                 Api.Error.FORBIDDEN -> {

@@ -1,5 +1,7 @@
 package br.com.wdc.store.nativeui.web.views
 
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.store.nativeui.web.bridge.ScopeComponents
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -22,3 +24,5 @@ val storeViews: ScopeComponents = ScopeComponents()
     .register(ReceiptScope::class, ReceiptView)
     .register(ProductsPanelScope::class, ProductsPanelView)
     .register(PurchasesPanelScope::class, PurchasesPanelView)
+    .register(ConfirmScope::class, ConfirmView)
+    .register(AlertScope::class, AlertView)

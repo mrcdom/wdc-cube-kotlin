@@ -160,6 +160,7 @@ class SignInAndOutTest {
             assertNotNull(session.getString(HomePresenter.CART_KEY))
 
             home(app).scope.onExit()
+            app.answer(true)
 
             assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)

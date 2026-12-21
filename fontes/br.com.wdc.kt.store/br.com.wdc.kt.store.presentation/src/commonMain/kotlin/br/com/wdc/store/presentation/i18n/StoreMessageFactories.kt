@@ -54,6 +54,9 @@ fun Message.Companion.cartItemPriceTimesQuantity(price: Any, quantity: Any): Mes
 /** Remove */
 fun Message.Companion.cartRemove(): Message = Message(MessageKeys.CartRemove)
 
+/** Remove {product} from the cart? */
+fun Message.Companion.cartRemoveQuestion(product: Any): Message = Message(MessageKeys.CartRemoveQuestion, mapOf("product" to product.toString()))
+
 /** Shopping Cart */
 fun Message.Companion.cartTitle(): Message = Message(MessageKeys.CartTitle)
 
@@ -83,6 +86,27 @@ fun Message.Companion.commonOk(): Message = Message(MessageKeys.CommonOk)
 
 /** Total: */
 fun Message.Companion.commonTotal(): Message = Message(MessageKeys.CommonTotal)
+
+/** Something went wrong */
+fun Message.Companion.dialogAlertTitleError(): Message = Message(MessageKeys.DialogAlertTitleError)
+
+/** Notice */
+fun Message.Companion.dialogAlertTitleInfo(): Message = Message(MessageKeys.DialogAlertTitleInfo)
+
+/** Done */
+fun Message.Companion.dialogAlertTitleSuccess(): Message = Message(MessageKeys.DialogAlertTitleSuccess)
+
+/** Attention */
+fun Message.Companion.dialogAlertTitleWarning(): Message = Message(MessageKeys.DialogAlertTitleWarning)
+
+/** Confirm */
+fun Message.Companion.dialogConfirmTitle(): Message = Message(MessageKeys.DialogConfirmTitle)
+
+/** No */
+fun Message.Companion.dialogNo(): Message = Message(MessageKeys.DialogNo)
+
+/** Yes */
+fun Message.Companion.dialogYes(): Message = Message(MessageKeys.DialogYes)
 
 /** The cart is not available. Please wait a moment and try again. */
 fun Message.Companion.errorCartNotAvailable(): Message = Message(MessageKeys.ErrorCartNotAvailable)
@@ -174,6 +198,9 @@ fun Message.Companion.homeGreeting(name: Any): Message = Message(MessageKeys.Hom
 /** Sign out */
 fun Message.Companion.homeSignOut(): Message = Message(MessageKeys.HomeSignOut)
 
+/** Sign out? The cart will be emptied. */
+fun Message.Companion.homeSignOutQuestion(): Message = Message(MessageKeys.HomeSignOutQuestion)
+
 /** Products */
 fun Message.Companion.homeTabProducts(): Message = Message(MessageKeys.HomeTabProducts)
 
@@ -201,11 +228,17 @@ fun Message.Companion.productBack(): Message = Message(MessageKeys.ProductBack)
 /** Change Price */
 fun Message.Companion.productChangePrice(): Message = Message(MessageKeys.ProductChangePrice)
 
+/** Change the price of {product} from {oldPrice} to {newPrice}? */
+fun Message.Companion.productChangePriceQuestion(product: Any, oldPrice: Any, newPrice: Any): Message = Message(MessageKeys.ProductChangePriceQuestion, mapOf("product" to product.toString(), "oldPrice" to oldPrice.toString(), "newPrice" to newPrice.toString()))
+
 /** Loading product... */
 fun Message.Companion.productLoading(): Message = Message(MessageKeys.ProductLoading)
 
 /** New price: */
 fun Message.Companion.productNewPrice(): Message = Message(MessageKeys.ProductNewPrice)
+
+/** {product} now costs {price}. */
+fun Message.Companion.productPriceChanged(product: Any, price: Any): Message = Message(MessageKeys.ProductPriceChanged, mapOf("product" to product.toString(), "price" to price.toString()))
 
 /** Qty: */
 fun Message.Companion.productQuantity(): Message = Message(MessageKeys.ProductQuantity)

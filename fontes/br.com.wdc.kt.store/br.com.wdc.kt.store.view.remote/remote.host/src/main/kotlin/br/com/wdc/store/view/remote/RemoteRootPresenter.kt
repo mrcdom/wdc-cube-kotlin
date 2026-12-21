@@ -3,6 +3,8 @@ package br.com.wdc.store.view.remote
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
@@ -43,7 +45,19 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
         /** Where the sign-outs of released pages run: they outlive the page's own scope. */
         private val SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-        /** The vid of each scope the Store shows: each scope declares the one of the client component that paints it. */
+        /**
+         * The vid of the framework's confirmation ([ConfirmScope]): it is generic, so the Store gives it a vid here, as
+         * it gives the alert's ([ALERT_VID]). Both go in the root's `dialogViewId`.
+         */
+        const val CONFIRM_VID = "3c7f1a9d5e20"
+
+        /** The vid of the framework's alert ([AlertScope]): see [CONFIRM_VID]. */
+        const val ALERT_VID = "a1e27b04c9d6"
+
+        /**
+         * The vid of each scope the Store shows: each Store scope declares the one of the client component that paints
+         * it; the framework's dialogs take theirs from above.
+         */
         val VIDS: Map<KClass<out Scope>, String> = mapOf(
             RootScope::class to RootScope.VID,
             LoginScope::class to LoginScope.VID,
@@ -54,6 +68,8 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
             ReceiptScope::class to ReceiptScope.VID,
             ProductsPanelScope::class to ProductsPanelScope.VID,
             PurchasesPanelScope::class to PurchasesPanelScope.VID,
+            ConfirmScope::class to CONFIRM_VID,
+            AlertScope::class to ALERT_VID,
         )
 
         /** The Store's remote sessions. */

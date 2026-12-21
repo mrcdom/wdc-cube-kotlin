@@ -39,6 +39,7 @@ object MessageKeys {
     const val CartEmptyHint = "cart.emptyHint"
     const val CartItemPriceTimesQuantity = "cart.itemPriceTimesQuantity"
     const val CartRemove = "cart.remove"
+    const val CartRemoveQuestion = "cart.removeQuestion"
     const val CartTitle = "cart.title"
     const val CommonAppName = "common.appName"
     const val CommonContinueShopping = "common.continueShopping"
@@ -49,6 +50,13 @@ object MessageKeys {
     const val CommonItemCountOther = "common.itemCountOther"
     const val CommonOk = "common.ok"
     const val CommonTotal = "common.total"
+    const val DialogAlertTitleError = "dialog.alertTitleError"
+    const val DialogAlertTitleInfo = "dialog.alertTitleInfo"
+    const val DialogAlertTitleSuccess = "dialog.alertTitleSuccess"
+    const val DialogAlertTitleWarning = "dialog.alertTitleWarning"
+    const val DialogConfirmTitle = "dialog.confirmTitle"
+    const val DialogNo = "dialog.no"
+    const val DialogYes = "dialog.yes"
     const val ErrorCartNotAvailable = "error.cartNotAvailable"
     const val ErrorCartPricesChanged = "error.cartPricesChanged"
     const val ErrorConnectionFailed = "error.connectionFailed"
@@ -79,6 +87,7 @@ object MessageKeys {
     const val HomeCart = "home.cart"
     const val HomeGreeting = "home.greeting"
     const val HomeSignOut = "home.signOut"
+    const val HomeSignOutQuestion = "home.signOutQuestion"
     const val HomeTabProducts = "home.tabProducts"
     const val HomeTabPurchases = "home.tabPurchases"
     const val LoginPassword = "login.password"
@@ -88,8 +97,10 @@ object MessageKeys {
     const val ProductAddToCart = "product.addToCart"
     const val ProductBack = "product.back"
     const val ProductChangePrice = "product.changePrice"
+    const val ProductChangePriceQuestion = "product.changePriceQuestion"
     const val ProductLoading = "product.loading"
     const val ProductNewPrice = "product.newPrice"
+    const val ProductPriceChanged = "product.priceChanged"
     const val ProductQuantity = "product.quantity"
     const val ProductsEmpty = "products.empty"
     const val ProductsLoading = "products.loading"
@@ -156,6 +167,9 @@ fun Messages.cartItemPriceTimesQuantity(price: Any?, quantity: Any?): String = t
 /** Remove */
 fun Messages.cartRemove(): String = text(MessageKeys.CartRemove)
 
+/** Remove {product} from the cart? */
+fun Messages.cartRemoveQuestion(product: Any?): String = text(MessageKeys.CartRemoveQuestion, "product" to product)
+
 /** Shopping Cart */
 fun Messages.cartTitle(): String = text(MessageKeys.CartTitle)
 
@@ -185,6 +199,27 @@ fun Messages.commonOk(): String = text(MessageKeys.CommonOk)
 
 /** Total: */
 fun Messages.commonTotal(): String = text(MessageKeys.CommonTotal)
+
+/** Something went wrong */
+fun Messages.dialogAlertTitleError(): String = text(MessageKeys.DialogAlertTitleError)
+
+/** Notice */
+fun Messages.dialogAlertTitleInfo(): String = text(MessageKeys.DialogAlertTitleInfo)
+
+/** Done */
+fun Messages.dialogAlertTitleSuccess(): String = text(MessageKeys.DialogAlertTitleSuccess)
+
+/** Attention */
+fun Messages.dialogAlertTitleWarning(): String = text(MessageKeys.DialogAlertTitleWarning)
+
+/** Confirm */
+fun Messages.dialogConfirmTitle(): String = text(MessageKeys.DialogConfirmTitle)
+
+/** No */
+fun Messages.dialogNo(): String = text(MessageKeys.DialogNo)
+
+/** Yes */
+fun Messages.dialogYes(): String = text(MessageKeys.DialogYes)
 
 /** The cart is not available. Please wait a moment and try again. */
 fun Messages.errorCartNotAvailable(): String = text(MessageKeys.ErrorCartNotAvailable)
@@ -276,6 +311,9 @@ fun Messages.homeGreeting(name: Any?): String = text(MessageKeys.HomeGreeting, "
 /** Sign out */
 fun Messages.homeSignOut(): String = text(MessageKeys.HomeSignOut)
 
+/** Sign out? The cart will be emptied. */
+fun Messages.homeSignOutQuestion(): String = text(MessageKeys.HomeSignOutQuestion)
+
 /** Products */
 fun Messages.homeTabProducts(): String = text(MessageKeys.HomeTabProducts)
 
@@ -303,11 +341,17 @@ fun Messages.productBack(): String = text(MessageKeys.ProductBack)
 /** Change Price */
 fun Messages.productChangePrice(): String = text(MessageKeys.ProductChangePrice)
 
+/** Change the price of {product} from {oldPrice} to {newPrice}? */
+fun Messages.productChangePriceQuestion(product: Any?, oldPrice: Any?, newPrice: Any?): String = text(MessageKeys.ProductChangePriceQuestion, "product" to product, "oldPrice" to oldPrice, "newPrice" to newPrice)
+
 /** Loading product... */
 fun Messages.productLoading(): String = text(MessageKeys.ProductLoading)
 
 /** New price: */
 fun Messages.productNewPrice(): String = text(MessageKeys.ProductNewPrice)
+
+/** {product} now costs {price}. */
+fun Messages.productPriceChanged(product: Any?, price: Any?): String = text(MessageKeys.ProductPriceChanged, "product" to product, "price" to price)
 
 /** Qty: */
 fun Messages.productQuantity(): String = text(MessageKeys.ProductQuantity)
@@ -371,6 +415,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "cart.emptyHint" to "Add products to start shopping",
     "cart.itemPriceTimesQuantity" to "{price} × {quantity}",
     "cart.remove" to "Remove",
+    "cart.removeQuestion" to "Remove {product} from the cart?",
     "cart.title" to "Shopping Cart",
     "common.appName" to "WDC Store",
     "common.continueShopping" to "Continue Shopping",
@@ -381,6 +426,13 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "common.itemCountOther" to "{count} items",
     "common.ok" to "OK",
     "common.total" to "Total:",
+    "dialog.alertTitleError" to "Something went wrong",
+    "dialog.alertTitleInfo" to "Notice",
+    "dialog.alertTitleSuccess" to "Done",
+    "dialog.alertTitleWarning" to "Attention",
+    "dialog.confirmTitle" to "Confirm",
+    "dialog.no" to "No",
+    "dialog.yes" to "Yes",
     "error.cartNotAvailable" to "The cart is not available. Please wait a moment and try again.",
     "error.cartPricesChanged" to "The prices have changed. Check the new total and buy again to confirm.",
     "error.connectionFailed" to "Failed to communicate with the server. Check your connection.",
@@ -411,6 +463,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "home.cart" to "Cart",
     "home.greeting" to "Hello, {name}",
     "home.signOut" to "Sign out",
+    "home.signOutQuestion" to "Sign out? The cart will be emptied.",
     "home.tabProducts" to "Products",
     "home.tabPurchases" to "Purchases",
     "login.password" to "Password",
@@ -420,8 +473,10 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "product.addToCart" to "Add to Cart",
     "product.back" to "Back",
     "product.changePrice" to "Change Price",
+    "product.changePriceQuestion" to "Change the price of {product} from {oldPrice} to {newPrice}?",
     "product.loading" to "Loading product...",
     "product.newPrice" to "New price:",
+    "product.priceChanged" to "{product} now costs {price}.",
     "product.quantity" to "Qty:",
     "products.empty" to "No products available",
     "products.loading" to "Loading products...",
@@ -455,6 +510,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "cart.emptyHint" to "Adicione produtos para começar a comprar",
     "cart.itemPriceTimesQuantity" to "{price} × {quantity}",
     "cart.remove" to "Remover",
+    "cart.removeQuestion" to "Tirar {product} do carrinho?",
     "cart.title" to "Carrinho de compras",
     "common.appName" to "WDC Store",
     "common.continueShopping" to "Continuar comprando",
@@ -465,6 +521,13 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "common.itemCountOther" to "{count} itens",
     "common.ok" to "OK",
     "common.total" to "Total:",
+    "dialog.alertTitleError" to "Algo deu errado",
+    "dialog.alertTitleInfo" to "Aviso",
+    "dialog.alertTitleSuccess" to "Pronto",
+    "dialog.alertTitleWarning" to "Atenção",
+    "dialog.confirmTitle" to "Confirmar",
+    "dialog.no" to "Não",
+    "dialog.yes" to "Sim",
     "error.cartNotAvailable" to "O carrinho não está disponível. Aguarde um momento e tente de novo.",
     "error.cartPricesChanged" to "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
     "error.connectionFailed" to "Não foi possível falar com o servidor. Verifique sua conexão.",
@@ -495,6 +558,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "home.cart" to "Carrinho",
     "home.greeting" to "Olá, {name}",
     "home.signOut" to "Sair",
+    "home.signOutQuestion" to "Sair? O carrinho será esvaziado.",
     "home.tabProducts" to "Produtos",
     "home.tabPurchases" to "Compras",
     "login.password" to "Senha",
@@ -504,8 +568,10 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "product.addToCart" to "Adicionar ao carrinho",
     "product.back" to "Voltar",
     "product.changePrice" to "Mudar o preço",
+    "product.changePriceQuestion" to "Mudar o preço de {product} de {oldPrice} para {newPrice}?",
     "product.loading" to "Carregando produto...",
     "product.newPrice" to "Novo preço:",
+    "product.priceChanged" to "{product} agora custa {price}.",
     "product.quantity" to "Qtd.:",
     "products.empty" to "Nenhum produto disponível",
     "products.loading" to "Carregando produtos...",

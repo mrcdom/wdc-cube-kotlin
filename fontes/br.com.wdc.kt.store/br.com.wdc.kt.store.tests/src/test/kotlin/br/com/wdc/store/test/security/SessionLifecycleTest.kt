@@ -192,6 +192,7 @@ class AppSessionLifecycleTest {
         val home = signIn()
 
         home.scope.onExit()
+        app.answer(true)
 
         assertEquals(0, sessionsOfFulano())
         assertNull(app.subject)

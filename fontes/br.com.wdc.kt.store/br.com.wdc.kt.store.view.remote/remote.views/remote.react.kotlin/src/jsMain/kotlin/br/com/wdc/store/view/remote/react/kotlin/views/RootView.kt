@@ -13,6 +13,7 @@ import mui.material.Box
 import mui.material.Snackbar
 import mui.system.sx
 import react.FC
+import react.Fragment
 import react.Key
 import react.useEffect
 import react.useRef
@@ -25,7 +26,8 @@ private const val TOAST_MILLIS = 6000
 private class Toast(val seq: Int, val text: String)
 
 /**
- * The root place: its content (the login or the home), and the unexpected errors as a passing toast over it. A toast
+ * The root place: its content (the login or the home), the confirmation or alert over it (`dialogViewId`, one at a
+ * time), and the unexpected errors as a passing toast over it. A toast
  * is shown when the count of errors changes (`errorSeq`), not when the root is drawn again for another reason; the
  * same message twice is two toasts. The screen stays as it was: the action failed and nothing changed.
  */
@@ -53,6 +55,14 @@ val RootView = FC<RemoteViewProps> { props ->
                 severity = "error"
                 +messages.browserMissingHomeContent()
             }
+        }
+    }
+
+    // keyed by its view: a dialog that follows another is a view of its own
+    scope.viewId("dialog")?.let { dialogViewId ->
+        Fragment {
+            key = Key(dialogViewId)
+            remoteView(dialogViewId)
         }
     }
 

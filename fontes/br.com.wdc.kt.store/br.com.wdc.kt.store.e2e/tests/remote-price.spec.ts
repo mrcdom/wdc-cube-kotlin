@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, signIn, USER, watchErrors } from './support'
+import { ADMIN, answerDialog, signIn, USER, watchErrors } from './support'
 
 /**
  * Changing a price is for ADMIN or MANAGER (ProductPriceUpdate): the product screen offers the editor only to them,
- * in both remote clients. The tests share one backend: the price changed is the one of a product no other test reads,
- * and it is put back.
+ * in both remote clients. A change is asked first and told once done (the root's dialog). The tests share one backend:
+ * the price changed is the one of a product no other test reads, and it is put back.
  */
 for (const client of [
   { name: 'TypeScript', path: '/index.html' },
@@ -17,12 +17,20 @@ for (const client of [
     await page.getByText('Thread Seal Tape').first().click()
 
     await changePrice(page, '3.15')
+    await answerDialog(page, 'No', /to \$3\.15\?/)
+    await expect(page.getByRole('button', { name: 'Change Price' })).toBeVisible()
+
+    await changePrice(page, '3.15')
+    await answerDialog(page, 'Yes', /to \$3\.15\?/)
+    await answerDialog(page, 'OK', 'Thread Seal Tape now costs $3.15.')
     await expect(page.getByText('$3.15').first()).toBeVisible()
 
     await changePrice(page, 'abc')
     await expect(page.getByText('Enter the price as a number, such as 19.99.')).toBeVisible()
 
     await changePrice(page, '2.67')
+    await answerDialog(page, 'Yes', /to \$2\.67\?/)
+    await answerDialog(page, 'OK', 'Thread Seal Tape now costs $2.67.')
     await expect(page.getByText('$2.67').first()).toBeVisible()
     expect(errors).toEqual([])
   })

@@ -133,6 +133,8 @@ Views take `messages` from the application (`AndroidNativeRootPresenter.messages
 
 Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessage` (unexpected errors) as a toast over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show the message of their own `error` in a label of the screen.
 
+Dialogs: `RootScope.dialog` holds the confirmation or alert on screen (`ConfirmScope<Message>` or `AlertScope<Message>` of `framework-cube`, registered in the catalog). `RootViewAndroid` asks for its view while it draws, which holds it; `ConfirmViewAndroid` and `AlertViewAndroid` (`DialogViewsAndroid.kt`) show a Material `AlertDialog`, made once per scope (a repaint only updates title and message). Title: the scope's, translated, or the default (`dialog.confirmTitle`, `dialog.alertTitle*` by severity); buttons "No"/"Yes" call `onNo`/`onYes`, "OK" calls `onClose`, once; closing it any other way (back, a tap outside) answers no, or closes the alert. When `RootScope.dialog` changes to another scope or none, the root no longer holds the view, which is released and takes the dialog off the screen unanswered.
+
 The persistent token of the sign-in is encrypted with AES-GCM under a key kept in the Android Keystore
 (`AndroidPersistentSessionStorage`, over `SharedPreferences`), so the sign-in survives closing the app: the next run
 opens a new session with it. When the server no
@@ -160,7 +162,7 @@ src/main/kotlin/br/com/wdc/store/nativeui/android/
 │   ├── ViewUpdateScheduler.kt  # Update coalescing
 │   └── ViewUtils.kt            # Formatting, image loading
 └── views/
-    ├── RootViewAndroid.kt       # Page frame: content slot and error toast
+    ├── RootViewAndroid.kt       # Page frame: content slot, dialog and error toast
     ├── LoginViewAndroid.kt      # Login screen
     ├── HomeViewAndroid.kt       # Responsive layout with panels/tabs
     ├── ProductsPanelViewAndroid.kt  # Product grid
@@ -168,5 +170,6 @@ src/main/kotlin/br/com/wdc/store/nativeui/android/
     ├── ProductViewAndroid.kt    # Product details
     ├── CartViewAndroid.kt       # WDC Store cart: hosts the view of each row
     ├── CartItemViewAndroid.kt   # A cart row: quantity controls and remove
-    └── ReceiptViewAndroid.kt    # Purchase receipt
+    ├── ReceiptViewAndroid.kt    # Purchase receipt
+    └── DialogViewsAndroid.kt    # Confirm and alert dialogs (RootScope.dialog)
 ```

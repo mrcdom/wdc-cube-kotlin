@@ -7,6 +7,8 @@ import { messages, translate, type ScopeMessage } from '@root/i18n'
 
 export type RootScope = {
   contentViewId?: string
+  /** the confirmation or alert on screen, over the content (`ConfirmView`, `AlertView`) */
+  dialogViewId?: string
   errorMessage?: ScopeMessage
   errorSeq?: number
 }
@@ -15,7 +17,7 @@ export type RootScope = {
 const TOAST_MILLIS = 6000
 
 /**
- * The root place: its content, and the unexpected errors as a passing toast over it. A toast is shown when the count of
+ * The root place: its content, the confirmation or alert over it (`dialogViewId`, one at a time), and the unexpected errors as a passing toast over it. A toast is shown when the count of
  * errors changes (`errorSeq`), not when the root is drawn again for another reason; the same message twice is two
  * toasts. The screen stays as it was: the action failed and nothing changed.
  */
@@ -46,6 +48,9 @@ class RootViewClass extends BaseViewClass<ViewProps, RootScope> {
     return (
       <>
         {content}
+        {scope.dialogViewId && (
+          <React.Fragment key={scope.dialogViewId}>{bridge.createView(scope.dialogViewId)}</React.Fragment>
+        )}
         <Snackbar
           key={toast?.seq}
           open={toast !== null}

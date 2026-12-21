@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.stress
 
+import br.com.wdc.framework.cube.remote.BrowserScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
@@ -8,9 +9,9 @@ import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScop
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
-import br.com.wdc.framework.cube.remote.BrowserScope
-import org.slf4j.LoggerFactory
+import br.com.wdc.store.view.remote.RemoteRootPresenter
 import kotlin.random.Random
+import org.slf4j.LoggerFactory
 
 /**
  * Defines the sequence of user actions a VirtualClient can execute.
@@ -50,6 +51,13 @@ sealed class ActionScenario(val name: String) {
         return instanceId
     }
 
+    /** Signs out from the Home view: the sign-out asks first (a confirmation), and the user answers yes. */
+    protected fun exit(client: VirtualClient, metrics: MetricsCollector, homeViewId: String): Boolean {
+        if (!recordAction(metrics, "exit", client.sendEvent(homeViewId, 1))) return false
+        val questionViewId = resolveView(client, Vid.CONFIRM) ?: return false
+        return recordAction(metrics, "confirmExit", client.sendEvent(questionViewId, 1))
+    }
+
     /**
      * Logs in from the Login view. A scenario that failed midway leaves the session
      * authenticated, so log out first when the Home view is still on screen.
@@ -57,7 +65,7 @@ sealed class ActionScenario(val name: String) {
     protected fun login(client: VirtualClient, metrics: MetricsCollector, credentials: UserCredentials): Boolean {
         if (client.findViewByVid(Vid.LOGIN) == null) {
             val homeViewId = client.findViewByVid(Vid.HOME)
-            if (homeViewId != null && !recordAction(metrics, "exit", client.sendEvent(homeViewId, 1))) return false
+            if (homeViewId != null && !exit(client, metrics, homeViewId)) return false
         }
         val viewId = resolveView(client, Vid.LOGIN) ?: return false
         val formData = mapOf(
@@ -93,6 +101,7 @@ object Vid {
     const val CART = CartScope.VID
     const val CART_ITEM = CartItemScope.VID
     const val RECEIPT = ReceiptScope.VID
+    const val CONFIRM = RemoteRootPresenter.CONFIRM_VID
 }
 
 /**
@@ -160,8 +169,7 @@ class FullShoppingScenario(private val credentials: UserCredentials) : ActionSce
 
     private fun doExit(client: VirtualClient, metrics: MetricsCollector): Boolean {
         val viewId = resolveView(client, Vid.HOME) ?: return false
-        val latency = client.sendEvent(viewId, 1)
-        return recordAction(metrics, "exit", latency)
+        return exit(client, metrics, viewId)
     }
 
     private fun pickProductId(client: VirtualClient): Long? {
@@ -209,8 +217,7 @@ class BrowseOnlyScenario(private val credentials: UserCredentials) : ActionScena
 
         // 6. Logout
         val homeViewId = resolveView(client, Vid.HOME) ?: return false
-        val exitLatency = client.sendEvent(homeViewId, 1)
-        if (!recordAction(metrics, "exit", exitLatency)) return false
+        if (!exit(client, metrics, homeViewId)) return false
 
         return true
     }
@@ -250,8 +257,7 @@ class RapidNavigationScenario(private val credentials: UserCredentials) : Action
         if (!recordAction(metrics, "openProducts", backLatency)) return false
 
         // 5. Logout
-        val exitLatency = client.sendEvent(homeViewId, 1)
-        if (!recordAction(metrics, "exit", exitLatency)) return false
+        if (!exit(client, metrics, homeViewId)) return false
 
         return true
     }

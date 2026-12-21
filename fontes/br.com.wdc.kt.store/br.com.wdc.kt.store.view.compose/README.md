@@ -38,12 +38,14 @@ Each app needs the backend running (`./gradlew :backend:run`, port 8080) with `s
 ```
 src/commonMain/kotlin/br/com/wdc/store/view/compose/
 ├── bridge/       # ScopeComposables (the catalog), RenderSlot, useScope, safeCall, ViewUpdateScheduler (the paint cycle)
-├── views/        # StoreViews.kt (storeViews, StoreApp) and one composable per scope
+├── views/        # StoreViews.kt (storeViews, StoreApp) and one composable per scope; DialogViews.kt draws the framework's ConfirmScope and AlertScope
 ├── components/   # AsyncImage (expect/actual per platform), StoreLogo, VerticalScrollbar
 ├── i18n/         # LocalMessages: the UI texts in the platform's language
 ├── theme/        # StoreTheme: the color scheme from the design tokens, and LocalMessages
 └── util/         # Price and date formatting (the platform parts, and the backend address for images, in each platform's source set)
 ```
+
+`RootView` draws `RootScope.dialog` over the content: a confirmation (`ConfirmView`: "No" and "Yes") or an alert (`AlertView`: an icon and colour for its severity, and "OK") as a Material 3 `AlertDialog`. Its title is the scope's, or the default text of its kind. Closing it any other way (Escape, a click outside, the back button) is "No" for a confirmation and closing for an alert; the dialog leaves when the presenter takes it away.
 
 The texts come from [`:store-i18n`](../br.com.wdc.kt.store.i18n/) in the language of `Locale.current` (US English when there is no catalog for it), and colors, spacing, radii and font sizes from [`:store-design`](../br.com.wdc.kt.store.design/).
 

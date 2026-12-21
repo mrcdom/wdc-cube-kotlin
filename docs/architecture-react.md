@@ -276,6 +276,8 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
             LoginScope::class to LoginScope.VID,
             HomeScope::class to HomeScope.VID,
             // … product, cart, cart row, receipt, the Home's panels
+            ConfirmScope::class to CONFIRM_VID,   // the framework's dialogs are generic: the Store gives their vids
+            AlertScope::class to ALERT_VID,
         )
 
         /** The Store's remote sessions: the backend gives it to the WebSocket route and starts its cleanup and flush. */
@@ -359,15 +361,19 @@ The mapping between hexadecimal View IDs and views is fixed and shared between c
 | Browser | `7b32e816a191` | BrowserView.tsx | `RemoteViewImpl` (`BrowserScope`, actions bound by `RemoteBrowserPresenter`; instance `:0`) | 1 alert OK, 2 keep-alive, -1 start (`p.path`), -2 history changed (`p.path`) |
 | Root | `f2d345c4a610` | RootView.tsx | `RemoteViewImpl` (`RootScope`) | |
 | Login | `c677cda52d14` | LoginView.tsx | `RemoteViewImpl` (`LoginScope`; `LoginPresenter` deciphers the password on sync) | 1 enter |
-| Home | `473dbdd7a36a` | HomeView.tsx | `RemoteViewImpl` (`HomeScope`) | 1 exit, 2 open cart |
+| Home | `473dbdd7a36a` | HomeView.tsx | `RemoteViewImpl` (`HomeScope`) | 1 exit (asks first: a confirmation), 2 open cart |
 | Cart | `7eb485e5f843` | CartView.tsx | `RemoteViewImpl` (`CartScope`) | 1 buy, 3 open products |
-| Cart row | `5d9e3c7a1f42` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove, 2 quantity (`p.quantity`) |
-| Product | `48b693f67410` | ProductView.tsx | `RemoteViewImpl` (`ProductScope`) | 1 open products, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; offered when `priceEditable`, checked again on the server) |
+| Cart row | `5d9e3c7a1f42` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove (asks first: a confirmation), 2 quantity (`p.quantity`) |
+| Product | `48b693f67410` | ProductView.tsx | `RemoteViewImpl` (`ProductScope`) | 1 open products, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; offered when `priceEditable`, checked again on the server; asks first: a confirmation) |
 | Receipt | `e8d0bd8ae3bc` | ReceiptView.tsx | `RemoteViewImpl` (`ReceiptScope`) | 1 open products |
 | ProductsPanel | `a1b2c3d4e5f6` | home/ProductsPanel.tsx | `RemoteViewImpl` (`ProductsPanelScope`) | 1 open product (`p.productId`) |
 | PurchasesPanel | `b3c4d5e6f7a8` | home/PurchasesPanel.tsx | `RemoteViewImpl` (`PurchasesPanelScope`) | 1 open receipt (`p.purchaseId`), 2 page (`p.page`), 3 capacity (`p.capacity`) |
+| Confirm | `3c7f1a9d5e20` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; vid `RemoteRootPresenter.CONFIRM_VID`) | 1 yes, 2 no (also Escape or a click outside) |
+| Alert | `a1e27b04c9d6` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; vid `RemoteRootPresenter.ALERT_VID`) | 1 close (OK, Escape or a click outside) |
 
 The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run actions the `HomePresenter` bound with `target = products` / `target = purchases`. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
+
+The confirmations and alerts the presenters ask for (`RootPresenter.dialogs`, the framework's `Dialogs`) go in the root's `dialog` field, one at a time, so the root goes out with `dialogViewId`; both clients draw that view as a modal over the content. Their `title` and `message` are catalog messages (`{"key", "args"}`; without a title the client uses `dialog.confirmTitle`, or `dialog.alertTitleInfo|Success|Warning|Error` by the alert's `severity`, sent by its name), and their buttons are `dialog.no`, `dialog.yes` and `common.ok`.
 
 ---
 

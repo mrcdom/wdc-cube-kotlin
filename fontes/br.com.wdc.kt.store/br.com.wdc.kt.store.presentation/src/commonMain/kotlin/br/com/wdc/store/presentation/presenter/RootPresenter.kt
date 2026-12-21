@@ -1,12 +1,14 @@
 package br.com.wdc.store.presentation.presenter
 
-import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Dialogs
 import br.com.wdc.framework.cube.PresenterBase
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
@@ -14,7 +16,6 @@ import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
-import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
@@ -84,6 +85,9 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
 
     /** What the root view shows: the view of the first level, and the unexpected-error alert. Each view layer draws it. */
     override val scope = RootScope()
+
+    /** The confirmations and alerts the presenters ask for, one at a time over the screen. */
+    val dialogs = Dialogs<Message>(this) { scope.dialog = it }
 
 
     private val contentSlot = ScopeSlot { if (scope.content !== it) scope.content = it }

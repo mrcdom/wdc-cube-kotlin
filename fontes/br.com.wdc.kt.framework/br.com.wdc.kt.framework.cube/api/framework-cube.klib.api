@@ -6,6 +6,19 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-cube>
+final enum class br.com.wdc.framework.cube/AlertSeverity : kotlin/Enum<br.com.wdc.framework.cube/AlertSeverity> { // br.com.wdc.framework.cube/AlertSeverity|null[0]
+    enum entry ERROR // br.com.wdc.framework.cube/AlertSeverity.ERROR|null[0]
+    enum entry INFO // br.com.wdc.framework.cube/AlertSeverity.INFO|null[0]
+    enum entry SUCCESS // br.com.wdc.framework.cube/AlertSeverity.SUCCESS|null[0]
+    enum entry WARNING // br.com.wdc.framework.cube/AlertSeverity.WARNING|null[0]
+
+    final val entries // br.com.wdc.framework.cube/AlertSeverity.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.cube/AlertSeverity> // br.com.wdc.framework.cube/AlertSeverity.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): br.com.wdc.framework.cube/AlertSeverity // br.com.wdc.framework.cube/AlertSeverity.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<br.com.wdc.framework.cube/AlertSeverity> // br.com.wdc.framework.cube/AlertSeverity.values|values#static(){}[0]
+}
+
 abstract fun interface <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.cube/ActionOf2 { // br.com.wdc.framework.cube/ActionOf2|null[0]
     abstract suspend fun invoke(#A, #B) // br.com.wdc.framework.cube/ActionOf2.invoke|invoke(1:0;1:1){}[0]
 
@@ -161,6 +174,40 @@ final class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framework
     final suspend fun execute(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeNavigation.execute|execute(br.com.wdc.framework.cube.CubeIntent){}[0]
 
     final object Companion // br.com.wdc.framework.cube/CubeNavigation.Companion|null[0]
+}
+
+final class <#A: kotlin/Any> br.com.wdc.framework.cube/AlertScope : br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/AlertScope|null[0]
+    final var message // br.com.wdc.framework.cube/AlertScope.message|{}message[0]
+        final fun <get-message>(): #A // br.com.wdc.framework.cube/AlertScope.message.<get-message>|<get-message>(){}[0]
+    final var onClose // br.com.wdc.framework.cube/AlertScope.onClose|{}onClose[0]
+        final fun <get-onClose>(): br.com.wdc.framework.cube/Action // br.com.wdc.framework.cube/AlertScope.onClose.<get-onClose>|<get-onClose>(){}[0]
+    final var severity // br.com.wdc.framework.cube/AlertScope.severity|{}severity[0]
+        final fun <get-severity>(): br.com.wdc.framework.cube/AlertSeverity // br.com.wdc.framework.cube/AlertScope.severity.<get-severity>|<get-severity>(){}[0]
+    final var title // br.com.wdc.framework.cube/AlertScope.title|{}title[0]
+        final fun <get-title>(): #A? // br.com.wdc.framework.cube/AlertScope.title.<get-title>|<get-title>(){}[0]
+}
+
+final class <#A: kotlin/Any> br.com.wdc.framework.cube/ConfirmScope : br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/ConfirmScope|null[0]
+    final var message // br.com.wdc.framework.cube/ConfirmScope.message|{}message[0]
+        final fun <get-message>(): #A // br.com.wdc.framework.cube/ConfirmScope.message.<get-message>|<get-message>(){}[0]
+    final var onNo // br.com.wdc.framework.cube/ConfirmScope.onNo|{}onNo[0]
+        final fun <get-onNo>(): br.com.wdc.framework.cube/Action // br.com.wdc.framework.cube/ConfirmScope.onNo.<get-onNo>|<get-onNo>(){}[0]
+    final var onYes // br.com.wdc.framework.cube/ConfirmScope.onYes|{}onYes[0]
+        final fun <get-onYes>(): br.com.wdc.framework.cube/Action // br.com.wdc.framework.cube/ConfirmScope.onYes.<get-onYes>|<get-onYes>(){}[0]
+    final var title // br.com.wdc.framework.cube/ConfirmScope.title|{}title[0]
+        final fun <get-title>(): #A? // br.com.wdc.framework.cube/ConfirmScope.title.<get-title>|<get-title>(){}[0]
+}
+
+final class <#A: kotlin/Any> br.com.wdc.framework.cube/Dialogs { // br.com.wdc.framework.cube/Dialogs|null[0]
+    constructor <init>(br.com.wdc.framework.cube/CubeApplication, kotlin/Function1<br.com.wdc.framework.cube/Scope?, kotlin/Unit>) // br.com.wdc.framework.cube/Dialogs.<init>|<init>(br.com.wdc.framework.cube.CubeApplication;kotlin.Function1<br.com.wdc.framework.cube.Scope?,kotlin.Unit>){}[0]
+
+    final val current // br.com.wdc.framework.cube/Dialogs.current|{}current[0]
+        final fun <get-current>(): br.com.wdc.framework.cube/Scope? // br.com.wdc.framework.cube/Dialogs.current.<get-current>|<get-current>(){}[0]
+    final val size // br.com.wdc.framework.cube/Dialogs.size|{}size[0]
+        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.cube/Dialogs.size.<get-size>|<get-size>(){}[0]
+
+    final fun alert(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, br.com.wdc.framework.cube/AlertSeverity, #A, #A? = ..., kotlin.coroutines/SuspendFunction0<kotlin/Unit> = ...) // br.com.wdc.framework.cube/Dialogs.alert|alert(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;br.com.wdc.framework.cube.AlertSeverity;1:0;1:0?;kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun confirm(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, #A, #A? = ..., kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit>) // br.com.wdc.framework.cube/Dialogs.confirm|confirm(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;1:0;1:0?;kotlin.coroutines.SuspendFunction1<kotlin.Boolean,kotlin.Unit>){}[0]
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.cube/Delivery { // br.com.wdc.framework.cube/Delivery|null[0]

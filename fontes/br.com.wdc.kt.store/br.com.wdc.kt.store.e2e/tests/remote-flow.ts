@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { signIn, watchErrors, watchSocket } from './support'
+import { answerDialog, signIn, watchErrors, watchSocket } from './support'
 
 /** The vids the host gives the cart and its rows (each scope declares its own). */
 const CART_VID = '7eb485e5f843'
@@ -8,7 +8,7 @@ const CART_ROW_VID = '5d9e3c7a1f42'
 /**
  * The remote view's journey, the same for every client of the protocol: sign in with the password ciphered on the
  * wire, open a product, add it to the cart, leave the cart (the host releases its views), come back through the
- * browser history, and remove the row.
+ * browser history, and remove the row (answering yes to the question).
  */
 export async function remoteJourney(page: Page, path: string) {
   const errors = watchErrors(page)
@@ -42,6 +42,7 @@ export async function remoteJourney(page: Page, path: string) {
   await expect(page.getByText('Shopping Cart')).toBeVisible()
 
   await page.getByRole('button', { name: 'Remove' }).click()
+  await answerDialog(page, 'Yes', 'Remove Italian Design Coffee Maker from the cart?')
   await expect(page.getByText('Shopping Cart')).toBeHidden()
 
   expect(errors).toEqual([])

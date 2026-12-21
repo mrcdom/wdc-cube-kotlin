@@ -2,6 +2,8 @@ package br.com.wdc.store.view.compose.views
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -27,6 +29,8 @@ val storeViews: ScopeComposables = ScopeComposables()
     .register<ReceiptScope> { ReceiptView(it) }
     .register<ProductsPanelScope> { ProductsPanelView(it) }
     .register<PurchasesPanelScope> { PurchasesPanelView(it) }
+    .register<ConfirmScope<*>> { ConfirmView(it) }
+    .register<AlertScope<*>> { AlertView(it) }
 
 /** The whole application: its root scope, drawn with [storeViews]. Every Compose entry point (web, desktop, Android, iOS) shows it. */
 @Composable
