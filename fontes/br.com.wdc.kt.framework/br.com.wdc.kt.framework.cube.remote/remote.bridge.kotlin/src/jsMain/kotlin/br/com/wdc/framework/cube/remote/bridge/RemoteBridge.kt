@@ -1,10 +1,14 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.storage.BrowserClientStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import kotlinx.browser.document
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -17,9 +21,15 @@ import kotlin.random.Random
  * the host sends the scopes, which the views read ([scopeOf], [ViewBinding]), and the views send what the user typed
  * ([setFormField]) and the events ([submit]).
  *
+ * What the page keeps for the application ([sessionStore], [persistentStore]) goes to the host, ciphered, in the first
+ * message after each handshake, and the host changes it in its answers (`storage`).
+ *
  * It uses no UI technology: the React bindings are the module `framework-cube-remote-bridge-react`.
+ *
+ * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's on
+ *   the same origin (as `"store.react-kt:"`)
  */
-class RemoteBridge {
+class RemoteBridge(private val storageNamespace: String = "") {
 
     companion object {
         /** The browser tab's view: the client's top one. */
@@ -40,6 +50,11 @@ class RemoteBridge {
 
         /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
         private const val RELOADED_KEY = "app_reloaded_for_session"
+
+        /** The scopes of the protocol's `storage`. */
+        internal const val SESSION = "session"
+        internal const val PERSISTENT = "persistent"
+        internal const val PERSISTENT_SECURE = "persistent-secure"
     }
 
     /**
@@ -73,6 +88,18 @@ class RemoteBridge {
     private var formMap: dynamic = js("({})")
     private var hashListener: ((dynamic) -> Unit)? = null
 
+    /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
+    @OptIn(DelicateCoroutinesApi::class)
+    private val stores: Deferred<Pair<ClientStorage, ClientStorage>> = GlobalScope.async {
+        BrowserClientStorage.session(storageNamespace) to BrowserClientStorage.persistent(storageNamespace)
+    }
+
+    /** What the page keeps for the application while the tab lives (`sessionStorage`). */
+    suspend fun sessionStore(): ClientStorage = stores.await().first
+
+    /** What the page keeps for the application across visits (`localStorage`); its secure view ciphers it at rest. */
+    suspend fun persistentStore(): ClientStorage = stores.await().second
+
     init {
         viewMap[BROWSER_VSID] = ViewBinding(BROWSER_VSID)
 
@@ -86,6 +113,78 @@ class RemoteBridge {
 
         channel = RequestChannel(this)
         reconnect = ReconnectController(this)
+    }
+
+    // :: Storage
+
+    /** The page's store of a scope of the protocol's `storage`, or `null` for a scope it does not know. */
+    internal suspend fun storeOf(scope: String): ClientStorage? = when (scope) {
+        SESSION -> sessionStore()
+        PERSISTENT -> persistentStore()
+        PERSISTENT_SECURE -> persistentStore().secure()
+        else -> null
+    }
+
+    /**
+     * What the page keeps, for the first message after a handshake: each scope's entries, ciphered with the
+     * connection's key; `null` when nothing is kept.
+     */
+    internal suspend fun storageForTheHost(): dynamic {
+        val result: dynamic = js("({})")
+        var any = false
+        for (scope in arrayOf(SESSION, PERSISTENT, PERSISTENT_SECURE)) {
+            val entries = storeOf(scope)!!.all()
+            if (entries.isEmpty()) continue
+            val ciphered: dynamic = js("({})")
+            for ((key, value) in entries) ciphered[key] = dataSecurity.b64Cipher(value)
+            result[scope] = ciphered
+            any = true
+        }
+        return if (any) result else null
+    }
+
+    /**
+     * Starts deciphering what the host changed in the page's storage ([delta]), with the key of the connection it came
+     * on: each entry with its value being deciphered, or `null` for a removal. The key is read as each value starts,
+     * before the next handshake can finish.
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    internal fun decipherStorage(delta: dynamic): List<StorageEntry> {
+        val entries = ArrayList<StorageEntry>()
+        for (scope in arrayOf(SESSION, PERSISTENT, PERSISTENT_SECURE)) {
+            val values = delta[scope]
+            if (values == null || values == undefined || jsTypeOf(values) != "object") continue
+            for (key in js("Object.keys")(values).unsafeCast<Array<String>>()) {
+                // a key of the secure view's own in a plain scope would be kept in the clear where the secure values are
+                if (scope != PERSISTENT_SECURE && key.startsWith(BrowserClientStorage.SECURE_PREFIX)) {
+                    console.warn("Remote bridge: the host kept a reserved key in a plain storage", key)
+                    continue
+                }
+                val ciphered = values[key]
+                val value = if (jsTypeOf(ciphered) == "string" && (ciphered as String).isNotEmpty()) {
+                    GlobalScope.async { runCatching { dataSecurity.b64Decipher(ciphered) } }
+                } else {
+                    null
+                }
+                entries += StorageEntry(scope, key, value)
+            }
+        }
+        return entries
+    }
+
+    /** Keeps what [decipherStorage] gave, in order: a removal removes, a value that does not decipher is refused. */
+    internal suspend fun keep(entries: List<StorageEntry>) {
+        for (entry in entries) {
+            val store = storeOf(entry.scope) ?: continue
+            val value = entry.value
+            if (value == null) {
+                store.remove(entry.key)
+                continue
+            }
+            value.await()
+                .onSuccess { store.set(entry.key, it) }
+                .onFailure { console.warn("Remote bridge: a value the host kept did not decipher", it) }
+        }
     }
 
     // :: Life
@@ -260,3 +359,6 @@ internal object Cookies {
         document.cookie = "$name=; path=/; max-age=0"
     }
 }
+
+/** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */
+internal class StorageEntry(val scope: String, val key: String, val value: Deferred<Result<String>>?)

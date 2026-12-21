@@ -1,8 +1,8 @@
 package br.com.wdc.store.nativeui.ios
 
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.commons.storage.IosPersistentSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.IosKeychainClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
@@ -32,7 +32,9 @@ import platform.Foundation.preferredLanguages
  */
 class IosNativeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
-    override fun createSessionStorage(): SessionStorage = IosPersistentSessionStorage()
+    private val persistentStore = IosKeychainClientStorage()
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 
     /** The UI texts, in the device's preferred language (en-US when the catalog does not have it). */
     val messages: Messages = Messages.of(NSLocale.preferredLanguages.firstOrNull() as? String)

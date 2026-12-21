@@ -136,7 +136,7 @@ Notices are fields of the scopes: `RootViewAndroid` shows `RootScope.errorMessag
 Dialogs: `RootScope.dialog` holds the confirmation or alert on screen (`ConfirmScope<Message>` or `AlertScope<Message>` of `framework-cube`, registered in the catalog). `RootViewAndroid` asks for its view while it draws, which holds it; `ConfirmViewAndroid` and `AlertViewAndroid` (`DialogViewsAndroid.kt`) show a Material `AlertDialog`, made once per scope (a repaint only updates title and message). Title: the scope's, translated, or the default (`dialog.confirmTitle`, `dialog.alertTitle*` by severity); buttons "No"/"Yes" call `onNo`/`onYes`, "OK" calls `onClose`, once; closing it any other way (back, a tap outside) answers no, or closes the alert. When `RootScope.dialog` changes to another scope or none, the root no longer holds the view, which is released and takes the dialog off the screen unanswered.
 
 The persistent token of the sign-in is encrypted with AES-GCM under a key kept in the Android Keystore
-(`AndroidPersistentSessionStorage`, over `SharedPreferences`), so the sign-in survives closing the app: the next run
+(`AndroidKeystoreClientStorage`, over `SharedPreferences`, the app's `clientPersistentStore()`), so the sign-in survives closing the app: the next run
 opens a new session with it. When the server no
 longer renews it, the application forgets the user and goes to the login, which says that the session expired.
 

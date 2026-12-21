@@ -17,6 +17,13 @@ import { DataSecurity } from './DataSecurity.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
 import { ReconnectController } from './ReconnectController.js'
 import { ViewGarbageCollector } from './ViewGarbageCollector.js'
+import {
+  type ClientStorage,
+  LocalStorageClientStorage,
+  SECURE_KEY_PREFIX,
+  SessionStorageClientStorage,
+} from './ClientStorage.js'
+import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
 
 /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
 const RELOADED_KEY = 'app_reloaded_for_session'
@@ -60,8 +67,28 @@ export class ScopeCoordinator {
   /** Public: the technology binding reports views entering and leaving the screen, and holds views. */
   readonly viewGarbageCollector: ViewGarbageCollector
 
-  constructor() {
+  /** What the page keeps for the application while the tab lives (`sessionStorage`). */
+  readonly sessionStore: ClientStorage
+  /** What the page keeps for the application across visits (`localStorage`); `secure` ciphers it at rest. */
+  readonly persistentStore: ClientStorage
+  /** The ciphered views opened and read: the first message after a handshake waits for it. */
+  private readonly storesReady: Promise<void>
+
+  /**
+   * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
+   *   on the same origin (as `'store.react:'`)
+   */
+  constructor(storageNamespace = '') {
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
+
+    // each storage's secure view ciphers its values where it keeps them, as the Kotlin and the Java ones do
+    const secure = new EncryptedLocalStorage(storageNamespace)
+    const sessionSecure = new EncryptedLocalStorage(storageNamespace, sessionStorage)
+    this.sessionStore = new SessionStorageClientStorage(storageNamespace, () => sessionSecure)
+    this.persistentStore = new LocalStorageClientStorage(storageNamespace, () => secure)
+    this.storesReady = Promise.all([secure.initialize(), sessionSecure.initialize()])
+      .then(() => undefined)
+      .catch(CAUTHED)
 
     const appIdFromCookie = Cookie.get('app_id')
     if (appIdFromCookie) {
@@ -280,4 +307,79 @@ export class ScopeCoordinator {
   readonly assureContextExchangerIsConnected = () => {
     this.contextExchanger.open(this.reconnectController.url)
   }
+  // :: Storage
+
+  /**
+   * What the page keeps, for the first message after a handshake: each scope's entries, ciphered with the connection's
+   * key; `null` when nothing is kept.
+   */
+  async storageForTheHost(): Promise<Record<string, Record<string, string>> | null> {
+    await this.storesReady
+    const result: Record<string, Record<string, string>> = {}
+    const add = async (scope: string, store: ClientStorage) => {
+      const entries = Object.entries(store.all())
+      if (entries.length === 0) return
+      const ciphered: Record<string, string> = {}
+      for (const [key, value] of entries) ciphered[key] = await this.dataSecurity.b64Cipher(value)
+      result[scope] = ciphered
+    }
+    await add('session', this.sessionStore)
+    await add('persistent', this.persistentStore)
+    await add('persistent-secure', this.persistentStore.secure)
+    return Object.keys(result).length > 0 ? result : null
+  }
+
+  /**
+   * Starts deciphering what the host changed in the page's storage, with the key of the connection it came on, taken
+   * now: each entry with its value being deciphered, or `null` for a removal. A key of the secure view's own
+   * (`sec.`) in a plain scope is refused: it would be kept in the clear where the secure values are.
+   */
+  decipherStorage(delta: Record<string, unknown>): StorageEntry[] {
+    const entries: StorageEntry[] = []
+    const add = (scope: unknown, store: ClientStorage) => {
+      if (!scope || typeof scope !== 'object') return
+      for (const [key, ciphered] of Object.entries(scope as Record<string, unknown>)) {
+        if (store !== this.persistentStore.secure && key.startsWith(SECURE_KEY_PREFIX)) {
+          console.warn('Remote bridge: the host kept a reserved key in a plain storage', key)
+          continue
+        }
+        entries.push({
+          store,
+          key,
+          value:
+            typeof ciphered === 'string' && ciphered
+              ? this.dataSecurity.b64Decipher(ciphered).then(
+                  (text) => ({ text }),
+                  (error: unknown) => ({ error }),
+                )
+              : null,
+        })
+      }
+    }
+    add(delta['session'], this.sessionStore)
+    add(delta['persistent'], this.persistentStore)
+    add(delta['persistent-secure'], this.persistentStore.secure)
+    return entries
+  }
+
+  /** Keeps what [decipherStorage] gave, in order: a removal removes, a value that does not decipher is refused. */
+  async keep(entries: StorageEntry[]): Promise<void> {
+    await this.storesReady
+    for (const { store, key, value } of entries) {
+      if (!value) {
+        store.remove(key)
+        continue
+      }
+      const deciphered = await value
+      if ('text' in deciphered) store.set(key, deciphered.text)
+      else CAUTHED(deciphered.error)
+    }
+  }
+}
+
+/** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */
+export type StorageEntry = {
+  store: ClientStorage
+  key: string
+  value: Promise<{ text: string } | { error: unknown }> | null
 }

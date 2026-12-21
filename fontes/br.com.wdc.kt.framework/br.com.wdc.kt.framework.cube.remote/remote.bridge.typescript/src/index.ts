@@ -3,6 +3,7 @@ export { ScopeCoordinator } from './ScopeCoordinator.js'
 export { ViewBinding } from './ViewBinding.js'
 export type { ViewGarbageCollector } from './ViewGarbageCollector.js'
 export { DataSecurity } from './DataSecurity.js'
+export type { ClientStorage } from './ClientStorage.js'
 export {
   BROWSER_VID,
   BROWSER_VSID,

@@ -3,37 +3,35 @@
   "steps": [
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
-      "expect": {
-        "requestId": -1,
-        "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
-          { "id": "${counter}", "count": 0 }
-        ]
-      }
+      "expect": { "requestId": -1, "scopes": "$absent" }
     },
     {
-      "send": { "requestId": 0, "event": ["${counter}:1"] },
-      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 1 }] }
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "id": "${counter}", "count": 0 }]
+      }
     },
     {
       "send": { "requestId": 1, "event": ["${counter}:1"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 2 }] }
+      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 1 }] }
     },
-    {
-      "send": { "requestId": 0, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
-      "expect": {
-        "requestId": 1,
-        "ping": true,
-        "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "${counter}" },
-          { "id": "${counter}", "count": 2 }
-        ]
-      }
-    },
-    { "send": { "requestId": 1, "event": ["${counter}:1"] }, "expectNothing": true },
     {
       "send": { "requestId": 2, "event": ["${counter}:1"] },
-      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 3 }] }
+      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 2 }] }
+    },
+    {
+      "send": { "requestId": 1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": {
+        "requestId": 2,
+        "ping": true,
+        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "${counter}" }, { "id": "${counter}", "count": 2 }]
+      }
+    },
+    { "send": { "requestId": 2, "event": ["${counter}:1"] }, "expectNothing": true },
+    {
+      "send": { "requestId": 3, "event": ["${counter}:1"] },
+      "expect": { "requestId": 3, "scopes": [{ "id": "${counter}", "count": 3 }] }
     },
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },

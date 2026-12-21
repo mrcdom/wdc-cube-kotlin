@@ -85,24 +85,12 @@ abstract interface br.com.wdc.framework.commons.serialization/Externalizable { /
     abstract fun writeExternal(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput) // br.com.wdc.framework.commons.serialization/Externalizable.writeExternal|writeExternal(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput){}[0]
 }
 
-abstract interface br.com.wdc.framework.commons.storage/SessionStorage { // br.com.wdc.framework.commons.storage/SessionStorage|null[0]
-    abstract val size // br.com.wdc.framework.commons.storage/SessionStorage.size|{}size[0]
-        abstract fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.storage/SessionStorage.size.<get-size>|<get-size>(){}[0]
-
-    abstract fun clear() // br.com.wdc.framework.commons.storage/SessionStorage.clear|clear(){}[0]
-    abstract fun contains(kotlin/String): kotlin/Boolean // br.com.wdc.framework.commons.storage/SessionStorage.contains|contains(kotlin.String){}[0]
-    abstract fun getBoolean(kotlin/String, kotlin/Boolean? = ...): kotlin/Boolean? // br.com.wdc.framework.commons.storage/SessionStorage.getBoolean|getBoolean(kotlin.String;kotlin.Boolean?){}[0]
-    abstract fun getDouble(kotlin/String, kotlin/Double? = ...): kotlin/Double? // br.com.wdc.framework.commons.storage/SessionStorage.getDouble|getDouble(kotlin.String;kotlin.Double?){}[0]
-    abstract fun getInt(kotlin/String, kotlin/Int? = ...): kotlin/Int? // br.com.wdc.framework.commons.storage/SessionStorage.getInt|getInt(kotlin.String;kotlin.Int?){}[0]
-    abstract fun getLong(kotlin/String, kotlin/Long? = ...): kotlin/Long? // br.com.wdc.framework.commons.storage/SessionStorage.getLong|getLong(kotlin.String;kotlin.Long?){}[0]
-    abstract fun getString(kotlin/String, kotlin/String? = ...): kotlin/String? // br.com.wdc.framework.commons.storage/SessionStorage.getString|getString(kotlin.String;kotlin.String?){}[0]
-    abstract fun keys(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.commons.storage/SessionStorage.keys|keys(){}[0]
-    abstract fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/SessionStorage.remove|remove(kotlin.String){}[0]
-    abstract fun set(kotlin/String, kotlin/Boolean?) // br.com.wdc.framework.commons.storage/SessionStorage.set|set(kotlin.String;kotlin.Boolean?){}[0]
-    abstract fun set(kotlin/String, kotlin/Double?) // br.com.wdc.framework.commons.storage/SessionStorage.set|set(kotlin.String;kotlin.Double?){}[0]
-    abstract fun set(kotlin/String, kotlin/Int?) // br.com.wdc.framework.commons.storage/SessionStorage.set|set(kotlin.String;kotlin.Int?){}[0]
-    abstract fun set(kotlin/String, kotlin/Long?) // br.com.wdc.framework.commons.storage/SessionStorage.set|set(kotlin.String;kotlin.Long?){}[0]
-    abstract fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/SessionStorage.set|set(kotlin.String;kotlin.String?){}[0]
+abstract interface br.com.wdc.framework.commons.storage/ClientStorage { // br.com.wdc.framework.commons.storage/ClientStorage|null[0]
+    abstract fun get(kotlin/String): kotlin/String? // br.com.wdc.framework.commons.storage/ClientStorage.get|get(kotlin.String){}[0]
+    abstract fun secure(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.commons.storage/ClientStorage.secure|secure(){}[0]
+    abstract fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/ClientStorage.set|set(kotlin.String;kotlin.String?){}[0]
+    open fun all(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.commons.storage/ClientStorage.all|all(){}[0]
+    open fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/ClientStorage.remove|remove(kotlin.String){}[0]
 }
 
 final class <#A: kotlin/Any> br.com.wdc.framework.commons.util/AtomicRef { // br.com.wdc.framework.commons.util/AtomicRef|null[0]
@@ -292,6 +280,14 @@ final class br.com.wdc.framework.commons.serialization/MapOrListOutput : br.com.
     final fun value(kotlin/String?): br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput // br.com.wdc.framework.commons.serialization/MapOrListOutput.value|value(kotlin.String?){}[0]
 }
 
+final class br.com.wdc.framework.commons.storage/InMemoryClientStorage : br.com.wdc.framework.commons.storage/ClientStorage { // br.com.wdc.framework.commons.storage/InMemoryClientStorage|null[0]
+    constructor <init>() // br.com.wdc.framework.commons.storage/InMemoryClientStorage.<init>|<init>(){}[0]
+
+    final fun get(kotlin/String): kotlin/String? // br.com.wdc.framework.commons.storage/InMemoryClientStorage.get|get(kotlin.String){}[0]
+    final fun secure(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.commons.storage/InMemoryClientStorage.secure|secure(){}[0]
+    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/InMemoryClientStorage.set|set(kotlin.String;kotlin.String?){}[0]
+}
+
 final class br.com.wdc.framework.commons.util/Defer : kotlin/AutoCloseable { // br.com.wdc.framework.commons.util/Defer|null[0]
     constructor <init>() // br.com.wdc.framework.commons.util/Defer.<init>|<init>(){}[0]
 
@@ -380,49 +376,29 @@ final class br.com.wdc.framework.commons.concurrent/IosScheduledExecutor : br.co
 }
 
 // Targets: [ios]
-final class br.com.wdc.framework.commons.storage/IosPersistentSessionStorage : br.com.wdc.framework.commons.storage/SessionStorage { // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage|null[0]
-    constructor <init>(kotlin/String = ...) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.<init>|<init>(kotlin.String){}[0]
+final class br.com.wdc.framework.commons.storage/IosKeychainClientStorage : br.com.wdc.framework.commons.storage/ClientStorage { // br.com.wdc.framework.commons.storage/IosKeychainClientStorage|null[0]
+    constructor <init>(kotlin/String = ...) // br.com.wdc.framework.commons.storage/IosKeychainClientStorage.<init>|<init>(kotlin.String){}[0]
 
-    final val size // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.size|{}size[0]
-        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.size.<get-size>|<get-size>(){}[0]
-
-    final fun clear() // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.clear|clear(){}[0]
-    final fun contains(kotlin/String): kotlin/Boolean // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.contains|contains(kotlin.String){}[0]
-    final fun getBoolean(kotlin/String, kotlin/Boolean?): kotlin/Boolean? // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.getBoolean|getBoolean(kotlin.String;kotlin.Boolean?){}[0]
-    final fun getDouble(kotlin/String, kotlin/Double?): kotlin/Double? // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.getDouble|getDouble(kotlin.String;kotlin.Double?){}[0]
-    final fun getInt(kotlin/String, kotlin/Int?): kotlin/Int? // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.getInt|getInt(kotlin.String;kotlin.Int?){}[0]
-    final fun getLong(kotlin/String, kotlin/Long?): kotlin/Long? // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.getLong|getLong(kotlin.String;kotlin.Long?){}[0]
-    final fun getString(kotlin/String, kotlin/String?): kotlin/String? // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.getString|getString(kotlin.String;kotlin.String?){}[0]
-    final fun keys(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.keys|keys(){}[0]
-    final fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.remove|remove(kotlin.String){}[0]
-    final fun set(kotlin/String, kotlin/Boolean?) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.set|set(kotlin.String;kotlin.Boolean?){}[0]
-    final fun set(kotlin/String, kotlin/Double?) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.set|set(kotlin.String;kotlin.Double?){}[0]
-    final fun set(kotlin/String, kotlin/Int?) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.set|set(kotlin.String;kotlin.Int?){}[0]
-    final fun set(kotlin/String, kotlin/Long?) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.set|set(kotlin.String;kotlin.Long?){}[0]
-    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/IosPersistentSessionStorage.set|set(kotlin.String;kotlin.String?){}[0]
+    final fun get(kotlin/String): kotlin/String? // br.com.wdc.framework.commons.storage/IosKeychainClientStorage.get|get(kotlin.String){}[0]
+    final fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/IosKeychainClientStorage.remove|remove(kotlin.String){}[0]
+    final fun secure(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.commons.storage/IosKeychainClientStorage.secure|secure(){}[0]
+    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/IosKeychainClientStorage.set|set(kotlin.String;kotlin.String?){}[0]
 }
 
-// Targets: [ios]
-final class br.com.wdc.framework.commons.storage/IosSessionStorage : br.com.wdc.framework.commons.storage/SessionStorage { // br.com.wdc.framework.commons.storage/IosSessionStorage|null[0]
-    constructor <init>() // br.com.wdc.framework.commons.storage/IosSessionStorage.<init>|<init>(){}[0]
+// Targets: [js, wasmJs]
+final class br.com.wdc.framework.commons.storage/BrowserClientStorage : br.com.wdc.framework.commons.storage/ClientStorage { // br.com.wdc.framework.commons.storage/BrowserClientStorage|null[0]
+    final fun all(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.commons.storage/BrowserClientStorage.all|all(){}[0]
+    final fun get(kotlin/String): kotlin/String? // br.com.wdc.framework.commons.storage/BrowserClientStorage.get|get(kotlin.String){}[0]
+    final fun secure(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.commons.storage/BrowserClientStorage.secure|secure(){}[0]
+    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/BrowserClientStorage.set|set(kotlin.String;kotlin.String?){}[0]
 
-    final val size // br.com.wdc.framework.commons.storage/IosSessionStorage.size|{}size[0]
-        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.storage/IosSessionStorage.size.<get-size>|<get-size>(){}[0]
+    final object Companion { // br.com.wdc.framework.commons.storage/BrowserClientStorage.Companion|null[0]
+        final const val SECURE_PREFIX // br.com.wdc.framework.commons.storage/BrowserClientStorage.Companion.SECURE_PREFIX|{}SECURE_PREFIX[0]
+            final fun <get-SECURE_PREFIX>(): kotlin/String // br.com.wdc.framework.commons.storage/BrowserClientStorage.Companion.SECURE_PREFIX.<get-SECURE_PREFIX>|<get-SECURE_PREFIX>(){}[0]
 
-    final fun clear() // br.com.wdc.framework.commons.storage/IosSessionStorage.clear|clear(){}[0]
-    final fun contains(kotlin/String): kotlin/Boolean // br.com.wdc.framework.commons.storage/IosSessionStorage.contains|contains(kotlin.String){}[0]
-    final fun getBoolean(kotlin/String, kotlin/Boolean?): kotlin/Boolean? // br.com.wdc.framework.commons.storage/IosSessionStorage.getBoolean|getBoolean(kotlin.String;kotlin.Boolean?){}[0]
-    final fun getDouble(kotlin/String, kotlin/Double?): kotlin/Double? // br.com.wdc.framework.commons.storage/IosSessionStorage.getDouble|getDouble(kotlin.String;kotlin.Double?){}[0]
-    final fun getInt(kotlin/String, kotlin/Int?): kotlin/Int? // br.com.wdc.framework.commons.storage/IosSessionStorage.getInt|getInt(kotlin.String;kotlin.Int?){}[0]
-    final fun getLong(kotlin/String, kotlin/Long?): kotlin/Long? // br.com.wdc.framework.commons.storage/IosSessionStorage.getLong|getLong(kotlin.String;kotlin.Long?){}[0]
-    final fun getString(kotlin/String, kotlin/String?): kotlin/String? // br.com.wdc.framework.commons.storage/IosSessionStorage.getString|getString(kotlin.String;kotlin.String?){}[0]
-    final fun keys(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.commons.storage/IosSessionStorage.keys|keys(){}[0]
-    final fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/IosSessionStorage.remove|remove(kotlin.String){}[0]
-    final fun set(kotlin/String, kotlin/Boolean?) // br.com.wdc.framework.commons.storage/IosSessionStorage.set|set(kotlin.String;kotlin.Boolean?){}[0]
-    final fun set(kotlin/String, kotlin/Double?) // br.com.wdc.framework.commons.storage/IosSessionStorage.set|set(kotlin.String;kotlin.Double?){}[0]
-    final fun set(kotlin/String, kotlin/Int?) // br.com.wdc.framework.commons.storage/IosSessionStorage.set|set(kotlin.String;kotlin.Int?){}[0]
-    final fun set(kotlin/String, kotlin/Long?) // br.com.wdc.framework.commons.storage/IosSessionStorage.set|set(kotlin.String;kotlin.Long?){}[0]
-    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/IosSessionStorage.set|set(kotlin.String;kotlin.String?){}[0]
+        final suspend fun persistent(kotlin/String): br.com.wdc.framework.commons.storage/BrowserClientStorage // br.com.wdc.framework.commons.storage/BrowserClientStorage.Companion.persistent|persistent(kotlin.String){}[0]
+        final suspend fun session(kotlin/String): br.com.wdc.framework.commons.storage/BrowserClientStorage // br.com.wdc.framework.commons.storage/BrowserClientStorage.Companion.session|session(kotlin.String){}[0]
+    }
 }
 
 // Targets: [js]
@@ -435,29 +411,6 @@ final class br.com.wdc.framework.commons.concurrent/JsScheduledExecutor : br.com
     final fun scheduleWithFixedDelay(kotlin/Function0<kotlin/Unit>, kotlin.time/Duration, kotlin.time/Duration): br.com.wdc.framework.commons.function/Registration // br.com.wdc.framework.commons.concurrent/JsScheduledExecutor.scheduleWithFixedDelay|scheduleWithFixedDelay(kotlin.Function0<kotlin.Unit>;kotlin.time.Duration;kotlin.time.Duration){}[0]
 }
 
-// Targets: [js]
-final class br.com.wdc.framework.commons.storage/JsSessionStorage : br.com.wdc.framework.commons.storage/SessionStorage { // br.com.wdc.framework.commons.storage/JsSessionStorage|null[0]
-    constructor <init>() // br.com.wdc.framework.commons.storage/JsSessionStorage.<init>|<init>(){}[0]
-
-    final val size // br.com.wdc.framework.commons.storage/JsSessionStorage.size|{}size[0]
-        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.storage/JsSessionStorage.size.<get-size>|<get-size>(){}[0]
-
-    final fun clear() // br.com.wdc.framework.commons.storage/JsSessionStorage.clear|clear(){}[0]
-    final fun contains(kotlin/String): kotlin/Boolean // br.com.wdc.framework.commons.storage/JsSessionStorage.contains|contains(kotlin.String){}[0]
-    final fun getBoolean(kotlin/String, kotlin/Boolean?): kotlin/Boolean? // br.com.wdc.framework.commons.storage/JsSessionStorage.getBoolean|getBoolean(kotlin.String;kotlin.Boolean?){}[0]
-    final fun getDouble(kotlin/String, kotlin/Double?): kotlin/Double? // br.com.wdc.framework.commons.storage/JsSessionStorage.getDouble|getDouble(kotlin.String;kotlin.Double?){}[0]
-    final fun getInt(kotlin/String, kotlin/Int?): kotlin/Int? // br.com.wdc.framework.commons.storage/JsSessionStorage.getInt|getInt(kotlin.String;kotlin.Int?){}[0]
-    final fun getLong(kotlin/String, kotlin/Long?): kotlin/Long? // br.com.wdc.framework.commons.storage/JsSessionStorage.getLong|getLong(kotlin.String;kotlin.Long?){}[0]
-    final fun getString(kotlin/String, kotlin/String?): kotlin/String? // br.com.wdc.framework.commons.storage/JsSessionStorage.getString|getString(kotlin.String;kotlin.String?){}[0]
-    final fun keys(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.commons.storage/JsSessionStorage.keys|keys(){}[0]
-    final fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/JsSessionStorage.remove|remove(kotlin.String){}[0]
-    final fun set(kotlin/String, kotlin/Boolean?) // br.com.wdc.framework.commons.storage/JsSessionStorage.set|set(kotlin.String;kotlin.Boolean?){}[0]
-    final fun set(kotlin/String, kotlin/Double?) // br.com.wdc.framework.commons.storage/JsSessionStorage.set|set(kotlin.String;kotlin.Double?){}[0]
-    final fun set(kotlin/String, kotlin/Int?) // br.com.wdc.framework.commons.storage/JsSessionStorage.set|set(kotlin.String;kotlin.Int?){}[0]
-    final fun set(kotlin/String, kotlin/Long?) // br.com.wdc.framework.commons.storage/JsSessionStorage.set|set(kotlin.String;kotlin.Long?){}[0]
-    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/JsSessionStorage.set|set(kotlin.String;kotlin.String?){}[0]
-}
-
 // Targets: [wasmJs]
 final class br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor : br.com.wdc.framework.commons.concurrent/ScheduledExecutor { // br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor|null[0]
     constructor <init>() // br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor.<init>|<init>(){}[0]
@@ -466,27 +419,4 @@ final class br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor : br.c
     final fun schedule(kotlin/Function0<kotlin/Unit>, kotlin.time/Duration): br.com.wdc.framework.commons.function/Registration // br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor.schedule|schedule(kotlin.Function0<kotlin.Unit>;kotlin.time.Duration){}[0]
     final fun scheduleAtFixedRate(kotlin/Function0<kotlin/Unit>, kotlin.time/Duration, kotlin.time/Duration): br.com.wdc.framework.commons.function/Registration // br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor.scheduleAtFixedRate|scheduleAtFixedRate(kotlin.Function0<kotlin.Unit>;kotlin.time.Duration;kotlin.time.Duration){}[0]
     final fun scheduleWithFixedDelay(kotlin/Function0<kotlin/Unit>, kotlin.time/Duration, kotlin.time/Duration): br.com.wdc.framework.commons.function/Registration // br.com.wdc.framework.commons.concurrent/WasmScheduledExecutor.scheduleWithFixedDelay|scheduleWithFixedDelay(kotlin.Function0<kotlin.Unit>;kotlin.time.Duration;kotlin.time.Duration){}[0]
-}
-
-// Targets: [wasmJs]
-final class br.com.wdc.framework.commons.storage/WasmSessionStorage : br.com.wdc.framework.commons.storage/SessionStorage { // br.com.wdc.framework.commons.storage/WasmSessionStorage|null[0]
-    constructor <init>() // br.com.wdc.framework.commons.storage/WasmSessionStorage.<init>|<init>(){}[0]
-
-    final val size // br.com.wdc.framework.commons.storage/WasmSessionStorage.size|{}size[0]
-        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.storage/WasmSessionStorage.size.<get-size>|<get-size>(){}[0]
-
-    final fun clear() // br.com.wdc.framework.commons.storage/WasmSessionStorage.clear|clear(){}[0]
-    final fun contains(kotlin/String): kotlin/Boolean // br.com.wdc.framework.commons.storage/WasmSessionStorage.contains|contains(kotlin.String){}[0]
-    final fun getBoolean(kotlin/String, kotlin/Boolean?): kotlin/Boolean? // br.com.wdc.framework.commons.storage/WasmSessionStorage.getBoolean|getBoolean(kotlin.String;kotlin.Boolean?){}[0]
-    final fun getDouble(kotlin/String, kotlin/Double?): kotlin/Double? // br.com.wdc.framework.commons.storage/WasmSessionStorage.getDouble|getDouble(kotlin.String;kotlin.Double?){}[0]
-    final fun getInt(kotlin/String, kotlin/Int?): kotlin/Int? // br.com.wdc.framework.commons.storage/WasmSessionStorage.getInt|getInt(kotlin.String;kotlin.Int?){}[0]
-    final fun getLong(kotlin/String, kotlin/Long?): kotlin/Long? // br.com.wdc.framework.commons.storage/WasmSessionStorage.getLong|getLong(kotlin.String;kotlin.Long?){}[0]
-    final fun getString(kotlin/String, kotlin/String?): kotlin/String? // br.com.wdc.framework.commons.storage/WasmSessionStorage.getString|getString(kotlin.String;kotlin.String?){}[0]
-    final fun keys(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.commons.storage/WasmSessionStorage.keys|keys(){}[0]
-    final fun remove(kotlin/String) // br.com.wdc.framework.commons.storage/WasmSessionStorage.remove|remove(kotlin.String){}[0]
-    final fun set(kotlin/String, kotlin/Boolean?) // br.com.wdc.framework.commons.storage/WasmSessionStorage.set|set(kotlin.String;kotlin.Boolean?){}[0]
-    final fun set(kotlin/String, kotlin/Double?) // br.com.wdc.framework.commons.storage/WasmSessionStorage.set|set(kotlin.String;kotlin.Double?){}[0]
-    final fun set(kotlin/String, kotlin/Int?) // br.com.wdc.framework.commons.storage/WasmSessionStorage.set|set(kotlin.String;kotlin.Int?){}[0]
-    final fun set(kotlin/String, kotlin/Long?) // br.com.wdc.framework.commons.storage/WasmSessionStorage.set|set(kotlin.String;kotlin.Long?){}[0]
-    final fun set(kotlin/String, kotlin/String?) // br.com.wdc.framework.commons.storage/WasmSessionStorage.set|set(kotlin.String;kotlin.String?){}[0]
 }

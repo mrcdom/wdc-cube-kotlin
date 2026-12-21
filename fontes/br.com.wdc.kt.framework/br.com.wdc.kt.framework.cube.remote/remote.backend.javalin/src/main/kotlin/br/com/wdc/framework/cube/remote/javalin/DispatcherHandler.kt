@@ -141,6 +141,9 @@ internal class DispatcherHandler(
                 } else {
                     LOG.error("Unexpected error in WebSocket message handler", processingError)
                 }
+                // a session that could not start was let go of: its page, already past its handshake, would be refused
+                // as an outdated client. Told that the host does not know its session, it starts again as a new page
+                if (failing != null && registry.get(appId) == null) closeAsInvalid(connection)
             }
         } finally {
             registry.messageHandled(System.nanoTime() - started, failed)
@@ -175,6 +178,14 @@ internal class DispatcherHandler(
                 return false
             }
             Thread.sleep(2)
+        }
+    }
+
+    private fun closeAsInvalid(connection: WebSocketConnection) {
+        try {
+            (connection as? JavalinWebSocketConnection)?.close(code = CLOSE_SESSION_INVALID, reason = "reload_required")
+        } catch (e: Exception) {
+            LOG.debug("Closing the connection of session {}: {}", RemoteAppSecurity.logName(appId), e.message)
         }
     }
 

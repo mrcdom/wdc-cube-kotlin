@@ -399,74 +399,36 @@ public final class br/com/wdc/framework/commons/serialization/SerializationToken
 	public static fun values ()[Lbr/com/wdc/framework/commons/serialization/SerializationToken;
 }
 
-public final class br/com/wdc/framework/commons/storage/AndroidPersistentSessionStorage : br/com/wdc/framework/commons/storage/SessionStorage {
+public final class br/com/wdc/framework/commons/storage/AndroidKeystoreClientStorage : br/com/wdc/framework/commons/storage/ClientStorage {
 	public fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;)V
 	public synthetic fun <init> (Landroid/content/SharedPreferences;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun clear ()V
-	public fun contains (Ljava/lang/String;)Z
-	public fun getBoolean (Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/Boolean;
-	public fun getDouble (Ljava/lang/String;Ljava/lang/Double;)Ljava/lang/Double;
-	public fun getInt (Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/Integer;
-	public fun getLong (Ljava/lang/String;Ljava/lang/Long;)Ljava/lang/Long;
-	public fun getSize ()I
-	public fun getString (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public fun keys ()Ljava/util/Set;
+	public fun all ()Ljava/util/Map;
+	public fun get (Ljava/lang/String;)Ljava/lang/String;
 	public fun remove (Ljava/lang/String;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Boolean;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Double;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Integer;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun secure ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public fun set (Ljava/lang/String;Ljava/lang/String;)V
 }
 
-public final class br/com/wdc/framework/commons/storage/JvmSessionStorage : br/com/wdc/framework/commons/storage/SessionStorage {
-	public fun <init> ()V
-	public fun clear ()V
-	public fun contains (Ljava/lang/String;)Z
-	public fun getBoolean (Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/Boolean;
-	public fun getDouble (Ljava/lang/String;Ljava/lang/Double;)Ljava/lang/Double;
-	public fun getInt (Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/Integer;
-	public fun getLong (Ljava/lang/String;Ljava/lang/Long;)Ljava/lang/Long;
-	public fun getSize ()I
-	public fun getString (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public fun keys ()Ljava/util/Set;
+public abstract interface class br/com/wdc/framework/commons/storage/ClientStorage {
+	public fun all ()Ljava/util/Map;
+	public abstract fun get (Ljava/lang/String;)Ljava/lang/String;
 	public fun remove (Ljava/lang/String;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Boolean;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Double;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Integer;)V
-	public fun set (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun set (Ljava/lang/String;Ljava/lang/String;)V
-}
-
-public abstract interface class br/com/wdc/framework/commons/storage/SessionStorage {
-	public abstract fun clear ()V
-	public abstract fun contains (Ljava/lang/String;)Z
-	public abstract fun getBoolean (Ljava/lang/String;Ljava/lang/Boolean;)Ljava/lang/Boolean;
-	public static synthetic fun getBoolean$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/lang/Boolean;
-	public abstract fun getDouble (Ljava/lang/String;Ljava/lang/Double;)Ljava/lang/Double;
-	public static synthetic fun getDouble$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Ljava/lang/Double;
-	public abstract fun getInt (Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/Integer;
-	public static synthetic fun getInt$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/lang/Integer;
-	public abstract fun getLong (Ljava/lang/String;Ljava/lang/Long;)Ljava/lang/Long;
-	public static synthetic fun getLong$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Ljava/lang/Long;
-	public abstract fun getSize ()I
-	public abstract fun getString (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun getString$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
-	public abstract fun keys ()Ljava/util/Set;
-	public abstract fun remove (Ljava/lang/String;)V
-	public abstract fun set (Ljava/lang/String;Ljava/lang/Boolean;)V
-	public abstract fun set (Ljava/lang/String;Ljava/lang/Double;)V
-	public abstract fun set (Ljava/lang/String;Ljava/lang/Integer;)V
-	public abstract fun set (Ljava/lang/String;Ljava/lang/Long;)V
+	public abstract fun secure ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public abstract fun set (Ljava/lang/String;Ljava/lang/String;)V
 }
 
-public final class br/com/wdc/framework/commons/storage/SessionStorage$DefaultImpls {
-	public static synthetic fun getBoolean$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/lang/Boolean;
-	public static synthetic fun getDouble$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Ljava/lang/Double;
-	public static synthetic fun getInt$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/lang/Integer;
-	public static synthetic fun getLong$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Ljava/lang/Long;
-	public static synthetic fun getString$default (Lbr/com/wdc/framework/commons/storage/SessionStorage;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+public final class br/com/wdc/framework/commons/storage/ClientStorage$DefaultImpls {
+	public static fun all (Lbr/com/wdc/framework/commons/storage/ClientStorage;)Ljava/util/Map;
+	public static fun remove (Lbr/com/wdc/framework/commons/storage/ClientStorage;Ljava/lang/String;)V
+}
+
+public final class br/com/wdc/framework/commons/storage/InMemoryClientStorage : br/com/wdc/framework/commons/storage/ClientStorage {
+	public fun <init> ()V
+	public fun all ()Ljava/util/Map;
+	public fun get (Ljava/lang/String;)Ljava/lang/String;
+	public fun remove (Ljava/lang/String;)V
+	public fun secure ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public fun set (Ljava/lang/String;Ljava/lang/String;)V
 }
 
 public final class br/com/wdc/framework/commons/util/AtomicRef {

@@ -343,6 +343,15 @@ class VirtualClient(
         // Wait for initial response (accept any requestId)
         pendingRequestId = -1L
         pendingLatch = CountDownLatch(1)
+        if (!pendingLatch!!.await(10, TimeUnit.SECONDS)) return false
+
+        // the first message after the handshake (a keep-alive, with nothing kept) starts the session: its answer
+        // brings the screen
+        val first = requestIdGen.getAndIncrement()
+        pendingRequestId = first
+        pendingLatch = CountDownLatch(1)
+        val start = buildRequest(first, "${Vid.BROWSER}:0", 2, emptyMap()) + ("storage" to emptyMap<String, Any?>())
+        webSocket?.send(GSON.toJson(start))
         val gotResponse = pendingLatch!!.await(10, TimeUnit.SECONDS)
 
         if (gotResponse) {

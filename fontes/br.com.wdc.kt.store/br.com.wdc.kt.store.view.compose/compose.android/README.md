@@ -29,7 +29,7 @@ To build, install and launch in one step, use `deploy.sh` in this directory:
 
 The texts follow the device's language (Compose's `Locale.current`): Brazilian Portuguese or, for any other, US English. To try another language on one app only: `adb shell cmd locale set-app-locales br.com.wdc.store.android --locales pt-BR` (`--locales ""` undoes it).
 
-The sign-in survives closing the app: `AndroidPersistentSessionStorage` keeps its persistent token in `SharedPreferences`, each value encrypted with AES-GCM under a key in the Android Keystore, and the next run opens a new session with it. When the server no longer renews it, the app goes back to the login with a notice.
+The sign-in survives closing the app: `AndroidKeystoreClientStorage` (the app's `clientPersistentStore()`) keeps its persistent token in `SharedPreferences`, each value encrypted with AES-GCM under a key in the Android Keystore, and the next run opens a new session with it. When the server no longer renews it, the app goes back to the login with a notice.
 
 ## Native device APIs
 

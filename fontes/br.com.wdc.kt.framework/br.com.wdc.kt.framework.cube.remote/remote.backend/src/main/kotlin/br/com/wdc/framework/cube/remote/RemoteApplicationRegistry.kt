@@ -1,7 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.log.Log
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -57,8 +56,8 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     fun applications(): List<RemoteApplication> = ArrayList(apps.values)
 
     /**
-     * The session [id], made on its first message ([request]): the application goes where the client is before
-     * answering ([initialPath]).
+     * The session [id], made on its first message ([request], the handshake): the application goes where the client is
+     * ([initialPath]) with the first message after it, which brings what the client kept in its storage.
      */
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
         var created = false
@@ -92,15 +91,8 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         val app = factory(id)
         val session = app.remote
         check(session.id == id) { "The application of session $id says it is ${session.id}" }
-        try {
-            runBlocking { session.safeGo(initialPath(request)) }
-        } catch (caught: Exception) {
-            // not registered yet: releasing it does not touch the map being filled
-            LOG.error("Starting session {}", RemoteAppSecurity.logName(id), caught)
-            app.release()
-            throw caught
-        }
-        // the first answer goes with the first message; from now on, changes outside a message are flushed
+        session.startAt(initialPath(request))
+        // from now on, changes outside a message are flushed
         session.registry = this
         return app
     }

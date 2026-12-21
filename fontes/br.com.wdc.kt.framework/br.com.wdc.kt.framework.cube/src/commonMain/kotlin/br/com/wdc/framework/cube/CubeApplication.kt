@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.decrementAndFetch
@@ -407,6 +409,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     open fun removeAttribute(name: String): Any? = attributes.remove(name)
 
     open fun updateHistory() {}
+
+    private val inMemorySession by lazy { InMemoryClientStorage() }
+    private val inMemoryPersistent by lazy { InMemoryClientStorage() }
+
+    /**
+     * What the application keeps on the client for the session: gone when the client closes (the browser's tab, the
+     * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
+     */
+    open fun clientSessionStore(): ClientStorage = inMemorySession
+
+    /**
+     * What the application keeps on the client across runs — through its [ClientStorage.secure] view, what must be
+     * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
+     */
+    open fun clientPersistentStore(): ClientStorage = inMemoryPersistent
 
     /**
      * A failure nobody handled (the guard of an action hands it here): the application shows it as it can. By

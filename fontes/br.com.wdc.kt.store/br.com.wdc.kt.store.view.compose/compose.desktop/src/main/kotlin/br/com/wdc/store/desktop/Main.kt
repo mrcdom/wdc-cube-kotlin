@@ -14,8 +14,8 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.PreferencesClientStorage
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
@@ -72,7 +72,9 @@ fun main() {
 
 private class DesktopRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
-    override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
+    private val persistentStore = PreferencesClientStorage(DesktopRootPresenter::class.java)
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
 private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {

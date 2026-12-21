@@ -21,7 +21,7 @@ final class br.com.wdc.framework.cube.remote.bridge/DataSecurity { // br.com.wdc
 }
 
 final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc.framework.cube.remote.bridge/RemoteBridge|null[0]
-    constructor <init>() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.<init>|<init>(){}[0]
+    constructor <init>(kotlin/String = ...) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.<init>|<init>(kotlin.String){}[0]
 
     final val dataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity|{}dataSecurity[0]
         final fun <get-dataSecurity>(): br.com.wdc.framework.cube.remote.bridge/DataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity.<get-dataSecurity>|<get-dataSecurity>(){}[0]
@@ -54,6 +54,8 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
     final fun submit(kotlin/String, kotlin/Int) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.submit|submit(kotlin.String;kotlin.Int){}[0]
     final fun submitSilent(kotlin/String, kotlin/Int) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.submitSilent|submitSilent(kotlin.String;kotlin.Int){}[0]
     final fun unmounted(br.com.wdc.framework.cube.remote.bridge/ViewBinding) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.unmounted|unmounted(br.com.wdc.framework.cube.remote.bridge.ViewBinding){}[0]
+    final suspend fun persistentStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.persistentStore|persistentStore(){}[0]
+    final suspend fun sessionStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.sessionStore|sessionStore(){}[0]
 
     final object Companion { // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion|null[0]
         final const val BROWSER_VID // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.Companion.BROWSER_VID|{}BROWSER_VID[0]

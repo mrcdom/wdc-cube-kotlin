@@ -5,9 +5,11 @@ import kotlinx.browser.window
 import org.w3c.dom.CloseEvent
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.WebSocket
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /**
@@ -68,6 +70,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     /** The last message going out: each waits for the one before it, and for its secrets to be ciphered. */
     private var sending: Job? = null
 
+    /**
+     * What the page keeps, ciphered, for the first message after the handshake that was answered: the host starts the
+     * session with it (a sign-in kept from an earlier visit). `null` once it went, or with no handshake answered.
+     */
+    private var storageForTheHost: Deferred<dynamic>? = null
+
+    /** The last of what the host changed in the page's storage: each is kept after the one before it. */
+    private var keeping: Job? = null
+
     init {
         val onBack: (dynamic) -> Unit = { if (!document.asDynamic().hidden.unsafeCast<Boolean>()) keepAliveNow() }
         document.addEventListener("visibilitychange", onBack)
@@ -92,6 +103,12 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         val ws = socket ?: return
         if (ws.readyState != WebSocket.OPEN || !helloAnswered) return
 
+        // the first message after the handshake goes even with nothing queued: it brings what the page keeps
+        if (storageForTheHost != null && lastSentRequestId + 1 >= requestCount) {
+            bridge.keepAlive()
+            return
+        }
+
         val message: dynamic = js("({ event: [] })")
         var hasData = false
         for (i in lastSentRequestId + 1 until requestCount) {
@@ -112,23 +129,30 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         if (hasData) {
-            send(ws, message)
+            val storage = storageForTheHost
+            storageForTheHost = null
+            send(ws, message, storage)
             if (userRequestIds.isNotEmpty()) setSubmitting(true)
         }
     }
 
     /**
-     * Sends [message] on [ws] after the messages before it, with its secrets ciphered with that socket's key. If the
-     * socket is gone by then, it is not sent: its requests stay queued, and go again after the next handshake.
+     * Sends [message] on [ws] after the messages before it, with its secrets ciphered with that socket's key, and with
+     * what the page keeps when [storage] says so. If the socket is gone by then, it is not sent: its requests stay
+     * queued, and go again after the next handshake, which brings the storage again.
      */
     @OptIn(DelicateCoroutinesApi::class)
-    private fun send(ws: WebSocket, message: dynamic) {
+    private fun send(ws: WebSocket, message: dynamic, storage: Deferred<dynamic>? = null) {
         val before = sending
         sending = GlobalScope.launch {
             before?.join()
             try {
+                if (storage != null) {
+                    val kept = storage.await()
+                    if (kept != null) message.storage = kept
+                }
                 for (key in js("Object.keys")(message).unsafeCast<Array<String>>()) {
-                    if (key == "event" || key == "requestId") continue
+                    if (key == "event" || key == "requestId" || key == "storage") continue
                     val fields = message[key]
                     for (name in js("Object.keys")(fields).unsafeCast<Array<String>>()) {
                         val value: Any? = fields[name]
@@ -159,6 +183,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             if (socket != null && socket !== ws) return
             drawHeld()
             socket = null
+            storageForTheHost = null
             bridge.isConnected = false
             stopKeepAliveChecks()
             userRequestIds.clear()
@@ -235,11 +260,21 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         val serverKey = response.serverKey
         if (serverKey != null && serverKey != undefined) {
-            GlobalScope.launch {
+            val handshake = GlobalScope.launch {
                 try {
                     bridge.dataSecurity.completeHandshake(serverKey as String, bridge.id)
                 } catch (e: Throwable) {
                     console.error("Remote bridge: the handshake failed", e)
+                }
+            }
+            // the first message after the handshake brings what the page keeps, ciphered with the new key
+            storageForTheHost = GlobalScope.async {
+                handshake.join()
+                try {
+                    bridge.storageForTheHost()
+                } catch (e: Throwable) {
+                    console.error("Remote bridge: the storage goes without its values", e)
+                    null
                 }
             }
         }
@@ -266,6 +301,21 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         hold(response)
+
+        // what the host changed in the page's storage: deciphered with this connection's key, kept in order
+        val storage = response.storage
+        if (storage != null && storage != undefined && jsTypeOf(storage) == "object") {
+            val entries = bridge.decipherStorage(storage)
+            val before = keeping
+            keeping = GlobalScope.launch {
+                before?.join()
+                try {
+                    bridge.keep(entries)
+                } catch (e: Throwable) {
+                    console.error("Remote bridge: what the host kept could not be kept", e)
+                }
+            }
+        }
 
         flush()
         // a held screen stays busy: the user does not act on a screen whose data is still coming

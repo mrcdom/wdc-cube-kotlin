@@ -61,6 +61,13 @@ export class FlushRequestContext {
   private holdTimer = 0
   /** The messages going out, one after the other: each waits for its secrets to be ciphered. */
   private sending: Promise<void> = Promise.resolve()
+  /**
+   * What the page keeps, ciphered, for the first message after the handshake that was answered: the host starts the
+   * session with it (a sign-in kept from an earlier visit). `null` once it went, or with no handshake answered.
+   */
+  private storageForTheHost: Promise<Record<string, Record<string, string>> | null> | null = null
+  /** What the host changed in the page's storage, kept in the order it came. */
+  private keeping: Promise<void> = Promise.resolve()
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -98,6 +105,11 @@ export class FlushRequestContext {
     const { socket, lastSentRequestId, requestCount, requestMap } = this
 
     if (socket && socket.readyState === WebSocket.OPEN && this.helloAnswered) {
+      // the first message after the handshake goes even with nothing queued: it brings what the page keeps
+      if (this.storageForTheHost && lastSentRequestId + 1 >= requestCount) {
+        this.app.onKeepAlive()
+        return
+      }
       const requestObj: Partial<RequestObjType> & Record<string, unknown> = {
         event: [],
       }
@@ -136,7 +148,9 @@ export class FlushRequestContext {
       }
 
       if (hasData) {
-        this.send(socket, requestObj)
+        const storage = this.storageForTheHost
+        this.storageForTheHost = null
+        this.send(socket, requestObj, storage)
         if (this.userRequestIds.size > 0) {
           this.setSubmitting(true)
         }
@@ -145,14 +159,24 @@ export class FlushRequestContext {
   }
 
   /**
-   * Sends [message] on [socket] after the messages before it, with its secrets ciphered with that socket's key. If the
-   * socket is gone by then, it is not sent: its requests stay queued, and go again after the next handshake.
+   * Sends [message] on [socket] after the messages before it, with its secrets ciphered with that socket's key, and
+   * with what the page keeps when [storage] says so. If the socket is gone by then, it is not sent: its requests stay
+   * queued, and go again after the next handshake, which brings the storage again.
    */
-  private send(socket: WebSocket, message: Record<string, unknown>) {
+  private send(
+    socket: WebSocket,
+    message: Record<string, unknown>,
+    storage: Promise<Record<string, Record<string, string>> | null> | null = null,
+  ) {
     const app = this.app
     this.sending = this.sending
       .then(async () => {
+        if (storage) {
+          const kept = await storage
+          if (kept) message.storage = kept
+        }
         for (const [key, formData] of Object.entries(message)) {
+          if (key === 'storage') continue
           if (key === 'event' || key === 'requestId' || !formData || typeof formData !== 'object') continue
           const fields = formData as Record<string, unknown>
           for (const [name, value] of Object.entries(fields)) {
@@ -198,6 +222,7 @@ export class FlushRequestContext {
       this.socket = null
       this.helloSent = false
       this.helloAnswered = false
+      this.storageForTheHost = null
       app.isConnected = false
       this.stopKeepAliveChecks()
       this.userRequestIds.clear()
@@ -311,10 +336,24 @@ export class FlushRequestContext {
       }
 
       if (response.serverKey) {
-        app.dataSecurity.completeHandshake(response.serverKey, app.id).catch(CAUTHED)
+        const handshake = app.dataSecurity.completeHandshake(response.serverKey, app.id)
+        handshake.catch(CAUTHED)
+        // the first message after the handshake brings what the page keeps, ciphered with the new key
+        me.storageForTheHost = handshake
+          .then(() => app.storageForTheHost())
+          .catch((error: unknown) => {
+            CAUTHED(error) // it goes without the storage
+            return null
+          })
       }
 
       me.hold(response)
+
+      // what the host changed in the page's storage: deciphered with this connection's key, kept in order
+      if (response.storage && typeof response.storage === 'object') {
+        const entries = app.decipherStorage(response.storage)
+        me.keeping = me.keeping.then(() => app.keep(entries)).catch(CAUTHED)
+      }
 
       me.flush()
       // a held screen stays busy: the user does not act on a screen whose data is still coming

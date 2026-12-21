@@ -196,9 +196,24 @@ class ExpiredApplicationsTest {
         val made = ArrayList<StuckApplication>()
         val stuck = RemoteApplicationRegistry { id -> StuckApplication(id).also { made += it } }
 
-        val failure = assertFailsWith<IllegalStateException> { stuck.getOrCreate("fails-to-start", emptyMap()) }
+        // made by the handshake, it starts with the first message after it
+        val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication
+        app.remote.wsSession = object : WebSocketConnection {
+            override fun sendText(text: String) = Unit
+        }
+        val clientKey = java.security.KeyPairGenerator.getInstance("EC")
+            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair().public.encoded
+        app.remote.sendResponse(
+            mapOf(
+                "requestId" to 0.0,
+                "ping" to true,
+                "clientKey" to java.util.Base64.getEncoder().encodeToString(clientKey),
+                "protocol" to RemoteProtocol.VERSION,
+            ),
+        )
+        val failure = assertFailsWith<java.io.IOException> { app.remote.sendResponse(mapOf("requestId" to 1.0, "event" to emptyList<String>())) }
 
-        assertEquals("nowhere to go", failure.message)
+        assertEquals("nowhere to go", failure.cause?.message)
         assertTrue(made.single().released)
         assertNull(stuck.get("fails-to-start"))
         assertEquals(0, stuck.activeSessionCount)

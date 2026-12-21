@@ -23,8 +23,9 @@ import web.dom.document
  * them, starting from the browser view, and sends back what the user typed and did.
  */
 fun main() {
-    // the bridge's own alert (a page older than the host) in the user's language too
-    val bridge = RemoteBridge().apply {
+    // what this page keeps in the browser for the application goes under its own prefix, apart from the other pages
+    // of the same origin; the bridge's own alerts (a page older than the host) in the user's language too
+    val bridge = RemoteBridge(storageNamespace = "store.react-kt:").apply {
         outdatedMessage = messages.browserOutdated()
         takenOverMessage = messages.browserTakenOver()
         insecureMessage = messages.browserInsecure()

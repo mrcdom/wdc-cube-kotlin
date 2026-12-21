@@ -8,7 +8,7 @@ cd fontes && ./gradlew :view-compose-desktop:run
 
 - **Backend address:** `http://localhost:8080`; another one with `-PbaseUrl=<url>` (it reaches the app as the system property `baseUrl`).
 - **Language:** the JVM's default locale, which follows the system's; `-Duser.language=pt -Duser.country=BR` on the app's JVM gives Brazilian Portuguese (with the Gradle task, through the `JAVA_TOOL_OPTIONS` environment variable).
-- **Session:** kept in memory (`JvmSessionStorage`) — the user signs in again each time the app starts.
+- **Session:** the API session lives in memory; the persistent token of the sign-in is kept in the user's `Preferences` (`PreferencesClientStorage`, the app's `clientPersistentStore()`), AES-256-GCM-ciphered by its secure view under a key kept in the same node, so the sign-in survives closing the app: the next run opens a new session with it. The saved cart lives in memory, with the app.
 
 ## Native device APIs
 

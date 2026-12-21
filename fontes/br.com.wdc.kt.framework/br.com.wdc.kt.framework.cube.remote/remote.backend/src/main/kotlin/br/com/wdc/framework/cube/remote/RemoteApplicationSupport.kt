@@ -82,6 +82,32 @@ class RemoteApplicationSupport(
     /** The session's cipher for sensitive values (the client starts it with its `clientKey`). */
     val dataSecurity = RemoteDataSecurity(id)
 
+    /**
+     * What the session keeps in the user's browser: changed here, it goes to the client in the next message; the
+     * client gives it back in its first message after a handshake, to a session being made.
+     */
+    val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { registry?.markDirty(this) } }
+
+    /** The next client message is the first after a handshake: the one that brings what the client kept. */
+    private var storageDue = false
+
+    /** Where the client was when the session was made: it goes there with the first message after the handshake. */
+    private var startPath: String? = null
+    private var startDue = false
+
+    /** The message that started the session is answered, even when nothing changed: the client learns where it is. */
+    private var startAnswerDue = false
+
+    /**
+     * The session goes where the client is ([path], the handshake's) with the first message after the handshake: that
+     * one brings what the client kept in its storage, which the first navigation may read (a sign-in kept from an
+     * earlier visit), and may say a newer place (the browser's start event).
+     */
+    internal fun startAt(path: String?) {
+        startPath = path
+        startDue = true
+    }
+
     /** The host's public key of the last handshake, until an answer carries it to the client. */
     private var pendingServerKey: String? = null
 
@@ -388,6 +414,8 @@ class RemoteApplicationSupport(
         val released = ArrayList<String>()
         // the views this answer takes from the dirty ones: those given, and those found while writing them
         val taken = ArrayList<RemoteViewImpl<*>>(views)
+        // what changed in the client's storage; not in the handshake's answer, which gives the client the key it needs
+        val storage = if (serverKey == null) clientStorage.takeChanges() else null
         try {
             val text = answer(
                 requestId = requestId,
@@ -398,11 +426,13 @@ class RemoteApplicationSupport(
                 address = address,
                 released = released,
                 taken = taken,
+                storage = storage,
             )
             ws.sendText(text)
         } catch (e: Exception) {
             taken.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
             releasedViews.addAll(released)
+            storage?.let(clientStorage::putBack)
             pendingAnnounced = announced
             throw e
         }
@@ -424,12 +454,13 @@ class RemoteApplicationSupport(
             return
         }
         try {
-            if (!protocolAccepted) return
-            if (dirtyViewMap.isEmpty() && !settleDue()) return
+            // a session not started yet has no screen to show: its first message starts it, and its answer shows it
+            if (!protocolAccepted || startDue) return
+            if (dirtyViewMap.isEmpty() && !settleDue() && !clientStorage.hasChanges()) return
             val ws = wsSession ?: return
 
             val views = takeDirtyViews()
-            if (views.isEmpty() && !settleDue()) return
+            if (views.isEmpty() && !settleDue() && !clientStorage.hasChanges()) return
 
             doUpdateHistory()
             send(
@@ -521,12 +552,34 @@ class RemoteApplicationSupport(
             }
             // a new page counts its requests from the start
             if (isNewPage(request)) processedRequestId = -1L
+            storageDue = true
             // the new connection is told the address, whatever the one before was told
             lastSentUri = null
             // a new connection gets every view again: what was sent to the one before may never have arrived (a send
             // to a socket that is going away fails without a word), and a new page has none
             updateAllViews()
             return false
+        }
+
+        // what the client kept, in its first message after a handshake: before what the user typed and the events,
+        // which may read it (a sign-in kept from an earlier visit)
+        if (storageDue) {
+            storageDue = false
+            val storage = request["storage"]
+            if (storage != null) clientStorage.loadFromClient(storage) else clientStorage.noneFromClient()
+        }
+        if (startDue) {
+            startDue = false
+            startAnswerDue = true
+            try {
+                safeGo(RemoteApplicationRegistry.initialPath(request) ?: startPath)
+            } catch (caught: Exception) {
+                // a session that cannot start is not kept: the transport closes its socket as one of a session the
+                // host does not know, and the page starts again
+                LOG.error("Starting session {}", RemoteAppSecurity.logName(id), caught)
+                app.release()
+                throw caught
+            }
         }
 
         // a request already run (sent again after a socket dropped) is not read again
@@ -620,12 +673,22 @@ class RemoteApplicationSupport(
         // the client went away while its message ran: what changed waits for its next connection
         val ws = wsSession ?: return
 
+        // a session not started yet (the handshake's answer) says only its key and version: the screen goes with the
+        // message that starts it
+        if (startDue) {
+            send(ws = ws, requestId = requestId, isPing = isPing, views = emptyList())
+            return
+        }
+
         doUpdateHistory()
         val views = takeDirtyViews()
 
         // outside a request of the client's, a new address alone waits for the next answer
-        val nothingToSay = views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol
-        if (!isPing && !ranEvents && nothingToSay) return
+        val nothingToSay = views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol &&
+            !clientStorage.hasChanges()
+        val started = startAnswerDue
+        startAnswerDue = false
+        if (!isPing && !ranEvents && !started && nothingToSay) return
 
         send(
             ws = ws,
@@ -654,6 +717,7 @@ class RemoteApplicationSupport(
         address: String?,
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
+        storage: Map<String, Map<String, String?>>?,
     ): String {
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
@@ -663,6 +727,21 @@ class RemoteApplicationSupport(
             if (isPing) json.name("ping").value(true)
             serverKey?.let { json.name("serverKey").value(it) }
             if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
+            if (storage != null) {
+                json.name("storage")
+                json.beginObject()
+                for ((scope, changes) in storage) {
+                    json.name(scope)
+                    json.beginObject()
+                    for ((key, change) in changes) {
+                        json.name(key)
+                        val wire = clientStorage.wireValue(change)
+                        if (wire == null) json.nullValue() else json.value(wire)
+                    }
+                    json.endObject()
+                }
+                json.endObject()
+            }
             if (address != null) json.name("uri").value(address)
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
             // Recorded as written, and put back by [send] when the answer does not go

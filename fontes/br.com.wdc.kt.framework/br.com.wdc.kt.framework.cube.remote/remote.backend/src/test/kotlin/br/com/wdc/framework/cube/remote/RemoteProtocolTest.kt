@@ -39,12 +39,20 @@ class RemoteProtocolTest {
         return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
     }
 
-    /** The handshake every client starts with: its key and the version it speaks. */
-    private fun hello(protocol: Any? = RemoteProtocol.VERSION) {
+    /**
+     * The handshake every client starts with: its key and the version it speaks. With [start], the first message after
+     * it too, which brings what the client kept (nothing here) and starts the session: its answer brings the screen.
+     */
+    private fun hello(protocol: Any? = RemoteProtocol.VERSION, start: Boolean = protocol == RemoteProtocol.VERSION) {
         val request = mutableMapOf<String, Any?>("requestId" to 0.0, "ping" to true, "clientKey" to newClientKey())
         if (protocol != null) request["protocol"] = protocol
         send(request)
+        if (start) send(firstMessage())
     }
+
+    /** The first message after a handshake: the keep-alive, with what the client kept (nothing). */
+    private fun firstMessage(requestId: Double = 0.0) =
+        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.VSID}:2"), "storage" to emptyMap<String, Any?>())
 
     @AfterTest
     fun release() = app.release()
@@ -54,11 +62,16 @@ class RemoteProtocolTest {
     private fun lastAnswer() = JsonParser.parseString(sent.last()).asJsonObject
 
     @Test
-    fun theAnswerToTheHandshake_bringsTheBrowser_theRootScope_andASignedAddress() {
-        hello()
+    fun theFirstMessageAfterTheHandshake_bringsTheBrowser_theRootScope_andASignedAddress() {
+        hello(start = false)
+        assertTrue(lastAnswer().has("serverKey"), "the handshake's answer gives the key")
+        assertTrue(!lastAnswer().has("scopes") && !lastAnswer().has("uri"), "and nothing of a session not started")
 
+        // the session goes where the client is with the first message after the handshake (it brings the storage),
+        // which is answered even when it changed nothing
+        send(mapOf("requestId" to 1.0))
         val answer = lastAnswer()
-        assertEquals(0, answer["requestId"].asInt)
+        assertEquals(1, answer["requestId"].asInt)
         val scopes = answer["scopes"].asJsonArray.map { it.asJsonObject }
         val browser = scopes.first { it["id"].asString == RemoteBrowserPresenter.VSID }
         assertEquals("0123456789ab:1", browser["contentViewId"].asString)
@@ -148,7 +161,7 @@ class RemoteProtocolTest {
         }
 
         // the answer to the handshake does not go out
-        kotlin.test.assertFailsWith<java.io.IOException> { hello() }
+        kotlin.test.assertFailsWith<java.io.IOException> { hello(start = false) }
 
         // the next answer on that connection still owes the client the host's key and version
         failing = false
@@ -401,7 +414,8 @@ class RemoteProtocolTest {
         val first = Line()
         assertTrue(helloOn(first))
         assertTrue(app.remote.wsSession === first)
-        assertTrue(first.got.single().contains("0123456789ab:1"))
+        assertTrue(app.remote.receive(first, firstMessage()))
+        assertTrue(first.got.last().contains("0123456789ab:1"))
 
         // the client reconnects: what was sent to the old socket may never have arrived
         val second = Line()
@@ -414,7 +428,7 @@ class RemoteProtocolTest {
         app.alertUnexpectedError(Log.getLogger("test"), "shown", IllegalStateException())
         app.remote.receive(first, mapOf("requestId" to 1.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:1")))
         assertTrue(app.remote.browser.scope.alertMessage != null, "the alert's OK did not run")
-        assertEquals(1, first.got.size)
+        assertEquals(2, first.got.size)
         // nor does its late handshake... which would be this connection taking the session back: the transport does
         // not hand over a replaced connection's messages; here, only a handshake changes whose the session is
         app.remote.receive(second, mapOf("requestId" to 1.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:1")))

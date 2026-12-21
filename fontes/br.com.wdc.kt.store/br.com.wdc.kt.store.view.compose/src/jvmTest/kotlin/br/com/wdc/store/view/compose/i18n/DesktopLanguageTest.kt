@@ -4,7 +4,6 @@ import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
-import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
@@ -28,7 +27,6 @@ import kotlin.test.Test
 class DesktopLanguageTest {
 
     private class TestApp : RootPresenter() {
-        override fun createSessionStorage(): SessionStorage = error("not used")
         override val actions: ActionRunner get() = error("not used")
     }
 

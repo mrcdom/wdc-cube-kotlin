@@ -123,6 +123,9 @@ class PendingLoadsTest {
 
         val first = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(true, pendingOf(first), first)
+        // the message that starts the session: until it, no flush writes to the client
+        ping(app, 1.0)
+        assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         answer.complete("done")
         val settled = assertNotNull(toClient.poll(2, TimeUnit.SECONDS), "the flush that says nothing more is coming")
@@ -195,6 +198,8 @@ class PendingLoadsTest {
         app.loader.extra.start { complementary.await() }
         hello(app)
         assertEquals(true, pendingOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))))
+        ping(app, 1.0)
+        assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         counted.complete("done")
         val settled = assertNotNull(toClient.poll(2, TimeUnit.SECONDS), "the flush that says nothing more is coming")
@@ -210,9 +215,12 @@ class PendingLoadsTest {
         val answer = CompletableDeferred<String>()
         hello(app)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+        // the first message after the handshake: the session goes where the client is
+        ping(app, 1.0)
+        assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         app.loader.load.start { answer.await() }
-        keepAlive(app, 1.0)
+        keepAlive(app, 2.0)
         val keepAlive = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(true, pendingOf(keepAlive), keepAlive)
         assertNull(uriOf(keepAlive), "without the address, a client draws it at once: $keepAlive")
@@ -226,14 +234,17 @@ class PendingLoadsTest {
         app.remote.updateHistory()
 
         hello(app)
-        val address = assertNotNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the handshake's answer")
+        assertNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the handshake's answer: no session started yet")
+        // the first message after the handshake: the session goes where the client is, and says so
+        ping(app, 1.0)
+        val address = assertNotNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the first message's answer")
 
-        keepAlive(app, 1.0)
+        keepAlive(app, 2.0)
         val keepAlive = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertNull(uriOf(keepAlive), "nothing the user did: $keepAlive")
 
         app.remote.updateHistory()
-        ping(app, 2.0)
+        ping(app, 3.0)
         assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "published again, the same address goes again")
 
         hello(app)

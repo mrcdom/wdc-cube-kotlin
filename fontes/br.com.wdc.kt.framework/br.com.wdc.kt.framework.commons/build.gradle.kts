@@ -53,6 +53,14 @@ kotlin {
             }
         }
 
+        jsMain.dependencies {
+            implementation(libs.kotlinx.coroutines.core)
+        }
+
+        wasmJsMain.dependencies {
+            implementation(libs.kotlinx.coroutines.core)
+        }
+
         jvmTest.dependencies {
             implementation(libs.kotlin.test.junit5)
             implementation(libs.junit.jupiter)

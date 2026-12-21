@@ -2,8 +2,8 @@ package br.com.wdc.store.test.mock
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
@@ -41,8 +41,14 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** [storage] is the session: a page reload is a new application on the same session. */
-class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage()) : RootPresenter() {
+/**
+ * [sessionStore] is the tab's storage and [persistentStore] the one kept across runs: a page reload is a new application on the
+ * same storages.
+ */
+class RootPresenterMock(
+    private val sessionStore: ClientStorage = InMemoryClientStorage(),
+    private val persistentStore: ClientStorage = InMemoryClientStorage(),
+) : RootPresenter() {
 
     /** The test views — a rendering technology of their own: which view draws each scope class. */
     private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewMock<*>> = mapOf(
@@ -89,7 +95,9 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
     /** A remote view's cipher stands in as plain Base64: the tests check who deciphers, not the cipher. */
     override fun b64Decipher(b64Text: String): String = String(Base64.getDecoder().decode(b64Text), Charsets.UTF_8)
 
-    override fun createSessionStorage(): SessionStorage = storage
+    override fun clientSessionStore(): ClientStorage = sessionStore
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 
     /**
      * The server's actions, run here for the user the session's access token names, as a remote view runs them;

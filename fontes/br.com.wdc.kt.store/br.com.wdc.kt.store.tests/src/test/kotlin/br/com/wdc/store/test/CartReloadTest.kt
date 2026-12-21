@@ -13,7 +13,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -31,13 +31,14 @@ class CartReloadTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val session = JvmSessionStorage()
+    private val sessionStore = InMemoryClientStorage()
+    private val persistentStore = InMemoryClientStorage()
     private val apps = mutableListOf<RootPresenterMock>()
 
     @AfterEach
     fun tearDown() = apps.forEach { it.release() }
 
-    private fun newApp() = RootPresenterMock(session).also { apps += it }
+    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
 
     private suspend fun signIn(app: RootPresenterMock, user: String, password: String): RestrictedViewMock {
         LoginKeys(app).flip()
@@ -86,7 +87,7 @@ class CartReloadTest {
         val cartView = CartViewMock.cast(RestrictedViewMock.cast(first.getRootView()!!.contentView).contentView)
         cartView.scope.rows.single { it.productId == DBReset.WILSON_BALL_ID }.onRemove()
         first.answer(true)
-        assertNull(session.getString(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(HomePresenter.CART_KEY))
 
         assertTrue(cartAfterReload().scope.rows.isEmpty())
     }
@@ -96,16 +97,16 @@ class CartReloadTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
-        assertNotNull(session.getString(HomePresenter.CART_KEY))
+        assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
         RestrictedViewMock.cast(first.getRootView()!!.contentView).scope.onExit()
         first.answer(true)
-        assertNull(session.getString(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(HomePresenter.CART_KEY))
     }
 
     @Test
     fun anotherUsersCart_isIgnored() = runBlocking {
         // the session kept a cart that belongs to someone else
-        session.set(HomePresenter.CART_KEY, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
+        sessionStore.set(HomePresenter.CART_KEY, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
         val app = newApp()
         signIn(app, "admin", "admin")
         HomeKeys(app).flip()

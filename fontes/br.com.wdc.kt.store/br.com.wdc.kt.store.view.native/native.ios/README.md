@@ -180,7 +180,7 @@ Notices are fields of the scopes: `RootViewIos` shows `RootScope.errorMessage` (
 
 Dialogs: `RootScope.dialog` holds the confirmation or alert on screen (`ConfirmScope<Message>` or `AlertScope<Message>` of `framework-cube`, registered in the catalog). `RootViewIos` asks for its view while it draws, which holds it; `ConfirmViewIos` and `AlertViewIos` (`DialogViewsIos.kt`) show a `UIAlertController`, presented over the topmost controller once no other is on its way in or out, made once per scope (a repaint only updates title and message). Title: the scope's, translated, or the default (`dialog.confirmTitle`, `dialog.alertTitle*` by severity); buttons "No"/"Yes" call `onNo`/`onYes`, "OK" calls `onClose`, once. When `RootScope.dialog` changes to another scope or none, the root no longer holds the view, which is released and takes the dialog off the screen unanswered.
 
-The persistent token of the sign-in lives on the Keychain (`IosPersistentSessionStorage`), so the sign-in survives closing the app: the next run opens a new session with it. When the
+The persistent token of the sign-in lives on the Keychain (`IosKeychainClientStorage`, the app's `clientPersistentStore()`), so the sign-in survives closing the app: the next run opens a new session with it. When the
 server no longer renews it, the application forgets the user and goes to the login, which says that the session
 expired.
 

@@ -135,6 +135,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final suspend fun flip(br.com.wdc.framework.cube/CubeTreePlace, br.com.wdc.framework.cube/CubeIntent = ...): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeTreePlace;br.com.wdc.framework.cube.CubeIntent){}[0]
     final suspend fun flip(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(kotlin.String){}[0]
     open fun alertUnexpectedError(br.com.wdc.framework.commons.log/Log, kotlin/String, kotlin/Throwable) // br.com.wdc.framework.cube/CubeApplication.alertUnexpectedError|alertUnexpectedError(br.com.wdc.framework.commons.log.Log;kotlin.String;kotlin.Throwable){}[0]
+    open fun clientPersistentStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube/CubeApplication.clientPersistentStore|clientPersistentStore(){}[0]
+    open fun clientSessionStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube/CubeApplication.clientSessionStore|clientSessionStore(){}[0]
     open fun commitComputedState() // br.com.wdc.framework.cube/CubeApplication.commitComputedState|commitComputedState(){}[0]
     open fun deliveriesSettled() // br.com.wdc.framework.cube/CubeApplication.deliveriesSettled|deliveriesSettled(){}[0]
     open fun getAttribute(kotlin/String): kotlin/Any? // br.com.wdc.framework.cube/CubeApplication.getAttribute|getAttribute(kotlin.String){}[0]

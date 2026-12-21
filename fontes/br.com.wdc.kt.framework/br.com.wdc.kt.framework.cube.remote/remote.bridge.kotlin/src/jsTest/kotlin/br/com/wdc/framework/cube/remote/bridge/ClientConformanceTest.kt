@@ -73,6 +73,7 @@ class ClientConformanceTest {
         var reloaded = false
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
+        js("localStorage.clear()")
         js("delete globalThis.crypto.subtle")
         val steps = fixture.steps.unsafeCast<Array<dynamic>>()
         for ((index, step) in steps.withIndex()) {
@@ -90,6 +91,17 @@ class ClientConformanceTest {
                         reloaded = false
                         bridge = RemoteBridge().also {
                             it.reloadPage = { reloaded = true }
+                            // what the page kept before it started
+                            val kept = step.start.kept
+                            if (kept != undefined) {
+                                for (scope in js("Object.keys")(kept).unsafeCast<Array<String>>()) {
+                                    val store = it.storeOf(scope) ?: fail("no storage scope $scope")
+                                    val entries = kept[scope]
+                                    for (key in js("Object.keys")(entries).unsafeCast<Array<String>>()) {
+                                        store.set(key, entries[key] as String)
+                                    }
+                                }
+                            }
                             it.start()
                         }
                         // the bridge opens its socket from a coroutine: wait for it
@@ -98,7 +110,7 @@ class ClientConformanceTest {
                         seen = 0
                     }
                     step.expectSent != undefined -> {
-                        val message = nextSent(seen) { seen = it }
+                        val message = storagePlain(bridge!!, nextSent(seen) { seen = it })
                         matcher.match(step.expectSent, message)
                     }
                     step.expectNothingSent != undefined -> {
@@ -110,9 +122,19 @@ class ClientConformanceTest {
                         }
                     }
                     step.receive != undefined -> {
-                        val message = withServerKey(matcher.substitute(step.receive))
+                        val message = storageCiphered(bridge!!, withServerKey(matcher.substitute(step.receive)))
                         deliver(JSON.stringify(message))
                         delay(50)
+                    }
+                    step.expectKept != undefined -> {
+                        delay(50)
+                        val expected = step.expectKept
+                        for (scope in js("Object.keys")(expected).unsafeCast<Array<String>>()) {
+                            val store = bridge!!.storeOf(scope) ?: fail("no storage scope $scope")
+                            val actual: dynamic = js("({})")
+                            for ((key, value) in store.all()) actual[key] = value
+                            matcher.match(expected[scope], actual)
+                        }
                     }
                     step.setField != undefined -> bridge!!.setFormField(
                         vsid = step.setField.vsid as String,
@@ -201,6 +223,35 @@ class ClientConformanceTest {
         }
         val keys = js("Object.keys")(message).unsafeCast<Array<String>>()
         return if (keys.all { it == "requestId" }) null else message
+    }
+
+    /** [message] with its `storage` deciphered with the connection's key: a fixture names the values in clear. */
+    private suspend fun storagePlain(bridge: RemoteBridge, message: dynamic): dynamic {
+        val storage = message.storage
+        if (storage != undefined && storage != null) {
+            for (scope in js("Object.keys")(storage).unsafeCast<Array<String>>()) {
+                val entries = storage[scope]
+                for (key in js("Object.keys")(entries).unsafeCast<Array<String>>()) {
+                    entries[key] = bridge.dataSecurity.b64Decipher(entries[key] as String)
+                }
+            }
+        }
+        return message
+    }
+
+    /** [message] with its `storage` ciphered with the connection's key, as a host sends it; `null` stays a removal. */
+    private suspend fun storageCiphered(bridge: RemoteBridge, message: dynamic): dynamic {
+        val storage = message.storage
+        if (storage != undefined && storage != null) {
+            for (scope in js("Object.keys")(storage).unsafeCast<Array<String>>()) {
+                val entries = storage[scope]
+                for (key in js("Object.keys")(entries).unsafeCast<Array<String>>()) {
+                    val value = entries[key]
+                    if (value != null) entries[key] = bridge.dataSecurity.b64Cipher(value as String)
+                }
+            }
+        }
+        return message
     }
 
     /** `"$serverKey"`: a new P-256 public key, as a host makes one to answer the handshake. */

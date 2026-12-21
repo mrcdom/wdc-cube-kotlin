@@ -3,43 +3,38 @@
   "steps": [
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
       "expect": {
-        "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
-          { "id": "${counter}", "count": 0 }
-        ]
+        "requestId": 0,
+        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "id": "${counter}", "count": 0 }]
       }
     },
     {
-      "send": { "requestId": 0, "event": ["${counter}:1"] },
-      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 1 }], "releasedViews": "$absent" }
+      "send": { "requestId": 1, "event": ["${counter}:1"] },
+      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 1 }], "releasedViews": "$absent" }
     },
     {
-      "send": { "requestId": 1, "event": ["${counter}:1", "${counter}:1"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 2 }] }
+      "send": { "requestId": 2, "event": ["${counter}:1", "${counter}:1"] },
+      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 2 }] }
     },
     {
-      "send": { "requestId": 2, "event": ["${counter}:2"], "${counter}": { "p.label": "first" } },
-      "expect": {
-        "requestId": 2,
-        "scopes": [
-          { "id": "${counter}", "rowsViewIds": ["$capture:row"] },
-          { "id": "${row}", "label": "first" }
-        ]
-      }
-    },
-    {
-      "send": { "requestId": 3, "event": ["${row}:1"] },
+      "send": { "requestId": 3, "event": ["${counter}:2"], "${counter}": { "p.label": "first" } },
       "expect": {
         "requestId": 3,
-        "scopes": [{ "id": "${counter}", "rowsViewIds": [] }],
-        "releasedViews": ["${row}"]
+        "scopes": [{ "id": "${counter}", "rowsViewIds": ["$capture:row"] }, { "id": "${row}", "label": "first" }]
       }
     },
     {
-      "send": { "requestId": 4, "event": ["7b32e816a191:0:2"] },
-      "expect": { "requestId": 4, "ping": "$absent", "scopes": "$absent", "releasedViews": "$absent" }
+      "send": { "requestId": 4, "event": ["${row}:1"] },
+      "expect": { "requestId": 4, "scopes": [{ "id": "${counter}", "rowsViewIds": [] }], "releasedViews": ["${row}"] }
     },
-    { "send": { "requestId": 4, "event": ["7b32e816a191:0:2"] }, "expectNothing": true }
+    {
+      "send": { "requestId": 5, "event": ["7b32e816a191:0:2"] },
+      "expect": { "requestId": 5, "ping": "$absent", "scopes": "$absent", "releasedViews": "$absent" }
+    },
+    { "send": { "requestId": 5, "event": ["7b32e816a191:0:2"] }, "expectNothing": true }
   ]
 }

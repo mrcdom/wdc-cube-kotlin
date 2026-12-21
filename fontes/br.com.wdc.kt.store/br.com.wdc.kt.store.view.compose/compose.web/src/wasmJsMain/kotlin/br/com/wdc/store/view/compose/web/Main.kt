@@ -13,8 +13,8 @@ import br.com.wdc.framework.commons.concurrent.WasmScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.framework.commons.storage.WasmSessionStorage
+import br.com.wdc.framework.commons.storage.BrowserClientStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.WasmCryptoProvider
@@ -27,6 +27,8 @@ import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.views.*
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import kotlinx.browser.document
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 /**
  * Fixed HMAC key used for signing intents when no user is authenticated.
@@ -37,7 +39,14 @@ private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 /** The app's API session: the key that signs the addresses is the signed-in user's. */
 private lateinit var signingSession: StoreSession
 
-private class ComposeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+/** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
+private const val STORAGE_NAMESPACE = "store.compose-web:"
+
+private class ComposeRootPresenter(
+    override val actions: ActionRunner,
+    private val sessionStore: ClientStorage,
+    private val persistentStore: ClientStorage,
+) : RootPresenter() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
@@ -76,7 +85,9 @@ private class ComposeRootPresenter(override val actions: ActionRunner) : RootPre
         }
     }
 
-    override fun createSessionStorage(): SessionStorage = WasmSessionStorage()
+    override fun clientSessionStore(): ClientStorage = sessionStore
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
 private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
@@ -91,12 +102,22 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
+/** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
 fun main() {
+    MainScope().launch {
+        start(
+            session = BrowserClientStorage.session(STORAGE_NAMESPACE),
+            persistent = BrowserClientStorage.persistent(STORAGE_NAMESPACE),
+        )
+    }
+}
+
+private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
     lateinit var app: ComposeRootPresenter
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = ComposeRootPresenter(actions)
+    app = ComposeRootPresenter(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 

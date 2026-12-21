@@ -98,6 +98,7 @@ The default export, `bridge`:
 | `setFormField(vsid, name, value, secret?)` | Queues a value for the next event of that view. A `secret` (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
+| `setStorageNamespace(namespace)` | The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default). Call it before anything else uses the bridge: the coordinator, and the page's storage, are made at the first use, and a later call throws |
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
 | `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
 | `setInsecureMessage(text)` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the session needs (English by default) |

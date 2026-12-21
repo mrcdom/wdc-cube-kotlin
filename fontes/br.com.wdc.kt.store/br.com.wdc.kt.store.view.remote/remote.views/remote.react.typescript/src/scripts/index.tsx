@@ -20,6 +20,9 @@ import ProductsPanel from './views/home/ProductsPanel'
 import PurchasesPanel from './views/home/PurchasesPanel'
 import { AlertView, ConfirmView } from './views/DialogViews'
 
+// what this page keeps in the browser for the application, apart from the other pages of the same origin
+bridge.setStorageNamespace('store.react:')
+
 // the bridge's own alerts (a page older than the host, a page without HTTPS) in the user's language too
 bridge.setOutdatedMessage(messages.text('browser.outdated'))
 bridge.setTakenOverMessage(messages.text('browser.takenOver'))

@@ -5,6 +5,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
@@ -42,7 +43,7 @@ class DispatcherControllerTest {
     }
 
     /** A session that outlives its connection, as a signed-in user's does — or does not, as a visitor's. */
-    private class TestApplication(id: String, private val outlivesItsConnection: Boolean) :
+    private class TestApplication(id: String, private val outlivesItsConnection: Boolean, private val failsToStart: Boolean = false) :
         CubeApplication(emptyList()), RemoteApplication {
         class PageScope : Scope()
 
@@ -57,6 +58,9 @@ class DispatcherControllerTest {
 
         override fun updateHistory() = remote.updateHistory()
 
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
+            if (failsToStart) throw IllegalStateException("nowhere to go") else super.applyParameters(intent, initialization, deepest)
+
         override fun release() {
             remote.release()
             super.release()
@@ -66,6 +70,9 @@ class DispatcherControllerTest {
     /** Whether the sessions made from now on outlive their connection. */
     private var outlivesItsConnection = true
 
+    /** Whether the sessions made from now on fail their first navigation. */
+    private var failsToStart = false
+
     /** Runs when a session is about to be made: a test holds the making back with it. */
     private var beforeMaking: () -> Unit = {}
 
@@ -74,6 +81,7 @@ class DispatcherControllerTest {
         TestApplication(
             id = id,
             outlivesItsConnection = outlivesItsConnection,
+            failsToStart = failsToStart,
         )
     }
     private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
@@ -216,12 +224,29 @@ class DispatcherControllerTest {
         assertNull(session.remote.wsSession, "nothing attached: the session can expire")
         assertSame(session, app(), "and it waits for its client, as a signed-in user's does")
 
-        // the client comes back, and gets every view
+        // the client comes back, and gets every view with the first message after its handshake, which starts the
+        // session (none came before)
         val third = Client()
         third.hello(requestId = -1)
+        assertNotNull(third.next())
+        third.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
         val answer = assertNotNull(third.next())
         assertTrue("0123456789ab:1" in answer, answer)
         third.close()
+    }
+
+    @Test
+    fun aSessionThatFailsToStart_closesItsSocket_asOneTheHostDoesNotKnow() {
+        failsToStart = true
+        val client = Client()
+        client.hello()
+        assertNotNull(client.next())
+
+        client.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
+
+        // its page starts again, instead of being refused as an outdated client by the next keep-alive
+        assertEquals(4001, client.closed.poll(5, TimeUnit.SECONDS))
+        assertNull(app())
     }
 
     @Test

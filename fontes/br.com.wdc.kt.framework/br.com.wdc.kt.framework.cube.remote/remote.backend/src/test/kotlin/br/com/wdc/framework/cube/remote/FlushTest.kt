@@ -49,6 +49,10 @@ class FlushTest {
             "clientKey" to newClientKey(),
         ),
     )
+        .also {
+            // the first message after the handshake: it starts the session, with what the client kept
+            app.remote.sendResponse(mapOf("requestId" to 0.5, "event" to listOf("7b32e816a191:0:2"), "storage" to emptyMap<String, Any>()))
+        }
 
     private fun newClientKey(): String {
         val pair = java.security.KeyPairGenerator.getInstance("EC")
