@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signIn, USER } from './support'
+import { answerDialog, signIn, USER } from './support'
 
 /**
  * An unexpected error on the host reaches the remote views as the root's toast: a message of the catalog the browser
@@ -98,6 +98,7 @@ for (const client of CLIENTS) {
       await expect(page.getByText(/Unexpected error/)).toBeHidden()
       // and the page still talks to its session
       await page.getByRole('button', { name: 'Sign out' }).first().click()
+      await answerDialog(page, 'Yes', 'Sign out? The cart will be emptied.')
       await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 10_000 })
     })
 

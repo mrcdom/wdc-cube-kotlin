@@ -186,6 +186,8 @@ val storeViews: ScopeComposables = ScopeComposables()
     .register<ReceiptScope> { ReceiptView(it) }
     .register<ProductsPanelScope> { ProductsPanelView(it) }
     .register<PurchasesPanelScope> { PurchasesPanelView(it) }
+    .register<ConfirmScope<*>> { ConfirmView(it) }
+    .register<AlertScope<*>> { AlertView(it) }
 
 @Composable
 fun StoreApp(app: RootPresenter) {
@@ -610,17 +612,18 @@ private suspend fun onEnter() {
 
 `error` is a `ScopeError` (a code and its message), and `error?.message` is a `Message` (a key and its arguments), not a text: the presenter does not know the user's language, and the view translates it with `LocalMessages.current.text(message)`.
 
-Every notice reaches the screen this way — the presenter puts a `Message` in its scope and the view draws it where the screen has room for it:
+Every notice reaches the screen this way — the presenter puts a `Message` in its scope (a dialog, through `app.dialogs`, in the root's) and the view draws it where the screen has room for it:
 
 | Scope field | Drawn by | As |
 |-------------|----------|----|
 | `RootScope.errorMessage`, `RootScope.errorSeq` (unexpected errors) | `RootView` | a snackbar over the content when the count changes — one per error, the same message twice included; the view never writes to the scope ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)) |
+| `RootScope.dialog` (a `ConfirmScope` or an `AlertScope` of the framework's `Dialogs`: remove an item, sign out, change a price, prices changed at checkout) | `RootView`, with `ConfirmView` / `AlertView` from the catalog | a modal `AlertDialog` over the content, one at a time; its buttons run the scope's actions ([ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)) |
 | `LoginScope.error` (wrong credentials, too many sign-ins, session expired…) | `LoginView` | a band in the login card, above the button |
-| `CartScope.error` (empty cart, product gone, prices changed, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
+| `CartScope.error` (empty cart, product gone, quantity limited…) | `CartView` | a band above the rows; the presenter clears it after 3 seconds |
 | `HomeScope.error` (product or receipt code missing or not found) | `HomeView` | a band under the header bar, above the content |
 | `ProductScope.error` (invalid quantity, product gone, a price that cannot be changed…) | `ProductView` | a band above the product's name |
 
-The cart's "prices changed" notice (`error.cartPricesChanged`) comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope.
+The cart's "prices changed" notice (`error.cartPricesChanged`) is a warning alert, and comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope, and the root draws the alert.
 
 **In the view** (Compose reacts automatically):
 

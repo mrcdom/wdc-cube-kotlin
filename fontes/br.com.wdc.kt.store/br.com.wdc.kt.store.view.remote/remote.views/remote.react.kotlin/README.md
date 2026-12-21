@@ -40,7 +40,8 @@ A value the user typed that must not travel in the clear — the login's passwor
 
 The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The
 Store's unexpected error is not an alert: the root view shows the root's `errorMessage` as a toast over the screen when
-`errorSeq` changes, one per error. The texts
+`errorSeq` changes, one per error; and the root's `dialogViewId` (a confirmation or an alert of the framework's
+`Dialogs`, one at a time) as a modal over the content, in `views/DialogViews.kt`. The texts
 the bridge itself shows when it stops — the page is out of date, was opened in another tab, or needs a secure
 connection — are given to it in `Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`,
 `browser.insecure`).
@@ -50,13 +51,15 @@ connection — are given to it in `Main.kt`, from the catalog (`browser.outdated
 | Browser | `7b32e816a191` | 1 alert OK (the bridge sends -1, -2 and 2 itself) |
 | Root | `f2d345c4a610` | — |
 | Login | `c677cda52d14` | 1 sign in (`userName`, `password` ciphered with the session's key) |
-| Home | `473dbdd7a36a` | 1 sign out, 2 open the cart |
+| Home | `473dbdd7a36a` | 1 sign out (asks first: a confirmation), 2 open the cart |
 | Products panel | `a1b2c3d4e5f6` | 1 open a product (`p.productId`) |
 | Purchases panel | `b3c4d5e6f7a8` | 1 open a receipt (`p.purchaseId`), 2 page (`p.page`), 3 rows that fit (`p.capacity`, silent) |
-| Product | `48b693f67410` | 1 back, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; the editor only when `priceEditable`) |
+| Product | `48b693f67410` | 1 back, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; the editor only when `priceEditable`; asks first: a confirmation) |
 | Cart | `7eb485e5f843` | 1 buy, 3 continue shopping |
-| Cart row | `5d9e3c7a1f42` | 1 remove, 2 change the quantity (`p.quantity`) |
+| Cart row | `5d9e3c7a1f42` | 1 remove (asks first: a confirmation), 2 change the quantity (`p.quantity`) |
 | Receipt | `e8d0bd8ae3bc` | 1 continue shopping |
+| Confirm (`ConfirmScope`) | `3c7f1a9d5e20` | 1 yes, 2 no (also Escape or a click outside) |
+| Alert (`AlertScope`) | `a1e27b04c9d6` | 1 close (OK, Escape or a click outside) |
 
 ## Build, deploy, run
 
@@ -102,6 +105,7 @@ remote.react.kotlin/
             ├── ProductView.kt
             ├── CartView.kt       the cart and its rows (CartItemView)
             ├── ReceiptView.kt
+            ├── DialogViews.kt    the framework's confirmation and alert, over the content (ConfirmView, AlertView)
             └── home/
                 ├── HomeView.kt           header, then the content or the two panels (tabs when narrow)
                 ├── HeaderPanel.kt

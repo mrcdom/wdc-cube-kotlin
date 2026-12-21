@@ -16,6 +16,7 @@ import br.com.wdc.store.presentation.i18n.errorProductCodeNotFound
 import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
+import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
@@ -73,7 +74,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     }
 
     init {
-        scope.onExit = action(1) { onExit() }
+        scope.onExit = action(1) { askToExit() }
         scope.onOpenCart = action(2) { onOpenCart() }
 
         products.onOpenProduct = actionOf(1, FormParam.long("p.productId"), target = products) { onOpenProduct(it) }
@@ -230,6 +231,12 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     /** How many purchases the panel's view fits: the panel's action. */
     private suspend fun onItemSizeCapacityChanged(capacity: Int?) {
         changeCapacity(capacity ?: 0)
+    }
+
+    /** Signing out empties the cart: asked first. */
+    private fun askToExit() {
+        clearError()
+        app.dialogs.confirm(this, Message.homeSignOutQuestion()) { yes -> if (yes) onExit() }
     }
 
     private suspend fun onExit() {

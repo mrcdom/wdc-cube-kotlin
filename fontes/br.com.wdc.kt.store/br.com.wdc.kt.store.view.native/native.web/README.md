@@ -93,6 +93,7 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
   presenter put in the scope. Dates follow the language (`formatDate`, `util/FormatUtils.kt`); prices stay in dollars.
 - A listener on the window (the Home's resize) is added in a `useEffect` and removed in its `finally`, when the effect's coroutine is cancelled as the view unmounts.
 - Notices are fields of the scopes: `RootView` shows `RootScope.errorMessage` (unexpected errors) as a snackbar at the top that closes by itself after 6 seconds over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show the message of their own `error` in place.
+- Confirmations and alerts are a field of the root too: `RootView` draws `RootScope.dialog` over the content, through the catalog (`ConfirmView` and `AlertView`, in `views/DialogViews.kt`, for the framework's `ConfirmScope` and `AlertScope`). Each is a MUI `Dialog` (`role="dialog"`, `aria-modal`, labelled by its title and described by its message, the focus held inside): "No" (focused) and "Yes" for a confirmation, "OK" and an icon and colour for its severity for an alert. Escape or a click outside is "No" for a confirmation and closing for an alert; the dialog leaves when the presenter takes it away.
 
 ### Session
 
@@ -144,6 +145,7 @@ src/jsMain/kotlin/br/com/wdc/store/nativeui/web/
 │   ├── PurchasesPanelView.kt    # Paginated purchase list
 │   ├── ProductView.kt           # Product detail
 │   ├── CartView.kt              # Cart and its row view (CartItemView)
+│   ├── DialogViews.kt           # Confirmations and alerts (ConfirmView, AlertView), over the root
 │   └── ReceiptView.kt           # Purchase receipt
 
 src/jsMain/resources/

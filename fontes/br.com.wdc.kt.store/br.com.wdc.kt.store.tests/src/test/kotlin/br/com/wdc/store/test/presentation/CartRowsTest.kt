@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.presentation
 
 import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.domain.product.Product
@@ -11,6 +12,7 @@ import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
@@ -165,6 +167,9 @@ class CartRowsTest {
             val flashDrive = cart.rows[1]
 
             ball.onRemove()
+            assertEquals(Message.cartRemoveQuestion("Wilson Ball"), app.question.message)
+            assertEquals(2, cart.rows.size, "nothing is removed before the user confirms")
+            app.answer(true)
 
             assertSame(cart, cart(), "still in the cart")
             assertEquals(1, cart.rows.size)
@@ -182,6 +187,7 @@ class CartRowsTest {
             add(productId = DBReset.WILSON_BALL_ID, quantity = 1)
 
             cart().rows.single().onRemove()
+            app.answer(true)
 
             assertNull(home().contentView, "an empty cart is not shown")
             assertEquals(0, home().scope.cartItemCount)
@@ -231,6 +237,7 @@ class CartRowsTest {
 
             // a view still showing a row whose product has left the cart
             ball.onRemove()
+            app.answer(true)
             ball.onModifyQuantity(5)
 
             assertEquals(2, cart.error?.code)
@@ -238,8 +245,9 @@ class CartRowsTest {
             assertSame(flashDrive, cart.rows.single())
             assertEquals(1, home().scope.cartItemCount)
 
-            // and removing it again changes nothing
+            // and removing it again changes nothing, nor asks
             ball.onRemove()
+            assertNull(app.scope.dialog)
 
             assertSame(cart, cart(), "still in the cart")
             assertSame(flashDrive, cart.rows.single())
@@ -315,8 +323,10 @@ class CartRowsTest {
 
             assertEquals(before, purchasesOfAdmin(), "nothing is bought at a total the user never saw")
             assertSame(cart, cart(), "still in the cart")
-            assertEquals(7, cart.error?.code)
-            assertEquals(Message.errorCartPricesChanged(), cart.error?.message)
+            assertNull(cart.error)
+            val told = app.closeAlert()
+            assertEquals(AlertSeverity.WARNING, told.severity)
+            assertEquals(Message.errorCartPricesChanged(), told.message)
             assertSame(ball, cart.rows[0], "the rows are the same ones, repainted")
             assertEquals(dearer, ball.price, 1e-9)
             assertEquals(flashDrivePrice, flashDrive.price, 1e-9)

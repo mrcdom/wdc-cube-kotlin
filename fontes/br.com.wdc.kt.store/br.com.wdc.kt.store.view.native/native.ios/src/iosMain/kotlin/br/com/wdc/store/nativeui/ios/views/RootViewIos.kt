@@ -15,7 +15,8 @@ import platform.UIKit.*
 
 /**
  * Root view — full-screen container with a single content slot.
- * Swaps between LoginView and HomeView: shows the view of [RootScope.content].
+ * Swaps between LoginView and HomeView: shows the view of [RootScope.content], and over it the dialog of
+ * [RootScope.dialog] ([DialogViewIos]).
  */
 @OptIn(ExperimentalForeignApi::class)
 class RootViewIos(app: IosNativeRootPresenter, scope: RootScope) : AbstractViewIos<RootScope>("root-view", app, scope) {
@@ -42,6 +43,9 @@ class RootViewIos(app: IosNativeRootPresenter, scope: RootScope) : AbstractViewI
 
         // Sync content slot
         contentSlot.sync(scope.content?.let(::viewOf))
+
+        // the dialog presents itself; asking for its view holds it, and the one no longer asked for is released
+        scope.dialog?.let(::viewOf)
 
         // a toast for each unexpected error, the same message twice included; the view never writes to the scope
         val seq = scope.errorSeq

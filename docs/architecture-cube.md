@@ -10,6 +10,7 @@
   - [ScopeSlot](#scopeslot)
   - [Scope](#scope)
   - [Actions](#actions)
+  - [Dialogs](#dialogs)
   - [Segments](#segments)
   - [Keys classes](#keys-classes)
   - [The views and their lifecycle](#the-views-and-their-lifecycle)
@@ -202,7 +203,7 @@ The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (C
 
 **One action at a time.** The guarded actions of an application run through `CubeApplication.runAction`: an action that starts while another waits on I/O waits for it to finish (a `Mutex` per application; no thread is blocked). The ones that wait run in the order they arrived (the `Mutex` is fair). Two clicks on "Buy" make one purchase after the other, never interleaved, and no action sees another one's state halfway. An action that runs another one (directly, or in a coroutine it starts) runs it at once: the lock goes along with the coroutine context. Navigation keeps its own rule (below).
 
-**Waiting for the user.** An action that asks "Are you sure?" waits with `app.await(answer)` (a `Deferred`): it gives up the turn while it waits, so the click that answers, Back or a push can run, and then waits for its turn again behind the ones that arrived meanwhile. When it resumes, what it read before may have changed (the page may be gone). Only the action's own coroutine may call it (not a coroutine it started, which takes turns like any other while the action waits), once at a time; `await` is refused outside an action of the application and inside a navigation ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
+**Waiting inside an action.** A question the user may never answer ("Are you sure?") is a dialog of the framework, which does not wait (see [Dialogs](#dialogs), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A wait that is part of one action's work uses `app.await(answer)` (a `Deferred`): the action gives up the turn while it waits, so the click that answers, Back or a push can run, and then waits for its turn again behind the ones that arrived meanwhile. When it resumes, what it read before may have changed (the page may be gone). Only the action's own coroutine may call it (not a coroutine it started, which takes turns like any other while the action waits), once at a time; `await` is refused outside an action of the application and inside a navigation ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
 **Remote views: event codes.** An action a remote view fires is bound with its **event code**, and with how to read its values from the form data the client sends (`FormParam.long/int/string(name)`):
 
@@ -211,6 +212,23 @@ scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
 ```
 
 The code goes to the bound scope (or to `target`, a segment), and `Scope.dispatch(eventCode, formData)` runs it; binding a code twice fails. A code no action is bound to, and a form value that does not convert to what the action reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds. An action whose values the form data can't give reads them from the scope, which the sync filled first — the login: the user name and the password (ciphered on the wire; the presenter deciphers it with `app.b64Decipher`, which only the remote host implements, and which answers a value that does not decipher with a `ClientInputException` too) arrive by sync, and `action(1) { onEnter() }` reads them from the scope. `onEvent(code) { … }` handles a code by hand, when the action itself can't be bound to it.
+
+### Dialogs
+
+`Dialogs<M>` holds the application's confirmations and alerts: one on screen at a time, the others waiting in the order they were asked for. The application makes one, with where its scope goes — in the Store, a kept field of the root scope: `val dialogs = Dialogs<Message>(this) { scope.dialog = it }` (`RootPresenter`, `RootScope.dialog`). A presenter asks through it, naming itself:
+
+```kotlin
+app.dialogs.confirm(this, Message.cartRemoveQuestion(product = name)) { yes -> if (yes) onRemove(productId) }
+app.dialogs.alert(this, AlertSeverity.SUCCESS, Message.productPriceChanged(product = name, price = text))
+```
+
+The scope on screen is a `ConfirmScope<M>` (`title`, optional; `message`; the actions `onYes` and `onNo`, remote events 1 and 2) or an `AlertScope<M>` (`severity`: `AlertSeverity.INFO`, `SUCCESS`, `WARNING` or `ERROR`; `title`, optional; `message`; the action `onClose`, remote event 1). `M` is the application's message type, as in `ScopeError<M>`. Their fields are set only by `Dialogs` (`internal set`). Without a title, the view uses its own text.
+
+- **Asking does not wait.** The action that asks ends. The answer comes in a turn of its own, as the answer of a `Delivery` does, guarded as an action of the presenter that asked (a failure reaches its `onActionFailure`, the address is republished), after the dialog left the screen, so the answer may ask again.
+- **A dialog goes with its screen.** A navigation accepted (Back included) takes away, unanswered, every dialog asked before it, even when the presenter that asked stays; the release of that presenter takes away its dialogs. A dialog asked inside a navigation comes once it is accepted (`afterCommit`); one that fails asks nothing.
+- **An answer counts once.** An answer to a dialog no longer on screen (a double click, a stale view) is ignored. Closing a confirmation any other way than its buttons is no.
+
+The Store confirms removing an item from the cart and signing out (which empties the cart), confirms a new price with the old and the new price and then tells it with a success alert, and shows a purchase refused because the prices changed as a warning alert. A test answers as the user would: `RootPresenterMock.answer(yes)`, `closeAlert()`. See [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md).
 
 ### Segments
 
@@ -854,7 +872,7 @@ sequenceDiagram
     UI->>Q: safeCall → scope.onBuy()
     Note right of Q: Action queued
 
-    UI->>Q: safeCall → scope.onExit()
+    UI->>Q: safeCall → scope.onOpenCart()
     Note right of Q: Waits for the previous one
 
     activate Q
@@ -864,8 +882,8 @@ sequenceDiagram
     deactivate Q
 
     activate Q
-    Note over Q: Now runs onExit()
-    Q->>IO: LoginKeys(app).flip() → execute()
+    Note over Q: Now runs onOpenCart()
+    Q->>IO: CartKeys(app).flip() → execute()
     IO-->>Q: navigation complete
     deactivate Q
 ```
@@ -1071,7 +1089,7 @@ flowchart TD
 **Examples in CartPresenter:**
 
 ```kotlin
-// the bodies behind the row's actions (onModifyQuantity, onRemove) and the cart's onBuy
+// the bodies behind the row's actions (onModifyQuantity; onRemove, once the user said yes to askToRemove) and the cart's onBuy
 
 // ❌ NOT suspend — only works on the local (in-memory) cart
 private fun onModifyQuantity(productId: Long?, quantity: Int?) {
@@ -1085,14 +1103,19 @@ private fun onModifyQuantity(productId: Long?, quantity: Int?) {
     if (kept.limited) alertQuantityLimited()  // more than CartManager.MAX_QUANTITY was asked: kept at it
 }
 
+// ❌ NOT suspend — the row's action: asks, and the answer comes in a turn of its own
+private fun askToRemove(productId: Long?) {
+    val item = cart.getCartItems().firstOrNull { it.id == productId } ?: return  // already gone: nothing to ask
+    app.dialogs.confirm(this, Message.cartRemoveQuestion(product = item.name.orEmpty())) { yes -> if (yes) onRemove(productId) }
+}
+
 // ✅ suspend — may navigate (HomeKeys.flip)
 private suspend fun onRemove(productId: Long?) {
     val modified = cart.removeProduct(productId)  // sync
     if (modified) {
+        syncRows()  // the row that left is dropped from the list, before a navigation that could fail
         if (cart.getSize() == 0) {
             HomeKeys(app).flip()  // ← suspend: navigates
-        } else {
-            syncRows()  // the row that left is dropped from the list
         }
     }
 }

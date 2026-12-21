@@ -8,7 +8,10 @@ import br.com.wdc.store.view.remote.react.kotlin.views.home.ProductsPanelView
 import br.com.wdc.store.view.remote.react.kotlin.views.home.PurchasesPanelView
 import react.useRequired
 
-/** The vids of the Store's scopes: the server's `XxxScope.VID`, the protocol's names for each screen. */
+/**
+ * The vids of the Store's scopes: the server's `XxxScope.VID`, the protocol's names for each screen; the framework's
+ * dialogs, generic, take theirs from the host's `RemoteRootPresenter` (`CONFIRM_VID`, `ALERT_VID`).
+ */
 object StoreVids {
     const val ROOT = "f2d345c4a610"
     const val LOGIN = "c677cda52d14"
@@ -19,6 +22,8 @@ object StoreVids {
     const val CART = "7eb485e5f843"
     const val CART_ITEM = "5d9e3c7a1f42"
     const val RECEIPT = "e8d0bd8ae3bc"
+    const val CONFIRM = "3c7f1a9d5e20"
+    const val ALERT = "a1e27b04c9d6"
 }
 
 /** Registers the component of each Store vid, the browser's included. */
@@ -33,6 +38,8 @@ fun RemoteViews.registerStoreViews(): RemoteViews = this
     .register(StoreVids.CART, CartView)
     .register(StoreVids.CART_ITEM, CartItemView)
     .register(StoreVids.RECEIPT, ReceiptView)
+    .register(StoreVids.CONFIRM, ConfirmView)
+    .register(StoreVids.ALERT, AlertView)
 
 /** The bridge of the views of the context. */
 fun useBridge(): RemoteBridge = useRequired(RemoteViewsContext).bridge

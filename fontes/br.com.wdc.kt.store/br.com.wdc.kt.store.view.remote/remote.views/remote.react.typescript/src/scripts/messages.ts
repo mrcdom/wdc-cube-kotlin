@@ -23,6 +23,7 @@ export type MessageKey =
   | 'cart.emptyHint'
   | 'cart.itemPriceTimesQuantity'
   | 'cart.remove'
+  | 'cart.removeQuestion'
   | 'cart.title'
   | 'common.appName'
   | 'common.continueShopping'
@@ -33,6 +34,13 @@ export type MessageKey =
   | 'common.itemCountOther'
   | 'common.ok'
   | 'common.total'
+  | 'dialog.alertTitleError'
+  | 'dialog.alertTitleInfo'
+  | 'dialog.alertTitleSuccess'
+  | 'dialog.alertTitleWarning'
+  | 'dialog.confirmTitle'
+  | 'dialog.no'
+  | 'dialog.yes'
   | 'error.cartNotAvailable'
   | 'error.cartPricesChanged'
   | 'error.connectionFailed'
@@ -63,6 +71,7 @@ export type MessageKey =
   | 'home.cart'
   | 'home.greeting'
   | 'home.signOut'
+  | 'home.signOutQuestion'
   | 'home.tabProducts'
   | 'home.tabPurchases'
   | 'login.password'
@@ -72,8 +81,10 @@ export type MessageKey =
   | 'product.addToCart'
   | 'product.back'
   | 'product.changePrice'
+  | 'product.changePriceQuestion'
   | 'product.loading'
   | 'product.newPrice'
+  | 'product.priceChanged'
   | 'product.quantity'
   | 'products.empty'
   | 'products.loading'
@@ -107,6 +118,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'cart.emptyHint': 'Add products to start shopping',
     'cart.itemPriceTimesQuantity': '{price} × {quantity}',
     'cart.remove': 'Remove',
+    'cart.removeQuestion': 'Remove {product} from the cart?',
     'cart.title': 'Shopping Cart',
     'common.appName': 'WDC Store',
     'common.continueShopping': 'Continue Shopping',
@@ -117,6 +129,13 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'common.itemCountOther': '{count} items',
     'common.ok': 'OK',
     'common.total': 'Total:',
+    'dialog.alertTitleError': 'Something went wrong',
+    'dialog.alertTitleInfo': 'Notice',
+    'dialog.alertTitleSuccess': 'Done',
+    'dialog.alertTitleWarning': 'Attention',
+    'dialog.confirmTitle': 'Confirm',
+    'dialog.no': 'No',
+    'dialog.yes': 'Yes',
     'error.cartNotAvailable': 'The cart is not available. Please wait a moment and try again.',
     'error.cartPricesChanged': 'The prices have changed. Check the new total and buy again to confirm.',
     'error.connectionFailed': 'Failed to communicate with the server. Check your connection.',
@@ -147,6 +166,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'home.cart': 'Cart',
     'home.greeting': 'Hello, {name}',
     'home.signOut': 'Sign out',
+    'home.signOutQuestion': 'Sign out? The cart will be emptied.',
     'home.tabProducts': 'Products',
     'home.tabPurchases': 'Purchases',
     'login.password': 'Password',
@@ -156,8 +176,10 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'product.addToCart': 'Add to Cart',
     'product.back': 'Back',
     'product.changePrice': 'Change Price',
+    'product.changePriceQuestion': 'Change the price of {product} from {oldPrice} to {newPrice}?',
     'product.loading': 'Loading product...',
     'product.newPrice': 'New price:',
+    'product.priceChanged': '{product} now costs {price}.',
     'product.quantity': 'Qty:',
     'products.empty': 'No products available',
     'products.loading': 'Loading products...',
@@ -190,6 +212,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'cart.emptyHint': 'Adicione produtos para começar a comprar',
     'cart.itemPriceTimesQuantity': '{price} × {quantity}',
     'cart.remove': 'Remover',
+    'cart.removeQuestion': 'Tirar {product} do carrinho?',
     'cart.title': 'Carrinho de compras',
     'common.appName': 'WDC Store',
     'common.continueShopping': 'Continuar comprando',
@@ -200,6 +223,13 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'common.itemCountOther': '{count} itens',
     'common.ok': 'OK',
     'common.total': 'Total:',
+    'dialog.alertTitleError': 'Algo deu errado',
+    'dialog.alertTitleInfo': 'Aviso',
+    'dialog.alertTitleSuccess': 'Pronto',
+    'dialog.alertTitleWarning': 'Atenção',
+    'dialog.confirmTitle': 'Confirmar',
+    'dialog.no': 'Não',
+    'dialog.yes': 'Sim',
     'error.cartNotAvailable': 'O carrinho não está disponível. Aguarde um momento e tente de novo.',
     'error.cartPricesChanged': 'Os preços mudaram. Confira o novo total e compre de novo para confirmar.',
     'error.connectionFailed': 'Não foi possível falar com o servidor. Verifique sua conexão.',
@@ -230,6 +260,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'home.cart': 'Carrinho',
     'home.greeting': 'Olá, {name}',
     'home.signOut': 'Sair',
+    'home.signOutQuestion': 'Sair? O carrinho será esvaziado.',
     'home.tabProducts': 'Produtos',
     'home.tabPurchases': 'Compras',
     'login.password': 'Senha',
@@ -239,8 +270,10 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'product.addToCart': 'Adicionar ao carrinho',
     'product.back': 'Voltar',
     'product.changePrice': 'Mudar o preço',
+    'product.changePriceQuestion': 'Mudar o preço de {product} de {oldPrice} para {newPrice}?',
     'product.loading': 'Carregando produto...',
     'product.newPrice': 'Novo preço:',
+    'product.priceChanged': '{product} agora custa {price}.',
     'product.quantity': 'Qtd.:',
     'products.empty': 'Nenhum produto disponível',
     'products.loading': 'Carregando produtos...',

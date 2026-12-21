@@ -18,6 +18,7 @@ import ReceiptView from './views/ReceiptView'
 import ProductView from './views/ProductView'
 import ProductsPanel from './views/home/ProductsPanel'
 import PurchasesPanel from './views/home/PurchasesPanel'
+import { AlertView, ConfirmView } from './views/DialogViews'
 
 // the bridge's own alerts (a page older than the host, a page without HTTPS) in the user's language too
 bridge.setOutdatedMessage(messages.text('browser.outdated'))
@@ -35,6 +36,8 @@ bridge.registerComponents(
   ProductView,
   ProductsPanel,
   PurchasesPanel,
+  ConfirmView,
+  AlertView,
 )
 
 const theme = createTheme({

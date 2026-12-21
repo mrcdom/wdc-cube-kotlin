@@ -226,6 +226,43 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         offTurnScope.launch { call() }
     }
 
+    private val releaseListeners = ArrayList<(CubePresenter) -> Unit>()
+
+    /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
+    internal fun onPresenterReleased(listener: (CubePresenter) -> Unit) {
+        releaseListeners += listener
+    }
+
+    internal fun presenterReleased(presenter: CubePresenter) {
+        for (listener in releaseListeners) {
+            try {
+                listener(presenter)
+            } catch (caught: Exception) {
+                LOG.error("After releasing ${presenter::class.simpleName}: ${caught.message}")
+            }
+        }
+    }
+
+    private val acceptedListeners = ArrayList<() -> Unit>()
+
+    /**
+     * [listener] is told of each navigation accepted, once its composition took the place of the old one and before
+     * its effects ([afterCommit]) run.
+     */
+    internal fun onNavigationAccepted(listener: () -> Unit) {
+        acceptedListeners += listener
+    }
+
+    internal fun navigationAccepted() {
+        for (listener in acceptedListeners) {
+            try {
+                listener()
+            } catch (caught: Exception) {
+                LOG.error("After a navigation: ${caught.message}")
+            }
+        }
+    }
+
     /** [presenter] is one of the presenters alive: not released by a navigation nor by [release]. */
     internal fun isLive(presenter: CubePresenter): Boolean = presenterMap.values.any { it === presenter }
 
@@ -283,6 +320,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
                 } catch (caught: Exception) {
                     LOG.error("releasing ${presenter::class.simpleName}: ${caught.message}")
                 }
+                presenterReleased(presenter)
             }
         }
 

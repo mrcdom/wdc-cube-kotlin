@@ -41,6 +41,7 @@ graph TD
     scripts --> views["views/ — Components"]
     views --> BrowserView["BrowserView.tsx<br/><small>Connection, alerts, loading</small>"]
     views --> RootView["RootView.tsx<br/><small>Root container</small>"]
+    views --> DialogViews["DialogViews.tsx<br/><small>ConfirmView, AlertView</small>"]
     views --> LoginView["LoginView.tsx"]
     views --> HomeView["HomeView.tsx"]
     views --> ProductView["ProductView.tsx"]
@@ -90,6 +91,7 @@ export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
 - **When the bridge stops**: the host refused the protocol version or the session id, another tab took the session over (close code 4002), or the page has no Web Crypto (plain HTTP). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the three texts from the catalog (`browser.outdated`, `browser.takenOver`, `browser.insecure`)
 - **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The Store's unexpected error is not an alert: `RootView` shows the root's `errorMessage` as a toast over the screen when `errorSeq` changes, one per error
+- **Dialogs**: `RootView` draws the root's `dialogViewId` over its content, a modal: `ConfirmView` (vid `3c7f1a9d5e20`; "No" sends 2, "Yes" 1, Escape or a click outside is no) or `AlertView` (vid `a1e27b04c9d6`; "OK", Escape or a click outside sends 1), the framework's `ConfirmScope` and `AlertScope`. The title is the scope's, or the catalog's default (`dialog.confirmTitle`, `dialog.alertTitle…` by `severity`); the primary button has the focus
 
 ### Activity Indicator
 

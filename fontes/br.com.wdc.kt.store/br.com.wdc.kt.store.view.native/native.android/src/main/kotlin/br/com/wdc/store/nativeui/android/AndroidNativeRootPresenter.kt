@@ -3,11 +3,14 @@ package br.com.wdc.store.nativeui.android
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
 import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.i18n.Messages
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.android.views.*
+import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -39,7 +42,8 @@ class AndroidNativeRootPresenter(
     /** The UI texts in the device's language (pt-BR or, for any other, en-US), read once when the app starts. */
     val messages: Messages = Messages.of(Locale.getDefault().toLanguageTag())
 
-    /** Which view draws each scope class: the presenters', the panels' and the rows'. */
+    /** Which view draws each scope class: the presenters', the panels', the rows' and the dialogs'. */
+    @Suppress("UNCHECKED_CAST")
     private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewAndroid<*>> = mapOf(
         RootScope::class to { RootViewAndroid(this, it as RootScope) },
         LoginScope::class to { LoginViewAndroid(this, it as LoginScope) },
@@ -50,6 +54,8 @@ class AndroidNativeRootPresenter(
         CartScope::class to { CartViewAndroid(this, it as CartScope) },
         CartItemScope::class to { CartItemViewAndroid(this, it as CartItemScope) },
         ReceiptScope::class to { ReceiptViewAndroid(this, it as ReceiptScope) },
+        ConfirmScope::class to { ConfirmViewAndroid(this, it as ConfirmScope<Message>) },
+        AlertScope::class to { AlertViewAndroid(this, it as AlertScope<Message>) },
     )
 
     /** The view of each scope drawn. */

@@ -1,13 +1,16 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorProductPriceForbidden
 import br.com.wdc.store.presentation.i18n.errorProductPriceInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
+import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.mock.viewimpl.ConfirmViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -43,6 +46,10 @@ class ProductPriceEditTest : BasePresentationTest() {
         assertTrue(product.priceEditable)
 
         product.dispatch(3, mapOf("p.price" to " 49.90 "))
+        assertEquals(Message.productChangePriceQuestion("Wilson Ball", "$45.30", "$49.90"), app.question.message)
+        assertEquals(45.30, recordedPrice(), 1e-9, "nothing is changed before the user confirms")
+        app.answer(true)
+        assertEquals(AlertSeverity.SUCCESS, app.closeAlert().severity)
         assertEquals(49.90, product.product!!.price, 1e-9, "the screen shows the new price")
         assertNull(product.error)
         assertEquals(49.90, recordedPrice(), 1e-9, "and it is recorded")
@@ -57,6 +64,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         assertEquals(Message.errorProductPriceMalformed(), product.error?.message)
 
         product.dispatch(3, mapOf("p.price" to "0"))
+        app.answer(true)
         assertEquals(5, product.error?.code)
         assertEquals(Message.errorProductPriceInvalid(), product.error?.message)
         assertEquals(45.30, product.product!!.price, 1e-9, "the price stays")
@@ -69,6 +77,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         // a client that sends the event anyway: the server checks the role
         product.dispatch(3, mapOf("p.price" to "1.00"))
+        app.answer(true)
         assertEquals(5, product.error?.code)
         assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
@@ -86,6 +95,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         assertTrue(product.priceEditable)
 
         product.dispatch(3, mapOf("p.price" to "1.00"))
+        app.answer(true)
         assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles, "the roles the server refused are forgotten")
@@ -93,6 +103,30 @@ class ProductPriceEditTest : BasePresentationTest() {
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
         product = ProductViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView).scope
         assertFalse(product.priceEditable, "another product does not offer it again")
+    }
+
+    @Test
+    fun aPriceTheUserDoesNotConfirm_isNotChanged() = runBlocking {
+        val product = openTheBall("admin")
+
+        product.dispatch(3, mapOf("p.price" to "49.90"))
+        app.answer(false)
+
+        assertNull(app.scope.dialog)
+        assertEquals(45.30, product.product!!.price, 1e-9)
+        assertEquals(45.30, recordedPrice(), 1e-9)
+    }
+
+    @Test
+    fun aPriceAskedAbout_goesAwayWhenTheUserGoesToAnotherProduct() = runBlocking {
+        val product = openTheBall("admin")
+        product.dispatch(3, mapOf("p.price" to "49.90"))
+        assertTrue(app.viewOf(app.question) is ConfirmViewMock)
+
+        RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.COFFEE_MAKER_ID)
+
+        assertNull(app.scope.dialog, "the question went away with the screen")
+        assertEquals(45.30, recordedPrice(), 1e-9)
     }
 
     @Test

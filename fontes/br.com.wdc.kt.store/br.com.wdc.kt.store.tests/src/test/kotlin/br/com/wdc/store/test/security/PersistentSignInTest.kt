@@ -103,6 +103,7 @@ class PersistentSignInTest {
         val copy = keptToken()
 
         home.scope.onExit()
+        app.answer(true)
 
         assertEquals(0, persistentSignInsOfFulano())
         assertNull(server.loginWithPersistentToken(copy), "a copy no longer signs anyone in")

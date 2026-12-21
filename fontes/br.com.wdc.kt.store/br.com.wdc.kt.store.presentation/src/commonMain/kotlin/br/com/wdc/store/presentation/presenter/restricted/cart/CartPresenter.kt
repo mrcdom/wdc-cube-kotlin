@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
+import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeError
@@ -12,6 +13,7 @@ import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
@@ -100,7 +102,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
     private fun newRow(productId: Long): CartItemScope = CartItemScope().also { row ->
         row.productId = productId
-        row.onRemove = action(1, target = row) { onRemove(productId) }
+        row.onRemove = action(1, target = row) { askToRemove(productId) }
         row.onModifyQuantity = actionOf(2, FormParam.int("p.quantity"), target = row) { onModifyQuantity(productId, it) }
     }
 
@@ -137,6 +139,19 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
             alertQuantityLimited()
             LOG.info("onModifyQuantity.alertQuantityLimited: {}", scope.error?.message)
         }
+    }
+
+    /** Removing is asked first: the product leaves the cart on yes. */
+    private fun askToRemove(productId: Long?) {
+        if (productId == null) {
+            errorMalformedProductId()
+            LOG.warn("askToRemove: {}", scope.error?.message)
+            return
+        }
+        // a row a view still shows after its product left the cart: nothing to ask, nothing to remove
+        val item = cart.getCartItems().firstOrNull { it.id == productId } ?: return
+        val question = Message.cartRemoveQuestion(product = item.name.orEmpty())
+        app.dialogs.confirm(this, question) { yes -> if (yes) onRemove(productId) }
     }
 
     private suspend fun onRemove(productId: Long?) {
@@ -269,9 +284,10 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         clearErrorAfterDelay()
     }
 
+    /** Not an error of the cart: the user is to look at the new total before buying, so it is an alert to close. */
     private fun alertPricesChanged() {
-        scope.error = ScopeError(7, Message.errorCartPricesChanged())
-        clearErrorAfterDelay()
+        scope.error = null
+        app.dialogs.alert(this, AlertSeverity.WARNING, Message.errorCartPricesChanged())
     }
 
     /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */

@@ -70,6 +70,10 @@ class RootViewAndroid(app: AndroidNativeRootPresenter, scope: RootScope) : Abstr
     override fun doUpdate() {
         contentSlot.sync(scope.content?.let(::viewOf))
 
+        // the dialog shows itself ([DialogViewAndroid]); asking for its view holds it, and the one no longer asked for
+        // is released
+        scope.dialog?.let(::viewOf)
+
         // a toast for each unexpected error, the same message twice included; the view never writes to the scope
         val seq = scope.errorSeq
         if (seq != shownSeq) {

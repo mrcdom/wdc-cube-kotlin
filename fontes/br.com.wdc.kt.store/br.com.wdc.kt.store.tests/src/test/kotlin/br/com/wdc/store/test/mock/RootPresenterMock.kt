@@ -2,12 +2,14 @@ package br.com.wdc.store.test.mock
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ConfirmScope
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
-import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -19,7 +21,9 @@ import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelSco
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.test.mock.viewimpl.AbstractViewMock
+import br.com.wdc.store.test.mock.viewimpl.AlertViewMock
 import br.com.wdc.store.test.mock.viewimpl.CartItemViewMock
+import br.com.wdc.store.test.mock.viewimpl.ConfirmViewMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -29,13 +33,13 @@ import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.mock.viewimpl.RootViewMock
 import java.util.Base64
+import java.util.Collections
+import java.util.WeakHashMap
+import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.Collections
-import java.util.WeakHashMap
-import kotlin.reflect.KClass
 
 /** [storage] is the session: a page reload is a new application on the same session. */
 class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage()) : RootPresenter() {
@@ -51,6 +55,8 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
         ReceiptScope::class to { ReceiptViewMock(this, it as ReceiptScope) },
         ProductsPanelScope::class to { ProductsPanelViewMock(this, it as ProductsPanelScope) },
         PurchasesPanelScope::class to { PurchasesPanelViewMock(this, it as PurchasesPanelScope) },
+        ConfirmScope::class to { ConfirmViewMock(this, it as ConfirmScope<*>) },
+        AlertScope::class to { AlertViewMock(this, it as AlertScope<*>) },
     )
 
     /** The views made so far; weak on the scope, so a scope that went away takes its view with it. */
@@ -65,6 +71,20 @@ class RootPresenterMock(private val storage: SessionStorage = JvmSessionStorage(
             ?: throw IllegalStateException("No view mock for ${scope::class.simpleName}")
         factory(scope).also { scope.setUpdater(it.updater) }
     }
+
+    /** The question on screen ([dialogs]); fails when there is none. */
+    val question: ConfirmScope<*>
+        get() = scope.dialog as? ConfirmScope<*> ?: throw IllegalStateException("No question on screen: ${scope.dialog}")
+
+    /** The alert on screen ([dialogs]); fails when there is none. */
+    val alert: AlertScope<*>
+        get() = scope.dialog as? AlertScope<*> ?: throw IllegalStateException("No alert on screen: ${scope.dialog}")
+
+    /** Answers the question on screen, as the user would. */
+    suspend fun answer(yes: Boolean) = if (yes) question.onYes() else question.onNo()
+
+    /** Closes the alert on screen, as the user would, and gives what it said. */
+    suspend fun closeAlert(): AlertScope<*> = alert.also { it.onClose() }
 
     /** A remote view's cipher stands in as plain Base64: the tests check who deciphers, not the cipher. */
     override fun b64Decipher(b64Text: String): String = String(Base64.getDecoder().decode(b64Text), Charsets.UTF_8)

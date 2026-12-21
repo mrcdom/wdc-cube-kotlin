@@ -85,6 +85,7 @@ class CartReloadTest {
         home.scope.onOpenCart()
         val cartView = CartViewMock.cast(RestrictedViewMock.cast(first.getRootView()!!.contentView).contentView)
         cartView.scope.rows.single { it.productId == DBReset.WILSON_BALL_ID }.onRemove()
+        first.answer(true)
         assertNull(session.getString(HomePresenter.CART_KEY))
 
         assertTrue(cartAfterReload().scope.rows.isEmpty())
@@ -97,6 +98,7 @@ class CartReloadTest {
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
         assertNotNull(session.getString(HomePresenter.CART_KEY))
         RestrictedViewMock.cast(first.getRootView()!!.contentView).scope.onExit()
+        first.answer(true)
         assertNull(session.getString(HomePresenter.CART_KEY))
     }
 

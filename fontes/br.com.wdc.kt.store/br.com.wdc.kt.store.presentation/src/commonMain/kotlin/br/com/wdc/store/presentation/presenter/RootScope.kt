@@ -12,6 +12,12 @@ class RootScope : Scope() {
 
     /** The scope of the first level (login or home). */
     var content: Scope? by field(null)
+
+    /**
+     * The confirmation or alert on screen, over the content: a `ConfirmScope<Message>` or an `AlertScope<Message>`
+     * ([RootPresenter.dialogs]). Kept: the dialogs are not part of what a failed navigation gives back.
+     */
+    var dialog: Scope? by keptField(null)
     /**
      * The last unexpected error, in the user's language: shown as a passing notice over the screen. Kept, as
      * [errorSeq]: a navigation that fails leaves the notice it gave.

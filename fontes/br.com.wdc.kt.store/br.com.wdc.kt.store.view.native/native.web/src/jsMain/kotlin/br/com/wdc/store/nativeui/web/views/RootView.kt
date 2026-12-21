@@ -24,9 +24,10 @@ private const val TOAST_MILLIS = 6000
 private class Toast(val seq: Int, val text: String)
 
 /**
- * The root place: its content, and the unexpected errors as a passing toast over it. A toast is shown when the count
- * of errors changes ([RootScope.errorSeq]), not when the root is drawn again for another reason; the same message
- * twice is two toasts. The screen stays as it was, and the view never writes to the scope.
+ * The root place: its content, the confirmation or alert over it ([RootScope.dialog], a view of its own from the
+ * catalog), and the unexpected errors as a passing toast over it. A toast is shown when the count of errors changes
+ * ([RootScope.errorSeq]), not when the root is drawn again for another reason; the same message twice is two toasts.
+ * The screen stays as it was, and the view never writes to the scope.
  */
 val RootView = FC<ScopeProps<RootScope>> { props ->
     val scope = useScope(props.scope)
@@ -51,6 +52,9 @@ val RootView = FC<ScopeProps<RootScope>> { props ->
         }
 
         RenderSlot { this.scope = scope.content }
+
+        // The confirmation or alert on screen (ConfirmView, AlertView): a modal dialog over the content
+        RenderSlot { this.scope = scope.dialog }
 
         Snackbar {
             key = toast?.seq?.let { Key(it.toString()) }

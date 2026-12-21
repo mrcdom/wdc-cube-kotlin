@@ -57,3 +57,15 @@ export async function signIn(
   await page.getByRole('button', { name: texts.signIn }).click()
   await expect(page.getByText(texts.greeting)).toBeVisible({ timeout: 20_000 })
 }
+
+/**
+ * Answers the confirmation or closes the alert on screen (the root's dialog) that says [saying], with its button
+ * [answer], and waits for it to leave: the next dialog may take its place at once. A confirmation is an
+ * `alertdialog`; an alert, a `dialog` (or an `alertdialog` when it warns).
+ */
+export async function answerDialog(page: Page, answer: string, saying: string | RegExp) {
+  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: saying })
+  await expect(dialog).toBeVisible({ timeout: 10_000 })
+  await dialog.getByRole('button', { name: answer, exact: true }).click()
+  await expect(dialog).toBeHidden()
+}

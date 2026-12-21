@@ -242,7 +242,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             // the presenters made for the failed composition go first: what their release changes is undone too
             try {
                 if (newPresenterMap.isNotEmpty()) {
-                    releasePresenters(newPresenterMap)
+                    releasePresenters(app, newPresenterMap)
                 }
             } catch (releaseFailed: Throwable) {
                 if (releaseFailed !== caught) caught.addSuppressed(releaseFailed)
@@ -286,7 +286,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             curPresenterMap.putAll(newPresenterMap)
             newPresenterMap.clear()
             if (curPresenterMap.isNotEmpty()) {
-                releasePresenters(curPresenterMap)
+                releasePresenters(app, curPresenterMap)
             }
 
             // Update the existing map in-place (preserves thread-safe wrapper)
@@ -296,6 +296,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             failure = releaseFailed
         }
         app.lastPlace = acceptedPlace
+        app.navigationAccepted()
         try {
             try {
                 app.updateHistory()
@@ -331,7 +332,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     companion object {
         private val LOG = Log.getLogger("CubeNavigation")
 
-        private fun releasePresenters(presenterMap: MutableMap<Int, CubePresenter>) {
+        private fun releasePresenters(app: CubeApplication, presenterMap: MutableMap<Int, CubePresenter>) {
             val presenterIds = presenterMap.keys.sortedDescending().toList()
 
             for (presenterId in presenterIds) {
@@ -342,6 +343,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                     } catch (caught: Exception) {
                         LOG.error("Releasing presenter: ${caught.message}")
                     }
+                    app.presenterReleased(presenter)
                 }
             }
         }

@@ -178,6 +178,8 @@ in scopes (`textOf(message)`).
 
 Notices are fields of the scopes: `RootViewIos` shows `RootScope.errorMessage` (unexpected errors) as a toast over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show the message of their own `error` in a label of the screen.
 
+Dialogs: `RootScope.dialog` holds the confirmation or alert on screen (`ConfirmScope<Message>` or `AlertScope<Message>` of `framework-cube`, registered in the catalog). `RootViewIos` asks for its view while it draws, which holds it; `ConfirmViewIos` and `AlertViewIos` (`DialogViewsIos.kt`) show a `UIAlertController`, presented over the topmost controller once no other is on its way in or out, made once per scope (a repaint only updates title and message). Title: the scope's, translated, or the default (`dialog.confirmTitle`, `dialog.alertTitle*` by severity); buttons "No"/"Yes" call `onNo`/`onYes`, "OK" calls `onClose`, once. When `RootScope.dialog` changes to another scope or none, the root no longer holds the view, which is released and takes the dialog off the screen unanswered.
+
 The persistent token of the sign-in lives on the Keychain (`IosPersistentSessionStorage`), so the sign-in survives closing the app: the next run opens a new session with it. When the
 server no longer renews it, the application forgets the user and goes to the login, which says that the session
 expired.
@@ -206,7 +208,7 @@ src/iosMain/kotlin/br/com/wdc/store/nativeui/ios/
 │   ├── ViewUpdateScheduler.kt   # Update coalescing via GCD
 │   └── ViewUtils.kt             # Formatting, async image loading
 └── views/
-    ├── RootViewIos.kt           # Page frame: content slot and error toast
+    ├── RootViewIos.kt           # Page frame: content slot, dialog and error toast
     ├── LoginViewIos.kt          # Login screen
     ├── HomeViewIos.kt           # Responsive layout with panels/tabs/detail
     ├── ProductsPanelViewIos.kt  # Product grid (FlowLayout)
@@ -214,7 +216,8 @@ src/iosMain/kotlin/br/com/wdc/store/nativeui/ios/
     ├── ProductViewIos.kt        # Product details
     ├── CartViewIos.kt           # WDC Store cart: hosts the view of each row
     ├── CartItemViewIos.kt       # A cart row: quantity controls and remove
-    └── ReceiptViewIos.kt        # Purchase receipt
+    ├── ReceiptViewIos.kt        # Purchase receipt
+    └── DialogViewsIos.kt        # Confirm and alert dialogs (RootScope.dialog)
 
 app/
 ├── AppDelegate.swift        # Swift entry point: starts the Kotlin side once (the root view controller)
