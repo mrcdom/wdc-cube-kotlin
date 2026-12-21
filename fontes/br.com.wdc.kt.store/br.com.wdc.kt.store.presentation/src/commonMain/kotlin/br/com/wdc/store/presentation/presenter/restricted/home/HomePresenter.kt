@@ -4,6 +4,7 @@ package br.com.wdc.store.presentation.presenter.restricted.home
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.Delivery
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
@@ -66,12 +67,15 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         failed = { caught -> LOG.error("Failed to load products", caught) },
     ) { products.products = it }
 
-    /** A page of purchases, off the turn too: the page asked last is the one shown. */
+    /**
+     * A page of purchases, off the turn too: the page asked last is the one shown. The history completes the Home: the
+     * Home is drawn without waiting for it ([Delivery.complementary]).
+     */
     private val purchasesLoad = delivery<PurchasesPage> { shown ->
         purchases.page = shown.index
         purchases.totalCount = shown.page.totalItems
         purchases.purchases = shown.page.items
-    }
+    }.complementary()
 
     init {
         scope.onExit = action(1) { askToExit() }

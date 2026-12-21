@@ -164,11 +164,12 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Runs [call] off the turn ([startOffTurn]), at most [MAX_DELIVERIES_RUNNING] at a time, then hands its outcome to
-     * [answer]: the value, or the failure. A cancellation stops the call and gives no answer.
+     * [answer]: the value, or the failure. A cancellation stops the call and gives no answer. A [counted] call is among
+     * the [pending][deliveriesPending] until then.
      */
-    internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit) {
-        deliveriesPendingCount.incrementAndFetch()
-        val settled = AtomicBoolean(false)
+    internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit, counted: Boolean = true) {
+        if (counted) deliveriesPendingCount.incrementAndFetch()
+        val settled = AtomicBoolean(!counted)
         val settle = { if (settled.compareAndSet(false, true)) deliverySettled() }
         try {
             startOffTurn {
@@ -193,12 +194,13 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    /** How many calls started off the turn ([Delivery]) have not had their answer applied (nor dropped) yet. */
+    /** How many counted calls started off the turn ([Delivery]) have not had their answer applied (nor dropped) yet. */
     private val deliveriesPendingCount = AtomicInt(0)
 
     /**
-     * How many calls started off the turn ([Delivery]) have not had their answer applied yet: a remote host tells its
-     * client that more is coming while there are any.
+     * How many calls started off the turn ([Delivery]) have not had their answer applied yet, the
+     * [complementary][Delivery.complementary] ones left out: a remote host tells its client that more is coming while
+     * there are any, and the client holds a navigation until they come.
      */
     val deliveriesPending: Int get() = deliveriesPendingCount.load()
 
@@ -207,7 +209,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     /**
-     * Every call started off the turn has had its answer applied (or dropped): a remote host tells its client that
+     * Every counted call started off the turn has had its answer applied (or dropped): a remote host tells its client that
      * nothing more is coming. Nothing by default.
      */
     protected open fun deliveriesSettled() {}

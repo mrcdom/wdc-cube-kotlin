@@ -29,5 +29,5 @@ export const CLOSE_TAKEN_OVER = 4002
 // Reduced to 15 seconds to ensure WebSocket stays active while page is open
 export const KEEP_ALIVE_INTERVAL = 15 * 1000
 
-/** The longest a navigation's message is held while its loads are on their way (`pending`). */
+/** The longest a message is held while the loads its screen waits for are on their way (`pending`). */
 export const PENDING_HOLD_MS = 1000

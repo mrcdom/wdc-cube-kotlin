@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.minutes
  *   is released, and its id goes to the client in `releasedViews`.
  * - **The protocol** ([RemoteProtocol]). Each client message ([sendResponse]): the handshake when it carries a
  *   `clientKey` ([RemoteDataSecurity]) and the client's `protocol` version, what the user typed (`Scope.sync`), the
- *   events (`Scope.dispatch`), then the answer — the scopes of the dirty views, the signed address, and the host's
+ *   events (`Scope.dispatch`), then the answer — the scopes of the dirty views, the signed address when it was published again or changed, and the host's
  *   `serverKey` and version after a handshake. Nothing is read before a handshake with a version the host speaks. Changes made outside a
  *   message go out at the registry's next flush ([flushDirtyViews]).
  * - **The history.** The address the client shows carries a signature ([RemoteAppSecurity.sign]); an address
@@ -169,10 +169,21 @@ class RemoteApplicationSupport(
     private var processedRequestId: Long = -1L
     private var historyDirty: Boolean = false
 
-    /** The address the client shows, signed: sent with each answer as "uri". */
+    /**
+     * The address the client shows, signed: sent as "uri" in the first message after it was published again (a
+     * navigation, an action, a load's answer), after it changed, and after a handshake. A message that answers nothing
+     * the user did (a keep-alive, a push of views alone) leaves it out, so a client tells by it that the message follows
+     * a step of the user's, and holds it while loads are pending.
+     */
     @Volatile
     var uri: String? = null
         private set
+
+    /** The address was published again since the last message: the next one carries it, even if it is the same. */
+    private var uriDue = false
+
+    /** The address the last message carried; `null` after a handshake, so that the new connection gets it. */
+    private var lastSentUri: String? = null
     private var instanceIdGen: Int = 1
 
     /** The browser tab: its scope's view is the client's top view ("<vid>:0"). */
@@ -266,6 +277,7 @@ class RemoteApplicationSupport(
         intent.setParameter("sign", sign(intent))
         uri = intent.toString()
         historyDirty = false
+        uriDue = true
     }
 
     /** Navigates to [path] if its signature is the host's; otherwise stays where it is, and the client is corrected. */
@@ -370,6 +382,7 @@ class RemoteApplicationSupport(
     private fun send(ws: WebSocketConnection, requestId: Long, isPing: Boolean, views: List<RemoteViewImpl<*>>) {
         val serverKey = pendingServerKey
         val protocol = pendingProtocol
+        val address = uri?.takeIf { uriDue || it != lastSentUri }
         // the views released up to the end of the writing: a scope written lets go of the views it no longer holds
         val released = ArrayList<String>()
         try {
@@ -379,6 +392,7 @@ class RemoteApplicationSupport(
                 views = views,
                 serverKey = serverKey,
                 protocol = protocol,
+                address = address,
                 released = released,
             )
             try {
@@ -393,6 +407,10 @@ class RemoteApplicationSupport(
         }
         if (pendingServerKey == serverKey) pendingServerKey = null
         if (protocol) pendingProtocol = false
+        if (address != null) {
+            lastSentUri = address
+            if (uri == address) uriDue = false
+        }
     }
 
     /**
@@ -431,7 +449,8 @@ class RemoteApplicationSupport(
     private var pendingAnnounced = false
 
     /**
-     * Every load the application started off the turn ([br.com.wdc.framework.cube.Delivery]) has been answered: when
+     * Every counted load the application started off the turn ([br.com.wdc.framework.cube.Delivery], not complementary)
+     * has been answered: when
      * the client was told more is coming, the next flush tells it nothing is, even with no view changed. The
      * application calls it from its `deliveriesSettled()`.
      */
@@ -501,6 +520,8 @@ class RemoteApplicationSupport(
             }
             // a new page counts its requests from the start
             if (isNewPage(request)) processedRequestId = -1L
+            // the new connection is told the address, whatever the one before was told
+            lastSentUri = null
             // a new connection gets every view again: what was sent to the one before may never have arrived (a send
             // to a socket that is going away fails without a word), and a new page has none
             updateAllViews()
@@ -629,6 +650,7 @@ class RemoteApplicationSupport(
         views: List<RemoteViewImpl<*>>,
         serverKey: String?,
         protocol: Boolean,
+        address: String?,
         released: MutableList<String>,
     ): String {
         val out = StringWriter()
@@ -639,7 +661,7 @@ class RemoteApplicationSupport(
             if (isPing) json.name("ping").value(true)
             serverKey?.let { json.name("serverKey").value(it) }
             if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
-            uri?.let { json.name("uri").value(it) }
+            if (address != null) json.name("uri").value(address)
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
             // Recorded as written: when the write then fails, the client still holding draws after its time limit
             if (app.deliveriesPending > 0) {

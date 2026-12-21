@@ -212,6 +212,7 @@ final class <#A: kotlin/Any> br.com.wdc.framework.cube/Dialogs { // br.com.wdc.f
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.cube/Delivery { // br.com.wdc.framework.cube/Delivery|null[0]
     final fun cancel() // br.com.wdc.framework.cube/Delivery.cancel|cancel(){}[0]
+    final fun complementary(): br.com.wdc.framework.cube/Delivery<#A> // br.com.wdc.framework.cube/Delivery.complementary|complementary(){}[0]
     final fun start(kotlin.coroutines/SuspendFunction0<#A>) // br.com.wdc.framework.cube/Delivery.start|start(kotlin.coroutines.SuspendFunction0<1:0>){}[0]
 }
 

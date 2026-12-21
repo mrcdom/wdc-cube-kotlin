@@ -1,5 +1,5 @@
 {
-  "description": "A navigation whose loads are still on their way: the host says so (`pending`). The client holds that message, and the ones after it, until one does not say so, and draws them together: the user sees the screen they were on, then the new one with its data. An action's message on the same screen that says more is coming is drawn at once, even when it changes the address's parameters (another page of a list): a navigation is a change of place, the `uri` up to its `?`.",
+  "description": "A navigation whose loads are still on their way: the host says so (`pending`). The client holds that message, and the ones after it, until one does not say so, and draws them together: the user sees the screen they were on, then the new one with its data. Any message that says more is coming is held the same way, also one on the same screen: which loads the screen waits for is the presenter's to say. A message that does not say so is drawn at once, also one that changes the address's parameters (another page of a list, whose load is complementary), and so is one that says so without a `uri`: it follows no step of the user's (a keep-alive's answer).",
   "steps": [
     { "start": { "hash": "" } },
     { "expectSent": { "ping": true, "requestId": -1, "protocol": 1 } },
@@ -53,6 +53,8 @@
         "scopes": [{ "id": "c0ffee000001:2", "count": 6, "rowsViewIds": [] }]
       }
     },
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 5 } } },
+    { "receive": { "requestId": "${add}", "pending": false } },
     { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 6 } } },
     { "fire": { "vsid": "c0ffee000001:2", "event": 2 } },
     { "expectSent": { "requestId": "$capture:page", "event": ["c0ffee000001:2:2"] } },
@@ -60,10 +62,17 @@
       "receive": {
         "requestId": "${page}",
         "uri": "second?page=2&sign=c",
-        "pending": true,
         "scopes": [{ "id": "c0ffee000001:2", "count": 7, "rowsViewIds": [] }]
       }
     },
-    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 7 } } }
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 7 } } },
+    {
+      "receive": {
+        "requestId": "${page}",
+        "pending": true,
+        "scopes": [{ "id": "c0ffee000001:2", "count": 8, "rowsViewIds": [] }]
+      }
+    },
+    { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 8 } } }
   ]
 }
