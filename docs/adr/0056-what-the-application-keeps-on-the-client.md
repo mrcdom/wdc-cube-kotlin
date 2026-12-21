@@ -1,7 +1,7 @@
 # 0056. What the application keeps on the client
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Amends [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) (what the answer to a session's first handshake carries); follows the Java framework's client storage (its `ClientStorage`, its `EncryptedLocalStorage` and the protocol's `storage` field)
+- **Status:** Accepted. Amends [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) (what the answer to a session's first handshake carries); amended by [0057](0057-a-released-application-ends-its-session.md) (the sign-out of a released application moves to `RootPresenter.release`); follows the Java framework's client storage (its `ClientStorage`, its `EncryptedLocalStorage` and the protocol's `storage` field)
 
 ## Context
 

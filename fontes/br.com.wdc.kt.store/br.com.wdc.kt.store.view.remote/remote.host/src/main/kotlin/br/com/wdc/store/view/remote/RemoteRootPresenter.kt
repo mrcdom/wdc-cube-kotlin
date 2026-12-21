@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 
     companion object {
-        /** Where the sign-outs of released pages run: they outlive the page's own scope. */
+        /** Where the sign-outs of released pages run: in this process, on blocking calls to the database. */
         private val SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /**
@@ -132,15 +132,18 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun deliveriesSettled() = remote.deliveriesSettled()
 
     /**
-     * The page is gone for good: its session ends on the server too, instead of staying good until it expires. Off
-     * this application's actions, which end with it. The persistent sign-in stays: it is kept in the user's browser,
-     * which opens a new session with it on the next visit.
+     * The page is gone for good: its loads stop, and [RootPresenter.release] ends its session on the server, keeping
+     * the persistent sign-in in the user's browser for the next visit.
      */
     override fun release() {
-        offTurn.cancel()
-        if (session.isOpen) SIGN_OUTS.launch { session.signOut() }
-        remote.release()
-        super.release()
+        try {
+            offTurn.cancel()
+            remote.release()
+        } finally {
+            super.release()
+        }
     }
+
+    override fun releaseSignOutScope(): CoroutineScope = SIGN_OUTS
 
 }

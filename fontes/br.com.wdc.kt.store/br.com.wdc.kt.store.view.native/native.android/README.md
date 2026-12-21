@@ -99,7 +99,8 @@ calls `rows.map(::viewOf)` outside its "rows changed" guard). The presenters tak
 
 The application (`AndroidNativeRootPresenter`) holds the catalog and the live views (`viewOf`, `forgetView`,
 `liveViews()`). `MainActivity` shows `app.viewOf(app.scope).rootView`, keeps that root view and releases it in
-`onDestroy()`; the cascade takes the rest.
+`onDestroy()`; the cascade takes the rest. It releases the application there too: each `onCreate` makes one, and its
+session ends on the server ([ADR 0057](../../../../docs/adr/0057-a-released-application-ends-its-session.md)).
 
 ## Building and running
 

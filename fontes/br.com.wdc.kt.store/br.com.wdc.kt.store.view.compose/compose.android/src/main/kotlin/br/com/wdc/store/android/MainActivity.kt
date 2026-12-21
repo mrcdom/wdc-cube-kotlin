@@ -57,6 +57,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * The next activity (after a rotation too: the manifest leaves configuration changes to Android) makes an
+     * application of its own: this one is released, and its session ends on the server (the persistent sign-in
+     * stays, for the next one to open a session with).
+     */
+    override fun onDestroy() {
+        if (::app.isInitialized) app.release()
+        super.onDestroy()
+    }
 }
 
 private class AndroidRootPresenter(

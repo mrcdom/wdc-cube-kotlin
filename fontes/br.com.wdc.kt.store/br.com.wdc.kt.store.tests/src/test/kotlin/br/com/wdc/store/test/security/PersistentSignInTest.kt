@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.PersistentLoginStore
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -83,6 +84,47 @@ class PersistentSignInTest {
         assertEquals(1, persistentSignInsOfFulano())
         assertEquals(1, dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.TOKEN_HASH.eq(digestOf(token))))
         assertEquals(0, dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.TOKEN_HASH.eq(token)), "not the token itself")
+    }
+
+    @Test
+    fun aReleasedApplication_endsItsSession_andKeepsThePersistentSignIn(): Unit = runBlocking {
+        signIn()
+        assertEquals(1, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        val token = keptToken()
+
+        // the window closed, or the activity ended: the host releases the application
+        app.release()
+        assertNotNull(app.releaseSignOut, "a session was open").join()
+
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)), "the session ended")
+        assertEquals(token, persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the client keeps the persistent token")
+        assertEquals(1, persistentSignInsOfFulano(), "and the server keeps it good")
+
+        val nextRun = RootPresenterMock(sessionStore, persistentStore)
+        try {
+            nextRun.resumeSession()
+            assertEquals(DBReset.FULANO_ID, nextRun.subject?.id)
+        } finally {
+            nextRun.release()
+        }
+    }
+
+    @Test
+    fun aSignInThatEndsAfterTheRelease_isSignedOutAsItEnds(): Unit = runBlocking {
+        // the activity was destroyed while the sign-in was on its way: the session it opens is of no use
+        app.release()
+        assertNull(app.releaseSignOut, "no session yet")
+        signIn()
+
+        assertNotNull(app.releaseSignOut, "the session that opened after the release").join()
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertEquals(1, persistentSignInsOfFulano(), "the persistent sign-in stays")
+    }
+
+    @Test
+    fun anApplicationReleasedWithNoSession_signsNothingOut() {
+        app.release()
+        assertNull(app.releaseSignOut)
     }
 
     @Test
