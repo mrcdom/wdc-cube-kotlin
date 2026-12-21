@@ -6,6 +6,20 @@ export type Language = (typeof LANGUAGES)[number]
 export const DEFAULT_LANGUAGE: Language = 'en-US'
 
 export type MessageKey =
+  | 'apiError.api.forbidden'
+  | 'apiError.api.internal'
+  | 'apiError.api.invalidInput'
+  | 'apiError.api.methodNotAllowed'
+  | 'apiError.api.notFound'
+  | 'apiError.api.sessionExpired'
+  | 'apiError.api.tooManyRequests'
+  | 'apiError.api.unavailable'
+  | 'apiError.product.invalidPrice'
+  | 'apiError.product.notFound'
+  | 'apiError.purchase.invalidItem'
+  | 'apiError.purchase.notFound'
+  | 'apiError.purchase.productNotFound'
+  | 'apiError.session.invalidCredentials'
   | 'browser.connectingInMinutes'
   | 'browser.connectingInSeconds'
   | 'browser.connectingNow'
@@ -54,8 +68,6 @@ export type MessageKey =
   | 'error.productCodeNotFound'
   | 'error.productCodeRequired'
   | 'error.productNotInDatabase'
-  | 'error.productPriceForbidden'
-  | 'error.productPriceInvalid'
   | 'error.productPriceMalformed'
   | 'error.quantityAboveMaximum'
   | 'error.quantityAtLeastOne'
@@ -101,6 +113,20 @@ export type MessageKey =
 
 const CATALOGS: Record<Language, Record<MessageKey, string>> = {
   'en-US': {
+    'apiError.api.forbidden': 'You may not do this.',
+    'apiError.api.internal': 'Something went wrong on the server.',
+    'apiError.api.invalidInput': 'The request has an invalid value.',
+    'apiError.api.methodNotAllowed': 'The server does not take this request this way.',
+    'apiError.api.notFound': 'The server does not know this request.',
+    'apiError.api.sessionExpired': 'Your session ended. Sign in again to continue.',
+    'apiError.api.tooManyRequests': 'Too many requests. Wait a moment and try again.',
+    'apiError.api.unavailable': 'The service is unavailable now. Wait a moment and try again.',
+    'apiError.product.invalidPrice': 'The price must be more than zero, at most one million dollars, in whole cents.',
+    'apiError.product.notFound': 'This product does not exist.',
+    'apiError.purchase.invalidItem': 'A line of the purchase has no product, or a quantity below one.',
+    'apiError.purchase.notFound': 'This purchase was not found.',
+    'apiError.purchase.productNotFound': 'A product of the purchase does not exist.',
+    'apiError.session.invalidCredentials': 'The user name or the password is wrong.',
     'browser.connectingInMinutes': 'Connecting in {minutes}m {seconds}s...',
     'browser.connectingInSeconds': 'Connecting in {seconds}s...',
     'browser.connectingNow': 'Connecting now...',
@@ -149,8 +175,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Product code not found.',
     'error.productCodeRequired': 'Product code is a required argument.',
     'error.productNotInDatabase': 'Product not found in the database.',
-    'error.productPriceForbidden': 'You may not change prices.',
-    'error.productPriceInvalid': 'The price must be more than zero, at most one million dollars, in whole cents.',
     'error.productPriceMalformed': 'Enter the price as a number, such as 19.99.',
     'error.quantityAboveMaximum': 'The quantity was limited to {maximum}, the most a cart holds of one product.',
     'error.quantityAtLeastOne': 'The quantity of items in the cart must be at least 1 (one).',
@@ -195,6 +219,20 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.title': 'Receipt',
   },
   'pt-BR': {
+    'apiError.api.forbidden': 'Você não tem permissão para isso.',
+    'apiError.api.internal': 'Algo deu errado no servidor.',
+    'apiError.api.invalidInput': 'A requisição tem um valor inválido.',
+    'apiError.api.methodNotAllowed': 'O servidor não atende esta requisição desta forma.',
+    'apiError.api.notFound': 'O servidor não conhece esta requisição.',
+    'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
+    'apiError.api.tooManyRequests': 'Muitas requisições. Aguarde um instante e tente de novo.',
+    'apiError.api.unavailable': 'O serviço está indisponível agora. Aguarde um instante e tente de novo.',
+    'apiError.product.invalidPrice': 'O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.',
+    'apiError.product.notFound': 'Este produto não existe.',
+    'apiError.purchase.invalidItem': 'Uma linha da compra não tem produto, ou tem quantidade menor que um.',
+    'apiError.purchase.notFound': 'Esta compra não foi encontrada.',
+    'apiError.purchase.productNotFound': 'Um produto da compra não existe.',
+    'apiError.session.invalidCredentials': 'O usuário ou a senha está errado.',
     'browser.connectingInMinutes': 'Conectando em {minutes}min {seconds}s...',
     'browser.connectingInSeconds': 'Conectando em {seconds}s...',
     'browser.connectingNow': 'Conectando agora...',
@@ -243,8 +281,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.productCodeNotFound': 'Código de produto não encontrado.',
     'error.productCodeRequired': 'O código do produto é obrigatório.',
     'error.productNotInDatabase': 'Produto não encontrado no banco de dados.',
-    'error.productPriceForbidden': 'Você não pode mudar preços.',
-    'error.productPriceInvalid': 'O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.',
     'error.productPriceMalformed': 'Digite o preço como um número, por exemplo 19.99.',
     'error.quantityAboveMaximum': 'A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.',
     'error.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',

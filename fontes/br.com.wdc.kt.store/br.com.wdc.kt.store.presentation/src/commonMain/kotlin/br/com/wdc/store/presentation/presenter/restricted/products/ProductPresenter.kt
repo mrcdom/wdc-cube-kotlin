@@ -18,8 +18,7 @@ import br.com.wdc.store.presentation.i18n.errorCartNotAvailable
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorInvalidQuantityFormat
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.errorProductPriceForbidden
-import br.com.wdc.store.presentation.i18n.errorProductPriceInvalid
+import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
@@ -150,9 +149,9 @@ class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
                     // changed without ending the session): the screen stops offering it
                     scope.priceEditable = false
                     app.subject?.let { it.roles = it.roles - ProductPriceUpdate.ROLES }
-                    errorPriceRefused(Message.errorProductPriceForbidden())
+                    errorPriceRefused(ApiErrorMessages.of(caught))
                 }
-                ProductStructs.Error.INVALID_PRICE -> errorPriceRefused(Message.errorProductPriceInvalid())
+                ProductStructs.Error.INVALID_PRICE -> errorPriceRefused(ApiErrorMessages.of(caught))
                 else -> throw caught
             }
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.error.code)

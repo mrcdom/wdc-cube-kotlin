@@ -3,6 +3,48 @@ package br.com.wdc.store.presentation.i18n
 
 import br.com.wdc.store.i18n.MessageKeys
 
+/** You may not do this. */
+fun Message.Companion.apiErrorApiForbidden(): Message = Message(MessageKeys.ApiErrorApiForbidden)
+
+/** Something went wrong on the server. */
+fun Message.Companion.apiErrorApiInternal(): Message = Message(MessageKeys.ApiErrorApiInternal)
+
+/** The request has an invalid value. */
+fun Message.Companion.apiErrorApiInvalidInput(): Message = Message(MessageKeys.ApiErrorApiInvalidInput)
+
+/** The server does not take this request this way. */
+fun Message.Companion.apiErrorApiMethodNotAllowed(): Message = Message(MessageKeys.ApiErrorApiMethodNotAllowed)
+
+/** The server does not know this request. */
+fun Message.Companion.apiErrorApiNotFound(): Message = Message(MessageKeys.ApiErrorApiNotFound)
+
+/** Your session ended. Sign in again to continue. */
+fun Message.Companion.apiErrorApiSessionExpired(): Message = Message(MessageKeys.ApiErrorApiSessionExpired)
+
+/** Too many requests. Wait a moment and try again. */
+fun Message.Companion.apiErrorApiTooManyRequests(): Message = Message(MessageKeys.ApiErrorApiTooManyRequests)
+
+/** The service is unavailable now. Wait a moment and try again. */
+fun Message.Companion.apiErrorApiUnavailable(): Message = Message(MessageKeys.ApiErrorApiUnavailable)
+
+/** The price must be more than zero, at most one million dollars, in whole cents. */
+fun Message.Companion.apiErrorProductInvalidPrice(): Message = Message(MessageKeys.ApiErrorProductInvalidPrice)
+
+/** This product does not exist. */
+fun Message.Companion.apiErrorProductNotFound(): Message = Message(MessageKeys.ApiErrorProductNotFound)
+
+/** A line of the purchase has no product, or a quantity below one. */
+fun Message.Companion.apiErrorPurchaseInvalidItem(): Message = Message(MessageKeys.ApiErrorPurchaseInvalidItem)
+
+/** This purchase was not found. */
+fun Message.Companion.apiErrorPurchaseNotFound(): Message = Message(MessageKeys.ApiErrorPurchaseNotFound)
+
+/** A product of the purchase does not exist. */
+fun Message.Companion.apiErrorPurchaseProductNotFound(): Message = Message(MessageKeys.ApiErrorPurchaseProductNotFound)
+
+/** The user name or the password is wrong. */
+fun Message.Companion.apiErrorSessionInvalidCredentials(): Message = Message(MessageKeys.ApiErrorSessionInvalidCredentials)
+
 /** Connecting in {minutes}m {seconds}s... */
 fun Message.Companion.browserConnectingInMinutes(minutes: Any, seconds: Any): Message = Message(MessageKeys.BrowserConnectingInMinutes, mapOf("minutes" to minutes.toString(), "seconds" to seconds.toString()))
 
@@ -146,12 +188,6 @@ fun Message.Companion.errorProductCodeRequired(): Message = Message(MessageKeys.
 
 /** Product not found in the database. */
 fun Message.Companion.errorProductNotInDatabase(): Message = Message(MessageKeys.ErrorProductNotInDatabase)
-
-/** You may not change prices. */
-fun Message.Companion.errorProductPriceForbidden(): Message = Message(MessageKeys.ErrorProductPriceForbidden)
-
-/** The price must be more than zero, at most one million dollars, in whole cents. */
-fun Message.Companion.errorProductPriceInvalid(): Message = Message(MessageKeys.ErrorProductPriceInvalid)
 
 /** Enter the price as a number, such as 19.99. */
 fun Message.Companion.errorProductPriceMalformed(): Message = Message(MessageKeys.ErrorProductPriceMalformed)

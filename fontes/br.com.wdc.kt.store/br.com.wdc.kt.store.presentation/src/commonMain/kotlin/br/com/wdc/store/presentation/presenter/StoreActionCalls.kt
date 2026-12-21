@@ -166,10 +166,10 @@ private suspend fun <T> presentationErrors(block: suspend () -> T): T = try {
     block()
 } catch (caught: ApiException) {
     throw when (caught.error) {
-        Api.Error.SESSION_EXPIRED -> UnauthenticatedException(caught.message ?: caught.error.message)
+        Api.Error.SESSION_EXPIRED -> UnauthenticatedException(caught.message ?: caught.error.message, caught)
         Api.Error.UNAVAILABLE -> OfflineException(caught)
         Api.Error.TOO_MANY_REQUESTS ->
-            TooManyRequestsException(caught.message ?: caught.error.message, caught.params["seconds"]?.toLongOrNull())
+            TooManyRequestsException(caught.message ?: caught.error.message, caught.params["seconds"]?.toLongOrNull(), caught)
         else -> caught
     }
 }

@@ -3,8 +3,8 @@ package br.com.wdc.store.test.presentation
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorProductPriceForbidden
-import br.com.wdc.store.presentation.i18n.errorProductPriceInvalid
+import br.com.wdc.store.presentation.i18n.apiErrorApiForbidden
+import br.com.wdc.store.presentation.i18n.apiErrorProductInvalidPrice
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -66,7 +66,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         product.dispatch(3, mapOf("p.price" to "0"))
         app.answer(true)
         assertEquals(5, product.error?.code)
-        assertEquals(Message.errorProductPriceInvalid(), product.error?.message)
+        assertEquals(Message.apiErrorProductInvalidPrice(), product.error?.message)
         assertEquals(45.30, product.product!!.price, 1e-9, "the price stays")
     }
 
@@ -79,7 +79,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         product.dispatch(3, mapOf("p.price" to "1.00"))
         app.answer(true)
         assertEquals(5, product.error?.code)
-        assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
+        assertEquals(Message.apiErrorApiForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
         assertEquals(45.30, product.product!!.price, 1e-9)
         assertEquals(45.30, recordedPrice(), 1e-9, "the price stays")
@@ -96,7 +96,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         product.dispatch(3, mapOf("p.price" to "1.00"))
         app.answer(true)
-        assertEquals(Message.errorProductPriceForbidden(), product.error?.message)
+        assertEquals(Message.apiErrorApiForbidden(), product.error?.message)
         assertFalse(product.priceEditable)
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles, "the roles the server refused are forgotten")
 

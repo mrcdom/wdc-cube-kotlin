@@ -1,6 +1,12 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.domain.exception.TooManyRequestsException
+import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.apiErrorApiTooManyRequests
+import br.com.wdc.store.presentation.i18n.apiErrorPurchaseInvalidItem
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
@@ -45,6 +51,21 @@ class StoreWorkflowTest : BasePresentationTest() {
         assertEquals(Message.errorUnexpectedWithCause(cause = "connection refused"), app.getRootView()!!.scope.errorMessage)
         app.alertUnexpectedError(log, "Unexpected error", IllegalStateException())
         assertEquals(Message.errorUnexpected(), app.getRootView()!!.scope.errorMessage)
+    }
+
+    @Test
+    fun anActionsFailure_showsTheTextOfItsCode_inTheUsersLanguage() = runBlocking {
+        gotoRestricted()
+        val log = br.com.wdc.framework.commons.log.Log.getLogger("StoreWorkflowTest")
+        // the server's own wording (English, for a log) never reaches the user: the catalog's text of the code does
+        val refused = ApiException(PurchaseStructs.Error.INVALID_ITEM, "detail for the log")
+        app.alertUnexpectedError(log, "Unexpected error", IllegalStateException("wrapped", refused))
+        assertEquals(Message.apiErrorPurchaseInvalidItem(), app.getRootView()!!.scope.errorMessage)
+
+        // too many calls, which the presentation turns into its own exception, still shows the text of the code
+        val tooMany = ApiException(Api.Error.TOO_MANY_REQUESTS, "Too many authentication requests")
+        app.alertUnexpectedError(log, "Unexpected error", TooManyRequestsException(tooMany.message!!, null, tooMany))
+        assertEquals(Message.apiErrorApiTooManyRequests(), app.getRootView()!!.scope.errorMessage)
     }
 
     @Test

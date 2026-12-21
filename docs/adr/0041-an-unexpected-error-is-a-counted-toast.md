@@ -1,7 +1,7 @@
 # 0041. An unexpected error is a toast, one per error
 
 - **Date:** 2026-12-03
-- **Status:** Accepted (amends [0022](0022-remote-alerts-in-the-users-language.md))
+- **Status:** Accepted (amends [0022](0022-remote-alerts-in-the-users-language.md)); amended by [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (an action's failure is the toast's text of its code)
 
 ## Context
 

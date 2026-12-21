@@ -8,4 +8,6 @@ open class TooManyRequestsException(
     message: String,
     /** The seconds to wait before trying again, when known. */
     val retryAfterSeconds: Long? = null,
-) : RuntimeException(message)
+    /** What it came from, when it came from another failure: an action's, on a client. */
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)

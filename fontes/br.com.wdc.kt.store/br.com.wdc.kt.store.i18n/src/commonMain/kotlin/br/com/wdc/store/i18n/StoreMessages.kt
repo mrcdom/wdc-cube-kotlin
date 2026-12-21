@@ -22,6 +22,20 @@ enum class Language(val tag: String) {
 
 /** The keys of the catalogs. */
 object MessageKeys {
+    const val ApiErrorApiForbidden = "apiError.api.forbidden"
+    const val ApiErrorApiInternal = "apiError.api.internal"
+    const val ApiErrorApiInvalidInput = "apiError.api.invalidInput"
+    const val ApiErrorApiMethodNotAllowed = "apiError.api.methodNotAllowed"
+    const val ApiErrorApiNotFound = "apiError.api.notFound"
+    const val ApiErrorApiSessionExpired = "apiError.api.sessionExpired"
+    const val ApiErrorApiTooManyRequests = "apiError.api.tooManyRequests"
+    const val ApiErrorApiUnavailable = "apiError.api.unavailable"
+    const val ApiErrorProductInvalidPrice = "apiError.product.invalidPrice"
+    const val ApiErrorProductNotFound = "apiError.product.notFound"
+    const val ApiErrorPurchaseInvalidItem = "apiError.purchase.invalidItem"
+    const val ApiErrorPurchaseNotFound = "apiError.purchase.notFound"
+    const val ApiErrorPurchaseProductNotFound = "apiError.purchase.productNotFound"
+    const val ApiErrorSessionInvalidCredentials = "apiError.session.invalidCredentials"
     const val BrowserConnectingInMinutes = "browser.connectingInMinutes"
     const val BrowserConnectingInSeconds = "browser.connectingInSeconds"
     const val BrowserConnectingNow = "browser.connectingNow"
@@ -70,8 +84,6 @@ object MessageKeys {
     const val ErrorProductCodeNotFound = "error.productCodeNotFound"
     const val ErrorProductCodeRequired = "error.productCodeRequired"
     const val ErrorProductNotInDatabase = "error.productNotInDatabase"
-    const val ErrorProductPriceForbidden = "error.productPriceForbidden"
-    const val ErrorProductPriceInvalid = "error.productPriceInvalid"
     const val ErrorProductPriceMalformed = "error.productPriceMalformed"
     const val ErrorQuantityAboveMaximum = "error.quantityAboveMaximum"
     const val ErrorQuantityAtLeastOne = "error.quantityAtLeastOne"
@@ -115,6 +127,48 @@ object MessageKeys {
     const val ReceiptQuantityTimes = "receipt.quantityTimes"
     const val ReceiptTitle = "receipt.title"
 }
+
+/** You may not do this. */
+fun Messages.apiErrorApiForbidden(): String = text(MessageKeys.ApiErrorApiForbidden)
+
+/** Something went wrong on the server. */
+fun Messages.apiErrorApiInternal(): String = text(MessageKeys.ApiErrorApiInternal)
+
+/** The request has an invalid value. */
+fun Messages.apiErrorApiInvalidInput(): String = text(MessageKeys.ApiErrorApiInvalidInput)
+
+/** The server does not take this request this way. */
+fun Messages.apiErrorApiMethodNotAllowed(): String = text(MessageKeys.ApiErrorApiMethodNotAllowed)
+
+/** The server does not know this request. */
+fun Messages.apiErrorApiNotFound(): String = text(MessageKeys.ApiErrorApiNotFound)
+
+/** Your session ended. Sign in again to continue. */
+fun Messages.apiErrorApiSessionExpired(): String = text(MessageKeys.ApiErrorApiSessionExpired)
+
+/** Too many requests. Wait a moment and try again. */
+fun Messages.apiErrorApiTooManyRequests(): String = text(MessageKeys.ApiErrorApiTooManyRequests)
+
+/** The service is unavailable now. Wait a moment and try again. */
+fun Messages.apiErrorApiUnavailable(): String = text(MessageKeys.ApiErrorApiUnavailable)
+
+/** The price must be more than zero, at most one million dollars, in whole cents. */
+fun Messages.apiErrorProductInvalidPrice(): String = text(MessageKeys.ApiErrorProductInvalidPrice)
+
+/** This product does not exist. */
+fun Messages.apiErrorProductNotFound(): String = text(MessageKeys.ApiErrorProductNotFound)
+
+/** A line of the purchase has no product, or a quantity below one. */
+fun Messages.apiErrorPurchaseInvalidItem(): String = text(MessageKeys.ApiErrorPurchaseInvalidItem)
+
+/** This purchase was not found. */
+fun Messages.apiErrorPurchaseNotFound(): String = text(MessageKeys.ApiErrorPurchaseNotFound)
+
+/** A product of the purchase does not exist. */
+fun Messages.apiErrorPurchaseProductNotFound(): String = text(MessageKeys.ApiErrorPurchaseProductNotFound)
+
+/** The user name or the password is wrong. */
+fun Messages.apiErrorSessionInvalidCredentials(): String = text(MessageKeys.ApiErrorSessionInvalidCredentials)
 
 /** Connecting in {minutes}m {seconds}s... */
 fun Messages.browserConnectingInMinutes(minutes: Any?, seconds: Any?): String = text(MessageKeys.BrowserConnectingInMinutes, "minutes" to minutes, "seconds" to seconds)
@@ -260,12 +314,6 @@ fun Messages.errorProductCodeRequired(): String = text(MessageKeys.ErrorProductC
 /** Product not found in the database. */
 fun Messages.errorProductNotInDatabase(): String = text(MessageKeys.ErrorProductNotInDatabase)
 
-/** You may not change prices. */
-fun Messages.errorProductPriceForbidden(): String = text(MessageKeys.ErrorProductPriceForbidden)
-
-/** The price must be more than zero, at most one million dollars, in whole cents. */
-fun Messages.errorProductPriceInvalid(): String = text(MessageKeys.ErrorProductPriceInvalid)
-
 /** Enter the price as a number, such as 19.99. */
 fun Messages.errorProductPriceMalformed(): String = text(MessageKeys.ErrorProductPriceMalformed)
 
@@ -398,6 +446,20 @@ internal fun catalogOf(language: Language): Map<String, String> = when (language
 }
 
 private val EnUsCatalog: Map<String, String> = mapOf(
+    "apiError.api.forbidden" to "You may not do this.",
+    "apiError.api.internal" to "Something went wrong on the server.",
+    "apiError.api.invalidInput" to "The request has an invalid value.",
+    "apiError.api.methodNotAllowed" to "The server does not take this request this way.",
+    "apiError.api.notFound" to "The server does not know this request.",
+    "apiError.api.sessionExpired" to "Your session ended. Sign in again to continue.",
+    "apiError.api.tooManyRequests" to "Too many requests. Wait a moment and try again.",
+    "apiError.api.unavailable" to "The service is unavailable now. Wait a moment and try again.",
+    "apiError.product.invalidPrice" to "The price must be more than zero, at most one million dollars, in whole cents.",
+    "apiError.product.notFound" to "This product does not exist.",
+    "apiError.purchase.invalidItem" to "A line of the purchase has no product, or a quantity below one.",
+    "apiError.purchase.notFound" to "This purchase was not found.",
+    "apiError.purchase.productNotFound" to "A product of the purchase does not exist.",
+    "apiError.session.invalidCredentials" to "The user name or the password is wrong.",
     "browser.connectingInMinutes" to "Connecting in {minutes}m {seconds}s...",
     "browser.connectingInSeconds" to "Connecting in {seconds}s...",
     "browser.connectingNow" to "Connecting now...",
@@ -446,8 +508,6 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Product code not found.",
     "error.productCodeRequired" to "Product code is a required argument.",
     "error.productNotInDatabase" to "Product not found in the database.",
-    "error.productPriceForbidden" to "You may not change prices.",
-    "error.productPriceInvalid" to "The price must be more than zero, at most one million dollars, in whole cents.",
     "error.productPriceMalformed" to "Enter the price as a number, such as 19.99.",
     "error.quantityAboveMaximum" to "The quantity was limited to {maximum}, the most a cart holds of one product.",
     "error.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
@@ -493,6 +553,20 @@ private val EnUsCatalog: Map<String, String> = mapOf(
 )
 
 private val PtBrCatalog: Map<String, String> = mapOf(
+    "apiError.api.forbidden" to "Você não tem permissão para isso.",
+    "apiError.api.internal" to "Algo deu errado no servidor.",
+    "apiError.api.invalidInput" to "A requisição tem um valor inválido.",
+    "apiError.api.methodNotAllowed" to "O servidor não atende esta requisição desta forma.",
+    "apiError.api.notFound" to "O servidor não conhece esta requisição.",
+    "apiError.api.sessionExpired" to "Sua sessão terminou. Entre de novo para continuar.",
+    "apiError.api.tooManyRequests" to "Muitas requisições. Aguarde um instante e tente de novo.",
+    "apiError.api.unavailable" to "O serviço está indisponível agora. Aguarde um instante e tente de novo.",
+    "apiError.product.invalidPrice" to "O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.",
+    "apiError.product.notFound" to "Este produto não existe.",
+    "apiError.purchase.invalidItem" to "Uma linha da compra não tem produto, ou tem quantidade menor que um.",
+    "apiError.purchase.notFound" to "Esta compra não foi encontrada.",
+    "apiError.purchase.productNotFound" to "Um produto da compra não existe.",
+    "apiError.session.invalidCredentials" to "O usuário ou a senha está errado.",
     "browser.connectingInMinutes" to "Conectando em {minutes}min {seconds}s...",
     "browser.connectingInSeconds" to "Conectando em {seconds}s...",
     "browser.connectingNow" to "Conectando agora...",
@@ -541,8 +615,6 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "error.productCodeNotFound" to "Código de produto não encontrado.",
     "error.productCodeRequired" to "O código do produto é obrigatório.",
     "error.productNotInDatabase" to "Produto não encontrado no banco de dados.",
-    "error.productPriceForbidden" to "Você não pode mudar preços.",
-    "error.productPriceInvalid" to "O preço deve ser maior que zero, de no máximo um milhão de dólares, em centavos inteiros.",
     "error.productPriceMalformed" to "Digite o preço como um número, por exemplo 19.99.",
     "error.quantityAboveMaximum" to "A quantidade foi limitada a {maximum}, o máximo de um produto que o carrinho aceita.",
     "error.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
