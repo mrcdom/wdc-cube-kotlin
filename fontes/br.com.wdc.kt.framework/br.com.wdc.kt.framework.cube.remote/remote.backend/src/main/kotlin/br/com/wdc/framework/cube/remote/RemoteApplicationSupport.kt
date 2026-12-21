@@ -42,7 +42,8 @@ import kotlin.time.Duration.Companion.minutes
  * - **Life.** [lifeSpan] without a message and without an open socket, and the registry releases it.
  *
  * @param app the application whose presenters it draws
- * @param vids the vid of each scope class the application shows (the browser's is built in)
+ * @param vids the vid of each scope class the application shows (the browser's is built in); two scopes with the same
+ *   vid, or one with the browser's, are refused
  * @param content the application's root scope: what the browser tab shows
  */
 class RemoteApplicationSupport(
@@ -58,6 +59,16 @@ class RemoteApplicationSupport(
 
         /** How long a session lives without a message (each one, or a connected socket, extends it). */
         val DEFAULT_LIFE_SPAN: Duration = 3.minutes
+    }
+
+    init {
+        // two scopes with one vid would be painted by the same client component: refused at once, not on the screen
+        val scopesByVid = vids.entries.groupBy({ it.value }, { it.key.simpleName })
+        val repeated = scopesByVid.filterValues { it.size > 1 }
+        require(repeated.isEmpty()) { "Two scopes with the same vid: $repeated" }
+        require(BrowserScope.VID !in scopesByVid) {
+            "The vid ${BrowserScope.VID} is the browser's: ${scopesByVid[BrowserScope.VID]} cannot have it"
+        }
     }
 
     /** The registry that holds this session; it flushes the changes made outside a client message. */

@@ -13,7 +13,9 @@ import br.com.wdc.framework.cube.ScopeSlot
  *
  * - **A two-letter prefix per class, unique in the application** ([PREFIX]); every name it declares starts with it
  *   (`pr-id`). Names live in a private table: `P` for parameters (they go in the address), `A` for attributes (they
- *   don't). To create a name, look only at your own file. `PlaceKeysTest` checks the prefixes are unique.
+ *   don't). To create a name, look only at your own file. `PlaceKeysTest` checks the prefixes are unique, that no name
+ *   repeats within `P` or within `A` (one in each may match: the intent keeps them apart), and that the intent is
+ *   read and written by name only here, by a name of `P` or `A`.
  * - **The keys declare the place**, in the companion, from the place of the keys they extend
  *   (`val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`), so the class tree is the place tree:
  *   `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys`. The open

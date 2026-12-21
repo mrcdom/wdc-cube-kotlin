@@ -36,7 +36,7 @@ The places form a tree (`CubeTreePlace`) whose ids grow from the root to the lea
 - Access control in the presentation is structural: every restricted screen is below `RestrictedKeys`, whose presenter redirects a user without a session (see [architecture-cube.md](../architecture-cube.md), guard places).
 - The identity of the user never goes in the address; it comes from the session.
 - Changing a parameter's name breaks old links. When the names were introduced, the maintainer chose to accept that rather than keep aliases; a missing or invalid id redirects to the Home.
-- `PlaceKeysTest` checks the tree by reflection (each keys class's `PLACE`), and reads the keys sources to check that prefixes are unique and that every name starts with its prefix.
+- `PlaceKeysTest` checks the tree by reflection (each keys class's `PLACE`), and reads the keys sources to check that prefixes are unique and that every name starts with its prefix. Since 2026-12-21 it also checks that no name repeats within a class's `P` or within its `A`, and that the intent is read and written by name only in the keys, by a name of `P` or `A`.
 
 ## Alternatives considered
 

@@ -16,6 +16,7 @@ import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
 import java.io.File
+import java.lang.reflect.Modifier
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -51,12 +52,53 @@ class PlaceKeysTest : BasePresentationTest() {
     }
 
     @Test
-    fun eachPlace_isDeclaredByOneKeysClass_childOfTheKeysOfItsParent() {
-        // the keys classes, by the source files: CubeKeys is in another module, so a scan of the classpath would not do
-        val keysClasses = presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith("Keys.kt") }.map { file ->
+    fun aKeysClass_neverDeclaresTheSameNameTwice_amongItsParameters_norAmongItsAttributes() {
+        // found by reflection, so a new keys class or a new name is checked without touching this test: Kotlin
+        // compiles `private object P` and `private object A` as nested classes, each name a static field
+        val keysClasses = keysClasses()
+        var names = 0
+        for (keys in keysClasses) {
+            for (table in listOf("P", "A")) {
+                val declared = keys.declaredClasses.firstOrNull { it.simpleName == table } ?: continue
+                val values = declared.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+                    .associate { field -> field.name to field.apply { isAccessible = true }.get(null) as String }
+                names += values.size
+                // a parameter and an attribute may share a name: the intent keeps them apart
+                val repeated = values.entries.groupBy({ it.value }, { it.key }).filterValues { it.size > 1 }
+                assertTrue(repeated.isEmpty(), "${keys.simpleName}.$table: names declared more than once: $repeated")
+            }
+        }
+        assertTrue(names >= 6, "the names of the keys were not found (${keysClasses.map { it.simpleName }})")
+    }
+
+    @Test
+    fun theIntentIsReadAndWritten_onlyByTheKeys_andOnlyByTheirTables() {
+        val access = Regex("""\.((?:get|set|remove)(Parameter|Attribute|ScopeSlot)\w*)\(\s*([^,)]*)""")
+        val sources = presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
+        var calls = 0
+        for (file in sources) {
+            for (match in access.findAll(file.readText())) {
+                val (method, kind, name) = match.destructured
+                assertTrue(file.name.endsWith("Keys.kt"), "${file.name}: $method(${name.trim()}): only the keys read or write the intent by name")
+                // a parameter by a name of P, an attribute (a slot is one) by a name of A: never a literal
+                val table = if (kind == "Parameter") "P" else "A"
+                assertTrue(Regex("""$table\.[A-Z][A-Z0-9_]*""").matches(name.trim()), "${file.name}: $method(${name.trim()}): the name must be one of $table")
+                calls++
+            }
+        }
+        assertTrue(calls >= 10, "the keys' reads and writes were not found under ${presentationSources.absolutePath}")
+    }
+
+    /** The keys classes, by the source files: CubeKeys is in another module, so a scan of the classpath would not do. */
+    private fun keysClasses(): List<Class<*>> =
+        presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith("Keys.kt") }.map { file ->
             val pkg = Regex("""^package ([\w.]+)""", RegexOption.MULTILINE).find(file.readText())!!.groupValues[1]
             Class.forName("$pkg.${file.nameWithoutExtension}")
         }.toList()
+
+    @Test
+    fun eachPlace_isDeclaredByOneKeysClass_childOfTheKeysOfItsParent() {
+        val keysClasses = keysClasses()
         keysClasses.forEach { assertTrue(CubeKeys::class.java.isAssignableFrom(it), "${it.simpleName} does not extend CubeKeys") }
 
         val placeOf = keysClasses.associateWith(::placeOf)
