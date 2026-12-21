@@ -1,7 +1,7 @@
 # 0021. The UI texts in one catalog per language, translated by the views from keys
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; amended by [0049](0049-the-error-a-scope-shows-is-one-field.md) (a screen's message travels inside its `error`)
+- **Status:** Accepted; amended by [0049](0049-the-error-a-scope-shows-is-one-field.md) (a screen's message travels inside its `error`) and by [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (an action's failure is shown by the text of its code, not by its cause)
 
 ## Context
 

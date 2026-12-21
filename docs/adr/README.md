@@ -58,5 +58,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) | A load runs off the turn of the actions, and its answer comes in a turn of its own | Accepted |
 | [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md) | A remote client holds a navigation until its loads come, for at most a second | Accepted |
 | [0052](0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time, answered in a turn of their own | Accepted |
+| [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) | An action's failure is shown by the text of its code | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

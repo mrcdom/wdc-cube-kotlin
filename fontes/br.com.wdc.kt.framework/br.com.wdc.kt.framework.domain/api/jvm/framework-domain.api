@@ -124,8 +124,8 @@ public class br/com/wdc/framework/domain/exception/OfflineException : br/com/wdc
 }
 
 public class br/com/wdc/framework/domain/exception/TooManyRequestsException : java/lang/RuntimeException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getRetryAfterSeconds ()Ljava/lang/Long;
 }
 
@@ -134,7 +134,8 @@ public class br/com/wdc/framework/domain/exception/TransactionConflictException 
 }
 
 public class br/com/wdc/framework/domain/exception/UnauthenticatedException : java/lang/RuntimeException {
-	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public final class br/com/wdc/framework/domain/pagination/Page {

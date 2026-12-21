@@ -316,7 +316,7 @@ open class br.com.wdc.framework.domain.exception/OfflineException : br.com.wdc.f
 }
 
 open class br.com.wdc.framework.domain.exception/TooManyRequestsException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/TooManyRequestsException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ...) // br.com.wdc.framework.domain.exception/TooManyRequestsException.<init>|<init>(kotlin.String;kotlin.Long?){}[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/Throwable? = ...) // br.com.wdc.framework.domain.exception/TooManyRequestsException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.Throwable?){}[0]
 
     final val retryAfterSeconds // br.com.wdc.framework.domain.exception/TooManyRequestsException.retryAfterSeconds|{}retryAfterSeconds[0]
         final fun <get-retryAfterSeconds>(): kotlin/Long? // br.com.wdc.framework.domain.exception/TooManyRequestsException.retryAfterSeconds.<get-retryAfterSeconds>|<get-retryAfterSeconds>(){}[0]
@@ -327,7 +327,7 @@ open class br.com.wdc.framework.domain.exception/TransactionConflictException : 
 }
 
 open class br.com.wdc.framework.domain.exception/UnauthenticatedException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/UnauthenticatedException|null[0]
-    constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/UnauthenticatedException.<init>|<init>(kotlin.String){}[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.domain.exception/UnauthenticatedException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
 }
 
 open class br.com.wdc.framework.domain.transaction/TransactionException : kotlin/RuntimeException { // br.com.wdc.framework.domain.transaction/TransactionException|null[0]

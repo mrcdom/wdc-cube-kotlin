@@ -116,7 +116,7 @@ fun safeCall(action: suspend () -> Unit) {
 }
 ```
 
-The view calls the action fields of its scope: `safeCall { scope.onBuy() }`. Each action has its own guard in the presenter (an unhandled failure becomes the application's unexpected-error alert: the message `error.unexpectedWithCause`, in the user's language, with the cause as it is), so the `catch` only sees failures of the view's own code.
+The view calls the action fields of its scope: `safeCall { scope.onBuy() }`. Each action has its own guard in the presenter (an unhandled failure becomes the application's unexpected-error alert: in the user's language: the text of its code for an action's failure, else the message `error.unexpectedWithCause` with the cause as it is), so the `catch` only sees failures of the view's own code.
 
 The actions of an application run one at a time (`CubeApplication.runAction`), even while one of them waits on the network: a second click waits for the first action to end.
 

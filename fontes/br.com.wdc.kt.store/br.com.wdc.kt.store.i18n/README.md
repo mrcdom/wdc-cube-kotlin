@@ -11,7 +11,7 @@ One catalog per language, a flat JSON object of key → text:
 | [`messages.en-US.json`](messages.en-US.json) | US English, the default |
 | [`messages.pt-BR.json`](messages.pt-BR.json) | Brazilian Portuguese |
 
-Keys are grouped by screen or area: `common.*`, `login.*`, `home.*`, `products.*`, `purchases.*`, `product.*`, `cart.*`, `receipt.*`, `browser.*` (the remote clients' shell), `error.*` (what the presenters report). Values are filled into `{placeholders}`: `"home.greeting": "Hello, {name}"`. `format.date` is the language's date order (`{month}/{day}/{year}` in en-US, `{day}/{month}/{year}` in pt-BR). Prices stay in dollars in every language.
+Keys are grouped by screen or area: `common.*`, `login.*`, `home.*`, `products.*`, `purchases.*`, `product.*`, `cart.*`, `receipt.*`, `browser.*` (the remote clients' shell), `error.*` (what the presenters report), `apiError.*` (an action's failure, by its code: `apiError.<subject>.<name>`, [ADR 0053](../../../docs/adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)). Values are filled into `{placeholders}`: `"home.greeting": "Hello, {name}"`. `format.date` is the language's date order (`{month}/{day}/{year}` in en-US, `{day}/{month}/{year}` in pt-BR). Prices stay in dollars in every language.
 
 ## What is generated
 
@@ -36,6 +36,6 @@ The presentation does not know the user's language. A presenter reports a `Messa
 
 On the remote views, an unexpected error on the host reaches the client as the root's `errorMessage`, a message like the others, shown as a toast. The bridges' own alert, for a page older than the host, takes its text from the application (`RemoteBridge.outdatedMessage`, `bridge.setOutdatedMessage`), from `browser.outdated`.
 
-Not in the catalog: **the causes of unexpected errors.** An exception's message comes from the code or the server, so it is shown as it is, inside `error.unexpectedWithCause`.
+Not in the catalog: **the causes of unexpected errors.** An exception's message comes from the code, so it is shown as it is, inside `error.unexpectedWithCause`; an action's failure is shown by its code's text instead (`apiError.*`).
 
 The decisions are in [ADR 0021](../../../docs/adr/0021-ui-texts-in-one-catalog.md) and [ADR 0022](../../../docs/adr/0022-remote-alerts-in-the-users-language.md).

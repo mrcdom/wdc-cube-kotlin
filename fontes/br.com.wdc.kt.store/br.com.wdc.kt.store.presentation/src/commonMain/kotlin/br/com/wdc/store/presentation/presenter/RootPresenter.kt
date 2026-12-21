@@ -1,6 +1,7 @@
 package br.com.wdc.store.presentation.presenter
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeApplication
@@ -12,6 +13,7 @@ import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
+import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
@@ -121,8 +123,12 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         logger.error(errorText(message, e), e)
     }
 
-    /** What the user sees for an unexpected error, in their language: that it happened, and the cause's message. */
+    /**
+     * What the user sees for an unexpected error, in their language: an action's failure by the text of its code
+     * ([ApiErrorMessages]); any other, that it happened and the cause's message.
+     */
     fun unexpectedError(e: Throwable): Message {
+        generateSequence(e) { it.cause }.filterIsInstance<ApiException>().firstOrNull()?.let { return ApiErrorMessages.of(it) }
         val cause = e.message
         return if (cause.isNullOrBlank()) Message.errorUnexpected() else Message.errorUnexpectedWithCause(cause = cause)
     }
