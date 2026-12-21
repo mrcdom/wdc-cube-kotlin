@@ -1,7 +1,7 @@
 # 0053. An action's failure is shown by the text of its code
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md); amends [0021](0021-ui-texts-in-one-catalog.md) and [0041](0041-an-unexpected-error-is-a-counted-toast.md) (an action's failure is no longer shown by its cause's message); follows the Java Store's `ApiErrorMessages`
+- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md); amends [0021](0021-ui-texts-in-one-catalog.md) and [0041](0041-an-unexpected-error-is-a-counted-toast.md) (an action's failure is no longer shown by its cause's message); follows the Java Store's `ApiErrorMessages`; amended by [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md): a code the action does not declare reaches the toast as `api.INTERNAL`, with its text
 
 ## Context
 

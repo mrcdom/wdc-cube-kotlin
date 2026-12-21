@@ -48,6 +48,16 @@ class ApiInvokerTest {
     }
 
     @Test
+    fun aFailureTheActionDoesNotDeclare_isTheServersMistake() = runTest {
+        // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND
+        shop.undeclared = true
+        val e = assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }
+        assertEquals(Api.Error.INTERNAL, e.error)
+        assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the log")
+        assertEquals(OrderStructs.Error.NOT_FOUND, (e.cause as ApiException).error, "the original is kept as the cause")
+    }
+
+    @Test
     fun theDomainsFailures_areTheApiErrorsTheyMean() = runTest {
         shop.offline = true
         assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }.error)

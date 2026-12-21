@@ -24,10 +24,11 @@ import kotlin.time.TimeSource
  *    [transactions] gives — all of it or nothing —; a read runs without one of its own, and so does a write whose
  *    implementation opens its own (`ownTransactions`, [ApiRegistry.on]). Without a service (a test with no
  *    persistence), it runs directly;
- * 3. a failure leaves as an [ApiException]: the implementation's own as it is; the domain's turned into the item of
- *    [Api.Error] it means — the database out of reach is [Api.Error.UNAVAILABLE], an access the domain refuses
- *    [Api.Error.FORBIDDEN], a request it refuses [Api.Error.INVALID_INPUT] —; anything else is
- *    [Api.Error.INTERNAL], with the detail only in the log.
+ * 3. a failure leaves as an [ApiException]: the implementation's own as it is, when the action declares it or it is
+ *    one of [Api.Error] — one it does not declare is the server's mistake, logged and [Api.Error.INTERNAL] —; the
+ *    domain's turned into the item of [Api.Error] it means — the database out of reach is [Api.Error.UNAVAILABLE], an
+ *    access the domain refuses [Api.Error.FORBIDDEN], a request it refuses [Api.Error.INVALID_INPUT] —; anything else
+ *    is [Api.Error.INTERNAL], with the detail only in the log.
  *
  * Served over REST, a write runs in the request's transaction, and [transactions] must give the same service as the
  * API's, so the invoker's joins it.
@@ -64,8 +65,10 @@ class ApiInvoker<P : Any>(
     }
 
     internal fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
-        is ApiException -> e.also {
-            if (it.error !is Api.Error && it.error !in contract.errors) LOG.warn("{} answered {}, which it does not declare", contract, it.code)
+        is ApiException -> if (e.error is Api.Error || e.error in contract.errors) e else {
+            // a failure the action does not declare is the server's mistake: the client is told it as one
+            LOG.error("$contract answered ${e.code}, which it does not declare", e)
+            ApiException(Api.Error.INTERNAL, cause = e)
         }
         is OfflineException -> ApiException(Api.Error.UNAVAILABLE, cause = e)
         is AccessDeniedException -> ApiException(Api.Error.FORBIDDEN, e.message, cause = e)

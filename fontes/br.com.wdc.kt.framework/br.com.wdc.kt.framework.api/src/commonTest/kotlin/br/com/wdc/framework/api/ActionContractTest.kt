@@ -104,9 +104,13 @@ class ActionContractTest {
     }
 
     @Test
-    fun aCodeTheActionDoesNotDeclare_isAMismatch() = runTest {
-        val runner = HttpActionRunner(FakeTransport { json(404, """{"code":"order.NOT_FOUND"}""") })
-        assertIs<IllegalStateException>(assertFailsWith<RuntimeException> { runner.run(CatalogQuery()) })
+    fun aCodeTheActionDoesNotDeclare_isTheServersMistake() = runTest {
+        val runner = HttpActionRunner(FakeTransport { json(404, """{"code":"order.NOT_FOUND","message":"No such order"}""") })
+        val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
+        assertEquals(Api.Error.INTERNAL, e.error)
+        assertTrue("order.NOT_FOUND" in e.message!! && "No such order" in e.message!!, "what came is kept for the log: ${e.message}")
+        val unknown = HttpActionRunner(FakeTransport { json(400, """{"code":"nobody.KNOWS"}""") })
+        assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { unknown.run(CatalogQuery()) }.error)
     }
 
     @Test
@@ -116,8 +120,21 @@ class ActionContractTest {
         val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
         assertEquals(mapOf("seconds" to "30"), e.params)
-        val bad = HttpActionRunner(FakeTransport { json(502, "Bad Gateway") })
-        assertIs<IllegalStateException>(assertFailsWith<RuntimeException> { bad.run(CatalogQuery()) })
+    }
+
+    @Test
+    fun aFailureWithoutACode_ofNoApiErrorStatus_isAGatewaysOrTheServersMistake() = runTest {
+        for (status in listOf(502, 504)) {
+            val gateway = HttpActionRunner(FakeTransport { json(status, "<html>Bad Gateway</html>") })
+            assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { gateway.run(CatalogQuery()) }.error, "$status")
+        }
+        // the REST pipeline's own answers, outside the action: a copy of a write still running, a body too large
+        for (status in listOf(409, 413)) {
+            val pipeline = HttpActionRunner(FakeTransport { json(status, """{"error":"refused"}""") })
+            assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { pipeline.run(CatalogQuery()) }.error, "$status")
+        }
+        val teapot = HttpActionRunner(FakeTransport { json(418, "") })
+        assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { teapot.run(CatalogQuery()) }.error)
     }
 
     @Test

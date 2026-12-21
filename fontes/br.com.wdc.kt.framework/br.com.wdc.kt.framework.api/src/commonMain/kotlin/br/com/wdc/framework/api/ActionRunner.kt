@@ -54,7 +54,10 @@ interface ActionTransport {
  * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
  * error when the action declares the code or it is one of [Api.Error]. A failure without a code — the server's
  * pipeline answered before the action (a refused token, the per-minute limit) — is the [Api.Error] of its status.
- * Anything else is a mismatch between the two ends: [IllegalStateException].
+ * Any other failure is the server's mistake, or a mismatch between the two ends: a code the action does not declare,
+ * or a failure without a code of no [Api.Error] status, is [Api.Error.INTERNAL], with what came in its message, for the
+ * log; a gateway's answer without a code (502, 504) is [Api.Error.UNAVAILABLE]. A success whose body is not what the
+ * action declares is [IllegalStateException].
  */
 class HttpActionRunner(
     private val transport: ActionTransport,
@@ -102,17 +105,23 @@ class HttpActionRunner(
         }
         if (body != null) {
             val error = contract.error(body.code)
-                ?: return IllegalStateException("$contract answered ${body.code}, which the action does not declare: ${body.message}")
+                ?: return ApiException(Api.Error.INTERNAL, "$contract answered ${body.code}, which the action does not declare: ${body.message}")
             return ApiException(error, body.message, body.params)
         }
         val error = Api.Error.entries.firstOrNull { it.status == answer.status }
-            ?: return IllegalStateException("$contract answered ${answer.status} without a failure body")
+            ?: return ApiException(
+                if (answer.status in GATEWAY_FAILURES) Api.Error.UNAVAILABLE else Api.Error.INTERNAL,
+                "$contract answered ${answer.status} without a failure body",
+            )
         val retryAfter = answer.header("Retry-After")
         val params = if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null) mapOf("seconds" to retryAfter) else emptyMap()
         return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), params)
     }
 
     companion object {
+        /** A gateway's answers when the server is out of reach, but for 503, which is already [Api.Error.UNAVAILABLE]. */
+        private val GATEWAY_FAILURES = setOf(502, 504)
+
         /** Where the server's actions are, unless said otherwise. */
         const val DEFAULT_BASE_PATH = "/api"
     }
