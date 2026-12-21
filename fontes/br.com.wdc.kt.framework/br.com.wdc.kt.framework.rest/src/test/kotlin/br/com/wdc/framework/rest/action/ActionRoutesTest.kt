@@ -120,6 +120,18 @@ class ActionRoutesTest {
     }
 
     @Test
+    fun aFailureTheActionDoesNotDeclare_reachesTheClientAsTheServersMistake() = runBlocking<Unit> {
+        // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND: the server answers api.INTERNAL, not the code
+        shop.undeclared = true
+        val response = server.client().bearer("user-jane").post("/api/orders", """{"customer":"jane","items":["ball"]}""")
+        assertEquals(500, response.status)
+        assertEquals("api.INTERNAL", response.json().asJsonObject["code"].asString)
+        val e = assertFailsWith<ApiException> { HttpActionRunner(Transport(token = "user-jane")).run(PlaceOrder(ball)) }
+        assertEquals(Api.Error.INTERNAL, e.error)
+        assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the server's log")
+    }
+
+    @Test
     fun aMalformedRequest_isInvalidInput_andRunsNothing() {
         val client = server.client().bearer("user-jane")
         for (body in listOf("""{"customer":"jane"}""", """{"customer":"jane","items":[1}""", "[]", "")) {

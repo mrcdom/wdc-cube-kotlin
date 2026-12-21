@@ -12,12 +12,14 @@ class ShopImpls {
     var placed = 0
     var offline = false
     var failing = false
+    var undeclared = false
 
     val registry = ApiRegistry<String>().apply {
         on(PlaceOrder) { action ->
             placed++
             if (offline) throw OfflineException(null)
             if (failing) error("a bug")
+            if (undeclared) throw ApiException(OrderStructs.Error.NOT_FOUND, "No such order 7")
             if (action.order.items.isEmpty()) throw ApiException(OrderStructs.Error.EMPTY_ORDER)
             if ("sold out" in action.order.items) throw ApiException(OrderStructs.Error.SOLD_OUT, "No balls left", mapOf("item" to "ball"))
             val id = orders.size + 1L
