@@ -64,6 +64,9 @@ class PendingLoadsTest {
 
     private class Loader(app: LoadingApplication) : AbstractCubePresenter<LoadingApplication, EmptyScope>(app, EmptyScope()) {
         val load = delivery<String> {}
+
+        /** A load that only completes the screen. */
+        val extra = delivery<String> {}.complementary()
     }
 
     private val registry = RemoteApplicationRegistry(::LoadingApplication)
@@ -97,6 +100,16 @@ class PendingLoadsTest {
 
     private fun pendingOf(message: String) = JsonParser.parseString(message).asJsonObject["pending"]?.asBoolean
 
+    private fun uriOf(message: String) = JsonParser.parseString(message).asJsonObject["uri"]?.asString
+
+    /** The bridges' keep-alive: event 2 of the browser's view, nothing the user did. */
+    private fun keepAlive(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(
+        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.VSID}:2")),
+    )
+
+    /** A ping, answered with whatever is owed. */
+    private fun ping(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
+
     @Test
     fun aMessageSent_whileALoadIsOnItsWay_saysMoreIsComing_andTheFlushAfterItSaysNothingIs() {
         val toClient = LinkedBlockingQueue<String>()
@@ -125,5 +138,76 @@ class PendingLoadsTest {
 
         val first = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertNull(pendingOf(first), first)
+    }
+
+    @Test
+    fun aComplementaryLoad_aloneSaysNothing() {
+        val toClient = LinkedBlockingQueue<String>()
+        val app = newApp("complementary-load", toClient)
+        val answer = CompletableDeferred<String>()
+
+        app.loader.extra.start { answer.await() }
+        hello(app)
+
+        val first = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+        assertNull(pendingOf(first), first)
+        answer.complete("done")
+    }
+
+    @Test
+    fun nothingMoreIsComing_onceTheCountedLoadsAreAnswered_whileAComplementaryOneStillRuns() {
+        val toClient = LinkedBlockingQueue<String>()
+        val app = newApp("counted-and-complementary", toClient)
+        registry.startFlushing()
+        val counted = CompletableDeferred<String>()
+        val complementary = CompletableDeferred<String>()
+
+        app.loader.load.start { counted.await() }
+        app.loader.extra.start { complementary.await() }
+        hello(app)
+        assertEquals(true, pendingOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))))
+
+        counted.complete("done")
+        val settled = assertNotNull(toClient.poll(2, TimeUnit.SECONDS), "the flush that says nothing more is coming")
+        assertEquals(false, pendingOf(settled), settled)
+        complementary.complete("done")
+    }
+
+    @Test
+    fun aKeepAlive_isNotHeld_whileALoadIsOnItsWay() {
+        val toClient = LinkedBlockingQueue<String>()
+        val app = newApp("keep-alive-while-loading", toClient)
+        app.remote.updateHistory()
+        val answer = CompletableDeferred<String>()
+        hello(app)
+        assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+
+        app.loader.load.start { answer.await() }
+        keepAlive(app, 1.0)
+        val keepAlive = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+        assertEquals(true, pendingOf(keepAlive), keepAlive)
+        assertNull(uriOf(keepAlive), "without the address, a client draws it at once: $keepAlive")
+        answer.complete("done")
+    }
+
+    @Test
+    fun theAddressGoes_afterItIsPublished_andAfterAHandshake_notInAKeepAlive() {
+        val toClient = LinkedBlockingQueue<String>()
+        val app = newApp("address-sent", toClient)
+        app.remote.updateHistory()
+
+        hello(app)
+        val address = assertNotNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the handshake's answer")
+
+        keepAlive(app, 1.0)
+        val keepAlive = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
+        assertNull(uriOf(keepAlive), "nothing the user did: $keepAlive")
+
+        app.remote.updateHistory()
+        ping(app, 2.0)
+        assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "published again, the same address goes again")
+
+        hello(app)
+        assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "a new connection is told it")
     }
 }

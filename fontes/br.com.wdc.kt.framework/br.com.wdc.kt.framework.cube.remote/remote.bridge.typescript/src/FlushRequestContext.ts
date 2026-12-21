@@ -53,8 +53,8 @@ export class FlushRequestContext {
   private submittingTimeout = 0
   private userRequestIds = new Set<number>()
   /**
-   * The messages held since a navigation's message that said more is coming (`"pending": true` with a new `uri`), in
-   * the order they came; `null` when nothing is held. They are drawn together when one comes that does not say so, or
+   * The messages held since one that followed a step of the user's and said more is coming (`"pending": true` with a
+   * `uri`), in the order they came; `null` when nothing is held. They are drawn together when one comes that does not say so, or
    * after `PENDING_HOLD_MS`: the user sees the screen they were on, then the new one with its data.
    */
   private held: HostMessage[] | null = null
@@ -317,16 +317,16 @@ export class FlushRequestContext {
       me.hold(response)
 
       me.flush()
-      // a held screen stays busy: the user does not act on the one being left
+      // a held screen stays busy: the user does not act on a screen whose data is still coming
       me.setSubmitting(me.userRequestIds.size > 0 || me.held !== null)
     }
   }
 
   /**
-   * Draws `response`, or holds it: a navigation's message that says more is coming is held, with the ones after it,
-   * until one does not say so or `PENDING_HOLD_MS` pass. A navigation is a message whose place (its `uri` up to the
-   * `?`) is not the one shown: the host sends the `uri` with every answer, and an action that only changes the
-   * parameters (another page of a list) stays on the same screen, drawn at once.
+   * Draws `response`, or holds it: a message that follows a step of the user's (the host sends `uri` with it) and says
+   * more is coming is held, with the ones after it, until one does not say so or `PENDING_HOLD_MS` pass. Which loads
+   * the screen waits for is the presenter's to say: one that only completes the screen is not counted, and does not
+   * make the host say so (`Delivery.complementary`).
    */
   private hold(response: HostMessage) {
     const pending = response.pending === true
@@ -337,7 +337,7 @@ export class FlushRequestContext {
       }
       return
     }
-    if (pending && response.uri && placeOf(response.uri) !== placeOf(this.app.path)) {
+    if (pending && response.uri) {
       this.held = [response]
       this.holdTimer = window.setTimeout(() => this.drawHeld(), PENDING_HOLD_MS)
       return
@@ -460,13 +460,4 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = window.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
-}
-
-/** The place an address names: the `uri` up to its parameters. */
-function placeOf(uri: string | null | undefined): string {
-  if (!uri) {
-    return ''
-  }
-  const q = uri.indexOf('?')
-  return q === -1 ? uri : uri.substring(0, q)
 }

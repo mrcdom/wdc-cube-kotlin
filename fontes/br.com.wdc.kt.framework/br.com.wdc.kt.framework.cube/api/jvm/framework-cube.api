@@ -219,6 +219,7 @@ public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
 
 public final class br/com/wdc/framework/cube/Delivery {
 	public final fun cancel ()V
+	public final fun complementary ()Lbr/com/wdc/framework/cube/Delivery;
 	public final fun start (Lkotlin/jvm/functions/Function1;)V
 }
 

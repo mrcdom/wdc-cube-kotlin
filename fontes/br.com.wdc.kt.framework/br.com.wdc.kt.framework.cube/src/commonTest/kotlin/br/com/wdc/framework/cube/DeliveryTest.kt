@@ -40,6 +40,13 @@ class DeliveryTest {
 
         val alerts = mutableListOf<String?>()
 
+        /** How many times every counted load was answered. */
+        var settled = 0
+
+        override fun deliveriesSettled() {
+            settled++
+        }
+
         override fun startOffTurn(call: suspend () -> Unit) {
             offTurn.launch { call() }
         }
@@ -54,6 +61,9 @@ class DeliveryTest {
 
         /** With the default failure: it goes on as an action's would. */
         val plain = delivery<String> { scope.rows = listOf(it) }
+
+        /** A load that only completes the screen. */
+        val extra = delivery<String> { scope.rows = listOf(it) }.complementary()
 
         /** An answer its handler cannot take. */
         val picky = delivery<String> { throw IllegalArgumentException("cannot show $it") }
@@ -104,6 +114,45 @@ class DeliveryTest {
         runCurrent()
         assertEquals(1, calls)
         assertEquals(listOf("a"), app.list.scope.rows)
+    }
+
+    @Test
+    fun aComplementaryLoad_isNotCounted_andIsStillAnswered() = runTest {
+        val app = appAtTheList()
+        val counted = CompletableDeferred<List<String>>()
+        val complementary = CompletableDeferred<String>()
+
+        app.list.load.start { counted.await() }
+        app.list.extra.start { complementary.await() }
+        runCurrent()
+        assertEquals(1, app.deliveriesPending, "only the load the screen waits for")
+
+        counted.complete(listOf("a"))
+        runCurrent()
+        assertEquals(0, app.deliveriesPending)
+        assertEquals(1, app.settled, "settled once the counted load is answered")
+        complementary.complete("b")
+        runCurrent()
+        assertEquals(listOf("b"), app.list.scope.rows, "the complementary answer is applied as any other")
+        assertEquals(0, app.deliveriesPending)
+        assertEquals(1, app.settled, "not again for the complementary one")
+    }
+
+    @Test
+    fun aFailedNavigation_startsNeitherACountedNorAComplementaryLoad() = runTest {
+        val app = App()
+        app.offTurn = this
+        var calls = 0
+        app.onApply = { list ->
+            list.load.start { calls++; listOf("a") }
+            list.extra.start { calls++; "b" }
+        }
+        app.listFails = true
+
+        assertFailsWith<IllegalStateException> { app.flip(LIST) }
+        runCurrent()
+        assertEquals(0, calls)
+        assertEquals(0, app.deliveriesPending)
     }
 
     @Test

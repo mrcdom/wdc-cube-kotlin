@@ -1,7 +1,7 @@
 # 0050. A load runs off the turn of the actions, and its answer comes in a turn of its own
 
 - **Date:** 2026-12-20
-- **Status:** Accepted; ports the first part of decision 0044 of the Java framework to Kotlin (the remote client's notice that more is coming is a decision of its own, to follow). Builds on [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
+- **Status:** Accepted; ports the first part of decision 0044 of the Java framework to Kotlin (the remote client's notice that more is coming is a decision of its own, to follow). Builds on [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0055](0055-a-load-the-screen-does-not-need-is-complementary.md): a complementary load is not counted among the pending ones
 
 ## Context
 

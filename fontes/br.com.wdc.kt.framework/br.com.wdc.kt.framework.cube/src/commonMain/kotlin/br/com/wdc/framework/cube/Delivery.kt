@@ -22,6 +22,11 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * What the call needs of the screen is read when it is started, not inside the call: the call runs off the turn,
  * while the actions change the screen. What the answer reads of the screen is the screen as it is when it comes.
  *
+ * While a call is on its way, a remote client is told that more is coming, and holds a navigation until it comes, so
+ * the screen arrives with what it needs ([CubeApplication.deliveriesPending]). A load the screen does not need to show
+ * up — data that only completes it — is [complementary]: it is not counted, the navigation is drawn at once, and its
+ * answer comes after, as any change does. It starts as any other, only once the navigation is accepted.
+ *
  * The calls of one application run at most [CubeApplication.MAX_DELIVERIES_RUNNING] at a time; the others wait off
  * the turn. Where a call runs is the application's choice ([CubeApplication.startOffTurn]).
  */
@@ -35,11 +40,24 @@ class Delivery<T> internal constructor(
     /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
     private val lastStart = AtomicLong(0)
 
+    /** Not counted among the loads a navigation waits for. */
+    private var complementary = false
+
+    /**
+     * Marks the load as one the screen does not wait for: a remote client draws the navigation at once, and the answer
+     * after. Called where the delivery is made, before it starts: `delivery<Page> { … }.complementary()`.
+     */
+    fun complementary(): Delivery<T> {
+        complementary = true
+        return this
+    }
+
     /** Starts [call]; the answer of any earlier start is no longer applied. */
     fun start(call: suspend () -> T) {
         val token = lastStart.incrementAndFetch()
+        val counted = !complementary
         owner.app.afterCommit {
-            owner.app.deliver(call) { value, failure -> answer(token, value, failure) }
+            owner.app.deliver(call, { value, failure -> answer(token, value, failure) }, counted)
         }
     }
 

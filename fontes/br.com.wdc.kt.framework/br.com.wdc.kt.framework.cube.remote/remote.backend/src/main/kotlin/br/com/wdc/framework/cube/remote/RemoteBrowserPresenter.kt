@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractPresenter
+import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
@@ -31,7 +32,10 @@ class RemoteBrowserPresenter(
     init {
         scope.content = content
         scope.onAlertOk = action(1) { dismissAlert() }
-        scope.onKeepAlive = action(2) { session.extendLife() }
+        // the keep-alive is no step of the user's: it runs no guarded action and does not publish the address again,
+        // so its answer carries no `uri` of its own and never starts a hold on the client
+        scope.onKeepAlive = Action { session.extendLife() }
+        onEvent(2) { scope.onKeepAlive() }
         scope.onStart = actionOf(-1, FormParam.string("p.path")) { start(it) }
         scope.onHistoryChanged = actionOf(-2, FormParam.string("p.path")) { goTo(it) }
     }
