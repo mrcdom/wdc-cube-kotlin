@@ -298,6 +298,8 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 }
 ```
 
+The catalog is checked when the session is made: two scopes with the same vid, or one with the browser's (`BrowserScope.VID`), are refused, naming the scopes; a scope without a vid fails when it is first shown, naming it.
+
 `viewOf(scope)` creates a view the first time a scope that holds its scope is written: it registers it in the view map by instance id, installs its updater in the scope (`scope.setUpdater(view.updater)`) and marks it dirty for its first drawing. From then on each change of the scope marks it dirty, and it goes out in the next message. The browser's view (instance `:0`) is the top one; every other view is asked for by the view that holds its scope.
 
 **Writing a scope is drawing it**, and that is where a scope that left is noticed. `RemoteViewImpl` does four things, all generic:
