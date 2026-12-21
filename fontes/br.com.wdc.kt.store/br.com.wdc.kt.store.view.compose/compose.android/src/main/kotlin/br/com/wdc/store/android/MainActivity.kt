@@ -16,8 +16,8 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.AndroidKeystoreClientStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
+        app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -60,11 +60,11 @@ class MainActivity : ComponentActivity() {
 }
 
 private class AndroidRootPresenter(
-    private val persistentStorage: AndroidPersistentSessionStorage,
+    private val persistentStorage: AndroidKeystoreClientStorage,
     override val actions: ActionRunner,
 ) : RootPresenter() {
 
-    override fun createSessionStorage(): SessionStorage = persistentStorage
+    override fun clientPersistentStore(): ClientStorage = persistentStorage
 }
 
 private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {

@@ -139,6 +139,8 @@ class RemoteViewsAcrossTheMeshTest {
     private fun remoteViewOn(b: Node, userName: String): RemoteRootPresenter {
         AuthenticationService.BEAN.set(b.auth)
         val app = registryB.getOrCreate(RemoteAppSecurity.newSessionId(), emptyMap()) as RemoteRootPresenter
+        // a session goes where its client is with the first message after the handshake: here, with no client, at once
+        runBlocking { app.remote.safeGo(null) }
         val login = app.scope.content as? LoginScope ?: fail("a new remote view shows the login")
         login.userName = userName
         login.password = userName

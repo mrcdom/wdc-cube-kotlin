@@ -11,7 +11,7 @@ The webpack proxy forwards `/api/*` and `/image/*` to the backend on port 8080 (
 `./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm`; the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through the session's actions, `/api/auth/*`).
 
 - **Language:** the browser's (`Locale.current`): Brazilian Portuguese or, for any other, US English.
-- **Session:** the app's API session (`app.session`, `StoreSession`) lives in memory; only the persistent token of the sign-in is kept in `window.sessionStorage`, so a reload opens a new session with it (`app.resumeSession()`) and the tab's end forgets it. When the server no longer renews the session, the app goes back to the login with a notice.
+- **Session:** the app's API session (`app.session`, `StoreSession`) lives in memory; only the persistent token of the sign-in is kept, in `window.localStorage` through the secure view of `BrowserClientStorage` (namespace `store.compose-web:`; AES-256-GCM under a key the page cannot export, kept in IndexedDB), so a reload or a later visit opens a new session with it (`app.resumeSession()`). The saved cart is in `window.sessionStorage` and ends with the tab. `main()` reads both storages first (their factories suspend), then starts the app. When the server no longer renews the session, the app goes back to the login with a notice.
 - **Address:** the place and its parameters are in the hash (`#home`, `#product?pr-id=1&sign=…`). The first navigation, and every change of the hash (back, forward, an edited address), run as an action of the application (`RootPresenter.launchNavigation`): an address change waits for the action in progress instead of navigating in the middle of it.
 - **Headless testing:** Compose draws on a canvas through WebGL; headless Chrome needs `--use-angle=swiftshader --enable-unsafe-swiftshader` (not `--disable-gpu`).
 
@@ -73,7 +73,7 @@ verified after login).
 ### Session Restore (F5)
 
 On page refresh, the session is resumed from the persistent token kept in
-session storage **before** the first address is verified (`app.resumeSession()`,
+the browser's storage **before** the first address is verified (`app.resumeSession()`,
 first thing in the initial `launchNavigation` of `main()`): the new session
 brings the user's secret again. This ensures that URLs signed with the user's
 secret are verified correctly, without falling back to the anonymous key.
@@ -88,7 +88,7 @@ back to the current place, or to the root when there is none yet.
 | Secret generation | `IntentSecretStore.kt` | `getOrCreate(userId)` — persists in `EN_USER_INTENT_SECRET` |
 | Transport in auth | `SignedIn.intentSignKey` (`:store-api`, `session`) | field in the login/resume/refresh JSON |
 | Client storage | `StoreSession.kt` (`:store-presentation`) | `intentSignKey`, in memory |
-| F5 persistence | `RootPresenter.kt` | the persistent token only (`AUTH_TOKEN_KEY`) |
+| F5 persistence | `RootPresenter.kt` | the persistent token only (`AUTH_TOKEN_KEY`, in `clientPersistentStore().secure()`) |
 | Restore before go | `Main.kt` | `app.resumeSession()` in `main()`, before the first address |
 | Local signing | `Main.kt` | `signIntent()` → `CryptoProvider.hmacSha256()` + `Base62` |
 | Local verification | `Main.kt` | `verifyIntent()` — tries the user's secret, anonymous fallback |

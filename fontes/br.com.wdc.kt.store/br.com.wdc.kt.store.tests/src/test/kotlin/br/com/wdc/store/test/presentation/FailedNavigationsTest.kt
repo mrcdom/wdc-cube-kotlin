@@ -1,8 +1,8 @@
 package br.com.wdc.store.test.presentation
 
 import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductRepository
@@ -45,17 +45,18 @@ class FailedNavigationsTest {
     }
 
     /** A session whose saved cart cannot be read the next [failures] times. */
-    private class FlakyCart(private val real: SessionStorage, var failures: Int) : SessionStorage by real {
-        override fun getString(key: String, defaultValue: String?): String? {
+    private class FlakyCart(private val real: ClientStorage, var failures: Int) : ClientStorage by real {
+        override fun get(key: String): String? {
             if (key == HomePresenter.CART_KEY && failures > 0) {
                 failures--
                 throw IllegalStateException("the saved cart cannot be read")
             }
-            return real.getString(key, defaultValue)
+            return real.get(key)
         }
     }
 
-    private val session = JvmSessionStorage()
+    private val sessionStore = InMemoryClientStorage()
+    private val persistentStore = InMemoryClientStorage()
     private val apps = ArrayList<RootPresenterMock>()
     private val products: ProductRepository = ProductRepository.BEAN.get()
 
@@ -65,7 +66,7 @@ class FailedNavigationsTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp(storage: SessionStorage = session) = RootPresenterMock(storage).also { apps += it }
+    private fun newApp(storage: ClientStorage = sessionStore) = RootPresenterMock(storage, persistentStore).also { apps += it }
 
     private fun home(app: RootPresenterMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
 
@@ -82,7 +83,7 @@ class FailedNavigationsTest {
         runBlocking {
             val app = newApp(
                 FlakyCart(
-                    real = session,
+                    real = sessionStore,
                     failures = 1,
                 ),
             )
@@ -94,7 +95,7 @@ class FailedNavigationsTest {
             assertEquals(8, login.error?.code)
             assertEquals(false, login.loading)
             assertNull(app.subject, "nobody is left signed in on the login")
-            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY), "nor kept for the next run")
+            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "nor kept for the next run")
 
             // nothing is left waiting: entering again gets to the home
             withTimeout(5_000) { login.onEnter() }
@@ -108,7 +109,7 @@ class FailedNavigationsTest {
     fun whenTheHomeKeepsFailing_theLoginSaysSo_andNothingIsLeftWaiting() {
         runBlocking {
             val storage = FlakyCart(
-                real = session,
+                real = sessionStore,
                 failures = Int.MAX_VALUE,
             )
             val app = newApp(storage)
@@ -132,7 +133,7 @@ class FailedNavigationsTest {
             enter(first)
             home(first).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
             ProductViewMock.cast(home(first).contentView).scope.onAddToCart(2)
-            assertNotNull(session.getString(HomePresenter.CART_KEY))
+            assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
 
             // the application starts again (a page reload, the app reopened) with the database out of reach
             ProductRepository.BEAN.set(object : ProductRepository by products {
@@ -143,7 +144,7 @@ class FailedNavigationsTest {
             RootKeys(reopened).flip()
 
             assertEquals(0, home(reopened).scope.cartItemCount)
-            assertNotNull(session.getString(HomePresenter.CART_KEY), "the saved cart stays for when it can be read")
+            assertNotNull(sessionStore.get(HomePresenter.CART_KEY), "the saved cart stays for when it can be read")
         }
     }
 

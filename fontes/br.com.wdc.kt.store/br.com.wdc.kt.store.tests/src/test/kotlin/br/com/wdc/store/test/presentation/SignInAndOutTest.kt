@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.presentation
 
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.security.AuthenticationService
@@ -54,7 +54,8 @@ class SignInAndOutTest {
         override suspend fun challenge(userName: String): ChallengeResult = throw failure()
     }
 
-    private val session = JvmSessionStorage()
+    private val sessionStore = InMemoryClientStorage()
+    private val persistentStore = InMemoryClientStorage()
     private val apps = ArrayList<RootPresenterMock>()
     private val users: AuthenticationService = AuthenticationService.BEAN.get()
 
@@ -64,7 +65,7 @@ class SignInAndOutTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp() = RootPresenterMock(session).also { apps += it }
+    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
 
     private fun login(app: RootPresenterMock) = LoginViewMock.cast(app.getRootView()!!.contentView).scope
 
@@ -93,7 +94,7 @@ class SignInAndOutTest {
                 assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
-                assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
+                assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
             }
         }
     }
@@ -157,7 +158,7 @@ class SignInAndOutTest {
             home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
             ProductViewMock.cast(home(app).contentView).scope.onAddToCart(2)
             assertEquals(2, home(app).scope.cartItemCount)
-            assertNotNull(session.getString(HomePresenter.CART_KEY))
+            assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
 
             home(app).scope.onExit()
             app.answer(true)
@@ -165,8 +166,8 @@ class SignInAndOutTest {
             assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
-            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
-            assertNull(session.getString(HomePresenter.CART_KEY))
+            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+            assertNull(sessionStore.get(HomePresenter.CART_KEY))
 
             enter(app, "fulano", "fulano")
 
@@ -199,13 +200,13 @@ class SignInAndOutTest {
     @Test
     fun aKeptTokenThatIsNoLongerGood_startsAtTheLogin_andIsForgotten() {
         runBlocking {
-            session.set(RootPresenter.AUTH_TOKEN_KEY, "not.a.token")
+            persistentStore.set(RootPresenter.AUTH_TOKEN_KEY, "not.a.token")
             val app = newApp()
             HomeKeys(app).flip()
 
             login(app)
             assertNull(app.subject)
-            assertNull(session.getString(RootPresenter.AUTH_TOKEN_KEY))
+            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
         }
     }
 
@@ -215,7 +216,7 @@ class SignInAndOutTest {
             val first = newApp()
             LoginKeys(first).flip()
             enter(first, "fulano", "fulano")
-            assertNotNull(session.getString(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
+            assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
 
             // the next run: nothing asked, a new session for the same user
             val second = newApp()

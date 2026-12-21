@@ -15,8 +15,8 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.IosPersistentSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.IosKeychainClientStorage
 import br.com.wdc.store.domain.security.IosCryptoProvider
 import br.com.wdc.store.api.client.IosHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
@@ -30,7 +30,9 @@ import platform.UIKit.UIViewController
 
 private class IosRootPresenter(override val actions: ActionRunner) : RootPresenter() {
 
-    override fun createSessionStorage(): SessionStorage = IosPersistentSessionStorage()
+    private val persistentStore = IosKeychainClientStorage()
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
 private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {

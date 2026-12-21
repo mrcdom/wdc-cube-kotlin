@@ -7,8 +7,8 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.JsSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.BrowserClientStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JsCryptoProvider
@@ -23,6 +23,8 @@ import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.browser.window
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import mui.material.CssBaseline
 import mui.material.styles.ThemeProvider
 import react.FC
@@ -41,7 +43,14 @@ private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 /** The app's API session: the key that signs the addresses is the signed-in user's. */
 private lateinit var signingSession: StoreSession
 
-private class JsRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+/** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
+private const val STORAGE_NAMESPACE = "store.native-web:"
+
+private class JsRootPresenter(
+    override val actions: ActionRunner,
+    private val sessionStore: ClientStorage,
+    private val persistentStore: ClientStorage,
+) : RootPresenter() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
@@ -79,7 +88,9 @@ private class JsRootPresenter(override val actions: ActionRunner) : RootPresente
         }
     }
 
-    override fun createSessionStorage(): SessionStorage = JsSessionStorage()
+    override fun clientSessionStore(): ClientStorage = sessionStore
+
+    override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
 private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
@@ -93,7 +104,17 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
     return StoreApiClient.connect(transport, JsCryptoProvider(), accessToken)
 }
 
+/** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
 fun main() {
+    MainScope().launch {
+        start(
+            session = BrowserClientStorage.session(STORAGE_NAMESPACE),
+            persistent = BrowserClientStorage.persistent(STORAGE_NAMESPACE),
+        )
+    }
+}
+
+private fun start(session: ClientStorage, persistent: ClientStorage) {
     // Inject subtle scrollbar CSS: thumb is white (invisible) by default, visible on hover
     document.head?.let { head ->
         val style = document.createElement("style")
@@ -113,7 +134,7 @@ fun main() {
     lateinit var app: JsRootPresenter
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = JsRootPresenter(actions)
+    app = JsRootPresenter(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 

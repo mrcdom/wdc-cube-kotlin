@@ -11,7 +11,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
+import br.com.wdc.framework.commons.storage.AndroidKeystoreClientStorage
 import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
         RootViewAndroid.appContext = this
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidNativeRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
+        app = AndroidNativeRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives

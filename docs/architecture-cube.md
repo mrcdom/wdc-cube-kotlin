@@ -316,6 +316,7 @@ Abstract base class that holds the global application state:
 - **`afterCommit(effect)`**: runs an effect once the navigation in progress is accepted (at once when none runs); a navigation that fails never runs it (see Rollback)
 - **`startOffTurn(call)`**: where the call of a `Delivery` runs, off the turn of the actions (a coroutine of the application's own on `Dispatchers.Default` by default; overridable); at most `MAX_DELIVERIES_RUNNING` (4) run at once (see Rollback)
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
+- **`clientSessionStore()`** and **`clientPersistentStore()`**: what the application keeps on the client (`ClientStorage`, from `framework-commons`) — the session's, gone when the client closes (the browser's tab, the app's process), and the persistent one, kept across runs, whose `secure()` view is for what must be ciphered at rest. Both open, and in memory unless the application gives others: each platform's entry point gives what fits it, and a remote view's are kept in the user's browser ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The WDC Store keeps the persistent sign-in's token in `clientPersistentStore().secure()` and the cart in `clientSessionStore()`
 
 ```kotlin
 abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
@@ -338,6 +339,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     fun getPresenter(placeId: Int): CubePresenter?
     open fun release()
     open fun updateHistory()
+
+    open fun clientSessionStore(): ClientStorage
+    open fun clientPersistentStore(): ClientStorage
 
     open fun commitComputedState()
     open fun alertUnexpectedError(logger: Log, message: String, e: Throwable)

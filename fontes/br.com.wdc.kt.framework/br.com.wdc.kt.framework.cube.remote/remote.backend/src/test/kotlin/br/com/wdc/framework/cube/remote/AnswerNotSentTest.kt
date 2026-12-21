@@ -52,22 +52,24 @@ class AnswerNotSentTest {
                 "protocol" to RemoteProtocol.VERSION,
             ),
         )
+        // the first message after the handshake starts the session: its answer brings the screen
+        send(mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:2"), "storage" to emptyMap<String, Any?>()))
         val counter = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
             .first { it["id"].asString == RemoteBrowserPresenter.VSID }["contentViewId"].asString
 
         // a row is added, then removed in a request whose answer does not go out
-        send(mapOf("requestId" to 0.0, "event" to listOf("$counter:2"), counter to mapOf("p.label" to "first")))
+        send(mapOf("requestId" to 1.0, "event" to listOf("$counter:2"), counter to mapOf("p.label" to "first")))
         val row = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }.first { it != counter }
         failing = true
-        assertFailsWith<IOException> { send(mapOf("requestId" to 1.0, "event" to listOf("$row:1"))) }
+        assertFailsWith<IOException> { send(mapOf("requestId" to 2.0, "event" to listOf("$row:1"))) }
 
         // the next answer tells the client to drop the row's view
         failing = false
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 3.0, "ping" to true))
         assertEquals(listOf(row), lastAnswer()["releasedViews"].asJsonArray.map { it.asString })
 
         // once, and no more
-        send(mapOf("requestId" to 3.0, "ping" to true))
+        send(mapOf("requestId" to 4.0, "ping" to true))
         assertEquals(false, lastAnswer().has("releasedViews"))
     }
 }

@@ -3,7 +3,6 @@ package br.com.wdc.store.presentation.presenter
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
@@ -24,6 +23,7 @@ import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlinx.coroutines.CancellationException
@@ -66,7 +66,8 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
             },
     )
 
-    val sessionStorage: SessionStorage by lazy { createSessionStorage() }
+    /** Where the persistent token of the last sign-in is kept: ciphered at rest, across runs. */
+    private val tokenStore get() = clientPersistentStore().secure()
 
     /**
      * The server's actions ([br.com.wdc.store.api.StoreApi]): the only way the presenters reach the
@@ -194,8 +195,9 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         private val LOG = Log.getLogger("RootPresenter")
 
         /**
-         * Where [sessionStorage] keeps the persistent token of the last sign-in, which opens a new session on the next
-         * run ([StoreSession.resume]). Nothing else of the session is kept: its tokens live as long as the app.
+         * The key of the persistent token of the last sign-in, in the persistent store's secure view
+         * ([clientPersistentStore]): it opens a new session on the next run ([StoreSession.resume]). Nothing else of
+         * the session is kept: its tokens live as long as the app.
          */
         const val AUTH_TOKEN_KEY = "auth.token"
 
@@ -216,8 +218,6 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         )
     }
 
-    protected abstract fun createSessionStorage(): SessionStorage
-
     /**
      * Deciphers what a remote view sent ciphered with the session's key (the password typed at the login). Only the
      * remote host has that key: in an app whose views run in the same process, nothing comes ciphered, and nothing
@@ -230,7 +230,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
 
     /**
      * The user signed in ([StoreSession.signIn]): keeps who it is, and the persistent token for the next runs
-     * ([sessionStorage]).
+     * ([AUTH_TOKEN_KEY]).
      */
     open fun startSession(signedIn: SignedIn) {
         subject = Subject().also {
@@ -238,7 +238,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
             it.nickName = signedIn.user.name
             it.roles = signedIn.user.roles.toSet()
         }
-        signedIn.persistentToken?.let { sessionStorage.set(AUTH_TOKEN_KEY, it) }
+        signedIn.persistentToken?.let { tokenStore.set(AUTH_TOKEN_KEY, it) }
     }
 
     /**
@@ -247,7 +247,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      */
     suspend fun undoSignIn() {
         try {
-            session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
+            session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
         } finally {
             forgetSubject()
         }
@@ -258,9 +258,10 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * even the saved cart.
      */
     suspend fun endSession() {
-        session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
+        session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
         subject = null
-        sessionStorage.clear()
+        tokenStore.remove(AUTH_TOKEN_KEY)
+        clientSessionStore().remove(HomePresenter.CART_KEY)
     }
 
     /**
@@ -272,7 +273,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         if (subject == null) return
         LOG.info("The session of user {} was lost", subject?.id)
         // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
-        val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)
+        val persistentToken = tokenStore.get(AUTH_TOKEN_KEY)
         forgetSubject()
         launchNavigation {
             if (persistentToken != null) session.signOut(persistentToken)
@@ -289,7 +290,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     suspend fun expireSession() {
         if (subject == null) return
         LOG.info("The session of user {} expired", subject?.id)
-        session.signOut(sessionStorage.getString(AUTH_TOKEN_KEY))
+        session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
         forgetSubject()
         goToLoginExpired()
     }
@@ -298,7 +299,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     private fun forgetSubject() {
         subject = null
         session.clear()
-        sessionStorage.remove(AUTH_TOKEN_KEY)
+        tokenStore.remove(AUTH_TOKEN_KEY)
     }
 
     private suspend fun goToLoginExpired() {
@@ -317,7 +318,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     suspend fun resumeSession() {
         if (resumeTried || subject != null) return
         resumeTried = true
-        val token = sessionStorage.getString(AUTH_TOKEN_KEY) ?: return
+        val token = tokenStore.get(AUTH_TOKEN_KEY) ?: return
         val signedIn = try {
             session.resume(token)
         } catch (e: CancellationException) {
@@ -328,7 +329,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         }
         if (signedIn == null) {
             LOG.info("The persistent token is no longer good")
-            sessionStorage.remove(AUTH_TOKEN_KEY)
+            tokenStore.remove(AUTH_TOKEN_KEY)
             return
         }
         startSession(signedIn)

@@ -1,7 +1,7 @@
 # 0055. A load the screen does not need is complementary
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) (which loads count among the pending ones) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md) (when the host sends the address, and which messages a remote client holds); follows decision 0053 of the Java framework, which its maintainers suggested for this one in their answer to a report of ours, and the Java host's rule for the address
+- **Status:** Accepted; amended by [0056](0056-what-the-application-keeps-on-the-client.md) (the answer to a session's first handshake carries only the key and the version). Amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) (which loads count among the pending ones) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md) (when the host sends the address, and which messages a remote client holds); follows decision 0053 of the Java framework, which its maintainers suggested for this one in their answer to a report of ours, and the Java host's rule for the address
 
 ## Context
 

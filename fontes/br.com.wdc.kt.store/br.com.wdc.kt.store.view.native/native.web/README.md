@@ -97,7 +97,7 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
 
 ### Session
 
-The API session lives in memory (`app.session`); only the persistent token of the sign-in is kept in `window.sessionStorage` (`JsSessionStorage`): it survives a reload and ends with the tab. `Main.kt` resumes the session with it (`app.resumeSession()`) before the first address is verified, so an address signed with the user's secret (`app.session.intentSignKey`) verifies. When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired.
+The API session lives in memory (`app.session`); only the persistent token of the sign-in is kept, in `window.localStorage` through the secure view of `BrowserClientStorage` (namespace `store.native-web:`; AES-256-GCM under a key the page cannot export, kept in IndexedDB): it survives a reload and a later visit. The saved cart is in `window.sessionStorage` and ends with the tab. `main()` reads both storages first (their factories suspend), then starts the app. `Main.kt` resumes the session with it (`app.resumeSession()`) before the first address is verified, so an address signed with the user's secret (`app.session.intentSignKey`) verifies. When the server no longer renews the session, the application forgets the user and goes to the login, which says that the session expired.
 
 ## How to build and run
 

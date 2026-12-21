@@ -92,6 +92,8 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Lkotlinx/coroutines/Deferred;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun clientPersistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public fun clientSessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public fun commitComputedState ()V
 	protected fun deliveriesSettled ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

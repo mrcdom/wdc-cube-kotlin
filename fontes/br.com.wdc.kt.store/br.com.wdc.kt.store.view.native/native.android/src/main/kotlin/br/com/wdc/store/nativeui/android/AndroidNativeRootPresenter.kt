@@ -1,8 +1,8 @@
 package br.com.wdc.store.nativeui.android
 
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.commons.storage.AndroidPersistentSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.AndroidKeystoreClientStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
@@ -31,13 +31,13 @@ import kotlin.reflect.KClass
  * everything here.
  */
 class AndroidNativeRootPresenter(
-    private val persistentStorage: AndroidPersistentSessionStorage,
+    private val persistentStorage: AndroidKeystoreClientStorage,
     override val actions: ActionRunner,
 ) : RootPresenter() {
 
     override fun updateHistory() { /* No browser history on Android */ }
 
-    override fun createSessionStorage(): SessionStorage = persistentStorage
+    override fun clientPersistentStore(): ClientStorage = persistentStorage
 
     /** The UI texts in the device's language (pt-BR or, for any other, en-US), read once when the app starts. */
     val messages: Messages = Messages.of(Locale.getDefault().toLanguageTag())

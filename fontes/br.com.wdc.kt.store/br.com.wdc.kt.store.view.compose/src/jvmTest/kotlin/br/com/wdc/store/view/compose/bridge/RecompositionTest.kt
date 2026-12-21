@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
-import br.com.wdc.framework.commons.storage.SessionStorage
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import kotlinx.coroutines.runBlocking
@@ -33,7 +32,6 @@ import kotlin.test.assertNotSame
 class RecompositionTest {
 
     private class TestApp : RootPresenter() {
-        override fun createSessionStorage(): SessionStorage = error("not used")
         override val actions: ActionRunner get() = error("not used")
     }
 

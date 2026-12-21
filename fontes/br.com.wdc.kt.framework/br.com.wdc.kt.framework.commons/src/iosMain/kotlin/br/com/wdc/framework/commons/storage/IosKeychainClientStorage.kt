@@ -12,7 +12,6 @@ import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFMutableDictionaryRef
 import platform.CoreFoundation.CFRelease
-import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
@@ -36,32 +35,21 @@ import platform.Security.kSecAttrService
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
 import platform.Security.kSecMatchLimit
-import platform.Security.kSecMatchLimitAll
 import platform.Security.kSecMatchLimitOne
-import platform.Security.kSecReturnAttributes
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 
 /**
- * The session kept across launches, in the iOS Keychain: what the app keeps there is a session — tokens, the key that
- * signs its addresses —, so it is not left in plain files. Each value is a generic-password item of the service
- * [service], readable only on this device after its first unlock, and left out of backups.
+ * The persistent storage of an iOS app, in the Keychain: it is its own [secure] view. Each value is a
+ * generic-password item of the service [service], readable only on this device after its first unlock, and left out of
+ * backups.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-class IosPersistentSessionStorage(
+class IosKeychainClientStorage(
     private val service: String = "wdc_session"
-) : SessionStorage {
+) : ClientStorage {
 
-    override fun getString(key: String, defaultValue: String?): String? = read(key) ?: defaultValue
-
-    override fun getInt(key: String, defaultValue: Int?): Int? = read(key)?.toIntOrNull() ?: defaultValue
-
-    override fun getLong(key: String, defaultValue: Long?): Long? = read(key)?.toLongOrNull() ?: defaultValue
-
-    override fun getDouble(key: String, defaultValue: Double?): Double? = read(key)?.toDoubleOrNull() ?: defaultValue
-
-    override fun getBoolean(key: String, defaultValue: Boolean?): Boolean? =
-        read(key)?.toBooleanStrictOrNull() ?: defaultValue
+    override fun get(key: String): String? = read(key)
 
     override fun set(key: String, value: String?) {
         remove(key)
@@ -77,38 +65,11 @@ class IosPersistentSessionStorage(
         check(status == errSecSuccess) { "The Keychain refused to keep '$key' (OSStatus $status)" }
     }
 
-    override fun set(key: String, value: Int?) = set(key, value?.toString())
-
-    override fun set(key: String, value: Long?) = set(key, value?.toString())
-
-    override fun set(key: String, value: Double?) = set(key, value?.toString())
-
-    override fun set(key: String, value: Boolean?) = set(key, value?.toString())
-
     override fun remove(key: String) {
         withQuery(key) { query, _ -> SecItemDelete(query) }
     }
 
-    override fun clear() {
-        withQuery(null) { query, _ -> SecItemDelete(query) }
-    }
-
-    override fun keys(): Set<String> = memScoped {
-        val result = alloc<CFTypeRefVar>()
-        val status = withQuery(null) { query, _ ->
-            CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitAll)
-            CFDictionaryAddValue(query, kSecReturnAttributes, kCFBooleanTrue)
-            SecItemCopyMatching(query, result.ptr)
-        }
-        if (status != errSecSuccess) return emptySet()
-        val items = CFBridgingRelease(result.value) as? List<*> ?: return emptySet()
-        val account = CFBridgingRelease(CFRetain(kSecAttrAccount))
-        items.mapNotNull { (it as? Map<*, *>)?.get(account)?.toString() }.toSet()
-    }
-
-    override fun contains(key: String): Boolean = read(key) != null
-
-    override val size: Int get() = keys().size
+    override fun secure(): ClientStorage = this
 
     private fun read(key: String): String? = memScoped {
         val result = alloc<CFTypeRefVar>()

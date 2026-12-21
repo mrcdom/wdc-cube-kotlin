@@ -69,6 +69,39 @@ async function withServerKey(message: Record<string, unknown>) {
   return message
 }
 
+/** The page's store of a scope of the protocol's `storage`. */
+function storeOf(client: ScopeCoordinator, scope: string) {
+  if (scope === 'session') return client.sessionStore
+  if (scope === 'persistent') return client.persistentStore
+  if (scope === 'persistent-secure') return client.persistentStore.secure
+  throw new Error(`no storage scope ${scope}`)
+}
+
+/** [message] with its `storage` deciphered with the connection's key: a fixture names the values in clear. */
+async function storagePlain(client: ScopeCoordinator, message: Record<string, unknown>) {
+  const storage = message.storage as Record<string, Record<string, string>> | undefined
+  if (storage) {
+    for (const entries of Object.values(storage)) {
+      for (const [key, value] of Object.entries(entries)) entries[key] = await client.dataSecurity.b64Decipher(value)
+    }
+  }
+  return message
+}
+
+/** [message] with its `storage` ciphered with the connection's key, as a host sends it; `null` stays a removal. */
+async function storageCiphered(client: ScopeCoordinator, message: Record<string, unknown>) {
+  const storage = message.storage as Record<string, Record<string, string | null>> | undefined
+  if (storage) {
+    // the key of the handshake the client is completing
+    for (const entries of Object.values(storage)) {
+      for (const [key, value] of Object.entries(entries)) {
+        if (value !== null) entries[key] = await client.dataSecurity.b64Cipher(value)
+      }
+    }
+  }
+  return message
+}
+
 async function runFixture(fixture: { steps: Record<string, any>[] }) {
   const matcher = new FixtureMatcher()
   let client: ScopeCoordinator | null = null
@@ -77,13 +110,14 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   let reloaded = false
   // a new tab, with Web Crypto even if the last fixture failed without it
   sessionStorage.clear()
+  localStorage.clear()
   delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 
   const nextSent = async () => {
     for (let attempt = 0; attempt < 250; attempt++) {
       while (socket && seen < socket.sent.length) {
         const message = withoutKeepAlives(JSON.parse(socket.sent[seen++]))
-        if (message) return message
+        if (message) return await storagePlain(client!, message)
       }
       await delay(20)
     }
@@ -102,6 +136,11 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
           Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })
         }
         client = new ScopeCoordinator()
+        for (const [scope, entries] of Object.entries(
+          (step.start.kept ?? {}) as Record<string, Record<string, string>>,
+        )) {
+          for (const [key, value] of Object.entries(entries)) storeOf(client, scope).set(key, value)
+        }
         client.reloadPage = () => {
           reloaded = true
         }
@@ -120,9 +159,17 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
           if (message) throw new Error(`expected nothing sent, got ${JSON.stringify(message)}`)
         }
       } else if (step.receive) {
-        const message = await withServerKey(matcher.substitute(step.receive) as Record<string, unknown>)
+        const message = await storageCiphered(
+          client!,
+          await withServerKey(matcher.substitute(step.receive) as Record<string, unknown>),
+        )
         socket!.onmessage!(new MessageEvent('message', { data: JSON.stringify(message) }))
         await delay(50)
+      } else if (step.expectKept) {
+        await delay(50)
+        for (const [scope, entries] of Object.entries(step.expectKept as Record<string, unknown>)) {
+          matcher.match(entries, storeOf(client!, scope).all(), `$.${scope}`)
+        }
       } else if (step.setField) {
         client!.setFormField(step.setField.vsid, step.setField.name, step.setField.value)
       } else if (step.fire) {

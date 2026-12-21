@@ -162,7 +162,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
      * cannot be read (gone, or the network with it) stays out: the home opens without it.
      */
     private suspend fun restoreCart() {
-        val snapshot = CartManager.Snapshot.parse(app.sessionStorage.getString(CART_KEY)) ?: return
+        val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(CART_KEY)) ?: return
         if (snapshot.userId != app.subject?.id) return
         for ((productId, quantity) in snapshot.quantities) {
             try {
@@ -181,9 +181,9 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         val cart = cart ?: return
         val userId = app.subject?.id ?: return
         if (cart.getSize() == 0) {
-            app.sessionStorage.remove(CART_KEY)
+            app.clientSessionStore().remove(CART_KEY)
         } else {
-            app.sessionStorage.set(CART_KEY, cart.snapshot(userId).format())
+            app.clientSessionStore().set(CART_KEY, cart.snapshot(userId).format())
         }
     }
 

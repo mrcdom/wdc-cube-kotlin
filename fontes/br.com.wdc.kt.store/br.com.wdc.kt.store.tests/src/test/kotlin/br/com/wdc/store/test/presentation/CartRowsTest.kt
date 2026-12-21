@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.presentation
 
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.pagination.Page
@@ -279,7 +279,7 @@ class CartRowsTest {
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
             val total = cart().total
             val purchasesBefore = env.purchaseRepo.fetch(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)).map { it.id }
-            assertNotNull(app.sessionStorage.getString(HomePresenter.CART_KEY))
+            assertNotNull(app.clientSessionStore().get(HomePresenter.CART_KEY))
 
             cart().onBuy()
 
@@ -298,7 +298,7 @@ class CartRowsTest {
 
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
-            assertNull(app.sessionStorage.getString(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
+            assertNull(app.clientSessionStore().get(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
         }
     }
 
@@ -401,7 +401,7 @@ class CartRowsTest {
                     userId = DBReset.ADMIN_ID,
                     quantities = mapOf(DBReset.WILSON_BALL_ID to 2),
                 ),
-                CartManager.Snapshot.parse(app.sessionStorage.getString(HomePresenter.CART_KEY)),
+                CartManager.Snapshot.parse(app.clientSessionStore().get(HomePresenter.CART_KEY)),
                 "nor in the cart kept for a reload",
             )
 
@@ -581,7 +581,7 @@ class CartRowsTest {
     fun aSavedCartWithMoreThanTheMost_comesBackAtTheMost_andNobodyIsToldOfWhatTheyDidNotAsk() {
         runBlocking {
             // what the session kept was written by an older version, or by hand: no screen asks for this much
-            val session = JvmSessionStorage()
+            val session = InMemoryClientStorage()
             val saved = CartManager.Snapshot(
                 userId = DBReset.ADMIN_ID,
                 quantities = mapOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY + 1, DBReset.FLASH_DRIVE_2GB_ID to 3),

@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
@@ -42,8 +42,9 @@ class PersistentSignInTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val storage = JvmSessionStorage()
-    private val app = RootPresenterMock(storage)
+    private val sessionStore = InMemoryClientStorage()
+    private val persistentStore = InMemoryClientStorage()
+    private val app = RootPresenterMock(sessionStore, persistentStore)
     private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     private fun dsl() = StoreDSLContext.BEAN.get()
@@ -67,7 +68,7 @@ class PersistentSignInTest {
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
-    private fun keptToken(): String = assertNotNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+    private fun keptToken(): String = assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
 
     private fun digestOf(token: String): String =
         Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray(StandardCharsets.UTF_8)))
@@ -87,7 +88,7 @@ class PersistentSignInTest {
     @Test
     fun theKeptToken_signsTheUserInAgain_onTheNextRun(): Unit = runBlocking {
         signIn()
-        val nextRun = RootPresenterMock(storage)
+        val nextRun = RootPresenterMock(sessionStore, persistentStore)
         try {
             nextRun.resumeSession()
             assertEquals(DBReset.FULANO_ID, nextRun.subject?.id)

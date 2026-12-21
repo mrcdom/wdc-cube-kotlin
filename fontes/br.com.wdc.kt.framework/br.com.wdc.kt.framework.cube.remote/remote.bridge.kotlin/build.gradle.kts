@@ -14,6 +14,7 @@ kotlin {
 
     sourceSets {
         jsMain.dependencies {
+            implementation(project(":framework-commons"))
             implementation(libs.kotlinx.coroutines.core)
         }
         jsTest.dependencies {

@@ -60,6 +60,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0052](0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md) | A presenter asks and tells through the application's dialogs, one at a time, answered in a turn of their own | Accepted |
 | [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) | An action's failure is shown by the text of its code | Accepted |
 | [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) | A failure the action does not declare is `api.INTERNAL` | Accepted |
-| [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md) |
+| [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md); amended by [0056](0056-what-the-application-keeps-on-the-client.md) |
+| [0056](0056-what-the-application-keeps-on-the-client.md) | What the application keeps on the client | Accepted; amends [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

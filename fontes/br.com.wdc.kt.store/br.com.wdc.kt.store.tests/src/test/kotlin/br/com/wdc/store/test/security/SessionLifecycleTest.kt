@@ -4,7 +4,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
@@ -105,8 +105,9 @@ class AppSessionLifecycleTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val storage = JvmSessionStorage()
-    private val app = RootPresenterMock(storage)
+    private val sessionStore = InMemoryClientStorage()
+    private val persistentStore = InMemoryClientStorage()
+    private val app = RootPresenterMock(sessionStore, persistentStore)
     private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     @AfterEach
@@ -136,7 +137,7 @@ class AppSessionLifecycleTest {
     fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
         signIn()
         assertTrue(app.session.isOpen)
-        assertNotNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+        assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
         assertEquals(1, sessionsOfFulano())
     }
 
@@ -168,7 +169,7 @@ class AppSessionLifecycleTest {
     @Test
     fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart_andTheApplicationGoesOnWorking(): Unit = runBlocking {
         val home = signIn()
-        storage.set(HomePresenter.CART_KEY, "the saved cart")
+        sessionStore.set(HomePresenter.CART_KEY, "the saved cart")
         // the user's sessions are ended (a new password, say): the next action is refused, and so is the renewal
         server.endSessionsOf(DBReset.FULANO_ID)
 
@@ -178,8 +179,8 @@ class AppSessionLifecycleTest {
         withTimeout(5_000) { while (login.scope.error?.message != Message.errorSessionExpired()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
-        assertEquals("the saved cart", storage.getString(HomePresenter.CART_KEY))
+        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+        assertEquals("the saved cart", sessionStore.get(HomePresenter.CART_KEY))
         assertNull(app.scope.errorMessage, "no unexpected-error alert")
 
         // nothing is left waiting: the user signs in again
@@ -197,7 +198,7 @@ class AppSessionLifecycleTest {
         assertEquals(0, sessionsOfFulano())
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(storage.getString(RootPresenter.AUTH_TOKEN_KEY))
+        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 }

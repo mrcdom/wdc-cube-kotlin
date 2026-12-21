@@ -1,8 +1,7 @@
 package br.com.wdc.store.view.remote
 
 import br.com.wdc.store.api.impl.StoreCaller
-import br.com.wdc.framework.commons.storage.JvmSessionStorage
-import br.com.wdc.framework.commons.storage.SessionStorage
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
@@ -78,7 +77,11 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 
     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
 
-    override fun createSessionStorage(): SessionStorage = JvmSessionStorage()
+    /** The tab's storage, in the user's browser: the saved cart. */
+    override fun clientSessionStore(): ClientStorage = remote.clientStorage.session()
+
+    /** The site's storage, in the user's browser: the persistent sign-in, through its secure view. */
+    override fun clientPersistentStore(): ClientStorage = remote.clientStorage.persistent()
 
     /**
      * Inside the server: each action runs here, for the user the session's access token names — as it would over
@@ -116,10 +119,6 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     override fun updateHistory() = remote.updateHistory()
 
     /**
-     * The page is gone for good: its session and persistent sign-in end on the server too, instead of staying good
-     * until they expire. Off this application's actions, which end with it.
-     */
-    /**
      * The loads off the turn of this page: on the IO threads, since the server's actions run in-process here and
      * block on the database (on [presenterScope] they would hold its one thread); cancelled with the page.
      */
@@ -132,12 +131,14 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     /** The last load answered: the client, told more was coming, is told nothing is. */
     override fun deliveriesSettled() = remote.deliveriesSettled()
 
+    /**
+     * The page is gone for good: its session ends on the server too, instead of staying good until it expires. Off
+     * this application's actions, which end with it. The persistent sign-in stays: it is kept in the user's browser,
+     * which opens a new session with it on the next visit.
+     */
     override fun release() {
         offTurn.cancel()
-        val persistentToken = sessionStorage.getString(AUTH_TOKEN_KEY)
-        if (session.isOpen || persistentToken != null) {
-            SIGN_OUTS.launch { session.signOut(persistentToken) }
-        }
+        if (session.isOpen) SIGN_OUTS.launch { session.signOut() }
         remote.release()
         super.release()
     }

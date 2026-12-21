@@ -85,6 +85,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun forgetView (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public final fun getBrowser ()Lbr/com/wdc/framework/cube/remote/RemoteBrowserPresenter;
 	public final fun getBrowserView ()Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;
+	public final fun getClientStorage ()Lbr/com/wdc/framework/cube/remote/RemoteClientStorage;
 	public final fun getDataSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteDataSecurity;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getUri ()Ljava/lang/String;
@@ -117,6 +118,11 @@ public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter : br/
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter$Companion {
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteClientStorage {
+	public final fun persistent ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public final fun session ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity {

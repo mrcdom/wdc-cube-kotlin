@@ -4,14 +4,14 @@ import { ReactViews } from './ReactViews.js'
 import type { IViewFactory, ViewComponent } from './types.js'
 
 let instance: { coordinator: ScopeCoordinator; views: ReactViews } | null = null
-
+let storageNamespace = ''
 /**
  * The page's coordinator and view registry, made on first use: importing the package does nothing (it can be imported
  * where there is no browser, as in server rendering or tests).
  */
 function state() {
   if (!instance) {
-    const coordinator = new ScopeCoordinator()
+    const coordinator = new ScopeCoordinator(storageNamespace)
     instance = { coordinator, views: new ReactViews(coordinator) }
   }
   return instance
@@ -33,6 +33,15 @@ const bridge = new (class {
 
   connect() {
     coordinator().connect()
+  }
+
+  /**
+   * The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on
+   * the same origin. Set before anything else uses the bridge: the page's storage is read when it is first used.
+   */
+  setStorageNamespace(namespace: string) {
+    if (instance) throw new Error('The storage namespace is set before the bridge is first used')
+    storageNamespace = namespace
   }
 
   /** The text of the alert shown when the host does not speak this client's version, in the user's language. */

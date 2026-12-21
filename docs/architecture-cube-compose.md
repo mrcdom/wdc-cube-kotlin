@@ -396,7 +396,7 @@ sequenceDiagram
     Main->>Compose: Shows StoreApp(app)
 ```
 
-The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the platform's `SessionStorage` keeps one (`RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`StoreApiClient.connect`), which carries the token of the application's session (`app.session.accessToken`).
+The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the application's persistent client storage keeps one (`clientPersistentStore().secure()`; `RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`StoreApiClient.connect`), which carries the token of the application's session (`app.session.accessToken`).
 
 ### Desktop (JVM)
 
@@ -421,7 +421,7 @@ fun main() {
 ```
 
 - `ScheduledExecutor`: Swing `javax.swing.Timer`
-- `SessionStorage`: `JvmSessionStorage` (in memory, lost when the app closes)
+- Client storage ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)): the session's in memory (the framework's default); the persistent one `PreferencesClientStorage` (the user's `Preferences` node of the app's package), whose secure view ciphers the persistent token with AES-256-GCM under a key kept in the same node — the sign-in survives closing the app
 - Backend address: `./gradlew :view-compose-desktop:run -PbaseUrl=<url>` (default `http://localhost:8080`)
 - `updateHistory()`: no-op (no browser)
 - UI language: the JVM's default locale (`-Duser.language=pt -Duser.country=BR` for pt-BR), read by `StoreTheme` through `Locale.current`; `DesktopLanguageTest` (jvmTest) draws the views under pt-BR, en-US and a language without a catalog
@@ -430,10 +430,20 @@ fun main() {
 
 ```kotlin
 fun main() {
+    // the stores are read first: their secure views decipher what they keep as they are made
+    MainScope().launch {
+        start(
+            session = BrowserClientStorage.session("store.compose-web:"),
+            persistent = BrowserClientStorage.persistent("store.compose-web:"),
+        )
+    }
+}
+
+private fun start(session: ClientStorage, persistent: ClientStorage) {
     lateinit var app: ComposeRootPresenter
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = ComposeRootPresenter(actions)
+    app = ComposeRootPresenter(actions, session, persistent)  // clientSessionStore(), clientPersistentStore()
     ViewUpdateScheduler.initialize { app }
 
     app.launchNavigation {
@@ -460,7 +470,7 @@ fun main() {
 ```
 
 - `ScheduledExecutor`: `setTimeout`
-- `SessionStorage`: `window.sessionStorage`
+- Client storage: `BrowserClientStorage` under the namespace `store.compose-web:` — the session's over `window.sessionStorage` (the cart), the persistent one over `window.localStorage`, whose secure view keeps the persistent token AES-256-GCM-ciphered under a key the page cannot export (in IndexedDB)
 - `updateHistory()`: updates `window.location.hash` with an HMAC-signed intent
 - Backend address: the page's own origin
 
@@ -472,7 +482,7 @@ class MainActivity : ComponentActivity() {
         val actions = initializePlatform(BuildConfig.BASE_URL) { app.session.accessToken }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidPersistentSessionStorage(prefs), actions)
+        app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)  // its clientPersistentStore()
         ViewUpdateScheduler.initialize { app }
         app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -486,7 +496,7 @@ class MainActivity : ComponentActivity() {
 ```
 
 - `ScheduledExecutor`: Android `Handler` + `Looper`
-- `SessionStorage`: `AndroidPersistentSessionStorage` (`SharedPreferences`, each value encrypted with a key in the Android Keystore)
+- Client storage: the session's in memory; the persistent one `AndroidKeystoreClientStorage` (`SharedPreferences`, each value encrypted with a key in the Android Keystore; its own secure view)
 - `updateHistory()`: no-op
 - Backend address: `BuildConfig.BASE_URL`, set at build time (`-PbaseUrl=<url>`, default `http://10.0.2.2:8080`)
 
@@ -510,7 +520,7 @@ fun MainViewController(baseUrl: String): UIViewController {
 ```
 
 - `ScheduledExecutor`: `dispatch_async` / `dispatch_after` on the main queue
-- `SessionStorage`: `IosPersistentSessionStorage` (the Keychain)
+- Client storage: the session's in memory; the persistent one `IosKeychainClientStorage` (the Keychain; its own secure view)
 - `updateHistory()`: no-op
 - Backend address: the Swift host (`iosApp/StoreApp/ContentView.swift`) passes the `BACKEND_URL` of its launch environment, `http://localhost:8080` without it
 
@@ -518,8 +528,8 @@ fun MainViewController(baseUrl: String): UIViewController {
 
 The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `RootPresenter.session`), the same way on every platform:
 
-- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more (`StoreActionCalls.call`); the tokens live in memory, and only the persistent token is kept in `SessionStorage` (`RootPresenter.AUTH_TOKEN_KEY`), to resume the session on the next run;
-- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart stays for the same user to find after signing in.
+- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more (`StoreActionCalls.call`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `RootPresenter.AUTH_TOKEN_KEY`), to resume the session on the next run;
+- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
 
