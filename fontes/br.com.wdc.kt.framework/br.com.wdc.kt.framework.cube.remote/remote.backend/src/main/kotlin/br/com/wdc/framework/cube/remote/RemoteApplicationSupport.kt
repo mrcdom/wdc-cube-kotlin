@@ -374,17 +374,20 @@ class RemoteApplicationSupport(
     }
 
     /**
-     * Sends the answer to [requestId], with [views] in it, to the client. What the host owes the client — its key and
-     * version after a handshake, the views it released — stays owed until the write is done: an answer that could not
-     * be written, or sent, takes none of it away, and the next one carries it. When the connection fails under the
-     * write — the client went away —, the views stay to be sent too: the next connection gets them.
+     * Sends the answer to [requestId], with [views] in it, to the client. Nothing is taken as given before the answer
+     * goes: when building it or sending it fails, the host owes the client what it owed before — its key and version
+     * after a handshake, the address, the views it released, what it said about the loads on their way — and every
+     * view the answer held, the ones found while writing it included, waits for the next one, whole.
      */
     private fun send(ws: WebSocketConnection, requestId: Long, isPing: Boolean, views: List<RemoteViewImpl<*>>) {
         val serverKey = pendingServerKey
         val protocol = pendingProtocol
         val address = uri?.takeIf { uriDue || it != lastSentUri }
+        val announced = pendingAnnounced
         // the views released up to the end of the writing: a scope written lets go of the views it no longer holds
         val released = ArrayList<String>()
+        // the views this answer takes from the dirty ones: those given, and those found while writing them
+        val taken = ArrayList<RemoteViewImpl<*>>(views)
         try {
             val text = answer(
                 requestId = requestId,
@@ -394,15 +397,13 @@ class RemoteApplicationSupport(
                 protocol = protocol,
                 address = address,
                 released = released,
+                taken = taken,
             )
-            try {
-                ws.sendText(text)
-            } catch (e: Exception) {
-                views.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
-                throw e
-            }
+            ws.sendText(text)
         } catch (e: Exception) {
+            taken.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
             releasedViews.addAll(released)
+            pendingAnnounced = announced
             throw e
         }
         if (pendingServerKey == serverKey) pendingServerKey = null
@@ -652,6 +653,7 @@ class RemoteApplicationSupport(
         protocol: Boolean,
         address: String?,
         released: MutableList<String>,
+        taken: MutableList<RemoteViewImpl<*>>,
     ): String {
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
@@ -663,7 +665,7 @@ class RemoteApplicationSupport(
             if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
             if (address != null) json.name("uri").value(address)
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
-            // Recorded as written: when the write then fails, the client still holding draws after its time limit
+            // Recorded as written, and put back by [send] when the answer does not go
             if (app.deliveriesPending > 0) {
                 json.name("pending").value(true)
                 pendingAnnounced = true
@@ -676,7 +678,7 @@ class RemoteApplicationSupport(
             if (views.isNotEmpty()) {
                 json.name("scopes")
                 json.beginArray()
-                writeScopes(json, views)
+                writeScopes(json, views, taken)
                 json.endArray()
             }
             // after the scopes that let go of them
@@ -699,7 +701,11 @@ class RemoteApplicationSupport(
      * creates the views of the scopes inside it), so the client gets a parent and its children in the same message.
      * The presenters compute their derived fields first, once per paint cycle.
      */
-    private fun writeScopes(json: ExtensibleObjectOutput, views: List<RemoteViewImpl<*>>) {
+    private fun writeScopes(
+        json: ExtensibleObjectOutput,
+        views: List<RemoteViewImpl<*>>,
+        taken: MutableList<RemoteViewImpl<*>>,
+    ) {
         try {
             app.commitComputedState()
         } catch (e: Exception) {
@@ -717,6 +723,7 @@ class RemoteApplicationSupport(
             }
             pending = dirtyViewMap.values.filter { it.instanceId !in written }
             pending.forEach { dirtyViewMap.remove(it.instanceId) }
+            taken.addAll(pending)
         }
     }
 }
