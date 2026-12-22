@@ -33,7 +33,7 @@ In Java, the root is a presenter like the others. `CubePlace.root("public", Root
   - The unexpected-error alert reaches the screen while no navigation has been accepted yet, which also happens after a first one that failed. In Java it is dropped then, because there is no root presenter.
   - `app.dialogs` always exists, one per application. A dialog still needs a live presenter that asks for it and an accepted navigation, as before.
   - Java is asked to do the same (relato 8.33).
-- **A released presenter unbinds the event codes it bound.** The root's scope outlives its presenter: a failed first navigation releases the root presenter, and the next one makes another on the same scope. A scope refuses an event code bound twice, so the released presenter's codes go with it (`Scope.unbindEvent`, from `AbstractPresenter` when it is marked released), and an event never reaches a released presenter. `RootOnTheAppsScopeTest` covers it.
+- **A released presenter unbinds the event codes it bound.** The root's scope outlives its presenter: a failed first navigation releases the root presenter, and the next one makes another on the same scope. A scope refuses an event code bound twice, so the released presenter's codes go with it (each `bind` of `AbstractPresenter` takes its body back when the presenter is marked released: `unbindOnRelease`, `unbindBody`), and an event never reaches a released presenter. `RootOnTheAppsScopeTest` covers it.
 
 ## Consequences
 

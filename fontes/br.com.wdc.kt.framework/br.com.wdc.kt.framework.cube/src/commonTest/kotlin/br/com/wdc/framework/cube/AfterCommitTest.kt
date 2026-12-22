@@ -200,6 +200,22 @@ class AfterCommitTest {
     }
 
     @Test
+    fun aListenerOfTheAcceptedNavigationThatFails_reachesTheCaller_andTheOthersAreTold() = runTest {
+        val app = appAt(OPEN)
+        app.onNavigationAccepted { throw IllegalStateException("first listener failed") }
+        app.onNavigationAccepted { app.log += "second listener" }
+        app.onNavigationAccepted { throw IllegalArgumentException("third listener failed") }
+
+        val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
+
+        // as in Java: told in order, each whatever failed before it, the first failure carrying the others
+        assertEquals("first listener failed", caught.message)
+        assertEquals(listOf("third listener failed"), caught.suppressedExceptions.map { it.message })
+        assertTrue("second listener" in app.log)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
+    }
+
+    @Test
     fun anEffectThatFails_reachesTheCaller_withTheCompositionKept_andTheOthersRun() = runTest {
         val app = appAt(OPEN)
         app.onApply = { name ->

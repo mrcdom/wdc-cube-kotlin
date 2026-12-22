@@ -33,7 +33,7 @@ The Java findings are in the Java repository (`.claude/docs/resposta-desafio-tod
   - A navigation that fails never runs it.
   - A redirect inherits the effects, as it inherits the journal.
   - A release on the way back of a failed navigation runs its effects at once.
-  - The navigation is accepted by then, so nothing an effect sets is undone, and an effect an effect asks for runs at once. (The Java port gives the slot back first; here a waiting navigation could then start on another thread of the dispatcher before the effects and take their writes into its own journal.) A failure of one does not stop the others. The first failure reaches the caller of the navigation with the composition kept, as a failure of the history does.
+  - The navigation is accepted by then, so nothing an effect sets is undone, and an effect an effect asks for runs at once. (Given back first, a waiting navigation could start on another thread before the effects and take their writes into its own journal. The Java port gave it back first until its ADR 0057; it gives it back last now, as here: it was never a matter of platform.) A failure of one does not stop the others. The first failure reaches the caller of the navigation with the composition kept, as a failure of the history does.
   - Starting or stopping a timer, a subscription or a load goes through `afterCommit`.
 - **The journal takes back only what the navigation still holds.**
   - Each entry keeps the first value and the last one written.

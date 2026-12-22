@@ -271,14 +271,20 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         acceptedListeners += listener
     }
 
-    internal fun navigationAccepted() {
-        for (listener in acceptedListeners) {
+    /**
+     * A navigation was accepted: tells the listeners, in the order they came, each one whatever failed before it.
+     * Returns the first failure, the others suppressed in it; `null` when none failed.
+     */
+    internal fun navigationAccepted(): Throwable? {
+        var failure: Throwable? = null
+        for (listener in acceptedListeners.toList()) {
             try {
                 listener()
-            } catch (caught: Exception) {
-                LOG.error("After a navigation: ${caught.message}")
+            } catch (listenerFailed: Throwable) {
+                failure = failure?.also { it.addSuppressed(listenerFailed) } ?: listenerFailed
             }
         }
+        return failure
     }
 
     /** Checks, in tests, that each navigation could be undone (`UndoProbe`); `null` otherwise. */
@@ -439,7 +445,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * refuses it by default.
      */
     open fun decipherClientValue(text: String): String =
-        throw ClientInputException("This application takes no ciphered values")
+        // an application with no remote client never gets a ciphered value: one that does is the server's mistake
+        throw UnsupportedOperationException("This application takes no ciphered values")
 
     fun forEachPresenter(action: (CubePresenter) -> Unit) {
         presenterMap.values.forEach(action)

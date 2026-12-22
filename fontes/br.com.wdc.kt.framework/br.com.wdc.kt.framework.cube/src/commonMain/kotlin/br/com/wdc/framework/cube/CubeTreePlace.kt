@@ -37,8 +37,8 @@ class CubeTreePlace private constructor(
 ) : CubePlace {
 
     init {
-        require(placeName.isNotBlank() && placeName.none { it in "?&#=" }) {
-            "A place name cannot be blank or contain '?', '&', '#' or '=': '$placeName'"
+        require(placeName.isNotEmpty() && placeName.none { it.isWhitespace() || it in "?&#=" }) {
+            "A place name cannot be empty or contain white space, '?', '&', '#' or '=': '$placeName'"
         }
     }
 

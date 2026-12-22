@@ -80,7 +80,10 @@ abstract class StoreApplication : CubeApplication(PLACES) {
     /** The API session: the tokens every action that is not public carries ([StoreSession]). */
     val session = StoreSession { actions }.also { session ->
         // the renewal brings the roles the user has now: the screens offer what they allow, as a change of the state
-        session.onRenewed = { runAction { subject?.roles = session.roles } }
+        // only when it is the subject's: a session replaced meanwhile (another user's sign-in) does not touch it
+        session.onRenewed = {
+            runAction { subject?.takeIf { it.id == session.userId }?.roles = session.roles }
+        }
     }
 
     var subject: Subject? = null

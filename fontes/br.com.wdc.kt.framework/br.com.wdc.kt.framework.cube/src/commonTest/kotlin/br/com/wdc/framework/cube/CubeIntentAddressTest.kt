@@ -93,16 +93,19 @@ class CubeIntentAddressTest {
     }
 
     @Test
-    fun anEscapeCutShort_losesNeitherItsParameterNorTheOthers() {
+    fun aPercentNotFollowedByTwoHexDigits_standsForItself() {
+        // as in an address typed by hand or cut short, and as the Java framework reads it
         val atTheEnd = CubeIntent.parse("place?x=1&q=100%")
         assertEquals("1", atTheEnd.getParameterValue("x"))
-        assertEquals("100", atTheEnd.getParameterValue("q"))
+        assertEquals("100%", atTheEnd.getParameterValue("q"))
 
-        val oneDigit = CubeIntent.parse("place?x=1&q=a%4")
-        assertEquals("1", oneDigit.getParameterValue("x"))
-        assertEquals("a4", oneDigit.getParameterValue("q"))
+        assertEquals("a%4", CubeIntent.parse("place?q=a%4").getParameterValue("q"))
+        assertEquals("50% off", CubeIntent.parse("place?q=50%+off").getParameterValue("q"))
+        assertEquals("%zzA", CubeIntent.parse("place?q=%zz%41").getParameterValue("q"))
+        assertEquals("caf%C", CubeIntent.parse("place?q=caf%C").getParameterValue("q"))
+        assertEquals("val", CubeIntent.parse("place?%6Bey=val").getParameterValue("key"))
 
-        // a character of two bytes whose second byte never came whole
+        // a character of two bytes whose second byte never came whole loses neither its parameter nor the others
         val halfACharacter = CubeIntent.parse("place?x=1&q=%C3%A")
         assertEquals("1", halfACharacter.getParameterValue("x"))
         assertNotNull(halfACharacter.getParameterValue("q"))

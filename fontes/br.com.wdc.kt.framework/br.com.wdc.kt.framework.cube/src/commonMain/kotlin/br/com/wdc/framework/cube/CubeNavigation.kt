@@ -277,7 +277,9 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             failure = releaseFailed
         }
         app.lastPlace = acceptedPlace
-        app.navigationAccepted()
+        app.navigationAccepted()?.let { listenersFailed ->
+            failure = failure?.also { if (it !== listenersFailed) it.addSuppressed(listenersFailed) } ?: listenersFailed
+        }
         try {
             try {
                 app.updateHistory()

@@ -71,6 +71,9 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     protected fun <T, U> actionOf2(fn: suspend (T, U) -> Unit): ActionOf2<T, U> =
         ActionOf2 { first, second -> guard { fn(first, second) } }
 
+    protected fun <T, U, V> actionOf3(fn: suspend (T, U, V) -> Unit): ActionOf3<T, U, V> =
+        ActionOf3 { first, second, third -> guard { fn(first, second, third) } }
+
     // :: The events of the scopes, bound to what they do
 
     /** Binds the event to [fn], guarded: `scope.onBuy.bind { onBuy() }`. Once; a released presenter unbinds it. */
@@ -90,6 +93,13 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     /** Binds the event to [fn], guarded: `scope.onEnter.bind { userName, password -> onEnter(userName, password) }`. */
     protected fun <T, U> EventOf2<T, U>.bind(fn: suspend (T, U) -> Unit) {
         val body: suspend (T, U) -> Unit = { first, second -> guard { fn(first, second) } }
+        bindBody(body)
+        unbindOnRelease { unbindBody(body) }
+    }
+
+    /** Binds the event to [fn], guarded, as the two-value one. */
+    protected fun <T, U, V> EventOf3<T, U, V>.bind(fn: suspend (T, U, V) -> Unit) {
+        val body: suspend (T, U, V) -> Unit = { first, second, third -> guard { fn(first, second, third) } }
         bindBody(body)
         unbindOnRelease { unbindBody(body) }
     }

@@ -133,3 +133,35 @@ class EventOf2<T, U> internal constructor(
         body(read(first, formData), read(second, formData))
     }
 }
+
+/** An event with three values, as [EventOf2]. */
+class EventOf3<T, U, V> internal constructor(
+    owner: Scope,
+    code: Int,
+    private val first: FormParam<T>,
+    private val second: FormParam<U>,
+    private val third: FormParam<V>,
+) : ScopeEvent(owner, code, listOf(first, second, third)), ActionOf3<T, U, V> {
+    @Volatile
+    private var body: (suspend (T, U, V) -> Unit)? = null
+
+    override val isBound: Boolean get() = body != null
+
+    internal fun bindBody(body: suspend (T, U, V) -> Unit) {
+        checkNotBound()
+        this.body = body
+    }
+
+    internal fun unbindBody(body: suspend (T, U, V) -> Unit) {
+        if (this.body === body) this.body = null
+    }
+
+    override suspend fun invoke(first: T, second: U, third: V) {
+        body?.invoke(first, second, third) ?: notBound()
+    }
+
+    override suspend fun dispatch(formData: Map<String, Any?>) {
+        val body = body ?: notBoundForTheClient()
+        body(read(first, formData), read(second, formData), read(third, formData))
+    }
+}

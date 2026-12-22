@@ -260,6 +260,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
      */
     private fun clearErrorAfterDelay() = app.afterCommit {
         pendingErrorClear?.remove()
+        // a navigation accepted may have left this screen behind: a released presenter schedules nothing
+        if (isReleased) return@afterCommit
         // as an action: never in the middle of a navigation, which a failure would undo along with the clearing
         pendingErrorClear = ScheduledExecutor.BEAN.get().schedule({
             app.launchAction {

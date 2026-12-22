@@ -20,6 +20,7 @@ class FormParam<T> private constructor(
      *
      * @throws ClientInputException if the value does not convert: the client sent what the action cannot take
      * @throws IllegalStateException if it is [ciphered] and no [app] is given: the server's mistake
+     * @throws UnsupportedOperationException if it is [ciphered] and [app] takes no ciphered values: the server's too
      */
     fun read(formData: Map<String, Any?>, app: CubeApplication? = null): T {
         // the server's mistake, not the client's: a ciphered value read by a scope no application holds
@@ -28,6 +29,11 @@ class FormParam<T> private constructor(
             decode(app, formData[name])
         } catch (e: ClientInputException) {
             throw e
+        } catch (e: UnsupportedOperationException) {
+            // an application that takes no ciphered values was sent one: the server's mistake; any other decoder's is
+            // the client's, as every other failure of a conversion
+            if (ciphered) throw e
+            throw ClientInputException("form value '$name' does not convert: ${e.message}", e)
         } catch (e: Exception) {
             throw ClientInputException("form value '$name' does not convert: ${e.message}", e)
         }

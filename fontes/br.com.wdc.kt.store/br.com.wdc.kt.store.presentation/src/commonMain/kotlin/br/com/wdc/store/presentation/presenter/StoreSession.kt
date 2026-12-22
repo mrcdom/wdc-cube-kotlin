@@ -56,6 +56,11 @@ class StoreSession(private val actions: () -> ActionRunner) : ApiSession {
     var roles: Set<String> = emptySet()
         private set
 
+    /** The id of the session's user, as the server said at the sign-in or at the last renewal; `null` with no session. */
+    @Volatile
+    var userId: Long? = null
+        private set
+
     /** One renewal at a time: the server replaces the refresh token on each, so a second with the same would be refused. */
     private val renewing = Mutex()
 
@@ -155,6 +160,7 @@ class StoreSession(private val actions: () -> ActionRunner) : ApiSession {
         refreshToken = null
         intentSignKey = null
         roles = emptySet()
+        userId = null
     }
 
     private fun start(signedIn: SignedIn) {
@@ -162,6 +168,7 @@ class StoreSession(private val actions: () -> ActionRunner) : ApiSession {
         refreshToken = signedIn.refreshToken
         intentSignKey = signedIn.intentSignKey
         roles = signedIn.user.roles.toSet()
+        userId = signedIn.user.id
     }
 
     private suspend fun quietlySignOut(refresh: String?, persistentToken: String? = null) {

@@ -32,3 +32,12 @@ fun interface ActionOf2<T, U> {
         fun <T, U> noop(): ActionOf2<T, U> = ActionOf2 { _, _ -> }
     }
 }
+
+/** An action with three values, as [ActionOf2]. */
+fun interface ActionOf3<T, U, V> {
+    suspend operator fun invoke(first: T, second: U, third: V)
+
+    companion object {
+        fun <T, U, V> noop(): ActionOf3<T, U, V> = ActionOf3 { _, _, _ -> }
+    }
+}

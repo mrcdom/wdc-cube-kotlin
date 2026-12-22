@@ -35,11 +35,13 @@ class ActionTest {
         val onMove = eventOf2(3, FormParam.long("p.id"), FormParam.int("p.to"))
         val onFail = event(4)
         val onSecret = eventOf2(5, FormParam.string("name"), FormParam.ciphered("secret"))
+        val onPlace = eventOf3(6, FormParam.long("p.id"), FormParam.int("p.row"), FormParam.string("p.note"))
     }
 
     private class ShopPresenter(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {
         val moves = mutableListOf<Pair<Long?, Int?>>()
         val secrets = mutableListOf<Pair<String?, String>>()
+        val placed = mutableListOf<Triple<Long?, Int?, String?>>()
 
         init {
             scope.onAdd.bind { scope.count++ }
@@ -47,6 +49,7 @@ class ActionTest {
             scope.onMove.bind { id, to -> moves += id to to }
             scope.onFail.bind { throw IllegalStateException("boom") }
             scope.onSecret.bind { name, secret -> secrets += name to secret }
+            scope.onPlace.bind { id, row, note -> placed += Triple(id, row, note) }
         }
     }
 
@@ -90,6 +93,8 @@ class ActionTest {
         assertEquals(12, presenter.scope.count)
         presenter.scope.dispatch(3, mapOf("p.id" to 5, "p.to" to 2.0))
         assertEquals(listOf<Pair<Long?, Int?>>(5L to 2), presenter.moves)
+        presenter.scope.dispatch(6, mapOf("p.id" to "9", "p.row" to 3, "p.note" to "top"))
+        assertEquals(listOf(Triple<Long?, Int?, String?>(9L, 3, "top")), presenter.placed)
     }
 
     @Test
@@ -156,8 +161,9 @@ class ActionTest {
             override fun updateHistory() {}
         }
         val secret = FormParam.ciphered("secret")
-        assertFailsWith<ClientInputException> { secret.read(mapOf("secret" to "terces"), plain) }
-        // read with no application: the server's mistake, not the client's
+        // an application with no remote client never gets one: the server's mistake, not the client's
+        assertFailsWith<UnsupportedOperationException> { secret.read(mapOf("secret" to "terces"), plain) }
+        // read with no application: the server's mistake too
         assertFailsWith<IllegalStateException> { secret.read(mapOf("secret" to "terces")) }
     }
 

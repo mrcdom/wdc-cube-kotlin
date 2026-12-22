@@ -19,6 +19,14 @@ final enum class br.com.wdc.framework.cube/AlertSeverity : kotlin/Enum<br.com.wd
     final fun values(): kotlin/Array<br.com.wdc.framework.cube/AlertSeverity> // br.com.wdc.framework.cube/AlertSeverity.values|values#static(){}[0]
 }
 
+abstract fun interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.cube/ActionOf3 { // br.com.wdc.framework.cube/ActionOf3|null[0]
+    abstract suspend fun invoke(#A, #B, #C) // br.com.wdc.framework.cube/ActionOf3.invoke|invoke(1:0;1:1;1:2){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/ActionOf3.Companion|null[0]
+        final fun <#A2: kotlin/Any?, #B2: kotlin/Any?, #C2: kotlin/Any?> noop(): br.com.wdc.framework.cube/ActionOf3<#A2, #B2, #C2> // br.com.wdc.framework.cube/ActionOf3.Companion.noop|noop(){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
+    }
+}
+
 abstract fun interface <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.cube/ActionOf2 { // br.com.wdc.framework.cube/ActionOf2|null[0]
     abstract suspend fun invoke(#A, #B) // br.com.wdc.framework.cube/ActionOf2.invoke|invoke(1:0;1:1){}[0]
 
@@ -90,6 +98,8 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.fr
 
     final fun (br.com.wdc.framework.cube/Event).bind(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bind|bind@br.com.wdc.framework.cube.Event(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     final fun (br.com.wdc.framework.cube/Event).bindUnguarded(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bindUnguarded|bindUnguarded@br.com.wdc.framework.cube.Event(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?, #C1: kotlin/Any?> (br.com.wdc.framework.cube/EventOf3<#A1, #B1, #C1>).bind(kotlin.coroutines/SuspendFunction3<#A1, #B1, #C1, kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bind|bind@br.com.wdc.framework.cube.EventOf3<0:0,0:1,0:2>(kotlin.coroutines.SuspendFunction3<0:0,0:1,0:2,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?, #C1: kotlin/Any?> actionOf3(kotlin.coroutines/SuspendFunction3<#A1, #B1, #C1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf3<#A1, #B1, #C1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf3|actionOf3(kotlin.coroutines.SuspendFunction3<0:0,0:1,0:2,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> (br.com.wdc.framework.cube/EventOf2<#A1, #B1>).bind(kotlin.coroutines/SuspendFunction2<#A1, #B1, kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bind|bind@br.com.wdc.framework.cube.EventOf2<0:0,0:1>(kotlin.coroutines.SuspendFunction2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> actionOf2(kotlin.coroutines/SuspendFunction2<#A1, #B1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf2<#A1, #B1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf2|actionOf2(kotlin.coroutines.SuspendFunction2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> (br.com.wdc.framework.cube/EventOf<#A1>).bind(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bind|bind@br.com.wdc.framework.cube.EventOf<0:0>(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
@@ -161,6 +171,7 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     constructor <init>() // br.com.wdc.framework.cube/Scope.<init>|<init>(){}[0]
 
     final fun <#A1: br.com.wdc.framework.cube/Scope> scopes(): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, kotlin.collections/List<#A1>>> // br.com.wdc.framework.cube/Scope.scopes|scopes(){0§<br.com.wdc.framework.cube.Scope>}[0]
+    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?, #C1: kotlin/Any?> eventOf3(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>, br.com.wdc.framework.cube/FormParam<#C1>): br.com.wdc.framework.cube/EventOf3<#A1, #B1, #C1> // br.com.wdc.framework.cube/Scope.eventOf3|eventOf3(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>;br.com.wdc.framework.cube.FormParam<0:2>){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> eventOf2(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>): br.com.wdc.framework.cube/EventOf2<#A1, #B1> // br.com.wdc.framework.cube/Scope.eventOf2|eventOf2(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> eventOf(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>): br.com.wdc.framework.cube/EventOf<#A1> // br.com.wdc.framework.cube/Scope.eventOf|eventOf(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> field(#A1, kotlin/Boolean = ...): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, #A1>> // br.com.wdc.framework.cube/Scope.field|field(0:0;kotlin.Boolean){0§<kotlin.Any?>}[0]
@@ -233,6 +244,13 @@ final class <#A: kotlin/Any> br.com.wdc.framework.cube/Dialogs { // br.com.wdc.f
 
     final fun alert(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, br.com.wdc.framework.cube/AlertSeverity, #A, #A? = ..., kotlin.coroutines/SuspendFunction0<kotlin/Unit> = ...) // br.com.wdc.framework.cube/Dialogs.alert|alert(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;br.com.wdc.framework.cube.AlertSeverity;1:0;1:0?;kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     final fun confirm(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, #A, #A? = ..., kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit>) // br.com.wdc.framework.cube/Dialogs.confirm|confirm(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;1:0;1:0?;kotlin.coroutines.SuspendFunction1<kotlin.Boolean,kotlin.Unit>){}[0]
+}
+
+final class <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.cube/EventOf3 : br.com.wdc.framework.cube/ActionOf3<#A, #B, #C>, br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube/EventOf3|null[0]
+    final val isBound // br.com.wdc.framework.cube/EventOf3.isBound|{}isBound[0]
+        final fun <get-isBound>(): kotlin/Boolean // br.com.wdc.framework.cube/EventOf3.isBound.<get-isBound>|<get-isBound>(){}[0]
+
+    final suspend fun invoke(#A, #B, #C) // br.com.wdc.framework.cube/EventOf3.invoke|invoke(1:0;1:1;1:2){}[0]
 }
 
 final class <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.cube/EventOf2 : br.com.wdc.framework.cube/ActionOf2<#A, #B>, br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube/EventOf2|null[0]

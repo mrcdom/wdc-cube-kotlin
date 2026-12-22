@@ -167,6 +167,14 @@ abstract class Scope {
     protected fun <T, U> eventOf2(code: Int, first: FormParam<T>, second: FormParam<U>): EventOf2<T, U> =
         declare(EventOf2(this, code, first, second))
 
+    /** Declares an event with three values read from the form data. */
+    protected fun <T, U, V> eventOf3(
+        code: Int,
+        first: FormParam<T>,
+        second: FormParam<U>,
+        third: FormParam<V>,
+    ): EventOf3<T, U, V> = declare(EventOf3(this, code, first, second, third))
+
     private fun <E : ScopeEvent> declare(event: E): E {
         check(event.code !in events) { "${this::class.simpleName}: event code ${event.code} is declared twice" }
         events[event.code] = event
@@ -385,8 +393,6 @@ abstract class Scope {
         fun setSilently(value: T) {
             val next = frozen(value)
             this.value = next
-            if (next is Scope) heldScope = true
-            owner.adopt(next, scopes)
         }
 
         /** Gives the field a value it had; like a set, it asks for a repaint only when that differs from the current. */

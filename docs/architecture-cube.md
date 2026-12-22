@@ -190,7 +190,7 @@ A new view needs no repaint request either: every rendering technology paints th
 
 ### Actions
 
-An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.long/int/string(name)`, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
+An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values) and `eventOf3(code, first, second, third)` (three), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.long/int/string(name)`, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
 // CartScope
@@ -204,7 +204,7 @@ init {
 }
 ```
 
-An event is an `Action`, `ActionOf<T>` or `ActionOf2<T, U>` (a `suspend operator fun invoke`). The view calls it, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
+An event is an `Action`, `ActionOf<T>`, `ActionOf2<T, U>` or `ActionOf3<T, U, V>` (a `suspend operator fun invoke`). The view calls it, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
 
 **The guard.** Every bound action catches what its body did not handle and hands it to `onActionFailure`, which by default calls `CubeApplication.alertUnexpectedError` (in the WDC Store the user sees, in their language, the text of its code for an action's failure ([ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)); for any other, the catalog message `error.unexpectedWithCause` — or `error.unexpected` —; and the log gets the stack trace). At the end, failing or not, it calls `app.updateHistory()`, since the action may have changed what the presenters publish. Expected failures (an invalid item, an offline database) stay in the body, which turns them into messages of its own. `CancellationException` passes through.
 
@@ -923,7 +923,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | `commitComputedState()` | ❌ | Synchronous derived computation |
 | `CubeNavigation.execute()` | ✅ | Calls each presenter's `applyParameters()` |
 | `CubePresenter.applyParameters()` | ✅ | May load data for its scope and segments (I/O), or redirect |
-| `Action` / `ActionOf` / `ActionOf2` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
+| `Action` / `ActionOf` / `ActionOf2` / `ActionOf3` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
 | `XxxKeys(app).flip()` | ✅ | Calls `app.flip(place)` |
 | `repository.fetch/insert/update()` | ✅ | Network or database access |
 | Actions of the server (`actions.run(ProductQuery(id))`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |

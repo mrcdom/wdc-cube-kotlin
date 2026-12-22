@@ -33,8 +33,8 @@ The host already knows what changed. Every observed field is a `Scope.Field`, an
 
 ## Differences from the Java framework
 
-- The wire id of a view is `"id"` here (`"#"` in Java); the patch mark is the same, `"~": true`.
-- Kotlin's fields can change while the host writes (the presenters run on their own thread), so a field is marked as being stamped before its value changes. Java has no such mark.
+- None left on the wire: the id of a view is `"#"` in both since [0063](0063-one-wire-with-the-java-framework.md), and the patch mark is `"~": true`.
+- A field can change while the host writes, so a field is marked as being stamped before its value changes. Java took the same mark (`STAMPING`), its ADR 0057.
 - Java's `Scope.update()` is `Scope.changed()` here.
 
 ## Alternatives considered

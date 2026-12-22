@@ -73,7 +73,7 @@ class CubeKeysTest {
 
     @Test
     fun aNameThatWouldBreakTheAddress_isRefused() {
-        for (name in listOf("", " ", "a?b", "a&b", "a#b", "a=b")) {
+        for (name in listOf("", " ", "a b", "a\tb", "a?b", "a&b", "a#b", "a=b")) {
             assertFailsWith<IllegalArgumentException>(name) { TopKeys.PLACE.child(name) { app: TestApp -> TestPresenter(app) } }
             assertFailsWith<IllegalArgumentException>(name) { CubeTreePlace.root(name) { app: TestApp -> TestPresenter(app) } }
         }
