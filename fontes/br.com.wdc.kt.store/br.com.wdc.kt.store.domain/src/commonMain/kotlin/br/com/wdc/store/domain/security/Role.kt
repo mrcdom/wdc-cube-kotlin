@@ -13,7 +13,7 @@ enum class Role {
 
     companion object {
 
-        /** The names of the roles, as a [SecurityContext] carries them. */
+        /** The names of the roles, as a [br.com.wdc.framework.domain.security.SecurityContext] carries them. */
         fun names(roles: Set<Role>): Set<String> = roles.mapTo(LinkedHashSet()) { it.name }
 
         /** Parses comma-separated roles (`"ADMIN,CUSTOMER"`); unknown names are ignored. */

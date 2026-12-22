@@ -8,7 +8,7 @@ import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.repository.product.ProductRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl

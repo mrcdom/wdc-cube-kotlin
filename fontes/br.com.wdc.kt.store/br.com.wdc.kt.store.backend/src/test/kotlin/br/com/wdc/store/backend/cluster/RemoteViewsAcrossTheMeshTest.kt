@@ -11,7 +11,7 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.backend.TEST_SECURITY
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter

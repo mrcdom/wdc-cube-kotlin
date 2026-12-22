@@ -79,7 +79,6 @@ class SessionCacheTest {
         events: SessionEvents = SessionEvents.LOCAL,
     ) = AccessContextCache(
         jwtSecret = secret,
-        intentSecretStore = IntentSecretStore(),
         refreshTokenTtlDays = 7,
         clock = clock,
         events = events,
@@ -229,13 +228,10 @@ class SessionCacheTest {
         assertEquals(DBReset.ADMIN_ID, second.userId)
         assertEquals("admin", second.userName)
         assertEquals(setOf("ADMIN"), second.roles)
-        assertTrue(first.intentSignSecret.isNotEmpty())
-        assertEquals(first.intentSignSecret, second.intentSignSecret, "the secret is the user's, not the session's")
 
         // on an instance that knows the session only from the database, the same
         val third = assertNotNull(cache().refresh(second.refreshToken))
         assertEquals("admin", third.userName)
-        assertEquals(first.intentSignSecret, third.intentSignSecret)
     }
 
     @Test
@@ -459,7 +455,6 @@ class SessionCacheTest {
         assertEquals(setOf("ADMIN", "MANAGER"), restored.roles)
         assertEquals(clock.now.plus(Duration.ofMinutes(30)), restored.expiresAt)
         assertEquals(session.refreshToken, restored.refreshToken)
-        assertEquals(session.intentSignSecret, restored.intentSignSecret)
     }
 
     @Test

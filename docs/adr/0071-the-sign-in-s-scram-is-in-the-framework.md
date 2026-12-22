@@ -1,7 +1,7 @@
 # 0071. The sign-in's SCRAM is in the framework
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0012](0012-scram-sign-in.md).
+- **Status:** Accepted. Amends [0012](0012-scram-sign-in.md). Completed by [0080](0080-the-sign-in-service-is-the-frameworks.md): `AuthenticationService`, `AuthResult`, `ChallengeResult` and `SecurityContext` are the framework's too.
 
 ## Context
 

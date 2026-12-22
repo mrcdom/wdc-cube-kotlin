@@ -14,7 +14,7 @@ import br.com.wdc.store.backend.observability.Observability
 import br.com.wdc.store.backend.supports.SqlDataSourceSupport
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl

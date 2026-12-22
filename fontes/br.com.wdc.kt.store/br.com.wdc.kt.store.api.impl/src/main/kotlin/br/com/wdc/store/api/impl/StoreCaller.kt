@@ -1,7 +1,7 @@
 package br.com.wdc.store.api.impl
 
 import br.com.wdc.framework.api.server.ApiCaller
-import br.com.wdc.store.domain.security.SecurityContext
+import br.com.wdc.framework.domain.security.SecurityContext
 
 /**
  * Whom a Store action runs for: the signed-in user, and the names of their roles, as the session says. The server

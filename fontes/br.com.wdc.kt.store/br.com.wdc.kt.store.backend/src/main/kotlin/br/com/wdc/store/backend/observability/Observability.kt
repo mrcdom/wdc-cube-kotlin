@@ -4,7 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.store.backend.cluster.StoreCluster
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import com.google.gson.Gson
 import io.javalin.config.JavalinConfig

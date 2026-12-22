@@ -64,6 +64,30 @@ abstract interface br.com.wdc.framework.domain.projection/HasSlice { // br.com.w
         abstract fun <get-offset>(): kotlin/Int? // br.com.wdc.framework.domain.projection/HasSlice.offset.<get-offset>|<get-offset>(){}[0]
 }
 
+abstract interface br.com.wdc.framework.domain.security/AuthenticationService { // br.com.wdc.framework.domain.security/AuthenticationService|null[0]
+    abstract fun resolveToken(kotlin/String): br.com.wdc.framework.domain.security/SecurityContext? // br.com.wdc.framework.domain.security/AuthenticationService.resolveToken|resolveToken(kotlin.String){}[0]
+    abstract suspend fun challenge(kotlin/String): br.com.wdc.framework.domain.security/ChallengeResult // br.com.wdc.framework.domain.security/AuthenticationService.challenge|challenge(kotlin.String){}[0]
+    abstract suspend fun login(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ...): br.com.wdc.framework.domain.security/AuthResult? // br.com.wdc.framework.domain.security/AuthenticationService.login|login(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    abstract suspend fun loginWithPersistentToken(kotlin/String): br.com.wdc.framework.domain.security/AuthResult? // br.com.wdc.framework.domain.security/AuthenticationService.loginWithPersistentToken|loginWithPersistentToken(kotlin.String){}[0]
+    abstract suspend fun logout(kotlin/String?, kotlin/String? = ...) // br.com.wdc.framework.domain.security/AuthenticationService.logout|logout(kotlin.String?;kotlin.String?){}[0]
+    abstract suspend fun refresh(kotlin/String): br.com.wdc.framework.domain.security/AuthResult? // br.com.wdc.framework.domain.security/AuthenticationService.refresh|refresh(kotlin.String){}[0]
+    open suspend fun endSessionsOf(kotlin/Long) // br.com.wdc.framework.domain.security/AuthenticationService.endSessionsOf|endSessionsOf(kotlin.Long){}[0]
+
+    final object Companion { // br.com.wdc.framework.domain.security/AuthenticationService.Companion|null[0]
+        final val BEAN // br.com.wdc.framework.domain.security/AuthenticationService.Companion.BEAN|{}BEAN[0]
+            final fun <get-BEAN>(): br.com.wdc.framework.commons.util/AtomicRef<br.com.wdc.framework.domain.security/AuthenticationService> // br.com.wdc.framework.domain.security/AuthenticationService.Companion.BEAN.<get-BEAN>|<get-BEAN>(){}[0]
+    }
+}
+
+abstract interface br.com.wdc.framework.domain.security/SecurityContext : br.com.wdc.framework.commons.serialization/Externalizable { // br.com.wdc.framework.domain.security/SecurityContext|null[0]
+    abstract val roles // br.com.wdc.framework.domain.security/SecurityContext.roles|{}roles[0]
+        abstract fun <get-roles>(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.domain.security/SecurityContext.roles.<get-roles>|<get-roles>(){}[0]
+    abstract val userId // br.com.wdc.framework.domain.security/SecurityContext.userId|{}userId[0]
+        abstract fun <get-userId>(): kotlin/Long? // br.com.wdc.framework.domain.security/SecurityContext.userId.<get-userId>|<get-userId>(){}[0]
+    abstract val userName // br.com.wdc.framework.domain.security/SecurityContext.userName|{}userName[0]
+        abstract fun <get-userName>(): kotlin/String? // br.com.wdc.framework.domain.security/SecurityContext.userName.<get-userName>|<get-userName>(){}[0]
+}
+
 abstract interface br.com.wdc.framework.domain.transaction/TransactionContext { // br.com.wdc.framework.domain.transaction/TransactionContext|null[0]
     abstract fun isActive(): kotlin/Boolean // br.com.wdc.framework.domain.transaction/TransactionContext.isActive|isActive(){}[0]
     abstract fun isRollbackOnly(): kotlin/Boolean // br.com.wdc.framework.domain.transaction/TransactionContext.isRollbackOnly|isRollbackOnly(){}[0]
@@ -205,6 +229,56 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
 
     // Targets: [js]
     final fun asJsReadonlyArrayView(): kotlin.js.collections/JsReadonlyArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsReadonlyArrayView|asJsReadonlyArrayView(){}[0]
+}
+
+final class br.com.wdc.framework.domain.security/AuthResult { // br.com.wdc.framework.domain.security/AuthResult|null[0]
+    constructor <init>(kotlin/Long, kotlin/String, kotlin/String, kotlin.time/Instant, kotlin/String, kotlin/String? = ...) // br.com.wdc.framework.domain.security/AuthResult.<init>|<init>(kotlin.Long;kotlin.String;kotlin.String;kotlin.time.Instant;kotlin.String;kotlin.String?){}[0]
+
+    final val accessToken // br.com.wdc.framework.domain.security/AuthResult.accessToken|{}accessToken[0]
+        final fun <get-accessToken>(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.accessToken.<get-accessToken>|<get-accessToken>(){}[0]
+    final val expiresAt // br.com.wdc.framework.domain.security/AuthResult.expiresAt|{}expiresAt[0]
+        final fun <get-expiresAt>(): kotlin.time/Instant // br.com.wdc.framework.domain.security/AuthResult.expiresAt.<get-expiresAt>|<get-expiresAt>(){}[0]
+    final val persistentToken // br.com.wdc.framework.domain.security/AuthResult.persistentToken|{}persistentToken[0]
+        final fun <get-persistentToken>(): kotlin/String? // br.com.wdc.framework.domain.security/AuthResult.persistentToken.<get-persistentToken>|<get-persistentToken>(){}[0]
+    final val refreshToken // br.com.wdc.framework.domain.security/AuthResult.refreshToken|{}refreshToken[0]
+        final fun <get-refreshToken>(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.refreshToken.<get-refreshToken>|<get-refreshToken>(){}[0]
+    final val serverSignature // br.com.wdc.framework.domain.security/AuthResult.serverSignature|{}serverSignature[0]
+        final fun <get-serverSignature>(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.serverSignature.<get-serverSignature>|<get-serverSignature>(){}[0]
+    final val userId // br.com.wdc.framework.domain.security/AuthResult.userId|{}userId[0]
+        final fun <get-userId>(): kotlin/Long // br.com.wdc.framework.domain.security/AuthResult.userId.<get-userId>|<get-userId>(){}[0]
+
+    final fun component1(): kotlin/Long // br.com.wdc.framework.domain.security/AuthResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.component2|component2(){}[0]
+    final fun component3(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.component3|component3(){}[0]
+    final fun component4(): kotlin.time/Instant // br.com.wdc.framework.domain.security/AuthResult.component4|component4(){}[0]
+    final fun component5(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // br.com.wdc.framework.domain.security/AuthResult.component6|component6(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlin.time/Instant = ..., kotlin/String = ..., kotlin/String? = ...): br.com.wdc.framework.domain.security/AuthResult // br.com.wdc.framework.domain.security/AuthResult.copy|copy(kotlin.Long;kotlin.String;kotlin.String;kotlin.time.Instant;kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.security/AuthResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.security/AuthResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.domain.security/AuthResult.toString|toString(){}[0]
+}
+
+final class br.com.wdc.framework.domain.security/ChallengeResult { // br.com.wdc.framework.domain.security/ChallengeResult|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Int, kotlin.time/Instant) // br.com.wdc.framework.domain.security/ChallengeResult.<init>|<init>(kotlin.String;kotlin.String;kotlin.Int;kotlin.time.Instant){}[0]
+
+    final val expiresAt // br.com.wdc.framework.domain.security/ChallengeResult.expiresAt|{}expiresAt[0]
+        final fun <get-expiresAt>(): kotlin.time/Instant // br.com.wdc.framework.domain.security/ChallengeResult.expiresAt.<get-expiresAt>|<get-expiresAt>(){}[0]
+    final val iterations // br.com.wdc.framework.domain.security/ChallengeResult.iterations|{}iterations[0]
+        final fun <get-iterations>(): kotlin/Int // br.com.wdc.framework.domain.security/ChallengeResult.iterations.<get-iterations>|<get-iterations>(){}[0]
+    final val nonce // br.com.wdc.framework.domain.security/ChallengeResult.nonce|{}nonce[0]
+        final fun <get-nonce>(): kotlin/String // br.com.wdc.framework.domain.security/ChallengeResult.nonce.<get-nonce>|<get-nonce>(){}[0]
+    final val salt // br.com.wdc.framework.domain.security/ChallengeResult.salt|{}salt[0]
+        final fun <get-salt>(): kotlin/String // br.com.wdc.framework.domain.security/ChallengeResult.salt.<get-salt>|<get-salt>(){}[0]
+
+    final fun component1(): kotlin/String // br.com.wdc.framework.domain.security/ChallengeResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String // br.com.wdc.framework.domain.security/ChallengeResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // br.com.wdc.framework.domain.security/ChallengeResult.component3|component3(){}[0]
+    final fun component4(): kotlin.time/Instant // br.com.wdc.framework.domain.security/ChallengeResult.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin.time/Instant = ...): br.com.wdc.framework.domain.security/ChallengeResult // br.com.wdc.framework.domain.security/ChallengeResult.copy|copy(kotlin.String;kotlin.String;kotlin.Int;kotlin.time.Instant){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.security/ChallengeResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.security/ChallengeResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.domain.security/ChallengeResult.toString|toString(){}[0]
 }
 
 final class br.com.wdc.framework.domain.transaction/AfterCommitTasks { // br.com.wdc.framework.domain.transaction/AfterCommitTasks|null[0]

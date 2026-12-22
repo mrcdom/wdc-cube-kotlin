@@ -4,7 +4,6 @@ import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContextCache
-import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -46,7 +45,7 @@ class SessionSecurityTest {
     }
 
     private fun cache(clock: Clock = Clock.systemUTC()) =
-        AccessContextCache(SECRET, IntentSecretStore(), refreshTokenTtlDays = 7, clock = clock)
+        AccessContextCache(SECRET, refreshTokenTtlDays = 7, clock = clock)
 
     private fun storedSession(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.SESSION_ID).from(EN_USER_SESSION)

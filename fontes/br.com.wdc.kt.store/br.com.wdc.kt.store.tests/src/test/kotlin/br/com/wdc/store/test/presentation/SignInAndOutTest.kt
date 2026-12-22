@@ -1,11 +1,12 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.store.domain.security.IntentSignKeys
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ChallengeResult
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnection
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
@@ -50,7 +51,7 @@ class SignInAndOutTest {
     private class UnreadableUsers(
         private val real: AuthenticationService,
         private val failure: () -> Throwable,
-    ) : AuthenticationService by real {
+    ) : AuthenticationService by real, IntentSignKeys by (real as IntentSignKeys) {
         override suspend fun challenge(userName: String): ChallengeResult = throw failure()
     }
 

@@ -4,7 +4,7 @@ import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.store.api.session.SignIn
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION

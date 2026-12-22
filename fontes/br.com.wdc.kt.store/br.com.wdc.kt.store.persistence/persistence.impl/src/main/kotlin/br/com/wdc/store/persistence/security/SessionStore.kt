@@ -126,7 +126,6 @@ class SessionStore {
             stringToRoles(row.get(t.ROLES)),
             row.get(t.EXPIRES_AT)!!.toInstant(ZoneOffset.UTC),
             row.get(t.REFRESH_TOKEN)!!,
-            "",
         )
     }
 }

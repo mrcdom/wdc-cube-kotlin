@@ -8,7 +8,7 @@ import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import io.javalin.config.JavalinConfig
 
 /**

@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository

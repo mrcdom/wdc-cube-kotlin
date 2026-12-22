@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class AccessContextCache(
     val jwtSecret: String,
-    private val intentSecretStore: IntentSecretStore,
     refreshTokenTtlDays: Int = 7,
     /** The time, for the access token's expiry and the refresh token's window; a test passes its own. */
     private val clock: Clock = Clock.systemUTC(),
@@ -99,9 +98,7 @@ class AccessContextCache(
         val sessionId = UUID.randomUUID().toString()
         val refreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-        val intentSignSecret = intentSecretStore.getOrCreate(userId)
-
-        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken, intentSignSecret)
+        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken)
 
         hold(ctx)
         sessionStore.save(ctx)
@@ -139,13 +136,6 @@ class AccessContextCache(
             existing = sessionStore.findByRefreshToken(refreshToken)
             if (existing == null) return null
             sessionId = existing.sessionId
-            // Load intentSignSecret (SessionStore doesn't store it)
-            val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
-            existing = AccessContext(
-                existing.sessionId, existing.userId, existing.userName,
-                existing.roles, existing.expiresAt,
-                existing.refreshToken, intentSignSecret
-            )
         }
 
         if (existing.refreshToken != refreshToken) {
@@ -173,9 +163,7 @@ class AccessContextCache(
         val newSessionId = UUID.randomUUID().toString()
         val newRefreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-        val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
-        val ctx = AccessContext(newSessionId, existing.userId, userName, roles,
-            expiresAt, newRefreshToken, intentSignSecret)
+        val ctx = AccessContext(newSessionId, existing.userId, userName, roles, expiresAt, newRefreshToken)
         sessionStore.save(ctx)
 
         // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
@@ -225,14 +213,6 @@ class AccessContextCache(
         val droppedBefore = dropped.get()
         ctx = sessionStore.findBySessionId(sessionId) ?: return null
         if (accessExpired(ctx)) return null
-
-        // Load intentSignSecret (SessionStore doesn't store it)
-        val intentSignSecret = intentSecretStore.getOrCreate(ctx.userId!!)
-        ctx = AccessContext(
-            ctx.sessionId, ctx.userId, ctx.userName,
-            ctx.roles, ctx.expiresAt,
-            ctx.refreshToken, intentSignSecret
-        )
 
         // held only if nothing was let go of since the read: an end that came meanwhile may be this session's
         if (dropped.get() == droppedBefore) {

@@ -6,14 +6,15 @@ import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.security.AuthResult
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ChallengeResult
+import br.com.wdc.framework.domain.security.AuthResult
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.security.Role
-import br.com.wdc.store.domain.security.SecurityContext
+import br.com.wdc.framework.domain.security.SecurityContext
 import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
+import br.com.wdc.store.domain.security.IntentSignKeys
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
@@ -38,7 +39,7 @@ class AuthenticationServiceImpl(
     private val throttle: LoginThrottle = LoginThrottle(),
     /** How the backend instances tell each other that a session ended ([SessionEvents]). */
     sessionEvents: SessionEvents = SessionEvents.LOCAL,
-) : AuthenticationService {
+) : AuthenticationService, IntentSignKeys {
 
     companion object {
         private val LOG = Log.getLogger("AuthenticationServiceImpl")
@@ -53,9 +54,13 @@ class AuthenticationServiceImpl(
 
     private val missedListeners = CopyOnWriteArrayList<() -> Unit>()
 
+    /** The users' keys that sign their web clients' addresses ([IntentSignKeys]): one per user, kept. */
+    private val intentSecrets = IntentSecretStore()
+
+    override fun of(userId: Long): String = intentSecrets.getOrCreate(userId)
+
     private val cache = AccessContextCache(
         jwtSecret = jwtSecret,
-        intentSecretStore = IntentSecretStore(),
         refreshTokenTtlDays = refreshTokenTtlDays,
         events = sessionEvents,
         onUserEndedElsewhere = ::userSessionsEnded,
@@ -134,7 +139,7 @@ class AuthenticationServiceImpl(
 
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.intentSignSecret, serverSignature, persistentToken,
+            serverSignature, persistentToken,
         )
     }
 
@@ -146,7 +151,7 @@ class AuthenticationServiceImpl(
             cache.accessTokenTtl, cache.jwtSecret)
 
         // a refresh proves nothing about the password: no server signature
-        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), session.intentSignSecret, "")
+        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
     }
 
     override suspend fun loginWithPersistentToken(token: String): AuthResult? {
@@ -170,7 +175,7 @@ class AuthenticationServiceImpl(
         // nothing about the password was proved: no server signature
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.intentSignSecret, "",
+            "",
         )
     }
 

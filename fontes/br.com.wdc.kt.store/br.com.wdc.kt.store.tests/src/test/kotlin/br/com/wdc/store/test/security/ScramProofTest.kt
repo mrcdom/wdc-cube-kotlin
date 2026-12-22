@@ -66,7 +66,7 @@ class ScramProofTest {
         // the proof goes out before the server proves anything: one made with a single iteration is cheap to guess
         // the password from, and a count of billions freezes the sign-in on the device
         val salt = java.util.Base64.getEncoder().encodeToString(ByteArray(ScramVerifier.SALT_SIZE) { it.toByte() })
-        fun challenge(iterations: Int, salt: String) = br.com.wdc.store.domain.security.ChallengeResult(
+        fun challenge(iterations: Int, salt: String) = br.com.wdc.framework.domain.security.ChallengeResult(
             nonce = "nonce",
             salt = salt,
             iterations = iterations,

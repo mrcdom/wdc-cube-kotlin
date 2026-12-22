@@ -9,12 +9,13 @@ import br.com.wdc.store.api.session.SessionRenew
 import br.com.wdc.store.api.session.SessionResume
 import br.com.wdc.store.api.session.SessionStructs
 import br.com.wdc.store.api.session.SessionStructs.SessionUser
+import br.com.wdc.store.domain.security.IntentSignKeys
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
-import br.com.wdc.store.domain.security.AuthResult
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthResult
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.Role
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 
@@ -38,24 +39,27 @@ internal object SessionApiImpls {
             addressLimit.check(clientAddress)
             val credentials = action.credentials
             val auth = auth()
+            val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             // too many failures for the account: TooManyRequestsException, which the invoker answers with the seconds
             val result = auth.login(
                 required(credentials.userName, "userName"), required(credentials.proof, "proof"), required(credentials.nonce, "nonce"),
                 persistent = true,
             ) ?: throw invalidCredentials()
-            signedIn(auth, result)
+            signedIn(auth, keys, result)
         }
         on(SessionResume, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val auth = auth()
+            val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             val result = auth.loginWithPersistentToken(required(action.token, "token")) ?: throw invalidCredentials()
-            signedIn(auth, result)
+            signedIn(auth, keys, result)
         }
         on(SessionRenew, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val auth = auth()
+            val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             val result = auth.refresh(required(action.token, "token")) ?: throw invalidCredentials()
-            signedIn(auth, result)
+            signedIn(auth, keys, result)
         }
         on(SignOut, ownTransactions = true) { action ->
             auth().logout(action.token, action.persistentToken)
@@ -67,11 +71,15 @@ internal object SessionApiImpls {
 
     private fun auth(): AuthenticationService = AuthenticationService.BEAN.get()
 
+    /** The Store's sign-in service keeps the users' address-signing keys too: the same one, so they never part. */
+    private fun signKeysOf(auth: AuthenticationService): IntentSignKeys =
+        auth as? IntentSignKeys ?: error("the Store's authentication service keeps the address-signing keys too (IntentSignKeys)")
+
     /**
      * The session [result] opened, with who it is for as the user is now. A sign-in with the password also gets a
      * persistent token and the server's signature. A user gone meanwhile has no session: it is ended at once.
      */
-    private suspend fun signedIn(auth: AuthenticationService, result: AuthResult): SignedIn {
+    private suspend fun signedIn(auth: AuthenticationService, keys: IntentSignKeys, result: AuthResult): SignedIn {
         val user = UserRepositoryImpl.findById(result.userId)
         if (user == null) {
             auth.logout(result.refreshToken, result.persistentToken)
@@ -82,7 +90,7 @@ internal object SessionApiImpls {
             accessToken = result.accessToken,
             refreshToken = result.refreshToken,
             expiresAt = result.expiresAt.toString(),
-            intentSignKey = result.intentSignKey,
+            intentSignKey = keys.of(result.userId),
             serverSignature = result.serverSignature.ifEmpty { null },
             persistentToken = result.persistentToken,
         )

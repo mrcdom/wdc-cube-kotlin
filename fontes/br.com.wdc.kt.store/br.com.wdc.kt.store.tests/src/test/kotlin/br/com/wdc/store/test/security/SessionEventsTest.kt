@@ -2,8 +2,8 @@ package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.api.security.Scram
-import br.com.wdc.store.domain.security.AuthResult
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthResult
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.respond
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents

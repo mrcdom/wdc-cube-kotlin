@@ -75,7 +75,7 @@ Three ideas underpin the design:
 | `:framework-persistence` | JVM | `TransactionServiceImpl` (JDBC), `TransactionScope` |
 | `:framework-jooq` | JVM | `JsonQueryBuilder`, H2 and PostgreSQL dialects, `CriterionTranslator` |
 | `:framework-rest` | JVM | REST APIs on Javalin: routes, pluggable security, exception map, per-request context and transaction, OpenAPI, the actions' routes (`actions(…)`), writes carried out once (`IdempotentWrites`) |
-| `:store-domain` | KMP | Entities, `XxxCriteria`, `XxxRepository`, `StoreTransactions`, `AuthenticationService` |
+| `:store-domain` | KMP | Entities, `XxxCriteria`, `XxxRepository`, `StoreTransactions`, `IntentSignKeys` (the sign-in service, `AuthenticationService`, is `framework-domain`'s) |
 | `:store-api` | KMP | The contracts of the presentation's actions (`StoreApi`), by subject (`product`, `purchase`, `session`), with their structures and errors |
 | `:store-api-impl` | JVM | `StoreApiImpls`: what the server does for each action, over the repositories |
 | `:store-persistence` | JVM | `XxxRepositoryImpl`, generated jOOQ classes, authentication, the products' image cache, bootstrap |

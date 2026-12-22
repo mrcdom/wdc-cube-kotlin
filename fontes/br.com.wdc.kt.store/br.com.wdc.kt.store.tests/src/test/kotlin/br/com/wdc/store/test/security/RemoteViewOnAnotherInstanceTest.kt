@@ -2,7 +2,7 @@ package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl

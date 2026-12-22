@@ -165,7 +165,7 @@ graph TB
 | `:framework-commons` | Shared utilities — logging, JSON, HTTP, crypto, schedulers |
 | `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner`; and the sign-in's SCRAM (`Scram`, `ScramVerifier`, `CryptoProvider`) |
 | `:framework-api-server` | The server side of the actions — `ApiRegistry` (one implementation per contract), `ApiInvoker` (caller, transaction, errors), `LocalActionRunner` |
-| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions |
+| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions, the sign-in service (`AuthenticationService`, `SecurityContext`) |
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) |
 | `:framework-jooq` | Criteria and projections translated to SQL by jOOQ (`JsonQuery`) |
 | `:framework-rest` | REST APIs over Javalin — the request pipeline, the actions' routes, writes carried out once, CORS, OpenAPI |

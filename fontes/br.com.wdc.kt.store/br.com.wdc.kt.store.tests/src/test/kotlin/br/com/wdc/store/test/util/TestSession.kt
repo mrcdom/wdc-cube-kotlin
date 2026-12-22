@@ -12,7 +12,7 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
-import br.com.wdc.store.domain.security.ChallengeResult
+import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.security.respond
 import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex

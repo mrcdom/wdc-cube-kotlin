@@ -7,7 +7,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContextCache
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.store.persistence.security.NonceStore
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -68,7 +67,6 @@ class SignInCleanupTest {
 
     private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(
         jwtSecret = SECRET,
-        intentSecretStore = IntentSecretStore(),
         clock = clock,
     )
 
