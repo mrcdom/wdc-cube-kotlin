@@ -294,3 +294,88 @@ public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc :
 	public abstract fun value ()Ljava/lang/String;
 }
 
+public abstract interface class br/com/wdc/framework/api/security/CryptoProvider {
+	public static final field Companion Lbr/com/wdc/framework/api/security/CryptoProvider$Companion;
+	public abstract fun hmacSha256 ([B[B)[B
+	public abstract fun md5 ([B)[B
+	public abstract fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/CryptoProvider$Companion {
+	public final fun getBEAN ()Lbr/com/wdc/framework/commons/util/AtomicRef;
+}
+
+public final class br/com/wdc/framework/api/security/JceCryptoProvider : br/com/wdc/framework/api/security/CryptoProvider {
+	public fun <init> ()V
+	public fun hmacSha256 ([B[B)[B
+	public fun md5 ([B)[B
+	public fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/PasswordUtil {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/security/PasswordUtil;
+	public final fun hashPassword (Ljava/lang/String;Lbr/com/wdc/framework/api/security/CryptoProvider;)Ljava/lang/String;
+	public static synthetic fun hashPassword$default (Lbr/com/wdc/framework/api/security/PasswordUtil;Ljava/lang/String;Lbr/com/wdc/framework/api/security/CryptoProvider;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/security/PasswordVerifiers {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/security/PasswordVerifiers;
+	public final fun fromDigest (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun fromDigest$default (Lbr/com/wdc/framework/api/security/PasswordVerifiers;Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+	public final fun fromPassword (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun fromPassword$default (Lbr/com/wdc/framework/api/security/PasswordVerifiers;Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/security/PortableCryptoProvider : br/com/wdc/framework/api/security/CryptoProvider {
+	public fun <init> ()V
+	public fun hmacSha256 ([B[B)[B
+	public fun md5 ([B)[B
+	public fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/Scram {
+	public static final field Companion Lbr/com/wdc/framework/api/security/Scram$Companion;
+	public static final field MAX_ITERATIONS I
+	public static final field MIN_ITERATIONS I
+	public fun <init> (Lbr/com/wdc/framework/api/security/CryptoProvider;)V
+	public final fun clientKey ([B)[B
+	public final fun clientProof ([BLjava/lang/String;)[B
+	public final fun respond (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lbr/com/wdc/framework/api/security/Scram$ClientResponse;
+	public final fun saltedPassword (Ljava/lang/String;[BI)[B
+	public final fun serverKey ([B)[B
+	public final fun serverSignature ([BLjava/lang/String;)[B
+	public final fun storedKey ([B)[B
+	public final fun verifier (Ljava/lang/String;[BI)Lbr/com/wdc/framework/api/security/ScramVerifier;
+	public final fun verifyProof (Lbr/com/wdc/framework/api/security/ScramVerifier;Ljava/lang/String;[B)Z
+}
+
+public final class br/com/wdc/framework/api/security/Scram$ClientResponse {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getExpectedServerSignature ()Ljava/lang/String;
+	public final fun getProof ()Ljava/lang/String;
+	public final fun serverIsAuthentic (Ljava/lang/String;)Z
+}
+
+public final class br/com/wdc/framework/api/security/Scram$Companion {
+	public final fun authMessage (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun constantTimeEquals ([B[B)Z
+	public final fun current ()Lbr/com/wdc/framework/api/security/Scram;
+}
+
+public final class br/com/wdc/framework/api/security/ScramVerifier {
+	public static final field Companion Lbr/com/wdc/framework/api/security/ScramVerifier$Companion;
+	public static final field DEFAULT_ITERATIONS I
+	public static final field MECHANISM Ljava/lang/String;
+	public static final field SALT_SIZE I
+	public fun <init> (I[B[B[B)V
+	public final fun encode ()Ljava/lang/String;
+	public final fun getIterations ()I
+	public final fun getSalt ()[B
+	public final fun getServerKey ()[B
+	public final fun getStoredKey ()[B
+}
+
+public final class br/com/wdc/framework/api/security/ScramVerifier$Companion {
+	public final fun parse (Ljava/lang/String;)Lbr/com/wdc/framework/api/security/ScramVerifier;
+}
+

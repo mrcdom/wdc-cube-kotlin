@@ -1,10 +1,12 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -15,10 +17,7 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.presentation.presenter.StoreSession
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.runBlocking
 
 /**
  * The session as the client holds it: what it keeps, what it forgets, and what it refuses to keep. The server here is

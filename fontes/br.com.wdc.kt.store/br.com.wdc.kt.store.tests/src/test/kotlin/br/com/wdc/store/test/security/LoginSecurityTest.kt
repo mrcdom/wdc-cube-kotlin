@@ -1,35 +1,34 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.security.ScramVerifier
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.StoreDSLContext
-import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
-import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
-import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.PasswordVerifiers
-import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.PasswordVerifiers
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.framework.domain.exception.TooManyRequestsException
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.session.SessionStructs
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.domain.security.ChallengeResult
+import br.com.wdc.store.domain.security.respond
+import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
+import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -41,6 +40,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** A clock the test moves. */
 private class MovableClock(var now: Instant = Instant.parse("2026-11-25T10:00:00Z")) : Clock() {

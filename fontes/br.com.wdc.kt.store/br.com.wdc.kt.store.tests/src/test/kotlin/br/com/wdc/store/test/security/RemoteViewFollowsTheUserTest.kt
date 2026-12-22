@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.StoreTransactions
@@ -9,7 +10,6 @@ import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -23,10 +23,6 @@ import br.com.wdc.store.view.remote.RemoteUserSessions
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.javalin.Javalin
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -37,6 +33,10 @@ import kotlin.test.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * A remote view is signed in as its user on the server, with no token to refuse. When the user's sessions are ended —

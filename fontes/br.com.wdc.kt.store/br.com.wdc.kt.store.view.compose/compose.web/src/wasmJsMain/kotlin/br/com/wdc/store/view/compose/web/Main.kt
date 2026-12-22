@@ -1,13 +1,15 @@
 package br.com.wdc.store.view.compose.web
 
-import br.com.wdc.framework.api.ApiSession
-import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeViewport
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.WasmScheduledExecutor
@@ -17,16 +19,14 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.WasmCryptoProvider
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.api.client.WasmHttpTransport
+import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.StoreSession
-import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
-import br.com.wdc.store.view.compose.views.*
 import br.com.wdc.store.view.compose.theme.StoreTheme
+import br.com.wdc.store.view.compose.views.*
 import kotlinx.browser.document
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -99,7 +99,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, WasmCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

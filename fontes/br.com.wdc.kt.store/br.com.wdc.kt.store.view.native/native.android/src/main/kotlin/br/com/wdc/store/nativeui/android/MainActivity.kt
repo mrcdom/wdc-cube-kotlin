@@ -1,25 +1,25 @@
 package br.com.wdc.store.nativeui.android
 
-import br.com.wdc.framework.api.ApiSession
-import br.com.wdc.framework.api.ActionRunner
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
-import br.com.wdc.store.nativeui.android.theme.StoreColors
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.AndroidKeystoreClientStorage
-import br.com.wdc.store.domain.security.JceCryptoProvider
+import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
+import br.com.wdc.store.nativeui.android.theme.StoreColors
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.views.RootViewAndroid
-import br.com.wdc.store.api.client.OkHttpTransport
-import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
 
 class MainActivity : AppCompatActivity() {

@@ -52,6 +52,17 @@ abstract interface <#A: kotlin/Any?> br.com.wdc.framework.api/JsonCodec { // br.
     abstract fun write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, #A) // br.com.wdc.framework.api/JsonCodec.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;1:0){}[0]
 }
 
+abstract interface br.com.wdc.framework.api.security/CryptoProvider { // br.com.wdc.framework.api.security/CryptoProvider|null[0]
+    abstract fun hmacSha256(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/CryptoProvider.hmacSha256|hmacSha256(kotlin.ByteArray;kotlin.ByteArray){}[0]
+    abstract fun md5(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/CryptoProvider.md5|md5(kotlin.ByteArray){}[0]
+    abstract fun sha256(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/CryptoProvider.sha256|sha256(kotlin.ByteArray){}[0]
+
+    final object Companion { // br.com.wdc.framework.api.security/CryptoProvider.Companion|null[0]
+        final val BEAN // br.com.wdc.framework.api.security/CryptoProvider.Companion.BEAN|{}BEAN[0]
+            final fun <get-BEAN>(): br.com.wdc.framework.commons.util/AtomicRef<br.com.wdc.framework.api.security/CryptoProvider> // br.com.wdc.framework.api.security/CryptoProvider.Companion.BEAN.<get-BEAN>|<get-BEAN>(){}[0]
+    }
+}
+
 abstract interface br.com.wdc.framework.api/ActionRunner { // br.com.wdc.framework.api/ActionRunner|null[0]
     abstract suspend fun <#A1: kotlin/Any?> run(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.api/ActionRunner.run|run(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
 }
@@ -187,6 +198,76 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.api/ApiReply { // br.com.wdc.
         final fun <get-timing>(): br.com.wdc.framework.api/ApiTiming // br.com.wdc.framework.api/ApiReply.timing.<get-timing>|<get-timing>(){}[0]
 
     final fun header(kotlin/String): kotlin/String? // br.com.wdc.framework.api/ApiReply.header|header(kotlin.String){}[0]
+}
+
+final class br.com.wdc.framework.api.security/PortableCryptoProvider : br.com.wdc.framework.api.security/CryptoProvider { // br.com.wdc.framework.api.security/PortableCryptoProvider|null[0]
+    constructor <init>() // br.com.wdc.framework.api.security/PortableCryptoProvider.<init>|<init>(){}[0]
+
+    final fun hmacSha256(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/PortableCryptoProvider.hmacSha256|hmacSha256(kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun md5(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/PortableCryptoProvider.md5|md5(kotlin.ByteArray){}[0]
+    final fun sha256(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/PortableCryptoProvider.sha256|sha256(kotlin.ByteArray){}[0]
+}
+
+final class br.com.wdc.framework.api.security/Scram { // br.com.wdc.framework.api.security/Scram|null[0]
+    constructor <init>(br.com.wdc.framework.api.security/CryptoProvider) // br.com.wdc.framework.api.security/Scram.<init>|<init>(br.com.wdc.framework.api.security.CryptoProvider){}[0]
+
+    final fun clientKey(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.clientKey|clientKey(kotlin.ByteArray){}[0]
+    final fun clientProof(kotlin/ByteArray, kotlin/String): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.clientProof|clientProof(kotlin.ByteArray;kotlin.String){}[0]
+    final fun respond(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Int): br.com.wdc.framework.api.security/Scram.ClientResponse // br.com.wdc.framework.api.security/Scram.respond|respond(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Int){}[0]
+    final fun saltedPassword(kotlin/String, kotlin/ByteArray, kotlin/Int): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.saltedPassword|saltedPassword(kotlin.String;kotlin.ByteArray;kotlin.Int){}[0]
+    final fun serverKey(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.serverKey|serverKey(kotlin.ByteArray){}[0]
+    final fun serverSignature(kotlin/ByteArray, kotlin/String): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.serverSignature|serverSignature(kotlin.ByteArray;kotlin.String){}[0]
+    final fun storedKey(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.api.security/Scram.storedKey|storedKey(kotlin.ByteArray){}[0]
+    final fun verifier(kotlin/String, kotlin/ByteArray, kotlin/Int): br.com.wdc.framework.api.security/ScramVerifier // br.com.wdc.framework.api.security/Scram.verifier|verifier(kotlin.String;kotlin.ByteArray;kotlin.Int){}[0]
+    final fun verifyProof(br.com.wdc.framework.api.security/ScramVerifier, kotlin/String, kotlin/ByteArray): kotlin/Boolean // br.com.wdc.framework.api.security/Scram.verifyProof|verifyProof(br.com.wdc.framework.api.security.ScramVerifier;kotlin.String;kotlin.ByteArray){}[0]
+
+    final class ClientResponse { // br.com.wdc.framework.api.security/Scram.ClientResponse|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // br.com.wdc.framework.api.security/Scram.ClientResponse.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val expectedServerSignature // br.com.wdc.framework.api.security/Scram.ClientResponse.expectedServerSignature|{}expectedServerSignature[0]
+            final fun <get-expectedServerSignature>(): kotlin/String // br.com.wdc.framework.api.security/Scram.ClientResponse.expectedServerSignature.<get-expectedServerSignature>|<get-expectedServerSignature>(){}[0]
+        final val proof // br.com.wdc.framework.api.security/Scram.ClientResponse.proof|{}proof[0]
+            final fun <get-proof>(): kotlin/String // br.com.wdc.framework.api.security/Scram.ClientResponse.proof.<get-proof>|<get-proof>(){}[0]
+
+        final fun serverIsAuthentic(kotlin/String): kotlin/Boolean // br.com.wdc.framework.api.security/Scram.ClientResponse.serverIsAuthentic|serverIsAuthentic(kotlin.String){}[0]
+    }
+
+    final object Companion { // br.com.wdc.framework.api.security/Scram.Companion|null[0]
+        final const val MAX_ITERATIONS // br.com.wdc.framework.api.security/Scram.Companion.MAX_ITERATIONS|{}MAX_ITERATIONS[0]
+            final fun <get-MAX_ITERATIONS>(): kotlin/Int // br.com.wdc.framework.api.security/Scram.Companion.MAX_ITERATIONS.<get-MAX_ITERATIONS>|<get-MAX_ITERATIONS>(){}[0]
+        final const val MIN_ITERATIONS // br.com.wdc.framework.api.security/Scram.Companion.MIN_ITERATIONS|{}MIN_ITERATIONS[0]
+            final fun <get-MIN_ITERATIONS>(): kotlin/Int // br.com.wdc.framework.api.security/Scram.Companion.MIN_ITERATIONS.<get-MIN_ITERATIONS>|<get-MIN_ITERATIONS>(){}[0]
+
+        final fun authMessage(kotlin/String, kotlin/String): kotlin/String // br.com.wdc.framework.api.security/Scram.Companion.authMessage|authMessage(kotlin.String;kotlin.String){}[0]
+        final fun constantTimeEquals(kotlin/ByteArray, kotlin/ByteArray): kotlin/Boolean // br.com.wdc.framework.api.security/Scram.Companion.constantTimeEquals|constantTimeEquals(kotlin.ByteArray;kotlin.ByteArray){}[0]
+        final fun current(): br.com.wdc.framework.api.security/Scram // br.com.wdc.framework.api.security/Scram.Companion.current|current(){}[0]
+    }
+}
+
+final class br.com.wdc.framework.api.security/ScramVerifier { // br.com.wdc.framework.api.security/ScramVerifier|null[0]
+    constructor <init>(kotlin/Int, kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray) // br.com.wdc.framework.api.security/ScramVerifier.<init>|<init>(kotlin.Int;kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+
+    final val iterations // br.com.wdc.framework.api.security/ScramVerifier.iterations|{}iterations[0]
+        final fun <get-iterations>(): kotlin/Int // br.com.wdc.framework.api.security/ScramVerifier.iterations.<get-iterations>|<get-iterations>(){}[0]
+    final val salt // br.com.wdc.framework.api.security/ScramVerifier.salt|{}salt[0]
+        final fun <get-salt>(): kotlin/ByteArray // br.com.wdc.framework.api.security/ScramVerifier.salt.<get-salt>|<get-salt>(){}[0]
+    final val serverKey // br.com.wdc.framework.api.security/ScramVerifier.serverKey|{}serverKey[0]
+        final fun <get-serverKey>(): kotlin/ByteArray // br.com.wdc.framework.api.security/ScramVerifier.serverKey.<get-serverKey>|<get-serverKey>(){}[0]
+    final val storedKey // br.com.wdc.framework.api.security/ScramVerifier.storedKey|{}storedKey[0]
+        final fun <get-storedKey>(): kotlin/ByteArray // br.com.wdc.framework.api.security/ScramVerifier.storedKey.<get-storedKey>|<get-storedKey>(){}[0]
+
+    final fun encode(): kotlin/String // br.com.wdc.framework.api.security/ScramVerifier.encode|encode(){}[0]
+
+    final object Companion { // br.com.wdc.framework.api.security/ScramVerifier.Companion|null[0]
+        final const val DEFAULT_ITERATIONS // br.com.wdc.framework.api.security/ScramVerifier.Companion.DEFAULT_ITERATIONS|{}DEFAULT_ITERATIONS[0]
+            final fun <get-DEFAULT_ITERATIONS>(): kotlin/Int // br.com.wdc.framework.api.security/ScramVerifier.Companion.DEFAULT_ITERATIONS.<get-DEFAULT_ITERATIONS>|<get-DEFAULT_ITERATIONS>(){}[0]
+        final const val MECHANISM // br.com.wdc.framework.api.security/ScramVerifier.Companion.MECHANISM|{}MECHANISM[0]
+            final fun <get-MECHANISM>(): kotlin/String // br.com.wdc.framework.api.security/ScramVerifier.Companion.MECHANISM.<get-MECHANISM>|<get-MECHANISM>(){}[0]
+        final const val SALT_SIZE // br.com.wdc.framework.api.security/ScramVerifier.Companion.SALT_SIZE|{}SALT_SIZE[0]
+            final fun <get-SALT_SIZE>(): kotlin/Int // br.com.wdc.framework.api.security/ScramVerifier.Companion.SALT_SIZE.<get-SALT_SIZE>|<get-SALT_SIZE>(){}[0]
+
+        final fun parse(kotlin/String?): br.com.wdc.framework.api.security/ScramVerifier? // br.com.wdc.framework.api.security/ScramVerifier.Companion.parse|parse(kotlin.String?){}[0]
+    }
 }
 
 final class br.com.wdc.framework.api/ActionRequest { // br.com.wdc.framework.api/ActionRequest|null[0]
@@ -327,6 +408,10 @@ sealed class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionParam { // br.com.
         final fun <get-type>(): br.com.wdc.framework.api/ParamType<*> // br.com.wdc.framework.api/ActionParam.type.<get-type>|<get-type>(){}[0]
     open val many // br.com.wdc.framework.api/ActionParam.many|{}many[0]
         open fun <get-many>(): kotlin/Boolean // br.com.wdc.framework.api/ActionParam.many.<get-many>|<get-many>(){}[0]
+}
+
+final object br.com.wdc.framework.api.security/PasswordUtil { // br.com.wdc.framework.api.security/PasswordUtil|null[0]
+    final fun hashPassword(kotlin/String, br.com.wdc.framework.api.security/CryptoProvider? = ...): kotlin/String // br.com.wdc.framework.api.security/PasswordUtil.hashPassword|hashPassword(kotlin.String;br.com.wdc.framework.api.security.CryptoProvider?){}[0]
 }
 
 final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null[0]

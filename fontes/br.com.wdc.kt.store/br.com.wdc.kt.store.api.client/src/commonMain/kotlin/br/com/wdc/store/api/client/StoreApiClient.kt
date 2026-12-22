@@ -3,7 +3,7 @@ package br.com.wdc.store.api.client
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
-import br.com.wdc.store.domain.security.CryptoProvider
+import br.com.wdc.framework.api.security.CryptoProvider
 
 /** How a client app reaches the server: by its actions, over HTTP. */
 object StoreApiClient {

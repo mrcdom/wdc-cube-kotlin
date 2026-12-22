@@ -1,20 +1,20 @@
 package br.com.wdc.store.test.util
 
-import br.com.wdc.store.persistence.security.SessionEvents
-import br.com.wdc.store.persistence.repository.product.ProductImageCache
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
+import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.user.UserRepository
-import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
+import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import java.nio.file.Paths
 

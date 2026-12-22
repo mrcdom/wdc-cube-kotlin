@@ -4,6 +4,8 @@ import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.store.api.client.HttpTransport
 import br.com.wdc.store.api.session.SessionRenew
 import br.com.wdc.store.api.session.SessionStructs
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
@@ -11,11 +13,10 @@ import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
 import br.com.wdc.store.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.api.client.HttpTransport
+import br.com.wdc.store.domain.security.respond
+import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Instant
 
 /**
  * A client's session for the tests that talk to the API over HTTP: signed in through the session's actions, its tokens

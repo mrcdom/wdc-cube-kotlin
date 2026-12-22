@@ -1,11 +1,11 @@
 package br.com.wdc.store.test.security
 
-import kotlin.test.assertFailsWith
-import br.com.wdc.framework.domain.exception.BusinessException
-import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.security.ScramVerifier
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.api.security.ScramVerifier
+import br.com.wdc.store.domain.security.respond
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -74,9 +74,9 @@ class ScramProofTest {
         )
         scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, salt))
         for (iterations in listOf(1, ScramVerifier.DEFAULT_ITERATIONS - 1, Scram.MAX_ITERATIONS + 1, Int.MAX_VALUE)) {
-            assertFailsWith<BusinessException>("$iterations iterations") { scram.respond("jdoe", "jdoe", challenge(iterations, salt)) }
+            assertFailsWith<IllegalArgumentException>("$iterations iterations") { scram.respond("jdoe", "jdoe", challenge(iterations, salt)) }
         }
         val shortSalt = java.util.Base64.getEncoder().encodeToString(ByteArray(ScramVerifier.SALT_SIZE - 1))
-        assertFailsWith<BusinessException> { scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
+        assertFailsWith<IllegalArgumentException> { scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
     }
 }

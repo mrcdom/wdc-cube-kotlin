@@ -1,5 +1,6 @@
 package br.com.wdc.store.domain.security
 
+import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.commons.util.AtomicRef
 
 /**

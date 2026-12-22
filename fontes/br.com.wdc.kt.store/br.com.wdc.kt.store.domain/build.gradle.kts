@@ -44,6 +44,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":framework-commons"))
             api(project(":framework-domain"))
+            api(project(":framework-api"))
             api(libs.kotlinx.coroutines.core)
         }
 

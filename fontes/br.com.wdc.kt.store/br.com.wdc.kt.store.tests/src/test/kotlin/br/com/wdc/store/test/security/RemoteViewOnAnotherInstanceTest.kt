@@ -1,11 +1,11 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -17,9 +17,6 @@ import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import br.com.wdc.store.view.remote.RemoteRootPresenter
 import br.com.wdc.store.view.remote.RemoteUserSessions
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -29,6 +26,9 @@ import kotlin.test.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * Two backend instances on the same database. Instance A answers the API, where a user is changed; instance B holds

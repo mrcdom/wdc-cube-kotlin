@@ -1,9 +1,10 @@
 package br.com.wdc.store.presentation.presenter
 
-import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.api.session.SessionRenew
 import br.com.wdc.store.api.session.SessionResume
@@ -12,12 +13,9 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
-import br.com.wdc.store.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.Scram
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.concurrent.Volatile
-import kotlin.time.Instant
 
 /**
  * The API session of one app: the tokens the session's actions gave, which every other action carries. The same in
@@ -76,7 +74,9 @@ class StoreSession(private val actions: () -> ActionRunner) : ApiSession {
         val response = Scram.current().respond(
             userName = userName,
             password = password,
-            challenge = ChallengeResult(challenge.nonce, challenge.salt, challenge.iterations, Instant.parse(challenge.expiresAt)),
+            nonce = challenge.nonce,
+            saltBase64 = challenge.salt,
+            iterations = challenge.iterations,
         )
         val signedIn = try {
             actions().run(SignIn(SignIn.Credentials(userName, response.proof, challenge.nonce))).signedIn

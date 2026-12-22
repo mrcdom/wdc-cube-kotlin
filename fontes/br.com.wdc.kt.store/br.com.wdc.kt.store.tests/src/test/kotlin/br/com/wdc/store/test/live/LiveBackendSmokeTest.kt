@@ -2,6 +2,8 @@ package br.com.wdc.store.test.live
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -13,8 +15,6 @@ import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.api.session.SessionQuery
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.test.util.TestSession
 import java.net.URI
 import java.net.http.HttpClient

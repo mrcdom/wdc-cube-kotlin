@@ -1,17 +1,17 @@
 package br.com.wdc.store.nativeui.ios
 
-import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.concurrent.IosScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.store.domain.security.IosCryptoProvider
-import br.com.wdc.store.nativeui.ios.theme.StoreColors
-import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.api.client.IosHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
+import br.com.wdc.store.nativeui.ios.theme.StoreColors
+import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.*
@@ -25,7 +25,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, IosCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 /**

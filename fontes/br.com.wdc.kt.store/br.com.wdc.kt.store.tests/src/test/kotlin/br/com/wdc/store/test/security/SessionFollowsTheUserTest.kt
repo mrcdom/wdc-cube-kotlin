@@ -1,17 +1,17 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.store.presentation.presenter.StoreSession
-import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
-import br.com.wdc.store.persistence.security.PasswordVerifiers
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension

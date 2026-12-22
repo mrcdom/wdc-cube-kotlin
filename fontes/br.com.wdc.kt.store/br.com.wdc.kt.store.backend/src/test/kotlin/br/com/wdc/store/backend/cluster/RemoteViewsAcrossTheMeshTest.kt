@@ -1,5 +1,8 @@
 package br.com.wdc.store.backend.cluster
 
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
@@ -9,15 +12,12 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.backend.TEST_SECURITY
 import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBCreate
@@ -25,7 +25,6 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.view.remote.RemoteRootPresenter
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import io.javalin.Javalin
-import org.h2.jdbcx.JdbcConnectionPool
 import java.time.Duration
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -37,6 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
+import org.h2.jdbcx.JdbcConnectionPool
 
 /**
  * Two backend instances on one database, joined by their mesh, with real servers on free ports. Instance A ends a

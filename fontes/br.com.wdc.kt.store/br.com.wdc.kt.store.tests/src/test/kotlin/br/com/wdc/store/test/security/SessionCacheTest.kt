@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.security
 
-import kotlin.test.assertFailsWith
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
@@ -9,7 +9,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContext
 import br.com.wdc.store.persistence.security.AccessContextCache
 import br.com.wdc.store.persistence.security.IntentSecretStore
-import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
@@ -21,6 +20,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull

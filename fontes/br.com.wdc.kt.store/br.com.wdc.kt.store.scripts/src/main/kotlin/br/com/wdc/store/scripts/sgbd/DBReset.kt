@@ -1,8 +1,7 @@
 package br.com.wdc.store.scripts.sgbd
 
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.store.domain.user.LoginKey
-import br.com.wdc.store.persistence.security.PasswordVerifiers
-
 import java.math.BigDecimal
 import java.sql.Connection
 import java.sql.SQLException

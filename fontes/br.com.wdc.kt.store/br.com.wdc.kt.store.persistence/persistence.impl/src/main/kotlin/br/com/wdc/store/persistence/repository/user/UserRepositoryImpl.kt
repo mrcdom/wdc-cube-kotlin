@@ -1,15 +1,15 @@
 package br.com.wdc.store.persistence.repository.user
 
-import br.com.wdc.store.domain.user.LoginKey
-import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
 import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ScramVerifier
+import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
@@ -17,10 +17,10 @@ import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.repository.BaseRepositoryImpl
 import br.com.wdc.store.persistence.scheme.sequences.SQ_USER
 import br.com.wdc.store.persistence.scheme.tables.EnUser
+import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64

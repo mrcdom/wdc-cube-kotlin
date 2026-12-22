@@ -17,7 +17,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0009](0009-suspending-http-on-every-client.md) | HTTP suspends on every client; the remote transaction goes with the coroutine | Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0010](0010-server-driven-remote-views.md) | Server-driven remote views, independent of UI and server technology | Accepted |
 | [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted; amended by [0058](0058-each-tab-asks-for-its-own-session-id.md) and [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) |
-| [0012](0012-scram-sign-in.md) | Sign-in with SCRAM-SHA-256 | Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
+| [0012](0012-scram-sign-in.md) | Sign-in with SCRAM-SHA-256 | Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0071](0071-the-sign-in-s-scram-is-in-the-framework.md) |
 | [0013](0013-the-server-prices-items.md) | The server decides the price of an item | Accepted; the update's rule moved into the item repository |
 | [0014](0014-explicit-work-directory.md) | The backend runs from an explicit work directory | Accepted |
 | [0015](0015-action-handlers-carry-the-action-name.md) | The method an action runs carries the action's name | Accepted |
@@ -76,5 +76,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0068](0068-the-store-uses-the-names-of-the-java-store.md) | The Store uses the names of the Java Store | Accepted |
 | [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) | A remote host signs with the key it is given | Accepted; amends [0011](0011-remote-channel-security.md); amended by [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md) |
 | [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md) | The live views after a reconnection, and a limit to the sessions | Accepted; amends [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) |
+| [0071](0071-the-sign-in-s-scram-is-in-the-framework.md) | The sign-in's SCRAM is in the framework | Accepted; amends [0012](0012-scram-sign-in.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -1,19 +1,19 @@
 package br.com.wdc.store.test.repository
 
-import br.com.wdc.store.test.util.StoredPasswords
+import br.com.wdc.framework.api.security.PasswordUtil
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.security.PasswordUtil
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.StoredPasswords
+import br.com.wdc.store.test.util.TestEnvironment
+import br.com.wdc.store.test.util.TestEnvironmentExtension
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import br.com.wdc.framework.domain.exception.InvalidRequestException
-import kotlin.test.assertFailsWith
-import br.com.wdc.store.test.util.TestEnvironment
-import br.com.wdc.store.test.util.TestEnvironmentExtension
 import org.junit.jupiter.api.extension.RegisterExtension
 
 class UserRepositoryTest : AbstractUserRepositoryTest() {

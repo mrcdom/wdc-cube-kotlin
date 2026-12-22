@@ -1,21 +1,21 @@
 package br.com.wdc.store.persistence.security
 
-import java.security.MessageDigest
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.security.AuthResult
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.domain.security.Role
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.security.ScramVerifier
 import br.com.wdc.store.domain.security.SecurityContext
-import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ScheduledExecutorService

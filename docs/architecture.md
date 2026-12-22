@@ -163,7 +163,7 @@ graph TB
 |--------|-----------------|
 | `:framework-cube` | MVP engine — transactional navigation, presenter lifecycle, Places, Intent |
 | `:framework-commons` | Shared utilities — logging, JSON, HTTP, crypto, schedulers |
-| `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner` |
+| `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner`; and the sign-in's SCRAM (`Scram`, `ScramVerifier`, `CryptoProvider`) |
 | `:framework-api-server` | The server side of the actions — `ApiRegistry` (one implementation per contract), `ApiInvoker` (caller, transaction, errors), `LocalActionRunner` |
 | `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions |
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) |
@@ -250,7 +250,7 @@ graph TB
 |--------------------|-------------------------------------------------|------------------------------------------|---------------------------------------|
 | JSON               | Framework's pure-Kotlin reader/writer (`installCommon()`) | same                           | same                                  |
 | HTTP               | `OkHttpTransport` (OkHttp, asynchronous call)   | `WasmHttpTransport` (`fetch`)            | `IosHttpTransport` (NSURLSession data task) |
-| Crypto             | `JceCryptoProvider` (JCE)                       | `WasmCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) | `IosCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) |
+| Crypto             | `JceCryptoProvider` (JCE)                       | `PortableCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) | `PortableCryptoProvider` (same) |
 | Scheduler          | Swing `Timer` (desktop), `Handler` (Android)    | `setTimeout`                             | `dispatch_after` on the main queue    |
 | ThreadLocalRef     | `java.lang.ThreadLocal`                         | Plain field                              | Plain field                           |
 

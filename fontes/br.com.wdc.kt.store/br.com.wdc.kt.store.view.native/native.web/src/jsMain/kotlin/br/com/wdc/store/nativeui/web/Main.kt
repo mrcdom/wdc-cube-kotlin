@@ -1,7 +1,9 @@
 package br.com.wdc.store.nativeui.web
 
-import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.JsScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
@@ -11,18 +13,16 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JsCryptoProvider
+import br.com.wdc.store.api.client.JsHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.nativeui.web.bridge.RenderSlot
 import br.com.wdc.store.nativeui.web.bridge.ScopeComponentsContext
 import br.com.wdc.store.nativeui.web.bridge.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.web.theme.StoreTheme
 import br.com.wdc.store.nativeui.web.views.*
-import br.com.wdc.store.api.client.JsHttpTransport
-import br.com.wdc.store.api.client.StoreApiClient
+import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.StoreSession
-import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -102,7 +102,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JsCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 /** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
