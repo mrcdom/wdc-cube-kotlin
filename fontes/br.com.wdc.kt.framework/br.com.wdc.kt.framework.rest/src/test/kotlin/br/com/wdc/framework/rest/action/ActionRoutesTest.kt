@@ -11,6 +11,7 @@ import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -190,12 +191,67 @@ class ActionRoutesTest {
         return document["paths"].asJsonObject[path].asJsonObject[method].asJsonObject
     }
 
+    @Test
+    fun aPathNoActionHas_isNotFound_andOneUnderAnotherMethod_isNotAllowed_eachWithItsCode() {
+        val missing = server.client().get("/api/no/such/thing")
+        assertEquals(404, missing.status)
+        assertEquals("api.NOT_FOUND", missing.json().asJsonObject["code"].asString, missing.body)
+        // /orders answers POST (placing an order), not PUT
+        val wrongMethod = server.client().put("/api/orders", "{}")
+        assertEquals(405, wrongMethod.status)
+        assertEquals("api.METHOD_NOT_ALLOWED", wrongMethod.json().asJsonObject["code"].asString, wrongMethod.body)
+        // an action's own route is still matched first
+        assertEquals(200, server.client().get("/api/catalog").status)
+    }
+
+    @Test
+    fun aRouteRegisteredAfterTheActions_underTheirPrefix_isStillReached_andTwoCallsOfActionsGoTogether() {
+        val other = ShopImpls()
+        RestTestServer(RestApi {
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            get("/api/extra", public = true) { RestResponse.ok(mapOf("extra" to true)) }
+            actions(other.invoker, ORDER_CONTRACTS, prefix = "/api/v2") { call -> call.principal?.id }
+        }).use { two ->
+            assertEquals(200, two.client().get("/api/extra").status)
+            assertEquals(200, two.client().get("/api/v2/catalog").status)
+            val missing = two.client().get("/api/v2/nothing")
+            assertEquals("api.NOT_FOUND", missing.json().asJsonObject["code"].asString, missing.body)
+            // a route the server has under another method, wherever it was registered
+            val wrong = two.client().delete("/api/extra")
+            assertEquals("api.METHOD_NOT_ALLOWED", wrong.json().asJsonObject["code"].asString, wrong.body)
+        }
+    }
+
+    @Test
+    fun aPathVariable_isListedOnce_asTheContractDescribesIt() {
+        val parameters = operation("/api/orders/{orderId}", "get")["parameters"].asJsonArray.map { it.asJsonObject }
+        val orderId = parameters.filter { it["name"].asString == "orderId" }
+        assertEquals(1, orderId.size, "$parameters")
+        assertEquals("integer", orderId.single()["schema"].asJsonObject["type"].asString)
+        assertEquals("The order", orderId.single()["description"].asString)
+    }
+
+    @Test
+    fun everyFailure_hasTheErrorBody_andASuccess_itsServerTiming() {
+        val responses = operation("/api/orders", "post")["responses"].asJsonObject
+        for ((status, response) in responses.entrySet()) {
+            val answer = response.asJsonObject
+            if (status.startsWith("2")) {
+                assertTrue(answer["headers"].asJsonObject.has("Server-Timing"), status)
+            } else {
+                val schema = answer["content"].asJsonObject["application/json"].asJsonObject["schema"].asJsonObject
+                assertEquals("#/components/schemas/ApiErrorBody", schema["\$ref"].asString, status)
+            }
+        }
+    }
+
     /** Every action route is public to the pipeline; the description still says which ones need the session. */
     @Test
     fun onlyAPublicAction_isDescribedAsNeedingNoCredentials() {
-        assertEquals(null, operation("/api/orders", "post")["security"], "the API's default: the bearer token")
-        assertEquals(null, operation("/api/orders/{orderId}", "get")["security"])
-        assertEquals(0, operation("/api/catalog", "get")["security"].asJsonArray.size(), "public")
+        // each operation says its own: the bearer token on one that needs a session, nothing on a public one
+        assertEquals("bearerAuth", operation("/api/orders", "post")["security"].asJsonArray[0].asJsonObject.keySet().single())
+        assertEquals(1, operation("/api/orders/{orderId}", "get")["security"].asJsonArray.size())
+        assertEquals(null, operation("/api/catalog", "get")["security"], "public")
     }
 
     @Test
@@ -233,7 +289,7 @@ class ActionRoutesTest {
         )
         assertTrue(operation("/api/orders/mine", "get")["responses"].asJsonObject.entrySet().none { it.key == "429" }, "no action here counts its calls")
         val place = operation("/api/orders", "post")["responses"].asJsonObject["409"].asJsonObject["description"].asString
-        assertTrue("`order.SOLD_OUT`" in place && "`X-Request-Id`" in place, "a write may meet a copy of itself on its way: $place")
+        assertTrue("`order.SOLD_OUT`" in place && "`api.IN_PROGRESS`" in place, "a write may meet a copy of itself on its way: $place")
         assertTrue(!operation("/api/orders/mine", "get")["responses"].asJsonObject.has("409"), "a read has no copies to wait for")
     }
 

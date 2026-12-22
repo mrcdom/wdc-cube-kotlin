@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.client
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
 import br.com.wdc.framework.api.ApiCall
 
@@ -27,15 +28,16 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     protected abstract suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer
 
     /**
-     * Sends the action, with this client's id ([CLIENT_HEADER]) and, on a write, a new call id ([REQUEST_HEADER]), and
-     * the call's token ([ApiCall.accessToken]), which the runner leaves out of a public action. A copy the HTTP client sends by itself, when the connection drops,
-     * keeps the id: the server carries the write out once.
+     * Sends the action, with this client's id ([Api.CLIENT_ID_HEADER]) and, on a write, the call's id
+     * ([ApiCall.requestId], [Api.REQUEST_ID_HEADER]), and the call's token ([ApiCall.accessToken]), which the runner
+     * leaves out of a public action. A copy the HTTP client sends by itself, when the connection drops, and the call the
+     * runner sends again after a renewal keep the id: the server carries the write out once.
      */
     override suspend fun send(call: ApiCall): ApiAnswer {
         val body = call.body?.encodeToByteArray()
         val headers = LinkedHashMap<String, String>()
-        headers[CLIENT_HEADER] = clientId
-        if (call.method.writes) headers[REQUEST_HEADER] = newId()
+        headers[Api.CLIENT_ID_HEADER] = clientId
+        if (call.method.writes) headers[Api.REQUEST_ID_HEADER] = call.requestId ?: newId()
         if (body != null) headers["Content-Type"] = JSON_CONTENT_TYPE
         call.accessToken?.let { headers["Authorization"] = "Bearer $it" }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE

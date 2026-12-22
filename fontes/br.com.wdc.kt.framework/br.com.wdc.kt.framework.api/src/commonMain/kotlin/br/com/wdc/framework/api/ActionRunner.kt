@@ -25,6 +25,11 @@ class ApiCall(
     val acceptsBytes: Boolean,
     /** The session's access token, to send as `Authorization: Bearer`; `null` on a public call, or with no session. */
     val accessToken: String? = null,
+    /**
+     * The id of the call, to send as [Api.REQUEST_ID_HEADER] on a write: made once per call, so the call sent again
+     * after a renewal is the same call. `null`: the transport makes one.
+     */
+    val requestId: String? = null,
 )
 
 /** What a call answered: its status, its body as bytes and its headers. */
@@ -40,8 +45,8 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 }
 
 /**
- * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one, `X-Request-Id` on a
- * write, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
+ * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one,
+ * [ApiCall.requestId] as `X-Request-Id` on a write, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
  */
 interface ActionTransport {
     suspend fun send(call: ApiCall): ApiAnswer
@@ -57,8 +62,8 @@ interface ActionTransport {
  * no renewal, it fails as it was answered.
  *
  * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
- * error when the action declares the code or it is one of [Api.Error]. A failure without a code — the server's
- * pipeline answered before the action (a refused token, the per-minute limit) — is the [Api.Error] of its status.
+ * error when the action declares the code or it is one of [Api.Error]. The framework's server gives every failure a
+ * code; one without — a proxy, or a server of another make — is the [Api.Error] whose status it has.
  * Any other failure is the server's mistake, or a mismatch between the two ends: a code the action does not declare,
  * or a failure without a code of no [Api.Error] status, is [Api.Error.INTERNAL], with what came in its message, for the
  * log; a gateway's answer without a code (502, 504) is [Api.Error.UNAVAILABLE]. A success whose body is not what the
@@ -78,7 +83,9 @@ class HttpActionRunner(
         val request = ActionRequest()
         contract.write(request, action)
         val uri = basePath + request.uri(contract.route)
-        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.bytes, token)
+        // one id for the call, the one sent again after a renewal too: the server carries a write out once
+        val requestId = if (contract.method.writes) newRequestId() else null
+        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.bytes, token, requestId)
         val start = TimeSource.Monotonic.markNow()
         val current = session()
         val token = if (contract.public) null else current.accessToken
@@ -123,19 +130,21 @@ class HttpActionRunner(
         } catch (e: RuntimeException) {
             null
         }
+        val retryAfter = answer.header("Retry-After")
+        // the wait a 429 names in its header, when its body does not (the pipeline's per-minute limit)
+        fun paramsOf(error: ApiError, params: Map<String, String>) =
+            if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null && "seconds" !in params) params + ("seconds" to retryAfter) else params
         if (body != null) {
             val error = contract.error(body.code)
                 ?: return ApiException(Api.Error.INTERNAL, "$contract answered ${body.code}, which the action does not declare: ${body.message}")
-            return ApiException(error, body.message, body.params)
+            return ApiException(error, body.message, paramsOf(error, body.params))
         }
         val error = Api.Error.entries.firstOrNull { it.status == answer.status }
             ?: return ApiException(
                 if (answer.status in GATEWAY_FAILURES) Api.Error.UNAVAILABLE else Api.Error.INTERNAL,
                 "$contract answered ${answer.status} without a failure body",
             )
-        val retryAfter = answer.header("Retry-After")
-        val params = if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null) mapOf("seconds" to retryAfter) else emptyMap()
-        return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), params)
+        return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), paramsOf(error, emptyMap()))
     }
 
     companion object {
@@ -146,3 +155,7 @@ class HttpActionRunner(
         const val DEFAULT_BASE_PATH = "/api"
     }
 }
+
+/** A new id of a call: random, so another client never guesses it. */
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+internal fun newRequestId(): String = kotlin.uuid.Uuid.random().toString()

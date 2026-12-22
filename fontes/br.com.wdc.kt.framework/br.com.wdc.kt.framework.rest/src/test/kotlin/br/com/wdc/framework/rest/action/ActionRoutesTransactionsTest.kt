@@ -192,9 +192,9 @@ class ActionRoutesTransactionsTest {
     fun theDataOutOfReach_whileTheTokensSessionIsRead_isUnavailable_notTheServersMistake() {
         sessionsDown = true
         val response = server.client().bearer("user-jane").post("/api/touches", "")
-        // the API's own error body: the client of the actions reads a 503 without a failure body as api.UNAVAILABLE
+        // the pipeline's failure has a code too
         assertEquals(503, response.status)
-        assertEquals("Service unavailable", JsonParser.parseString(response.body).asJsonObject["error"].asString, response.body)
+        assertEquals("api.UNAVAILABLE", JsonParser.parseString(response.body).asJsonObject["code"].asString, response.body)
         assertEquals(0L, counted)
     }
 }

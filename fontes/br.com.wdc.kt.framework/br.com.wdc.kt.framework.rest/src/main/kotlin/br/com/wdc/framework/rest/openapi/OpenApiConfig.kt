@@ -15,6 +15,14 @@ class OpenApiConfig {
     /** `servers`: the base URLs. Empty = omitted. */
     val servers = ArrayList<String>()
 
+    /**
+     * The path the API answers under (`/api`): put after each of [servers] (or alone, when there are none) as the
+     * document's servers, and taken off the start of each path under it (`/api/products` is written `/products`). A
+     * path outside it names [servers] (or `/`) as its own. A path under it and one outside that read alike once it is
+     * taken off are refused. `null` = the paths as they are routed.
+     */
+    var basePath: String? = null
+
     /** `tags` with description, in the order they appear. */
     val tags = LinkedHashMap<String, String?>()
 

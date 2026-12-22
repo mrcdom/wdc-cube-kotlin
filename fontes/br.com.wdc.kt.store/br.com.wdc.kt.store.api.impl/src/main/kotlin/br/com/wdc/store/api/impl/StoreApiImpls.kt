@@ -33,7 +33,7 @@ object StoreApiImpls {
      * one it runs in — the REST route opens none —, so an action called over REST and one called inside the server
      * are one and the same. It reads the service on each write.
      */
-    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
+    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.get() }
 
     /**
      * The invoker of the actions called inside the server (a remote view's): one for the process. Its calls have no

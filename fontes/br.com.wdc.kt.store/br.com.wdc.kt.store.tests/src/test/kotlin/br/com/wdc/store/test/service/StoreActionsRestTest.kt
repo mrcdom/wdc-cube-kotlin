@@ -118,6 +118,21 @@ class StoreActionsRestTest {
         assertEquals(49.90, env.actionsAs("jdoe").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
     }
 
+    /** A value past the bound its contract declares is refused before the action runs, with the bound in the text. */
+    @Test
+    fun aLimitPastItsBound_isRefused_withItsCode() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        val none = get("/api/products?limit=0", token)
+        val tooMany = get("/api/products?limit=1001", token)
+        env.logout()
+        for (refused in listOf(none, tooMany)) {
+            assertEquals(400, refused.statusCode(), refused.body())
+            assertTrue(refused.body().contains("\"code\":\"api.INVALID_INPUT\""), refused.body())
+            assertTrue(refused.body().contains("limit is at"), refused.body())
+        }
+    }
+
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */
     @Test
     fun eachActionHasItsRoute_andAnErrorItsCode() {
@@ -132,7 +147,9 @@ class StoreActionsRestTest {
         assertTrue(missing.body().contains("\"code\":\"product.NOT_FOUND\""), missing.body())
 
         val spec = get("/openapi.json").body()
-        for (route in listOf("/api/products/{productId}", "/api/products/prices", "/api/purchases", "/api/purchases/{purchaseId}/receipt", "/api/products/{productId}/price")) {
+        // under the document's server, /api
+        assertTrue(Regex("\"url\"\\s*:\\s*\"/api\"").containsMatchIn(spec), "the actions answer under /api")
+        for (route in listOf("/products/{productId}", "/products/prices", "/purchases", "/purchases/{purchaseId}/receipt", "/products/{productId}/price")) {
             assertTrue(spec.contains("\"$route\""), "the API describes $route")
         }
     }

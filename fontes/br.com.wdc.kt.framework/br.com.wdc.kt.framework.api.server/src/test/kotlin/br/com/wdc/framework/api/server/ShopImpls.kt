@@ -40,5 +40,21 @@ class ShopImpls {
         requireExactly(ORDER_CONTRACTS)
     }
 
-    val invoker = ApiInvoker(registry)
+    val invoker = ApiInvoker(registry) { DirectTransactions }
+}
+
+/** A transaction service with no store behind it: the work runs as it is. */
+internal object DirectTransactions : br.com.wdc.framework.domain.transaction.TransactionService {
+    private val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {
+        override fun setRollbackOnly() {}
+        override fun isRollbackOnly() = false
+        override fun isActive() = true
+    }
+    override suspend fun <T> required(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> requiresNew(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> mandatory(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> supports(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> notSupported(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> never(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun afterCommit(task: suspend () -> Unit) = task()
 }

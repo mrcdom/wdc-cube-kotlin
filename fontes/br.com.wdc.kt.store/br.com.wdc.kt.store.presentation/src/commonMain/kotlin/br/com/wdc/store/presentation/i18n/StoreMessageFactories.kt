@@ -13,6 +13,9 @@ fun Message.Companion.alertTitle(): Message = Message(MessageKeys.AlertTitle)
 /** You may not do this. */
 fun Message.Companion.apiErrorApiForbidden(): Message = Message(MessageKeys.ApiErrorApiForbidden)
 
+/** This request is still being carried out. Try again in a moment. */
+fun Message.Companion.apiErrorApiInProgress(): Message = Message(MessageKeys.ApiErrorApiInProgress)
+
 /** Something went wrong on the server. */
 fun Message.Companion.apiErrorApiInternal(): Message = Message(MessageKeys.ApiErrorApiInternal)
 

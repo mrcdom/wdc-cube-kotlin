@@ -148,9 +148,9 @@ class CheckoutTransactionTest {
 
     @Test
     fun withoutTheTransactionBoundary_theSameFailureWouldLeaveAnOrphan() = runBlocking {
-        // proof that the test above discriminates: without the transaction service, each write commits on its own
+        // proof that the test above discriminates: with a service that opens no transaction, each write commits on its own
         val transactions = StoreTransactions.BEAN.get()
-        StoreTransactions.BEAN.set(null)
+        StoreTransactions.BEAN.set(NoTransactions)
         try {
             withACheckoutThatFailsAfterItsWrites {
                 assertThrows(ApiException::class.java) { runBlocking { aCart().commit(jdoe()) } }
@@ -257,4 +257,20 @@ class CheckoutTransactionTest {
         }
         assertEquals(2, purchases())
     }
+}
+
+/** A service that opens no transaction: each write commits on its own. */
+private object NoTransactions : br.com.wdc.framework.domain.transaction.TransactionService {
+    private val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {
+        override fun setRollbackOnly() {}
+        override fun isRollbackOnly() = false
+        override fun isActive() = false
+    }
+    override suspend fun <T> required(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> requiresNew(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> mandatory(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> supports(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> notSupported(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> never(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun afterCommit(task: suspend () -> Unit) = task()
 }

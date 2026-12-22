@@ -1,5 +1,8 @@
 package br.com.wdc.framework.rest.transaction
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.rest.error.RequestParameterException
+
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.rest.RequestContext
 
@@ -23,14 +26,17 @@ class RestTransactions {
             serviceSource = { value }
         }
 
-    /** Identifies the client instance when there is no authenticated user. */
-    var clientHeader: String = "X-Client-Id"
+    /**
+     * Identifies the client instance when there is no authenticated user. On a write [once] keeps the answer of,
+     * one longer than [Api.CLIENT_ID_MAX_LENGTH] is refused (400), as in the Java framework.
+     */
+    var clientHeader: String = Api.CLIENT_ID_HEADER
 
     /**
      * The id the client gives each call; a `transactional` route, and [once], carry a write out once per owner, id,
      * method and address.
      */
-    var requestHeader: String = "X-Request-Id"
+    var requestHeader: String = Api.REQUEST_ID_HEADER
 
     /**
      * The answers of the writes carried out, for the copies of the same call ([IdempotentWrites]). `null` = every
@@ -44,7 +50,7 @@ class RestTransactions {
      * come); without, `anon:<clientHeader>`, or `null` if the header didn't come.
      */
     var ownerKey: (RequestContext) -> String? = { request ->
-        val client = request.header(clientHeader)?.takeIf { it.isNotBlank() }
+        val client = clientOf(request)
         request.principal?.let { principal -> "user:${principal.id}" + (client?.let { "/client:$it" } ?: "") }
             ?: client?.let { "anon:$it" }
     }
@@ -66,6 +72,8 @@ class RestTransactions {
      */
     suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
         val writes = idempotentWrites ?: return write()
+        // a call that names no id runs as it comes, and its client id is not read (as in the Java framework)
+        if (request.header(requestHeader).isNullOrBlank()) return write()
         val query = request.http.queryString()?.takeIf { it.isNotEmpty() }
         val body = if (request.principal == null) "\nbody:" + digest(request.http.bodyAsBytes()) else ""
         return writes.once(
@@ -74,6 +82,14 @@ class RestTransactions {
             call = request.method + " " + request.path + (query?.let { "?$it" } ?: "") + body,
             write = write,
         )
+    }
+
+    private fun clientOf(request: RequestContext): String? {
+        val client = request.header(clientHeader)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (client.length > Api.CLIENT_ID_MAX_LENGTH) {
+            throw RequestParameterException(clientHeader, "$clientHeader is longer than ${Api.CLIENT_ID_MAX_LENGTH}")
+        }
+        return client
     }
 
     private fun digest(bytes: ByteArray): String =

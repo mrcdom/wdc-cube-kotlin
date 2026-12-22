@@ -88,6 +88,7 @@
   "apiError.api.invalidInput": "A requisição tem um valor inválido.",
   "apiError.api.notFound": "O servidor não conhece esta requisição.",
   "apiError.api.methodNotAllowed": "O servidor não atende esta requisição desta forma.",
+  "apiError.api.inProgress": "Esta requisição ainda está sendo executada. Tente de novo em um instante.",
   "apiError.api.tooManyRequests": "Muitas requisições. Aguarde um instante e tente de novo.",
   "apiError.api.unavailable": "O serviço está indisponível agora. Tente de novo em instantes.",
   "apiError.api.internal": "Algo deu errado no servidor.",

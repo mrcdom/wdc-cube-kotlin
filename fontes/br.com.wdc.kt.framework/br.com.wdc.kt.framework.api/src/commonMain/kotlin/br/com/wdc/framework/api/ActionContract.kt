@@ -185,6 +185,38 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
     /** Whether it is sent once per value. */
     open val many: Boolean get() = false
 
+    /** The least value it takes, for a number; `null` = any. A value under it is [Api.Error.INVALID_INPUT]. */
+    var minimum: Number? = null
+        private set
+
+    /** The greatest value it takes, for a number; `null` = any. A value over it is [Api.Error.INVALID_INPUT]. */
+    var maximum: Number? = null
+        private set
+
+    /**
+     * Takes no number under [least]: the OpenAPI document says so, and a request with one is refused. Only for a
+     * parameter of a number type (anything else is refused here). Read through [ActionContract.read]: an in-process
+     * call that skips the codecs relies on the implementation's own checks.
+     */
+    fun atLeast(least: Number): ActionParam<T> = apply { requireNumber(); minimum = least }
+
+    /** Takes no number over [most]: the OpenAPI document says so, and a request with one is refused. */
+    fun atMost(most: Number): ActionParam<T> = apply { requireNumber(); maximum = most }
+
+    private fun requireNumber() =
+        require(type.schemaType == "integer" || type.schemaType == "number") { "$name is not a number: it takes no bounds" }
+
+    /**
+     * [value] read, refused when out of [minimum]..[maximum]. Compared as a `Double`: a bound past 2^53 is not exact,
+     * and bounds are for counts and sizes, not for ids.
+     */
+    internal fun <V> bounded(value: V): V {
+        val number = (value as? Number)?.toDouble() ?: return value
+        minimum?.let { if (number < it.toDouble()) throw invalid("$name is at least $it: $value") }
+        maximum?.let { if (number > it.toDouble()) throw invalid("$name is at most $it: $value") }
+        return value
+    }
+
     internal abstract fun write(request: ActionRequest, value: T)
 
     internal abstract fun read(request: ActionRequest): T
@@ -193,7 +225,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
         ActionParam<T>(name, location, parse, doc) {
         override fun write(request: ActionRequest, value: T) = request.put(this, parse.format(value))
 
-        override fun read(request: ActionRequest): T = parse.parseOf(name, request.single(this) ?: throw invalid("$name is required"))
+        override fun read(request: ActionRequest): T = bounded(parse.parseOf(name, request.single(this) ?: throw invalid("$name is required")))
     }
 
     internal class Optional<T : Any>(name: String, private val parse: ParamType<T>, doc: String) :
@@ -204,7 +236,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
             if (value != null) request.put(this, parse.format(value))
         }
 
-        override fun read(request: ActionRequest): T? = request.single(this)?.let { parse.parseOf(name, it) }
+        override fun read(request: ActionRequest): T? = request.single(this)?.let { bounded(parse.parseOf(name, it)) }
     }
 
     internal class Many<T : Any>(name: String, private val parse: ParamType<T>, doc: String) :
@@ -214,7 +246,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
 
         override fun write(request: ActionRequest, value: List<T>) = value.forEach { request.put(this, parse.format(it)) }
 
-        override fun read(request: ActionRequest): List<T> = request.all(this).map { parse.parseOf(name, it) }
+        override fun read(request: ActionRequest): List<T> = request.all(this).map { bounded(parse.parseOf(name, it)) }
     }
 }
 

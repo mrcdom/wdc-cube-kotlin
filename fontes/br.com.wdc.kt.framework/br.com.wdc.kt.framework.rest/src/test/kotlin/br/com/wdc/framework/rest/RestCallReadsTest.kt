@@ -42,7 +42,7 @@ class RestCallReadsTest {
     private fun error(path: String): String {
         val response = client.get(path)
         assertEquals(400, response.status, response.body)
-        return response.json().asJsonObject["error"].asString
+        return response.json().asJsonObject["message"].asString
     }
 
     @Test

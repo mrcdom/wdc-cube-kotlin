@@ -306,7 +306,7 @@ final class br.com.wdc.framework.api/ApiAnswer { // br.com.wdc.framework.api/Api
 }
 
 final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCall|null[0]
-    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ...) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ..., kotlin/String? = ...) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.String?){}[0]
 
     final val acceptsBytes // br.com.wdc.framework.api/ApiCall.acceptsBytes|{}acceptsBytes[0]
         final fun <get-acceptsBytes>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.acceptsBytes.<get-acceptsBytes>|<get-acceptsBytes>(){}[0]
@@ -318,6 +318,8 @@ final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCa
         final fun <get-method>(): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/ApiCall.method.<get-method>|<get-method>(){}[0]
     final val public // br.com.wdc.framework.api/ApiCall.public|{}public[0]
         final fun <get-public>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.public.<get-public>|<get-public>(){}[0]
+    final val requestId // br.com.wdc.framework.api/ApiCall.requestId|{}requestId[0]
+        final fun <get-requestId>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.requestId.<get-requestId>|<get-requestId>(){}[0]
     final val uri // br.com.wdc.framework.api/ApiCall.uri|{}uri[0]
         final fun <get-uri>(): kotlin/String // br.com.wdc.framework.api/ApiCall.uri.<get-uri>|<get-uri>(){}[0]
 }
@@ -408,6 +410,14 @@ sealed class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionParam { // br.com.
         final fun <get-type>(): br.com.wdc.framework.api/ParamType<*> // br.com.wdc.framework.api/ActionParam.type.<get-type>|<get-type>(){}[0]
     open val many // br.com.wdc.framework.api/ActionParam.many|{}many[0]
         open fun <get-many>(): kotlin/Boolean // br.com.wdc.framework.api/ActionParam.many.<get-many>|<get-many>(){}[0]
+
+    final var maximum // br.com.wdc.framework.api/ActionParam.maximum|{}maximum[0]
+        final fun <get-maximum>(): kotlin/Number? // br.com.wdc.framework.api/ActionParam.maximum.<get-maximum>|<get-maximum>(){}[0]
+    final var minimum // br.com.wdc.framework.api/ActionParam.minimum|{}minimum[0]
+        final fun <get-minimum>(): kotlin/Number? // br.com.wdc.framework.api/ActionParam.minimum.<get-minimum>|<get-minimum>(){}[0]
+
+    final fun atLeast(kotlin/Number): br.com.wdc.framework.api/ActionParam<#A> // br.com.wdc.framework.api/ActionParam.atLeast|atLeast(kotlin.Number){}[0]
+    final fun atMost(kotlin/Number): br.com.wdc.framework.api/ActionParam<#A> // br.com.wdc.framework.api/ActionParam.atMost|atMost(kotlin.Number){}[0]
 }
 
 final object br.com.wdc.framework.api.security/PasswordUtil { // br.com.wdc.framework.api.security/PasswordUtil|null[0]
@@ -415,6 +425,10 @@ final object br.com.wdc.framework.api.security/PasswordUtil { // br.com.wdc.fram
 }
 
 final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null[0]
+    final const val CLIENT_ID_HEADER // br.com.wdc.framework.api/Api.CLIENT_ID_HEADER|{}CLIENT_ID_HEADER[0]
+        final fun <get-CLIENT_ID_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.CLIENT_ID_HEADER.<get-CLIENT_ID_HEADER>|<get-CLIENT_ID_HEADER>(){}[0]
+    final const val CLIENT_ID_MAX_LENGTH // br.com.wdc.framework.api/Api.CLIENT_ID_MAX_LENGTH|{}CLIENT_ID_MAX_LENGTH[0]
+        final fun <get-CLIENT_ID_MAX_LENGTH>(): kotlin/Int // br.com.wdc.framework.api/Api.CLIENT_ID_MAX_LENGTH.<get-CLIENT_ID_MAX_LENGTH>|<get-CLIENT_ID_MAX_LENGTH>(){}[0]
     final const val REQUEST_ID_HEADER // br.com.wdc.framework.api/Api.REQUEST_ID_HEADER|{}REQUEST_ID_HEADER[0]
         final fun <get-REQUEST_ID_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.REQUEST_ID_HEADER.<get-REQUEST_ID_HEADER>|<get-REQUEST_ID_HEADER>(){}[0]
     final const val SERVER_TIMING_HEADER // br.com.wdc.framework.api/Api.SERVER_TIMING_HEADER|{}SERVER_TIMING_HEADER[0]
@@ -424,6 +438,7 @@ final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null
         enum entry FORBIDDEN // br.com.wdc.framework.api/Api.Error.FORBIDDEN|null[0]
         enum entry INTERNAL // br.com.wdc.framework.api/Api.Error.INTERNAL|null[0]
         enum entry INVALID_INPUT // br.com.wdc.framework.api/Api.Error.INVALID_INPUT|null[0]
+        enum entry IN_PROGRESS // br.com.wdc.framework.api/Api.Error.IN_PROGRESS|null[0]
         enum entry METHOD_NOT_ALLOWED // br.com.wdc.framework.api/Api.Error.METHOD_NOT_ALLOWED|null[0]
         enum entry NOT_FOUND // br.com.wdc.framework.api/Api.Error.NOT_FOUND|null[0]
         enum entry SESSION_EXPIRED // br.com.wdc.framework.api/Api.Error.SESSION_EXPIRED|null[0]
@@ -443,6 +458,10 @@ final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null
 
         final fun valueOf(kotlin/String): br.com.wdc.framework.api/Api.Error // br.com.wdc.framework.api/Api.Error.valueOf|valueOf#static(kotlin.String){}[0]
         final fun values(): kotlin/Array<br.com.wdc.framework.api/Api.Error> // br.com.wdc.framework.api/Api.Error.values|values#static(){}[0]
+
+        final object Companion { // br.com.wdc.framework.api/Api.Error.Companion|null[0]
+            final fun ofStatus(kotlin/Int): br.com.wdc.framework.api/Api.Error // br.com.wdc.framework.api/Api.Error.Companion.ofStatus|ofStatus(kotlin.Int){}[0]
+        }
     }
 }
 

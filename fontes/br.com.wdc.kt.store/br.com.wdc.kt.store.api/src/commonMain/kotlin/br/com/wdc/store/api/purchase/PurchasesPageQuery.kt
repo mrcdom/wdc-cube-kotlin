@@ -81,8 +81,8 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
         HttpMethod.GET, "/purchases", "purchase", "One page of the caller's purchases, from the most recent to the oldest",
         answer = answer(PurchasePage),
     ) {
-        private val page = query("page", ParamType.INT, "The page, from 0; 0 when absent")
-        private val pageSize = query("pageSize", ParamType.INT, "How many purchases a page has, 1 to 1000; $DEFAULT_PAGE_SIZE when absent")
+        private val page = query("page", ParamType.INT, "The page, from 0; 0 when absent").atLeast(0)
+        private val pageSize = query("pageSize", ParamType.INT, "How many purchases a page has, 1 to 1000; $DEFAULT_PAGE_SIZE when absent").atLeast(1).atMost(1000)
 
         override fun write(request: ActionRequest, action: PurchasesPageQuery) {
             request[page] = action.page

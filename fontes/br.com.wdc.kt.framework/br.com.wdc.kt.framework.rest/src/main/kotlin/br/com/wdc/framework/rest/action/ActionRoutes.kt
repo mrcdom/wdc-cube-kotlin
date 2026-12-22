@@ -33,13 +33,18 @@ import kotlin.reflect.javaType
  *   when there is none; with `Server-Timing: action;dur=…` and the headers the implementation added.
  * - **Fixed segments win**: the routes go in by how few variables they have, so `/products/prices` is matched before
  *   `/products/{productId}`.
+ * - **No such route** under [prefix] ([RestApi.Routes.answerUnmatchedUnder]) is `api.NOT_FOUND`, and a route the API
+ *   has there under another method is `api.METHOD_NOT_ALLOWED` (for `GET`, `POST`, `PUT`, `PATCH` and `DELETE`),
+ *   whatever `handleUnmatched` says of the rest; a route registered later under the prefix is still reached.
  *
- * The OpenAPI description of each comes from its contract: the subject as its tag, the summary, the parameters, the
- * body and the answer, and exactly the failures it may answer, grouped by status: those it declares (an implementation
- * answers `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` only when declared:
+ * The OpenAPI description of each comes from its contract: the subject as its tag, the summary, the parameters with
+ * their bounds, the body, the answer with its `Server-Timing`, the security when it needs a session, and exactly the
+ * failures it may answer, grouped by status, each with the body `ApiErrorBody` every failure has: those it declares (an
+ * implementation answers `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` only when declared:
  * [Api.Error.declaredByTheAction]), and those the framework answers by itself — `api.INVALID_INPUT` when it takes a
- * request, `api.SESSION_EXPIRED` when it is not public, `409` on a write (a copy still being carried out),
- * `api.TOO_MANY_REQUESTS` when the API limits each caller per minute, `api.UNAVAILABLE` and `api.INTERNAL`.
+ * request, `api.SESSION_EXPIRED` when it is not public, `api.IN_PROGRESS` on a write that keeps its answer (a copy
+ * still being carried out), `api.TOO_MANY_REQUESTS` when the API limits each caller per minute, `api.UNAVAILABLE` and
+ * `api.INTERNAL`.
  *
  * Fails at once if [contracts] is not exactly what [invoker] does, or one is not sound.
  */
@@ -50,6 +55,8 @@ fun <P : Any> RestApi.Routes.actions(
     caller: (RestCall) -> P?,
 ) {
     invoker.requireExactly(contracts)
+    // every answer under the prefix has a code: a path no route has too
+    answerUnmatchedUnder(prefix)
     group(prefix) {
         for (contract in contracts.sortedBy { it.routeVariables.size }) {
             route(
@@ -107,7 +114,10 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
     // public to the pipeline, the route refuses an anonymous call to an action that is not public
     requiresAuthentication = !contract.public
     for (param in contract.params) {
-        val schema: Map<String, Any?> = mapOf("type" to param.type.schemaType) + (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap())
+        val schema: Map<String, Any?> = mapOf("type" to param.type.schemaType) +
+            (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap()) +
+            (param.minimum?.let { mapOf("minimum" to it) } ?: emptyMap()) +
+            (param.maximum?.let { mapOf("maximum" to it) } ?: emptyMap())
         parameter(
             mapOf(
                 "name" to param.name,
@@ -119,40 +129,28 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
         )
     }
     contract.body?.let { body(it.type.javaType) }
+    val timed = mapOf(Api.SERVER_TIMING_HEADER to SERVER_TIMING)
     when {
-        contract.answer.void -> response(204, null, description = "Done")
-        contract.answer.bytes -> response(200, mapOf("type" to "string", "format" to "binary"), contentType = "application/octet-stream")
-        else -> response(200, contract.answer.type.javaType)
+        contract.answer.void -> response(204, null, description = "Done; no answer", headers = timed)
+        contract.answer.bytes -> response(200, mapOf("type" to "string", "format" to "binary"), "The bytes", "application/octet-stream", timed)
+        else -> response(200, contract.answer.type.javaType, description = "The answer", headers = timed)
     }
-    // exactly the failures it may answer: what it declares (an action that counts its calls declares
-    // `api.TOO_MANY_REQUESTS`), a refused request only when it takes one, no session only when it needs one, the API's
+    // exactly the failures it may answer, by status, each with the body every failure has: what it declares (an
+    // action that counts its calls declares `api.TOO_MANY_REQUESTS`), a refused request only when it takes one, no
+    // session only when it needs one, a copy still being carried out on a write that keeps its answer, the API's
     // per-minute limit when it has one, and the two any call may meet
     val failures = contract.errors.toMutableList<br.com.wdc.framework.api.ApiError>()
-    if (contract.params.isNotEmpty() || contract.body != null) failures += Api.Error.INVALID_INPUT
-    if (!contract.public) failures += Api.Error.SESSION_EXPIRED
-    if (limited && Api.Error.TOO_MANY_REQUESTS !in failures) failures += Api.Error.TOO_MANY_REQUESTS // the per-minute limit
-    failures += Api.Error.UNAVAILABLE
-    failures += Api.Error.INTERNAL
-    val descriptions = failures.groupBy { it.status }
-        .mapValues { (_, errors) -> errors.joinToString("; ") { "`${it.code}`: ${it.message}" } }
-        .toSortedMap()
-    // what the pipeline answers around the action goes in the API's own error body, not the action's: said so, and a
-    // status only the pipeline answers has no schema of the action's
-    fun aroundTheAction(status: Int, what: String) {
-        descriptions[status] = descriptions[status]?.let { "$it; $what" } ?: what.replaceFirstChar { it.uppercase() }
+    fun addOnce(error: Api.Error) {
+        if (error !in failures) failures += error
     }
-    val fromThePipeline = HashSet<Int>()
-    if (limited) {
-        aroundTheAction(429, "over the API's per-minute limit, in the API's error body")
-        if (Api.Error.TOO_MANY_REQUESTS !in contract.errors) fromThePipeline += 429
-    }
-    if (contract.method.writes && contract.keepsAnswer) {
-        aroundTheAction(409, "a copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body")
-        fromThePipeline += 409
-    }
-    aroundTheAction(503, "before the action (while the token is read), the same status in the API's error body")
-    for ((status, description) in descriptions) {
-        response(status, if (status in fromThePipeline) null else ERROR_SCHEMA, description = description)
+    if (contract.params.isNotEmpty() || contract.body != null) addOnce(Api.Error.INVALID_INPUT)
+    if (!contract.public) addOnce(Api.Error.SESSION_EXPIRED)
+    if (contract.method.writes && contract.keepsAnswer) addOnce(Api.Error.IN_PROGRESS)
+    if (limited) addOnce(Api.Error.TOO_MANY_REQUESTS) // the per-minute limit
+    addOnce(Api.Error.UNAVAILABLE)
+    addOnce(Api.Error.INTERNAL)
+    for ((status, errors) in failures.groupBy { it.status }.toSortedMap()) {
+        failure(status, errors.joinToString("; ") { "`${it.code}`: ${it.message}" })
     }
 }
 
@@ -160,16 +158,7 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
 private fun operationIdOf(contract: ActionContract<*, *, *>): String =
     contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
 
-private val ERROR_SCHEMA: Map<String, Any?> = mapOf(
-    "type" to "object",
-    "required" to listOf("code"),
-    "properties" to mapOf(
-        "code" to mapOf("type" to "string", "description" to "The failure: its subject and its name, `purchase.INVALID_ITEM`"),
-        "message" to mapOf("type" to "string", "description" to "What went wrong, for a log"),
-        "params" to mapOf(
-            "type" to "object",
-            "additionalProperties" to mapOf("type" to "string"),
-            "description" to "Values the message may use (`seconds` to wait, on a 429)",
-        ),
-    ),
+private val SERVER_TIMING: Map<String, Any?> = mapOf(
+    "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+    "schema" to mapOf("type" to "string"),
 )

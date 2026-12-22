@@ -14,7 +14,7 @@ object SessionStructs {
     /** The session's errors: `session.INVALID_CREDENTIALS`. */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         /** A user name and password, or a token, that open no session: which one was wrong is not told. */
-        INVALID_CREDENTIALS(401, "The user name or the password is wrong"),
+        INVALID_CREDENTIALS(401, "The user name or the password is wrong."),
         ;
 
         override val subject: String get() = "session"

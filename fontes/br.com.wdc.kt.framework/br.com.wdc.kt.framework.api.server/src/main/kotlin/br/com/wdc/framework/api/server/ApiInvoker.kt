@@ -21,8 +21,8 @@ import kotlin.time.TimeSource
  *    for nobody, whoever calls it;
  * 2. a write ([br.com.wdc.framework.api.HttpMethod.writes]) runs in a transaction (`required`) of the service
  *    [transactions] gives — all of it or nothing —; a read runs without one of its own, and so does a write whose
- *    implementation opens its own (`ownTransactions`, [ApiRegistry.on]). Without a service (a test with no
- *    persistence), it runs directly;
+ *    implementation opens its own (`ownTransactions`, [ApiRegistry.on]). The service is required: a write never runs
+ *    outside a transaction because one was not given;
  * 3. a failure leaves as an [ApiException]: the implementation's own as it is, when the action declares it or it is
  *    one of [Api.Error] the framework answers by itself (not [Api.Error.declaredByTheAction]) — any other is the
  *    server's mistake, logged and [Api.Error.INTERNAL] —; the
@@ -36,7 +36,7 @@ import kotlin.time.TimeSource
  */
 class ApiInvoker<P : Any>(
     private val registry: ApiRegistry<P>,
-    private val transactions: () -> TransactionService? = { null },
+    private val transactions: () -> TransactionService,
 ) {
     /** The contracts it does. */
     val contracts: List<ActionContract<*, *, *>> get() = registry.contracts
@@ -54,8 +54,9 @@ class ApiInvoker<P : Any>(
             throw ApiException(Api.Error.SESSION_EXPIRED)
         }
         val context = ApiContext(if (contract.public) null else caller, clientAddress)
-        val service = if (contract.method.writes && !entry.ownTransactions) transactions() else null
         val body = try {
+            // the service read here, inside: one that cannot be had is a failure of the call like any other
+            val service = if (contract.method.writes && !entry.ownTransactions) transactions() else null
             if (service == null) entry.impl(context, action) else service.required { entry.impl(context, action) }
         } catch (e: CancellationException) {
             throw e

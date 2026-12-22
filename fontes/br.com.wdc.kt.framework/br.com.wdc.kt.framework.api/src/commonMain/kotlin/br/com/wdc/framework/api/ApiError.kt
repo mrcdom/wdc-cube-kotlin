@@ -41,6 +41,15 @@ object Api {
     /** The header with the id of a call: a write sent again with the same id is carried out once. */
     const val REQUEST_ID_HEADER = "X-Request-Id"
 
+    /**
+     * The header with the id of the client, at most [CLIENT_ID_MAX_LENGTH] characters: with no user,
+     * it is the owner of a write's kept answer (never the address).
+     */
+    const val CLIENT_ID_HEADER = "X-Client-Id"
+
+    /** The longest [CLIENT_ID_HEADER] a server takes. */
+    const val CLIENT_ID_MAX_LENGTH = 64
+
     /** The header with the time the server took to carry the action out: `action;dur=12.345` (milliseconds). */
     const val SERVER_TIMING_HEADER = "Server-Timing"
 
@@ -51,31 +60,55 @@ object Api {
      */
     enum class Error(override val status: Int, override val message: String, val declaredByTheAction: Boolean = false) : ApiError {
         /** No session, or one that ended: the presentation signs out. */
-        SESSION_EXPIRED(401, "The session expired"),
+        SESSION_EXPIRED(401, "The session is over. Sign in again to go on."),
 
         /** The caller may not do this. */
-        FORBIDDEN(403, "Forbidden", declaredByTheAction = true),
+        FORBIDDEN(403, "You may not do this.", declaredByTheAction = true),
 
         /** The request is not one the action takes. */
-        INVALID_INPUT(400, "Invalid input"),
+        INVALID_INPUT(400, "The request has an invalid value."),
 
         /** No such action, or no such thing. */
-        NOT_FOUND(404, "Not found", declaredByTheAction = true),
+        NOT_FOUND(404, "What the request asks for was not found.", declaredByTheAction = true),
 
         /** The route is there, under another method. */
-        METHOD_NOT_ALLOWED(405, "Method not allowed"),
+        METHOD_NOT_ALLOWED(405, "The action on this route does not answer to this method."),
+
+        /**
+         * A copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept:
+         * the client sends it again later.
+         */
+        IN_PROGRESS(409, "A copy of this request is still being carried out. Send it again later."),
 
         /** Too many calls: wait the `seconds` the params say, when they say. */
-        TOO_MANY_REQUESTS(429, "Too many requests", declaredByTheAction = true),
+        TOO_MANY_REQUESTS(429, "Too many requests. Wait and try again.", declaredByTheAction = true),
 
         /** The server cannot reach what it needs (its database). */
-        UNAVAILABLE(503, "Service unavailable"),
+        UNAVAILABLE(503, "The service is unavailable now. Try again in a moment."),
 
         /** Something the server did not expect: the detail is in its log only. */
-        INTERNAL(500, "Internal server error"),
+        INTERNAL(500, "Something went wrong on the server."),
         ;
 
         override val subject: String get() = "api"
+
+        companion object {
+            /**
+             * The failure a status answered around an action means: what the framework's pipeline answers with no
+             * failure of its own to give (no such route, a refused credential); [INTERNAL] for a status none means.
+             */
+            fun ofStatus(status: Int): Error = when (status) {
+                400, 413 -> INVALID_INPUT
+                401 -> SESSION_EXPIRED
+                403 -> FORBIDDEN
+                404 -> NOT_FOUND
+                405 -> METHOD_NOT_ALLOWED
+                409 -> IN_PROGRESS
+                429 -> TOO_MANY_REQUESTS
+                502, 503, 504 -> UNAVAILABLE
+                else -> INTERNAL
+            }
+        }
     }
 }
 

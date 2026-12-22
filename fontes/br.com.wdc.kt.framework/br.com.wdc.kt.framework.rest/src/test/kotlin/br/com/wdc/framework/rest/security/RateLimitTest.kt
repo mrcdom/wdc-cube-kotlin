@@ -67,7 +67,7 @@ class RateLimitTest {
             val refused = client.hit()
             assertEquals(429, refused.status)
             assertEquals("30", refused.header("Retry-After"), "29.8 s rounded up")
-            assertEquals("Too many requests", refused.json().asJsonObject["error"].asString)
+            assertEquals("api.TOO_MANY_REQUESTS", refused.json().asJsonObject["code"].asString)
 
             clock.advance(29_000) // 12:00:59.200
             val later = client.hit()

@@ -33,6 +33,7 @@ class OperationDoc {
     internal var requestContentType: String = "application/json"
     internal val responses = LinkedHashMap<String, Any>()
     internal val raw = LinkedHashMap<String, Any?>()
+    internal val schemas = LinkedHashMap<String, Any?>()
 
     fun tags(vararg names: String) {
         tags += names
@@ -105,8 +106,14 @@ class OperationDoc {
     inline fun <reified T> accepts(required: Boolean = true) = body(typeOf<T>().javaType, required)
 
     /** Response for [status] with body [schema] (`null` = no body). */
-    fun response(status: Int, schema: Any? = null, description: String = defaultDescription(status), contentType: String = "application/json") {
-        responses[status.toString()] = ResponseDoc(description, schema, contentType)
+    fun response(
+        status: Int,
+        schema: Any? = null,
+        description: String = defaultDescription(status),
+        contentType: String = "application/json",
+        headers: Map<String, Any?> = emptyMap(),
+    ) {
+        responses[status.toString()] = ResponseDoc(description, schema, contentType, headers)
     }
 
     @OptIn(ExperimentalStdlibApi::class)
@@ -116,6 +123,29 @@ class OperationDoc {
     /** Response already written in OpenAPI. */
     fun response(status: String, raw: Map<String, Any?>) {
         responses[status] = raw
+    }
+
+    /**
+     * A named schema the operation refers to (`#/components/schemas/<name>`), put in the document's components; the
+     * first one given for a name is kept.
+     */
+    fun schema(name: String, schema: Map<String, Any?>) {
+        schemas.putIfAbsent(name, schema)
+    }
+
+    /**
+     * A failure the operation may answer with: [status], with the API's error body (`{code, message, params}`,
+     * `#/components/schemas/ApiErrorBody`), which the document then holds.
+     */
+    fun failure(status: Int, description: String) {
+        schema(ERROR_BODY, ERROR_SCHEMA)
+        response(
+            status.toString(),
+            mapOf(
+                "description" to description,
+                "content" to mapOf("application/json" to mapOf("schema" to mapOf("\$ref" to "#/components/schemas/$ERROR_BODY"))),
+            ),
+        )
     }
 
     /**
@@ -143,4 +173,20 @@ class OperationDoc {
 
 internal class ParameterDoc(val name: String, val location: String, val type: Type, val description: String?, val required: Boolean)
 
-internal class ResponseDoc(val description: String, val schema: Any?, val contentType: String)
+internal class ResponseDoc(val description: String, val schema: Any?, val contentType: String, val headers: Map<String, Any?> = emptyMap())
+
+private const val ERROR_BODY = "ApiErrorBody"
+
+private val ERROR_SCHEMA: Map<String, Any?> = mapOf(
+    "type" to "object",
+    "required" to listOf("code"),
+    "properties" to mapOf(
+        "code" to mapOf("type" to "string", "description" to "The failure: its subject and its name, `purchase.INVALID_ITEM`"),
+        "message" to mapOf("type" to "string", "description" to "What went wrong, for a log: the failure's own text, or the detail of a refused request"),
+        "params" to mapOf(
+            "type" to "object",
+            "additionalProperties" to mapOf("type" to "string"),
+            "description" to "Values the message may use (`seconds` to wait, on a 429)",
+        ),
+    ),
+)

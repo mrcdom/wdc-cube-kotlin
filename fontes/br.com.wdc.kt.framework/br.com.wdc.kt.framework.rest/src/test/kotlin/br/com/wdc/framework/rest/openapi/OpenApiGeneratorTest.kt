@@ -160,13 +160,13 @@ class OpenApiGeneratorTest {
     }
 
     @Test
-    fun security_publicRoutesOptOut() {
+    fun security_isEachOperations_andAPublicRouteHasNone() {
         val spec = spec()
-        assertTrue(spec.has("security"))
+        assertFalse(spec.has("security"))
         assertTrue(spec.getAsJsonObject("components").getAsJsonObject("securitySchemes").has("bearerAuth"))
         val paths = spec.getAsJsonObject("paths")
-        assertEquals(0, paths.getAsJsonObject("/catalog/featured").getAsJsonObject("get").getAsJsonArray("security").size())
-        assertFalse(paths.getAsJsonObject("/customer/{id}").getAsJsonObject("get").has("security"))
+        assertFalse(paths.getAsJsonObject("/catalog/featured").getAsJsonObject("get").has("security"))
+        assertEquals(1, paths.getAsJsonObject("/customer/{id}").getAsJsonObject("get").getAsJsonArray("security").size())
     }
 
     @Test
@@ -176,5 +176,37 @@ class OpenApiGeneratorTest {
             assertEquals(200, response.status)
             assertEquals(spec(), response.json())
         }
+    }
+
+    private fun specOf(api: RestApi): JsonObject = JsonParser.parseString(api.openApiJson).asJsonObject
+
+    @Test
+    fun theBasePath_followsEachServer_andAPathOutsideItNamesTheServers() {
+        val based = RestApi {
+            openApi {
+                basePath = "/api"
+                servers += "https://shop.example.com/"
+            }
+            get("/api/items/{id}", public = true, doc = { path("id", Long::class.java) }) { null }
+            get("/image/{id}.png", public = true, doc = { path("id", Long::class.java) }) { null }
+        }
+        val spec = specOf(based)
+        assertEquals("https://shop.example.com/api", spec.getAsJsonArray("servers")[0].asJsonObject["url"].asString)
+        val paths = spec.getAsJsonObject("paths")
+        assertTrue(paths.has("/items/{id}"))
+        assertFalse(paths.getAsJsonObject("/items/{id}").has("servers"))
+        val outside = paths.getAsJsonObject("/image/{id}.png").getAsJsonArray("servers")
+        assertEquals("https://shop.example.com", outside[0].asJsonObject["url"].asString)
+    }
+
+    @Test
+    fun aPathUnderTheBase_andOneOutsideThatReadAlike_areRefused() {
+        val clashing = RestApi {
+            openApi { basePath = "/api" }
+            get("/api/items", public = true) { null }
+            get("/items", public = true) { null }
+        }
+        val failure = kotlin.runCatching { clashing.openApiJson }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException && "/items" in failure.message.orEmpty(), "$failure")
     }
 }

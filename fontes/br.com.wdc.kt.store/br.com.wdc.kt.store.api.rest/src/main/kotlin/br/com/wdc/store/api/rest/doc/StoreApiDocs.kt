@@ -9,19 +9,20 @@ import br.com.wdc.framework.rest.openapi.OpenApiConfig
 object StoreApiDocs {
 
     private val DESCRIPTION = """
-        The WDC Store's actions: each a use case, at a route of its own (`GET /api/products/{productId}`,
-        `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —
+        The WDC Store's actions: each a use case, at a route of its own under `/api`
+        (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —
         the apps over HTTP, the remote view inside the server — and nothing else reaches the data.
 
-        **Errors.** A refused action answers its status with `{"code", "message", "params"}`; `code` is
-        `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`,
-        `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`,
-        …). Each operation lists exactly the ones it may answer.
+        **Errors.** Every failure answers its status with `{"code", "message", "params"}`
+        (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones
+        (`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,
+        `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included
+        (`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.
 
-        **Writes.** Send `X-Request-Id` on each write, a new id per call, and `X-Client-Id`, the same for
-        every call of one client: a write, public or not, is carried out once per caller, id, method and
+        **Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call
+        again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and
         address (and, without a token, body), so a call your HTTP client sends again gets the first one's
-        answer and is not made twice. Make both ids at random: a counter is someone else's id too. The
+        answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The
         sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.
 
         **Security.** The server always runs with a JWT secret: every action requires
@@ -44,7 +45,7 @@ object StoreApiDocs {
         )
         config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
-        // every call but a public one carries the token: the server always runs with security
-        config.raw["security"] = listOf(mapOf("bearerAuth" to emptyList<String>()))
+        // the actions answer under /api; each one that is not public says it carries the token
+        config.basePath = "/api"
     }
 }

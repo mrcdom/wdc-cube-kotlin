@@ -25,6 +25,7 @@ object MessageKeys {
     const val AlertOk = "alert.ok"
     const val AlertTitle = "alert.title"
     const val ApiErrorApiForbidden = "apiError.api.forbidden"
+    const val ApiErrorApiInProgress = "apiError.api.inProgress"
     const val ApiErrorApiInternal = "apiError.api.internal"
     const val ApiErrorApiInvalidInput = "apiError.api.invalidInput"
     const val ApiErrorApiMethodNotAllowed = "apiError.api.methodNotAllowed"
@@ -157,6 +158,9 @@ fun Messages.alertTitle(): String = text(MessageKeys.AlertTitle)
 
 /** You may not do this. */
 fun Messages.apiErrorApiForbidden(): String = text(MessageKeys.ApiErrorApiForbidden)
+
+/** This request is still being carried out. Try again in a moment. */
+fun Messages.apiErrorApiInProgress(): String = text(MessageKeys.ApiErrorApiInProgress)
 
 /** Something went wrong on the server. */
 fun Messages.apiErrorApiInternal(): String = text(MessageKeys.ApiErrorApiInternal)
@@ -533,6 +537,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "alert.ok" to "OK",
     "alert.title" to "Warning!",
     "apiError.api.forbidden" to "You may not do this.",
+    "apiError.api.inProgress" to "This request is still being carried out. Try again in a moment.",
     "apiError.api.internal" to "Something went wrong on the server.",
     "apiError.api.invalidInput" to "The request has an invalid value.",
     "apiError.api.methodNotAllowed" to "The server does not take this request this way.",
@@ -661,6 +666,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "alert.ok" to "OK",
     "alert.title" to "Atenção!",
     "apiError.api.forbidden" to "Você não tem permissão para isso.",
+    "apiError.api.inProgress" to "Esta requisição ainda está sendo executada. Tente de novo em um instante.",
     "apiError.api.internal" to "Algo deu errado no servidor.",
     "apiError.api.invalidInput" to "A requisição tem um valor inválido.",
     "apiError.api.methodNotAllowed" to "O servidor não atende esta requisição desta forma.",

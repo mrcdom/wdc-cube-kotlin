@@ -1,5 +1,8 @@
 package br.com.wdc.framework.rest
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
+
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.rest.error.ErrorResponse
@@ -73,6 +76,18 @@ class RestApi private constructor(builder: Builder) {
 
     val routes: List<RestRoute> = builder.routes.toList()
 
+    /** The routes that answer the paths no route has under a prefix ([Routes.answerUnmatchedUnder]); not documented. */
+    private val unmatchedRoutes: List<RestRoute> = builder.unmatchedPrefixes.sortedByDescending { it.length }.flatMap { prefix ->
+        val protect = builder.securityConfig?.protectUnmatched == true
+        UNMATCHED_METHODS.map { method ->
+            RestRoute(method, prefix.trimEnd('/') + "/<rest>", null, !protect, false, { null }, true) { call ->
+                val path = call.http.path()
+                val elsewhere = routes.any { route -> route.method != method && pathPattern(route.path).matches(path) }
+                throw ApiException(if (elsewhere) Api.Error.METHOD_NOT_ALLOWED else Api.Error.NOT_FOUND)
+            }
+        }
+    }
+
     private val befores = builder.befores.toList()
     private val afters = builder.afters.toList()
     private val cors = builder.corsOptions
@@ -114,6 +129,10 @@ class RestApi private constructor(builder: Builder) {
         maxRequestSize?.let { config.http.maxRequestSize = it }
 
         for (route in routes) {
+            config.routes.addHttpHandler(HandlerType.findOrCreate(route.method), route.path) { ctx -> handle(route, ctx) }
+        }
+        // after every route: Javalin takes the first that matches
+        for (route in unmatchedRoutes) {
             config.routes.addHttpHandler(HandlerType.findOrCreate(route.method), route.path) { ctx -> handle(route, ctx) }
         }
         openApi?.let { cfg ->
@@ -387,6 +406,17 @@ class RestApi private constructor(builder: Builder) {
             return route
         }
 
+        /**
+         * The paths under [path] (from this group) that no route has answer with a code — `api.NOT_FOUND`, or
+         * `api.METHOD_NOT_ALLOWED` for a path a route has under another method —, through the exception map. Installed
+         * after every route, the most specific prefix first, so no route is ever shadowed. They cover `GET`, `POST`,
+         * `PUT`, `PATCH` and `DELETE` (not `HEAD`, `OPTIONS` or `TRACE`), and are public unless the security's
+         * `protectUnmatched` is on. The 405 has no `Allow` header.
+         */
+        fun answerUnmatchedUnder(path: String) {
+            root.unmatchedPrefixes += join(prefix, path)
+        }
+
         /** Routes under [prefix], with the rule and tags added to each one's. */
         fun group(prefix: String, rule: AccessRule? = null, tags: List<String> = emptyList(), block: Routes.() -> Unit) {
             val combined = when {
@@ -407,6 +437,7 @@ class RestApi private constructor(builder: Builder) {
     class Builder internal constructor() : Routes(null, "", null, emptyList()) {
 
         internal val routes = ArrayList<RestRoute>()
+        internal val unmatchedPrefixes = LinkedHashSet<String>()
         internal val befores = ArrayList<Pair<RequestMatcher?, BeforeFilter>>()
         internal val afters = ArrayList<Pair<RequestMatcher?, AfterFilter>>()
         internal var securityConfig: SecurityConfig? = null
@@ -488,4 +519,19 @@ class RestApi private constructor(builder: Builder) {
 
         operator fun invoke(block: Builder.() -> Unit): RestApi = RestApi(Builder().apply(block).apply { addSwaggerUi() })
     }
+}
+
+private val UNMATCHED_METHODS = listOf("GET", "POST", "PUT", "PATCH", "DELETE")
+
+/** A route's path as a pattern of paths: `{x}` one segment, `<x>` the rest. */
+private fun pathPattern(path: String): Regex {
+    val out = StringBuilder()
+    var i = 0
+    for (m in Regex("\\{[^}]+}|<[^>]+>").findAll(path)) {
+        out.append(Regex.escape(path.substring(i, m.range.first)))
+        out.append(if (m.value.startsWith("{")) "[^/]+" else ".*")
+        i = m.range.last + 1
+    }
+    out.append(Regex.escape(path.substring(i)))
+    return Regex(out.toString())
 }

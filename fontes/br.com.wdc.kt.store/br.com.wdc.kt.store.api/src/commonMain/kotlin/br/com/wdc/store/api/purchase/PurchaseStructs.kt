@@ -8,13 +8,13 @@ object PurchaseStructs {
     /** The purchases' failures: `purchase.INVALID_ITEM`, … */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         /** An empty cart, a quantity below 1, too many lines, or a checkout id that is none. */
-        INVALID_ITEM(400, "The purchase is not one that can be made"),
+        INVALID_ITEM(400, "A line of the purchase has no product, or a quantity under 1."),
 
         /** A line of the purchase is of a product that does not exist. */
-        PRODUCT_NOT_FOUND(404, "A product of the purchase does not exist"),
+        PRODUCT_NOT_FOUND(404, "A product of the purchase does not exist."),
 
         /** The caller has no such purchase: someone else's is one that does not exist. */
-        NOT_FOUND(404, "The purchase does not exist"),
+        NOT_FOUND(404, "No such purchase of the signed-in user."),
         ;
 
         override val subject: String get() = "purchase"

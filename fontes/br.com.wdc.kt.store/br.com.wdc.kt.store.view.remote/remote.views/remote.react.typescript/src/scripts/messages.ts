@@ -9,6 +9,7 @@ export type MessageKey =
   | 'alert.ok'
   | 'alert.title'
   | 'apiError.api.forbidden'
+  | 'apiError.api.inProgress'
   | 'apiError.api.internal'
   | 'apiError.api.invalidInput'
   | 'apiError.api.methodNotAllowed'
@@ -137,6 +138,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'alert.ok': 'OK',
     'alert.title': 'Warning!',
     'apiError.api.forbidden': 'You may not do this.',
+    'apiError.api.inProgress': 'This request is still being carried out. Try again in a moment.',
     'apiError.api.internal': 'Something went wrong on the server.',
     'apiError.api.invalidInput': 'The request has an invalid value.',
     'apiError.api.methodNotAllowed': 'The server does not take this request this way.',
@@ -264,6 +266,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'alert.ok': 'OK',
     'alert.title': 'Atenção!',
     'apiError.api.forbidden': 'Você não tem permissão para isso.',
+    'apiError.api.inProgress': 'Esta requisição ainda está sendo executada. Tente de novo em um instante.',
     'apiError.api.internal': 'Algo deu errado no servidor.',
     'apiError.api.invalidInput': 'A requisição tem um valor inválido.',
     'apiError.api.methodNotAllowed': 'O servidor não atende esta requisição desta forma.',

@@ -1,7 +1,7 @@
 # 0065. The actions answer and record alike in process and over REST
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0024](0024-a-call-is-carried-out-once.md) (a public write is carried out once too), [0044](0044-the-store-calls-actions.md) (how the same checkout twice at once is one purchase), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action route is not transactional; the failures its OpenAPI operation lists) and [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) (`api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` are declared by the action that answers them)
+- **Status:** Accepted. Amends [0024](0024-a-call-is-carried-out-once.md) (a public write is carried out once too), [0044](0044-the-store-calls-actions.md) (how the same checkout twice at once is one purchase), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action route is not transactional; the failures its OpenAPI operation lists) and [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) (`api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` are declared by the action that answers them). The pipeline's error body is amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md): every failure has a code, and the 409 of a copy still being carried out is `api.IN_PROGRESS`, an error of the API like the others.
 
 ## Context
 

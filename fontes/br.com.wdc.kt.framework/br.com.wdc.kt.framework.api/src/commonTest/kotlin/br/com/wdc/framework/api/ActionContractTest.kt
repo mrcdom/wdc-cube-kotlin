@@ -128,11 +128,12 @@ class ActionContractTest {
             val gateway = HttpActionRunner(FakeTransport { json(status, "<html>Bad Gateway</html>") })
             assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { gateway.run(CatalogQuery()) }.error, "$status")
         }
-        // the REST pipeline's own answers, outside the action: a copy of a write still running, a body too large
-        for (status in listOf(409, 413)) {
-            val pipeline = HttpActionRunner(FakeTransport { json(status, """{"error":"refused"}""") })
-            assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { pipeline.run(CatalogQuery()) }.error, "$status")
-        }
+        // a 409 without a code is a copy of a write still running, as the framework's pipeline says with one
+        val copy = HttpActionRunner(FakeTransport { json(409, """{"error":"refused"}""") })
+        assertEquals(Api.Error.IN_PROGRESS, assertFailsWith<ApiException> { copy.run(CatalogQuery()) }.error)
+        // a body too large, from a proxy before the server: of no Api.Error status
+        val tooLarge = HttpActionRunner(FakeTransport { json(413, """{"error":"refused"}""") })
+        assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { tooLarge.run(CatalogQuery()) }.error)
         val teapot = HttpActionRunner(FakeTransport { json(418, "") })
         assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { teapot.run(CatalogQuery()) }.error)
     }

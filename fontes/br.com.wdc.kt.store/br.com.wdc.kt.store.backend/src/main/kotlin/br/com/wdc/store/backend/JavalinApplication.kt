@@ -1,5 +1,6 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.framework.rest.error.ExceptionMapping
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -274,7 +275,8 @@ class JavalinApplication(
     private fun configureRoutes(config: JavalinConfig) {
         config.routes.exception(Exception::class.java) { e, ctx ->
             LOG.error("Unhandled exception in request processing", e)
-            ctx.status(500).json(mapOf("error" to "Internal server error"))
+            // the same body the API answers with, so every failure of the server has its code
+            ctx.status(500).contentType("application/json").result(ExceptionMapping.apiErrorBodyOf(500, null).json)
         }
 
         config.routes.before { ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()) }

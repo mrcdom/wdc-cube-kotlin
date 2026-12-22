@@ -126,13 +126,14 @@ class ProductImageEndpointTest {
     }
 
     @Test
-    fun aSizeThatIsNoNumber_isTheFullPicture() {
-        val original = png(64, 32)
-        val id = productWith(original)
+    fun aSizeThatIsNoNumber_isRefused_withItsCode() {
+        val id = productWith(png(64, 32))
 
         val answer = get("$id/image?size=small")
-        assertEquals(200, answer.statusCode())
-        assertArrayEquals(original, answer.body())
+        assertEquals(400, answer.statusCode())
+        assertTrue(String(answer.body()).contains("\"code\":\"api.INVALID_INPUT\""), String(answer.body()))
+        // no size at all is the full picture
+        assertEquals(200, get("$id/image?size=").statusCode())
     }
 
     @Test

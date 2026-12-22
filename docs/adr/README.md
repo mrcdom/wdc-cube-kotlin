@@ -84,5 +84,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md) | The UI texts are grouped by screen, and their arguments are typed | Accepted |
 | [0077](0077-each-scope-declares-the-id-of-its-client-component.md) | Each scope declares the id of its client component | Accepted |
 | [0078](0078-the-core-reads-as-the-java-one-in-five-small-points.md) | The core reads as the Java one in five small points | Accepted |
+| [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md) | Every failure of the API has a code, and its document reads as the Java one | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
