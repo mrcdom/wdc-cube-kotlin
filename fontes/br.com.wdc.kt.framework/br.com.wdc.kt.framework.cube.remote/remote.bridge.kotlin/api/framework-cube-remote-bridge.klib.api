@@ -25,9 +25,9 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
 
     final val dataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity|{}dataSecurity[0]
         final fun <get-dataSecurity>(): br.com.wdc.framework.cube.remote.bridge/DataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity.<get-dataSecurity>|<get-dataSecurity>(){}[0]
-    final val id // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.id|{}id[0]
-        final fun <get-id>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.id.<get-id>|<get-id>(){}[0]
 
+    final var id // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.id|{}id[0]
+        final fun <get-id>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.id.<get-id>|<get-id>(){}[0]
     final var insecureMessage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage|{}insecureMessage[0]
         final fun <get-insecureMessage>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage.<get-insecureMessage>|<get-insecureMessage>(){}[0]
         final fun <set-insecureMessage>(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage.<set-insecureMessage>|<set-insecureMessage>(kotlin.String){}[0]

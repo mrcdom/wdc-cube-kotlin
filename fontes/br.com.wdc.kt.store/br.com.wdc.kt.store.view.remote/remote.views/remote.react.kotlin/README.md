@@ -78,7 +78,7 @@ br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.ko
 `deploy.sh` builds the production bundle, copies it to `fontes/work/deployment/remote-kotlin/` (not versioned) and
 gzips the JavaScript next to it. The backend serves each folder of its working directory's `deployment/` as a context,
 so with the backend running (`./gradlew :backend:run`) open <http://localhost:8080/remote-kotlin/>. The page must come
-from the backend: it plants the session cookie the bridge needs (`app_id`), and the WebSocket and the product images are at the
+from the backend: the session id the bridge asks for (`/api/session/init`), the WebSocket and the product images are at the
 backend's root. Deploy again whenever this module or the bridge changes.
 
 ## Files

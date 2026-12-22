@@ -1,7 +1,7 @@
 # 0011. The remote channel: a key agreed per connection, signatures by HMAC
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md))
 
 ## Context
 

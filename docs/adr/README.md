@@ -16,7 +16,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0008](0008-remote-transactions-over-rest.md) | Remote transactions over REST | Accepted; its `begin` superseded by [0024](0024-a-call-is-carried-out-once.md), its limits by [0025](0025-one-remote-transaction-per-user-at-a-time.md); superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0009](0009-suspending-http-on-every-client.md) | HTTP suspends on every client; the remote transaction goes with the coroutine | Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0010](0010-server-driven-remote-views.md) | Server-driven remote views, independent of UI and server technology | Accepted |
-| [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted |
+| [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted; amended by [0058](0058-each-tab-asks-for-its-own-session-id.md) |
 | [0012](0012-scram-sign-in.md) | Sign-in with SCRAM-SHA-256 | Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 | [0013](0013-the-server-prices-items.md) | The server decides the price of an item | Accepted; the update's rule moved into the item repository |
 | [0014](0014-explicit-work-directory.md) | The backend runs from an explicit work directory | Accepted |
@@ -63,5 +63,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md); amended by [0056](0056-what-the-application-keeps-on-the-client.md) |
 | [0056](0056-what-the-application-keeps-on-the-client.md) | What the application keeps on the client | Accepted; amends [0055](0055-a-load-the-screen-does-not-need-is-complementary.md); amended by [0057](0057-a-released-application-ends-its-session.md) |
 | [0057](0057-a-released-application-ends-its-session.md) | A released application ends its session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) |
+| [0058](0058-each-tab-asks-for-its-own-session-id.md) | Each tab asks for its own session id | Accepted; amends [0011](0011-remote-channel-security.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

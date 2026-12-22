@@ -8,7 +8,8 @@ import kotlinx.browser.window
  */
 internal class ReconnectController(private val bridge: RemoteBridge) {
 
-    val url: String = bridge.baseWebSocketUrl + "/dispatcher/" + bridge.id
+    /** The session's socket address; read when a connection opens, once the session id is known. */
+    val url: String get() = bridge.baseWebSocketUrl + "/dispatcher/" + bridge.id
 
     var count = 0
         private set

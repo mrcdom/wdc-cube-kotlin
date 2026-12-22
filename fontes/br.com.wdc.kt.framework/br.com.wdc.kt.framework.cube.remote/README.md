@@ -5,7 +5,7 @@ The remote view of Cube MVP: the presenters run on a server, and a client — in
 | Project | Gradle / npm | Platform | What it is |
 |---|---|---|---|
 | [remote.backend/](remote.backend/) | `framework-cube-remote-backend` | JVM | The host: sessions, one view per scope, dispatch and answer, signed history, the session cipher |
-| [remote.backend.javalin/](remote.backend.javalin/) | `framework-cube-remote-backend-javalin` | JVM | The host's routes on Javalin: the WebSocket and the session cookie of the client page |
+| [remote.backend.javalin/](remote.backend.javalin/) | `framework-cube-remote-backend-javalin` | JVM | The host's routes on Javalin: the WebSocket, the session id each tab asks for, and the client page kept out of caches |
 | [remote.bridge.kotlin/](remote.bridge.kotlin/) | `framework-cube-remote-bridge` | Kotlin/JS | The client of the protocol, with no UI technology |
 | [remote.bridge.kotlin.react/](remote.bridge.kotlin.react/) | `framework-cube-remote-bridge-react` | Kotlin/JS | React bindings for it (kotlin-wrappers) |
 | [remote.bridge.typescript/](remote.bridge.typescript/) | `wdc-cube-remote-bridge` | TypeScript | The client of the protocol, with no UI technology |

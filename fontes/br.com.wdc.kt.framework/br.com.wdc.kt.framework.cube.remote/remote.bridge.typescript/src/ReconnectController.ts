@@ -4,7 +4,6 @@ import { BROWSER_VSID } from './constants.js'
 
 export class ReconnectController {
   app: ScopeCoordinator
-  url = ''
   count = 0
   reconnectHandler = 0
   delay = 0
@@ -12,7 +11,11 @@ export class ReconnectController {
 
   constructor(app: ScopeCoordinator) {
     this.app = app
-    this.url = app.getBaseWebSocketUrl() + '/dispatcher/' + app.id
+  }
+
+  /** The session's socket address; read when a connection opens, once the session id is known. */
+  get url() {
+    return this.app.getBaseWebSocketUrl() + '/dispatcher/' + this.app.id
   }
 
   close() {

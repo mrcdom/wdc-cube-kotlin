@@ -28,16 +28,10 @@ try {
   writeFileSync(join(consumer, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }))
   run(
     'npm',
-    [
-      'install',
-      '--no-audit',
-      '--no-fund',
-      ...tarballs,
-      'react@19',
-      'react-dom@19',
-      'history@5',
-      'universal-cookie@7',
-    ].concat(['typescript@7.0.2', '@types/react@19']),
+    ['install', '--no-audit', '--no-fund', ...tarballs, 'react@19', 'react-dom@19', 'history@5'].concat([
+      'typescript@7.0.2',
+      '@types/react@19',
+    ]),
     consumer,
   )
   writeFileSync(

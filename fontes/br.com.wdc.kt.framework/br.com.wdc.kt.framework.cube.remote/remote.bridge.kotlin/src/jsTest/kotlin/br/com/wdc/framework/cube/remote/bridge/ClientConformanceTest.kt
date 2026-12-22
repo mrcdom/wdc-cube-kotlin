@@ -13,6 +13,7 @@ import kotlin.js.Promise
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -42,6 +43,16 @@ class ClientConformanceTest {
             };
             FakeWebSocket.CONNECTING = 0; FakeWebSocket.OPEN = 1; FakeWebSocket.CLOSING = 2; FakeWebSocket.CLOSED = 3;
             globalThis.WebSocket = FakeWebSocket;
+            // the host's /api/session/init: another id at each call, as the host signs them
+            globalThis.__RealFetch = globalThis.__RealFetch || globalThis.fetch;
+            globalThis.__sessionIds = globalThis.__sessionIds || 0;
+            globalThis.fetch = function (url) {
+                if (String(url).endsWith('/api/session/init')) {
+                    var body = JSON.stringify({ appId: 'session-' + (++globalThis.__sessionIds) });
+                    return Promise.resolve(new Response(body, { status: 200 }));
+                }
+                return Promise.resolve(new Response('', { status: 404 }));
+            };
             """,
         )
     }
@@ -49,6 +60,44 @@ class ClientConformanceTest {
     @AfterTest
     fun restoreSocket() {
         js("globalThis.WebSocket = globalThis.__RealWebSocket")
+        js("globalThis.fetch = globalThis.__RealFetch")
+    }
+
+    @Test
+    fun theBridgesOwnKeys_inAnEmptyNamespace_cannotBeChangedByTheHost() {
+        js("sessionStorage.clear()")
+        js("sessionStorage.setItem('app_id', 'the-tab-id')")
+        val bridge = RemoteBridge()
+        val delta: dynamic = js("({ session: { app_id: '', app_reloaded_for_session: '', cart: '' }, persistent: { app_id: '' } })")
+        val entries = bridge.decipherStorage(delta).map { "${it.scope}:${it.key}" }
+        assertTrue(entries == listOf("session:cart", "persistent:app_id"), "the entries taken: $entries")
+        js("sessionStorage.clear()")
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun aTabWithNoSessionId_asksTheHostForItsOwn_twoTabsThatStartAtOnceGetOneEach(): Promise<Unit> = GlobalScope.promise {
+        js("sessionStorage.clear()")
+        val before = socketCount()
+        val first = RemoteBridge()
+        js("sessionStorage.clear()") // the other tab's sessionStorage
+        val second = RemoteBridge()
+        first.start()
+        second.start()
+        for (attempt in 0 until 250) {
+            if (socketCount() >= before + 2) break
+            delay(20)
+        }
+        first.stop()
+        second.stop()
+
+        val ids = "${first.id}, ${second.id}"
+        assertTrue(first.id.isNotEmpty() && second.id.isNotEmpty() && first.id != second.id, "the tabs' ids: $ids")
+        val sockets: dynamic = js("globalThis.__sockets")
+        val urls = (before until socketCount()).map { sockets[it].url as String }
+        val each = urls.size == 2 &&
+            urls[0].endsWith("/dispatcher/${first.id}") && urls[1].endsWith("/dispatcher/${second.id}")
+        assertTrue(each, "the sockets: $urls")
     }
 
     @OptIn(DelicateCoroutinesApi::class)

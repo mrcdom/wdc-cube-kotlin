@@ -7,7 +7,7 @@ It knows nothing about any application: which views exist, how they look and wha
 The package name is `wdc-cube-remote-bridge-react`, on npm from 0.5.0, with the framework's version:
 
 ```bash
-npm install wdc-cube-remote-bridge-react wdc-cube-remote-bridge react history universal-cookie
+npm install wdc-cube-remote-bridge-react wdc-cube-remote-bridge react history
 ```
 
 It ships as ES modules with their types; its peers are `react` and `wdc-cube-remote-bridge`. Importing it does nothing by itself: the bridge object makes its coordinator on first use, in the browser. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below).
@@ -25,7 +25,7 @@ src/
 
 ## Integrating it in a React shell
 
-From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`, whose own peers are `history` and `universal-cookie`. All of them resolve in the shell. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
+From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`, whose own peer is `history`. All of them resolve in the shell. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
 
 `package.json` of the shell (Parcel):
 
@@ -34,8 +34,7 @@ From source (as the WDC Store client does), the package's own `node_modules` are
   "wdc-cube-remote-bridge-react": "<path to this folder>/src/index.tsx",
   "wdc-cube-remote-bridge": "<path to remote.bridge.typescript>/src/index.ts",
   "react": "./node_modules/react",
-  "history": "./node_modules/history",
-  "universal-cookie": "./node_modules/universal-cookie"
+  "history": "./node_modules/history"
 }
 ```
 
@@ -46,8 +45,7 @@ From source (as the WDC Store client does), the package's own `node_modules` are
   "wdc-cube-remote-bridge-react": ["<path to this folder>/src/index.tsx"],
   "wdc-cube-remote-bridge": ["<path to remote.bridge.typescript>/src/index.ts"],
   "react": ["./node_modules/@types/react"],
-  "history": ["./node_modules/history"],
-  "universal-cookie": ["./node_modules/universal-cookie"]
+  "history": ["./node_modules/history"]
 }
 ```
 
