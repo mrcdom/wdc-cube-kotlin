@@ -100,14 +100,14 @@ class RemoteViewFollowsTheUserTest {
         val page = Page(RemoteChannelClient(host.port())).also { pages += it }
         page.client.hello()
         page.client.send("""{"requestId":${page.requestId++},"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-        val login = page.client.awaitView(LoginScope.VID) ?: fail("the login never came")
+        val login = page.client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
         signIn(
             page = page,
             login = login,
             userName = userName,
             password = password,
         )
-        page.client.awaitView(HomeScope.VID) ?: fail("the home never came")
+        page.client.awaitView(HomeScope.CLASS_ID) ?: fail("the home never came")
         assertNotNull(page.app.subject, "$userName is signed in")
         return page
     }
@@ -131,7 +131,7 @@ class RemoteViewFollowsTheUserTest {
             for (scope in scopes) {
                 val fields = scope.asJsonObject
                 val id = fields["#"]?.asString ?: continue
-                if (id.startsWith(LoginScope.VID + ":") && fields["error"]?.asJsonObject?.get("code")?.asInt == SESSION_EXPIRED) return id
+                if (id.startsWith(LoginScope.CLASS_ID + ":") && fields["error"]?.asJsonObject?.get("code")?.asInt == SESSION_EXPIRED) return id
             }
         }
         fail("the browser never got the login with the notice that the session expired")
@@ -144,7 +144,7 @@ class RemoteViewFollowsTheUserTest {
         val shown = page.app.rootScope.content
         assertTrue(shown is LoginScope, "the application shows the login, not ${shown?.let { it::class.simpleName }}")
         assertEquals(SESSION_EXPIRED, shown.error?.code)
-        assertTrue(page.client.views.none { it.startsWith(HomeScope.VID + ":") }, "the browser was told to drop the home")
+        assertTrue(page.client.views.none { it.startsWith(HomeScope.CLASS_ID + ":") }, "the browser was told to drop the home")
         return login
     }
 
@@ -154,7 +154,7 @@ class RemoteViewFollowsTheUserTest {
         runBlocking { withTimeout(10_000) { page.app.launchNavigation { }.join() } }
         assertEquals(userId, page.app.subject?.id)
         assertTrue(page.app.rootScope.content is HomeScope)
-        assertTrue(page.client.views.any { it.startsWith(HomeScope.VID + ":") })
+        assertTrue(page.client.views.any { it.startsWith(HomeScope.CLASS_ID + ":") })
     }
 
     /** A change of a user, through the server's repository. */
@@ -186,7 +186,7 @@ class RemoteViewFollowsTheUserTest {
             userName = "jdoe",
             password = "n3w-password",
         )
-        jdoe.client.awaitView(HomeScope.VID) ?: fail("the home never came back")
+        jdoe.client.awaitView(HomeScope.CLASS_ID) ?: fail("the home never came back")
         assertEquals(DBReset.JOHN_DOE_ID, jdoe.app.subject?.id)
     }
 
@@ -310,8 +310,8 @@ class RemoteViewFollowsTheUserTest {
         )
         val back = Page(socket).also { pages += it }
         back.client.hello(lastSeen = 1)
-        assertNotNull(back.client.awaitView(LoginScope.VID), "the browser that comes back gets the login")
-        assertTrue(back.client.views.none { it.startsWith(HomeScope.VID + ":") })
+        assertNotNull(back.client.awaitView(LoginScope.CLASS_ID), "the browser that comes back gets the login")
+        assertTrue(back.client.views.none { it.startsWith(HomeScope.CLASS_ID + ":") })
     }
 
     // :: The session of the API a remote sign-in makes

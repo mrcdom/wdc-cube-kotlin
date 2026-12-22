@@ -32,6 +32,10 @@ import org.junit.jupiter.api.TestFactory
 internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class CounterScope : Scope() {
+        companion object {
+            const val CLASS_ID = "c0ffee000001"
+        }
+
         var count: Int by field(0)
         var rows: List<RowScope> by scopes()
         val onIncrement = event(1)
@@ -39,6 +43,10 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
     }
 
     class RowScope : Scope() {
+        companion object {
+            const val CLASS_ID = "c0ffee000002"
+        }
+
         var label: String? by field(null)
         val onRemove = event(1)
     }
@@ -71,7 +79,6 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
     override val remote = RemoteApplicationSupport(
         id,
         this,
-        mapOf(CounterScope::class to "c0ffee000001", RowScope::class to "c0ffee000002"),
         content = counter.scope,
         security = TEST_SECURITY,
     )

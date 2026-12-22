@@ -12,7 +12,7 @@ class ProductScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "48b693f67410"
+        const val CLASS_ID = "48b693f67410"
     }
 
     var product: ProductInfo? by field(null)

@@ -28,10 +28,14 @@ class RemoteClientStorageTest {
         JsonInputFactory.installCommon()
     }
 
-    private class PageScope : Scope()
+    private class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "c5000000000a"
+        }
+    }
 
     private class StoringApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "c5000000000a"), content = PageScope(), security = TEST_SECURITY)
+        override val remote = RemoteApplicationSupport(id, this, content = PageScope(), security = TEST_SECURITY)
 
         override fun clientSessionStore() = remote.clientStorage.session()
 

@@ -41,9 +41,13 @@ class SessionCapacityControllerTest {
 
     /** A session that does not outlive its connection: closing its socket frees its place. */
     private class PageApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
-        class PageScope : Scope()
+        class PageScope : Scope() {
+            companion object {
+                const val CLASS_ID = "0123456789ab"
+            }
+        }
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope(), security = TEST_SECURITY)
+        override val remote = RemoteApplicationSupport(id, this, content = PageScope(), security = TEST_SECURITY)
 
         override fun keepsSessionWithoutConnection() = false
 

@@ -82,5 +82,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) | What an action changes while it runs goes out before its answer | Accepted |
 | [0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md) | A page on plain HTTP ciphers with pure JavaScript | Accepted |
 | [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md) | The UI texts are grouped by screen, and their arguments are typed | Accepted |
+| [0077](0077-each-scope-declares-the-id-of-its-client-component.md) | Each scope declares the id of its client component | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -28,15 +28,27 @@ class FailedAnswerTest {
     }
 
     private class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "fa0000000001"
+        }
+
         var content: Scope? by field(null)
     }
 
     private class PanelScope : Scope() {
+        companion object {
+            const val CLASS_ID = "fa0000000002"
+        }
+
         var name: String? by field(null)
     }
 
     /** A scope whose writing fails while [broken] is set. */
     private class BrokenScope : Scope() {
+        companion object {
+            const val CLASS_ID = "fa0000000003"
+        }
+
         var broken = true
 
         override fun write(
@@ -56,7 +68,6 @@ class FailedAnswerTest {
         override val remote = RemoteApplicationSupport(
             id,
             this,
-            mapOf(PageScope::class to "fa0000000001", PanelScope::class to "fa0000000002", BrokenScope::class to "fa0000000003"),
             content = page,
         security = TEST_SECURITY,
     )

@@ -11,7 +11,7 @@ class CartScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "7eb485e5f843"
+        const val CLASS_ID = "7eb485e5f843"
     }
 
     /** One row per product in the cart, each a view of its own. */
@@ -30,7 +30,7 @@ class CartItemScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "c8a1f0e2b7d4"
+        const val CLASS_ID = "c8a1f0e2b7d4"
     }
 
     /** The product of the row. */

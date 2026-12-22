@@ -7,7 +7,7 @@ class RootScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "f2d345c4a610"
+        const val CLASS_ID = "f2d345c4a610"
     }
 
     /** The scope of the first level (login or home). */

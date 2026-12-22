@@ -75,7 +75,7 @@ class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmScope> {
   }
 }
 
-export const ConfirmView = BaseViewClass.FC(ConfirmViewClass, '3c7f1a9d5e20')
+export const ConfirmView = BaseViewClass.FC(ConfirmViewClass, '5d1c8e3a9f27')
 
 // :: Alert
 
@@ -140,4 +140,4 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertScope> {
   }
 }
 
-export const AlertView = BaseViewClass.FC(AlertViewClass, 'a1e27b04c9d6')
+export const AlertView = BaseViewClass.FC(AlertViewClass, 'a84f2b6c03d9')

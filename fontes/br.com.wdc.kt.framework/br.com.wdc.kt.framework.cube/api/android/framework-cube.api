@@ -51,10 +51,15 @@ public final class br/com/wdc/framework/cube/ActionOf2$Companion {
 }
 
 public final class br/com/wdc/framework/cube/AlertScope : br/com/wdc/framework/cube/Scope {
+	public static final field CLASS_ID Ljava/lang/String;
+	public static final field Companion Lbr/com/wdc/framework/cube/AlertScope$Companion;
 	public final fun getMessage ()Ljava/lang/Object;
 	public final fun getOnClose ()Lbr/com/wdc/framework/cube/Event;
 	public final fun getSeverity ()Lbr/com/wdc/framework/cube/AlertSeverity;
 	public final fun getTitle ()Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/cube/AlertScope$Companion {
 }
 
 public final class br/com/wdc/framework/cube/AlertSeverity : java/lang/Enum {
@@ -73,10 +78,15 @@ public final class br/com/wdc/framework/cube/ClientInputException : java/lang/Il
 }
 
 public final class br/com/wdc/framework/cube/ConfirmScope : br/com/wdc/framework/cube/Scope {
+	public static final field CLASS_ID Ljava/lang/String;
+	public static final field Companion Lbr/com/wdc/framework/cube/ConfirmScope$Companion;
 	public final fun getMessage ()Ljava/lang/Object;
 	public final fun getOnNo ()Lbr/com/wdc/framework/cube/Event;
 	public final fun getOnYes ()Lbr/com/wdc/framework/cube/Event;
 	public final fun getTitle ()Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/cube/ConfirmScope$Companion {
 }
 
 public abstract class br/com/wdc/framework/cube/CubeApplication {

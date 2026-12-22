@@ -57,8 +57,8 @@ the bridge itself shows when it stops — the page is out of date, or was opened
 | Cart | `7eb485e5f843` | 1 buy, 3 continue shopping |
 | Cart row | `c8a1f0e2b7d4` | 1 remove (asks first: a confirmation), 2 change the quantity (`p.quantity`) |
 | Receipt | `e8d0bd8ae3bc` | 1 continue shopping |
-| Confirm (`ConfirmScope`) | `3c7f1a9d5e20` | 1 yes, 2 no (also Escape or a click outside) |
-| Alert (`AlertScope`) | `a1e27b04c9d6` | 1 close (OK, Escape or a click outside) |
+| Confirm (`ConfirmScope`) | `5d1c8e3a9f27` | 1 yes, 2 no (also Escape or a click outside) |
+| Alert (`AlertScope`) | `a84f2b6c03d9` | 1 close (OK, Escape or a click outside) |
 
 ## Build, deploy, run
 

@@ -92,13 +92,13 @@ class RemoteChannelFaultProperties {
         try {
             client.hello()
             client.send("""{"requestId":0,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-            val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+            val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
             // signed in, the session outlives its connection (an anonymous one waits only a moment for it)
             val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}"""
             client.send(signIn)
-            client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
+            client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
             // and its products, which come off the turn after it (ADR 0050): a later push names the last request too
-            if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
+            if (!client.awaitField(ProductsPanelScope.CLASS_ID, "products")) fail("the products never came: ${errors.take()}")
             // the host ran both (the test sees it); the page is taken to have lost every answer with its socket
             client.close()
 
@@ -145,18 +145,18 @@ class RemoteChannelFaultProperties {
                     client.hello()
                     var requestId = 0L
                     client.send("""{"requestId":$requestId,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-                    val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+                    val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
                     requestId++
                     client.send(
                         """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}""",
                     )
-                    client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
-                    if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
+                    client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
+                    if (!client.awaitField(ProductsPanelScope.CLASS_ID, "products")) fail("the products never came: ${errors.take()}")
 
                     val steps = listOf(
-                        Step("open the product", ProductsPanelScope.VID, 1, """{"p.productId":$productId}""", ProductScope.VID),
-                        Step("add $quantity to the cart", ProductScope.VID, 2, """{"p.quantity":$quantity}""", CartScope.VID),
-                        Step("buy", CartScope.VID, 1, "{}", ReceiptScope.VID),
+                        Step("open the product", ProductsPanelScope.CLASS_ID, 1, """{"p.productId":$productId}""", ProductScope.CLASS_ID),
+                        Step("add $quantity to the cart", ProductScope.CLASS_ID, 2, """{"p.quantity":$quantity}""", CartScope.CLASS_ID),
+                        Step("buy", CartScope.CLASS_ID, 1, "{}", ReceiptScope.CLASS_ID),
                     )
                     for ((i, step) in steps.withIndex()) {
                         val drop = drops[i]

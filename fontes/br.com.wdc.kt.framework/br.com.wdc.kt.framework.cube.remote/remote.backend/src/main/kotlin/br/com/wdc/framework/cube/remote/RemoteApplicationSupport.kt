@@ -18,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -27,7 +26,8 @@ import kotlin.time.Duration.Companion.seconds
  * The work of a remote session, held by its [RemoteApplication]: it is the rendering technology of the remote client.
  *
  * - **Views.** One [RemoteViewImpl] per scope drawn, made the first time a scope that holds it is written; the client
- *   component that paints it is the scope's vid, looked up in [vids] by the scope's class. A view no longer referred to
+ *   component that paints it is the one its class declares (`CLASS_ID`, [classIdOf]); a class that declares the id of
+ *   another one, or the browser's, is refused when drawn ([viewOf]). A view no longer referred to
  *   is released, and its id goes to the client in `releasedViews`.
  * - **The protocol** ([RemoteProtocol]). Each client message ([sendResponse]): the handshake when it carries a
  *   `clientKey` ([RemoteDataSecurity]) and the client's `protocol` version, what the user typed (`Scope.sync`), the
@@ -45,15 +45,12 @@ import kotlin.time.Duration.Companion.seconds
  *   does not outlive its connection, [GRACE_AFTER_DROP] once its socket closed ([shortenLife]).
  *
  * @param app the application whose presenters it draws
- * @param vids the vid of each scope class the application shows (the browser's is built in); two scopes with the same
- *   vid, or one with the browser's, are refused
  * @param content the application's root scope: what the browser tab shows
  * @param security the host's signatures: of this session's id, and of the addresses it hands its client
  */
 class RemoteApplicationSupport(
     val id: String,
     private val app: CubeApplication,
-    private val vids: Map<KClass<out Scope>, String>,
     content: Scope,
     /** The host's signatures, the registry's: a session signed with another key would refuse its own addresses. */
     val security: RemoteAppSecurity,
@@ -72,17 +69,27 @@ class RemoteApplicationSupport(
          * session, nor its place on a host with a limit to them ([RemoteApplicationRegistry.maxSessions]).
          */
         val GRACE_AFTER_DROP: Duration = 30.seconds
+
+        /** Each scope class's `CLASS_ID`, read once. */
+        private val CLASS_IDS = object : ClassValue<String>() {
+            override fun computeValue(type: Class<*>): String = try {
+                type.getField("CLASS_ID").also { it.trySetAccessible() }.get(null) as String
+            } catch (caught: ReflectiveOperationException) {
+                throw IllegalStateException("${type.name} declares no CLASS_ID (a const val of its companion)", caught)
+            } catch (caught: ClassCastException) {
+                throw IllegalStateException("${type.name} declares no CLASS_ID (a const val of its companion)", caught)
+            }
+        }
+
+        /**
+         * The id of the client component that draws a scope of [type]: the `CLASS_ID` it declares, a `const val` of its
+         * companion, as in the Java framework.
+         */
+        fun classIdOf(type: Class<*>): String = CLASS_IDS.get(type)
     }
 
-    init {
-        // two scopes with one vid would be painted by the same client component: refused at once, not on the screen
-        val scopesByVid = vids.entries.groupBy({ it.value }, { it.key.simpleName })
-        val repeated = scopesByVid.filterValues { it.size > 1 }
-        require(repeated.isEmpty()) { "Two scopes with the same vid: $repeated" }
-        require(BrowserScope.VID !in scopesByVid) {
-            "The vid ${BrowserScope.VID} is the browser's: ${scopesByVid[BrowserScope.VID]} cannot have it"
-        }
-    }
+    /** The scope class each `CLASS_ID` was first drawn under, the browser's included; under [scopeViews]' lock. */
+    private val classOfId = hashMapOf(BrowserScope.CLASS_ID to BrowserScope::class.java.name)
 
     /** The registry that holds this session; it flushes the changes made outside a client message. */
     @Volatile
@@ -232,7 +239,7 @@ class RemoteApplicationSupport(
     private var lastSentUri: String? = null
     private var instanceIdGen: Int = 1
 
-    /** The browser tab: its scope's view is the client's top view ("<vid>:0"). */
+    /** The browser tab: its scope's view is the client's top view ("<CLASS_ID>:0"). */
     val browser: RemoteBrowserPresenter = RemoteBrowserPresenter(app, this, content)
 
     /** The browser's view: every other view is asked for by the view that holds its scope. */
@@ -298,9 +305,21 @@ class RemoteApplicationSupport(
     }
 
     private fun newView(scope: Scope): RemoteViewImpl<*> {
-        if (scope is BrowserScope) return RemoteViewImpl(BrowserScope.VID, this, scope, instanceId = 0)
-        val vid = vids[scope::class] ?: throw IllegalStateException("No vid for ${scope::class.simpleName}")
-        return RemoteViewImpl(vid, this, scope)
+        if (scope is BrowserScope) return RemoteViewImpl(BrowserScope.CLASS_ID, this, scope, instanceId = 0)
+        return RemoteViewImpl(requireOwnClassId(scope.javaClass), this, scope)
+    }
+
+    /**
+     * The `CLASS_ID` of [type], refused when another class drew under it, the browser's included: the client draws a
+     * view by the component registered under its id, so it would draw this one with the other's.
+     */
+    private fun requireOwnClassId(type: Class<*>): String {
+        val classId = classIdOf(type)
+        val first = classOfId.putIfAbsent(classId, type.name)
+        check(first == null || first == type.name) {
+            "${type.name} declares the CLASS_ID $classId of $first: each scope needs its own"
+        }
+        return classId
     }
 
     override fun forgetView(view: RemoteViewImpl<*>) {

@@ -10,7 +10,7 @@ class LoginScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "c677cda52d14"
+        const val CLASS_ID = "c677cda52d14"
     }
 
     var userName: String? by field(null)

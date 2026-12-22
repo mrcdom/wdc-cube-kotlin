@@ -20,7 +20,7 @@ class RemoteBrowserPresenter(
         private val LOG = Log.getLogger("RemoteBrowserPresenter")
 
         /** The id of the browser's view: always instance 0. */
-        const val VSID = "${BrowserScope.VID}:0"
+        const val VSID = "${BrowserScope.CLASS_ID}:0"
     }
 
 

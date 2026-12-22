@@ -21,6 +21,10 @@ import kotlin.test.assertTrue
 internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHELF, BOOK)), RemoteApplication {
 
     class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "ad0123456789"
+        }
+
         var showing: String? by field(null)
 
         /** Derived from [showing], once per paint cycle. */
@@ -80,7 +84,6 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
     override val remote = RemoteApplicationSupport(
         id = id,
         app = this,
-        vids = mapOf(PageScope::class to "ad0123456789"),
         content = page,
         security = TEST_SECURITY,
     )

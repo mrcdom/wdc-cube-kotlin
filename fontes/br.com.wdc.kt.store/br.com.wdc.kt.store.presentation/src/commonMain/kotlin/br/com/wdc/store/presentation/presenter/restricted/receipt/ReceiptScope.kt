@@ -8,7 +8,7 @@ class ReceiptScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "e8d0bd8ae3bc"
+        const val CLASS_ID = "e8d0bd8ae3bc"
     }
 
     var notifySuccess: Boolean by field(false)

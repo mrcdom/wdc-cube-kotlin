@@ -21,11 +21,15 @@ import kotlin.test.assertTrue
 /** The smallest remote application: no places, an empty root scope. */
 internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
-    class PageScope : Scope()
+    class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "0123456789ab"
+        }
+    }
 
     val page = PageScope()
 
-    override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page, security = TEST_SECURITY)
+    override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
     val alerts = ArrayList<String>()
 
@@ -185,7 +189,6 @@ class ExpiredApplicationsTest {
         override val remote = RemoteApplicationSupport(
             id = id,
             app = this,
-            vids = mapOf(TestRemoteApplication.PageScope::class to "0123456789ab"),
             content = TestRemoteApplication.PageScope(),
         security = TEST_SECURITY,
     )

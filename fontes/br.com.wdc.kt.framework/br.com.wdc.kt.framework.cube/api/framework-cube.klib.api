@@ -199,6 +199,11 @@ final class <#A: kotlin/Any> br.com.wdc.framework.cube/AlertScope : br.com.wdc.f
         final fun <get-severity>(): br.com.wdc.framework.cube/AlertSeverity // br.com.wdc.framework.cube/AlertScope.severity.<get-severity>|<get-severity>(){}[0]
     final var title // br.com.wdc.framework.cube/AlertScope.title|{}title[0]
         final fun <get-title>(): #A? // br.com.wdc.framework.cube/AlertScope.title.<get-title>|<get-title>(){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/AlertScope.Companion|null[0]
+        final const val CLASS_ID // br.com.wdc.framework.cube/AlertScope.Companion.CLASS_ID|{}CLASS_ID[0]
+            final fun <get-CLASS_ID>(): kotlin/String // br.com.wdc.framework.cube/AlertScope.Companion.CLASS_ID.<get-CLASS_ID>|<get-CLASS_ID>(){}[0]
+    }
 }
 
 final class <#A: kotlin/Any> br.com.wdc.framework.cube/ConfirmScope : br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/ConfirmScope|null[0]
@@ -211,6 +216,11 @@ final class <#A: kotlin/Any> br.com.wdc.framework.cube/ConfirmScope : br.com.wdc
         final fun <get-message>(): #A // br.com.wdc.framework.cube/ConfirmScope.message.<get-message>|<get-message>(){}[0]
     final var title // br.com.wdc.framework.cube/ConfirmScope.title|{}title[0]
         final fun <get-title>(): #A? // br.com.wdc.framework.cube/ConfirmScope.title.<get-title>|<get-title>(){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/ConfirmScope.Companion|null[0]
+        final const val CLASS_ID // br.com.wdc.framework.cube/ConfirmScope.Companion.CLASS_ID|{}CLASS_ID[0]
+            final fun <get-CLASS_ID>(): kotlin/String // br.com.wdc.framework.cube/ConfirmScope.Companion.CLASS_ID.<get-CLASS_ID>|<get-CLASS_ID>(){}[0]
+    }
 }
 
 final class <#A: kotlin/Any> br.com.wdc.framework.cube/Dialogs { // br.com.wdc.framework.cube/Dialogs|null[0]

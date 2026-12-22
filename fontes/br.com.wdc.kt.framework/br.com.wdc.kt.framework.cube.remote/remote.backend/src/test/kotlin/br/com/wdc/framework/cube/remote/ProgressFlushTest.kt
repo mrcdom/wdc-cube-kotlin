@@ -24,6 +24,10 @@ import kotlin.test.assertTrue
 internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT)), RemoteApplication {
 
     class SlowScope : Scope() {
+        companion object {
+            const val CLASS_ID = "5a5a5a5a5a5a"
+        }
+
         var loading: Boolean by field(false)
         var done: Boolean by field(false)
         val onGo = event(1)
@@ -64,7 +68,7 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT)),
     val loaded = CompletableDeferred<Unit>()
     val computed = AtomicInteger()
 
-    override val remote = RemoteApplicationSupport(id, this, mapOf(SlowScope::class to "5a5a5a5a5a5a"), content = page, security = TEST_SECURITY)
+    override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
     override fun updateHistory() = remote.updateHistory()
 

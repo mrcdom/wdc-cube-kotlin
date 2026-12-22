@@ -20,13 +20,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * write ([Scope.write]); whole again when the client may have lost what it had ([resend]).
  */
 open class RemoteViewImpl<S : Scope>(
-    vid: String,
+    classId: String,
     protected val app: RemoteViewHost,
     val scope: S,
     instanceId: Int = app.nextInstanceId(),
 ) {
 
-    val instanceId: String = "$vid:$instanceId"
+    val instanceId: String = "$classId:$instanceId"
 
     /** What the scope is told to call on a change: kept to take back only this one. */
     val updater: () -> Unit = { update() }

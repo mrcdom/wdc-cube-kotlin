@@ -33,11 +33,15 @@ class PendingLoadsTest {
     }
 
     private class LoadingApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
-        class PageScope : Scope()
+        class PageScope : Scope() {
+            companion object {
+                const val CLASS_ID = "0123456789ab"
+            }
+        }
 
         val page = PageScope()
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page, security = TEST_SECURITY)
+        override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
         private val offTurn = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

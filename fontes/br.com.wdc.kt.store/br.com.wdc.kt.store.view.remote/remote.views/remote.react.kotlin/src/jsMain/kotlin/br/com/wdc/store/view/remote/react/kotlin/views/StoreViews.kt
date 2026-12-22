@@ -9,8 +9,8 @@ import br.com.wdc.store.view.remote.react.kotlin.views.home.PurchasesPanelView
 import react.useRequired
 
 /**
- * The vids of the Store's scopes: the server's `XxxScope.VID`, the protocol's names for each screen; the framework's
- * dialogs, generic, take theirs from the host's `RemoteStoreApplication` (`CONFIRM_VID`, `ALERT_VID`).
+ * The ids of the Store's scopes: the server's `XxxScope.CLASS_ID`, the protocol's names for each screen, the framework's
+ * dialogs' (`ConfirmScope.CLASS_ID`, `AlertScope.CLASS_ID`) included.
  */
 object StoreVids {
     const val ROOT = "f2d345c4a610"
@@ -22,8 +22,8 @@ object StoreVids {
     const val CART = "7eb485e5f843"
     const val CART_ITEM = "c8a1f0e2b7d4"
     const val RECEIPT = "e8d0bd8ae3bc"
-    const val CONFIRM = "3c7f1a9d5e20"
-    const val ALERT = "a1e27b04c9d6"
+    const val CONFIRM = "5d1c8e3a9f27"
+    const val ALERT = "a84f2b6c03d9"
 }
 
 /** Registers the component of each Store vid, the browser's included. */

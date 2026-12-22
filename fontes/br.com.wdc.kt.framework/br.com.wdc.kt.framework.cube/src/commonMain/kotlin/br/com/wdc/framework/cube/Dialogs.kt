@@ -8,6 +8,14 @@ enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
  * [ScopeError]. A remote view sends event 1 for yes and 2 for no; closing it any other way is no.
  */
 class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope() {
+    companion object {
+        /**
+         * The id of the client component that draws a confirmation: the framework's own, the same in every application and in
+         * the Java framework.
+         */
+        const val CLASS_ID = "5d1c8e3a9f27"
+    }
+
     var title: M? by field(title)
         internal set
     var message: M by field(message)
@@ -25,6 +33,14 @@ class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope(
  * remote view sends event 1 when it is closed, by its button or any other way.
  */
 class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message: M, title: M?) : Scope() {
+    companion object {
+        /**
+         * The id of the client component that draws an alert: the framework's own, the same in every application and in
+         * the Java framework.
+         */
+        const val CLASS_ID = "a84f2b6c03d9"
+    }
+
     var severity: AlertSeverity by field(severity)
         internal set
     var title: M? by field(title)

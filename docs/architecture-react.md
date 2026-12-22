@@ -135,7 +135,7 @@ graph TB
 | **remote.react.kotlin** (`:view-remote-react-kotlin`) | A second client of the same server, written in Kotlin with React and MUI (kotlin-wrappers) and compiled to JS by the Kotlin toolchain: the same vids, fields and event codes as the TypeScript client. Deployed by its `deploy.sh` to the `remote-kotlin` context (`/remote-kotlin/`). |
 | **Kotlin bridge** (`:framework-cube-remote-bridge` + `:framework-cube-remote-bridge-react`, framework) | The client side of the protocol in Kotlin/JS, with no UI technology: `RemoteBridge` (session, handshake, WebSocket, history, events), `RemoteScope` (a scope read by name). Its React bindings (`RemoteViews`, `useView`, `useHold`, `remoteView`, with kotlin-wrappers) are a module of their own. |
 | **Remote backend** (`:framework-cube-remote-backend` + `:framework-cube-remote-backend-javalin`, framework) | The server side of the protocol, for any Cube application and free of web-server code: the sessions (`RemoteApplicationRegistry`), each one's work (`RemoteApplicationSupport`: views, dispatch, answer, signed history, life), one `RemoteViewImpl` per scope, the browser tab (`BrowserScope`, `RemoteBrowserPresenter`) and the keys and cipher (`RemoteAppSecurity`, `RemoteDataSecurity`). Its routes on Javalin (`DispatcherController`, `IndexHtmlController`, `SessionInitController`) are a module of their own. |
-| **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteStoreApplication` (the Store's application, implementing `RemoteApplication`, with the vid of each of its scopes and its registry), plus the client bundle. |
+| **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteStoreApplication` (the Store's application, implementing `RemoteApplication`, with its registry; each scope declares its own `CLASS_ID`), plus the client bundle. |
 | **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{id}`), serves the React static files, and exposes the HTTP API (the actions, for Compose and native clients, and the products' images, for every view). |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
 | **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL). |
@@ -288,27 +288,18 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 
 ## The Remote Backend — The Bridge Between Presenter and Client
 
-Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the vid of the client component that paints it. Each scope declares its vid (`LoginScope.VID`): the presentation names what paints it in the bridge protocol, and the WDC Store speaks that protocol. What the Store supplies is the vid of each scope class; the browser's is built in. No scope has a view class of its own:
+Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the id of the client component that paints it. Each scope declares that id (`companion object { const val CLASS_ID = "c677cda52d14" }`, as in the Java framework), and the host reads it by reflection the first time it draws the class, so there is no catalog to keep; the framework's dialogs declare theirs, the same as in Java. A class that declares the id another class was drawn under, or the browser's, is refused, per session, naming both, and a scope that declares none is refused by name; the Store's `ScopeClassIdTest` walks every scope of the presentation and finds either at build time ([ADR 0077](adr/0077-each-scope-declares-the-id-of-its-client-component.md)). No scope has a view class of its own:
 
 ```kotlin
 class RemoteStoreApplication(id: String) : StoreApplication(), RemoteApplication {
 
     companion object {
-        val VIDS: Map<KClass<out Scope>, String> = mapOf(
-            RootScope::class to RootScope.VID,
-            LoginScope::class to LoginScope.VID,
-            HomeScope::class to HomeScope.VID,
-            // … product, cart, cart row, receipt, the Home's panels
-            ConfirmScope::class to CONFIRM_VID,   // the framework's dialogs are generic: the Store gives their vids
-            AlertScope::class to ALERT_VID,
-        )
-
         /** The Store's remote sessions: the backend makes one, with its key, and gives it to the WebSocket route. */
         fun registry(security: RemoteAppSecurity): RemoteApplicationRegistry =
             RemoteApplicationRegistry(security) { id -> RemoteStoreApplication(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = rootScope, security = security)
+    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
 
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
     override fun clientSessionStore() = remote.clientStorage.session()        // the tab's, in the user's browser: the cart
@@ -325,14 +316,14 @@ class RemoteStoreApplication(id: String) : StoreApplication(), RemoteApplication
 }
 ```
 
-The catalog is checked when the session is made: two scopes with the same vid, or one with the browser's (`BrowserScope.VID`), are refused, naming the scopes; a scope without a vid fails when it is first shown, naming it.
+A refused class fails the answer that draws it: the server logs the error naming the class (and the other one, for a repeated id), and that session's answers keep failing while the scope is on its screen, so the Store finds it at build time instead (`ScopeClassIdTest`).
 
 `viewOf(scope)` creates a view the first time a scope that holds its scope is written: it registers it in the view map by instance id, installs its updater in the scope (`scope.setUpdater(view.updater)`) and marks it dirty for its first drawing. From then on each change of the scope marks it dirty, and it goes out in the next message. The browser's view (instance `:0`) is the top one; every other view is asked for by the view that holds its scope.
 
 **Writing a scope is drawing it**, and that is where a scope that left is noticed. `RemoteViewImpl` does four things, all generic:
 
 ```kotlin
-open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewHost, val scope: S,
+open class RemoteViewImpl<S : Scope>(classId: String, protected val app: RemoteViewHost, val scope: S,
                                     instanceId: Int = app.nextInstanceId()) {
 
     // 1. What the user typed (client → server): what the presenter set with scope.onSync(…); not open — copying
@@ -389,9 +380,9 @@ The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert
 
 **Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `error` is a `ScopeError` and goes as `{"code": …, "message": {"key": …, "args": {…}}}` (left out when there is none), and the root's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); and -2, an address that could not be reached (the Store's clients know it, `connection.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (the text of its code for an action's failure, `apiError.*`; else `error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage` and `takenOverMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)` and `setTakenOverMessage` in TypeScript; English by default): the Store passes `connection.outdatedPage` and `connection.replacedPage`.
 
-The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `VID` of its scope:
+The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `CLASS_ID` its scope declares:
 
-| View | Hex VID | Client (TSX) | Server (Kotlin) | Events |
+| View | `CLASS_ID` | Client (TSX) | Server (Kotlin) | Events |
 |------|---------|---------------|-------------------|--------|
 | Browser | `7b32e816a191` | BrowserView.tsx | `RemoteViewImpl` (`BrowserScope`, actions bound by `RemoteBrowserPresenter`; instance `:0`) | 1 alert OK, 2 keep-alive, -1 start (`p.path`), -2 history changed (`p.path`) |
 | Root | `f2d345c4a610` | RootView.tsx | `RemoteViewImpl` (`RootScope`) | |
@@ -403,8 +394,8 @@ The mapping between hexadecimal View IDs and views is fixed and shared between c
 | Receipt | `e8d0bd8ae3bc` | ReceiptView.tsx | `RemoteViewImpl` (`ReceiptScope`) | 1 open products |
 | ProductsPanel | `a1b2c3d4e5f6` | home/ProductsPanel.tsx | `RemoteViewImpl` (`ProductsPanelScope`) | 1 open product (`p.productId`) |
 | PurchasesPanel | `b3c4d5e6f7a8` | home/PurchasesPanel.tsx | `RemoteViewImpl` (`PurchasesPanelScope`) | 1 open receipt (`p.purchaseId`), 2 page (`p.page`), 3 capacity (`p.capacity`) |
-| Confirm | `3c7f1a9d5e20` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; vid `RemoteStoreApplication.CONFIRM_VID`) | 1 yes, 2 no (also Escape or a click outside) |
-| Alert | `a1e27b04c9d6` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; vid `RemoteStoreApplication.ALERT_VID`) | 1 close (OK, Escape or a click outside) |
+| Confirm | `5d1c8e3a9f27` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; `ConfirmScope.CLASS_ID`) | 1 yes, 2 no (also Escape or a click outside) |
+| Alert | `a84f2b6c03d9` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; `AlertScope.CLASS_ID`) | 1 close (OK, Escape or a click outside) |
 
 The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run the events the segments declare, which the `HomePresenter` bound. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
 

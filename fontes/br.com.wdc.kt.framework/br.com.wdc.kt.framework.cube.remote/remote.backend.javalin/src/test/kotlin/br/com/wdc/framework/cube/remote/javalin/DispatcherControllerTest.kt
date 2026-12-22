@@ -49,9 +49,13 @@ class DispatcherControllerTest {
         private val startFailureCause: Throwable? = null,
     ) :
         CubeApplication(listOf(TEST_ROOT)), RemoteApplication, RootStep {
-        class PageScope : Scope()
+        class PageScope : Scope() {
+            companion object {
+                const val CLASS_ID = "0123456789ab"
+            }
+        }
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope(), security = TEST_SECURITY)
+        override val remote = RemoteApplicationSupport(id, this, content = PageScope(), security = TEST_SECURITY)
         val alerts = CopyOnWriteArrayList<String>()
 
         override fun keepsSessionWithoutConnection() = outlivesItsConnection

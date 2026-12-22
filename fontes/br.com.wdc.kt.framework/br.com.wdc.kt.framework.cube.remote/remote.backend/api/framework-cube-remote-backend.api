@@ -6,8 +6,8 @@ public final class br/com/wdc/framework/cube/remote/BrowserAlert : br/com/wdc/fr
 }
 
 public final class br/com/wdc/framework/cube/remote/BrowserScope : br/com/wdc/framework/cube/Scope {
+	public static final field CLASS_ID Ljava/lang/String;
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/BrowserScope$Companion;
-	public static final field VID Ljava/lang/String;
 	public fun <init> ()V
 	public final fun getAlertMessage ()Lbr/com/wdc/framework/cube/remote/BrowserAlert;
 	public final fun getContent ()Lbr/com/wdc/framework/cube/Scope;
@@ -85,8 +85,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Co
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : br/com/wdc/framework/cube/remote/RemoteViewHost {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport$Companion;
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun claimIfIdle ()Z
 	public final fun deliveriesSettled ()V
@@ -120,6 +120,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport$Companion {
+	public final fun classIdOf (Ljava/lang/Class;)Ljava/lang/String;
 	public final fun getDEFAULT_LIFE_SPAN-UwyO8pc ()J
 	public final fun getGRACE_AFTER_DROP-UwyO8pc ()J
 }

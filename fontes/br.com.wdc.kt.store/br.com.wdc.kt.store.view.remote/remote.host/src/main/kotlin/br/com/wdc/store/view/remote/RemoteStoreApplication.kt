@@ -2,9 +2,6 @@ package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
-import br.com.wdc.framework.cube.AlertScope
-import br.com.wdc.framework.cube.ConfirmScope
-import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
@@ -13,17 +10,7 @@ import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
-import br.com.wdc.store.presentation.presenter.RootScope
-import br.com.wdc.store.presentation.presenter.open.login.LoginScope
-import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
-import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
-import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
-import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScope
-import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
-import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
-import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.signOutIfChanged
-import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,8 +21,7 @@ import kotlinx.coroutines.launch
 /**
  * The WDC Store as a remote application (`framework-cube-remote-backend`): its application, with a remote session
  * around it. The session's work — views, protocol, history, life — is the framework's ([RemoteApplicationSupport]); what is
- * the Store's is here: which client component paints each of its scopes ([VIDS]), that a signed-in user's session
- * outlives its connection, that the user is signed out when their sessions are ended ([RemoteUserSessions]), and the
+ * the Store's is here: that a signed-in user's session outlives its connection, that the user is signed out when their sessions are ended ([RemoteUserSessions]), and the
  * text of an unexpected error. It holds an API session like any client ([session]): its actions run here, for the
  * user its access token names.
  */
@@ -44,33 +30,6 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     companion object {
         /** Where the sign-outs of released pages run: in this process, on blocking calls to the database. */
         private val SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-        /**
-         * The vid of the framework's confirmation ([ConfirmScope]): it is generic, so the Store gives it a vid here, as
-         * it gives the alert's ([ALERT_VID]). Both go in the root's `dialogViewId`.
-         */
-        const val CONFIRM_VID = "3c7f1a9d5e20"
-
-        /** The vid of the framework's alert ([AlertScope]): see [CONFIRM_VID]. */
-        const val ALERT_VID = "a1e27b04c9d6"
-
-        /**
-         * The vid of each scope the Store shows: each Store scope declares the one of the client component that paints
-         * it; the framework's dialogs take theirs from above.
-         */
-        val VIDS: Map<KClass<out Scope>, String> = mapOf(
-            RootScope::class to RootScope.VID,
-            LoginScope::class to LoginScope.VID,
-            HomeScope::class to HomeScope.VID,
-            ProductScope::class to ProductScope.VID,
-            CartScope::class to CartScope.VID,
-            CartItemScope::class to CartItemScope.VID,
-            ReceiptScope::class to ReceiptScope.VID,
-            ProductsPanelScope::class to ProductsPanelScope.VID,
-            PurchasesPanelScope::class to PurchasesPanelScope.VID,
-            ConfirmScope::class to CONFIRM_VID,
-            AlertScope::class to ALERT_VID,
-        )
 
         /**
          * The Store's remote sessions, signed with [security]: one registry per host, with at most [maxSessions] alive
@@ -83,7 +42,7 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
             RemoteApplicationRegistry(security, maxSessions) { id -> RemoteStoreApplication(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = rootScope, security = security)
+    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
 
     /** The tab's storage, in the user's browser: the saved cart. */
     override fun clientSessionStore(): ClientStorage = remote.clientStorage.session()

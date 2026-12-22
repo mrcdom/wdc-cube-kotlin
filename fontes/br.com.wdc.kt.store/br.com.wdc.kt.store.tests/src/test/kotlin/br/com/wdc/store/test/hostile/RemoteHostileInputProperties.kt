@@ -98,13 +98,13 @@ class RemoteHostileInputProperties {
                     client.hello()
                     var requestId = 0L
                     client.send("""{"requestId":$requestId,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-                    val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+                    val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
                     if (signedIn) {
                         requestId++
                         client.send(
                             """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}""",
                         )
-                        client.awaitView(HomeScope.VID) ?: fail("the home never came: ${errors.take()}")
+                        client.awaitView(HomeScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
                     }
 
                     for (message in hostile) {
