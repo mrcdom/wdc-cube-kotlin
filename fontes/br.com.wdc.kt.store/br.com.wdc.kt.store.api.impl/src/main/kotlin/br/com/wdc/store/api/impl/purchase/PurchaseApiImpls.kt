@@ -23,7 +23,7 @@ import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.user.User
-import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl
+import br.com.wdc.framework.api.Api
 
 /**
  * The purchases' actions, each for the caller only: the user comes from the session, never from the request, so
@@ -101,10 +101,10 @@ object PurchaseApiImpls {
     private suspend fun create(userId: Long, checkout: Checkout): Long {
         val lines = checkout.lines
         if (!Checkout.ID.matches(checkout.checkoutId)) {
-            throw ApiException(PurchaseStructs.Error.INVALID_ITEM, "A checkout id is 1 to 64 letters, digits, '-' or '_'")
+            throw ApiException(Api.Error.INVALID_INPUT, "checkoutId is 1 to 64 letters, digits, '-' or '_'")
         }
         // the same checkout again (its answer was lost): the purchase it made, and nothing bought twice
-        PurchaseRepositoryImpl.idOfCheckout(userId, checkout.checkoutId)?.let { return it }
+        purchases.idOfCheckout(userId, checkout.checkoutId)?.let { return it }
         if (lines.isEmpty() || lines.size > PurchaseRepository.MAX_ITEMS || lines.any { it.quantity < 1 }) {
             throw ApiException(PurchaseStructs.Error.INVALID_ITEM, "A purchase has 1 to ${PurchaseRepository.MAX_ITEMS} lines, each of at least 1 unit")
         }
@@ -122,9 +122,7 @@ object PurchaseApiImpls {
                 it.amount = line.quantity
             }
         }
-        check(purchases.insert(purchase)) { "Purchase not recorded" }
-        val purchaseId = purchase.id!!
-        PurchaseRepositoryImpl.recordCheckout(purchaseId, checkout.checkoutId)
-        return purchaseId
+        // a copy of this checkout recorded meanwhile, by another transaction, is the purchase
+        return purchases.insertForCheckout(purchase, checkout.checkoutId)
     }
 }

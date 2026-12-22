@@ -15,7 +15,8 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
  * }
  * ```
  *
- * The failures every action may answer are [Api.Error]'s, and need not be declared.
+ * The failures the framework answers by itself are [Api.Error]'s, and need not be declared; of those, the ones that
+ * come from an action's implementation ([Api.Error.declaredByTheAction]) are declared by the action that answers them.
  */
 interface ApiError {
     /** The subject the failure belongs to, lower camel case: `purchase`; `api` for [Api.Error]. */
@@ -43,25 +44,29 @@ object Api {
     /** The header with the time the server took to carry the action out: `action;dur=12.345` (milliseconds). */
     const val SERVER_TIMING_HEADER = "Server-Timing"
 
-    /** The failures any action may answer, without declaring them. */
-    enum class Error(override val status: Int, override val message: String) : ApiError {
+    /**
+     * The failures every application shares. A client takes any of them from any action: the framework answers them
+     * around the action too (no such route, a per-minute limit). An implementation answers one of
+     * [declaredByTheAction] only when its action declares it: otherwise the server answers [INTERNAL].
+     */
+    enum class Error(override val status: Int, override val message: String, val declaredByTheAction: Boolean = false) : ApiError {
         /** No session, or one that ended: the presentation signs out. */
         SESSION_EXPIRED(401, "The session expired"),
 
         /** The caller may not do this. */
-        FORBIDDEN(403, "Forbidden"),
+        FORBIDDEN(403, "Forbidden", declaredByTheAction = true),
 
         /** The request is not one the action takes. */
         INVALID_INPUT(400, "Invalid input"),
 
         /** No such action, or no such thing. */
-        NOT_FOUND(404, "Not found"),
+        NOT_FOUND(404, "Not found", declaredByTheAction = true),
 
         /** The route is there, under another method. */
         METHOD_NOT_ALLOWED(405, "Method not allowed"),
 
         /** Too many calls: wait the `seconds` the params say, when they say. */
-        TOO_MANY_REQUESTS(429, "Too many requests"),
+        TOO_MANY_REQUESTS(429, "Too many requests", declaredByTheAction = true),
 
         /** The server cannot reach what it needs (its database). */
         UNAVAILABLE(503, "Service unavailable"),

@@ -74,7 +74,7 @@ abstract interface br.com.wdc.framework.api/ApiError { // br.com.wdc.framework.a
 }
 
 abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.api/ActionContract { // br.com.wdc.framework.api/ActionContract|null[0]
-    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String, kotlin/String, br.com.wdc.framework.api/ActionAnswer<#B>, kotlin.collections/List<br.com.wdc.framework.api/ApiError> = ..., kotlin/Boolean = ..., kotlin/String? = ...) // br.com.wdc.framework.api/ActionContract.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String;kotlin.String;br.com.wdc.framework.api.ActionAnswer<1:1>;kotlin.collections.List<br.com.wdc.framework.api.ApiError>;kotlin.Boolean;kotlin.String?){}[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String, kotlin/String, br.com.wdc.framework.api/ActionAnswer<#B>, kotlin.collections/List<br.com.wdc.framework.api/ApiError> = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ...) // br.com.wdc.framework.api/ActionContract.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String;kotlin.String;br.com.wdc.framework.api.ActionAnswer<1:1>;kotlin.collections.List<br.com.wdc.framework.api.ApiError>;kotlin.Boolean;kotlin.String?;kotlin.Boolean){}[0]
 
     final val answer // br.com.wdc.framework.api/ActionContract.answer|{}answer[0]
         final fun <get-answer>(): br.com.wdc.framework.api/ActionAnswer<#B> // br.com.wdc.framework.api/ActionContract.answer.<get-answer>|<get-answer>(){}[0]
@@ -82,6 +82,8 @@ abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C:
         final fun <get-description>(): kotlin/String? // br.com.wdc.framework.api/ActionContract.description.<get-description>|<get-description>(){}[0]
     final val errors // br.com.wdc.framework.api/ActionContract.errors|{}errors[0]
         final fun <get-errors>(): kotlin.collections/List<br.com.wdc.framework.api/ApiError> // br.com.wdc.framework.api/ActionContract.errors.<get-errors>|<get-errors>(){}[0]
+    final val keepsAnswer // br.com.wdc.framework.api/ActionContract.keepsAnswer|{}keepsAnswer[0]
+        final fun <get-keepsAnswer>(): kotlin/Boolean // br.com.wdc.framework.api/ActionContract.keepsAnswer.<get-keepsAnswer>|<get-keepsAnswer>(){}[0]
     final val method // br.com.wdc.framework.api/ActionContract.method|{}method[0]
         final fun <get-method>(): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/ActionContract.method.<get-method>|<get-method>(){}[0]
     final val params // br.com.wdc.framework.api/ActionContract.params|{}params[0]
@@ -327,6 +329,8 @@ final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null
         enum entry TOO_MANY_REQUESTS // br.com.wdc.framework.api/Api.Error.TOO_MANY_REQUESTS|null[0]
         enum entry UNAVAILABLE // br.com.wdc.framework.api/Api.Error.UNAVAILABLE|null[0]
 
+        final val declaredByTheAction // br.com.wdc.framework.api/Api.Error.declaredByTheAction|{}declaredByTheAction[0]
+            final fun <get-declaredByTheAction>(): kotlin/Boolean // br.com.wdc.framework.api/Api.Error.declaredByTheAction.<get-declaredByTheAction>|<get-declaredByTheAction>(){}[0]
         final val entries // br.com.wdc.framework.api/Api.Error.entries|#static{}entries[0]
             final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.api/Api.Error> // br.com.wdc.framework.api/Api.Error.entries.<get-entries>|<get-entries>#static(){}[0]
         final val message // br.com.wdc.framework.api/Api.Error.message|{}message[0]

@@ -14,12 +14,15 @@ object StoreApiDocs {
         the apps over HTTP, the remote view inside the server — and nothing else reaches the data.
 
         **Errors.** A refused action answers its status with `{"code", "message", "params"}`; `code` is
-        `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.SESSION_EXPIRED`,
-        `api.FORBIDDEN`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`).
+        `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`,
+        `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`,
+        …). Each operation lists exactly the ones it may answer.
 
-        **Writes.** Send `X-Request-Id`, a new id per call, and `X-Client-Id`, the same for every call
-        of one client: a write is carried out once per caller, id, method and address, so a call your
-        HTTP client sends again gets the first one's answer and is not made twice.
+        **Writes.** Send `X-Request-Id` on each write, a new id per call, and `X-Client-Id`, the same for
+        every call of one client: a write, public or not, is carried out once per caller, id, method and
+        address (and, without a token, body), so a call your HTTP client sends again gets the first one's
+        answer and is not made twice. Make both ids at random: a counter is someone else's id too. The
+        sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.
 
         **Security.** The server always runs with a JWT secret: every action requires
         `Authorization: Bearer <accessToken>`, except the session's, which give the token

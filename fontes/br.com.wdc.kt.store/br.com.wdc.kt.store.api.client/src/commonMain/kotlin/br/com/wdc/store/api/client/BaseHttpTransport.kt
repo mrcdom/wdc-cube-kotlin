@@ -28,14 +28,15 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
     protected abstract suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer
 
     /**
-     * Sends the action with a new call id ([REQUEST_HEADER]), and the session's token unless it is public. A copy the
-     * HTTP client sends by itself, when the connection drops, keeps the id: the server carries the write out once.
+     * Sends the action, with this client's id ([CLIENT_HEADER]) and, on a write, a new call id ([REQUEST_HEADER]), and
+     * the session's token unless it is public. A copy the HTTP client sends by itself, when the connection drops,
+     * keeps the id: the server carries the write out once.
      */
     override suspend fun send(call: ApiCall): ApiAnswer {
         val body = call.body?.encodeToByteArray()
         val headers = LinkedHashMap<String, String>()
         headers[CLIENT_HEADER] = clientId
-        headers[REQUEST_HEADER] = newId()
+        if (call.method.writes) headers[REQUEST_HEADER] = newId()
         if (body != null) headers["Content-Type"] = JSON_CONTENT_TYPE
         if (!call.public) accessTokenSupplier?.invoke()?.let { headers["Authorization"] = "Bearer $it" }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE

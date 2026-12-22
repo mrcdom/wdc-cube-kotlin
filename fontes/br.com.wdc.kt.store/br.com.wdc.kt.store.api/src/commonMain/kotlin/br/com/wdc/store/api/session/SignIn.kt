@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.session
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
@@ -51,7 +52,9 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
 
     companion object Contract : ActionContract<SignIn, SignedIn, Outcome>(
         HttpMethod.POST, "/auth/login", "session", "Signs in with the proof of a challenge, and opens a session",
-        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS), public = true,
+        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS), public = true,
+        // gives credentials: a copy runs again, and its one-time checks refuse it, instead of getting them back
+        keepsAnswer = false,
         description = "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the " +
             "answer carries the server's signature, for the client to check, and a persistent token, to resume after a " +
             "restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: " +

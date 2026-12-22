@@ -15,8 +15,8 @@ public final class br/com/wdc/framework/api/ActionBody {
 
 public abstract class br/com/wdc/framework/api/ActionContract {
 	public static final field Companion Lbr/com/wdc/framework/api/ActionContract$Companion;
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;Z)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected final fun body (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionBody;
 	public static synthetic fun body$default (Lbr/com/wdc/framework/api/ActionContract;Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/ActionBody;
 	public final fun error (Ljava/lang/String;)Lbr/com/wdc/framework/api/ApiError;
@@ -24,6 +24,7 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 	public final fun getBody ()Lbr/com/wdc/framework/api/ActionBody;
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getErrors ()Ljava/util/List;
+	public final fun getKeepsAnswer ()Z
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getParams ()Ljava/util/List;
 	public final fun getPublic ()Z
@@ -97,6 +98,7 @@ public final class br/com/wdc/framework/api/Api$Error : java/lang/Enum, br/com/w
 	public static final field TOO_MANY_REQUESTS Lbr/com/wdc/framework/api/Api$Error;
 	public static final field UNAVAILABLE Lbr/com/wdc/framework/api/Api$Error;
 	public fun getCode ()Ljava/lang/String;
+	public final fun getDeclaredByTheAction ()Z
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public fun getMessage ()Ljava/lang/String;
 	public synthetic fun getName ()Ljava/lang/String;

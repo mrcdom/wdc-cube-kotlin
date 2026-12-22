@@ -78,8 +78,14 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     val public: Boolean = false,
     /** More about it, for the API's description. */
     val description: String? = null,
+    /**
+     * Whether a copy of a write gets the first one's answer, kept by the server, instead of being carried out again
+     * (`X-Request-Id`). `false` for a write whose answer must never be given twice — one that gives credentials (a
+     * sign-in, a renewal): a copy of it, captured or not, runs again, and its own one-time checks refuse it.
+     */
+    val keepsAnswer: Boolean = true,
 ) {
-    /** The failures the action declares, besides [Api.Error]'s. */
+    /** The failures the action declares; of [Api.Error]'s, those the framework answers by itself need no declaring. */
     val errors: List<ApiError> = errors.toList()
 
     private val declared = ArrayList<ActionParam<*>>()

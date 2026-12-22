@@ -1,0 +1,2648 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WDC Store API",
+    "version": "1.0.0",
+    "description": "The WDC Store's actions: each a use case, at a route of its own (`GET /api/products/{productId}`,\n`POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the remote view inside the server — and nothing else reaches the data.\n\n**Errors.** A refused action answers its status with `{\"code\", \"message\", \"params\"}`; `code` is\n`subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`,\n`api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`,\n…). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call, and `X-Client-Id`, the same for\nevery call of one client: a write, public or not, is carried out once per caller, id, method and\naddress (and, without a token, body), so a call your HTTP client sends again gets the first one's\nanswer and is not made twice. Make both ids at random: a counter is someone else's id too. The\nsign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. Without `security.jwt.secret` the server does not start, unless its\nconfiguration says `security.insecure = true` (a local run): then it makes a secret of its own\nat startup, and a restart signs everyone out."
+  },
+  "tags": [
+    {
+      "name": "product",
+      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
+    },
+    {
+      "name": "purchase",
+      "description": "The caller's purchases: the statement, a receipt, a checkout."
+    },
+    {
+      "name": "session",
+      "description": "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/products": {
+      "get": {
+        "tags": [
+          "product"
+        ],
+        "summary": "The products by name, without their descriptions",
+        "operationId": "ProductListQuery",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "At most this many, 1 to 1000; 1000 when absent",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/prices": {
+      "get": {
+        "tags": [
+          "product"
+        ],
+        "summary": "What the products cost now; a product that is not there left the catalog",
+        "operationId": "ProductPricesQuery",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "query",
+            "required": false,
+            "description": "The products, once each: ?productId=1&productId=2",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
+            "style": "form",
+            "explode": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductPrice"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchases": {
+      "get": {
+        "tags": [
+          "purchase"
+        ],
+        "summary": "One page of the caller's purchases, from the most recent to the oldest",
+        "operationId": "PurchasesPageQuery",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "The page, from 0; 0 when absent",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "How many purchases a page has, 1 to 1000; 10 when absent",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "purchase"
+        ],
+        "summary": "The caller buys the lines at what each product costs now; a checkout id already bought with answers that purchase",
+        "operationId": "PurchaseCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Checkout"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`purchase.INVALID_ITEM`: The purchase is not one that can be made; `api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`purchase.PRODUCT_NOT_FOUND`: A product of the purchase does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body"
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/challenge": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
+        "description": "SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user gets made-up parameters, the same every time. Limited per client address and minute (429, with `Retry-After`).",
+        "operationId": "SignInChallenge",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body"
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Signs in with the proof of a challenge, and opens a session",
+        "description": "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the answer carries the server's signature, for the client to check, and a persistent token, to resume after a restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: `session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds up to 15 minutes, whatever the password (429).",
+        "operationId": "SignIn",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`session.INVALID_CREDENTIALS`: The user name or the password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/resume": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Opens a new session with the persistent token of an earlier sign-in",
+        "description": "The persistent token lasts 30 days, and stops being accepted when the user's password, login or roles change.",
+        "operationId": "SessionResume",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`session.INVALID_CREDENTIALS`: The user name or the password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Renews a session whose access token expired; the refresh token is replaced",
+        "description": "Answers a new access token and a new refresh token: the one sent stops being accepted. The new session carries the user's roles and login as they are now.",
+        "operationId": "SessionRenew",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`session.INVALID_CREDENTIALS`: The user name or the password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Ends a session and the persistent sign-in it came from",
+        "description": "Answers the same whether or not the tokens named anything. A persistent token signed out no longer resumes a session, even if a copy of it was kept.",
+        "operationId": "SignOut",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tokens"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body"
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/session": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Who the caller's session is for",
+        "operationId": "SessionQuery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}": {
+      "get": {
+        "tags": [
+          "product"
+        ],
+        "summary": "One product, with its description",
+        "operationId": "ProductQuery",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "description": "The product",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`product.NOT_FOUND`: The product does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}/price": {
+      "put": {
+        "tags": [
+          "product"
+        ],
+        "summary": "Changes the price of a product (roles ADMIN or MANAGER)",
+        "operationId": "ProductPriceUpdate",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "description": "The product",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPrice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`product.INVALID_PRICE`: The price must be more than zero, at most one million dollars, in whole cents; `api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`api.FORBIDDEN`: Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`product.NOT_FOUND`: The product does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body"
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchases/{purchaseId}/receipt": {
+      "get": {
+        "tags": [
+          "purchase"
+        ],
+        "summary": "The receipt of one of the caller's purchases",
+        "operationId": "ReceiptQuery",
+        "parameters": [
+          {
+            "name": "purchaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchaseId",
+            "in": "path",
+            "required": true,
+            "description": "The purchase",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`purchase.NOT_FOUND`: The purchase does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: Service unavailable; before the action (while the token is read), the same status in the API's error body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What went wrong, for a log"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Values the message may use (`seconds` to wait, on a 429)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/image/product/{productId}.png": {
+      "get": {
+        "tags": [
+          "product"
+        ],
+        "summary": "A product's image",
+        "description": "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024). Revalidated by `ETag`: `If-None-Match` with the current one answers 304.",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The product"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Pixels on the longer side, 16 to 1024; the original without it"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The `ETag` of the image already held"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "The product has no image"
+          },
+          "304": {
+            "description": "The image held is the current one"
+          },
+          "400": {
+            "description": "The address names no product number"
+          },
+          "404": {
+            "description": "There is no such product"
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProductItem": {
+        "type": "object",
+        "description": "A product as a screen shows it",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The product's id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The product's name"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "What one unit costs now, in dollars"
+          },
+          "description": {
+            "type": "string",
+            "description": "The product's description; absent in a list, and when it has none"
+          }
+        }
+      },
+      "ProductPrice": {
+        "type": "object",
+        "description": "What one product costs now",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The product"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "What one unit costs now, in dollars"
+          }
+        }
+      },
+      "PurchasePage": {
+        "type": "object",
+        "description": "One page of the caller's purchases, from the most recent to the oldest",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseSummary"
+            },
+            "description": "The purchases of the page"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The page, from 0"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many pages there are"
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many purchases there are"
+          }
+        }
+      },
+      "PurchaseSummary": {
+        "type": "object",
+        "description": "A purchase as the statement shows it",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The purchase's id"
+          },
+          "purchasedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it was made, in milliseconds since the epoch (UTC)"
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "description": "What it cost, in dollars"
+          },
+          "productNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its products"
+          }
+        }
+      },
+      "Checkout": {
+        "type": "object",
+        "description": "A checkout: the lines to buy, under an id the client chose for this attempt",
+        "properties": {
+          "checkoutId": {
+            "type": "string",
+            "description": "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLine"
+            },
+            "description": "What to buy"
+          }
+        }
+      },
+      "PurchaseLine": {
+        "type": "object",
+        "description": "A line of a purchase: a product and how many of it; the price is what the product costs when it is recorded",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The product"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many, at least 1"
+          }
+        }
+      },
+      "UserName": {
+        "type": "object",
+        "description": "Who signs in",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "The user's login"
+          }
+        }
+      },
+      "Challenge": {
+        "type": "object",
+        "description": "A sign-in challenge",
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "description": "The nonce of this attempt, good once and for a minute"
+          },
+          "salt": {
+            "type": "string",
+            "description": "The salt of the user's verifier (Base64)"
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The PBKDF2 iterations of the user's verifier"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the nonce expires (ISO-8601, UTC)"
+          }
+        }
+      },
+      "Credentials": {
+        "type": "object",
+        "description": "The proof of a sign-in",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "The user's login, as sent to the challenge"
+          },
+          "proof": {
+            "type": "string",
+            "description": "The SCRAM client proof (Base64)"
+          },
+          "nonce": {
+            "type": "string",
+            "description": "The nonce of the challenge"
+          }
+        }
+      },
+      "SignedIn": {
+        "type": "object",
+        "description": "A session opened or renewed: who it is for, and its tokens",
+        "properties": {
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionUser"
+              }
+            ],
+            "description": "Who the session is for"
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "The token each call carries, as `Authorization: Bearer`"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "The token that renews the session; replaced at each renewal"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the access token expires (ISO-8601, UTC)"
+          },
+          "intentSignKey": {
+            "type": "string",
+            "description": "The key that signs the web client's addresses for this user"
+          },
+          "serverSignature": {
+            "type": "string",
+            "description": "The server's SCRAM signature (Base64): proof that it holds the user's verifier; only on a sign-in with the password"
+          },
+          "persistentToken": {
+            "type": "string",
+            "description": "The token that opens a new session later, without the password; only on a sign-in with the password"
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "description": "The signed-in user, as the server knows it now",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The user's id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the user goes by"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the user's roles"
+          }
+        }
+      },
+      "SessionToken": {
+        "type": "object",
+        "description": "A token of the session",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "description": "The tokens a sign-out ends",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The session's refresh token"
+          },
+          "persistentToken": {
+            "type": "string",
+            "description": "The persistent token of the sign-in"
+          }
+        }
+      },
+      "NewPrice": {
+        "type": "object",
+        "description": "A product's new price",
+        "properties": {
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "In dollars: more than zero, at most 1000000, in whole cents"
+          }
+        }
+      },
+      "Receipt": {
+        "type": "object",
+        "description": "The receipt of a purchase",
+        "properties": {
+          "purchaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The purchase's id"
+          },
+          "purchasedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it was made, in milliseconds since the epoch (UTC)"
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "description": "What it cost, in dollars"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLine"
+            },
+            "description": "Its lines, as recorded"
+          }
+        }
+      },
+      "ReceiptLine": {
+        "type": "object",
+        "description": "A line of a receipt: what was bought, at what it cost then",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The line's id"
+          },
+          "productName": {
+            "type": "string",
+            "description": "The product's name; absent when the product is gone"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "What one unit cost, in dollars"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many units"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

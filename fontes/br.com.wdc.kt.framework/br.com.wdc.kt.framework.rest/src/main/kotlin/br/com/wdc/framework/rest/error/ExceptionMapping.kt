@@ -3,6 +3,8 @@ package br.com.wdc.framework.rest.error
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.api.ApiErrorBody
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.server.DatabaseOutage
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import br.com.wdc.framework.rest.RawJson
 import br.com.wdc.framework.domain.exception.AccessDeniedException
@@ -42,8 +44,10 @@ fun interface ExceptionHandler<in E : Throwable> {
  * | `TooManyRequestsException` | 429, with `Retry-After` when it knows the wait |
  * | `RateLimitedException` (per-minute limit) | 429, with `Retry-After` |
  * | Javalin's `HttpResponseException` | its status |
+ * | The data out of reach (`OfflineException`, or a database connection that failed, anywhere in the causes: `DatabaseOutage`), when no handler above took it | [unavailable]: 503 |
  *
- * All with the body from [errorBody]. Registering the same class again replaces the handler.
+ * All but `ApiException` with the body from [errorBody]. Registering the same class again replaces the handler; a
+ * handler of the application for a class the failure is (`Exception`, say) takes the data out of reach too.
  */
 class ExceptionMapping {
 
@@ -58,6 +62,14 @@ class ExceptionMapping {
     /** Exception without a handler. Default: 500, with `errorBody(500, "Internal server error")`. */
     var fallback: (Throwable, RequestContext) -> ErrorResponse = { _, request ->
         ErrorResponse(500, errorBody(500, "Internal server error", request))
+    }
+
+    /**
+     * The data out of reach that no handler took (`DatabaseOutage.isOutage`): the client may try again. Default: 503,
+     * with `errorBody(503, "Service unavailable")`, which a client of the actions reads as `api.UNAVAILABLE`.
+     */
+    var unavailable: (Throwable, RequestContext) -> ErrorResponse = { _, request ->
+        ErrorResponse(Api.Error.UNAVAILABLE.status, errorBody(Api.Error.UNAVAILABLE.status, Api.Error.UNAVAILABLE.message, request))
     }
 
     init {
@@ -103,6 +115,9 @@ class ExceptionMapping {
             for (type in hierarchy(e.javaClass)) {
                 handlers[type]?.handle(e, request)?.let { return it }
             }
+            // the data out of reach, wherever it was met — the token's session read before the route, too —: a client of
+            // the actions is told to try again, not that the server failed
+            if (DatabaseOutage.isOutage(e)) return unavailable(e, request)
         } catch (failure: Exception) {
             LOG.error("Failed to map exception ${e.javaClass.name}", failure)
         }

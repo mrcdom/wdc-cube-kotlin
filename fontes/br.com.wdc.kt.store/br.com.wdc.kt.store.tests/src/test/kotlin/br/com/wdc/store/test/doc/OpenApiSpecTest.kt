@@ -8,6 +8,8 @@ import br.com.wdc.store.test.util.TestEnvironmentExtension
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -54,6 +56,25 @@ class OpenApiSpecTest {
     private fun send(path: String): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}$path")).GET().build()
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    }
+
+    /**
+     * The contract is committed (`docs/openapi.json`): every change to the API — an action, a field, a failure — shows
+     * in a diff and is accepted on purpose, with `./gradlew :store-tests:test --tests "*OpenApiSpecTest*" -PacceptOpenApi`.
+     */
+    @Test
+    fun theCommittedContract_matchesTheCode() {
+        val committed = Path.of("../../../docs/openapi.json").toAbsolutePath().normalize()
+        val described = json() + "\n"
+        if (System.getProperty("store.test.openapi.accept") == "true") {
+            Files.writeString(committed, described)
+            return
+        }
+        assertTrue(Files.exists(committed), "$committed is missing: write it with -PacceptOpenApi")
+        assertEquals(
+            described, Files.readString(committed),
+            "$committed differs from what the code describes: the API changed. Review the change, and accept it with -PacceptOpenApi",
+        )
     }
 
     @Test

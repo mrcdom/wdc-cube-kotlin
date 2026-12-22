@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.session
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
@@ -23,7 +24,9 @@ data class SessionResume(val token: String) : ApiAction<SessionResume.Outcome> {
 
     companion object Contract : ActionContract<SessionResume, SignedIn, Outcome>(
         HttpMethod.POST, "/auth/resume", "session", "Opens a new session with the persistent token of an earlier sign-in",
-        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS), public = true,
+        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS), public = true,
+        // gives credentials: a copy runs again, and its one-time checks refuse it, instead of getting them back
+        keepsAnswer = false,
         description = "The persistent token lasts 30 days, and stops being accepted when the user's password, login or " +
             "roles change.",
     ) {

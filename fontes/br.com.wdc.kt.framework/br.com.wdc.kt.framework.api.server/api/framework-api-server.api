@@ -38,6 +38,11 @@ public final class br/com/wdc/framework/api/server/ApiRegistry {
 	public final fun requireExactly (Ljava/util/Collection;)V
 }
 
+public final class br/com/wdc/framework/api/server/DatabaseOutage {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/server/DatabaseOutage;
+	public final fun isOutage (Ljava/lang/Throwable;)Z
+}
+
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
 	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

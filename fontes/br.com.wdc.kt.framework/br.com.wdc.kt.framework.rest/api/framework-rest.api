@@ -154,6 +154,7 @@ public final class br/com/wdc/framework/rest/RestCall {
 	public final fun inTransaction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun mismatch (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
 	public final fun missingQuery (Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
+	public final fun once (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun path (Ljava/lang/String;)Ljava/lang/String;
 	public final fun pathInt (Ljava/lang/String;)I
 	public final fun pathLong (Ljava/lang/String;)J
@@ -260,11 +261,13 @@ public final class br/com/wdc/framework/rest/error/ExceptionMapping {
 	public final fun getErrorBody ()Lkotlin/jvm/functions/Function3;
 	public final fun getFallback ()Lkotlin/jvm/functions/Function2;
 	public final fun getUnauthenticatedStatus ()I
+	public final fun getUnavailable ()Lkotlin/jvm/functions/Function2;
 	public final fun on (Ljava/lang/Class;Lbr/com/wdc/framework/rest/error/ExceptionHandler;)V
 	public final fun resolve (Ljava/lang/Throwable;Lbr/com/wdc/framework/rest/RequestContext;)Lbr/com/wdc/framework/rest/error/ErrorResponse;
 	public final fun setErrorBody (Lkotlin/jvm/functions/Function3;)V
 	public final fun setFallback (Lkotlin/jvm/functions/Function2;)V
 	public final fun setUnauthenticatedStatus (I)V
+	public final fun setUnavailable (Lkotlin/jvm/functions/Function2;)V
 	public final fun status (Ljava/lang/Class;I)V
 }
 

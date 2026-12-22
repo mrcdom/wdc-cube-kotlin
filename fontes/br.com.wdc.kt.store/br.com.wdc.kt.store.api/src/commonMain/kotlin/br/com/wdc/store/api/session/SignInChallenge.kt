@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.session
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
@@ -64,7 +65,7 @@ data class SignInChallenge(val userName: String) : ApiAction<SignInChallenge.Out
 
     companion object Contract : ActionContract<SignInChallenge, Challenge, Outcome>(
         HttpMethod.POST, "/auth/challenge", "session", "The challenge of a sign-in: a nonce, and the salt and iterations of the user's verifier",
-        answer = answer(Challenge), public = true,
+        answer = answer(Challenge), errors = listOf(Api.Error.TOO_MANY_REQUESTS), public = true,
         description = "SCRAM-SHA-256 (RFC 5802, RFC 7677). The nonce is single use, for this user only. An unknown user " +
             "gets made-up parameters, the same every time. Limited per client address and minute (429, with `Retry-After`).",
     ) {

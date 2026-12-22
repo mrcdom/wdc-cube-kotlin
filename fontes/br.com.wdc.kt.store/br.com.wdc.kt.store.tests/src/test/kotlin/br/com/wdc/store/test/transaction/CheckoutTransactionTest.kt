@@ -59,8 +59,8 @@ class CheckoutTransactionTest {
     private suspend fun <T> withACheckoutThatFailsAfterItsWrites(block: suspend () -> T): T {
         val real = PurchaseRepository.BEAN.get()
         PurchaseRepository.BEAN.set(object : PurchaseRepository by real {
-            override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
-                real.insert(bean, projection)
+            override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long {
+                real.insertForCheckout(purchase, checkoutId)
                 throw IllegalStateException("fails after the purchase and its items")
             }
         })

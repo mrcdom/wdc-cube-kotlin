@@ -2,6 +2,7 @@ package br.com.wdc.store.persistence.repository.purchase
 
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
@@ -20,11 +21,11 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
-import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import java.time.LocalDateTime
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
+import org.jooq.SQLDialect
 import kotlin.time.Clock
 
 class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
@@ -48,6 +49,45 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
             }
         }
         return inserted
+    }
+
+    override suspend fun idOfCheckout(userId: Long, checkoutId: String): Long? =
+        dsl().select(EN_PURCHASE.ID).from(EN_PURCHASE)
+            .where(EN_PURCHASE.USERID.eq(userId).and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
+            .fetchOne()?.value1()
+
+    /**
+     * Inserts the purchase under its checkout only when no purchase of the user has it (`ON CONFLICT DO NOTHING` on the
+     * unique user and checkout): a copy recorded by a transaction still running makes this one wait for it, and then
+     * record nothing. No row of the user is locked: two checkouts of one user that are not copies run side by side.
+     */
+    override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long {
+        val userId = purchase.user?.id ?: throw InvalidRequestException("a purchase for a checkout without its user")
+        val dsl = dsl()
+        val id = purchase.id ?: dsl.nextval(SQ_PURCHASE).also { purchase.id = it }
+        val buyDate = purchase.buyDate ?: Clock.System.now().also { purchase.buyDate = it }
+        val insert = dsl.insertInto(EN_PURCHASE)
+            .set(EN_PURCHASE.ID, id)
+            .set(EN_PURCHASE.USERID, userId)
+            .set(EN_PURCHASE.BUYDATE, toColumn(buyDate))
+            .set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+            .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID).doNothing()
+        val inserted = try {
+            insert.execute() > 0
+        } catch (caught: ConstraintViolationException) {
+            // H2 runs the clause as a MERGE, which fails on a copy committed while it waited instead of doing nothing;
+            // there a failed statement leaves the transaction going, and the copy is read next
+            if (dsl.dialect().family() != SQLDialect.H2) throw caught
+            false
+        }
+        if (!inserted) {
+            return idOfCheckout(userId, checkoutId) ?: error("The checkout $checkoutId conflicted, and no purchase of the user has it")
+        }
+        purchase.items?.forEach { item ->
+            item.purchase = purchase
+            PurchaseItemRepositoryImpl.insertRow(item, null)
+        }
+        return id
     }
 
     /** Updates the purchase; the items are not touched — they have their own repository. */
@@ -115,28 +155,6 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     }
 
     companion object {
-        /**
-         * The purchase [userId] made with the checkout [checkoutId], or `null`. Inside the server only: the checkout
-         * action asks it before it writes, so a checkout its client sends again answers the purchase it already made.
-         *
-         * It first locks the user's row until the transaction ends: the checkouts of one user run one after the
-         * other. A checkout sent again while the first is still being recorded waits for it and then finds its
-         * purchase, instead of recording another one and failing on the unique id.
-         */
-        fun idOfCheckout(userId: Long, checkoutId: String): Long? {
-            val dsl = BaseRepositoryImpl.dsl()
-            dsl.select(EN_USER.ID).from(EN_USER).where(EN_USER.ID.eq(userId)).forUpdate().fetch()
-            return dsl.select(EN_PURCHASE.ID).from(EN_PURCHASE)
-                .where(EN_PURCHASE.USERID.eq(userId).and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
-                .fetchOne()?.value1()
-        }
-
-        /** Records that [purchaseId] is the purchase of the checkout [checkoutId] (unique per user). */
-        fun recordCheckout(purchaseId: Long, checkoutId: String) {
-            check(BaseRepositoryImpl.dsl().update(EN_PURCHASE).set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
-                .where(EN_PURCHASE.ID.eq(purchaseId)).execute() == 1) { "Purchase $purchaseId not found" }
-        }
-
         /**
          * What a query that starts from the purchases must not be asked for.
          *

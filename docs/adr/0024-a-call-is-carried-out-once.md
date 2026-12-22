@@ -1,7 +1,7 @@
 # 0024. A call is carried out once: the client names its transactions and its writes
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md)); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the remote transactions go; a write is still carried out once per `X-Client-Id` and `X-Request-Id`
+- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md)); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the remote transactions go; a write is still carried out once per `X-Client-Id` and `X-Request-Id`; amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): a public write is carried out once too, owned by its `X-Client-Id` (and, without a token, its body), but a write that gives credentials keeps no answer; a client sends `X-Request-Id` on its writes only
 
 ## Context
 

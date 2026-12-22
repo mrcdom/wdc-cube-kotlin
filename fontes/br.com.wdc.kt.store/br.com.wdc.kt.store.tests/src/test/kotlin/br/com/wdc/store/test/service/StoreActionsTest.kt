@@ -128,9 +128,9 @@ class StoreActionsTest {
         for ((checkout, error) in listOf(
             Checkout("c1", emptyList()) to PurchaseStructs.Error.INVALID_ITEM,
             Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))) to PurchaseStructs.Error.INVALID_ITEM,
-            Checkout("", ball) to PurchaseStructs.Error.INVALID_ITEM,
-            Checkout("a".repeat(65), ball) to PurchaseStructs.Error.INVALID_ITEM,
-            Checkout("not an id", ball) to PurchaseStructs.Error.INVALID_ITEM,
+            Checkout("", ball) to Api.Error.INVALID_INPUT,
+            Checkout("a".repeat(65), ball) to Api.Error.INVALID_INPUT,
+            Checkout("not an id", ball) to Api.Error.INVALID_INPUT,
             Checkout("c1", ball + PurchaseLine(987_654L, 1)) to PurchaseStructs.Error.PRODUCT_NOT_FOUND,
         )) {
             assertSame(error, errorOf(fulano, PurchaseCreate(checkout)), "$checkout")

@@ -29,9 +29,9 @@ object StoreApiImpls {
     }
 
     /**
-     * An invoker of its own registry: a write in one transaction of the persistence's [StoreTransactions] — the same
-     * service the REST API's writes use, so an action called over REST and one called inside the server are one and
-     * the same. It reads the service on each write.
+     * An invoker of its own registry: a write in one transaction of the persistence's [StoreTransactions], the only
+     * one it runs in — the REST route opens none —, so an action called over REST and one called inside the server
+     * are one and the same. It reads the service on each write.
      */
     fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
 

@@ -27,8 +27,8 @@ class RestTransactions {
     var clientHeader: String = "X-Client-Id"
 
     /**
-     * The id the client gives each call; a `transactional` route carries a write out once per owner, id, method and
-     * address.
+     * The id the client gives each call; a `transactional` route, and [once], carry a write out once per owner, id,
+     * method and address.
      */
     var requestHeader: String = "X-Request-Id"
 
@@ -59,17 +59,25 @@ class RestTransactions {
      * string with it: `/orders/1` and `/orders/2` are two writes, and so are `/orders/1?force=true` and `/orders/1`.
      * A copy an HTTP client sends by itself is the same request to the letter; anything else with the same id is
      * another call, and is carried out.
+     *
+     * Without a principal, the body is part of the call too (by its digest): the owner is then only what the client
+     * says it is, so the answer kept — a sign-in's, with its tokens — goes back only to a copy of the same request, never
+     * to another client that chose the same ids.
      */
     suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
         val writes = idempotentWrites ?: return write()
         val query = request.http.queryString()?.takeIf { it.isNotEmpty() }
+        val body = if (request.principal == null) "\nbody:" + digest(request.http.bodyAsBytes()) else ""
         return writes.once(
             ownerKey = ownerKey(request),
             requestId = request.header(requestHeader),
-            call = request.method + " " + request.path + (query?.let { "?$it" } ?: ""),
+            call = request.method + " " + request.path + (query?.let { "?$it" } ?: "") + body,
             write = write,
         )
     }
+
+    private fun digest(bytes: ByteArray): String =
+        java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
 
     /** Runs [block] in one transaction of [service], or directly without one. */
     @Suppress("UNUSED_PARAMETER")

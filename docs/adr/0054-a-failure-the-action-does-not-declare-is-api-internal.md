@@ -1,7 +1,7 @@
 # 0054. A failure the action does not declare is `api.INTERNAL`
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Amends [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (how the server and the client treat a code the action does not declare, and a failure without a code) and [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what the toast shows for it); follows the Java framework, which made the same change
+- **Status:** Accepted. Amends [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (how the server and the client treat a code the action does not declare, and a failure without a code) and [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what the toast shows for it); follows the Java framework, which made the same change; amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` from an implementation are declared by its action, or answered as `api.INTERNAL`
 
 ## Context
 

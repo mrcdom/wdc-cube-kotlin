@@ -75,8 +75,8 @@ class CartRowsTest {
     ) : PurchaseRepository by real {
         private var gone = false
 
-        override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean =
-            real.insert(bean, projection).also { gone = true }
+        override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long =
+            real.insertForCheckout(purchase, checkoutId).also { gone = true }
 
         override suspend fun fetchPage(criteria: PurchaseCriteria, page: Int, pageSize: Int): Page<Purchase> {
             if (gone) throw OfflineException(null)

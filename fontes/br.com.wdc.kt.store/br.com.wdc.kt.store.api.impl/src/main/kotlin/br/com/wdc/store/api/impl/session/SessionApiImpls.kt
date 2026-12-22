@@ -61,7 +61,7 @@ internal object SessionApiImpls {
             auth().logout(action.token, action.persistentToken)
         }
         on(SessionQuery) {
-            userOf(requireCaller().userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED, "The session's user no longer exists")
+            userOf(requireCaller().userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED)
         }
     }
 

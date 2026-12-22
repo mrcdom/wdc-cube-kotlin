@@ -25,15 +25,21 @@ import kotlin.reflect.javaType
  * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline, which still
  *   reads the token when there is one; the invoker answers an action that is not public without a caller with
  *   `api.SESSION_EXPIRED` (401), so every failure of an action is its body `{"code", "message", "params"}`.
- * - **A write is carried out once per call** (`X-Request-Id`), in the request's transaction: the route is
- *   `transactional` — but not a public one, which runs as it comes, in the invoker's transaction. Give the invoker the same `TransactionService` as the API's, so its transaction joins that one.
+ * - **A write is carried out once per call** (`X-Request-Id`), a public one too: a copy from the same owner — the
+ *   user and the client's `X-Client-Id`, or the `X-Client-Id` alone, never the address — gets the first one's answer.
+ *   The route opens no transaction: the invoker opens the only one, so an implementation with `ownTransactions` runs in
+ *   none over REST as well.
  * - **The answer** is the body as JSON, the bytes (`application/octet-stream`) when the answer is bytes, or `204`
  *   when there is none; with `Server-Timing: action;dur=…` and the headers the implementation added.
  * - **Fixed segments win**: the routes go in by how few variables they have, so `/products/prices` is matched before
  *   `/products/{productId}`.
  *
  * The OpenAPI description of each comes from its contract: the subject as its tag, the summary, the parameters, the
- * body and the answer, and the failures it declares grouped by status, with those of [Api.Error] it may answer.
+ * body and the answer, and exactly the failures it may answer, grouped by status: those it declares (an implementation
+ * answers `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` only when declared:
+ * [Api.Error.declaredByTheAction]), and those the framework answers by itself — `api.INVALID_INPUT` when it takes a
+ * request, `api.SESSION_EXPIRED` when it is not public, `409` on a write (a copy still being carried out),
+ * `api.TOO_MANY_REQUESTS` when the API limits each caller per minute, `api.UNAVAILABLE` and `api.INTERNAL`.
  *
  * Fails at once if [contracts] is not exactly what [invoker] does, or one is not sound.
  */
@@ -50,11 +56,10 @@ fun <P : Any> RestApi.Routes.actions(
                 method = contract.method.name,
                 path = contract.route,
                 public = true,
-                // a public write runs as it comes, in the invoker's transaction: nobody tells its copies apart, and a
-                // stored answer (a sign-in's) would go to whoever repeats the call's ids
-                transactional = contract.method.writes && !contract.public,
-                doc = { describe(contract) },
-            ) { call -> serve(contract, invoker, call, caller) }
+                // the invoker opens the transaction, not the route
+                transactional = false,
+                doc = { describe(contract, limited = root.securityConfig?.rateLimitOptions != null) },
+            ) { call -> if (contract.method.writes && contract.keepsAnswer) call.once { serve(contract, invoker, call, caller) } else serve(contract, invoker, call, caller) }
         }
     }
 }
@@ -63,7 +68,7 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
     // the caller first: a call that may not run is refused before its request is read
     val who = caller(call)
     if (!contract.public && who == null) {
-        throw br.com.wdc.framework.api.ApiException(Api.Error.SESSION_EXPIRED, "$contract needs a signed-in user")
+        throw br.com.wdc.framework.api.ApiException(Api.Error.SESSION_EXPIRED)
     }
     val request = ActionRequest()
     contract.routeVariables.forEach { name -> request.pathValue(name, call.path(name)) }
@@ -94,7 +99,7 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
 }
 
 @OptIn(ExperimentalStdlibApi::class)
-private fun OperationDoc.describe(contract: ActionContract<*, *, *>) {
+private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Boolean) {
     summary = contract.summary
     description = contract.description
     operationId = operationIdOf(contract)
@@ -119,14 +124,35 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>) {
         contract.answer.bytes -> response(200, mapOf("type" to "string", "format" to "binary"), contentType = "application/octet-stream")
         else -> response(200, contract.answer.type.javaType)
     }
+    // exactly the failures it may answer: what it declares (an action that counts its calls declares
+    // `api.TOO_MANY_REQUESTS`), a refused request only when it takes one, no session only when it needs one, the API's
+    // per-minute limit when it has one, and the two any call may meet
     val failures = contract.errors.toMutableList<br.com.wdc.framework.api.ApiError>()
-    failures += Api.Error.INVALID_INPUT
+    if (contract.params.isNotEmpty() || contract.body != null) failures += Api.Error.INVALID_INPUT
     if (!contract.public) failures += Api.Error.SESSION_EXPIRED
-    failures += Api.Error.TOO_MANY_REQUESTS
+    if (limited && Api.Error.TOO_MANY_REQUESTS !in failures) failures += Api.Error.TOO_MANY_REQUESTS // the per-minute limit
     failures += Api.Error.UNAVAILABLE
     failures += Api.Error.INTERNAL
-    for ((status, errors) in failures.groupBy { it.status }.toSortedMap()) {
-        response(status, ERROR_SCHEMA, description = errors.joinToString("; ") { "`${it.code}`: ${it.message}" })
+    val descriptions = failures.groupBy { it.status }
+        .mapValues { (_, errors) -> errors.joinToString("; ") { "`${it.code}`: ${it.message}" } }
+        .toSortedMap()
+    // what the pipeline answers around the action goes in the API's own error body, not the action's: said so, and a
+    // status only the pipeline answers has no schema of the action's
+    fun aroundTheAction(status: Int, what: String) {
+        descriptions[status] = descriptions[status]?.let { "$it; $what" } ?: what.replaceFirstChar { it.uppercase() }
+    }
+    val fromThePipeline = HashSet<Int>()
+    if (limited) {
+        aroundTheAction(429, "over the API's per-minute limit, in the API's error body")
+        if (Api.Error.TOO_MANY_REQUESTS !in contract.errors) fromThePipeline += 429
+    }
+    if (contract.method.writes && contract.keepsAnswer) {
+        aroundTheAction(409, "a copy of this call (the same `X-Request-Id`) is still being carried out, or its answer could not be kept: send it again later, in the API's error body")
+        fromThePipeline += 409
+    }
+    aroundTheAction(503, "before the action (while the token is read), the same status in the API's error body")
+    for ((status, description) in descriptions) {
+        response(status, if (status in fromThePipeline) null else ERROR_SCHEMA, description = description)
     }
 }
 

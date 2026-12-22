@@ -44,6 +44,10 @@ tasks.named("check") { dependsOn(testPostgres) }
 // How many cases each property generates (hostile input, fault injection): `-PpropertyTries=2000` digs deeper.
 tasks.withType<Test>().configureEach {
     providers.gradleProperty("propertyTries").orNull?.let { systemProperty("store.test.property.tries", it) }
+    // the committed API document (docs/openapi.json): OpenApiSpecTest compares it with the code, and with
+    // `-PacceptOpenApi` writes it again — run it so after a change to the API, and commit what changes
+    inputs.files(rootDir.resolve("../docs/openapi.json")).withPropertyName("openApiDocument")
+    if (providers.gradleProperty("acceptOpenApi").isPresent) systemProperty("store.test.openapi.accept", "true")
 }
 
 // Mutation testing (PIT), run by mutation.sh through PIT's command line: not part of the build. These two tasks only

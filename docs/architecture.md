@@ -451,7 +451,7 @@ See [architecture-persistence.md](architecture-persistence.md) for details of th
 HTTP server based on **Javalin** (Java 21) with:
 
 - **HTTP API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), the products' images (`/image/product/{productId}.png`); the sign-in is made of actions too (`/api/auth/…`). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` says it is a local run: then it makes a key at startup, and a restart signs everyone out
-- **Calls carried out once** — every call carries an `X-Request-Id`, and a write sent again gets the first one's answer ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [architecture-persistence.md](architecture-persistence.md))
+- **Calls carried out once** — every write carries an `X-Request-Id`, and a write sent again, public or not, gets the first one's answer ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [architecture-persistence.md](architecture-persistence.md))
 - **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
 - **JWT** — authentication with access token + refresh token, sessions persisted in the database; a persistent token (30 days; random, not a JWT, kept by the server only as its SHA-256 in `EN_PERSISTENT_LOGIN`) opens a new session on the app's next run

@@ -23,7 +23,7 @@ class ApiContext<P : Any>(val caller: P?, val clientAddress: String?) {
     }
 
     /** The caller, for an implementation that needs one. Without one, [Api.Error.SESSION_EXPIRED]. */
-    fun requireCaller(): P = caller ?: throw ApiException(Api.Error.SESSION_EXPIRED, "This action needs a signed-in user")
+    fun requireCaller(): P = caller ?: throw ApiException(Api.Error.SESSION_EXPIRED)
 }
 
 /**

@@ -54,6 +54,13 @@ class RestCall internal constructor(
     suspend fun <T> inTransaction(block: suspend () -> T): T = api.transactions.run(request, block)
 
     /**
+     * Runs [block] once for this call: a copy of it (same owner, `X-Request-Id`, method and address) gets the first
+     * one's answer ([RestTransactions.once][br.com.wdc.framework.rest.transaction.RestTransactions.once]), without
+     * a transaction of the request's.
+     */
+    suspend fun <T> once(block: suspend () -> T): T = api.transactions.once(request, block)
+
+    /**
      * Records a measurement for the `Server-Timing` header (see [ServerTimingOptions]): it goes out before `total`, in
      * registration order. Without the option on, it does nothing. It is a plain function: the route can pass it along
      * (`call::timing`) to whatever measures.

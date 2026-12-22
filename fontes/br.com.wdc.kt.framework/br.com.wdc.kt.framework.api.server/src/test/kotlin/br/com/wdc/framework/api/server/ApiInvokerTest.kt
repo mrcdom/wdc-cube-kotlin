@@ -1,8 +1,15 @@
 package br.com.wdc.framework.api.server
 
-import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.*
 import br.com.wdc.framework.domain.exception.OfflineException
+import br.com.wdc.framework.domain.exception.AccessDeniedException
+import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.exception.NotFoundException
+import br.com.wdc.framework.domain.exception.TooManyRequestsException
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
+import java.sql.SQLException
+import java.sql.SQLNonTransientConnectionException
+import java.sql.SQLTransientConnectionException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -68,6 +75,64 @@ class ApiInvokerTest {
         assertEquals(Api.Error.INTERNAL.message, internal.message, "the detail stays in the log")
     }
 
+    /** The domain's own text may tell what the caller may not know: it goes with the item's, but for a refused request. */
+    @Test
+    fun theDomainsFailures_goWithTheItemsOwnText_butARefusedRequestKeepsItsDetail() {
+        val secret = "user 7 (jane@example.com) has no order 42"
+        fun failure(e: Throwable) = shop.invoker.failureOf(GuardedOrder, e)
+        for ((domain, error) in listOf(
+            NotFoundException(secret) to Api.Error.NOT_FOUND,
+            AccessDeniedException(secret) to Api.Error.FORBIDDEN,
+            UnauthenticatedException(secret) to Api.Error.SESSION_EXPIRED,
+            TooManyRequestsException(secret, retryAfterSeconds = 30) to Api.Error.TOO_MANY_REQUESTS,
+        )) {
+            val e = failure(domain)
+            assertEquals(error, e.error, domain.toString())
+            assertEquals(error.message, e.message, "the domain's text stays in the server: $domain")
+        }
+        assertEquals(mapOf("seconds" to "30"), failure(TooManyRequestsException(secret, retryAfterSeconds = 30)).params)
+        assertEquals("quantity must be at least 1", failure(InvalidRequestException("quantity must be at least 1")).message)
+    }
+
+    /** What comes from an implementation is answered only when its action declares it: else it is the server's mistake. */
+    @Test
+    fun aForbiddenANotFoundOrATooMany_theActionDoesNotDeclare_isTheServersMistake() {
+        fun failure(e: Throwable) = shop.invoker.failureOf(PlaceOrder, e)
+        for (undeclared in listOf(
+            NotFoundException("no order 42"),
+            AccessDeniedException("not yours"),
+            TooManyRequestsException("slow down", retryAfterSeconds = 30),
+            ApiException(Api.Error.FORBIDDEN),
+        )) assertEquals(Api.Error.INTERNAL, failure(undeclared).error, undeclared.toString())
+        // what the framework answers by itself needs no declaring
+        assertEquals(Api.Error.SESSION_EXPIRED, failure(UnauthenticatedException("signed out")).error)
+        assertEquals(Api.Error.INVALID_INPUT, failure(InvalidRequestException("bad")).error)
+    }
+
+    @Test
+    fun theDataOutOfReach_isUnavailable_whereverItIsAmongTheCauses() {
+        fun failure(e: Throwable) = shop.invoker.failureOf(PlaceOrder, e)
+        val outages = listOf(
+            OfflineException(null),
+            // the pool that waited for a connection, under what the persistence wraps it in
+            IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available")),
+            RuntimeException("query failed", SQLException("Connection refused", "08001")),
+            RuntimeException(SQLNonTransientConnectionException("Database is closed")),
+            // the server shut down under the query
+            RuntimeException(SQLException("terminating connection due to administrator command", "57P01")),
+            // the outage in the chain of the driver's exception
+            SQLException("batch failed", "42000").apply { nextException = SQLException("I/O error", "08006") },
+        )
+        for (outage in outages) assertEquals(Api.Error.UNAVAILABLE, failure(outage).error, outage.toString())
+        // a statement the database refuses is a mistake, not an outage; so is a protocol violation a client may cause,
+        // and a socket refused by another service
+        for (mistake in listOf(
+            RuntimeException(SQLException("syntax error", "42000")),
+            RuntimeException(SQLException("Tried to send an out-of-range integer as a 2-byte value", "08P01")),
+            RuntimeException(java.net.ConnectException("Connection refused")),
+        )) assertEquals(Api.Error.INTERNAL, failure(mistake).error, mistake.toString())
+    }
+
     @Test
     fun aCallerThatCannotBeFoundOut_failsAsTheActionWould_andIsNotAskedForAPublicOne() = runTest {
         var asked = 0
@@ -129,5 +194,19 @@ class ApiInvokerTest {
         assertTrue(e.message!!.contains("Not declared"), e.message)
         val missing = assertFailsWith<IllegalStateException> { ApiRegistry<String>().requireExactly(ORDER_CONTRACTS) }
         assertTrue(missing.message!!.contains("Without an implementation"), missing.message)
+    }
+}
+
+/** An action that declares the failures that come from an implementation. */
+private data class GuardedOrder(val orderId: Long) : ApiAction<Long> {
+    override val contract get() = Contract
+
+    companion object Contract : ActionContract<GuardedOrder, Long, Long>(
+        HttpMethod.POST, "/guarded-orders", "order", "Guards an order",
+        answer = answer(Codecs.LONG), errors = listOf(Api.Error.FORBIDDEN, Api.Error.NOT_FOUND, Api.Error.TOO_MANY_REQUESTS),
+    ) {
+        override fun write(request: ActionRequest, action: GuardedOrder) {}
+        override fun read(request: ActionRequest) = GuardedOrder(0)
+        override fun outcome(reply: ApiReply<Long>) = reply.body
     }
 }

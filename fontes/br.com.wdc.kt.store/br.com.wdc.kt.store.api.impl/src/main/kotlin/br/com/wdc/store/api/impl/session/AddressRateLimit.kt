@@ -42,8 +42,8 @@ internal class AddressRateLimit(private val perMinute: () -> Int, private val cl
         if (window.count.incrementAndGet() > limit) {
             val remaining = MINUTE - Math.floorMod(now, MINUTE)
             throw ApiException(
-                Api.Error.TOO_MANY_REQUESTS, "Too many authentication requests",
-                mapOf("seconds" to ((remaining + 999) / 1000).toString()),
+                Api.Error.TOO_MANY_REQUESTS,
+                params = mapOf("seconds" to ((remaining + 999) / 1000).toString()),
             )
         }
     }

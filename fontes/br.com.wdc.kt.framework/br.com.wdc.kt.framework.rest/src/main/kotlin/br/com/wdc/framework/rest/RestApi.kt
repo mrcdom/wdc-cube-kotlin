@@ -313,7 +313,10 @@ class RestApi private constructor(builder: Builder) {
 
     private fun renderError(ctx: Context, request: RequestContext, e: Throwable) {
         val response: ErrorResponse = errors.resolve(e, request)
-        if (response.status >= 500) {
+        if (response.status == 503) {
+            // out of reach, not a mistake: whoever met it logged its detail, and the client tries again
+            LOG.warn("{} {} → 503: {}", request.method, request.path, e.message)
+        } else if (response.status >= 500) {
             LOG.error("${request.method} ${request.path} → ${response.status}", e)
         } else {
             LOG.debug("{} {} → {}: {}", request.method, request.path, response.status, e.message)
@@ -371,10 +374,13 @@ class RestApi private constructor(builder: Builder) {
                 rule == null -> groupRule
                 else -> groupRule and rule
             }
-            val operation = if (doc != null || groupTags.isNotEmpty()) OperationDoc().also { op ->
-                op.tags += groupTags
-                doc?.invoke(op)
-            } else null
+            val tags = groupTags
+            val operation = {
+                if (doc != null || tags.isNotEmpty()) OperationDoc().also { op ->
+                    op.tags += tags
+                    doc?.invoke(op)
+                } else null
+            }
             val route = RestRoute(method.uppercase(), fullPath, effectiveRule, public, transactional, operation, hidden, handler)
             require(root.routes.none { it.method == route.method && it.path == route.path }) { "Duplicate route: $route" }
             root.routes += route

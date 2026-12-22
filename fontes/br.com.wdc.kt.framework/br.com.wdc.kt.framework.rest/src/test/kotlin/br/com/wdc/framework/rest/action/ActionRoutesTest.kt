@@ -218,4 +218,40 @@ class ActionRoutesTest {
         assertTrue(!catalog["responses"].asJsonObject.has("401"), "a public action is not refused for want of a session")
         assertTrue(operation("/api/orders/{orderId}", "delete")["responses"].asJsonObject.has("204"))
     }
+
+    /** Exactly what each may answer: a refused request only with inputs, a 429 only when declared. */
+    @Test
+    fun eachAction_isDescribedWithExactlyTheFailuresItMayAnswer() {
+        fun codes(path: String, method: String) = operation(path, method)["responses"].asJsonObject.entrySet()
+            .filter { it.key.toInt() >= 400 }
+            .flatMap { Regex("`([a-z]+\\.[A-Z_]+)`").findAll(it.value.asJsonObject["description"].asString).map { m -> m.groupValues[1] } }
+            .toSet()
+        assertEquals(setOf("api.UNAVAILABLE", "api.INTERNAL"), codes("/api/catalog", "get"), "public, and nothing to refuse in its request")
+        assertEquals(
+            setOf("order.NOT_FOUND", "api.INVALID_INPUT", "api.SESSION_EXPIRED", "api.UNAVAILABLE", "api.INTERNAL"),
+            codes("/api/orders/{orderId}", "get"),
+        )
+        assertTrue(operation("/api/orders/mine", "get")["responses"].asJsonObject.entrySet().none { it.key == "429" }, "no action here counts its calls")
+        val place = operation("/api/orders", "post")["responses"].asJsonObject["409"].asJsonObject["description"].asString
+        assertTrue("`order.SOLD_OUT`" in place && "`X-Request-Id`" in place, "a write may meet a copy of itself on its way: $place")
+        assertTrue(!operation("/api/orders/mine", "get")["responses"].asJsonObject.has("409"), "a read has no copies to wait for")
+    }
+
+    /** An API that limits each caller per minute may refuse any of its actions: each says so. */
+    @Test
+    fun anApiThatLimitsItsCallers_describesTheLimitOnEveryAction() {
+        // the security set up after the actions: the description is made once the whole API is
+        RestTestServer(RestApi {
+            openApi { title = "Shop" }
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            security {
+                authenticator = BearerAuthenticator { token -> SimplePrincipal(token) }
+                rateLimit { perMinute = { 100 } }
+            }
+        }).use { limited ->
+            val document = JsonParser.parseString(limited.client().get("/openapi.json").body).asJsonObject
+            val catalog = document["paths"].asJsonObject["/api/catalog"].asJsonObject["get"].asJsonObject["responses"].asJsonObject
+            assertTrue(catalog["429"].asJsonObject["description"].asString.contains("`api.TOO_MANY_REQUESTS`"))
+        }
+    }
 }
