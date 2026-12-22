@@ -12,6 +12,7 @@ import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty0
 import kotlin.reflect.KProperty
+import kotlin.reflect.KProperty0
 
 /**
  * What a presenter shows: the values its view paints, and the actions the view calls. The framework knows nothing
@@ -240,14 +241,31 @@ abstract class Scope {
      * ```
      */
     fun <T> setSilently(property: KMutableProperty0<T>, value: T) {
-        val field = fields.firstOrNull { it.name == property.name }
-            ?: throw IllegalArgumentException("${this::class.simpleName}.${property.name} is not a field of this scope")
+        val field = fieldOf(property)
         require(!field.scopes && value !is Scope && field.value !is Scope) {
             "${this::class.simpleName}.${property.name} holds scopes: change it with an assignment, which the views follow"
         }
         @Suppress("UNCHECKED_CAST")
         (field as Field<T>).setSilently(value)
     }
+
+    /**
+     * Asks for [property], a field of this scope, to be drawn again with the value it holds: the same value must be
+     * shown again, or something inside it changed that the assignment could not see. Only this field is drawn again:
+     * a remote client gets it alone, where [changed] sends the whole scope. Nothing is journaled: the value does not
+     * change.
+     *
+     * ```kotlin
+     * scope.touch(scope::notice)
+     * ```
+     */
+    fun touch(property: KProperty0<*>) {
+        fieldOf(property).touch()
+        tellUpdater()
+    }
+
+    private fun fieldOf(property: KProperty<*>): Field<*> = fields.firstOrNull { it.name == property.name }
+        ?: throw IllegalArgumentException("${this::class.simpleName}.${property.name} is not a field of this scope")
 
     /**
      * An observed list of scopes (the rows of a list, each one a view of its own): goes out as `"<name>ViewIds"`,
@@ -337,6 +355,12 @@ abstract class Scope {
             stamped(next)
             owner.adopt(next, scopes)
             owner.tellUpdater()
+        }
+
+        /** Stamped again with the value it holds, so the next patch carries it. */
+        fun touch() {
+            changedAt = STAMPING
+            changedAt = nextStamp()
         }
 
         /** Not stamped: what wrote it, the client typing, already has the value. */

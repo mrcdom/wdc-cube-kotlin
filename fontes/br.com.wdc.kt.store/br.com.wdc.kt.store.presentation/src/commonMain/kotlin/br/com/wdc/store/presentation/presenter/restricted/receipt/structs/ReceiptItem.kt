@@ -4,12 +4,13 @@ import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
-class ReceiptItem : ScopeValue {
-
-    var id: Long = 0
-    var description: String? = null
-    var value: Double = 0.0
-    var quantity: Int = 0
+/** A line of a receipt. Equal by value, as the receipt that holds it. */
+data class ReceiptItem(
+    val id: Long = 0,
+    val description: String? = null,
+    val value: Double = 0.0,
+    val quantity: Int = 0,
+) : ScopeValue {
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
@@ -20,11 +21,11 @@ class ReceiptItem : ScopeValue {
     }
 
     companion object {
-        fun of(line: ReceiptLine): ReceiptItem = ReceiptItem().also {
-            it.id = line.id
-            it.description = line.productName
-            it.value = line.price
-            it.quantity = line.quantity
-        }
+        fun of(line: ReceiptLine): ReceiptItem = ReceiptItem(
+            id = line.id,
+            description = line.productName,
+            value = line.price,
+            quantity = line.quantity,
+        )
     }
 }

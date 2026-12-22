@@ -2,6 +2,7 @@ package br.com.wdc.store.test
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.i18n.Message
@@ -184,6 +185,32 @@ class StoreWorkflowTest : BasePresentationTest() {
 
         val productView = ProductViewMock.cast(restrictedView.contentView)
         assertTrue(productView.scope.product != null, "A product must have been selected")
+    }
+
+    /**
+     * A purchase loads the products again: the same products, as equal values, are no change, so a remote client does
+     * not get the list again.
+     */
+    @Test
+    fun aPurchase_loadsTheProductsAgain_andTheSameProductsAreNoChange() = runBlocking {
+        var homeView = gotoRestricted()
+        val rootView = app.getRootView()!!
+        val panel = homeView.getProductsPanelScope()
+        val before = panel.products
+        assertNotNull(before, "the products are shown")
+        val since = panel.stamp()
+
+        panel.onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
+        homeView = RestrictedViewMock.cast(rootView.contentView)
+        ProductViewMock.cast(homeView.contentView).scope.onAddToCart(1)
+        homeView = RestrictedViewMock.cast(rootView.contentView)
+        CartViewMock.cast(homeView.contentView).scope.onBuy()
+        homeView = RestrictedViewMock.cast(rootView.contentView)
+        assertNotNull(ReceiptViewMock.cast(homeView.contentView).scope.receipt, "bought")
+
+        assertEquals(before, panel.products, "the same products")
+        val written = panel.write("p:1", JsonOutputFactory.createStringOutput().output, since, null)
+        assertTrue(written == null || "products" !in written.fields, "not stamped again: a remote client does not get them again")
     }
 
     @Test

@@ -79,15 +79,12 @@ class ScopeJsonTest {
 
     @Test
     fun purchasesPanel_andReceipt_keepTheirShape() {
-        val purchase = PurchaseInfo().apply { id = 9; date = 1000; total = 7.5; items = listOf("Ball") }
+        val purchase = PurchaseInfo(id = 9, date = 1000, total = 7.5, items = listOf("Ball"))
         assertEquals(
             """{"id":"b:3","purchases":[{"id":9,"date":1000,"total":7.5,"items":["Ball"]}],"page":1,"pageSize":5,"totalCount":6}""",
             PurchasesPanelScope().apply { purchases = listOf(purchase); page = 1; pageSize = 5; totalCount = 6 }.toJson("b:3"),
         )
-        val receipt = ReceiptForm().apply {
-            date = 1000; total = 7.5
-            items = mutableListOf(ReceiptItem().apply { description = "Ball"; value = 7.5; quantity = 1 })
-        }
+        val receipt = ReceiptForm(date = 1000, total = 7.5, items = listOf(ReceiptItem(description = "Ball", value = 7.5, quantity = 1)))
         assertEquals(
             """{"id":"r:4","notifySuccess":true,"receipt":{"date":1000,"total":7.5,"items":[{"description":"Ball","value":7.5,"quantity":1}]}}""",
             ReceiptScope().apply { notifySuccess = true; this.receipt = receipt }.toJson("r:4"),
