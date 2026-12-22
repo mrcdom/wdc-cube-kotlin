@@ -25,6 +25,9 @@ import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
 import br.com.wdc.store.view.compose.views.*
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 fun main() {
     // Set macOS app name before any AWT initialization
@@ -50,6 +53,13 @@ fun main() {
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
     app.launchNavigation { RootKeys(app).flip() }
+
+    // however the process ends (the window closed, Cmd+Q, a signal), the application is released, its session ends on
+    // the server (the persistent sign-in stays for the next run), and the process waits a little for that sign-out
+    Runtime.getRuntime().addShutdownHook(Thread {
+        app.release()
+        runBlocking { withTimeoutOrNull(2.seconds) { app.releaseSignOut?.join() } }
+    })
 
     application {
         Window(

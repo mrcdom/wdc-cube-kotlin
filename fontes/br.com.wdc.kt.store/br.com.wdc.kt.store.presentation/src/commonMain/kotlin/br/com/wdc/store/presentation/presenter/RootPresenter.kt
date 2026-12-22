@@ -191,8 +191,49 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     }
 
 
+    /**
+     * The sign-out a [release] started, to wait for before the process ends (the desktop waits for it when its window
+     * closes); `null` while the application lives, or if it was released with no session.
+     */
+    var releaseSignOut: Job? = null
+        private set
+
+    /**
+     * Whether [release] ran. A session that opens after it (a sign-in under way) is signed out as it opens, and what
+     * the application still does on its way out touches neither the persistent sign-in nor what the client keeps.
+     */
+    private var released = false
+
+    /**
+     * The application is gone for good: its session ends on the server too, instead of staying good until it expires.
+     * The persistent sign-in stays: it is kept on the client, which opens a new session with it on the next run. The
+     * sign-out starts here, off this application's actions, which end with it ([releaseSignOutScope]), and the
+     * presenters are released at once; a host that ends the process waits for it ([releaseSignOut]). Once: a second
+     * call only releases what is left.
+     */
+    override fun release() {
+        if (!released) {
+            released = true
+            signOutReleased()
+        }
+        super.release()
+    }
+
+    /**
+     * Where the sign-out of a released application runs: a scope of its own, since it outlives the application's.
+     * A host whose actions run here, on blocking calls (the remote view's), gives one made for them.
+     */
+    protected open fun releaseSignOutScope(): CoroutineScope = RELEASE_SIGN_OUTS
+
+    private fun signOutReleased() {
+        if (session.isOpen) releaseSignOut = releaseSignOutScope().launch { session.signOut() }
+    }
+
     companion object {
         private val LOG = Log.getLogger("RootPresenter")
+
+        /** Where the sign-outs of released applications run: they outlive the application's own scope. */
+        private val RELEASE_SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /**
          * The key of the persistent token of the last sign-in, in the persistent store's secure view
@@ -239,6 +280,8 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
             it.roles = signedIn.user.roles.toSet()
         }
         signedIn.persistentToken?.let { tokenStore.set(AUTH_TOKEN_KEY, it) }
+        // a sign-in that ended after the application was released: nothing will use its session
+        if (released) signOutReleased()
     }
 
     /**
@@ -246,6 +289,8 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * here and between runs. The saved cart stays, for the same user to find after signing in.
      */
     suspend fun undoSignIn() {
+        // released meanwhile: only its session ends, and the persistent sign-in stays, for the next run
+        if (released) return session.signOut()
         try {
             session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
         } finally {
@@ -270,7 +315,8 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * for the same user to find after signing in. Nothing happens without a user.
      */
     internal fun sessionLost() {
-        if (subject == null) return
+        // released meanwhile: the session is gone already, and the persistent sign-in stays, for the next run
+        if (subject == null || released) return
         LOG.info("The session of user {} was lost", subject?.id)
         // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
         val persistentToken = tokenStore.get(AUTH_TOKEN_KEY)
@@ -288,7 +334,7 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * ([launchNavigation]), never in the middle of another.
      */
     suspend fun expireSession() {
-        if (subject == null) return
+        if (subject == null || released) return
         LOG.info("The session of user {} expired", subject?.id)
         session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
         forgetSubject()

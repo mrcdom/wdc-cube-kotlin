@@ -26,6 +26,12 @@ class MainActivity : AppCompatActivity() {
     /** The root view: releasing it takes every view it holds along. */
     private var root: AbstractViewAndroid<*>? = null
 
+    /**
+     * The application of this activity: made in [onCreate], so it lives exactly as long as the activity (a rotation
+     * does not destroy it: the manifest takes the orientation and size changes itself).
+     */
+    private var app: AndroidNativeRootPresenter? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -47,6 +53,7 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidNativeRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
+        this.app = app
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -60,6 +67,10 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         root?.release()
         root = null
+        // the next activity makes an application of its own: this one is released, and its session ends on the
+        // server (the persistent sign-in stays, for the next one to open a session with)
+        app?.release()
+        app = null
         super.onDestroy()
     }
 
