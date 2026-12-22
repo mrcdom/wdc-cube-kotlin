@@ -13,9 +13,6 @@ export const PROTOCOL_VERSION = 2
 /** What the user is told when the host does not speak this client's version. */
 export const OUTDATED_MESSAGE = 'This page is out of date. Reload it to continue.'
 
-/** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
-export const INSECURE_MESSAGE = 'This page needs a secure connection (HTTPS) to work.'
-
 /** What the user is told when another connection took this page's session over (another tab with the same id). */
 export const TAKEN_OVER_MESSAGE = 'This page was opened in another tab or window. Reload it to continue here.'
 

@@ -333,10 +333,13 @@ class ClientConformanceTest {
         return message
     }
 
+    /** The host's Web Crypto: a fixture may take it from the page (`noWebCrypto`), never from the host it plays. */
+    private val hostSubtle: dynamic = js("globalThis.crypto.subtle")
+
     /** `"$serverKey"`: a new P-256 public key, as a host makes one to answer the handshake. */
     private suspend fun withServerKey(message: dynamic): dynamic {
         if (message.serverKey == "\$serverKey") {
-            val subtle: dynamic = js("globalThis.crypto.subtle")
+            val subtle = hostSubtle
             val pair: dynamic = subtle.generateKey(js("({ name: 'ECDH', namedCurve: 'P-256' })"), true, arrayOf("deriveBits"))
                 .unsafeCast<Promise<dynamic>>().await()
             val spki = subtle.exportKey("spki", pair.publicKey).unsafeCast<Promise<ArrayBuffer>>().await()

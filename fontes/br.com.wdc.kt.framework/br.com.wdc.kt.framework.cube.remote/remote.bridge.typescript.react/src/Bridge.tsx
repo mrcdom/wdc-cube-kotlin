@@ -49,11 +49,6 @@ const bridge = new (class {
     coordinator().outdatedMessage = text
   }
 
-  /** The text of the alert shown when the browser can't secure the session (no HTTPS), in the user's language. */
-  setInsecureMessage(text: string) {
-    coordinator().insecureMessage = text
-  }
-
   /** The text of the alert shown when another tab or window took this page's session over, in the user's language. */
   setTakenOverMessage(text: string) {
     coordinator().takenOverMessage = text

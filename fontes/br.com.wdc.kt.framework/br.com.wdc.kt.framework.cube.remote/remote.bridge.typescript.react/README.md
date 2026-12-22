@@ -99,7 +99,6 @@ The default export, `bridge`:
 | `setStorageNamespace(namespace)` | The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default). Call it before anything else uses the bridge: the coordinator, and the page's storage, are made at the first use, and a later call throws |
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
 | `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
-| `setInsecureMessage(text)` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the session needs (English by default) |
 | `connect()` | Reconnects now, without waiting for the backoff |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |

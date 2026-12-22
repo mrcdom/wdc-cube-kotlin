@@ -62,7 +62,7 @@ A session has one connection. A new socket of the same id takes the session over
 
 ### A secure connection
 
-The handshake needs Web Crypto, which browsers give only to secure pages (HTTPS, or `localhost`). Without it the client cannot make its key, and a host refuses a handshake without one: the client sends nothing, does not reconnect, and tells the user the page needs a secure connection (the browser's alert, `{"id": -1, "args": ["This page needs a secure connection (HTTPS) to work."]}`; an application may supply its own text).
+Browsers give Web Crypto only to secure pages (HTTPS, or `localhost`). Without it — a page on plain HTTP — the client makes its key with a pure JavaScript cryptography of the same parameters (P-256, HKDF-SHA256, AES-256-GCM), and the session works as on HTTPS: the host cannot tell the two apart. Over plain HTTP that keeps the values from whoever only listens on the network; it does not keep them from whoever can change the traffic, who can change the page's script itself, and nothing authenticates the host's key: TLS does.
 
 ### The version
 
@@ -90,7 +90,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/02-events-and-released-views.json` | What the user typed goes with the event; scopes replaced; a released view dropped |
 | `client/03-unsupported-protocol.json` | A host of another version: the client stops and says the page is out of date |
 | `client/04-session-invalid.json` | Close code 4001: forget the id and reload; refused again, stop |
-| `client/05-no-web-crypto.json` | No Web Crypto: nothing sent, and the user told the page needs a secure connection |
+| `client/05-plain-http.json` | No Web Crypto (a page on plain HTTP): the session is secured all the same, with the pure JavaScript cryptography — the handshake carries the client's key, and what the page keeps goes and comes ciphered |
 | `client/06-session-taken-over.json` | Close code 4004: the client stops, and does not reconnect or reload |
 | `client/07-reconnection.json` | A socket that drops: one failed attempt, a new handshake, the unanswered requests again |
 | `client/08-answer-ahead-of-the-page.json` | A handshake answered with a request the page has not made: the next one is numbered after it |

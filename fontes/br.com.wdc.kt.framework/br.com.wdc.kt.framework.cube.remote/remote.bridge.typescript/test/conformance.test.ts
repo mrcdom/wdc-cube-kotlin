@@ -60,11 +60,14 @@ function withoutKeepAlives(message: Record<string, unknown>): Record<string, unk
   return Object.keys(message).every((key) => key === 'requestId') ? null : message
 }
 
+/** The host's Web Crypto: a fixture may take it from the page (`noWebCrypto`), never from the host it plays. */
+const hostSubtle = globalThis.crypto.subtle
+
 /** `"$serverKey"`: a new P-256 public key, as a host makes one to answer the handshake. */
 async function withServerKey(message: Record<string, unknown>) {
   if (message.serverKey === '$serverKey') {
-    const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
-    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey))
+    const pair = await hostSubtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
+    const spki = new Uint8Array(await hostSubtle.exportKey('spki', pair.publicKey))
     message.serverKey = btoa(String.fromCharCode(...spki))
   }
   return message

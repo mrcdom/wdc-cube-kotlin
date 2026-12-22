@@ -23,7 +23,6 @@ export type MessageKey =
   | 'browser.connectingInMinutes'
   | 'browser.connectingInSeconds'
   | 'browser.connectingNow'
-  | 'browser.insecure'
   | 'browser.missingHomeContent'
   | 'browser.notConnected'
   | 'browser.outdated'
@@ -130,7 +129,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'browser.connectingInMinutes': 'Connecting in {minutes}m {seconds}s...',
     'browser.connectingInSeconds': 'Connecting in {seconds}s...',
     'browser.connectingNow': 'Connecting now...',
-    'browser.insecure': 'This page needs a secure connection (HTTPS) to work.',
     'browser.missingHomeContent': 'Missing content for the home page',
     'browser.notConnected': 'Not connected.',
     'browser.outdated': 'This page is out of date. Reload it to continue.',
@@ -236,7 +234,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'browser.connectingInMinutes': 'Conectando em {minutes}min {seconds}s...',
     'browser.connectingInSeconds': 'Conectando em {seconds}s...',
     'browser.connectingNow': 'Conectando agora...',
-    'browser.insecure': 'Esta página precisa de uma conexão segura (HTTPS) para funcionar.',
     'browser.missingHomeContent': 'Falta o conteúdo da página inicial',
     'browser.notConnected': 'Sem conexão.',
     'browser.outdated': 'Esta página está desatualizada. Recarregue-a para continuar.',

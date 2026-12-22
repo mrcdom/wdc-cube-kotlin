@@ -1,14 +1,7 @@
 import * as history from 'history'
 
 import type { FormMapType } from './types.js'
-import {
-  NOOP_VOID,
-  CAUTHED,
-  BROWSER_VSID,
-  INSECURE_MESSAGE,
-  OUTDATED_MESSAGE,
-  TAKEN_OVER_MESSAGE,
-} from './constants.js'
+import { NOOP_VOID, CAUTHED, BROWSER_VSID, OUTDATED_MESSAGE, TAKEN_OVER_MESSAGE } from './constants.js'
 import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
@@ -53,8 +46,8 @@ export class ScopeCoordinator {
   isConnected = false
 
   /**
-   * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the browser
-   * can't secure the session, or another connection took the session over. Nothing more is sent; the browser's alert
+   * Whether this page stopped: the host refused this client's protocol version (the page is out of date), or another
+   * connection took the session over. Nothing more is sent; the browser's alert
    * says why, and its OK reloads the page.
    */
   outdated = false
@@ -243,12 +236,6 @@ export class ScopeCoordinator {
   outdatedMessage: string = OUTDATED_MESSAGE
 
   /**
-   * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): {@link INSECURE_MESSAGE}
-   * (English) unless the application gives it in the user's language.
-   */
-  insecureMessage: string = INSECURE_MESSAGE
-
-  /**
    * What the user is told when another connection took this page's session over (close code 4004: another tab with
    * the same session id): {@link TAKEN_OVER_MESSAGE} (English) unless the application gives it in the user's language.
    */
@@ -262,11 +249,6 @@ export class ScopeCoordinator {
   /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
   markOutdated() {
     this.stop(this.outdatedMessage)
-  }
-
-  /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
-  markInsecure() {
-    this.stop(this.insecureMessage)
   }
 
   /** This page can't go on ({@link outdated}): nothing more is sent, and the alert's OK reloads it. */

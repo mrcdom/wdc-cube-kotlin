@@ -29,6 +29,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @noble 2.x is ESM-only, with `.js` subpaths: the two bridges' imports, the Kotlin bridge's npm() and Java's move
+      # together, by hand (ADR 0075)
+      - dependency-name: "@noble/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

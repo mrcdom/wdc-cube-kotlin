@@ -273,12 +273,9 @@ export class FlushRequestContext {
         .startHandshake()
         .then(sendHello)
         .catch((error) => {
-          // without Web Crypto (a page on plain HTTP) the session can't be secured, and the host refuses a handshake
-          // without a key: stop, and tell the user why
-          console.warn('Remote bridge: no Web Crypto, the session cannot be secured', error)
-          app.markInsecure()
-          me.stopKeepAliveChecks()
-          me.setSubmitting(false)
+          // no key pair, so no handshake the host takes: this socket is a failed attempt, and the next one tries again
+          // (a page on plain HTTP has a key pair too, from the pure JavaScript cryptography)
+          console.warn('Remote bridge: the key pair of the handshake could not be made', error)
           socket.close()
         })
     }

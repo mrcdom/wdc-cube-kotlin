@@ -39,7 +39,6 @@ object MessageKeys {
     const val BrowserConnectingInMinutes = "browser.connectingInMinutes"
     const val BrowserConnectingInSeconds = "browser.connectingInSeconds"
     const val BrowserConnectingNow = "browser.connectingNow"
-    const val BrowserInsecure = "browser.insecure"
     const val BrowserMissingHomeContent = "browser.missingHomeContent"
     const val BrowserNotConnected = "browser.notConnected"
     const val BrowserOutdated = "browser.outdated"
@@ -178,9 +177,6 @@ fun Messages.browserConnectingInSeconds(seconds: Any?): String = text(MessageKey
 
 /** Connecting now... */
 fun Messages.browserConnectingNow(): String = text(MessageKeys.BrowserConnectingNow)
-
-/** This page needs a secure connection (HTTPS) to work. */
-fun Messages.browserInsecure(): String = text(MessageKeys.BrowserInsecure)
 
 /** Missing content for the home page */
 fun Messages.browserMissingHomeContent(): String = text(MessageKeys.BrowserMissingHomeContent)
@@ -463,7 +459,6 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "browser.connectingInMinutes" to "Connecting in {minutes}m {seconds}s...",
     "browser.connectingInSeconds" to "Connecting in {seconds}s...",
     "browser.connectingNow" to "Connecting now...",
-    "browser.insecure" to "This page needs a secure connection (HTTPS) to work.",
     "browser.missingHomeContent" to "Missing content for the home page",
     "browser.notConnected" to "Not connected.",
     "browser.outdated" to "This page is out of date. Reload it to continue.",
@@ -570,7 +565,6 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "browser.connectingInMinutes" to "Conectando em {minutes}min {seconds}s...",
     "browser.connectingInSeconds" to "Conectando em {seconds}s...",
     "browser.connectingNow" to "Conectando agora...",
-    "browser.insecure" to "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
     "browser.missingHomeContent" to "Falta o conteúdo da página inicial",
     "browser.notConnected" to "Sem conexão.",
     "browser.outdated" to "Esta página está desatualizada. Recarregue-a para continuar.",

@@ -42,9 +42,8 @@ The browser view shows the server's alert by its code: `-1` a text, `-2` an addr
 Store's unexpected error is not an alert: the root view shows the root's `errorMessage` as a toast over the screen when
 `errorSeq` changes, one per error; and the root's `dialogViewId` (a confirmation or an alert of the framework's
 `Dialogs`, one at a time) as a modal over the content, in `views/DialogViews.kt`. The texts
-the bridge itself shows when it stops — the page is out of date, was opened in another tab, or needs a secure
-connection — are given to it in `Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`,
-`browser.insecure`).
+the bridge itself shows when it stops — the page is out of date, or was opened in another tab — are given to it in
+`Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`).
 
 | View | vid | Events (form fields) |
 |------|-----|----------------------|

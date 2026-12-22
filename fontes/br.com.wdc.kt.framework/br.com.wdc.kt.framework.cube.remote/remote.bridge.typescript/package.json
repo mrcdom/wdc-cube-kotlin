@@ -58,5 +58,10 @@
     "prettier": "^3.8.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^1.2.0",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "^1.7.0"
   }
 }

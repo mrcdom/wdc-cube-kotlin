@@ -214,12 +214,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 val clientKey = try {
                     bridge.dataSecurity.startHandshake()
                 } catch (e: Throwable) {
-                    // without Web Crypto (a page on plain HTTP) the session can't be secured, and the host refuses a
-                    // handshake without a key: stop, and tell the user why
-                    console.warn("Remote bridge: no Web Crypto, the session cannot be secured", e)
-                    bridge.markInsecure()
-                    stopKeepAliveChecks()
-                    setSubmitting(false)
+                    // no key pair, so no handshake the host takes: this socket is a failed attempt, and the next one
+                    // tries again (a page on plain HTTP has a key pair too, from the pure JavaScript cryptography)
+                    console.warn("Remote bridge: the key pair of the handshake could not be made", e)
                     ws.close()
                     return@launch
                 }

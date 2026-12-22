@@ -46,9 +46,6 @@ class RemoteBridge(private val storageNamespace: String = "") {
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
 
-        /** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
-        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
-
         /** What the user is told when another connection took this page's session over (another tab with the same id). */
         const val TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
 
@@ -74,8 +71,8 @@ class RemoteBridge(private val storageNamespace: String = "") {
     }
 
     /**
-     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the
-     * browser can't secure the session, or another connection took the session over. Nothing more is sent; the
+     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), or another
+     * connection took the session over. Nothing more is sent; the
      * browser's alert says why, and its OK reloads the page.
      */
     var outdated = false
@@ -372,12 +369,6 @@ class RemoteBridge(private val storageNamespace: String = "") {
     var outdatedMessage: String = OUTDATED_MESSAGE
 
     /**
-     * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): [INSECURE_MESSAGE]
-     * (English) unless the application gives it in the user's language.
-     */
-    var insecureMessage: String = INSECURE_MESSAGE
-
-    /**
      * What the user is told when another connection took this page's session over (close code 4004: another tab with
      * the same session id): [TAKEN_OVER_MESSAGE] (English) unless the application gives it in the user's language.
      */
@@ -388,9 +379,6 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     /** Another connection took the session over: stop, and tell the user through the browser's alert. */
     internal fun markTakenOver() = stop(takenOverMessage)
-
-    /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
-    internal fun markInsecure() = stop(insecureMessage)
 
     /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
     private fun stop(message: String) {
