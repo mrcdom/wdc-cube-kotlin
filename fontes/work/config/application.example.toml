@@ -49,14 +49,11 @@
 
 [security]
 # JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote
-# view's session ids and the instances' shared key are derived from it too. Without it, the backend refuses to start,
-# unless insecure = true below. It must be a random value of at least 32 bytes — the output of `openssl rand -hex 32`,
-# for example: the backend refuses to start with a shorter one, and with the text shown here.
+# view's session ids and the instances' shared key are derived from it too. Without it, the backend uses the key of
+# this work directory, config/jwt.secret, made at random on the first start and read on every start after; set it
+# for cluster.peers, the same on every instance. It must be a random value of at least 32 bytes — the output of
+# `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
-
-# Starts without jwt.secret, for a local run only: a random key made at startup signs the sessions. Sign-in and the
-# API work as with a secret, but a restart signs everyone out, and cluster.peers is refused (one instance only).
-# insecure = false
 
 # Refresh token validity, in days, counted from the end of the access token it came with.
 # refresh.token.ttl.days = 7

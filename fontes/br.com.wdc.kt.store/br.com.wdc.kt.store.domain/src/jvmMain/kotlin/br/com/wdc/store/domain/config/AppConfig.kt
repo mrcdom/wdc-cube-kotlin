@@ -42,14 +42,18 @@ class AppConfig private constructor(
     companion object {
         private val LOG = Log.getLogger("AppConfig")
 
-        /** Reads the given configuration file; if it does not exist, everything takes its default. */
+        /**
+         * Reads the given configuration file; if it does not exist, everything takes its default. One that exists but
+         * cannot be read fails: its keys would silently take their defaults — a cluster's instance would start alone,
+         * with a key of its own.
+         */
         fun load(configFile: Path): AppConfig {
             if (Files.exists(configFile)) {
                 LOG.info("Loading configuration from {}", configFile.toAbsolutePath())
                 try {
                     return AppConfig(parseToml(Files.readString(configFile)))
                 } catch (e: java.io.IOException) {
-                    LOG.warn("Failed to read config file {}: {}", configFile, e.message)
+                    throw java.io.UncheckedIOException("The configuration file $configFile cannot be read", e)
                 }
             } else {
                 LOG.info("No config file found at {}, using defaults", configFile.toAbsolutePath())

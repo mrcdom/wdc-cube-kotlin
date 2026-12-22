@@ -28,9 +28,8 @@ object StoreApiDocs {
         `Authorization: Bearer <accessToken>`, except the session's, which give the token
         (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),
         and the product image. An action for some roles only says which in its summary, and refuses
-        anyone else with 403 `api.FORBIDDEN`. Without `security.jwt.secret` the server does not start, unless its
-        configuration says `security.insecure = true` (a local run): then it makes a secret of its own
-        at startup, and a restart signs everyone out.
+        anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without
+        it, with a key the server makes once and keeps in its work directory: security is always on.
         """.trimIndent()
 
     fun configure(config: OpenApiConfig) {

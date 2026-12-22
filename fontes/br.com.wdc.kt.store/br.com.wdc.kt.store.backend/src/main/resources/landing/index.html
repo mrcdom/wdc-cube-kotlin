@@ -20,8 +20,6 @@
       --muted: #5C6670;
       --border: #DDE3E8;
       --tag: #EEF2F5;
-      --warning-bg: #FFF4E0;
-      --warning-border: #F0C36D;
       --code-bg: #F0F3F6;
       --header-bg: var(--store-color-primary);
       --header-fg: var(--store-color-on-primary);
@@ -37,8 +35,6 @@
         --muted: #9AA5AE;
         --border: #2C353C;
         --tag: #232B31;
-        --warning-bg: #3A2D12;
-        --warning-border: #8A6A2A;
         --code-bg: #232B31;
         --header-bg: #0E3A4D;
         --header-fg: #E3F1F7;
@@ -77,13 +73,6 @@
     .lead { max-width: 720px; margin: 18px 0 0; font-size: 17px; opacity: 0.94; }
     h2 { font-size: 20px; margin: 40px 0 6px; }
     .section-lead { margin: 0 0 18px; color: var(--muted); max-width: 760px; }
-    .warning {
-      margin: 24px 0 0;
-      padding: 12px 16px;
-      background: var(--warning-bg);
-      border: 1px solid var(--warning-border);
-      border-radius: 10px;
-    }
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
@@ -146,7 +135,6 @@
 
 <main>
   <div class="wrap">
-    {{security-warning}}
 
     <h2>In the browser</h2>
     <p class="section-lead">

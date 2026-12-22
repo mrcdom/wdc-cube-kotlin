@@ -8,22 +8,29 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The backend starts only with a JWT secret that is one: at least 32 bytes, and not the example's text. Without any,
- * it starts only when the configuration says the run is insecure on purpose.
+ * The backend starts only with a JWT secret that is one: at least 32 bytes, and not the example's text. Without any, it
+ * uses the key its work directory keeps (`config/jwt.secret`), made and written on the first start without one.
  */
 class JwtSecretRuleTest {
 
     private val secretBefore = StoreConfig.jwtSecret
+    private val configDirBefore = StoreConfig.configDir
+    private val configDir = Files.createTempDirectory("config")
+
+    init {
+        StoreConfig.Internals.setConfigDir(configDir)
+    }
 
     @AfterTest
     fun restoreTheSecret() {
         StoreConfig.Internals.setJwtSecret(secretBefore)
+        StoreConfig.Internals.setConfigDir(configDirBefore)
+        configDir.toFile().deleteRecursively()
     }
 
     /** The backend's context for a configuration with [secret] and the given `[security]` lines. */
@@ -82,41 +89,66 @@ class JwtSecretRuleTest {
         val example = assertFailsWith<IllegalStateException> { contextWith(secret = JwtSecretRule.EXAMPLE_VALUE).start() }
         assertTrue("example configuration" in example.message!!, example.message)
 
-        // saying the run is insecure does not make a weak secret a good one: the API would look protected
-        val insecureToo = assertFailsWith<IllegalStateException> {
-            contextWith("only-twenty-two-bytes!", "insecure = true").start()
-        }
-        assertTrue("at least 32 bytes" in insecureToo.message!!, insecureToo.message)
     }
 
     @Test
-    fun withoutASecret_theBackendStartsOnlyWhenToldTheRunIsInsecure() {
-        val refused = assertFailsWith<IllegalStateException> { contextWith(secret = null).requireSecurityOrInsecure() }
-        assertTrue("security.jwt.secret is not set" in refused.message!!, refused.message)
-        assertFailsWith<IllegalStateException> { contextWith("   ", "insecure = false").requireSecurityOrInsecure() }
+    fun withoutASecret_theWorkDirectoryMakesAKeyOnce_andKeepsIt() {
+        val first = contextWith(secret = null)
+        first.requireSecret()
+        val made = StoreConfig.jwtSecret!!
+        assertNull(JwtSecretRule.refusalOf(made))
+        val file = configDir.resolve(JwtSecretRule.FILE_NAME)
+        assertEquals(made, Files.readString(file).trim(), "written to config/jwt.secret")
+        if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
+            assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        }
 
-        for (none in listOf(null, "")) {
-            val local = contextWith(none, "insecure = true")
-            local.requireSecurityOrInsecure()
-            // a key of its own, made now: one that passes the rule, and another on each run
-            val made = StoreConfig.jwtSecret!!
-            assertTrue(local.keyMadeAtStartup)
-            assertNull(JwtSecretRule.refusalOf(made))
-            assertNotEquals(made, contextWith(none, "insecure = true").also { it.requireSecurityOrInsecure() }.let { StoreConfig.jwtSecret })
+        assertEquals(listOf(JwtSecretRule.FILE_NAME), Files.list(configDir).use { it.map { f -> f.fileName.toString() }.toList() }, "no temporary file left")
+
+        // the next start reads it: the sessions outlive a restart
+        for (none in listOf(null, "", "   ")) {
+            contextWith(none).requireSecret()
+            assertEquals(made, StoreConfig.jwtSecret)
         }
     }
 
     @Test
-    fun aLocalRun_isOneInstance() {
+    fun aKeyFileWrittenByHand_isReadAsItIs() {
+        Files.writeString(configDir.resolve(JwtSecretRule.FILE_NAME), "0123456789abcdef0123456789abcdef\r\n")
+        contextWith(secret = null).requireSecret()
+        assertEquals("0123456789abcdef0123456789abcdef", StoreConfig.jwtSecret)
+    }
+
+    @Test
+    fun aKeyFileThatIsNoSecret_isRefused_namingTheFile() {
+        val file = configDir.resolve(JwtSecretRule.FILE_NAME)
+        for (none in listOf("short\n", "", JwtSecretRule.EXAMPLE_VALUE)) {
+            Files.writeString(file, none)
+            val refused = assertFailsWith<IllegalStateException> { contextWith(secret = null).requireSecret() }
+            assertTrue(file.toString() in refused.message!!, refused.message)
+        }
+    }
+
+    @Test
+    fun aNameTakenByWhatIsNoFile_isRefused_notLoopedOn() {
+        // a link to nothing: the name is taken, and there is no key behind it
+        Files.createSymbolicLink(configDir.resolve(JwtSecretRule.FILE_NAME), configDir.resolve("nowhere"))
+        val refused = assertFailsWith<IllegalStateException> { contextWith(secret = null).requireSecret() }
+        assertTrue("is not a file" in refused.message!!, refused.message)
+    }
+
+    @Test
+    fun aKeyOfOneWorkDirectory_isNoOtherInstances() {
         val refused = assertFailsWith<IllegalStateException> {
-            contextWith(null, "insecure = true", "[cluster]", "peers = [\"http://127.0.0.1:9999\"]").requireSecurityOrInsecure()
+            contextWith(null, "[cluster]", "peers = [\"http://127.0.0.1:9999\"]").requireSecret()
         }
         assertTrue("cluster.peers needs security.jwt.secret" in refused.message!!, refused.message)
+        assertFalse(Files.exists(configDir.resolve(JwtSecretRule.FILE_NAME)), "no key made for a mesh")
     }
 
     @Test
-    fun aGoodSecret_passesTheCheck() {
-        contextWith(secret = "0123456789abcdef0123456789abcdef").requireSecurityOrInsecure()
-        contextWith("0123456789abcdef0123456789abcdef", "insecure = true").requireSecurityOrInsecure()
+    fun aGoodSecret_passesTheCheck_andNoKeyIsMade() {
+        contextWith(secret = "0123456789abcdef0123456789abcdef").requireSecret()
+        assertFalse(Files.exists(configDir.resolve(JwtSecretRule.FILE_NAME)))
     }
 }

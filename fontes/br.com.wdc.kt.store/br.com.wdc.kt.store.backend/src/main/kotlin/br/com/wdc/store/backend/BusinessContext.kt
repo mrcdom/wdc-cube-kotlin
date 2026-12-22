@@ -43,13 +43,6 @@ class BusinessContext(private val config: AppConfig) {
     lateinit var observability: Observability
         private set
 
-    /**
-     * `true` when no `security.jwt.secret` was set and the run is a local one (`security.insecure = true`): the key that
-     * signs the sessions was made at startup ([requireSecurityOrInsecure]).
-     */
-    var keyMadeAtStartup: Boolean = false
-        private set
-
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
     private val peers: List<String> = config.getList("cluster.peers")
 
@@ -61,7 +54,7 @@ class BusinessContext(private val config: AppConfig) {
     }
 
     fun start() {
-        requireSecurityOrInsecure()
+        requireSecret()
         try {
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
@@ -94,8 +87,8 @@ class BusinessContext(private val config: AppConfig) {
             val remoteApps = RemoteRootPresenter.REGISTRY.startCleanup(scheduledExecutor)
             cleanUp.push { remoteApps.close() }
 
-            // set, or made at startup for a local run ([requireSecurityOrInsecure]): security is always on
-            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor made" }
+            // set, or the work directory's own ([requireSecret]): security is always on
+            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
             val cluster = createCluster(jwtSecret)
             // the remote view's session ids are signed with a key every instance of this configuration shares
             RemoteAppSecurity.useKey(RemoteSigningKey.from(jwtSecret))
@@ -125,30 +118,28 @@ class BusinessContext(private val config: AppConfig) {
      * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
      * ([JwtSecretRule]) — too short, or the example's text, and the backend does not start.
      *
-     * Without it the backend starts only when `security.insecure = true` says it is a local run, and then makes a key
-     * of its own ([JwtSecretRule.generate]): the sign-in, the tokens and the actions work as with a secret, but a
-     * restart signs everyone out (the tokens and the stored sessions were the old key's), and no other instance can
-     * share the key — so `cluster.peers` is refused.
+     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretRule.ofWorkDirectory]),
+     * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
+     * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
      */
-    internal fun requireSecurityOrInsecure() {
+    internal fun requireSecret() {
         val jwtSecret = StoreConfig.jwtSecret
         if (!jwtSecret.isNullOrBlank()) {
             JwtSecretRule.require(jwtSecret)
             return
         }
-        check(config.getBoolean("security.insecure", false)) {
-            "security.jwt.secret is not set: the sessions would have no key to sign them with. " +
-                "Set it, or set security.insecure = true for a local run only"
-        }
         check(peers.isEmpty()) {
-            "cluster.peers needs security.jwt.secret: the instances prove to each other a key derived from it"
+            "cluster.peers needs security.jwt.secret, the same on every instance: the instances prove to each other a " +
+                "key derived from it"
         }
-        StoreConfig.Internals.setJwtSecret(JwtSecretRule.generate())
-        keyMadeAtStartup = true
-        LOG.warn(
-            "security.insecure: no security.jwt.secret, so a key made at startup signs the sessions; " +
-                "a restart signs everyone out, and this instance is the only one",
-        )
+        val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
+        val (secret, made) = JwtSecretRule.ofWorkDirectory(configDir)
+        StoreConfig.Internals.setJwtSecret(secret)
+        if (made) {
+            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretRule.FILE_NAME))
+        } else {
+            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretRule.FILE_NAME))
+        }
     }
 
     /**

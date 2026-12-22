@@ -5,7 +5,6 @@ test('the root is the landing page, with every web client deployed', async ({ pa
   await expect(page.getByRole('heading', { name: 'WDC Store' })).toBeVisible()
   await expect(page.locator('article.card')).toHaveCount(4)
   await expect(page.locator('article.card.available')).toHaveCount(4)
-  await expect(page.getByText('Local run')).toHaveCount(0)
 })
 
 test('an unknown path comes back to the landing page', async ({ page }) => {

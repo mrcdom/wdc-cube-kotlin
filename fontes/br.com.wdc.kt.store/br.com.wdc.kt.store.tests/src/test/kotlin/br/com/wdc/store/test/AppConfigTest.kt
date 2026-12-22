@@ -154,4 +154,12 @@ class AppConfigTest {
         assertEquals(emptyList(), config.getList("cluster.peers"))
         assertNull(AppConfig.empty().get("server.port"))
     }
+
+    @Test
+    fun aFileThatCannotBeRead_fails_insteadOfTakingTheDefaults() {
+        // a folder where the file should be: it exists, and it cannot be read as one
+        val unreadable = Files.createDirectory(Files.createTempDirectory("bad-config").resolve("application.toml"))
+
+        kotlin.test.assertFailsWith<java.io.UncheckedIOException> { AppConfig.load(unreadable) }
+    }
 }

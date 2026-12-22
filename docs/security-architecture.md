@@ -74,7 +74,7 @@ The backend's key is `security.jwt.secret` in `config/application.toml` of its w
 
 **The secret has to be one.** The backend refuses to start with a `security.jwt.secret` shorter than 32 bytes (of its UTF-8 text), or equal to the text the example configuration shows (`JwtSecretRule`, checked by `BusinessContext` before anything else starts): the secret signs the access tokens with HMAC-SHA256, and the keys that make an unknown user's salt, sign the remote view's session ids and let the instances of a cluster recognise each other are derived from it — a short one can be guessed off line from a single token. The start-up error names the key and the rule, never the value. `openssl rand -hex 32` gives one.
 
-Without the secret the backend **refuses to start**, unless `security.insecure = true` says it is a local run. Then it makes a random key at startup (`JwtSecretRule.generate`, in `BusinessContext.requireSecurityOrInsecure`) and logs a warning, and the landing page says so: sign-in, tokens and actions work as with a secret, but a restart signs everyone out (the tokens and stored sessions were the old key's), and `cluster.peers` is refused, since no other instance can share the key. There is no mode with an open API.
+Without the secret the backend uses **the key its work directory keeps**, `config/jwt.secret` (`JwtSecretRule.ofWorkDirectory`, in `BusinessContext.requireSecret`). The first start without one makes it at random, writes it readable by its owner only, and logs a warning; every start after reads it, so the sessions outlive a restart. A file whose key breaks the rule is refused as a configured one would be. The key is that work directory's alone, so `cluster.peers` is refused without the secret. There is one way to run, and no mode with an open API ([ADR 0067](adr/0067-a-work-directory-keeps-its-own-key.md)).
 
 ---
 
@@ -118,7 +118,7 @@ The login is SCRAM-SHA-256 (RFC 5802, RFC 7677), the scheme PostgreSQL uses, run
 - The browser gets the login at the registry's next flush (every 50 ms); a page whose socket is down gets it when it reconnects within the session's life (3 minutes; later it gets a new session, at the login).
 - **When notices between instances may have been missed** (the mesh's connection or the PostgreSQL listener's came back), nobody knows whose sessions ended meanwhile. The instance has already dropped every session it held in memory (below), and each remote application then asks after its session the same way (`RemoteRootPresenter.signOutUserIfChanged`), which now reads the database: it is signed out if its session no longer stands. The check costs one query per signed-in remote view each time it runs.
 
-On a local run without `security.jwt.secret` (`security.insecure = true`) all of this works the same; only the key is the process's own.
+Without `security.jwt.secret` all of this works the same; only the key is the work directory's own.
 
 ### Sessions and tokens
 

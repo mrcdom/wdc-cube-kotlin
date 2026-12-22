@@ -55,7 +55,7 @@ object StoreConfig {
     object Internals {
 
         fun setWorkDir(path: Path) { StoreConfig.workDir = path }
-        fun setConfigDir(path: Path) { StoreConfig.configDir = path }
+        fun setConfigDir(path: Path?) { StoreConfig.configDir = path }
         fun setDataDir(path: Path) { StoreConfig.dataDir = path }
         fun setLogDir(path: Path) { StoreConfig.logDir = path }
         fun setTmpDir(path: Path) { StoreConfig.tmpDir = path }

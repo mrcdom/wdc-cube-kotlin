@@ -72,5 +72,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0064](0064-a-navigation-walks-the-whole-path-and-the-presenters-change-at-once.md) | A navigation walks the whole path, and the presenters change at once | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) |
 | [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) | The actions answer and record alike in process and over REST | Accepted; amends [0024](0024-a-call-is-carried-out-once.md), [0044](0044-the-store-calls-actions.md), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) |
 | [0066](0066-the-runner-renews-the-session.md) | The runner renews the session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
+| [0067](0067-a-work-directory-keeps-its-own-key.md) | A work directory keeps its own key | Accepted; amends [0044](0044-the-store-calls-actions.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
