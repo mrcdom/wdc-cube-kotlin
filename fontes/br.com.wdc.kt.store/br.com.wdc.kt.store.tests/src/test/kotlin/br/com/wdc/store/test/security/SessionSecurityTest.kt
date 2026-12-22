@@ -56,7 +56,7 @@ class SessionSecurityTest {
     fun aRefreshToken_worksInsideItsWindow_andNotAfterIt() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val first = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         clock.now = clock.now.plus(Duration.ofDays(3))
         val second = cache.refresh(first.refreshToken)
@@ -84,7 +84,7 @@ class SessionSecurityTest {
     @Test
     fun aRefreshToken_isSpentOnce_evenByCallsThatArriveTogether() {
         val cache = cache()
-        val first = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
 
@@ -96,7 +96,7 @@ class SessionSecurityTest {
     @Test
     fun aRefreshToken_isSpentOnce_acrossInstances() {
         val instances = listOf(cache(), cache())
-        val first = instances[0].createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = instances[0].createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         // the second instance knows the session only from the database
         val sessions = together(8) { i -> instances[i % 2].refresh(first.refreshToken) }.filterNotNull()
@@ -108,7 +108,7 @@ class SessionSecurityTest {
     fun evictExpired_dropsTheSessionsPastTheirWindow_fromTheDatabase() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val session = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val session = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         clock.now = clock.now.plus(Duration.ofDays(8))
         cache.evictExpired()

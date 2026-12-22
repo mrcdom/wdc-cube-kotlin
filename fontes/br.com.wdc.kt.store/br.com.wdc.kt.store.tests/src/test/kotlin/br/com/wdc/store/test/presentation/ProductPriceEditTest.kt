@@ -72,7 +72,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
     @Test
     fun aCustomer_isNotOffered_andIsRefusedWhenAskingAnyway() = runBlocking {
-        val product = openTheBall("fulano")
+        val product = openTheBall("jdoe")
         assertFalse(product.priceEditable, "a customer is not offered the editor")
 
         // a client that sends the event anyway: the server checks the role
@@ -87,7 +87,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
     @Test
     fun anOfferTheServerRefuses_isNotMadeAgain() = runBlocking {
-        openTheBall("fulano")
+        openTheBall("jdoe")
         // the screen believes the user is an admin (roles changed without ending the session); the server does not
         app.subject!!.roles = setOf("CUSTOMER", "ADMIN")
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.COFFEE_MAKER_ID)

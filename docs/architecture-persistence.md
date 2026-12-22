@@ -358,7 +358,7 @@ cd fontes
 ```
 
 - `testPostgres` starts an embedded PostgreSQL by itself. With `STORE_TEST_PG_URL` (and `STORE_TEST_PG_USER`, `STORE_TEST_PG_PASSWORD`) it uses that server — **and deletes its data**; point it at a dedicated schema with `?currentSchema=…`.
-- `RestTestEnvironment(name)` serves what the server serves over HTTP (`StoreApiRoutes`), always with security on; `env.actionsAs("fulano")` (or `loginAs`) signs a client in, `anonymousActions()` does not, and the repositories it exposes are the server's own, in process, to arrange the data and check what a call wrote.
+- `RestTestEnvironment(name)` serves what the server serves over HTTP (`StoreApiRoutes`), always with security on; `env.actionsAs("jdoe")` (or `loginAs`) signs a client in, `anonymousActions()` does not, and the repositories it exposes are the server's own, in process, to arrange the data and check what a call wrote.
 - `LiveBackendSmokeTest` exercises a running backend the way an HTTP client would (sign-in, catalog and image, checkout, statement and receipt). It only runs with `STORE_LIVE_BACKEND_URL` set, and writes a purchase to that backend.
 
 Beside the written cases, two groups of **generated properties** (kotest-property) run with the suite, on both databases:

@@ -76,7 +76,7 @@ class LoginThrottleTest {
             Thread.ofVirtual().start {
                 start.await()
                 try {
-                    LoginThrottle(clock = clock).attempt("fulano")
+                    LoginThrottle(clock = clock).attempt("jdoe")
                     passed.incrementAndGet()
                 } catch (_: TooManyRequestsException) {
                     refused.incrementAndGet()
@@ -92,72 +92,72 @@ class LoginThrottleTest {
 
     @Test
     fun anAttempt_isCountedBeforeItIsJudged_andASuccessClearsIt() {
-        repeat(6) { throttle.attempt("fulano") }
-        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("fulano") }.retryAfterSeconds)
+        repeat(6) { throttle.attempt("jdoe") }
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }.retryAfterSeconds)
         // a refused attempt is not counted: the wait does not grow by knocking
-        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("fulano") }.retryAfterSeconds)
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }.retryAfterSeconds)
 
         clock.now = clock.now.plusSeconds(31)
-        throttle.attempt("fulano")
-        throttle.succeeded("fulano")
-        repeat(6) { throttle.attempt("fulano") }
+        throttle.attempt("jdoe")
+        throttle.succeeded("jdoe")
+        repeat(6) { throttle.attempt("jdoe") }
     }
 
     @Test
     fun fiveFailuresAreFree_thenEachOneWaits_doublingTheWait() {
-        repeat(5) { throttle.check("fulano"); throttle.failed("fulano") }
-        throttle.check("fulano")
+        repeat(5) { throttle.check("jdoe"); throttle.failed("jdoe") }
+        throttle.check("jdoe")
 
-        throttle.failed("fulano")
-        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.check("fulano") }.retryAfterSeconds)
-        assertFailsWith<TooManyRequestsException> { throttle.check("FULANO ") }
+        throttle.failed("jdoe")
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
+        assertFailsWith<TooManyRequestsException> { throttle.check("JDOE ") }
 
         clock.now = clock.now.plusSeconds(31)
-        throttle.check("fulano")
-        throttle.failed("fulano")
-        assertEquals(60, assertFailsWith<TooManyRequestsException> { throttle.check("fulano") }.retryAfterSeconds)
+        throttle.check("jdoe")
+        throttle.failed("jdoe")
+        assertEquals(60, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
 
-        throttle.check("beotrano")
+        throttle.check("jroe")
     }
 
     @Test
     fun aSuccess_clearsTheCount_andAnHourForgetsIt() {
-        repeat(6) { throttle.failed("fulano") }
-        throttle.succeeded("fulano")
-        throttle.check("fulano")
+        repeat(6) { throttle.failed("jdoe") }
+        throttle.succeeded("jdoe")
+        throttle.check("jdoe")
 
-        repeat(5) { throttle.failed("beotrano") }
+        repeat(5) { throttle.failed("jroe") }
         clock.now = clock.now.plus(Duration.ofMinutes(61))
-        throttle.failed("beotrano")
-        throttle.check("beotrano")
+        throttle.failed("jroe")
+        throttle.check("jroe")
     }
 
     @Test
     fun theWait_hasACeiling() {
-        repeat(30) { throttle.failed("fulano") }
-        assertEquals(15 * 60, assertFailsWith<TooManyRequestsException> { throttle.check("fulano") }.retryAfterSeconds)
+        repeat(30) { throttle.failed("jdoe") }
+        assertEquals(15 * 60, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
     }
 
     @Test
     fun failuresOnTwoInstances_countAsOne() {
         val other = LoginThrottle(clock = clock)
-        repeat(3) { throttle.failed("fulano") }
-        repeat(3) { other.failed("fulano") }
+        repeat(3) { throttle.failed("jdoe") }
+        repeat(3) { other.failed("jdoe") }
 
-        assertFailsWith<TooManyRequestsException> { throttle.check("fulano") }
-        assertFailsWith<TooManyRequestsException> { other.check("fulano") }
+        assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }
+        assertFailsWith<TooManyRequestsException> { other.check("jdoe") }
 
-        other.succeeded("fulano")
-        throttle.check("fulano")
+        other.succeeded("jdoe")
+        throttle.check("jdoe")
     }
 
     @Test
     fun failuresAtTheSameTime_areAllCounted() {
-        val threads = (1..20).map { Thread.ofVirtual().start { LoginThrottle(clock = clock).failed("fulano") } }
+        val threads = (1..20).map { Thread.ofVirtual().start { LoginThrottle(clock = clock).failed("jdoe") } }
         threads.forEach { it.join() }
 
         val failures = StoreDSLContext.BEAN.get().select(EN_LOGIN_FAILURE.FAILURES).from(EN_LOGIN_FAILURE)
-            .where(EN_LOGIN_FAILURE.USERNAME.eq("fulano")).fetchOne(EN_LOGIN_FAILURE.FAILURES)
+            .where(EN_LOGIN_FAILURE.USERNAME.eq("jdoe")).fetchOne(EN_LOGIN_FAILURE.FAILURES)
         assertEquals(20, failures)
     }
 
@@ -170,7 +170,7 @@ class LoginThrottleTest {
 
     @Test
     fun evictExpired_dropsTheForgottenFailures() {
-        repeat(6) { throttle.failed("fulano") }
+        repeat(6) { throttle.failed("jdoe") }
         clock.now = clock.now.plus(Duration.ofMinutes(61))
         throttle.evictExpired()
         assertEquals(0, StoreDSLContext.BEAN.get().fetchCount(EN_LOGIN_FAILURE))
@@ -219,13 +219,13 @@ class ScramLoginTest {
 
     @Test
     fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier(): Unit = runBlocking {
-        val result = assertNotNull(client().login("fulano", "fulano"))
+        val result = assertNotNull(client().login("jdoe", "jdoe"))
         assertTrue(result.serverSignature!!.isNotEmpty())
     }
 
     @Test
     fun aWrongPassword_isRefused(): Unit = runBlocking {
-        assertNull(client().login("fulano", "not-the-password"))
+        assertNull(client().login("jdoe", "not-the-password"))
     }
 
     @Test
@@ -233,7 +233,7 @@ class ScramLoginTest {
         val ghost = client().challenge("ghost")
         assertEquals(ghost.salt, client().challenge("ghost").salt, "the same made-up salt every time")
         assertEquals(ScramVerifier.DEFAULT_ITERATIONS, ghost.iterations)
-        assertNotEquals(client().challenge("fulano").salt, ghost.salt)
+        assertNotEquals(client().challenge("jdoe").salt, ghost.salt)
 
         assertNull(client().login("ghost", "anything"), "refused like a wrong password")
     }
@@ -243,35 +243,35 @@ class ScramLoginTest {
         // the made-up salt comes from the name exactly as the user is looked up by: were one normalised and not the
         // other, a space added would change the salt of a user that exists and not of one that does not (or the reverse)
         fun salt(name: String) = runBlocking { client().challenge(name).salt }
-        assertEquals(salt("ghost") == salt("ghost "), salt("fulano") == salt("fulano "))
-        assertEquals(salt("ghost") == salt("Ghost"), salt("fulano") == salt("Fulano"))
+        assertEquals(salt("ghost") == salt("ghost "), salt("jdoe") == salt("jdoe "))
+        assertEquals(salt("ghost") == salt("Ghost"), salt("jdoe") == salt("Jdoe"))
     }
 
     @Test
     fun aLoginTypedAnotherWay_isTheSameLogin_toTheChallenge(): Unit = runBlocking {
         // asked of the service itself: the challenge action counts the requests of one address
         val server = AuthenticationService.BEAN.get()
-        val fulano = server.challenge("fulano").salt
+        val jdoe = server.challenge("jdoe").salt
         val ghost = server.challenge("ghost").salt
         // the user's own salt, however the login is typed — and an unknown name behaves the same
-        assertEquals(fulano, server.challenge("Fulano").salt)
-        assertEquals(fulano, server.challenge("  FULANO ").salt)
+        assertEquals(jdoe, server.challenge("Jdoe").salt)
+        assertEquals(jdoe, server.challenge("  JDOE ").salt)
         assertEquals(ghost, server.challenge("Ghost").salt)
         assertEquals(ghost, server.challenge("  GHOST ").salt)
-        assertNotEquals(fulano, ghost)
+        assertNotEquals(jdoe, ghost)
     }
 
     @Test
     fun aLoginTypedAnotherWay_signsInAsTheSameUser(): Unit = runBlocking {
-        for (typed in listOf("Fulano", " fulano ", "FULANO")) {
-            val result = assertNotNull(client().login(typed, "fulano"), typed)
+        for (typed in listOf("Jdoe", " jdoe ", "JDOE")) {
+            val result = assertNotNull(client().login(typed, "jdoe"), typed)
             assertTrue(result.serverSignature!!.isNotEmpty())
             // the session is the user's, and carries the login as it is stored, not as it was typed
             val session = assertNotNull(AuthenticationService.BEAN.get().resolveToken(result.accessToken))
-            assertEquals(DBReset.FULANO_ID, session.userId)
-            assertEquals("fulano", session.userName)
+            assertEquals(DBReset.JOHN_DOE_ID, session.userId)
+            assertEquals("jdoe", session.userName)
         }
-        assertNull(client().login("Fulano", "Fulano"), "the password is still compared as typed")
+        assertNull(client().login("Jdoe", "Jdoe"), "the password is still compared as typed")
     }
 
     @Test
@@ -279,19 +279,19 @@ class ScramLoginTest {
         val server = AuthenticationService.BEAN.get()
         val scram = Scram(JceCryptoProvider())
 
-        val challenge = server.challenge("Fulano ")
+        val challenge = server.challenge("Jdoe ")
         val signedIn = server.login(
-            userName = "fulano",
-            proof = scram.respond("fulano", "fulano", challenge).proof,
+            userName = "jdoe",
+            proof = scram.respond("jdoe", "jdoe", challenge).proof,
             nonce = challenge.nonce,
         )
         assertNotNull(signedIn, "the nonce is the user's, however the login is typed")
 
-        val another = server.challenge("Fulano ")
-        val beotrano = server.challenge("beotrano")
-        val stolen = scram.respond("beotrano", "beotrano", ChallengeResult(another.nonce, beotrano.salt, beotrano.iterations, beotrano.expiresAt))
+        val another = server.challenge("Jdoe ")
+        val jroe = server.challenge("jroe")
+        val stolen = scram.respond("jroe", "jroe", ChallengeResult(another.nonce, jroe.salt, jroe.iterations, jroe.expiresAt))
         val refused = server.login(
-            userName = "beotrano",
+            userName = "jroe",
             proof = stolen.proof,
             nonce = another.nonce,
         )
@@ -302,8 +302,8 @@ class ScramLoginTest {
     fun aSignInProvedWithAPasswordThatChangedMeanwhile_makesNoSession() {
         val server = AuthenticationService.BEAN.get()
         val dsl = StoreDSLContext.BEAN.get()
-        val challenge = runBlocking { server.challenge("fulano") }
-        val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
+        val challenge = runBlocking { server.challenge("jdoe") }
+        val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
 
         // the password changes after the proof was checked and before the session is stored: the change ended the
         // sessions it found, and this one was not there yet
@@ -314,14 +314,14 @@ class ScramLoginTest {
             override fun executeStart(ctx: org.jooq.ExecuteContext) {
                 if (!changed && ctx.query() is org.jooq.Insert<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
                     changed = true
-                    dsl.update(EN_USER).set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("another")).where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+                    dsl.update(EN_USER).set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("another")).where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
                 }
             }
         }))
         val signedIn = try {
             runBlocking {
                 server.login(
-                    userName = "fulano",
+                    userName = "jdoe",
                     proof = proof,
                     nonce = challenge.nonce,
                 )
@@ -332,7 +332,7 @@ class ScramLoginTest {
 
         assertTrue(changed)
         assertNull(signedIn, "signed in with what the password no longer is, so not signed in")
-        assertEquals(0, dsl.fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertEquals(0, dsl.fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
     }
 
     @Test
@@ -347,18 +347,18 @@ class ScramLoginTest {
     @Test
     fun aNonce_isForTheUserItWasMadeFor_andForOneAttempt(): Unit = runBlocking {
         val auth = client()
-        val fulano = auth.challenge("fulano")
-        val beotranosNonce = auth.challenge("beotrano").nonce
+        val jdoe = auth.challenge("jdoe")
+        val jroesNonce = auth.challenge("jroe").nonce
         val scram = Scram(JceCryptoProvider())
 
-        // fulano's right proof, over a nonce made for someone else
-        val stolen = scram.respond("fulano", "fulano", ChallengeResult(beotranosNonce, fulano.salt, fulano.iterations, fulano.expiresAt))
-        assertNull(auth.login("fulano", stolen.proof, beotranosNonce))
+        // jdoe's right proof, over a nonce made for someone else
+        val stolen = scram.respond("jdoe", "jdoe", ChallengeResult(jroesNonce, jdoe.salt, jdoe.iterations, jdoe.expiresAt))
+        assertNull(auth.login("jdoe", stolen.proof, jroesNonce))
 
         // the right proof over the right nonce: once
-        val proof = scram.respond("fulano", "fulano", fulano).proof
-        assertNotNull(auth.login("fulano", proof, fulano.nonce))
-        assertNull(auth.login("fulano", proof, fulano.nonce), "a nonce is used up")
+        val proof = scram.respond("jdoe", "jdoe", jdoe).proof
+        assertNotNull(auth.login("jdoe", proof, jdoe.nonce))
+        assertNull(auth.login("jdoe", proof, jdoe.nonce), "a nonce is used up")
     }
 
     @Test
@@ -366,18 +366,18 @@ class ScramLoginTest {
         // two backend instances on the same database: the nonce is there, not in one instance's memory
         val instanceA = AuthenticationService.BEAN.get()
         val instanceB = AuthenticationServiceImpl(jwtSecret = "scram-login-secret-0123456789-0123")
-        val challenge = instanceA.challenge("fulano")
-        val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
+        val challenge = instanceA.challenge("jdoe")
+        val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
 
         val signedIn = instanceB.login(
-            userName = "fulano",
+            userName = "jdoe",
             proof = proof,
             nonce = challenge.nonce,
         )
         assertNotNull(signedIn, "the other instance knows the nonce")
 
         val again = instanceA.login(
-            userName = "fulano",
+            userName = "jdoe",
             proof = proof,
             nonce = challenge.nonce,
         )
@@ -386,15 +386,15 @@ class ScramLoginTest {
 
     @Test
     fun manyFailuresOnOneUser_makeItWait_evenWithTheRightPassword(): Unit = runBlocking {
-        repeat(6) { assertNull(client().login("beotrano", "wrong-$it")) }
-        val e = assertFailsWith<ApiException> { client().login("beotrano", "beotrano") }
+        repeat(6) { assertNull(client().login("jroe", "wrong-$it")) }
+        val e = assertFailsWith<ApiException> { client().login("jroe", "jroe") }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
         assertNotNull(e.params["seconds"], "with the seconds to wait")
     }
 
     @Test
     fun theRefusalOfAWrongPassword_isTyped() {
-        assertFailsWith<UnauthenticatedException> { env.loginAs("fulano", "not-the-password") }
+        assertFailsWith<UnauthenticatedException> { env.loginAs("jdoe", "not-the-password") }
     }
 }
 
@@ -419,9 +419,9 @@ class InProcessLoginThrottleTest {
         AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
         try {
             val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
-            assertNotNull(session.signIn(userName = "fulano", password = "fulano"))
-            repeat(6) { assertNull(session.signIn(userName = "fulano", password = "wrong-$it")) }
-            val e = assertFailsWith<ApiException> { session.signIn(userName = "fulano", password = "fulano") }
+            assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
+            repeat(6) { assertNull(session.signIn(userName = "jdoe", password = "wrong-$it")) }
+            val e = assertFailsWith<ApiException> { session.signIn(userName = "jdoe", password = "jdoe") }
             assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
             assertNotNull(e.params["seconds"])
         } finally {

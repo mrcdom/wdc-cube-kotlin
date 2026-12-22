@@ -164,7 +164,7 @@ export default BaseViewClass.FC(CartViewClass, '7eb485e5f843')
 // :: CartItemView: one row of the cart, a view of its own
 
 export type CartItemScope = {
-  productId: number
+  id: number
   name?: string
   price: number
   quantity: number
@@ -256,4 +256,4 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   }
 }
 
-export const CartItemView = BaseViewClass.FC(CartItemViewClass, '5d9e3c7a1f42')
+export const CartItemView = BaseViewClass.FC(CartItemViewClass, 'c8a1f0e2b7d4')

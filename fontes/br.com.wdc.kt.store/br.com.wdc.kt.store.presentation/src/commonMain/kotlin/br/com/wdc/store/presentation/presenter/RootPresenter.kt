@@ -349,20 +349,6 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         }
     }
 
-    /**
-     * The user's session ended without the user asking: the user is forgotten and goes to the login, with a word on
-     * why. Nothing happens without a user. Where the presenters run on the server (a remote view), the host asks for
-     * it when the user's sessions are ended. It navigates: call it as an action of the application
-     * ([launchNavigation]), never in the middle of another.
-     */
-    suspend fun expireSession() {
-        if (subject == null || released) return
-        LOG.info("The session of user {} expired", subject?.id)
-        session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
-        forgetSubject()
-        goToLoginExpired()
-    }
-
     /** Forgets who is signed in, the session and the persistent token; the saved cart stays. */
     private fun forgetSubject() {
         subject = null

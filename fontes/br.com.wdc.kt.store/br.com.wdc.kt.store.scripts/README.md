@@ -47,8 +47,8 @@ DBCreate()
 
 Empties the tables in the right order (respecting foreign keys) and inserts sample data. What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
 
-- **Users**: `admin` (John Smith, role ADMIN), `fulano` (John Doe) and `beotrano` (Jane Roe), both CUSTOMER; each one's password is its login
-- **Products**: Italian Design Coffee Maker, Wilson Ball, Thread Seal Tape, USB Flash Drive 2GB — with HTML descriptions and images read from the classpath (`META-INF/images/`, in the resources of `:store-persistence`)
+- **Users**: `admin` (John Smith, role ADMIN), `jdoe` (John Doe) and `jroe` (Jane Roe), both CUSTOMER; each one's password is its login
+- **Products**: Italian Design Coffee Maker, Wilson Ball, Thread Seal Tape, 2GB Flash Drive — with HTML descriptions and images read from the classpath (`META-INF/images/`, in the resources of `:store-persistence`)
 - **Purchases**: 2 purchases by admin with 3 items in total
 
 Every table's ids start at 1 (the Home refuses a non-positive product id); existing databases keep their ids until a reset. The generated IDs are available as static fields (`DBReset.ADMIN_ID`, `DBReset.COFFEE_MAKER_ID`, etc.) for use in tests.
@@ -72,7 +72,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0018_AddProductCategory(private val connection: Connection) {
+class Migration_0019_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -94,7 +94,8 @@ class Migration_0018_AddProductCategory(private val connection: Connection) {
 MigrationRunner(conn)
     // …the previous ones
     .run(Migration_0017_SessionWithoutKeyPair(conn))
-    .run(Migration_0018_AddProductCategory(conn))  // new
+    .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
+    .run(Migration_0019_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -132,6 +133,7 @@ Rules for steps:
 | `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`): a checkout sent again answers the purchase it made. Null in the purchases made before it |
 | `Migration_0016_PersistentLoginTable` | 1 | Creates `EN_PERSISTENT_LOGIN`: the persistent sign-ins, each kept only as the SHA-256 of its token (`TOKEN_HASH`), with whose it is, the user's stamp (`STAMP`, never sent to anyone) and its expiry (`EXPIRES_AT`, UTC); indexed by user |
 | `Migration_0017_SessionWithoutKeyPair` | 1 | Drops `RSA_PUBLIC_KEY` and `RSA_PRIVATE_KEY` from `EN_USER_SESSION`: a session is its user, roles, refresh token and expiry ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)) |
+| `Migration_0018_SessionRolesAndExpiryIndexes` | 2 | Renames `EN_USER_SESSION.PERMISSIONS` to `ROLES`, the name of what it holds, and indexes the columns by which expired rows are purged: `EN_USER_SESSION.EXPIRES_AT`, `EN_PERSISTENT_LOGIN.EXPIRES_AT`, `EN_AUTH_NONCE.EXPIRES_AT` and `EN_LOGIN_FAILURE.LAST_FAILURE` ([ADR 0068](../../../docs/adr/0068-the-store-uses-the-names-of-the-java-store.md)) |
 
 ## Use in the Modules
 

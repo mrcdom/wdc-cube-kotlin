@@ -42,7 +42,7 @@ class PurchaseItemPriceTest {
     fun purchaseInsertedInProcess_takesTheProductsPrices_notTheOnesSent() = runBlocking {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
-            user = User().apply { id = DBReset.FULANO_ID }
+            user = User().apply { id = DBReset.JOHN_DOE_ID }
             items = mutableListOf(item(DBReset.WILSON_BALL_ID, 0.01), item(DBReset.FLASH_DRIVE_2GB_ID, null))
         }
         assertTrue(env.purchaseRepo.insert(purchase))
@@ -54,7 +54,7 @@ class PurchaseItemPriceTest {
     fun anItemOfAProductThatDoesNotExist_isRefused() = runBlocking {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
-            user = User().apply { id = DBReset.FULANO_ID }
+            user = User().apply { id = DBReset.JOHN_DOE_ID }
             items = mutableListOf(item(987_654L, 1.0))
         }
         val e = assertThrows(BusinessException::class.java) { runBlocking { env.purchaseRepo.insert(purchase) } }

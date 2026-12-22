@@ -51,7 +51,7 @@ class RepositoryUpdateRulesTest {
     @Test
     fun anUpdateOfARowThatIsNotThere_answersFalse() {
         runBlocking {
-            val purchase = Purchase().apply { id = NO_SUCH_ID; user = User().apply { id = DBReset.FULANO_ID } }
+            val purchase = Purchase().apply { id = NO_SUCH_ID; user = User().apply { id = DBReset.JOHN_DOE_ID } }
             assertFalse(env.purchaseRepo.update(purchase), "purchase")
 
             val item = PurchaseItem().apply { id = NO_SUCH_ID; amount = 2 }
@@ -70,11 +70,11 @@ class RepositoryUpdateRulesTest {
             val id = DBReset.ADMIN_FIRST_PURCHASE_ID
             val before = assertNotNull(purchase(id))
 
-            val moved = Purchase().apply { this.id = id; user = User().apply { this.id = DBReset.FULANO_ID } }
+            val moved = Purchase().apply { this.id = id; user = User().apply { this.id = DBReset.JOHN_DOE_ID } }
             assertTrue(env.purchaseRepo.update(moved))
 
             val after = assertNotNull(purchase(id))
-            assertEquals(DBReset.FULANO_ID, after.userId)
+            assertEquals(DBReset.JOHN_DOE_ID, after.userId)
             assertEquals(before.buyDate, after.buyDate, "the date, not given, stays")
         }
     }

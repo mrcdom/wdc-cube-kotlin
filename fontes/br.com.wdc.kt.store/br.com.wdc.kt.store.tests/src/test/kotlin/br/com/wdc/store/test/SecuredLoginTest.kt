@@ -41,22 +41,22 @@ class SecuredLoginTest {
 
     @Test
     fun customer_logsIn() {
-        val subject = login("fulano")
-        assertEquals(DBReset.FULANO_ID, subject!!.id)
+        val subject = login("jdoe")
+        assertEquals(DBReset.JOHN_DOE_ID, subject!!.id)
         assertEquals("John Doe", subject.name)
     }
 
     @Test
     fun customerWhoseDigestHasTheSignBit_logsIn() {
-        val subject = login("beotrano")
-        assertEquals(DBReset.BEOTRANO_ID, subject!!.id)
+        val subject = login("jroe")
+        assertEquals(DBReset.JANE_ROE_ID, subject!!.id)
     }
 
     @Test
     fun repositoriesInsideTheServer_areNotRestricted_theApiIs() = runBlocking {
         // Inside the server, the caller of the repository is the presentation, and it is the one that asks only for
         // what belongs to the user. Access control lives at the HTTP boundary (see the SecuredRest* tests).
-        login("fulano")
+        login("jdoe")
         assertEquals(3, UserRepository.BEAN.get().count(UserCriteria()))
         assertNotNull(UserRepository.BEAN.get().fetchById(DBReset.ADMIN_ID))
     }

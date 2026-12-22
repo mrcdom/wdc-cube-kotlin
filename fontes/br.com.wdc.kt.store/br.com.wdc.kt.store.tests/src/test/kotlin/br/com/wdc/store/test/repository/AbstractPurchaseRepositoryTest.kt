@@ -86,7 +86,7 @@ abstract class AbstractPurchaseRepositoryTest {
 
     @Test
     fun fetchByUserId_noResults() = runBlocking {
-        val purchases = repo().fetch(PurchaseCriteria().withUserId(DBReset.FULANO_ID))
+        val purchases = repo().fetch(PurchaseCriteria().withUserId(DBReset.JOHN_DOE_ID))
         assertTrue(purchases.isEmpty())
     }
 
@@ -154,7 +154,7 @@ abstract class AbstractPurchaseRepositoryTest {
         val purchase = Purchase()
         purchase.buyDate = Clock.System.now()
         purchase.user = User()
-        purchase.user!!.id = DBReset.FULANO_ID
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
 
         val inserted = repo().insert(purchase)
         assertTrue(inserted)
@@ -162,7 +162,7 @@ abstract class AbstractPurchaseRepositoryTest {
 
         val fetched = repo().fetchById(purchase.id!!, purchaseProjectionWithUser())
         assertNotNull(fetched)
-        assertEquals(DBReset.FULANO_ID, fetched!!.user!!.id)
+        assertEquals(DBReset.JOHN_DOE_ID, fetched!!.user!!.id)
     }
 
     // :: update
@@ -177,13 +177,13 @@ abstract class AbstractPurchaseRepositoryTest {
         updated.id = original!!.id
         updated.buyDate = Clock.System.now()
         updated.user = User()
-        updated.user!!.id = DBReset.BEOTRANO_ID
+        updated.user!!.id = DBReset.JANE_ROE_ID
 
         val result = repo().update(updated, original)
         assertTrue(result)
 
         val fetched = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, prj)
-        assertEquals(DBReset.BEOTRANO_ID, fetched!!.user!!.id)
+        assertEquals(DBReset.JANE_ROE_ID, fetched!!.user!!.id)
     }
 
     // :: insertOrUpdate
@@ -193,7 +193,7 @@ abstract class AbstractPurchaseRepositoryTest {
         val purchase = Purchase()
         purchase.buyDate = Clock.System.now()
         purchase.user = User()
-        purchase.user!!.id = DBReset.BEOTRANO_ID
+        purchase.user!!.id = DBReset.JANE_ROE_ID
 
         val result = repo().insertOrUpdate(purchase, null)
         assertTrue(result)
@@ -201,7 +201,7 @@ abstract class AbstractPurchaseRepositoryTest {
 
         val fetched = repo().fetchById(purchase.id!!, purchaseProjectionWithUser())
         assertNotNull(fetched)
-        assertEquals(DBReset.BEOTRANO_ID, fetched!!.user!!.id)
+        assertEquals(DBReset.JANE_ROE_ID, fetched!!.user!!.id)
     }
 
     @Test
@@ -210,14 +210,14 @@ abstract class AbstractPurchaseRepositoryTest {
         purchase.id = DBReset.ADMIN_FIRST_PURCHASE_ID
         purchase.buyDate = Clock.System.now()
         purchase.user = User()
-        purchase.user!!.id = DBReset.FULANO_ID
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
 
         val old = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, purchaseProjectionWithUser())
         val result = repo().insertOrUpdate(purchase, old)
         assertTrue(result)
 
         val fetched = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, purchaseProjectionWithUser())
-        assertEquals(DBReset.FULANO_ID, fetched!!.user!!.id)
+        assertEquals(DBReset.JOHN_DOE_ID, fetched!!.user!!.id)
     }
 
     // :: delete
@@ -277,7 +277,7 @@ abstract class AbstractPurchaseRepositoryTest {
         assertEquals(Instant.parse("2010-01-01T14:30:00Z"), seeded.buyDate)
 
         val moment = Instant.parse("2024-07-15T21:45:10Z")
-        val purchase = Purchase().apply { buyDate = moment; user = User().apply { id = DBReset.FULANO_ID } }
+        val purchase = Purchase().apply { buyDate = moment; user = User().apply { id = DBReset.JOHN_DOE_ID } }
         assertTrue(repo().insert(purchase))
         assertEquals(moment, repo().fetchById(purchase.id!!)!!.buyDate)
     }
@@ -350,7 +350,7 @@ abstract class AbstractPurchaseRepositoryTest {
     fun insert_cascadesTheItems() = runBlocking {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
-            user = User().apply { id = DBReset.FULANO_ID }
+            user = User().apply { id = DBReset.JOHN_DOE_ID }
             items = mutableListOf(
                 PurchaseItem().apply { product = Product().apply { id = DBReset.COFFEE_MAKER_ID }; amount = 2; price = 199.99 },
                 PurchaseItem().apply { product = Product().apply { id = DBReset.FLASH_DRIVE_2GB_ID }; amount = 1; price = 16.0 },
@@ -440,7 +440,7 @@ abstract class AbstractPurchaseRepositoryTest {
             val pv = ProjectionValues
             val count = RowCap.MAX_ROWS + 1
             val purchase = Purchase().apply {
-                user = User().apply { id = DBReset.FULANO_ID }
+                user = User().apply { id = DBReset.JOHN_DOE_ID }
                 items = MutableList(count) { PurchaseItem().apply { product = Product().apply { id = DBReset.THREAD_SEAL_TAPE_ID }; amount = 1 } }
             }
             assertTrue(repo().insert(purchase))
@@ -517,7 +517,7 @@ abstract class AbstractPurchaseRepositoryTest {
             // more precise than the column: the bean says what a read of the row says, not what was sent
             val purchase = Purchase().apply {
                 buyDate = Instant.parse("2024-07-15T21:45:10.123456789Z")
-                user = User().apply { id = DBReset.FULANO_ID }
+                user = User().apply { id = DBReset.JOHN_DOE_ID }
             }
             assertTrue(repo().insert(purchase))
             assertEquals(repo().fetchById(purchase.id!!)!!.buyDate, purchase.buyDate)

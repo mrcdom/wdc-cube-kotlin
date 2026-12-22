@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test
 /**
  * The user repository contract, valid straight on the implementation (LOCAL) and through REST.
  *
- * Demo seed, in id order: admin "John Smith" (ADMIN), fulano "John Doe" (CUSTOMER) and
- * beotrano "Jane Roe" (CUSTOMER).
+ * Demo seed, in id order: admin "John Smith" (ADMIN), jdoe "John Doe" (CUSTOMER) and
+ * jroe "Jane Roe" (CUSTOMER).
  */
 abstract class AbstractUserRepositoryTest {
 
@@ -33,8 +33,8 @@ abstract class AbstractUserRepositoryTest {
     private fun byIdAsc() = UserCriteria().withOrderBy(OrderBy.OLDEST_FIRST)
 
     private val admin get() = DBReset.ADMIN_ID
-    private val fulano get() = DBReset.FULANO_ID
-    private val beotrano get() = DBReset.BEOTRANO_ID
+    private val jdoe get() = DBReset.JOHN_DOE_ID
+    private val jroe get() = DBReset.JANE_ROE_ID
 
     // :: fetch
 
@@ -77,22 +77,22 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun fetchByCriteria_userName() = runBlocking {
-        val users = repo().fetch(UserCriteria().withUserName("fulano"))
+        val users = repo().fetch(UserCriteria().withUserName("jdoe"))
         assertEquals(1, users.size)
-        assertEquals(fulano, users[0].id)
+        assertEquals(jdoe, users[0].id)
     }
 
     @Test
     fun fetchWithOffsetAndLimit() = runBlocking {
-        assertEquals(listOf<Long?>(fulano), ids(byIdAsc(), offset = 1, limit = 1))
-        assertEquals(listOf<Long?>(admin, fulano), ids(byIdAsc(), limit = 2))
-        assertEquals(listOf<Long?>(beotrano), ids(byIdAsc(), offset = 2))
+        assertEquals(listOf<Long?>(jdoe), ids(byIdAsc(), offset = 1, limit = 1))
+        assertEquals(listOf<Long?>(admin, jdoe), ids(byIdAsc(), limit = 2))
+        assertEquals(listOf<Long?>(jroe), ids(byIdAsc(), offset = 2))
     }
 
     @Test
     fun fetchPage_bringsTheSliceAndTheTotals() = runBlocking {
         val page = repo().fetchPage(byIdAsc(), page = 1, pageSize = 2)
-        assertEquals(listOf<Long?>(beotrano), page.items.map { it.id })
+        assertEquals(listOf<Long?>(jroe), page.items.map { it.id })
         assertEquals(2, page.totalPages)
         assertEquals(3, page.totalItems)
     }
@@ -101,38 +101,38 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun orderBy_everyConstant() = runBlocking {
-        assertEquals(listOf<Long?>(admin, fulano, beotrano), ids(UserCriteria().withOrderBy(OrderBy.OLDEST_FIRST)))
-        assertEquals(listOf<Long?>(beotrano, fulano, admin), ids(UserCriteria().withOrderBy(OrderBy.NEWEST_FIRST)))
+        assertEquals(listOf<Long?>(admin, jdoe, jroe), ids(UserCriteria().withOrderBy(OrderBy.OLDEST_FIRST)))
+        assertEquals(listOf<Long?>(jroe, jdoe, admin), ids(UserCriteria().withOrderBy(OrderBy.NEWEST_FIRST)))
         // Jane Roe, John Doe, John Smith
-        assertEquals(listOf<Long?>(beotrano, fulano, admin), ids(UserCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
-        // admin, beotrano, fulano
-        assertEquals(listOf<Long?>(admin, beotrano, fulano), ids(UserCriteria().withOrderBy(OrderBy.LOGIN_A_TO_Z)))
+        assertEquals(listOf<Long?>(jroe, jdoe, admin), ids(UserCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
+        // admin, jdoe, jroe
+        assertEquals(listOf<Long?>(admin, jdoe, jroe), ids(UserCriteria().withOrderBy(OrderBy.LOGIN_A_TO_Z)))
     }
 
     // :: operators and text
 
     @Test
     fun criteria_identityAndComparison() = runBlocking {
-        assertEquals(listOf<Long?>(admin, beotrano), ids(byIdAsc().also { it.userId.isIn(admin, beotrano, Long.MAX_VALUE) }))
-        assertEquals(listOf<Long?>(fulano, beotrano), ids(byIdAsc().also { it.userId.ne(admin) }))
-        assertEquals(listOf<Long?>(fulano, beotrano), ids(byIdAsc().also { it.userId.gt(admin) }))
-        assertEquals(listOf<Long?>(admin, fulano), ids(byIdAsc().also { it.userId.between(admin, fulano) }))
+        assertEquals(listOf<Long?>(admin, jroe), ids(byIdAsc().also { it.userId.isIn(admin, jroe, Long.MAX_VALUE) }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.userId.ne(admin) }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.userId.gt(admin) }))
+        assertEquals(listOf<Long?>(admin, jdoe), ids(byIdAsc().also { it.userId.between(admin, jdoe) }))
     }
 
     @Test
     fun criteria_text() = runBlocking {
-        assertEquals(listOf<Long?>(fulano), ids(byIdAsc().also { it.name.startingWith("john d") }))
-        assertEquals(listOf<Long?>(fulano, beotrano), ids(byIdAsc().also { it.name.containing("OE") }))
+        assertEquals(listOf<Long?>(jdoe), ids(byIdAsc().also { it.name.startingWith("john d") }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.name.containing("OE") }))
         assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.name.like("John S%") }))
         assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.like("john s%") }))
         assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.name.ilike("john s%") }))
-        assertEquals(listOf<Long?>(admin, beotrano), ids(byIdAsc().also { it.userName.or().eq("admin"); it.userName.startingWith("beo") }))
+        assertEquals(listOf<Long?>(admin, jroe), ids(byIdAsc().also { it.userName.or().eq("admin"); it.userName.startingWith("jr") }))
     }
 
     @Test
     fun criteria_roles() = runBlocking {
         assertEquals(listOf<Long?>(admin), ids(byIdAsc().withRoles("ADMIN")))
-        assertEquals(listOf<Long?>(fulano, beotrano), ids(byIdAsc().also { it.roles.containing("customer") }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.roles.containing("customer") }))
         assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.roles.isNull() }))
     }
 
@@ -210,18 +210,18 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun update_withProjection_changesOnlyTheMarkedFields_andCanSetNull() = runBlocking {
-        val changes = User().apply { id = fulano; name = "Only the name"; userName = "ignored"; roles = null }
+        val changes = User().apply { id = jdoe; name = "Only the name"; userName = "ignored"; roles = null }
         assertTrue(repo().update(changes, null, User().apply { name = ProjectionValues.str; roles = ProjectionValues.str }))
 
-        val fetched = repo().fetchById(fulano)!!
+        val fetched = repo().fetchById(jdoe)!!
         assertEquals("Only the name", fetched.name)
-        assertEquals("fulano", fetched.userName)
+        assertEquals("jdoe", fetched.userName)
         assertNull(fetched.roles)
     }
 
     @Test
     fun update_withoutChanges_returnsFalse() = runBlocking {
-        val original = repo().fetchById(fulano)!!
+        val original = repo().fetchById(jdoe)!!
         val same = User().apply { id = original.id; userName = original.userName; name = original.name; roles = original.roles }
         assertFalse(repo().update(same, original))
     }
@@ -259,7 +259,7 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun deleteByUserId_noFkDependency() = runBlocking {
-        assertEquals(1, repo().delete(UserCriteria().withUserId(beotrano)))
+        assertEquals(1, repo().delete(UserCriteria().withUserId(jroe)))
         assertEquals(2, repo().count(UserCriteria()))
     }
 
@@ -284,7 +284,7 @@ abstract class AbstractUserRepositoryTest {
             repo().insert(User().apply { userName = tooLong; name = "Too long"; password = VERIFIER; roles = "CUSTOMER" })
         }
         assertFailsWith<InvalidRequestException> {
-            repo().update(User().apply { id = DBReset.FULANO_ID; userName = tooLong })
+            repo().update(User().apply { id = DBReset.JOHN_DOE_ID; userName = tooLong })
         }
         assertEquals(0, repo().count(UserCriteria().withUserName(tooLong)))
         Unit
@@ -312,22 +312,22 @@ abstract class AbstractUserRepositoryTest {
                 }
             }
             assertFailsWith<InvalidRequestException> {
-                repo().update(User().apply { id = fulano; userName = "Admin" }, null, User().apply { userName = ProjectionValues.str })
+                repo().update(User().apply { id = jdoe; userName = "Admin" }, null, User().apply { userName = ProjectionValues.str })
             }
             assertEquals(3, repo().count(UserCriteria()))
-            assertEquals("fulano", repo().fetchById(fulano, null)!!.userName)
+            assertEquals("jdoe", repo().fetchById(jdoe, null)!!.userName)
         }
     }
 
     @Test
     fun aUsersOwnLogin_canBeWrittenAnotherWay_andIsKeptAsWritten() {
         runBlocking {
-            assertTrue(repo().update(User().apply { id = fulano; userName = "Fulano" }, null, User().apply { userName = ProjectionValues.str }))
-            assertEquals("Fulano", repo().fetchById(fulano, null)!!.userName)
+            assertTrue(repo().update(User().apply { id = jdoe; userName = "Jdoe" }, null, User().apply { userName = ProjectionValues.str }))
+            assertEquals("Jdoe", repo().fetchById(jdoe, null)!!.userName)
 
             // and the login it left is free again, while the one it took is not
-            assertTrue(repo().update(User().apply { id = fulano; userName = "john.doe" }, null, User().apply { userName = ProjectionValues.str }))
-            assertTrue(repo().insert(User().apply { userName = "FULANO"; name = "Another One"; password = VERIFIER; roles = "CUSTOMER" }))
+            assertTrue(repo().update(User().apply { id = jdoe; userName = "john.doe" }, null, User().apply { userName = ProjectionValues.str }))
+            assertTrue(repo().insert(User().apply { userName = "JDOE"; name = "Another One"; password = VERIFIER; roles = "CUSTOMER" }))
             assertFailsWith<InvalidRequestException> {
                 repo().insert(User().apply { userName = "John.Doe"; name = "A Third"; password = VERIFIER; roles = "CUSTOMER" })
             }

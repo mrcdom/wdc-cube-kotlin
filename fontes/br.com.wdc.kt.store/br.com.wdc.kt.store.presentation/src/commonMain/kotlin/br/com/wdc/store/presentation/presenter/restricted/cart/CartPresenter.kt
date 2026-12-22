@@ -101,7 +101,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
     }
 
     private fun newRow(productId: Long): CartItemScope = CartItemScope().also { row ->
-        row.productId = productId
+        row.id = productId
         row.onRemove = action(1, target = row) { askToRemove(productId) }
         row.onModifyQuantity = actionOf(2, FormParam.int("p.quantity"), target = row) { onModifyQuantity(productId, it) }
     }
@@ -138,6 +138,11 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         if (kept.limited) {
             alertQuantityLimited()
             LOG.info("onModifyQuantity.alertQuantityLimited: {}", scope.error?.message)
+        } else {
+            // the change was taken as asked: an earlier message about the cart no longer applies
+            scope.error = null
+            pendingErrorClear?.remove()
+            pendingErrorClear = null
         }
     }
 

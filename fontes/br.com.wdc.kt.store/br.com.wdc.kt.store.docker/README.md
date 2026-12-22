@@ -18,7 +18,7 @@ docker compose up -d --build --wait
 python3 check.py        # checks it end to end
 ```
 
-Then open http://localhost:8080: the landing page, with every web client. Sign in as one of the demo users (`admin`/`admin`, `fulano`/`fulano`).
+Then open http://localhost:8080: the landing page, with every web client. Sign in as one of the demo users (`admin`/`admin`, `jdoe`/`jdoe`).
 
 `docker compose down` stops it; add `-v` to drop the database as well.
 
@@ -36,7 +36,7 @@ It needs only Python.
 1. nginx answers, and both instances are ready.
 2. Each instance sees the other on the mesh.
 3. A sign-in through nginx works, and its token works on both instances.
-4. A customer (`fulano`) is refused a price change (403), and the admin's change of a price, made on one instance, is read on the other (the price is then put back).
+4. A customer (`jdoe`) is refused a price change (403), and the admin's change of a price, made on one instance, is read on the other (the price is then put back).
 5. After a sign-out on one instance, the other refuses the token.
 6. The instances' mesh (`/cluster`, with or without a slash at the end) is not reachable through nginx.
 7. nginx answers 429 to a burst on `/api/auth`.

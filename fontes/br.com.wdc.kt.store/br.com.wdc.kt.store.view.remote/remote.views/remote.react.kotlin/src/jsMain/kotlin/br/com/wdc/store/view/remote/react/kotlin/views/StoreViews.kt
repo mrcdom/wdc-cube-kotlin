@@ -20,7 +20,7 @@ object StoreVids {
     const val PURCHASES_PANEL = "b3c4d5e6f7a8"
     const val PRODUCT = "48b693f67410"
     const val CART = "7eb485e5f843"
-    const val CART_ITEM = "5d9e3c7a1f42"
+    const val CART_ITEM = "c8a1f0e2b7d4"
     const val RECEIPT = "e8d0bd8ae3bc"
     const val CONFIRM = "3c7f1a9d5e20"
     const val ALERT = "a1e27b04c9d6"

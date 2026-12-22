@@ -29,10 +29,11 @@ class CartItemScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "5d9e3c7a1f42"
+        const val VID = "c8a1f0e2b7d4"
     }
 
-    var productId: Long by field(0L)
+    /** The product of the row. */
+    var id: Long by field(0L)
     var name: String? by field(null)
     var image: String? by field(null)
     var price: Double by field(0.0)

@@ -11,8 +11,8 @@ import java.time.LocalDateTime
 object DBReset {
 
     @JvmField var ADMIN_ID: Long = 0
-    @JvmField var FULANO_ID: Long = 0
-    @JvmField var BEOTRANO_ID: Long = 0
+    @JvmField var JOHN_DOE_ID: Long = 0
+    @JvmField var JANE_ROE_ID: Long = 0
 
     @JvmField var COFFEE_MAKER_ID: Long = 0
     @JvmField var WILSON_BALL_ID: Long = 0
@@ -68,53 +68,53 @@ object DBReset {
         // Users
         id = 1
         addUser(c, id.also { ADMIN_ID = it; id++ }, "admin", "admin", "John Smith", "ADMIN")
-        addUser(c, id.also { FULANO_ID = it; id++ }, "fulano", "fulano", "John Doe", "CUSTOMER")
-        addUser(c, id.also { BEOTRANO_ID = it; id++ }, "beotrano", "beotrano", "Jane Roe", "CUSTOMER")
+        addUser(c, id.also { JOHN_DOE_ID = it; id++ }, "jdoe", "jdoe", "John Doe", "CUSTOMER")
+        addUser(c, id.also { JANE_ROE_ID = it; id++ }, "jroe", "jroe", "Jane Roe", "CUSTOMER")
         restartSequence(c, "SQ_USER", id)
 
         // Products
         id = 1
         addProduct(c, id.also { COFFEE_MAKER_ID = it; id++ }, "Italian Design Coffee Maker", 199.99,
             "<ul>" +
-                "<li>Capacity for 30 cups (50ml each) or 24 cups (62ml each)</li>" +
+                "<li>Makes up to 30 cups (50 ml each) or 24 cups (62 ml each)</li>" +
                 "<li>Drip-stop system</li>" +
-                "<li>Comes with a removable permanent filter and a measuring spoon</li>" +
-                "<li>Paper filters can also be used</li>" +
-                "<li>Graduated water reservoir</li>" +
+                "<li>Includes a removable permanent filter and a measuring spoon</li>" +
+                "<li>Works with paper filters</li>" +
+                "<li>Water reservoir with level markings</li>" +
                 "<li>Illuminated on/off switch</li>" +
                 "<li>Easy to clean</li>" +
-                "<li>Dishwasher-safe parts (except the motor base)</li>" +
-                "<li>Power: 1000W - equivalent to 1 kWh (kilowatt-hour).</li>" +
+                "<li>Parts are dishwasher-safe (except the motor base)</li>" +
+                "<li>Power: 1000 W - equivalent to 1 kWh (kilowatt-hour).</li>" +
                 "</ul>",
-            "images/cafeteira.png"
+            "images/coffee-maker.png"
         )
 
         addProduct(c, id.also { WILSON_BALL_ID = it; id++ }, "Wilson Ball", 45.30,
             "<ul>" +
                 "<li>Wilson ball, official size and weight.</li>" +
-                "<li>Warranty: against manufacturing defects.</li>" +
+                "<li>Warranty: covers manufacturing defects.</li>" +
                 "<li>Origin: imported.</li>" +
                 "</ul>",
-            "images/wilson.png"
+            "images/wilson-ball.png"
         )
 
         addProduct(c, id.also { THREAD_SEAL_TAPE_ID = it; id++ }, "Thread Seal Tape", 2.67,
             "<ul>" +
-                "<li>Tigre brand.</li>" +
+                "<li>Brand: Tigre.</li>" +
                 "<li>Size: 18 mm x 10 m.</li>" +
                 "<li>Material: Teflon.</li>" +
                 "<li>Use: sealing threaded joints.</li>" +
                 "</ul>",
-            "images/vedarosca.png"
+            "images/thread-seal-tape.png"
         )
 
-        addProduct(c, id.also { FLASH_DRIVE_2GB_ID = it; id++ }, "USB Flash Drive 2GB", 16.0,
+        addProduct(c, id.also { FLASH_DRIVE_2GB_ID = it; id++ }, "2GB Flash Drive", 16.0,
             "Ideal for carrying data files, audio, video, " +
-                "photos and much more. Best value for storing and transferring information. Portable, " +
-                "easy to use and super light, it keeps your data safe, has an LED that shows when it is in use, " +
-                "and is drop resistant. A flash drive with 2 GB of storage capacity: convenience " +
+                "photos and much more. The best value for storing and transferring information. Portable, " +
+                "easy to use and super light, it keeps your data safe, has an activity LED and " +
+                "is drop-resistant. A flash drive with 2 GB of storage: convenience " +
                 "and quality for your files!",
-            "images/pendrive2gb.png"
+            "images/flash-drive-2gb.png"
         )
 
         restartSequence(c, "SQ_PRODUCT", id)

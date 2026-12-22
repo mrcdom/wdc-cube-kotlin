@@ -143,7 +143,7 @@ class CartRowsTest {
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
 
             val cart = cart()
-            assertEquals(listOf(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID), cart.rows.map { it.productId })
+            assertEquals(listOf(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID), cart.rows.map { it.id })
             val ball = cart.rows[0]
             assertEquals(env.productRepo.fetchById(DBReset.WILSON_BALL_ID)!!.name, ball.name)
             assertEquals(priceOf(DBReset.WILSON_BALL_ID), ball.price, 1e-9)
@@ -216,6 +216,24 @@ class CartRowsTest {
             assertEquals(Message.errorItemQuantityBelowOne(), cart.error?.message)
             assertEquals(1, row.quantity, "refused: the row keeps what it had")
             assertEquals(1, home().scope.cartItemCount)
+        }
+    }
+
+    @Test
+    fun aQuantityTakenAsAsked_clearsTheMessageOfAnEarlierOne_withoutWaitingForItsTimer() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 3)
+            val cart = cart()
+            val row = cart.rows.single()
+
+            row.onModifyQuantity(0)
+            assertEquals(1, cart.error?.code)
+
+            row.onModifyQuantity(2)
+
+            assertNull(cart.error, "the quantity now on screen is the one asked: the refusal no longer applies")
+            assertEquals(2, row.quantity)
         }
     }
 
@@ -600,7 +618,7 @@ class CartRowsTest {
                 val cart = CartViewMock.cast(home.contentView).scope
                 assertEquals(
                     listOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY, DBReset.FLASH_DRIVE_2GB_ID to 3),
-                    cart.rows.map { it.productId to it.quantity },
+                    cart.rows.map { it.id to it.quantity },
                 )
                 assertEquals(CartManager.MAX_QUANTITY + 3, home.scope.cartItemCount)
                 assertNull(cart.error)

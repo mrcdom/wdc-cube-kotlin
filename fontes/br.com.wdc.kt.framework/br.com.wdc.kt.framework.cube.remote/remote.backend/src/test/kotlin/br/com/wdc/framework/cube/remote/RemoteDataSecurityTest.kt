@@ -28,8 +28,8 @@ class RemoteDataSecurityTest {
     fun afterTheHandshake_bothSidesHoldTheSameKey() {
         val (host, client) = pair()
         val iv = ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes)
-        assertEquals("fulano", host.b64Decipher(client.cipher("fulano", iv)))
-        assertEquals("fulano", client.decipher(host.b64Cipher("fulano")))
+        assertEquals("jdoe", host.b64Decipher(client.cipher("jdoe", iv)))
+        assertEquals("jdoe", client.decipher(host.b64Cipher("jdoe")))
     }
 
     @Test
@@ -46,7 +46,7 @@ class RemoteDataSecurityTest {
     @Test
     fun eachHandshake_makesANewKey_soAnOldSessionCannotBeOpened() {
         val (host, client) = pair()
-        val old = client.cipher("fulano", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
+        val old = client.cipher("jdoe", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
 
         val reconnected = ChannelClient("session-1")
         reconnected.agree(host.handshake(reconnected.publicKey))
@@ -59,13 +59,13 @@ class RemoteDataSecurityTest {
         val host = RemoteDataSecurity("session-1")
         val client = ChannelClient("session-2")
         client.agree(host.handshake(client.publicKey))
-        assertFails { host.b64Decipher(client.cipher("fulano", ByteArray(12).also(random::nextBytes))) }
+        assertFails { host.b64Decipher(client.cipher("jdoe", ByteArray(12).also(random::nextBytes))) }
     }
 
     @Test
     fun aChangedByte_isRefused() {
         val (host, _) = pair()
-        val bytes = Base64.getDecoder().decode(host.b64Cipher("fulano"))
+        val bytes = Base64.getDecoder().decode(host.b64Cipher("jdoe"))
         bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte()
         assertFails { host.b64Decipher(Base64.getEncoder().encodeToString(bytes)) }
     }
@@ -80,7 +80,7 @@ class RemoteDataSecurityTest {
 
     @Test
     fun withoutTheHandshake_nothingIsCiphered() {
-        assertFails { RemoteDataSecurity("session-1").b64Cipher("fulano") }
+        assertFails { RemoteDataSecurity("session-1").b64Cipher("jdoe") }
     }
 
     @Test
@@ -98,7 +98,7 @@ class RemoteDataSecurityTest {
     @Test
     fun whatDoesNotDecipher_isTheClientsMistake() {
         val (host, client) = pair()
-        val good = client.cipher("fulano", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
+        val good = client.cipher("jdoe", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
         for (bad in listOf("", "not base64 !!", "AAAA", good.dropLast(4), good.reversed())) {
             kotlin.test.assertFailsWith<br.com.wdc.framework.cube.ClientInputException>(bad) { host.b64Decipher(bad) }
         }

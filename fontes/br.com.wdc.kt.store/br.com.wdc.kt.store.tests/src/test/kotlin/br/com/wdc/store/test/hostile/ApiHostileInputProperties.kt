@@ -85,9 +85,9 @@ class ApiHostileInputProperties {
         }
     }
 
-    /** The token of a session of fulano's: every action is open to the calls. */
+    /** The token of a session of jdoe's: every action is open to the calls. */
     private fun token(): String {
-        if (env.session == null) env.loginAs("fulano")
+        if (env.session == null) env.loginAs("jdoe")
         return env.session!!.accessToken!!
     }
 

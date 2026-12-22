@@ -83,7 +83,7 @@ check("the token works on instance A", call(STORE_A, "/api/session", token=token
 check("and on instance B", call(STORE_B, "/api/session", token=token)[0] == 200)
 
 # changing a price is for ADMIN or MANAGER: a customer is refused; the admin's change, made on A, is read on B
-customer = sign_in(NGINX, "fulano", "fulano")["accessToken"]
+customer = sign_in(NGINX, "jdoe", "jdoe")["accessToken"]
 check("a customer may not change a price (403)",
       call(NGINX, "/api/products/1/price", {"price": 1.0}, token=customer, method="PUT")[0] == 403)
 _, body = call(STORE_B, "/api/products/1", token=token)

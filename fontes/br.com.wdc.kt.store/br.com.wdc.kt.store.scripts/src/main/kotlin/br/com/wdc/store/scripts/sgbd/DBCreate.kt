@@ -173,18 +173,20 @@ class DBCreate {
                     USERNAME VARCHAR(100) NOT NULL,
                     REFRESH_TOKEN VARCHAR(36) NOT NULL,
                     EXPIRES_AT TIMESTAMP NOT NULL,
-                    PERMISSIONS VARCHAR(4000),
+                    ROLES VARCHAR(4000),
                     CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
                     CONSTRAINT FK_US_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
                     CONSTRAINT UQ_US_REFRESH UNIQUE (REFRESH_TOKEN)
                 )""",
                 // a user's sessions are ended by it
                 "CREATE INDEX IX_USER_SESSION_USER ON EN_USER_SESSION (USERID)",
+                // the expired ones are purged by it
+                "CREATE INDEX IX_USER_SESSION_EXPIRES ON EN_USER_SESSION (EXPIRES_AT)",
             )
         }
 
         if ("EN_PERSISTENT_LOGIN" !in existing) {
-            conn.execute(PERSISTENT_LOGIN_TABLE, PERSISTENT_LOGIN_INDEX)
+            conn.execute(PERSISTENT_LOGIN_TABLE, PERSISTENT_LOGIN_INDEX, "CREATE INDEX IX_PERSISTENT_LOGIN_EXPIRES ON EN_PERSISTENT_LOGIN (EXPIRES_AT)")
         }
 
         if ("EN_AUTH_NONCE" !in existing) {
@@ -196,6 +198,7 @@ class DBCreate {
                     EXPIRES_AT TIMESTAMP NOT NULL,
                     CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
                 )""",
+                "CREATE INDEX IX_AUTH_NONCE_EXPIRES ON EN_AUTH_NONCE (EXPIRES_AT)",
             )
         }
 
@@ -208,6 +211,7 @@ class DBCreate {
                     LAST_FAILURE TIMESTAMP NOT NULL,
                     CONSTRAINT PK_LOGIN_FAILURE PRIMARY KEY (USERNAME)
                 )""",
+                "CREATE INDEX IX_LOGIN_FAILURE_LAST ON EN_LOGIN_FAILURE (LAST_FAILURE)",
             )
         }
 
@@ -230,6 +234,7 @@ class DBCreate {
             .run(Migration_0015_PurchaseCheckoutId(conn))
             .run(Migration_0016_PersistentLoginTable(conn))
             .run(Migration_0017_SessionWithoutKeyPair(conn))
+            .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

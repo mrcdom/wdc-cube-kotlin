@@ -83,14 +83,14 @@ class ClientSessionStateTest {
         server.answer = scripted { SignIn.Outcome(signedIn(serverSignature = "bWFkZS11cA=="), NO_TIME) }
         val session = StoreSession { server }
 
-        assertFailsWith<IllegalStateException> { session.signIn("fulano", "the-word-only-fulano-knows") }
+        assertFailsWith<IllegalStateException> { session.signIn("jdoe", "the-word-only-jdoe-knows") }
 
         assertEquals(listOf("SignInChallenge", "SignIn", "SignOut"), server.calls.map { it::class.simpleName })
         assertEquals("refresh-1", (server.calls.last() as SignOut).token, "the impostor's session is ended")
         assertFalse(session.isOpen, "its tokens are not kept")
         assertNull(session.accessToken)
         assertNull(session.intentSignKey)
-        assertTrue(server.calls.none { "the-word-only-fulano-knows" in it.toString() }, "the password does not travel")
+        assertTrue(server.calls.none { "the-word-only-jdoe-knows" in it.toString() }, "the password does not travel")
     }
 
     @Test
@@ -99,11 +99,11 @@ class ClientSessionStateTest {
         val session = StoreSession { server }
 
         server.answer = scripted { throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS) }
-        assertNull(session.signIn("fulano", "wrong"))
+        assertNull(session.signIn("jdoe", "wrong"))
         assertFalse(session.isOpen)
 
         server.answer = { throw ApiException(Api.Error.TOO_MANY_REQUESTS, "Wait", mapOf("seconds" to "30")) }
-        val wait = assertFailsWith<ApiException> { session.signIn("fulano", "fulano") }
+        val wait = assertFailsWith<ApiException> { session.signIn("jdoe", "jdoe") }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, wait.error)
         assertEquals("30", wait.params["seconds"])
     }

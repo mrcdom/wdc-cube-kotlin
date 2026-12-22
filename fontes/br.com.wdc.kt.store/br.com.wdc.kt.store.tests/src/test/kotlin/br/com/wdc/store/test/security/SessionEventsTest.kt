@@ -35,13 +35,13 @@ class SessionEventsTest {
     }
 
     private suspend fun signIn(service: AuthenticationService): AuthResult {
-        val challenge = service.challenge("fulano")
-        val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
+        val challenge = service.challenge("jdoe")
+        val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
         return service.login(
-            userName = "fulano",
+            userName = "jdoe",
             proof = proof,
             nonce = challenge.nonce,
-        ) ?: fail("fulano could not sign in")
+        ) ?: fail("jdoe could not sign in")
     }
 
     @Test

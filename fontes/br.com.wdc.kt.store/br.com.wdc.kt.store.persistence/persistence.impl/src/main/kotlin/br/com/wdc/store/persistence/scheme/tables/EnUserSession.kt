@@ -73,7 +73,7 @@ open class EnUserSession(
 
     val EXPIRES_AT: TableField<Record, LocalDateTime?> = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
 
-    val PERMISSIONS: TableField<Record, String?> = createField(DSL.name("PERMISSIONS"), SQLDataType.VARCHAR(4000), this, "")
+    val ROLES: TableField<Record, String?> = createField(DSL.name("ROLES"), SQLDataType.VARCHAR(4000), this, "")
 
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

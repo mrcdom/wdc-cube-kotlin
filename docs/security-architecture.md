@@ -27,7 +27,7 @@ How WDC Store protects its data and its sessions, and why it is built this way: 
 
 Every client is assumed to be modifiable. The Compose and native views run the presenters **on the user's device** and reach the data through the server's actions over HTTP (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), so their code is no more trustworthy than a hand-written HTTP call. What such a call reaches is the same set of actions: the repositories are not served over HTTP ([ADR 0047](adr/0047-the-repositories-are-not-served-over-http.md)).
 
-The roles (`ADMIN`, `CUSTOMER`, `MANAGER`) are carried by the session. Every signed-in user may do the same, each with their own data, except what an action reserves to some roles: today only the change of a product's price (`ProductPriceUpdate`), for `ADMIN` and `MANAGER` ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). In the demo data, `admin` may change prices; `fulano` and `beotrano`, customers, may not.
+The roles (`ADMIN`, `CUSTOMER`, `MANAGER`) are carried by the session. Every signed-in user may do the same, each with their own data, except what an action reserves to some roles: today only the change of a product's price (`ProductPriceUpdate`), for `ADMIN` and `MANAGER` ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). In the demo data, `admin` may change prices; `jdoe` and `jroe`, customers, may not.
 
 Out of scope: denial of service, the hosting infrastructure, and the security of the database server itself.
 

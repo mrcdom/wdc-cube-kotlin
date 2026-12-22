@@ -95,7 +95,7 @@ class CartItemViewIos(app: IosNativeRootPresenter, scope: CartItemScope) :
     }
 
     override fun doUpdate() {
-        val productId = scope.productId
+        val productId = scope.id
         if (productId != lastProductId) {
             lastProductId = productId
             ViewUtils.loadImageAsync(imageView, ViewUtils.productImageUrl(productId))

@@ -51,7 +51,7 @@ cd fontes
 cp work/config/application.example.toml work/config/application.toml   # for several instances, set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
 
 # Backend (port 8080): http://localhost:8080/ is a landing page that introduces the clients and links to the deployed ones
-# Demo users, each with the login as password: admin (administrator), fulano and beotrano (customers)
+# Demo users, each with the login as password: admin (administrator), jdoe and jroe (customers)
 ./gradlew :backend:run
 
 # Desktop

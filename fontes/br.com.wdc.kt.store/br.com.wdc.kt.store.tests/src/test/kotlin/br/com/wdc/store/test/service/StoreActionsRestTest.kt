@@ -56,31 +56,31 @@ class StoreActionsRestTest {
 
     @Test
     fun theShoppingWorkflow_overHttp() = runBlocking {
-        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = env.actionsAs("admin"), other = env.actionsAs("fulano"))
+        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = env.actionsAs("admin"), other = env.actionsAs("jdoe"))
     }
 
     @Test
     fun aDeclaredError_arrivesAsItself() {
-        val fulano = env.actionsAs("fulano")
-        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(fulano, ProductQuery(987_654L)))
+        val jdoe = env.actionsAs("jdoe")
+        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(jdoe, ProductQuery(987_654L)))
         assertSame(
             PurchaseStructs.Error.INVALID_ITEM,
-            errorOf(fulano, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))))),
+            errorOf(jdoe, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))))),
         )
     }
 
     /** The answer of a checkout is lost and the client sends it again: over HTTP too, one purchase. */
     @Test
     fun theSameCheckoutTwice_isOnePurchase() = runBlocking {
-        val fulano = env.actionsAs("fulano")
+        val jdoe = env.actionsAs("jdoe")
         val checkout = PurchaseCreate(Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
-        val first = fulano.run(checkout).purchaseId
-        assertEquals(first, fulano.run(checkout).purchaseId)
+        val first = jdoe.run(checkout).purchaseId
+        assertEquals(first, jdoe.run(checkout).purchaseId)
     }
 
     @Test
     fun theOutcome_carriesTheServersTime_andTheWholeCall() = runBlocking {
-        val timing = env.actionsAs("fulano").run(ProductListQuery()).timing
+        val timing = env.actionsAs("jdoe").run(ProductListQuery()).timing
         assertTrue(timing.server > Duration.ZERO, "$timing: the server says its time (Server-Timing)")
         assertTrue(timing.total >= timing.server, "$timing: the whole call takes at least what the server took")
     }
@@ -100,11 +100,11 @@ class StoreActionsRestTest {
     fun aPrice_isChangedByAnAdmin_andRefusedToACustomer() = runBlocking {
         val changed = env.actionsAs("admin").run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 49.90)).product
         assertEquals(49.90, changed.price, 1e-9)
-        assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("fulano"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
+        assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("jdoe"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
         assertSame(Api.Error.SESSION_EXPIRED, errorOf(env.anonymousActions(), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
 
         // what any HTTP client sees: the route, and 403 with the error's code
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val refused = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}/api/products/${DBReset.WILSON_BALL_ID}/price"))
                 .header("Authorization", "Bearer ${env.session!!.accessToken}")
@@ -115,7 +115,7 @@ class StoreActionsRestTest {
         env.logout()
         assertEquals(403, refused.statusCode())
         assertTrue(refused.body().contains("\"code\":\"api.FORBIDDEN\""), refused.body())
-        assertEquals(49.90, env.actionsAs("fulano").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
+        assertEquals(49.90, env.actionsAs("jdoe").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
     }
 
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */
@@ -125,7 +125,7 @@ class StoreActionsRestTest {
         assertEquals(401, refused.statusCode())
         assertTrue(refused.body().contains("\"code\":\"api.SESSION_EXPIRED\""), refused.body())
 
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val missing = get("/api/products/987654", env.session!!.accessToken)
         env.logout()
         assertEquals(404, missing.statusCode())

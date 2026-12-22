@@ -53,7 +53,7 @@ class StoreActionsTest {
     private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId?.let { StoreCaller(it, setOf("CUSTOMER")) } }
 
     // the id read at each call: the database, and on PostgreSQL its ids, are made again before each test
-    private val fulano = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.FULANO_ID, setOf("CUSTOMER")) }
+    private val jdoe = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.JOHN_DOE_ID, setOf("CUSTOMER")) }
 
     private fun purchasesOf(runner: LocalActionRunner<StoreCaller>) =
         runBlocking { runner.run(PurchasesPageQuery(page = 0, pageSize = 10)).page }
@@ -79,51 +79,51 @@ class StoreActionsTest {
 
     @Test
     fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runBlocking {
-        val ball = fulano.run(ProductQuery(DBReset.WILSON_BALL_ID)).product
+        val ball = jdoe.run(ProductQuery(DBReset.WILSON_BALL_ID)).product
         assertEquals("Wilson Ball", ball.name)
         assertFalse(ball.description.isNullOrBlank())
-        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(fulano, ProductQuery(987_654L)))
+        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(jdoe, ProductQuery(987_654L)))
 
-        val list = fulano.run(ProductListQuery()).products
+        val list = jdoe.run(ProductListQuery()).products
         assertEquals(
-            listOf("Italian Design Coffee Maker", "Thread Seal Tape", "USB Flash Drive 2GB", "Wilson Ball"),
+            listOf("2GB Flash Drive", "Italian Design Coffee Maker", "Thread Seal Tape", "Wilson Ball"),
             list.map { it.name },
         )
         assertTrue(list.all { it.description == null }, "a list brings no description")
-        assertEquals(2, fulano.run(ProductListQuery(limit = 2)).products.size)
+        assertEquals(2, jdoe.run(ProductListQuery(limit = 2)).products.size)
     }
 
     @Test
     fun prices_leaveOutAProductThatIsGone() = runBlocking {
-        val prices = fulano.run(ProductPricesQuery(listOf(DBReset.WILSON_BALL_ID, 987_654L))).prices
+        val prices = jdoe.run(ProductPricesQuery(listOf(DBReset.WILSON_BALL_ID, 987_654L))).prices
         assertEquals(listOf(DBReset.WILSON_BALL_ID to 45.30), prices.map { it.productId to it.price })
     }
 
     @Test
     fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runBlocking {
         val lines = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 2), PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1))
-        val purchaseId = fulano.run(PurchaseCreate(Checkout("c1", lines))).purchaseId
+        val purchaseId = jdoe.run(PurchaseCreate(Checkout("c1", lines))).purchaseId
 
         val purchase = env.purchaseRepo.fetchById(purchaseId)!!
-        assertEquals(DBReset.FULANO_ID, purchase.userId, "the purchase is the caller's")
+        assertEquals(DBReset.JOHN_DOE_ID, purchase.userId, "the purchase is the caller's")
         val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchaseId)).associate { it.productId to it.price }
         assertEquals(mapOf(DBReset.WILSON_BALL_ID to 45.30, DBReset.FLASH_DRIVE_2GB_ID to 16.0), items)
 
-        val page = purchasesOf(fulano)
+        val page = purchasesOf(jdoe)
         assertEquals(purchaseId, page.items.first().id, "the newest purchase comes first")
         assertEquals(2 * 45.30 + 16.0, page.items.first().total, 1e-9)
 
-        val receipt = fulano.run(ReceiptQuery(purchaseId)).receipt
+        val receipt = jdoe.run(ReceiptQuery(purchaseId)).receipt
         assertEquals(2 * 45.30 + 16.0, receipt.total, 1e-9)
-        assertEquals(listOf("Wilson Ball", "USB Flash Drive 2GB"), receipt.lines.map { it.productName })
-        val beotrano = actionsOf(DBReset.BEOTRANO_ID)
-        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(beotrano, ReceiptQuery(purchaseId)), "someone else's purchase does not exist")
-        assertTrue(purchasesOf(beotrano).items.none { it.id == purchaseId })
+        assertEquals(listOf("Wilson Ball", "2GB Flash Drive"), receipt.lines.map { it.productName })
+        val jroe = actionsOf(DBReset.JANE_ROE_ID)
+        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(jroe, ReceiptQuery(purchaseId)), "someone else's purchase does not exist")
+        assertTrue(purchasesOf(jroe).items.none { it.id == purchaseId })
     }
 
     @Test
     fun checkout_ofACartTheServerRefuses_writesNothing() {
-        val before = purchasesOf(fulano).totalItems
+        val before = purchasesOf(jdoe).totalItems
         val ball = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))
         for ((checkout, error) in listOf(
             Checkout("c1", emptyList()) to PurchaseStructs.Error.INVALID_ITEM,
@@ -133,27 +133,27 @@ class StoreActionsTest {
             Checkout("not an id", ball) to Api.Error.INVALID_INPUT,
             Checkout("c1", ball + PurchaseLine(987_654L, 1)) to PurchaseStructs.Error.PRODUCT_NOT_FOUND,
         )) {
-            assertSame(error, errorOf(fulano, PurchaseCreate(checkout)), "$checkout")
+            assertSame(error, errorOf(jdoe, PurchaseCreate(checkout)), "$checkout")
         }
-        assertEquals(before, purchasesOf(fulano).totalItems)
+        assertEquals(before, purchasesOf(jdoe).totalItems)
     }
 
     /** The answer of a checkout was lost, and the client sends it again: the purchase it made, and nothing bought twice. */
     @Test
     fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
-        val before = purchasesOf(fulano).totalItems
+        val before = purchasesOf(jdoe).totalItems
         val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
         suspend fun buy(runner: LocalActionRunner<StoreCaller>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
-        val first = buy(fulano, checkout)
-        assertEquals(first, buy(fulano, checkout))
+        val first = buy(jdoe, checkout)
+        assertEquals(first, buy(jdoe, checkout))
         // the id names the attempt, not its lines: the lines of a repeat are not read again
-        assertEquals(first, buy(fulano, checkout.copy(lines = listOf(PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 3)))))
-        assertEquals(before + 1, purchasesOf(fulano).totalItems)
+        assertEquals(first, buy(jdoe, checkout.copy(lines = listOf(PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 3)))))
+        assertEquals(before + 1, purchasesOf(jdoe).totalItems)
 
-        assertNotEquals(first, buy(fulano, checkout.copy(checkoutId = "another")), "another id, another purchase")
-        val beotranos = buy(actionsOf(DBReset.BEOTRANO_ID), checkout)
-        assertNotEquals(first, beotranos, "the id is the caller's: the same one from someone else is their own purchase")
-        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(fulano, ReceiptQuery(beotranos)))
+        assertNotEquals(first, buy(jdoe, checkout.copy(checkoutId = "another")), "another id, another purchase")
+        val jroes = buy(actionsOf(DBReset.JANE_ROE_ID), checkout)
+        assertNotEquals(first, jroes, "the id is the caller's: the same one from someone else is their own purchase")
+        assertSame(PurchaseStructs.Error.NOT_FOUND, errorOf(jdoe, ReceiptQuery(jroes)))
     }
 
     /**
@@ -162,19 +162,19 @@ class StoreActionsTest {
      */
     @Test
     fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runBlocking {
-        val before = purchasesOf(fulano).totalItems
+        val before = purchasesOf(jdoe).totalItems
         repeat(10) { round ->
             val checkout = PurchaseCreate(Checkout("at-once-$round", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
-            val answers = (1..2).map { async(Dispatchers.IO) { fulano.run(checkout).purchaseId } }.awaitAll()
+            val answers = (1..2).map { async(Dispatchers.IO) { jdoe.run(checkout).purchaseId } }.awaitAll()
             assertEquals(1, answers.toSet().size, "round $round: $answers")
         }
-        assertEquals(before + 10, purchasesOf(fulano).totalItems)
+        assertEquals(before + 10, purchasesOf(jdoe).totalItems)
     }
 
     @Test
     fun aPageOutsideTheCap_isTheRequestsFault() {
         for (request in listOf(PurchasesPageQuery(-1, 10), PurchasesPageQuery(0, 0), PurchasesPageQuery(0, 1001))) {
-            assertSame(Api.Error.INVALID_INPUT, errorOf(fulano, request), "$request")
+            assertSame(Api.Error.INVALID_INPUT, errorOf(jdoe, request), "$request")
         }
     }
 

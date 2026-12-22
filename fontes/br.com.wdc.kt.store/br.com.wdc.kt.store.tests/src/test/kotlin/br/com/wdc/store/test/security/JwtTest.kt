@@ -23,7 +23,7 @@ class JwtTest {
     ): String = JwtUtil.create(
         sessionId = "session-1",
         userId = userId,
-        userName = "fulano",
+        userName = "jdoe",
         ttl = ttl,
         secret = secret,
     )
@@ -41,7 +41,7 @@ class JwtTest {
 
         assertEquals("session-1", claims.sessionId)
         assertEquals(7L, claims.userId)
-        assertEquals("fulano", claims.userName)
+        assertEquals("jdoe", claims.userName)
         // the expiry is kept in whole seconds
         val expected = before.plus(Duration.ofMinutes(30))
         assertTrue(!claims.expiresAt.isBefore(expected.minusSeconds(1)), "expires ${claims.expiresAt}")

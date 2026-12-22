@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test
  * sign-in, catalog and image, checkout, statement and receipt — all of them the server's actions, but the image.
  *
  * Only runs with `STORE_LIVE_BACKEND_URL` in the environment (e.g. `http://localhost:8080`); without it, it is
- * skipped. The backend needs the demo seed (user `fulano`). **It writes a purchase to that backend's database.**
+ * skipped. The backend needs the demo seed (user `jdoe`). **It writes a purchase to that backend's database.**
  */
 class LiveBackendSmokeTest {
 
@@ -55,7 +55,7 @@ class LiveBackendSmokeTest {
             .also { assertEquals(Api.Error.SESSION_EXPIRED, it.error) }
 
         // sign-in: the session's actions
-        assertNotNull(session.signIn("fulano", "fulano"))
+        assertNotNull(session.signIn("jdoe", "jdoe"))
         assertEquals(listOf("CUSTOMER"), actions.run(SessionQuery()).user.roles)
 
         // catalog, and a product's image

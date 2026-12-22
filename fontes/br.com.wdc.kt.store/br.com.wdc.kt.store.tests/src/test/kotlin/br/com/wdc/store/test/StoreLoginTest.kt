@@ -121,7 +121,7 @@ class StoreLoginTest : BasePresentationTest() {
 
         // in name order; the description is outside the panel's projection, so it does not come (null, not "unknown")
         assertEquals(
-            listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.FLASH_DRIVE_2GB_ID, DBReset.WILSON_BALL_ID),
+            listOf(DBReset.FLASH_DRIVE_2GB_ID, DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.WILSON_BALL_ID),
             productsState.products!!.map { it.id },
         )
         assertTrue(productsState.products!!.all { it.description == null })

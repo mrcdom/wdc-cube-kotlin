@@ -169,9 +169,9 @@ class SignInAndOutTest {
             assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
             assertNull(sessionStore.get(HomePresenter.CART_KEY))
 
-            enter(app, "fulano", "fulano")
+            enter(app, "jdoe", "jdoe")
 
-            assertEquals(DBReset.FULANO_ID, app.subject!!.id)
+            assertEquals(DBReset.JOHN_DOE_ID, app.subject!!.id)
             assertEquals(app.subject!!.nickName, home(app).scope.nickName)
             assertNotEquals(adminsName, home(app).scope.nickName)
             assertEquals(0, home(app).scope.cartItemCount)
@@ -215,14 +215,14 @@ class SignInAndOutTest {
         runBlocking {
             val first = newApp()
             LoginKeys(first).flip()
-            enter(first, "fulano", "fulano")
+            enter(first, "jdoe", "jdoe")
             assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
 
             // the next run: nothing asked, a new session for the same user
             val second = newApp()
             HomeKeys(second).flip()
 
-            assertEquals(DBReset.FULANO_ID, second.subject!!.id)
+            assertEquals(DBReset.JOHN_DOE_ID, second.subject!!.id)
             assertEquals("John Doe", home(second).scope.nickName)
             assertTrue(second.session.isOpen)
             assertNotEquals(first.session.accessToken, second.session.accessToken)

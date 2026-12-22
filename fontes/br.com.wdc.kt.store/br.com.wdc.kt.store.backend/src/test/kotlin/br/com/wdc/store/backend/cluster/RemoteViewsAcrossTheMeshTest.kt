@@ -164,27 +164,27 @@ class RemoteViewsAcrossTheMeshTest {
     @Test
     fun sessionsEndedOnOneInstance_signOutTheUsersRemoteViewOnAnother_andOnlyTheirs() {
         val (a, b) = twoInstances()
-        val fulano = remoteViewOn(
+        val jdoe = remoteViewOn(
             b = b,
-            userName = "fulano",
+            userName = "jdoe",
         )
-        val beotrano = remoteViewOn(
+        val jroe = remoteViewOn(
             b = b,
-            userName = "beotrano",
+            userName = "jroe",
         )
 
-        // what the API does on A when fulano's password changes: the change, and the end of the user's sessions
+        // what the API does on A when jdoe's password changes: the change, and the end of the user's sessions
         // (a notice alone signs no one out: a page stays while its user is what they signed in as)
         StoreDSLContext.BEAN.get().update(EN_USER)
             .set(EN_USER.PASSWORD, PasswordVerifiers.fromPassword("an0ther-password"))
-            .where(EN_USER.ID.eq(DBReset.FULANO_ID))
+            .where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID))
             .execute()
-        runBlocking { a.auth.endSessionsOf(DBReset.FULANO_ID) }
+        runBlocking { a.auth.endSessionsOf(DBReset.JOHN_DOE_ID) }
 
-        assertSignedOut(fulano)
+        assertSignedOut(jdoe)
         assertStillSignedIn(
-            app = beotrano,
-            userId = DBReset.BEOTRANO_ID,
+            app = jroe,
+            userId = DBReset.JANE_ROE_ID,
         )
     }
 
@@ -195,43 +195,43 @@ class RemoteViewsAcrossTheMeshTest {
         val (a, b) = twoInstances()
         val heard = java.util.concurrent.atomic.AtomicInteger()
         b.auth.onUserSessionsEnded { heard.incrementAndGet() }.use {
-            runBlocking { a.auth.endSessionsOf(DBReset.FULANO_ID) }
+            runBlocking { a.auth.endSessionsOf(DBReset.JOHN_DOE_ID) }
             waitFor("the notice to reach the other instance") { heard.get() > 0 }
         }
-        val fulano = remoteViewOn(
+        val jdoe = remoteViewOn(
             b = b,
-            userName = "fulano",
+            userName = "jdoe",
         )
 
         // the same notice again, late
-        runBlocking { fulano.signOutUser(DBReset.FULANO_ID).join() }
+        runBlocking { jdoe.signOutUser(DBReset.JOHN_DOE_ID).join() }
 
         assertStillSignedIn(
-            app = fulano,
-            userId = DBReset.FULANO_ID,
+            app = jdoe,
+            userId = DBReset.JOHN_DOE_ID,
         )
     }
 
     @Test
     fun whenAnInstanceConnects_theRemoteViewsCheckTheirUsers_andTheOnesThatChangedAreSignedOut() {
         val (_, b) = twoInstances()
-        val fulano = remoteViewOn(
+        val jdoe = remoteViewOn(
             b = b,
-            userName = "fulano",
+            userName = "jdoe",
         )
-        val beotrano = remoteViewOn(
+        val jroe = remoteViewOn(
             b = b,
-            userName = "beotrano",
+            userName = "jroe",
         )
 
-        // fulano's sessions are ended in the database, as a change of his password on another instance ends them, and
+        // jdoe's sessions are ended in the database, as a change of his password on another instance ends them, and
         // nobody tells B: the notice was lost on the way, and B still holds its copy of the session
         StoreDSLContext.BEAN.get().deleteFrom(EN_USER_SESSION)
-            .where(EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID))
+            .where(EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID))
             .execute()
         assertStillSignedIn(
-            app = fulano,
-            userId = DBReset.FULANO_ID,
+            app = jdoe,
+            userId = DBReset.JOHN_DOE_ID,
         )
 
         // an instance connects to B: whatever it published before, B may have missed
@@ -239,11 +239,11 @@ class RemoteViewsAcrossTheMeshTest {
         c.cluster.mesh.start(listOf(b.address))
         waitFor("c connected to b") { c.cluster.mesh.readyLinks == 1 }
 
-        assertSignedOut(fulano)
+        assertSignedOut(jdoe)
         assertStillSignedIn(
-            app = beotrano,
-            userId = DBReset.BEOTRANO_ID,
+            app = jroe,
+            userId = DBReset.JANE_ROE_ID,
         )
-        assertNull(fulano.subject)
+        assertNull(jdoe.subject)
     }
 }

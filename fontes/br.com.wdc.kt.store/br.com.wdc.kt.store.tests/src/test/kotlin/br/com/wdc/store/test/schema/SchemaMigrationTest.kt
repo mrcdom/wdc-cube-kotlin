@@ -95,11 +95,14 @@ class SchemaMigrationTest {
     }
 
     @Test
-    fun newDatabase_hasTheOrderingAndForeignKeyIndexes_andAVariableLengthImage() {
+    fun newDatabase_hasTheOrderingForeignKeyAndExpiryIndexes_andAVariableLengthImage() {
         newDatabase().use { fresh ->
             DBCreate().withConnection(fresh).withSkipReset().run()
             assertEquals(
                 listOf(
+                    "EN_AUTH_NONCE | IX_AUTH_NONCE_EXPIRES | EXPIRES_AT",
+                    "EN_LOGIN_FAILURE | IX_LOGIN_FAILURE_LAST | LAST_FAILURE",
+                    "EN_PERSISTENT_LOGIN | IX_PERSISTENT_LOGIN_EXPIRES | EXPIRES_AT",
                     "EN_PERSISTENT_LOGIN | IX_PERSISTENT_LOGIN_USER | USERID",
                     "EN_PRODUCT | IX_PRODUCT_NAME | NAME",
                     "EN_PRODUCT | IX_PRODUCT_PRICE | PRICE",
@@ -110,6 +113,7 @@ class SchemaMigrationTest {
                     "EN_PURCHASE | IX_PURCHASE_BUYDATE | BUYDATE",
                     "EN_PURCHASE | IX_PURCHASE_USER | USERID",
                     "EN_USER | IX_USER_NAME | NAME",
+                    "EN_USER_SESSION | IX_USER_SESSION_EXPIRES | EXPIRES_AT",
                     "EN_USER_SESSION | IX_USER_SESSION_USER | USERID",
                     "EN_USER | IX_USER_USERNAME | USERNAME",
                 ),
@@ -150,7 +154,7 @@ class SchemaMigrationTest {
                 // as the old seed stored it: MD5 read as signed, in base 36
                 listOf(
                     Triple(0L, "admin", "1ymiigxvce4vzea4zp5bsfbgj"),      // sign bit 0: already the application's digest
-                    Triple(2L, "beotrano", "-17msdx5ah76k0tdyvaoieqemg"),   // sign bit 1: rewritten unsigned by migration 0005
+                    Triple(2L, "jroe", "-6frful2vyy2h8kd2sbktamubo"),       // sign bit 1: rewritten unsigned by migration 0005
                 ).forEach { (id, user, digest) ->
                     ps.setLong(1, id); ps.setString(2, user); ps.setString(3, digest); ps.setString(4, user); ps.executeUpdate()
                 }
@@ -160,7 +164,7 @@ class SchemaMigrationTest {
 
             // migration 0009: each digest became a salted verifier, and the user signs in with the same password
             val stored = legacy.rows("SELECT USERNAME, PASSWORD FROM EN_USER ORDER BY ID").map { it.split(" | ") }
-            assertEquals(listOf("admin", "beotrano"), stored.map { it[0] })
+            assertEquals(listOf("admin", "jroe"), stored.map { it[0] })
             for ((user, password) in stored) {
                 assertTrue(password.startsWith("SCRAM-SHA-256\$"), password)
                 assertTrue(StoredPasswords.matches(password, user), user)
@@ -296,7 +300,7 @@ class SchemaMigrationTest {
         newDatabase().use { legacy ->
             legacy.createLegacySchema()
             legacy.addLegacyUser(id = 0, login = "admin")
-            legacy.addLegacyUser(id = 1, login = "fulano")
+            legacy.addLegacyUser(id = 1, login = "jdoe")
             legacy.addLegacyUser(id = 2, login = "Admin ")
             val users = legacy.rows("SELECT ID, USERNAME FROM EN_USER ORDER BY ID")
 
@@ -304,7 +308,7 @@ class SchemaMigrationTest {
 
             val message = stopped.wholeMessage()
             assertTrue("'admin' (id 0) and 'Admin ' (id 2)" in message, message)
-            assertTrue("fulano" !in message, message)
+            assertTrue("jdoe" !in message, message)
             // which of the two keeps the login is not for the migration to choose: both are as they were
             assertEquals(users, legacy.rows("SELECT ID, USERNAME FROM EN_USER ORDER BY ID"))
             assertTrue(legacy.columns().none { it.startsWith("EN_USER | USERNAME_KEY") }, legacy.columns().toString())
@@ -317,7 +321,7 @@ class SchemaMigrationTest {
             legacy.createStatement().use { it.execute("UPDATE EN_USER SET USERNAME = 'admin2' WHERE ID = 2") }
             DBCreate().withConnection(legacy).run()
             assertEquals(
-                listOf("admin", "fulano", "admin2"),
+                listOf("admin", "jdoe", "admin2"),
                 legacy.rows("SELECT USERNAME_KEY FROM EN_USER ORDER BY ID"),
             )
         }
@@ -351,7 +355,7 @@ class SchemaMigrationTest {
             assertEquals(listOf("0"), fresh.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'wilson ball'"))
             assertEquals(listOf("1"), fresh.rows("SELECT COUNT(*) FROM EN_PRODUCT WHERE NAME = 'Wilson Ball'"))
             assertEquals(
-                listOf("admin | admin", "fulano | fulano", "beotrano | beotrano"),
+                listOf("admin | admin", "jdoe | jdoe", "jroe | jroe"),
                 fresh.rows("SELECT USERNAME, USERNAME_KEY FROM EN_USER ORDER BY ID"),
             )
         }

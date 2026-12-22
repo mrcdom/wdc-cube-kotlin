@@ -164,42 +164,42 @@ class RemoteViewFollowsTheUserTest {
 
     @Test
     fun changingThePassword_signsOutTheUsersRemoteView_andOnlyTheirs() {
-        val fulano = pageOf("fulano")
-        val beotrano = pageOf("beotrano")
+        val jdoe = pageOf("jdoe")
+        val jroe = pageOf("jroe")
 
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
+            entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
 
-        val login = assertSignedOut(fulano)
+        val login = assertSignedOut(jdoe)
         assertStillSignedIn(
-            page = beotrano,
-            userId = DBReset.BEOTRANO_ID,
+            page = jroe,
+            userId = DBReset.JANE_ROE_ID,
         )
 
         // the page works on: the user signs in again on it, with the new password
         signIn(
-            page = fulano,
+            page = jdoe,
             login = login,
-            userName = "fulano",
+            userName = "jdoe",
             password = "n3w-password",
         )
-        fulano.client.awaitView(HomeScope.VID) ?: fail("the home never came back")
-        assertEquals(DBReset.FULANO_ID, fulano.app.subject?.id)
+        jdoe.client.awaitView(HomeScope.VID) ?: fail("the home never came back")
+        assertEquals(DBReset.JOHN_DOE_ID, jdoe.app.subject?.id)
     }
 
     @Test
     fun changingTheRoles_signsOutTheUsersRemoteView() {
-        val fulano = pageOf("fulano")
+        val jdoe = pageOf("jdoe")
         val admin = pageOf("admin")
 
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; roles = "CUSTOMER,MANAGER" },
+            entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },
         )
 
-        assertSignedOut(fulano)
+        assertSignedOut(jdoe)
         assertStillSignedIn(
             page = admin,
             userId = DBReset.ADMIN_ID,
@@ -208,9 +208,9 @@ class RemoteViewFollowsTheUserTest {
 
     @Test
     fun aChangeSignsNoOneOut_beforeItCommits_norWhenItIsRolledBack() {
-        val fulano = pageOf("fulano")
+        val jdoe = pageOf("jdoe")
         val transactions = StoreTransactions.BEAN.get()
-        val newRoles = User().apply { id = DBReset.FULANO_ID; roles = "CUSTOMER,MANAGER" }
+        val newRoles = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" }
         val rolesOnly = User().apply { roles = ProjectionValues.str }
 
         // rolled back: the user is what they were, and their page stays
@@ -223,8 +223,8 @@ class RemoteViewFollowsTheUserTest {
             }
         }
         assertStillSignedIn(
-            page = fulano,
-            userId = DBReset.FULANO_ID,
+            page = jdoe,
+            userId = DBReset.JOHN_DOE_ID,
         )
 
         // committed: only then is the page signed out
@@ -232,24 +232,24 @@ class RemoteViewFollowsTheUserTest {
             transactions.required {
                 env.userRepo.update(newRoles, null, rolesOnly)
                 assertStillSignedIn(
-                    page = fulano,
-                    userId = DBReset.FULANO_ID,
+                    page = jdoe,
+                    userId = DBReset.JOHN_DOE_ID,
                 )
             }
         }
-        assertSignedOut(fulano)
+        assertSignedOut(jdoe)
     }
 
     @Test
     fun changingTheLogin_signsOutTheUsersRemoteView() {
-        val beotrano = pageOf("beotrano")
+        val jroe = pageOf("jroe")
 
         updateUser(
-            entity = User().apply { id = DBReset.BEOTRANO_ID; userName = "jane" },
+            entity = User().apply { id = DBReset.JANE_ROE_ID; userName = "jane" },
             projection = User().apply { userName = ProjectionValues.str },
         )
 
-        assertSignedOut(beotrano)
+        assertSignedOut(jroe)
     }
 
     @Test
@@ -268,36 +268,36 @@ class RemoteViewFollowsTheUserTest {
 
     @Test
     fun aChangeOfWhatNoSessionDecidesWith_signsNoOneOut() {
-        val fulano = pageOf("fulano")
+        val jdoe = pageOf("jdoe")
 
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
+            entity = User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
             projection = User().apply { name = ProjectionValues.str },
         )
         // and a change that does sign someone else out went all the way: what was to reach this page has reached it
-        val beotrano = pageOf("beotrano")
+        val jroe = pageOf("jroe")
         updateUser(
-            entity = User().apply { id = DBReset.BEOTRANO_ID; roles = "MANAGER" },
+            entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },
         )
-        assertSignedOut(beotrano)
+        assertSignedOut(jroe)
 
         assertStillSignedIn(
-            page = fulano,
-            userId = DBReset.FULANO_ID,
+            page = jdoe,
+            userId = DBReset.JOHN_DOE_ID,
         )
     }
 
     @Test
     fun aPageWhoseBrowserWentAway_isSignedOutToo_andShowsTheLoginWhenItComesBack() {
-        val fulano = pageOf("fulano")
-        val app = fulano.app
+        val jdoe = pageOf("jdoe")
+        val app = jdoe.app
         // the socket drops; a signed-in user's session waits for the browser to come back
-        fulano.client.close()
+        jdoe.client.close()
         runBlocking { withTimeout(10_000) { while (app.remote.wsSession != null) delay(20) } }
 
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; roles = "MANAGER" },
+            entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },
         )
         runBlocking { withTimeout(10_000) { while (app.subject != null) delay(20) } }
@@ -305,7 +305,7 @@ class RemoteViewFollowsTheUserTest {
         // the same session, from a new socket: it gets every view again, and they are the login's
         val socket = RemoteChannelClient(
             port = host.port(),
-            sessionId = fulano.client.sessionId,
+            sessionId = jdoe.client.sessionId,
         )
         val back = Page(socket).also { pages += it }
         back.client.hello(lastSeen = 1)
@@ -321,13 +321,13 @@ class RemoteViewFollowsTheUserTest {
     @Test
     fun aRemoteSignIn_holdsASessionOfTheApi_likeAnyClient_andSigningOutEndsIt() {
         // the page's actions run here, for the user its access token names: the sign-in opened a session for them
-        val fulano = pageOf("fulano")
+        val jdoe = pageOf("jdoe")
 
-        assertEquals(DBReset.FULANO_ID, fulano.app.subject?.id)
-        assertTrue(fulano.app.session.isOpen)
-        assertEquals(1, sessionsOf(DBReset.FULANO_ID), "one session stored")
+        assertEquals(DBReset.JOHN_DOE_ID, jdoe.app.subject?.id)
+        assertTrue(jdoe.app.session.isOpen)
+        assertEquals(1, sessionsOf(DBReset.JOHN_DOE_ID), "one session stored")
 
-        runBlocking { fulano.app.endSession() }
-        assertEquals(0, sessionsOf(DBReset.FULANO_ID), "ended on the server")
+        runBlocking { jdoe.app.endSession() }
+        assertEquals(0, sessionsOf(DBReset.JOHN_DOE_ID), "ended on the server")
     }
 }

@@ -80,7 +80,7 @@ class RemoteHostileInputProperties {
         )
 
         private val PATHS = listOf(
-            "", "home", "public/login", "cart", "product?pr-id=1", "product?pr-id=abc", "product?pr-id=1&sign=AAAA",
+            "", "home", "login", "cart", "product?pr-id=1", "product?pr-id=abc", "product?pr-id=1&sign=AAAA",
             "receipt?rc-id=1", "../../x", "?", "&&&", "%zz", "product?pr-id=${Long.MAX_VALUE}", "home?hm-page=-1",
             "a".repeat(5000),
         )
@@ -102,7 +102,7 @@ class RemoteHostileInputProperties {
                     if (signedIn) {
                         requestId++
                         client.send(
-                            """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}""",
+                            """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}""",
                         )
                         client.awaitView(HomeScope.VID) ?: fail("the home never came: ${errors.take()}")
                     }

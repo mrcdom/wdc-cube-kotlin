@@ -55,7 +55,7 @@ class RestSessionLifecycleTest {
 
     @Test
     fun aRenewal_replacesTheRefreshToken(): Unit = runBlocking {
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val client = env.session!!
         val oldRefreshToken = client.refreshToken!!
 
@@ -67,7 +67,7 @@ class RestSessionLifecycleTest {
 
     @Test
     fun aRenewalTheServerRefuses_losesTheSession(): Unit = runBlocking {
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val client = env.session!!
         server.logout(client.refreshToken!!)
 
@@ -79,7 +79,7 @@ class RestSessionLifecycleTest {
 
     @Test
     fun signingOut_endsTheSessionOnTheServer() {
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val client = env.session!!
         val refreshToken = client.refreshToken!!
 
@@ -118,8 +118,8 @@ class AppSessionLifecycleTest {
     private suspend fun signIn(): RestrictedViewMock {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
-        login.scope.userName = "fulano"
-        login.scope.password = "fulano"
+        login.scope.userName = "jdoe"
+        login.scope.password = "jdoe"
         login.scope.onEnter()
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
@@ -130,15 +130,15 @@ class AppSessionLifecycleTest {
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 
-    private fun sessionsOfFulano() =
-        StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID))
+    private fun sessionsOfJdoe() =
+        StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID))
 
     @Test
     fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
         signIn()
         assertTrue(app.session.isOpen)
         assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
-        assertEquals(1, sessionsOfFulano())
+        assertEquals(1, sessionsOfJdoe())
     }
 
     @Test
@@ -169,7 +169,7 @@ class AppSessionLifecycleTest {
         val home = signIn()
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles)
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
-        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         val before = app.session.accessToken
         app.actions = app.runnerFor { token ->
             if (token == before) throw ApiException(Api.Error.SESSION_EXPIRED)
@@ -186,7 +186,7 @@ class AppSessionLifecycleTest {
         val home = signIn()
         sessionStore.set(HomePresenter.CART_KEY, "the saved cart")
         // the user's sessions are ended (a new password, say): the next action is refused, and so is the renewal
-        server.endSessionsOf(DBReset.FULANO_ID)
+        server.endSessionsOf(DBReset.JOHN_DOE_ID)
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
@@ -210,7 +210,7 @@ class AppSessionLifecycleTest {
         home.scope.onExit()
         app.answer(true)
 
-        assertEquals(0, sessionsOfFulano())
+        assertEquals(0, sessionsOfJdoe())
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
         assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))

@@ -188,9 +188,9 @@ class RemoteViewOnAnotherInstanceTest {
         assertTrue(updated)
     }
 
-    private fun changeFulanosPassword() {
+    private fun changeJdoesPassword() {
         updateUser(
-            entity = User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
+            entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
             projection = User().apply { password = ProjectionValues.str },
         )
     }
@@ -202,18 +202,18 @@ class RemoteViewOnAnotherInstanceTest {
             eventsA = link.a,
             eventsB = link.b,
         )
-        val fulano = remoteViewOnB("fulano")
-        val beotrano = remoteViewOnB("beotrano")
+        val jdoe = remoteViewOnB("jdoe")
+        val jroe = remoteViewOnB("jroe")
 
-        changeFulanosPassword()
+        changeJdoesPassword()
 
         assertSignedOut(
-            app = fulano,
-            why = "B was told that A ended fulano's sessions",
+            app = jdoe,
+            why = "B was told that A ended jdoe's sessions",
         )
         assertStillSignedIn(
-            app = beotrano,
-            userId = DBReset.BEOTRANO_ID,
+            app = jroe,
+            userId = DBReset.JANE_ROE_ID,
         )
     }
 
@@ -224,13 +224,13 @@ class RemoteViewOnAnotherInstanceTest {
             eventsA = SessionEvents.LOCAL,
             eventsB = SessionEvents.LOCAL,
         )
-        val fulano = remoteViewOnB("fulano")
+        val jdoe = remoteViewOnB("jdoe")
 
-        changeFulanosPassword()
+        changeJdoesPassword()
 
         assertStillSignedIn(
-            app = fulano,
-            userId = DBReset.FULANO_ID,
+            app = jdoe,
+            userId = DBReset.JOHN_DOE_ID,
         )
     }
 
@@ -244,8 +244,8 @@ class RemoteViewOnAnotherInstanceTest {
         val temp = User().apply { userName = "temp"; password = PasswordVerifiers.fromPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         runBlocking { assertTrue(env.userRepo.insert(temp)) }
 
-        val newPassword = remoteViewOnB("fulano")
-        val newRoles = remoteViewOnB("beotrano")
+        val newPassword = remoteViewOnB("jdoe")
+        val newRoles = remoteViewOnB("jroe")
         val deleted = remoteViewOnB(
             userName = "temp",
             password = "t3mp",
@@ -254,9 +254,9 @@ class RemoteViewOnAnotherInstanceTest {
 
         // the instances cannot talk: what A ends meanwhile, nobody tells B
         link.drop()
-        changeFulanosPassword()
+        changeJdoesPassword()
         updateUser(
-            entity = User().apply { id = DBReset.BEOTRANO_ID; roles = "MANAGER" },
+            entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
             projection = User().apply { roles = ProjectionValues.str },
         )
         runBlocking { assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id))) }
@@ -267,7 +267,7 @@ class RemoteViewOnAnotherInstanceTest {
         )
         assertStillSignedIn(
             app = newPassword,
-            userId = DBReset.FULANO_ID,
+            userId = DBReset.JOHN_DOE_ID,
         )
 
         link.comeBack()
@@ -300,18 +300,18 @@ class RemoteViewOnAnotherInstanceTest {
             eventsB = eventsB,
         )
         Thread.sleep(500) // B's listener is on
-        val fulano = remoteViewOnB("fulano")
-        val beotrano = remoteViewOnB("beotrano")
+        val jdoe = remoteViewOnB("jdoe")
+        val jroe = remoteViewOnB("jroe")
 
-        changeFulanosPassword()
+        changeJdoesPassword()
 
         assertSignedOut(
-            app = fulano,
-            why = "B heard on the database that A ended fulano's sessions",
+            app = jdoe,
+            why = "B heard on the database that A ended jdoe's sessions",
         )
         assertStillSignedIn(
-            app = beotrano,
-            userId = DBReset.BEOTRANO_ID,
+            app = jroe,
+            userId = DBReset.JANE_ROE_ID,
         )
     }
 }

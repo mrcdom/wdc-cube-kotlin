@@ -34,13 +34,13 @@ class DataSecurityTest {
     @Test
     fun afterTheHandshake_bothSidesHoldTheSameKey_andEachValueHasItsOwnIV() = runTest {
         val (client, host) = handshake()
-        val first = client.b64Cipher("fulano")
-        val second = client.b64Cipher("fulano")
+        val first = client.b64Cipher("jdoe")
+        val second = client.b64Cipher("jdoe")
 
         assertNotEquals(first, second)
         assertNotEquals(Base64.decode(first).copyOf(12).toList(), Base64.decode(second).copyOf(12).toList())
-        assertEquals("fulano", host.b64Decipher(first))
-        assertEquals("fulano", host.b64Decipher(second))
+        assertEquals("jdoe", host.b64Decipher(first))
+        assertEquals("jdoe", host.b64Decipher(second))
     }
 
     @Test
@@ -73,7 +73,7 @@ class DataSecurityTest {
             serverKey = clientKey,
             sessionId = "session-1",
         )
-        assertEquals("fulano", host.b64Decipher(client.b64Cipher("fulano")))
+        assertEquals("jdoe", host.b64Decipher(client.b64Cipher("jdoe")))
     }
 
     @Test
@@ -84,14 +84,14 @@ class DataSecurityTest {
         val hostKey = host.startHandshake()
         client.completeHandshake(hostKey, "session-1")
         host.completeHandshake(clientKey, "session-2")
-        val ciphered = client.b64Cipher("fulano")
+        val ciphered = client.b64Cipher("jdoe")
         assertFails { host.b64Decipher(ciphered) }
     }
 
     @Test
     fun aChangedByte_isRefused() = runTest {
         val (client, host) = handshake()
-        val bytes = Base64.decode(client.b64Cipher("fulano"))
+        val bytes = Base64.decode(client.b64Cipher("jdoe"))
         bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte()
         assertFails { host.b64Decipher(Base64.encode(bytes)) }
     }

@@ -129,9 +129,9 @@ class CartItemViewAndroid(app: AndroidNativeRootPresenter, scope: CartItemScope)
     }
 
     override fun doUpdate() {
-        if (scope.productId != lastProductId) {
-            lastProductId = scope.productId
-            ViewUtils.loadImageAsync(imageView, ViewUtils.productImageUrl(scope.productId))
+        if (scope.id != lastProductId) {
+            lastProductId = scope.id
+            ViewUtils.loadImageAsync(imageView, ViewUtils.productImageUrl(scope.id))
         }
         if (scope.name != lastName) {
             lastName = scope.name

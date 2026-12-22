@@ -246,13 +246,13 @@ class StoreWorkflowTest : BasePresentationTest() {
         assertTrue(cartView.scope.rows.size == 1, "One item in the cart")
         assertTrue(cartView.scope.rows[0].quantity == 1, "The item must have quantity 1")
         assertTrue(
-            cartView.scope.rows[0].productId == DBReset.FLASH_DRIVE_2GB_ID,
+            cartView.scope.rows[0].id == DBReset.FLASH_DRIVE_2GB_ID,
             "ID in the cart <> ${DBReset.FLASH_DRIVE_2GB_ID}"
         )
 
         // the presenter no longer calls update(): its observed scope asks for the repaint
         var updatesBefore = cartView.updates
-        cartView.scope.rows.single { it.productId == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(0)
+        cartView.scope.rows.single { it.id == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(0)
         assertTrue(cartView.updates > updatesBefore, "an alert repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
@@ -261,7 +261,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         cartView.scope.error = null
 
         updatesBefore = cartView.updates
-        cartView.scope.rows.single { it.productId == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(2)
+        cartView.scope.rows.single { it.id == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(2)
         assertTrue(cartView.updates > updatesBefore, "a new quantity repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)

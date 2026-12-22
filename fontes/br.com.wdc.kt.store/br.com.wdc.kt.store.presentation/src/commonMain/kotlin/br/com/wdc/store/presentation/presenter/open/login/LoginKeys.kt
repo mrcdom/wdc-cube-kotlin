@@ -11,7 +11,7 @@ class LoginKeys(app: RootPresenter, intent: CubeIntent? = null) : OpenKeys(app, 
     companion object {
         const val PREFIX = "lg"
 
-        val PLACE: CubeTreePlace = OpenKeys.PLACE.child("public/login", ::LoginPresenter)
+        val PLACE: CubeTreePlace = OpenKeys.PLACE.child("login", ::LoginPresenter)
     }
 
     private object A {

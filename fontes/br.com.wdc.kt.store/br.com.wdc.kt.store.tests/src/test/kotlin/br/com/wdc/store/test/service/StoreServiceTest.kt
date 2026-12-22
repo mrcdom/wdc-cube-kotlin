@@ -25,7 +25,7 @@ class StoreServiceTest {
 
     @Test
     fun test() = runBlocking {
-        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = actionsOf(DBReset.ADMIN_ID), other = actionsOf(DBReset.FULANO_ID))
+        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = actionsOf(DBReset.ADMIN_ID), other = actionsOf(DBReset.JOHN_DOE_ID))
     }
 
     /** The actions inside the server, for [userId]: through their codecs, as over the network. */

@@ -73,8 +73,8 @@ class SignInCleanupTest {
     )
 
     private fun AccessContextCache.signIn() = createSession(
-        userId = DBReset.FULANO_ID,
-        userName = "fulano",
+        userId = DBReset.JOHN_DOE_ID,
+        userName = "jdoe",
         roles = setOf("CUSTOMER"),
     )!!
 
@@ -97,10 +97,10 @@ class SignInCleanupTest {
     @Test
     fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
         val session = sessions().signIn()
-        val nonce = NonceStore().generate("fulano")
-        repeat(6) { LoginThrottle().failed("fulano") }
+        val nonce = NonceStore().generate("jdoe")
+        repeat(6) { LoginThrottle().failed("jdoe") }
         assertFailsWith<TooManyRequestsException>("six failures in a row make the user wait") {
-            LoginThrottle().check("fulano")
+            LoginThrottle().check("jdoe")
         }
 
         env.resetDatabase()
@@ -111,7 +111,7 @@ class SignInCleanupTest {
         assertFalse(isStored(session.sessionId))
         assertNull(NonceStore().expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
         // the demo user is new again: nobody waits for what was typed wrong before the reset
-        LoginThrottle().check("fulano")
+        LoginThrottle().check("jdoe")
     }
 
     @Test
@@ -126,10 +126,10 @@ class SignInCleanupTest {
     fun evictExpired_dropsOldSessions_unansweredChallenges_andForgottenFailures_andNothingElse() {
         val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
         val session = sessions().signIn()
-        val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("fulano")
-        val nonce = NonceStore().generate("fulano")
-        LoginThrottle(clock = ago(Duration.ofHours(2))).failed("fulano")
-        LoginThrottle().failed("beotrano")
+        val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("jdoe")
+        val nonce = NonceStore().generate("jdoe")
+        LoginThrottle(clock = ago(Duration.ofHours(2))).failed("jdoe")
+        LoginThrottle().failed("jroe")
 
         service().evictExpired()
 
@@ -137,8 +137,8 @@ class SignInCleanupTest {
         assertTrue(isStored(session.sessionId))
         assertNull(NonceStore().expiresAt(oldNonce), "a challenge nobody answered in time")
         assertNotNull(NonceStore().expiresAt(nonce))
-        assertEquals(0, failuresOf("fulano"), "a failure older than what the throttle remembers")
-        assertEquals(1, failuresOf("beotrano"))
+        assertEquals(0, failuresOf("jdoe"), "a failure older than what the throttle remembers")
+        assertEquals(1, failuresOf("jroe"))
     }
 
     @Test

@@ -53,9 +53,9 @@ class LoginThrottleNamesTest {
 
     @Test
     fun aNameThatFitsTheColumn_isKeptAsItIs_lowerCaseAndTrimmed() {
-        throttle.failed("  Fulano ")
+        throttle.failed("  Jdoe ")
         throttle.failed("y".repeat(100))
 
-        assertEquals(setOf("fulano", "y".repeat(100)), storedNames().toSet())
+        assertEquals(setOf("jdoe", "y".repeat(100)), storedNames().toSet())
     }
 }

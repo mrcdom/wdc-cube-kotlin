@@ -1,6 +1,6 @@
 # Remote protocol: specification and conformance fixtures
 
-The messages between a remote Cube host (presenters on the server) and its clients (the browser draws scopes and sends events), version **2**, and the fixtures any implementation — a host or a client, in any language — runs to show it speaks it. The Kotlin host (`remote.backend`), the Kotlin client (`remote.bridge.kotlin`) and the TypeScript client (`remote.bridge.typescript`) run them in their tests; the Java and C# versions of the architecture can run the same files.
+The messages between a remote Cube host (presenters on the server) and its clients (the browser draws scopes and sends events), version **2**, and the fixtures any implementation — a host or a client, in any language — runs to show it speaks it. The Kotlin host (`remote.backend`), the Kotlin client (`remote.bridge.kotlin`) and the TypeScript client (`remote.bridge.typescript`) run them in their tests; the Java framework speaks the same protocol ([ADR 0063](../../../../docs/adr/0063-one-wire-with-the-java-framework.md)) but runs fixtures of its own, not these files.
 
 ## The protocol, version 2
 

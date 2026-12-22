@@ -19,7 +19,7 @@ import kotlin.test.assertFailsWith
  * through REST — the same cases must hold in both.
  *
  * Demo seed: Italian Design Coffee Maker (199.99), Wilson Ball (45.30), Thread Seal Tape (2.67) and
- * USB Flash Drive 2GB (16.00), with increasing ids in that order.
+ * 2GB Flash Drive (16.00), with increasing ids in that order.
  */
 abstract class AbstractProductRepositoryTest {
 
@@ -49,7 +49,7 @@ abstract class AbstractProductRepositoryTest {
         assertEquals(coffeeMaker, product.id)
         assertEquals("Italian Design Coffee Maker", product.name)
         assertEquals(199.99, product.price!!, 0.001)
-        assertTrue(product.description!!.contains("Capacity"))
+        assertTrue(product.description!!.contains("Makes up to 30 cups"))
         assertNull(product.image)
     }
 
@@ -74,7 +74,7 @@ abstract class AbstractProductRepositoryTest {
         val product = repo().fetchById(flashDrive, projection)
 
         assertEquals(flashDrive, product!!.id)
-        assertEquals("USB Flash Drive 2GB", product.name)
+        assertEquals("2GB Flash Drive", product.name)
         assertNull(product.price)
         assertNull(product.description)
     }
@@ -127,7 +127,7 @@ abstract class AbstractProductRepositoryTest {
     fun orderBy_everyConstant() = runBlocking {
         assertEquals(listOf<Long?>(coffeeMaker, ball, tape, flashDrive), ids(ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)))
         assertEquals(listOf<Long?>(flashDrive, tape, ball, coffeeMaker), ids(ProductCriteria().withOrderBy(OrderBy.NEWEST_FIRST)))
-        assertEquals(listOf<Long?>(coffeeMaker, tape, flashDrive, ball), ids(ProductCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
+        assertEquals(listOf<Long?>(flashDrive, coffeeMaker, tape, ball), ids(ProductCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
         assertEquals(listOf<Long?>(tape, flashDrive, ball, coffeeMaker), ids(ProductCriteria().withOrderBy(OrderBy.CHEAPEST_FIRST)))
         assertEquals(listOf<Long?>(coffeeMaker, ball, flashDrive, tape), ids(ProductCriteria().withOrderBy(OrderBy.MOST_EXPENSIVE_FIRST)))
     }
@@ -194,14 +194,14 @@ abstract class AbstractProductRepositoryTest {
         // two conditions on the same field hold together: names with "o" and with "n"
         assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().also { it.name.containing("o"); it.name.containing("n") }))
         assertEquals(listOf<Long?>(coffeeMaker, tape), ids(byIdAsc().also { it.description.containing("Drip-stop"); it.description.or().containing("Tigre") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.ilike("usb flash%") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.eq("USB Flash Drive 2GB") }))
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.ilike("2gb flash%") }))
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.eq("2GB Flash Drive") }))
         // wildcards are part of the value: without them, like is equality
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Tigre brand") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Tigre brand%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Brand: Tigre") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Brand: Tigre%") }))
         // like is case-sensitive
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%tigre brand%") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%tigre brand%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%brand: tigre%") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%brand: tigre%") }))
     }
 
     @Test

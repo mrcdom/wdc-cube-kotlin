@@ -120,8 +120,8 @@ class ProductAndReceiptPlacesTest {
     @Test
     fun someoneElsesPurchase_isAReceiptThatDoesNotExist() {
         runBlocking {
-            // the id comes from the user (the address, or a view that was tampered with): admin's purchase, asked by fulano
-            signIn("fulano")
+            // the id comes from the user (the address, or a view that was tampered with): admin's purchase, asked by jdoe
+            signIn("jdoe")
 
             home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_FIRST_PURCHASE_ID)
 

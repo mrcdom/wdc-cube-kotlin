@@ -47,7 +47,7 @@ class HostileClientTest {
             .first { it.startsWith(LoginScope.VID) }
 
         // ciphered with another key, cut short, or not ciphered at all
-        send(mapOf("requestId" to 0.0, login to mapOf("userName" to "fulano", "password" to "bm90IGNpcGhlcmVk")))
+        send(mapOf("requestId" to 0.0, login to mapOf("userName" to "jdoe", "password" to "bm90IGNpcGhlcmVk")))
 
         assertNull(app.remote.browser.scope.alertMessage, "the client's mistake: nothing to tell the user")
         val scope = assertNotNull(app.remote.liveViews().map { it.scope }.filterIsInstance<LoginScope>().firstOrNull())

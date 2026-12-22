@@ -3,7 +3,7 @@ import { answerDialog, signIn, watchErrors, watchSocket } from './support'
 
 /** The vids the host gives the cart and its rows (each scope declares its own). */
 const CART_VID = '7eb485e5f843'
-const CART_ROW_VID = '5d9e3c7a1f42'
+const CART_ROW_VID = 'c8a1f0e2b7d4'
 
 /**
  * The remote view's journey, the same for every client of the protocol: sign in with the password ciphered on the
@@ -20,7 +20,7 @@ export async function remoteJourney(page: Page, path: string) {
   // the password went ciphered, inside the login's form data
   const loginForm = socket.sent.flatMap((m) => Object.values(m ?? {})).find((v: any) => v && v.password)
   expect(loginForm, 'the login sent its form').toBeTruthy()
-  expect(loginForm.password).not.toBe('fulano')
+  expect(loginForm.password).not.toBe('jdoe')
   // the session's key was agreed by ECDH: the client sent its key and the host answered with its own
   expect(socket.sent.some((m) => m?.clientKey)).toBe(true)
   expect(socket.received.some((m) => m?.serverKey)).toBe(true)

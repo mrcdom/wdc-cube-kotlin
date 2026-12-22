@@ -72,11 +72,11 @@ class ScramProofTest {
             iterations = iterations,
             expiresAt = kotlin.time.Clock.System.now(),
         )
-        scram.respond("fulano", "fulano", challenge(ScramVerifier.DEFAULT_ITERATIONS, salt))
+        scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, salt))
         for (iterations in listOf(1, ScramVerifier.DEFAULT_ITERATIONS - 1, Scram.MAX_ITERATIONS + 1, Int.MAX_VALUE)) {
-            assertFailsWith<BusinessException>("$iterations iterations") { scram.respond("fulano", "fulano", challenge(iterations, salt)) }
+            assertFailsWith<BusinessException>("$iterations iterations") { scram.respond("jdoe", "jdoe", challenge(iterations, salt)) }
         }
         val shortSalt = java.util.Base64.getEncoder().encodeToString(ByteArray(ScramVerifier.SALT_SIZE - 1))
-        assertFailsWith<BusinessException> { scram.respond("fulano", "fulano", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
+        assertFailsWith<BusinessException> { scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
     }
 }

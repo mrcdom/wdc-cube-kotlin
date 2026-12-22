@@ -58,14 +58,14 @@ class ScopeJsonTest {
 
     @Test
     fun cart_sendsItsRows_asTheIdsOfTheirViews_andTheTotal() {
-        val row = CartItemScope().apply { productId = 4; name = "Ball"; price = 12.5; quantity = 2; image = "x.png" }
+        val row = CartItemScope().apply { id = 4; name = "Ball"; price = 12.5; quantity = 2; image = "x.png" }
         val views = mapOf<Scope, String>(row to "i:9")
         assertEquals(
             """{"#":"c:2","rowsViewIds":["i:9"],"total":25.0}""",
             CartScope().apply { rows = listOf(row); total = 25.0 }.toJson("c:2") { views.getValue(it) },
         )
         assertEquals(
-            """{"#":"i:9","productId":4,"name":"Ball","image":"x.png","price":12.5,"quantity":2}""",
+            """{"#":"i:9","id":4,"name":"Ball","image":"x.png","price":12.5,"quantity":2}""",
             row.toJson("i:9"),
         )
         assertEquals("""{"#":"c:2","rowsViewIds":[],"total":0.0}""", CartScope().toJson("c:2") { error("none") })

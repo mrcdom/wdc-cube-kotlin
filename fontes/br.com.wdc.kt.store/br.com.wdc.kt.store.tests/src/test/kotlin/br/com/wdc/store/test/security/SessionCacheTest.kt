@@ -86,8 +86,8 @@ class SessionCacheTest {
     )
 
     private fun AccessContextCache.signIn(
-        userId: Long = DBReset.FULANO_ID,
-        userName: String = "fulano",
+        userId: Long = DBReset.JOHN_DOE_ID,
+        userName: String = "jdoe",
         roles: Set<String> = setOf("CUSTOMER"),
     ): AccessContext = createSession(
         userId = userId,
@@ -140,9 +140,9 @@ class SessionCacheTest {
         // the user was read, and their roles changed before the session was stored: the change ended the sessions it
         // found, and this one was not there yet
         val cache = cache()
-        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "fulano", roles = setOf("ADMIN")))
-        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "another-login", roles = setOf("CUSTOMER")))
-        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "jdoe", roles = setOf("ADMIN")))
+        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "another-login", roles = setOf("CUSTOMER")))
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(0, cache.liveSessions)
     }
 
@@ -269,8 +269,8 @@ class SessionCacheTest {
         val cache = cache()
         val session = cache.signIn()
         val other = cache.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
 
         assertTrue(cache.removeByRefreshToken(session.refreshToken))
@@ -310,7 +310,7 @@ class SessionCacheTest {
     fun aSessionThisServerCannotRead_stillEndsWhenSignedOut() {
         val session = cache().signIn()
         // stored in an older form: permissions in place of role names
-        dsl().update(EN_USER_SESSION).set(EN_USER_SESSION.PERMISSIONS, "product:read,purchase:insert")
+        dsl().update(EN_USER_SESSION).set(EN_USER_SESSION.ROLES, "product:read,purchase:insert")
             .where(EN_USER_SESSION.SESSION_ID.eq(session.sessionId)).execute()
         val restarted = cache()
         assertNull(restarted.getBySessionId(session.sessionId))
@@ -332,11 +332,11 @@ class SessionCacheTest {
         val onlyInMemory = here.signIn()
         deleteRow(onlyInMemory.sessionId)
         val ofAnotherUser = here.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
 
-        val ended = here.endSessionsOf(DBReset.FULANO_ID)
+        val ended = here.endSessionsOf(DBReset.JOHN_DOE_ID)
 
         assertEquals(setOf(held.sessionId, madeElsewhere.sessionId, onlyInMemory.sessionId), ended)
         assertNull(here.getBySessionId(held.sessionId))
@@ -354,7 +354,7 @@ class SessionCacheTest {
         val here = cache(events = events)
         val session = here.signIn()
 
-        assertEquals(emptySet(), here.endSessionsOf(DBReset.BEOTRANO_ID))
+        assertEquals(emptySet(), here.endSessionsOf(DBReset.JANE_ROE_ID))
 
         assertTrue(events.ended.isEmpty())
         assertNotNull(here.getBySessionId(session.sessionId))
@@ -370,8 +370,8 @@ class SessionCacheTest {
         val old = cache.signIn()
         clock.now = start.plus(Duration.ofDays(1))
         val recent = cache.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
         assertEquals(2, cache.liveSessions)
 
@@ -464,7 +464,7 @@ class SessionCacheTest {
 
     @Test
     fun aSessionWithoutRoles_isRestoredWithoutRoles() {
-        storeUser(id = DBReset.FULANO_ID, login = "fulano", roles = "")
+        storeUser(id = DBReset.JOHN_DOE_ID, login = "jdoe", roles = "")
         val session = cache().signIn(roles = emptySet())
 
         val restored = assertNotNull(cache().getBySessionId(session.sessionId))
@@ -476,7 +476,7 @@ class SessionCacheTest {
     fun aSessionStoredInAnOlderForm_isNotRestored() {
         val t = EN_USER_SESSION
         val withPermissions = cache().signIn()
-        dsl().update(t).set(t.PERMISSIONS, "product:read,purchase:insert")
+        dsl().update(t).set(t.ROLES, "product:read,purchase:insert")
             .where(t.SESSION_ID.eq(withPermissions.sessionId)).execute()
 
         // an instance that does not have it in memory
@@ -491,11 +491,11 @@ class SessionCacheTest {
     fun theIntentSecret_isOnePerUser_andTheSameOnEveryInstance() {
         val store = IntentSecretStore()
 
-        val first = store.getOrCreate(DBReset.FULANO_ID)
+        val first = store.getOrCreate(DBReset.JOHN_DOE_ID)
 
         assertTrue(first.isNotEmpty())
-        assertEquals(first, store.getOrCreate(DBReset.FULANO_ID), "asked again")
-        assertEquals(first, IntentSecretStore().getOrCreate(DBReset.FULANO_ID), "read by an instance that never made it")
-        assertNotEquals(first, store.getOrCreate(DBReset.BEOTRANO_ID))
+        assertEquals(first, store.getOrCreate(DBReset.JOHN_DOE_ID), "asked again")
+        assertEquals(first, IntentSecretStore().getOrCreate(DBReset.JOHN_DOE_ID), "read by an instance that never made it")
+        assertNotEquals(first, store.getOrCreate(DBReset.JANE_ROE_ID))
     }
 }

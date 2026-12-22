@@ -42,7 +42,7 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
 
     @Test
     fun seededPasswords_areStoredAsVerifiers_eachWithItsOwnSalt() = runBlocking {
-        val verifiers = listOf("admin", "fulano", "beotrano").map { user ->
+        val verifiers = listOf("admin", "jdoe", "jroe").map { user ->
             val stored = repo().fetch(UserCriteria().withUserName(user).withProjection(digestProjection)).single().password
             assertTrue(StoredPasswords.matches(stored, user), user)
             stored
@@ -53,29 +53,29 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
     @Test
     fun update_withoutProjection_writesThePasswordItCarries_andLeavesItWhenItCarriesNone() {
         runBlocking {
-            val before = repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password
+            val before = repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password
 
             // no password in the bean: the stored one stays (the default projection of a read does not carry it)
-            assertTrue(repo().update(User().apply { id = DBReset.FULANO_ID; userName = "fulano"; name = "Another Name"; roles = "CUSTOMER" }))
-            assertEquals(before, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+            assertTrue(repo().update(User().apply { id = DBReset.JOHN_DOE_ID; userName = "jdoe"; name = "Another Name"; roles = "CUSTOMER" }))
+            assertEquals(before, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password)
 
             // a field with a value is written, as through the API: the same update means the same on both sides
-            assertTrue(repo().update(User().apply { id = DBReset.FULANO_ID; password = VERIFIER }))
-            assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+            assertTrue(repo().update(User().apply { id = DBReset.JOHN_DOE_ID; password = VERIFIER }))
+            assertEquals(VERIFIER, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password)
 
             // and what is not a verifier is refused here too, not silently left out
             assertFailsWith<InvalidRequestException> {
-                repo().update(User().apply { id = DBReset.FULANO_ID; name = "Another Name"; password = "as-typed" })
+                repo().update(User().apply { id = DBReset.JOHN_DOE_ID; name = "Another Name"; password = "as-typed" })
             }
-            assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+            assertEquals(VERIFIER, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password)
         }
     }
 
     @Test
     fun update_withThePasswordProjected_writesIt() = runBlocking {
-        val changes = User().apply { id = DBReset.FULANO_ID; password = VERIFIER }
+        val changes = User().apply { id = DBReset.JOHN_DOE_ID; password = VERIFIER }
         assertTrue(repo().update(changes, null, User().apply { password = ProjectionValues.str }))
-        assertEquals(VERIFIER, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password!!.trim())
+        assertEquals(VERIFIER, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password!!.trim())
     }
 
     @Test
@@ -86,18 +86,18 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
                 repo().insert(User().apply { userName = "plain"; password = bad; name = "Plain" })
             }
             assertFailsWith<InvalidRequestException>(bad) {
-                repo().update(User().apply { id = DBReset.FULANO_ID; password = bad }, null, User().apply { password = ProjectionValues.str })
+                repo().update(User().apply { id = DBReset.JOHN_DOE_ID; password = bad }, null, User().apply { password = ProjectionValues.str })
             }
         }
         assertEquals(0, repo().count(UserCriteria().withUserName("plain")))
-        assertTrue(StoredPasswords.matches(repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password, "fulano"))
+        assertTrue(StoredPasswords.matches(repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password, "jdoe"))
     }
 
     @Test
     fun noPassword_neverClearsTheStoredOne() = runBlocking {
-        val before = repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password
-        val changes = User().apply { id = DBReset.FULANO_ID; name = "Renamed" }
+        val before = repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password
+        val changes = User().apply { id = DBReset.JOHN_DOE_ID; name = "Renamed" }
         assertTrue(repo().update(changes, null, User().apply { name = ProjectionValues.str; password = ProjectionValues.str }))
-        assertEquals(before, repo().fetchById(DBReset.FULANO_ID, digestProjection)!!.password)
+        assertEquals(before, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password)
     }
 }

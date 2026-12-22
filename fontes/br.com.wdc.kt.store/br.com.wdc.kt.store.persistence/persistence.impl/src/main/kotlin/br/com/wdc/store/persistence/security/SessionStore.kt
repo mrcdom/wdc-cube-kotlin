@@ -17,7 +17,7 @@ import org.jooq.Record
  * Each session is stored with its state (user, role names, refresh token, expiry) so that it can be reconstructed
  * after a server restart, or by another instance. `EXPIRES_AT` is stored in UTC.
  *
- * The role names go in the `PERMISSIONS` column, which kept `entity:operation` permissions before the data policies
+ * The role names go in the `ROLES` column (`PERMISSIONS` until migration 0018), which kept `entity:operation` permissions before the data policies
  * (0.5.0). A session stored in that form is not restored: it is treated as missing, so its client signs in again.
  */
 class SessionStore {
@@ -50,14 +50,14 @@ class SessionStore {
             .set(t.USERNAME, session.userName!!)
             .set(t.REFRESH_TOKEN, session.refreshToken)
             .set(t.EXPIRES_AT, expiresAt)
-            .set(t.PERMISSIONS, roles)
+            .set(t.ROLES, roles)
             .onConflict(t.SESSION_ID)
             .doUpdate()
             .set(t.USERID, session.userId!!)
             .set(t.USERNAME, session.userName!!)
             .set(t.REFRESH_TOKEN, session.refreshToken)
             .set(t.EXPIRES_AT, expiresAt)
-            .set(t.PERMISSIONS, roles)
+            .set(t.ROLES, roles)
             .execute()
     }
 
@@ -115,7 +115,7 @@ class SessionStore {
 
     private fun mapRow(row: Record): AccessContext? {
         val t = EN_USER_SESSION
-        if (isLegacy(row.get(t.PERMISSIONS))) {
+        if (isLegacy(row.get(t.ROLES))) {
             LOG.info("Session {} predates the role names: not restored", row.get(t.SESSION_ID))
             return null
         }
@@ -123,7 +123,7 @@ class SessionStore {
             row.get(t.SESSION_ID)!!,
             row.get(t.USERID)!!,
             row.get(t.USERNAME)!!,
-            stringToRoles(row.get(t.PERMISSIONS)),
+            stringToRoles(row.get(t.ROLES)),
             row.get(t.EXPIRES_AT)!!.toInstant(ZoneOffset.UTC),
             row.get(t.REFRESH_TOKEN)!!,
             "",
