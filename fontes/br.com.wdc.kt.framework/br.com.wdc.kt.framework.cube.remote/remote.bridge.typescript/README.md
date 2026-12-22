@@ -7,10 +7,10 @@ It depends on no UI technology: it never draws anything. Painting a scope is the
 The package name is `wdc-cube-remote-bridge`, on npm from 0.5.0, with the framework's version (it speaks to that version's remote backend):
 
 ```bash
-npm install wdc-cube-remote-bridge history universal-cookie
+npm install wdc-cube-remote-bridge history
 ```
 
-It ships as ES modules with their types (`lib/`, built from `src/` by `npm run build`); `history` and `universal-cookie` are peer dependencies. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
+It ships as ES modules with their types (`lib/`, built from `src/` by `npm run build`); `history` is a peer dependency. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
 
 ## Structure
 
@@ -33,20 +33,19 @@ src/
   utils/
     Base64.ts             # Standard Base64 through btoa/atob; invalid input throws
     UTF8.ts               # TextEncoder/TextDecoder helpers
-    LangUtils.ts          # Small helpers (unique id, clearing an object)
+    LangUtils.ts          # Small helpers (clearing an object)
 ```
 
 ## Integrating it
 
-Its own `node_modules` are only for building, testing and linting. At runtime its libraries are **peer dependencies** (`history` for the hash history, `universal-cookie` for the session cookie), installed in the shell. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it and where its peer dependencies are.
+Its own `node_modules` are only for building, testing and linting. At runtime its library is a **peer dependency** (`history`, for the hash history), installed in the shell. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it and where its peer dependencies are.
 
 `package.json` of the shell (Parcel):
 
 ```json
 "alias": {
   "wdc-cube-remote-bridge": "<path to this folder>/src/index.ts",
-  "history": "./node_modules/history",
-  "universal-cookie": "./node_modules/universal-cookie"
+  "history": "./node_modules/history"
 }
 ```
 
@@ -55,8 +54,7 @@ Its own `node_modules` are only for building, testing and linting. At runtime it
 ```jsonc
 "paths": {
   "wdc-cube-remote-bridge": ["<path to this folder>/src/index.ts"],
-  "history": ["./node_modules/history"],
-  "universal-cookie": ["./node_modules/universal-cookie"]
+  "history": ["./node_modules/history"]
 }
 ```
 
@@ -120,7 +118,7 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 
 ## Protocol
 
-- The page that serves the shell sets one cookie, `app_id`: the session id, `<random>.<signature>` (Base62, signed by the host with HMAC-SHA256). The client reads it once, removes it and keeps the id in `sessionStorage`, so a reload finds the same session.
+- The session id is `<random>.<signature>` (Base62, signed by the host with HMAC-SHA256). A tab that holds none asks the host for its own (`GET /api/session/init`, answered `{"appId": …}`, each answer another) before it opens the socket, asking again up to 30 s apart while the host does not answer, and keeps it in `sessionStorage`, so a reload finds the same session. The page carries none: two tabs that load at the same instant never share one.
 - The WebSocket opens at `ws(s)://<host>/dispatcher/<app_id>`, subprotocol `wdc`. Its first message, the hello, is a ping with the last processed request id, the current path, the client's public key for the handshake (`clientKey`), the protocol version (`protocol`, `PROTOCOL_VERSION`) and whether the page is a new one (`newPage`: `true` until the host answers one of the page's handshakes, since no request goes before that; `false` afterwards, so that a host does not take a page that reconnects before any answer for a new one and run its requests again); nothing else goes before the host answers it. The answer brings the host's key (`serverKey`) and version. A host that does not speak the version answers `unsupported-protocol`: the client stops (no more requests, no reconnection) and shows, in the browser's alert, that the page is out of date; the alert's OK reloads the page.
 - Each request carries a `requestId`, the events as `"<vsid>:<eventId>"` and the queued form fields under each view's `vsid`. Requests not yet acknowledged are sent again after a reconnection, from the last one the host says it ran (the host runs a request once); secret form values are ciphered when they go out, with the key of the socket they go on.
 - Each response carries the last processed `requestId` and, once the host has an address, the current `uri` (written to the hash), the `scopes` (one per view, by id) and the `releasedViews` (views the server let go of, applied after the scopes).
@@ -129,7 +127,7 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - A scope field ending in `ViewId` references a child view, and one ending in `ViewIds` a list of them; each is held while referenced. A view is collected only after it leaves the screen.
 - Browser view events: `-1` start (with `p.path`), `-2` history change, `2` keep-alive (every 15 s, and when the page becomes visible or focused). The other events of the browser view (such as dismissing the alert) are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
-- Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, to take the one the host plants with it. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.
+- Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, which asks the host for another. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.
 - Close code `4002` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
 - Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`.
 - Without Web Crypto (a page on plain HTTP) the client cannot make its key: it sends nothing, does not reconnect, and shows in the browser's alert that the page needs a secure connection.
@@ -146,5 +144,5 @@ Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxl
 
 1. **Handshake.** Every time the WebSocket opens, the client makes an ephemeral ECDH P-256 key pair (Web Crypto, private key not extractable) and sends its public key, Base64 SPKI, as `clientKey` in the hello. The host answers with its own public key as `serverKey`. Both sides derive the AES-256-GCM key from the ECDH shared secret with HKDF-SHA256, salt = the session id (UTF-8), info = `wdc-cube-remote/aes-256-gcm/v1`. Neither side keeps a long-lived key for this, so a recorded session cannot be deciphered later (forward secrecy). A reconnection makes a new pair and a new key; values ciphered with the old one are no longer valid.
 2. **Sensitive data.** Form values set as secret (`setFormField(vsid, name, value, true)`: the password at login, for instance) are ciphered with `dataSecurity.b64Cipher()` when their request goes out, and travel encrypted with the key of the socket they go on, each with a random 12-byte IV of its own in front of it: `Base64(IV ‖ ciphertext and tag)`. Reusing one IV with the same GCM key would let whoever sees two values learn their XOR and forge tags. The server decrypts them (`RemoteDataSecurity`). Requests wait for the answer to the socket's handshake, and a secret waits for the key that answer brings; `b64Cipher` rejects if no handshake completes in 15 s.
-3. **What the page keeps at rest.** `persistentStore.secure` (`EncryptedLocalStorage`) keeps each value in `localStorage` under `<namespace>sec.<key>`, as `Base64(IV ‖ ciphertext and tag)`, AES-256-GCM with a new random IV per write, under a key made with `extractable: false` and kept in the origin's IndexedDB (database `_sec`): a script that runs in the page can use the page to read the values, but cannot take the key nor read them where they are kept. Without IndexedDB or Web Crypto the values live in memory only. The format is the one `BrowserClientStorage` (`framework-commons`) writes, so the Kotlin bridge reads what this one kept under the same namespace, and back. The plain views leave the secure view's keys out of `all()`.
-4. **Cookies and signatures.** The only cookie is `app_id`. The host signs the session id and the addresses it writes to the history with HMAC-SHA256; the client only carries the signatures.
+3. **What the page keeps at rest.** `persistentStore.secure` (`EncryptedLocalStorage`) keeps each value in `localStorage` under `<namespace>sec.<key>`, as `Base64(IV ‖ ciphertext and tag)`, AES-256-GCM with a new random IV per write, under a key made with `extractable: false` and kept in the origin's IndexedDB (database `_sec`): a script that runs in the page can use the page to read the values, but cannot take the key nor read them where they are kept. Without IndexedDB or Web Crypto the values live in memory only. The format is the one `BrowserClientStorage` (`framework-commons`) writes, so the Kotlin bridge reads what this one kept under the same namespace, and back. The plain views leave the secure view's keys out of `all()`, and, in an empty namespace, the bridge's own (the tab's session id): the host neither receives them nor may change them.
+4. **Signatures.** The bridge uses no cookie. The host signs the session id and the addresses it writes to the history with HMAC-SHA256; the client only carries the signatures.

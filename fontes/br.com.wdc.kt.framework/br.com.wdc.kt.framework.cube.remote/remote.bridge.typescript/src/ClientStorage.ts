@@ -23,6 +23,15 @@ export interface ClientStorage {
 /** Prefix, inside a page's namespace, of the keys of the `secure` view: the plain views leave them out of `all()`. */
 export const SECURE_KEY_PREFIX = 'sec.'
 
+/** The tab's session id, kept by the bridge in `sessionStorage` outside any namespace. */
+export const SESSION_ID_KEY = 'app_id'
+
+/** Set while the page reloads for a session the host refused, kept by the bridge as [SESSION_ID_KEY] is. */
+export const RELOADED_KEY = 'app_reloaded_for_session'
+
+/** The bridge's own keys: a session storage of an empty namespace neither lists them nor lets the host change them. */
+const BRIDGE_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
+
 /** A storage that lives in memory only: where there is no Web Storage, or when Web Crypto cannot protect a value. */
 export class InMemoryClientStorage implements ClientStorage {
   private readonly data = new Map<string, string>()
@@ -52,18 +61,24 @@ export class InMemoryClientStorage implements ClientStorage {
  * A view over a Web Storage, inside [namespace]: the prefix of every key it keeps there, which keeps one page's
  * entries apart from another's on the same origin.
  */
-abstract class WebClientStorage implements ClientStorage {
+export abstract class WebClientStorage implements ClientStorage {
   private secureView: ClientStorage | null = null
 
   protected constructor(
     private readonly namespace: string,
     private readonly secureFactory: () => ClientStorage,
+    private readonly bridgeKeys: ReadonlySet<string> = new Set(),
   ) {}
 
   protected abstract backing(): Storage
 
   get secure(): ClientStorage {
     return (this.secureView ??= this.secureFactory())
+  }
+
+  /** Whether [key] is not the application's: the secure view's (`sec.`), or one the bridge keeps for itself. */
+  reserves(key: string): boolean {
+    return key.startsWith(SECURE_KEY_PREFIX) || this.bridgeKeys.has(this.namespace + key)
   }
 
   get(key: string): string | null {
@@ -85,7 +100,7 @@ abstract class WebClientStorage implements ClientStorage {
       const rawKey = backing.key(i)
       if (rawKey === null || !rawKey.startsWith(this.namespace)) continue
       const key = rawKey.substring(this.namespace.length)
-      if (key.startsWith(SECURE_KEY_PREFIX)) continue
+      if (this.reserves(key)) continue
       const value = backing.getItem(rawKey)
       if (value !== null) result[key] = value
     }
@@ -96,7 +111,7 @@ abstract class WebClientStorage implements ClientStorage {
 /** The session scope: `sessionStorage`, while the tab lives. */
 export class SessionStorageClientStorage extends WebClientStorage {
   constructor(namespace = '', secureFactory: () => ClientStorage = () => new InMemoryClientStorage()) {
-    super(namespace, secureFactory)
+    super(namespace, secureFactory, BRIDGE_KEYS)
   }
 
   protected backing() {

@@ -66,15 +66,15 @@ class VirtualClient(
     private var scopes: MutableMap<String, Map<String, Any?>> = mutableMapOf()
 
     /**
-     * Establishes the session: HTTP request for cookies, then WebSocket connection.
+     * Establishes the session: a session id from the host, then the WebSocket connection.
      * Returns true if connection was successful.
      */
     fun connect(): Boolean {
         val startTime = System.currentTimeMillis()
         try {
-            // Step 1: GET index.html to obtain session cookies
-            if (!fetchSessionCookies()) {
-                LOG.error("[Client-{}] Failed to fetch session cookies", clientId)
+            // Step 1: a session id of its own
+            if (!fetchSessionId()) {
+                LOG.error("[Client-{}] Failed to get a session id", clientId)
                 return false
             }
 
@@ -224,31 +224,21 @@ class VirtualClient(
 
     // :: Private — HTTP session
 
-    private fun fetchSessionCookies(): Boolean {
-        val url = "${config.baseUrl}${config.contextPath}/index.html"
+    /** Asks the host for a session id of its own, as a page whose tab holds none does (`/api/session/init`). */
+    private fun fetchSessionId(): Boolean {
+        val url = "${config.baseUrl}${config.contextPath}/api/session/init"
         val request = Request.Builder().url(url).get().build()
-        val response = httpClient.newCall(request).execute()
-
-        if (!response.isSuccessful) {
-            LOG.error("[Client-{}] HTTP {} from {}", clientId, response.code, url)
-            response.close()
-            return false
-        }
-
-        // Extract cookies from response
-        val cookies = response.headers("Set-Cookie")
-        for (cookie in cookies) {
-            when {
-                cookie.startsWith("app_id=") -> {
-                    appId = cookie.substringAfter("app_id=").substringBefore(";")
-                }
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                LOG.error("[Client-{}] HTTP {} from {}", clientId, response.code, url)
+                return false
             }
+            val body: Map<String, Any?> = GSON.fromJson(response.body.string(), RESPONSE_TYPE.type)
+            appId = body["appId"] as? String ?: ""
         }
-
-        response.close()
 
         if (appId.isBlank()) {
-            LOG.error("[Client-{}] Missing the app_id cookie", clientId)
+            LOG.error("[Client-{}] No session id from {}", clientId, url)
             return false
         }
 

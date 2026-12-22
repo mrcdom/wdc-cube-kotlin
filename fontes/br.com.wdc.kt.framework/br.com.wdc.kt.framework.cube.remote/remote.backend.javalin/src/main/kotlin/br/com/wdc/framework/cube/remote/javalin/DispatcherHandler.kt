@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One client session's connection: checks the session id on connect (its second half is the host's signature of the
- * first, [IndexHtmlController]), hands each message to the session's application — made on the first handshake — and, when
+ * first, [SessionInitController]), hands each message to the session's application — made on the first handshake — and, when
  * the socket closes, releases a session that does not outlive its connection.
  *
  * A client that reconnects replaces the connection — the one replaced is closed, told it was taken over —, and the

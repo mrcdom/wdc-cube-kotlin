@@ -30,7 +30,7 @@ data class StressConfig(
         UserCredentials("admin", "admin")
     ),
 
-    /** Context path of the remote client's page and of its dispatcher (default: the root) */
+    /** Path prefix of the host's session id route and of its dispatcher, for a proxy that serves them under one (default: the root) */
     val contextPath: String = "",
 )
 

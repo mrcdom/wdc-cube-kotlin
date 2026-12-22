@@ -1,6 +1,4 @@
 import * as history from 'history'
-import * as LangUtils from './utils/LangUtils.js'
-import CookieConstructor from 'universal-cookie'
 
 import type { FormMapType } from './types.js'
 import {
@@ -20,15 +18,18 @@ import { ViewGarbageCollector } from './ViewGarbageCollector.js'
 import {
   type ClientStorage,
   LocalStorageClientStorage,
-  SECURE_KEY_PREFIX,
+  RELOADED_KEY,
+  SESSION_ID_KEY,
+  WebClientStorage,
   SessionStorageClientStorage,
 } from './ClientStorage.js'
 import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
 
-/** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
-const RELOADED_KEY = 'app_reloaded_for_session'
+/** How long a tab waits, at most, before asking the host for a session id again. */
+const SESSION_ID_RETRY_MAX_MS = 30_000
 
-const Cookie = new CookieConstructor()
+/** How long a tab waits for the host's answer to one request for a session id. */
+const SESSION_ID_TIMEOUT_MS = 10_000
 
 /**
  * The client side of one remote application: the session id, the security handshake, the WebSocket exchange, the
@@ -40,7 +41,8 @@ const Cookie = new CookieConstructor()
  * alive without drawing them (`hold`/`release`).
  */
 export class ScopeCoordinator {
-  readonly id: string
+  /** The session id: the tab's, kept in its `sessionStorage`; empty until the host gives a tab with none its own. */
+  id: string
   readonly history = history.createHashHistory()
 
   /** The bindings of the views alive on this client, by vsid. */
@@ -73,6 +75,9 @@ export class ScopeCoordinator {
   readonly persistentStore: ClientStorage
   /** The ciphered views opened and read: the first message after a handshake waits for it. */
   private readonly storesReady: Promise<void>
+  private readonly idReady: Promise<void>
+  /** Counts the starts and stops: a start that waited for the id goes on only if nothing came after it. */
+  private starts = 0
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
@@ -90,22 +95,10 @@ export class ScopeCoordinator {
       .then(() => undefined)
       .catch(CAUTHED)
 
-    const appIdFromCookie = Cookie.get('app_id')
-    if (appIdFromCookie) {
-      Cookie.remove('app_id')
-    }
-
-    let appId = sessionStorage.getItem('app_id')
-    if (!appId) {
-      appId = appIdFromCookie
-      if (appId) {
-        sessionStorage.setItem('app_id', appId)
-      } else {
-        appId = LangUtils.makeUniqueId() + '.fake'
-      }
-    }
-
-    this.id = appId
+    // the tab's session id survives a reload; a tab with none asks the host for its own
+    const kept = sessionStorage.getItem(SESSION_ID_KEY)
+    this.id = kept ?? ''
+    this.idReady = kept ? Promise.resolve() : this.newSessionId()
 
     const contextPath = location.pathname.split('/')[1]
 
@@ -123,6 +116,34 @@ export class ScopeCoordinator {
     this.contextExchanger = new FlushRequestContext(this)
     this.reconnectController = new ReconnectController(this)
     this.viewGarbageCollector = new ViewGarbageCollector(this)
+  }
+
+  /**
+   * Asks the host for a session id (`/api/session/init`), each answer another: two tabs that load at the same instant
+   * never share one. A host that does not answer is asked again, waiting longer each time, up to 30 s.
+   */
+  private async newSessionId(): Promise<void> {
+    for (let wait = 1000; ; wait = Math.min(wait * 2, SESSION_ID_RETRY_MAX_MS)) {
+      try {
+        const answer = await fetch('/api/session/init', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(SESSION_ID_TIMEOUT_MS),
+        })
+        if (!answer.ok) console.warn('Remote bridge: no session id from the host, HTTP', answer.status)
+        else {
+          const { appId } = (await answer.json()) as { appId?: unknown }
+          if (typeof appId === 'string' && appId) {
+            this.id = appId
+            sessionStorage.setItem(SESSION_ID_KEY, appId)
+            return
+          }
+          console.warn('Remote bridge: the host answered no session id')
+        }
+      } catch (error) {
+        CAUTHED(error)
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
   }
 
   getBaseWebSocketUrl() {
@@ -149,7 +170,11 @@ export class ScopeCoordinator {
   }
 
   onStart() {
+    const start = ++this.starts
     const action = async () => {
+      // the socket's address carries the session id; a stop while it was asked for leaves the page unstarted
+      await this.idReady
+      if (start !== this.starts) return
       this.assureContextExchangerIsConnected()
 
       this.unlistenHistory()
@@ -173,6 +198,7 @@ export class ScopeCoordinator {
   }
 
   onStop() {
+    this.starts++
     this.unlistenHistory()
     this.unlistenHistory = NOOP_VOID
   }
@@ -249,11 +275,11 @@ export class ScopeCoordinator {
 
   /**
    * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
-   * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+   * id kept in the tab is forgotten, so that the new page asks the host for another; if that one is
    * refused too, the page stops and tells the user, instead of reloading forever.
    */
   sessionInvalid() {
-    sessionStorage.removeItem('app_id')
+    sessionStorage.removeItem(SESSION_ID_KEY)
     if (sessionStorage.getItem(RELOADED_KEY)) {
       sessionStorage.removeItem(RELOADED_KEY)
       this.markOutdated()
@@ -305,6 +331,8 @@ export class ScopeCoordinator {
   }
 
   readonly assureContextExchangerIsConnected = () => {
+    // no socket before the tab has its session id ([onStart] opens it then)
+    if (!this.id) return
     this.contextExchanger.open(this.reconnectController.url)
   }
   // :: Storage
@@ -331,15 +359,16 @@ export class ScopeCoordinator {
 
   /**
    * Starts deciphering what the host changed in the page's storage, with the key of the connection it came on, taken
-   * now: each entry with its value being deciphered, or `null` for a removal. A key of the secure view's own
-   * (`sec.`) in a plain scope is refused: it would be kept in the clear where the secure values are.
+   * now: each entry with its value being deciphered, or `null` for a removal. A key that is not the application's in a
+   * plain scope is refused: the secure view's own (`sec.`), which would be kept in the clear where the secure values
+   * are, and, in an empty namespace, the bridge's own (the tab's session id).
    */
   decipherStorage(delta: Record<string, unknown>): StorageEntry[] {
     const entries: StorageEntry[] = []
     const add = (scope: unknown, store: ClientStorage) => {
       if (!scope || typeof scope !== 'object') return
       for (const [key, ciphered] of Object.entries(scope as Record<string, unknown>)) {
-        if (store !== this.persistentStore.secure && key.startsWith(SECURE_KEY_PREFIX)) {
+        if (store instanceof WebClientStorage && store.reserves(key)) {
           console.warn('Remote bridge: the host kept a reserved key in a plain storage', key)
           continue
         }

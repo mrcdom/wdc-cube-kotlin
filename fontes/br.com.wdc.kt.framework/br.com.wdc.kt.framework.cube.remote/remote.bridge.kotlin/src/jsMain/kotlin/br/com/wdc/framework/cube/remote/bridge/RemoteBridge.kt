@@ -2,22 +2,26 @@ package br.com.wdc.framework.cube.remote.bridge
 
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
-import kotlinx.browser.document
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.await
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.random.Random
+import org.w3c.fetch.RequestInit
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The client side of one remote application (`framework-cube-remote-backend`), in the browser: the session id, the security
  * handshake, the WebSocket exchange, the history, and the scopes of the views the host publishes. One per page.
  *
- * The page comes from the host, which plants the `app_id` cookie (the session id, signed by the host). Each connection
- * agrees on the session's key ([DataSecurity]); [start] connects and asks for the address in the page's hash; from then on
+ * The session id is the tab's, kept in its `sessionStorage` so that a reload keeps the session; a tab with none asks the
+ * host for its own (`/api/session/init`, signed by the host) before it connects. Each connection agrees on the session's
+ * key ([DataSecurity]); [start] connects and asks for the address in the page's hash; from then on
  * the host sends the scopes, which the views read ([scopeOf], [ViewBinding]), and the views send what the user typed
  * ([setFormField]) and the events ([submit]).
  *
@@ -48,8 +52,20 @@ class RemoteBridge(private val storageNamespace: String = "") {
         /** What the user is told when another connection took this page's session over (another tab with the same id). */
         const val TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
 
+        /** The tab's session id, kept in `sessionStorage` outside any namespace. */
+        private const val SESSION_ID_KEY = "app_id"
+
         /** Set in the tab before reloading for a refused session (4001); cleared once the host accepts one. */
         private const val RELOADED_KEY = "app_reloaded_for_session"
+
+        /** The bridge's own keys: in an empty namespace, the host neither receives them nor may change them. */
+        private val BRIDGE_KEYS = setOf(SESSION_ID_KEY, RELOADED_KEY)
+
+        /** How long a tab waits, at most, before asking the host for a session id again. */
+        private const val SESSION_ID_RETRY_MAX_MS = 30_000
+
+        /** How long a tab waits for the host's answer to one request for a session id. */
+        private const val SESSION_ID_TIMEOUT_MS = 10_000
 
         /** The scopes of the protocol's `storage`. */
         internal const val SESSION = "session"
@@ -65,8 +81,15 @@ class RemoteBridge(private val storageNamespace: String = "") {
     var outdated = false
         private set
 
-    /** The session id. */
-    val id: String
+    /** The session id: the tab's, kept in its `sessionStorage`; empty until the host gives a tab with none its own. */
+    var id: String
+        private set
+
+    /** Known once the tab has its session id ([newSessionId]). */
+    private val idReady: Deferred<Unit>
+
+    /** Counts the starts and stops: a start that waited for the id goes on only if nothing came after it. */
+    private var starts = 0
 
     /** The bindings of the views the host published, by instance id. */
     internal val viewMap = HashMap<String, ViewBinding>()
@@ -103,10 +126,11 @@ class RemoteBridge(private val storageNamespace: String = "") {
     init {
         viewMap[BROWSER_VSID] = ViewBinding(BROWSER_VSID)
 
-        val appIdFromCookie = Cookies.get("app_id")?.also { Cookies.remove("app_id") }
-        id = sessionStorage.getItem("app_id")
-            ?: appIdFromCookie?.also { sessionStorage.setItem("app_id", it) }
-            ?: "${Random.nextLong().toString(36)}.fake"
+        // the tab's session id survives a reload; a tab with none asks the host for its own
+        val kept = sessionStorage.getItem(SESSION_ID_KEY)
+        id = kept ?: ""
+        @OptIn(DelicateCoroutinesApi::class)
+        idReady = if (kept != null) CompletableDeferred(Unit) else GlobalScope.async { newSessionId() }
 
         // the host's routes are at the root, whatever context served the page
         baseWebSocketUrl = (if (window.location.protocol == "http:") "ws://" else "wss://") + window.location.host
@@ -115,7 +139,47 @@ class RemoteBridge(private val storageNamespace: String = "") {
         reconnect = ReconnectController(this)
     }
 
+    /**
+     * Asks the host for a session id (`/api/session/init`), each answer another: two tabs that load at the same instant
+     * never share one. A host that does not answer is asked again, waiting longer each time, up to 30 s.
+     */
+    private suspend fun newSessionId() {
+        var wait = 1000
+        while (true) {
+            try {
+                val init: dynamic = js("({ cache: 'no-store' })")
+                init.signal = js("AbortSignal").timeout(SESSION_ID_TIMEOUT_MS)
+                val answer = window.fetch("/api/session/init", init.unsafeCast<RequestInit>()).await()
+                if (!answer.ok) {
+                    console.warn("Remote bridge: no session id from the host, HTTP", answer.status)
+                } else {
+                    val appId = answer.json().await().asDynamic().appId
+                    if (jsTypeOf(appId) == "string" && (appId as String).isNotEmpty()) {
+                        id = appId
+                        sessionStorage.setItem(SESSION_ID_KEY, appId)
+                        return
+                    }
+                    console.warn("Remote bridge: the host answered no session id")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                console.warn("Remote bridge: could not get a session id", e)
+            }
+            delay(wait.toLong())
+            wait = minOf(wait * 2, SESSION_ID_RETRY_MAX_MS)
+        }
+    }
+
     // :: Storage
+
+    /**
+     * Whether [key] of [scope] is not the application's: the secure view's own (`sec.`) in a plain scope, which would be
+     * kept in the clear where the secure values are, or, in an empty namespace, one the bridge keeps for itself.
+     */
+    private fun reserved(scope: String, key: String): Boolean =
+        (scope != PERSISTENT_SECURE && key.startsWith(BrowserClientStorage.SECURE_PREFIX)) ||
+            (scope == SESSION && storageNamespace + key in BRIDGE_KEYS)
 
     /** The page's store of a scope of the protocol's `storage`, or `null` for a scope it does not know. */
     internal suspend fun storeOf(scope: String): ClientStorage? = when (scope) {
@@ -133,7 +197,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
         val result: dynamic = js("({})")
         var any = false
         for (scope in arrayOf(SESSION, PERSISTENT, PERSISTENT_SECURE)) {
-            val entries = storeOf(scope)!!.all()
+            val entries = storeOf(scope)!!.all().filterKeys { !reserved(scope, it) }
             if (entries.isEmpty()) continue
             val ciphered: dynamic = js("({})")
             for ((key, value) in entries) ciphered[key] = dataSecurity.b64Cipher(value)
@@ -155,8 +219,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
             val values = delta[scope]
             if (values == null || values == undefined || jsTypeOf(values) != "object") continue
             for (key in js("Object.keys")(values).unsafeCast<Array<String>>()) {
-                // a key of the secure view's own in a plain scope would be kept in the clear where the secure values are
-                if (scope != PERSISTENT_SECURE && key.startsWith(BrowserClientStorage.SECURE_PREFIX)) {
+                if (reserved(scope, key)) {
                     console.warn("Remote bridge: the host kept a reserved key in a plain storage", key)
                     continue
                 }
@@ -192,7 +255,11 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** Connects (the handshake runs on each connection) and asks the host for the page's address (the browser's event -1). */
     @OptIn(DelicateCoroutinesApi::class)
     fun start() {
+        val start = ++starts
         GlobalScope.launch {
+            // the socket's address carries the session id; a stop while it was asked for leaves the page unstarted
+            idReady.await()
+            if (start != starts) return@launch
             ensureConnected()
 
             hashListener?.let { window.removeEventListener("hashchange", it) }
@@ -210,6 +277,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     }
 
     fun stop() {
+        starts++
         hashListener?.let { window.removeEventListener("hashchange", it) }
         hashListener = null
     }
@@ -217,7 +285,10 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** Connects now, if not connected. */
     fun connect() = reconnect.checkNow()
 
-    internal fun ensureConnected() = channel.open(reconnect.url)
+    /** Opens the socket, if not open; none before the tab has its session id ([start] opens it then). */
+    internal fun ensureConnected() {
+        if (id.isNotEmpty()) channel.open(reconnect.url)
+    }
 
     internal fun keepAlive() = submit(BROWSER_VSID, 2)
 
@@ -325,11 +396,11 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     /**
      * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
-     * id kept in the tab is forgotten, so that the new page takes the one the host plants with it; if that one is
+     * id kept in the tab is forgotten, so that the new page asks the host for another; if that one is
      * refused too, the page stops and tells the user, instead of reloading forever.
      */
     internal fun sessionInvalid() {
-        sessionStorage.removeItem("app_id")
+        sessionStorage.removeItem(SESSION_ID_KEY)
         if (sessionStorage.getItem(RELOADED_KEY) != null) {
             sessionStorage.removeItem(RELOADED_KEY)
             markOutdated()
@@ -344,20 +415,6 @@ class RemoteBridge(private val storageNamespace: String = "") {
         sessionStorage.removeItem(RELOADED_KEY)
     }
 
-}
-
-/** The page's cookies: the session id the host planted, read once and removed (`path=/`). */
-internal object Cookies {
-
-    fun get(name: String): String? = document.cookie.split(";")
-        .map { it.trim() }
-        .firstOrNull { it.startsWith("$name=") }
-        ?.substringAfter("=")
-        ?.let { js("decodeURIComponent")(it) as String }
-
-    fun remove(name: String) {
-        document.cookie = "$name=; path=/; max-age=0"
-    }
 }
 
 /** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */

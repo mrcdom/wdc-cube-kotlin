@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
+import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.store.backend.supports.LoggingSupport
@@ -350,6 +351,8 @@ class JavalinApplication(
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context
         IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
+        // the id each tab asks for before it opens the socket
+        SessionInitController.configure(config)
 
         config.routes.before { ctx ->
             val path = ctx.path()

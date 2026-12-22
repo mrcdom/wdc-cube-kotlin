@@ -1,6 +1,5 @@
 package br.com.wdc.framework.cube.remote.javalin
 
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import io.javalin.Javalin
 import java.net.URI
 import java.net.http.HttpClient
@@ -9,10 +8,9 @@ import java.net.http.HttpResponse
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** The page of a remote client starts its session: the host plants the id it signed, and keeps the page out of caches. */
+/** The page of a remote client stays out of caches, and carries no session id: each tab asks for its own. */
 class IndexHtmlControllerTest {
 
     private val server: Javalin = Javalin.create { config ->
@@ -34,34 +32,20 @@ class IndexHtmlControllerTest {
         HttpResponse.BodyHandlers.ofString(),
     )
 
-    /** The `app_id` cookie of [response], as the host wrote it. */
-    private fun sessionCookieOf(response: HttpResponse<String>): String? =
-        response.headers().allValues("Set-Cookie").firstOrNull { it.startsWith("app_id=") }
-
     @Test
-    fun thePageOfARemoteClient_comesWithANewSessionIdOfTheHost_andStaysOutOfCaches() {
-        val ids = ArrayList<String>()
+    fun thePageOfARemoteClient_staysOutOfCaches_andPlantsNoCookie() {
         for (page in listOf("/index.html", "/client/index.html")) {
             val response = get(page)
             assertEquals("the page", response.body())
-
-            val cookie = sessionCookieOf(response) ?: error("no app_id cookie on $page: ${response.headers().map()}")
-            val id = cookie.substringAfter("app_id=").substringBefore(';').trim('"')
-            assertTrue(RemoteAppSecurity.isSessionId(id), cookie)
-            ids += id
-            // for the socket at the root, and only long enough for the page to read it
-            assertTrue("path=/" in cookie.lowercase(), cookie)
-            assertTrue("max-age=10" in cookie.lowercase(), cookie)
-
-            assertEquals("no-cache, no-store", response.headers().firstValue("Cache-Control").orElse(null))
+            assertEquals("no-cache, no-store", response.headers().firstValue("Cache-Control").orElse(null), page)
+            assertTrue(response.headers().allValues("Set-Cookie").isEmpty(), "$page: ${response.headers().map()}")
         }
-        assertNotEquals(ids[0], ids[1], "each page starts a session of its own")
     }
 
     @Test
-    fun aPageThatIsNoRemoteClients_startsNoSession() {
+    fun aPageThatIsNoRemoteClients_isLeftAsItIs() {
         val response = get("/other/index.html")
         assertEquals("another page", response.body())
-        assertEquals(null, sessionCookieOf(response))
+        assertEquals(null, response.headers().firstValue("Cache-Control").orElse(null))
     }
 }

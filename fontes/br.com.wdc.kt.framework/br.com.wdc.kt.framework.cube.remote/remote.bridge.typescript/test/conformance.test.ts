@@ -209,16 +209,50 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 }
 
+/** The host's `/api/session/init`: another id at each call, as the host signs them. */
+let sessionIds = 0
+const fakeSessionInit = (async (url: string | URL | Request) => {
+  if (String(url).endsWith('/api/session/init')) {
+    return new Response(JSON.stringify({ appId: `session-${++sessionIds}` }), { status: 200 })
+  }
+  return new Response('', { status: 404 })
+}) as typeof fetch
+
 describe('client conformance fixtures', () => {
   let realWebSocket: typeof WebSocket
+  let realFetch: typeof fetch
 
   beforeEach(() => {
     realWebSocket = globalThis.WebSocket
+    realFetch = globalThis.fetch
     globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket
+    globalThis.fetch = fakeSessionInit
   })
 
   afterEach(() => {
     globalThis.WebSocket = realWebSocket
+    globalThis.fetch = realFetch
+  })
+
+  it('a tab with no session id asks the host for its own: two tabs that start at once get one each', async () => {
+    sessionStorage.clear()
+    const before = FakeWebSocket.opened.length
+    const first = new ScopeCoordinator()
+    sessionStorage.clear() // the other tab's sessionStorage
+    const second = new ScopeCoordinator()
+    first.onStart()
+    second.onStart()
+    for (let attempt = 0; attempt < 250 && FakeWebSocket.opened.length < before + 2; attempt++) await delay(20)
+    first.onStop()
+    second.onStop()
+
+    if (!first.id || !second.id || first.id === second.id) {
+      throw new Error(`the tabs' ids: ${first.id}, ${second.id}`)
+    }
+    const urls = FakeWebSocket.opened.slice(before).map((socket) => socket.url)
+    if (!urls[0]?.endsWith(`/dispatcher/${first.id}`) || !urls[1]?.endsWith(`/dispatcher/${second.id}`)) {
+      throw new Error(`the sockets: ${urls.join(', ')}`)
+    }
   })
 
   const files = readdirSync(FIXTURES)

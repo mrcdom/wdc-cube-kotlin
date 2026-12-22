@@ -17,8 +17,7 @@
       ],
       // The bridge packages have no node_modules of their own: their peer dependencies resolve to this client's.
       "react": ["./node_modules/@types/react"],
-      "history": ["./node_modules/history"],
-      "universal-cookie": ["./node_modules/universal-cookie"]
+      "history": ["./node_modules/history"]
     }
   }
 }

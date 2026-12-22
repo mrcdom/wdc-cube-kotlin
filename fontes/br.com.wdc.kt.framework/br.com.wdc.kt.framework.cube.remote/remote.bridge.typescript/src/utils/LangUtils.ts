@@ -6,7 +6,3 @@ export function deleteProperties(objectToClean: object) {
     }
   }
 }
-
-export function makeUniqueId() {
-  return crypto.randomUUID() as string
-}
