@@ -4,13 +4,14 @@ import br.com.wdc.store.api.purchase.ReceiptQuery.Receipt
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
-class ReceiptForm : ScopeValue {
-
+/** A receipt as its screen shows it. Equal by value: the same receipt loaded again is no change. */
+data class ReceiptForm(
     /** The purchase this is the receipt of: kept with it in the scope, so a navigation undone gives both back. */
-    var purchaseId: Long? = null
-    var date: Long? = null
-    var items: MutableList<ReceiptItem> = mutableListOf()
-    var total: Double? = null
+    val purchaseId: Long? = null,
+    val date: Long? = null,
+    val items: List<ReceiptItem> = emptyList(),
+    val total: Double? = null,
+) : ScopeValue {
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
@@ -23,11 +24,11 @@ class ReceiptForm : ScopeValue {
     }
 
     companion object {
-        fun of(receipt: Receipt): ReceiptForm = ReceiptForm().also {
-            it.purchaseId = receipt.purchaseId
-            it.date = receipt.purchasedAt
-            it.total = receipt.total
-            it.items = receipt.lines.mapTo(mutableListOf(), ReceiptItem::of)
-        }
+        fun of(receipt: Receipt): ReceiptForm = ReceiptForm(
+            purchaseId = receipt.purchaseId,
+            date = receipt.purchasedAt,
+            items = receipt.lines.map(ReceiptItem::of),
+            total = receipt.total,
+        )
     }
 }

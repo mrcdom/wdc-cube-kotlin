@@ -38,7 +38,7 @@ class CheckoutTransactionTest {
         private const val NO_SUCH_PRODUCT = 987_654L
     }
 
-    private fun product(id: Long, price: Double) = ProductInfo().apply { this.id = id; this.price = price; name = "p$id" }
+    private fun product(id: Long, price: Double) = ProductInfo(id = id, name = "p$id", price = price)
 
     /** The app of a signed-in fulano: its checkout is the server's action, run here for him. */
     private fun fulano() = RootPresenterMock().apply { runBlocking { startSession(session.signIn("fulano", "fulano")!!) } }

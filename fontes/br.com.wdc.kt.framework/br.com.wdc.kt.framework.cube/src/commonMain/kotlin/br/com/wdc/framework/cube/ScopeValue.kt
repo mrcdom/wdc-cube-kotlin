@@ -5,7 +5,8 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 /**
  * A value a [Scope] field can hold and send to a remote view: it writes itself as one JSON value (usually an
  * object). Plain strings, numbers, booleans, enums, lists and maps need nothing; a struct of the presentation
- * implements this.
+ * implements this, and is equal by value (a `data class`): a field ignores a value `==` to the one it holds, so the
+ * same data loaded again is no change and does not go to a remote view again.
  */
 fun interface ScopeValue {
     fun writeJson(json: ExtensibleObjectOutput)

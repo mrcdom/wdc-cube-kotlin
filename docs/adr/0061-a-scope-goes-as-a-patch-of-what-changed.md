@@ -1,7 +1,7 @@
 # 0061. A scope goes as a patch of what changed
 
 - **Date:** 2026-12-22
-- **Status:** Accepted; amends [0016](0016-versioned-remote-protocol.md): the remote protocol is version 2. Follows the Java framework's ADR 0040 ("A scope goes as a patch of what changed")
+- **Status:** Accepted; amended by [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md); amends [0016](0016-versioned-remote-protocol.md): the remote protocol is version 2. Follows the Java framework's ADR 0040 ("A scope goes as a patch of what changed")
 
 ## Context
 

@@ -4,13 +4,14 @@ import br.com.wdc.store.api.product.ProductStructs.ProductItem
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
-class ProductInfo : ScopeValue {
-
-    var id: Long = 0
-    var image: String? = null
-    var name: String? = null
-    var description: String? = null
-    var price: Double = 0.0
+/** A product as a scope shows it. Equal by value: the same product loaded again is no change to the field that holds it. */
+data class ProductInfo(
+    val id: Long = 0,
+    val image: String? = null,
+    val name: String? = null,
+    val description: String? = null,
+    val price: Double = 0.0,
+) : ScopeValue {
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
@@ -27,13 +28,13 @@ class ProductInfo : ScopeValue {
          * A product as the server sent it. A list brings no description, and a product without one neither: it stays
          * `null`, and each view decides; no made-up text.
          */
-        fun of(product: ProductItem): ProductInfo = ProductInfo().also {
-            it.id = product.id
-            it.name = product.name
-            it.price = product.price
-            it.description = product.description
-            it.image = imageOf(product.id)
-        }
+        fun of(product: ProductItem): ProductInfo = ProductInfo(
+            id = product.id,
+            image = imageOf(product.id),
+            name = product.name,
+            description = product.description,
+            price = product.price,
+        )
 
         private fun imageOf(productId: Long) = "image/product/$productId.png"
     }

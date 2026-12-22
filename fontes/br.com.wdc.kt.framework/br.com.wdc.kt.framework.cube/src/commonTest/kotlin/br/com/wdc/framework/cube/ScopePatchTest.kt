@@ -45,6 +45,20 @@ class ScopePatchTest {
     }
 
     @Test
+    fun aTouchedField_goesAlone_withTheValueItHolds() {
+        val page = Page()
+        val (_, at) = write(page, null)
+        var told = 0
+        page.setUpdater { told++ }
+
+        page.touch(page::count)
+
+        assertEquals(1, told, "a touch asks for a repaint")
+        val (patch, _) = write(page, at)
+        assertEquals("""{"id":"v:1","~":true,"count":0}""", patch)
+    }
+
+    @Test
     fun nothingChanged_writesNothing() {
         val page = Page()
         val (_, at) = write(page, null)
