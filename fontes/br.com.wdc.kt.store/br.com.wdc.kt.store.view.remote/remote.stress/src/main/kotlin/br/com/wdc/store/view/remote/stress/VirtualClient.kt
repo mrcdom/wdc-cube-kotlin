@@ -402,13 +402,23 @@ class VirtualClient(
                 currentUri = uri
             }
 
-            // Update the scopes (merge — server sends only changed views)
+            // Update the scopes: the host sends only the views that changed, each whole or as a patch of its fields
+            // ("~": true: a field present replaces the one before, null removes it, an absent one stays)
             @Suppress("UNCHECKED_CAST")
             val received = response["scopes"] as? List<Map<String, Any?>>
             if (received != null) {
                 for (scope in received) {
                     val id = scope["id"] as? String ?: continue
-                    scopes[id] = scope
+                    scopes[id] = if (scope["~"] == true) {
+                        val merged = LinkedHashMap(scopes[id] ?: emptyMap())
+                        for ((key, value) in scope) {
+                            if (key == "~") continue
+                            if (value == null) merged.remove(key) else merged[key] = value
+                        }
+                        merged
+                    } else {
+                        scope
+                    }
                 }
                 LOG.debug("[Client-{}] After merge, scopes keys: {}", clientId, scopes.keys)
             }

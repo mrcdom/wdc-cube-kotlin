@@ -66,5 +66,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0058](0058-each-tab-asks-for-its-own-session-id.md) | Each tab asks for its own session id | Accepted; amends [0011](0011-remote-channel-security.md) |
 | [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) | A sign-in that ends after the release ends its persistent sign-in | Accepted; amends [0057](0057-a-released-application-ends-its-session.md) |
 | [0060](0060-a-session-that-could-not-be-made-closes-with-1011.md) | A session that could not be made closes with 1011 | Accepted; amends [0056](0056-what-the-application-keeps-on-the-client.md) |
+| [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends [0016](0016-versioned-remote-protocol.md): remote protocol version 2 |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

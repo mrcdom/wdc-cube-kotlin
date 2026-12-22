@@ -17,12 +17,24 @@ class ViewBinding internal constructor(val vsid: String) {
     /** The scope as it is now. */
     val scope: RemoteScope get() = RemoteScope(values)
 
-    /** Replaces the values with [newValues] (a scope from the host) and repaints. */
+    /**
+     * Takes a scope from the host and repaints: the whole one replaces the values; a patch (`"~": true`) is merged
+     * field by field — a field present replaces the one before, `null` removes it, an absent one stays.
+     */
     internal fun setScope(newValues: dynamic) {
-        referencedViewIds = viewIdRefs(newValues)
-        val keys = js("Object.keys")(values).unsafeCast<Array<String>>()
-        for (key in keys) js("Reflect.deleteProperty")(values, key)
-        js("Object.assign")(values, newValues)
+        if (newValues["~"] == true) {
+            val keys = js("Object.keys")(newValues).unsafeCast<Array<String>>()
+            for (key in keys) {
+                if (key == "~") continue
+                val value = newValues[key]
+                if (value == null) js("Reflect.deleteProperty")(values, key) else values[key] = value
+            }
+        } else {
+            val keys = js("Object.keys")(values).unsafeCast<Array<String>>()
+            for (key in keys) js("Reflect.deleteProperty")(values, key)
+            js("Object.assign")(values, newValues)
+        }
+        referencedViewIds = viewIdRefs(values)
         onChange()
     }
 

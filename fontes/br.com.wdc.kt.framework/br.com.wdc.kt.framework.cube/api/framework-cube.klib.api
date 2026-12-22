@@ -164,10 +164,21 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     final fun clearUpdater(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/Scope.clearUpdater|clearUpdater(kotlin.Function0<kotlin.Unit>){}[0]
     final fun onSync(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin/Unit>) // br.com.wdc.framework.cube/Scope.onSync|onSync(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.Any?>,kotlin.Unit>){}[0]
     final fun setUpdater(kotlin/Function0<kotlin/Unit>?) // br.com.wdc.framework.cube/Scope.setUpdater|setUpdater(kotlin.Function0<kotlin.Unit>?){}[0]
+    final fun stamp(): kotlin/Long // br.com.wdc.framework.cube/Scope.stamp|stamp(){}[0]
     final fun sync(kotlin.collections/Map<kotlin/String, kotlin/Any?>) // br.com.wdc.framework.cube/Scope.sync|sync(kotlin.collections.Map<kotlin.String,kotlin.Any?>){}[0]
     final fun toJson(kotlin/String, kotlin/Function1<br.com.wdc.framework.cube/Scope, kotlin/String>? = ...): kotlin/String // br.com.wdc.framework.cube/Scope.toJson|toJson(kotlin.String;kotlin.Function1<br.com.wdc.framework.cube.Scope,kotlin.String>?){}[0]
+    final fun write(kotlin/String, br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Function1<br.com.wdc.framework.cube/Scope, kotlin/String>? = ...) // br.com.wdc.framework.cube/Scope.write|write(kotlin.String;br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.Function1<br.com.wdc.framework.cube.Scope,kotlin.String>?){}[0]
     final suspend fun dispatch(kotlin/Int, kotlin.collections/Map<kotlin/String, kotlin/Any?>) // br.com.wdc.framework.cube/Scope.dispatch|dispatch(kotlin.Int;kotlin.collections.Map<kotlin.String,kotlin.Any?>){}[0]
-    open fun write(kotlin/String, br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Function1<br.com.wdc.framework.cube/Scope, kotlin/String>? = ...) // br.com.wdc.framework.cube/Scope.write|write(kotlin.String;br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.Function1<br.com.wdc.framework.cube.Scope,kotlin.String>?){}[0]
+    open fun write(kotlin/String, br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Long?, kotlin/Function2<kotlin/String, br.com.wdc.framework.cube/Scope, kotlin/String>?): br.com.wdc.framework.cube/Scope.Written? // br.com.wdc.framework.cube/Scope.write|write(kotlin.String;br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.Long?;kotlin.Function2<kotlin.String,br.com.wdc.framework.cube.Scope,kotlin.String>?){}[0]
+
+    final class Written { // br.com.wdc.framework.cube/Scope.Written|null[0]
+        constructor <init>(kotlin/Boolean, kotlin.collections/Set<kotlin/String>) // br.com.wdc.framework.cube/Scope.Written.<init>|<init>(kotlin.Boolean;kotlin.collections.Set<kotlin.String>){}[0]
+
+        final val fields // br.com.wdc.framework.cube/Scope.Written.fields|{}fields[0]
+            final fun <get-fields>(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.cube/Scope.Written.fields.<get-fields>|<get-fields>(){}[0]
+        final val whole // br.com.wdc.framework.cube/Scope.Written.whole|{}whole[0]
+            final fun <get-whole>(): kotlin/Boolean // br.com.wdc.framework.cube/Scope.Written.whole.<get-whole>|<get-whole>(){}[0]
+    }
 }
 
 final class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framework.cube/CubeNavigation { // br.com.wdc.framework.cube/CubeNavigation|null[0]

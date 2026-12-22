@@ -168,13 +168,15 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 }
 ```
 
-**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`), for views that receive it serialized (the remote React view), with no code per scope. `field(...)` registers each field as it is declared, and `write` follows these rules:
+**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `field(...)` registers each field as it is declared, and `write` follows these rules:
 
 - the fields go out in declaration order, after `"id"` (the view instance);
 - `null` and blank strings are left out; numbers and booleans always go;
 - a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out;
 - lists, maps, enums, `ScopeValue` and `Externalizable` values are written as themselves; any other type fails, naming the field;
 - a field declared with `field(initial, sent = false)` never goes (the password the user types in `LoginScope`), and plain `var`s (the actions) never go.
+
+**After its first write, a scope goes as a patch** ([ADR 0061](adr/0061-a-scope-goes-as-a-patch-of-what-changed.md)). Each change of a field takes a tick of a clock shared by every scope (`Scope.stamp()`); `write(instanceId, json, since, viewIdOf)` writes, for a view whose client has the scope as it was at `since`, only the fields changed after it, marked `"~": true` — or nothing, when none did. A field the whole scope would leave out goes as `null` there, under the name it would use. A change no field sees (`changed()`) makes the next write whole; a value the view wrote back with `setSilently` (what the user typed) is not patched, since the client has it. `since = null` writes the whole scope. The remote view keeps the tick ([RemoteViewImpl](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.backend/src/main/kotlin/br/com/wdc/framework/cube/remote/RemoteViewImpl.kt)) and the views each field refers to, so that a patch releases only what the fields it rewrote let go of.
 
 A struct of the presentation that a field holds implements **`ScopeValue`** (`fun writeJson(json: ExtensibleObjectOutput)`) and writes itself as one JSON value. Override `write` only for a shape these rules can't give.
 

@@ -2,8 +2,8 @@
   "description": "A host that could not make the session (its first navigation failed) closes the socket with 1011 after the handshake: the client does not reload, and connects again with the same id, as after any drop. The answer to a handshake does not count as the connection being back: a session the host fails to make again is a second attempt, which waits longer.",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "ping": true, "requestId": -1, "clientKey": "$string", "protocol": 1 } },
-    { "receive": { "requestId": -1, "ping": true, "serverKey": "$serverKey", "protocol": 1 } },
+    { "expectSent": { "ping": true, "requestId": -1, "clientKey": "$string", "protocol": 2 } },
+    { "receive": { "requestId": -1, "ping": true, "serverKey": "$serverKey", "protocol": 2 } },
     { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
     { "closeSocket": 1011 },
     { "expectReload": false },
@@ -11,8 +11,8 @@
     { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "error": { "numAttempt": 1 } } } },
 
     { "expectReconnect": true },
-    { "expectSent": { "ping": true, "clientKey": "$string", "protocol": 1 } },
-    { "receive": { "requestId": -1, "ping": true, "serverKey": "$serverKey", "protocol": 1 } },
+    { "expectSent": { "ping": true, "clientKey": "$string", "protocol": 2 } },
+    { "receive": { "requestId": -1, "ping": true, "serverKey": "$serverKey", "protocol": 2 } },
     { "expectSent": { "event": ["7b32e816a191:0:-1"] } },
     { "closeSocket": 1011 },
     { "expectReload": false },

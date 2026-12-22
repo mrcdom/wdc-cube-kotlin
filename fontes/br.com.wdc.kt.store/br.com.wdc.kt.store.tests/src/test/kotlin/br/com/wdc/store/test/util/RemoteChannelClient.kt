@@ -127,7 +127,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
         val pair: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val clientKey = Base64.getEncoder().encodeToString(pair.public.encoded)
         val page = if (newPage == null) "" else ""","newPage":$newPage"""
-        send("""{"requestId":$lastSeen,"ping":true,"clientKey":"$clientKey","protocol":1$page}""")
+        send("""{"requestId":$lastSeen,"ping":true,"clientKey":"$clientKey","protocol":2$page}""")
         while (true) {
             val message = next() ?: error("the host did not answer the handshake")
             val answer = JsonParser.parseString(message).asJsonObject

@@ -169,11 +169,13 @@ public class br/com/wdc/framework/cube/remote/RemoteViewImpl {
 	public final fun getReleased ()Z
 	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
 	public final fun getUpdater ()Lkotlin/jvm/functions/Function0;
+	public final fun redraw ()V
 	public final fun release ()V
+	public final fun resend ()V
 	public fun submit (IILjava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun syncClientToServer (Ljava/util/Map;)V
 	public final fun update ()V
-	public fun writeScope (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)V
+	public fun writeScope (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)Z
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/WebSocketConnection {

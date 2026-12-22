@@ -41,7 +41,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
         const val BROWSER_VSID = "$BROWSER_VID:0"
 
         /** The version of the remote protocol this client speaks: it goes in the handshake (`protocol`). */
-        const val PROTOCOL_VERSION = 1
+        const val PROTOCOL_VERSION = 2
 
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."

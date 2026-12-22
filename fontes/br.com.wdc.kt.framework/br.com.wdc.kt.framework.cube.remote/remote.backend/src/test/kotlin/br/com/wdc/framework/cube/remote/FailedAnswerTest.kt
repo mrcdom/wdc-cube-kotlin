@@ -39,9 +39,14 @@ class FailedAnswerTest {
     private class BrokenScope : Scope() {
         var broken = true
 
-        override fun write(instanceId: String, json: ExtensibleObjectOutput, viewIdOf: ((Scope) -> String)?) {
+        override fun write(
+            instanceId: String,
+            json: ExtensibleObjectOutput,
+            since: Long?,
+            viewIdOf: ((field: String, scope: Scope) -> String)?,
+        ): Written? {
             check(!broken) { "the scope could not be written" }
-            super.write(instanceId, json, viewIdOf)
+            return super.write(instanceId, json, since, viewIdOf)
         }
     }
 

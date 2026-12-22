@@ -284,9 +284,12 @@ class RemoteApplicationSupport(
     /** A snapshot of the views alive, for what applies to all of them. */
     fun liveViews(): List<RemoteViewImpl<*>> = synchronized(scopeViews) { scopeViews.values.toList() }
 
-    /** Sends every view again (the client lost track of them: a view it named is gone, or it started over). */
+    /** Sends every view again, whole (the client lost track of them: a view it named is gone, or it started over). */
     fun updateAllViews() {
-        liveViews().forEach(::markDirty)
+        liveViews().forEach {
+            it.resend()
+            markDirty(it)
+        }
     }
 
     // :: History
@@ -367,11 +370,11 @@ class RemoteApplicationSupport(
             } catch (e: ClientInputException) {
                 // what the client sent cannot be taken: discarded, and the view drawn again as it is
                 discarded("form data of $key", e)
-                view.update()
+                view.redraw()
             } catch (e: Throwable) {
                 // the application's own failure: told as one of an event is, and the message goes on
                 app.alertUnexpectedError(LOG, "Unexpected error", e)
-                view.update()
+                view.redraw()
             }
         }
     }
@@ -430,7 +433,13 @@ class RemoteApplicationSupport(
             )
             ws.sendText(text)
         } catch (e: Exception) {
-            taken.forEach { if (!it.released) dirtyViewMap[it.instanceId] = it }
+            // whole: a patch the client did not get would leave it short of what changed
+            taken.forEach {
+                if (!it.released) {
+                    it.resend()
+                    dirtyViewMap[it.instanceId] = it
+                }
+            }
             releasedViews.addAll(released)
             storage?.let(clientStorage::putBack)
             pendingAnnounced = announced
@@ -623,10 +632,10 @@ class RemoteApplicationSupport(
             } catch (e: ClientInputException) {
                 // the client sent what the view cannot take: discarded, the view drawn again as it is
                 discarded("event $rawEvent", e)
-                view.update()
+                view.redraw()
             } catch (e: Throwable) {
                 app.alertUnexpectedError(LOG, "Unexpected error", e)
-                view.update()
+                view.redraw()
             }
         }
 
@@ -798,6 +807,7 @@ class RemoteApplicationSupport(
         while (pending.isNotEmpty()) {
             for (view in pending) {
                 // a view released while an earlier one was written is skipped
+                // a view with nothing to patch writes nothing
                 if (!view.released && written.add(view.instanceId)) view.writeScope(json)
             }
             pending = dirtyViewMap.values.filter { it.instanceId !in written }
