@@ -20,6 +20,7 @@ public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/f
 	public fun commitComputedState ()V
 	public fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
+	public final fun isReleased ()Z
 	protected fun onActionFailure (Ljava/lang/Exception;)V
 	protected final fun onEvent (ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;)V
 	public static synthetic fun onEvent$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
@@ -107,7 +108,6 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getPlaces ()Ljava/util/List;
 	public final fun getPresenter (I)Lbr/com/wdc/framework/cube/CubePresenter;
-	public final fun navigate ()Lbr/com/wdc/framework/cube/CubeNavigation;
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
@@ -173,16 +173,6 @@ public abstract class br/com/wdc/framework/cube/CubeKeys {
 	protected final fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
-}
-
-public final class br/com/wdc/framework/cube/CubeNavigation {
-	public static final field Companion Lbr/com/wdc/framework/cube/CubeNavigation$Companion;
-	public final fun execute (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun interrupt ()V
-	public final fun step (Lbr/com/wdc/framework/cube/CubePlace;)Lbr/com/wdc/framework/cube/CubeNavigation;
-}
-
-public final class br/com/wdc/framework/cube/CubeNavigation$Companion {
 }
 
 public abstract interface class br/com/wdc/framework/cube/CubePlace {

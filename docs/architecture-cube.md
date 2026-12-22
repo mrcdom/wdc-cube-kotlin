@@ -310,7 +310,7 @@ Abstract base class that holds the global application state:
 - **`presenterMap`**: `<Int, CubePresenter>` map of the active presenters (key = `Place.id`)
 - **`lastPlace`**: last place navigated to (for deep-linking)
 - **`navigation`**: reference to the navigation in progress (or `null` if none)
-- **`navigate()`**: creates a navigation; **`flip(place, intent)`**, **`flip(address)`** and **`flip(intent)`** build and run one (an address or an intent is resolved by name with `placeOf`, an unknown name going to the root)
+- **`flip(place, intent)`**, **`flip(address)`** and **`flip(intent)`**: build and run a navigation, which always walks the place's whole path from the root, so no guard on the way is left out; the navigation itself (`CubeNavigation`) is internal to the framework (an address or an intent is resolved by name with `placeOf`, an unknown name going to the root)
 - **`applyParameters(intent, initialization, deepest)`**: the application's own part in every navigation (below)
 - **`commitComputedState()`**: runs every live presenter's; the rendering technology calls it once per paint cycle
 - **`runAction(block)`**: runs a block as the application's only action in progress; the guarded actions go through it, and so does whatever else must not run in the middle of one (see [Actions](#actions))
@@ -327,7 +327,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     internal var lastPlace: CubePlace?
     internal var navigation: CubeNavigation<*>?
 
-    fun <T : CubeApplication> navigate(): CubeNavigation<T>
     suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean
     suspend fun flip(address: String): Boolean
     suspend fun flip(intent: CubeIntent): Boolean
@@ -354,7 +353,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
 ### CubeNavigation
 
-The navigation transaction orchestrator. Created by `CubeApplication.navigate()`, it manages two presenter maps and drives the `execute()` → `commit()` or `rollback()` flow.
+The navigation transaction orchestrator, internal to the framework: `CubeApplication.flip` makes one with the steps of the place's path, so no application can build a path that leaves a guard out. It manages two presenter maps and drives the `execute()` → `commit()` or `rollback()` flow.
 
 ---
 
@@ -365,8 +364,9 @@ The navigation transaction orchestrator. Created by `CubeApplication.navigate()`
 ```mermaid
 classDiagram
     class CubeNavigation {
-        +curPresenterMap : MutableMap~Int‚ CubePresenter~
-        +newPresenterMap : MutableMap~Int‚ CubePresenter~
+        <<internal>>
+        -curPresenterMap : Map~Int‚ CubePresenter~
+        -newPresenterMap : MutableMap~Int‚ CubePresenter~
         -steps : List~CubePlace~
         -notInterrupted : Boolean
         +reflowCount : Int
@@ -378,7 +378,7 @@ classDiagram
         -rollback(caught)
     }
 
-    class curPresenterMap ["curPresenterMap\n─────────────────\nPresenters active BEFORE the navigation\n(direct reference to app.presenterMap)"]
+    class curPresenterMap ["curPresenterMap\n─────────────────\nPresenters active BEFORE the navigation\n(read from app.presenterMap)"]
     class newPresenterMap ["newPresenterMap\n─────────────────\nPresenters CREATED during the navigation\n(never contains reused presenters)"]
 
     CubeNavigation --> curPresenterMap
@@ -393,17 +393,15 @@ classDiagram
 
 ### 1. Building the Route
 
-Navigation starts by building the route through a fluent API:
+Navigation starts from the target place, whose path is the route:
 
 ```kotlin
-app.navigate<RootPresenter>()
-    .step(RestrictedKeys.PLACE) // id=2
-    .step(HomeKeys.PLACE)       // id=3
-    .step(ProductKeys.PLACE)    // id=5
-    .execute(intent)
+app.flip(ProductKeys.PLACE, intent)
+// steps through ProductKeys.PLACE.path:
+//   RestrictedKeys.PLACE (id=2), HomeKeys.PLACE (id=3), ProductKeys.PLACE (id=5)
 ```
 
-The `step()` calls register the sequence of Places that make up the hierarchical route, from the top level to the leaf; `app.flip(place)` does this with `place.path`. The ids in this document are the WDC Store's: places get ids in creation order, and `RootPresenter.PLACES` creates them in this order — `open` 0, `public/login` 1, `restricted` 2, `home` 3, `cart` 4, `product` 5, `receipt` 6. The root (`CubeTreePlace.ROOT`, the application) is never a step: the application's `applyParameters` runs before the first one.
+`flip` registers the places of the path as the steps, from the top level to the leaf. A navigation always walks the whole path, so every guard on the way (`RestrictedPresenter`) runs; the steps are internal to the framework. The ids in this document are the WDC Store's: places get ids in creation order, and `RootPresenter.PLACES` creates them in this order — `open` 0, `public/login` 1, `restricted` 2, `home` 3, `cart` 4, `product` 5, `receipt` 6. The root (`CubeTreePlace.ROOT`, the application) is never a step: the application's `applyParameters` runs before the first one.
 
 ### 2. Executing the Steps
 
@@ -432,13 +430,13 @@ When all steps complete without interruption:
 
 ```mermaid
 flowchart TD
-    C1["1 — Build finalMap\nFor each holder in nextPresenters:\nfinalMap[id] = presenter\nnewPresenterMap.remove(id)\ncurPresenterMap.remove(id)"] --> C2["2 — Merge remaining maps\ncurPresenterMap.putAll(newPresenterMap)\n(replaced old ones + created but not accepted)"]
-    C2 --> C3["3 — Release the non-accepted (leaf-first)\nreleasePresenters(curPresenterMap)"]
-    C3 --> C4["4 — Update application state\napp.presenterMap = finalMap\napp.lastPlace = last accepted step"]
-    C4 --> C5["5 — Finish\napp.navigation = null (wakes a waiting request)\napp.updateHistory()"]
+    C1["1 — Build the new map\nfinalMap[id] = presenter\nfor each accepted holder"] --> C2["2 — Swap it in at once\napp.presenterMap = finalMap"]
+    C2 --> C3["3 — Release the left out (leaf-first)\nold and created ones not in finalMap\neach marked isReleased"]
+    C3 --> C4["4 — Update application state\napp.lastPlace = last accepted step"]
+    C4 --> C5["5 — Finish\nnavigationAccepted() (dialogs asked before it leave)\napp.updateHistory(), then the effects (afterCommit)\nthe slot given back (wakes a waiting request)"]
 ```
 
-**Why merge the maps before releasing?** This guarantees a **single release pass** with global leaf-first ordering (descending IDs), covering both old presenters and created presenters that did not make it into the final route.
+**Why swap before releasing?** A reader off the turn of the actions (a view, the answer of a `Delivery`) finds the old composition or the new one whole, never a mix, and a presenter being released already finds the new one in the application. The ones left out, old and created, go in a single release pass with global leaf-first ordering (descending IDs).
 
 ### 4. Rollback — Navigation Failure
 
@@ -459,7 +457,7 @@ flowchart TD
 
 **What lives outside the fields waits for the commit.** A navigation that starts or stops something outside the scope fields — a timer, a subscription, a load whose answer comes later — does it with `app.afterCommit { … }`. The effect runs once the navigation is accepted: after the presenters left out are released and the history is written, in the order they were asked for, before the slot is given back (a waiting navigation starts after them); nothing they set is undone, and an effect asked for by an effect runs at once. A navigation that fails never runs them; a redirect inherits them; a release on the way back runs its effects at once. A failure of an effect does not stop the others and reaches the caller with the composition kept. In the Store, the cart swaps its message timer this way. Other rules stay: the token of a load comes from a counter that never goes back; an action that resumes after `await` rereads what it depends on.
 
-**A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A place's presenter (`AbstractCubePresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released. What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `RootPresenter` runs the calls on `presenterScope`, the remote host (`RemoteRootPresenter`) on `Dispatchers.IO`, and the tests' application (`RootPresenterMock`) at once. The application counts the calls on their way (`deliveriesPending`) and calls `deliveriesSettled()` when none is left, which a remote host uses to tell its client that more of the screen is coming, so the client holds the screen until they come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A load that only completes the screen is marked where it is made (`delivery { … }.complementary()`) and is not counted: the screen is drawn without waiting for it. The Home's purchase history is complementary; its products are not ([ADR 0055](adr/0055-a-load-the-screen-does-not-need-is-complementary.md)). See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
+**A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A place's presenter (`AbstractCubePresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released (`AbstractPresenter.isReleased`, set by the navigation or the application that lets it go). What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `RootPresenter` runs the calls on `presenterScope`, the remote host (`RemoteRootPresenter`) on `Dispatchers.IO`, and the tests' application (`RootPresenterMock`) at once. The application counts the calls on their way (`deliveriesPending`) and calls `deliveriesSettled()` when none is left, which a remote host uses to tell its client that more of the screen is coming, so the client holds the screen until they come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A load that only completes the screen is marked where it is made (`delivery { … }.complementary()`) and is not counted: the screen is drawn without waiting for it. The Home's purchase history is complementary; its products are not ([ADR 0055](adr/0055-a-load-the-screen-does-not-need-is-complementary.md)). See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
 
 **The undo probe** (`UndoProbe`, JVM, for tests) checks these rules on the normal path: installed on an application, it tries each navigation that starts with no other one running, fails it at its last moment, and compares by reflection what the live presenters hold before and after — their fields, the scopes' fields (kept ones left out), collections, objects of the application's own classes. What did not come back is reported (`differences`, `assertUndoable()`): a private field a reused presenter changed, a value changed in place, a timer stopped outside `afterCommit`. Each navigation runs twice, so use it with services that allow it.
 
@@ -480,7 +478,7 @@ class RestrictedPresenter(override val app: RootPresenter) : CubePresenter {
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (app.subject == null) {
             // Unauthenticated user — redirect to the open area, with the intent in transit
-            OpenKeys(app, intent).flip()  // ← calls app.navigate() internally
+            OpenKeys(app, intent).flip()  // ← calls app.flip() internally
             return false
         }
         if (deepest) {
@@ -492,11 +490,11 @@ class RestrictedPresenter(override val app: RootPresenter) : CubePresenter {
 }
 ```
 
-The `OpenKeys(app, intent).flip()` call triggers `app.navigate()` **from inside** the execution of another navigation. This creates a **recursion**: the current navigation must be interrupted and a new one must take over, without losing the presenters already created. `OpenPresenter` does the same on its side: with no user, and as the deepest step, it redirects again, to `LoginKeys`.
+The `OpenKeys(app, intent).flip()` call starts a navigation (`app.flip`) **from inside** the execution of another navigation. This creates a **recursion**: the current navigation must be interrupted and a new one must take over, without losing the presenters already created. `OpenPresenter` does the same on its side: with no user, and as the deepest step, it redirects again, to `LoginKeys`.
 
 ### The Solution — Presenter Migration
 
-`navigate()` only creates the navigation. What to do with a navigation in progress is decided by `execute()`, which
+Making a navigation decides nothing. What to do with a navigation in progress is decided by `execute()`, which
 runs each `applyParameters` with its own navigation marked in the coroutine context. That way it knows where the
 request came from:
 
@@ -529,7 +527,7 @@ The guarded actions, and the navigations started with `launchNavigation`, run on
 load waits for the action in progress. A navigation asked for outside an action — in a coroutine launched bare on
 `presenterScope`, or in an application that navigates without that lock — can still arrive while one is in
 progress: `presenterScope` is serial, but a suspended `applyParameters` (its I/O) lets other coroutines in. Such a
-request calls `navigate()` + `execute()` **outside** the context of the navigation in progress, and **waits** for
+request calls `flip` **outside** the context of the navigation in progress, and **waits** for
 it (with its redirects) to finish, instead of interrupting it:
 
 - only the latest request waits; an earlier one gives up and its `execute` returns `false`;
@@ -748,7 +746,7 @@ sequenceDiagram
     Note over NavA: Restricted(2) does not exist → create
     NavA->>Rs: applyParameters(init=true)
     Note over Rs: subject == null → redirect!
-    Rs->>App: navigate() → interruption
+    Rs->>App: flip() → interruption
     App->>NavA: interrupt()
     App->>NavB: creates Nav B + migrates {2: Restricted}
 
@@ -756,7 +754,7 @@ sequenceDiagram
     App-->>NavB: true ✓
     NavB->>Op: applyParameters(deepest=true) — reused
     Note over Op: deepest → redirect to the login
-    Op->>App: navigate() → interruption
+    Op->>App: flip() → interruption
     App->>NavB: interrupt()
     App->>NavC: creates Nav C + migrates {2: Restricted}
 
@@ -913,7 +911,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | `CubeNavigation.execute()` | ✅ | Calls each presenter's `applyParameters()` |
 | `CubePresenter.applyParameters()` | ✅ | May load data for its scope and segments (I/O), or redirect |
 | `Action` / `ActionOf` / `ActionOf2` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
-| `XxxKeys(app).flip()` | ✅ | Calls `navigate().execute()` |
+| `XxxKeys(app).flip()` | ✅ | Calls `app.flip(place)` |
 | `repository.fetch/insert/update()` | ✅ | Network or database access |
 | Actions of the server (`actions.run(ProductQuery(id))`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |
 | Action bodies with I/O (`onBuy()`) | ✅ | Run the server's actions or navigate |

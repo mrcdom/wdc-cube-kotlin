@@ -1,4 +1,4 @@
-package br.com.wdc.store.test.navigation
+package br.com.wdc.framework.cube.navigation
 
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubePlace

@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -30,6 +31,9 @@ class PresenterLifeTest {
 
         /** A presenter with a gate waits for it in `applyParameters`, as one that loads its data does. */
         val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+        /** The places each presenter found alive in the application while it was being released. */
+        val seenAtRelease = mutableMapOf<String, List<String>>()
     }
 
     private class Step(app: App, private val name: String) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
@@ -49,6 +53,7 @@ class PresenterLifeTest {
 
         override fun release() {
             app.log += "$name released"
+            app.seenAtRelease[name] = listOf(OUTER, INNER, OTHER).filter { app.getPresenter(it.id) != null }.map { it.placeName }
             if (app.brokenRelease == name) throw IllegalStateException("$name cannot be released")
         }
     }
@@ -154,5 +159,46 @@ class PresenterLifeTest {
         assertTrue(third.await())
         assertNotNull(app.getPresenter(INNER.id))
         assertNull(app.getPresenter(OTHER.id))
+    }
+
+    @Test
+    fun aPresenterLetGo_isReleased_whetherByANavigation_aFailedOne_orTheApplication() = runTest {
+        val app = App()
+        assertTrue(app.flip(INNER))
+        val outer = app.getPresenter(OUTER.id) as AbstractPresenter<*, *>
+        val inner = app.getPresenter(INNER.id) as AbstractPresenter<*, *>
+        assertFalse(outer.isReleased)
+        assertFalse(inner.isReleased)
+
+        // left out by a navigation
+        assertTrue(app.flip(OUTER))
+        assertFalse(outer.isReleased, "kept: it is on the new path")
+        assertTrue(inner.isReleased)
+
+        // made by a navigation that fails
+        app.failing = setOf("other")
+        var made: AbstractPresenter<*, *>? = null
+        app.onPresenterReleased { made = it as AbstractPresenter<*, *> }
+        assertFailsWith<IllegalStateException> { app.flip(OTHER) }
+        assertTrue(made!!.isReleased)
+        assertFalse(outer.isReleased, "kept: the composition from before is put back")
+
+        // and the application's own release
+        app.release()
+        assertTrue(outer.isReleased)
+    }
+
+    @Test
+    fun aPresenterBeingReleased_findsTheNewCompositionWhole_inTheApplication() = runTest {
+        val app = App()
+        assertTrue(app.flip(INNER))
+
+        // the parent stays: while the child is released, the application already has the new map, parent included
+        assertTrue(app.flip(OUTER))
+        assertEquals(listOf("life-outer"), app.seenAtRelease["inner"])
+
+        // another branch: the one released finds only the new composition, not its sibling left out with it
+        assertTrue(app.flip(OTHER))
+        assertEquals(listOf("life-other"), app.seenAtRelease["outer"])
     }
 }

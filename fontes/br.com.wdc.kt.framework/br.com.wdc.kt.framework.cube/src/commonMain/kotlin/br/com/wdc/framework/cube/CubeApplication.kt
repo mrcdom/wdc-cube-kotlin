@@ -50,6 +50,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         require(this.places.none { it.isRoot }) { "The root is the application itself: do not list it" }
     }
 
+    /** The presenters alive. A commit puts a new map in its place at once, so it is read afresh each time. */
+    @Volatile
     internal var presenterMap: MutableMap<Int, CubePresenter> = concurrentMutableMapOf()
 
     internal var lastPlace: CubePlace? = null
@@ -267,9 +269,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    /** [presenter] is one of the presenters alive: not released by a navigation nor by [release]. */
-    internal fun isLive(presenter: CubePresenter): Boolean = presenterMap.values.any { it === presenter }
-
     /** Checks, in tests, that each navigation could be undone (`UndoProbe`); `null` otherwise. */
     @Volatile
     internal var probe: NavigationProbe? = null
@@ -312,13 +311,15 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
 
     open fun release() {
-        // a copy by toTypedArray, safe while the map changes (a navigation ending meanwhile): iterating it for a
-        // sorted list could run past its end
-        val presenterIds = presenterMap.keys.toTypedArray().sortedDescending()
+        // the application is left with none at once, as a commit does; then the ones it had are released, leaves first
+        val released = presenterMap
+        presenterMap = concurrentMutableMapOf()
+        val presenterIds = released.keys.toTypedArray().sortedDescending()
 
         for (presenterId in presenterIds) {
-            val presenter = presenterMap.remove(presenterId)
+            val presenter = released.remove(presenterId)
             if (presenter != null) {
+                (presenter as? AbstractPresenter<*, *>)?.markReleased()
                 try {
                     presenter.release()
                 } catch (caught: Exception) {
@@ -328,7 +329,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
 
-        presenterMap.clear()
         offTurnScope.cancel()
     }
 
@@ -350,9 +350,10 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      *
      * What happens to a running navigation is decided in `execute`: requested from inside it (the presenter, in
      * its own `applyParameters`) it is a redirect and interrupts it; requested from outside (view action, history)
-     * it waits for it to finish.
+     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubeTreePlace.path]
+     * ([flip]), so that no guard on the way can be left out.
      */
-    fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
+    internal fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
 
     /**
      * Navigates to [place], stepping through its [path][CubeTreePlace.path] from the root, with [intent] (by default

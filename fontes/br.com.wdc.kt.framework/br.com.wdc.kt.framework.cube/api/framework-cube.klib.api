@@ -85,6 +85,9 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.fr
     open val app // br.com.wdc.framework.cube/AbstractPresenter.app|{}app[0]
         open fun <get-app>(): #A // br.com.wdc.framework.cube/AbstractPresenter.app.<get-app>|<get-app>(){}[0]
 
+    final var isReleased // br.com.wdc.framework.cube/AbstractPresenter.isReleased|{}isReleased[0]
+        final fun <get-isReleased>(): kotlin/Boolean // br.com.wdc.framework.cube/AbstractPresenter.isReleased.<get-isReleased>|<get-isReleased>(){}[0]
+
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> actionOf2(kotlin.coroutines/SuspendFunction2<#A1, #B1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf2<#A1, #B1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf2|actionOf2(kotlin.coroutines.SuspendFunction2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> actionOf2(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>, br.com.wdc.framework.cube/Scope = ..., kotlin.coroutines/SuspendFunction2<#A1, #B1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf2<#A1, #B1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf2|actionOf2(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>;br.com.wdc.framework.cube.Scope;kotlin.coroutines.SuspendFunction2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> actionOf(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf<#A1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf|actionOf(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
@@ -121,7 +124,6 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <get-fragment>(): kotlin/String? // br.com.wdc.framework.cube/CubeApplication.fragment.<get-fragment>|<get-fragment>(){}[0]
         final fun <set-fragment>(kotlin/String?) // br.com.wdc.framework.cube/CubeApplication.fragment.<set-fragment>|<set-fragment>(kotlin.String?){}[0]
 
-    final fun <#A1: br.com.wdc.framework.cube/CubeApplication> navigate(): br.com.wdc.framework.cube/CubeNavigation<#A1> // br.com.wdc.framework.cube/CubeApplication.navigate|navigate(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
     final fun afterCommit(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.afterCommit|afterCommit(kotlin.Function0<kotlin.Unit>){}[0]
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
@@ -180,14 +182,6 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
         final val whole // br.com.wdc.framework.cube/Scope.Written.whole|{}whole[0]
             final fun <get-whole>(): kotlin/Boolean // br.com.wdc.framework.cube/Scope.Written.whole.<get-whole>|<get-whole>(){}[0]
     }
-}
-
-final class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framework.cube/CubeNavigation { // br.com.wdc.framework.cube/CubeNavigation|null[0]
-    final fun interrupt() // br.com.wdc.framework.cube/CubeNavigation.interrupt|interrupt(){}[0]
-    final fun step(br.com.wdc.framework.cube/CubePlace): br.com.wdc.framework.cube/CubeNavigation<#A> // br.com.wdc.framework.cube/CubeNavigation.step|step(br.com.wdc.framework.cube.CubePlace){}[0]
-    final suspend fun execute(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeNavigation.execute|execute(br.com.wdc.framework.cube.CubeIntent){}[0]
-
-    final object Companion // br.com.wdc.framework.cube/CubeNavigation.Companion|null[0]
 }
 
 final class <#A: kotlin/Any> br.com.wdc.framework.cube/AlertScope : br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/AlertScope|null[0]

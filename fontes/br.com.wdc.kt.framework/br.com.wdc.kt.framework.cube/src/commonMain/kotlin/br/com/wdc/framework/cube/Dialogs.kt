@@ -111,7 +111,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
 
     /** Inside a navigation, once it is accepted: one that fails asks nothing, as it starts no load. */
     private fun enqueue(entry: Entry) = app.afterCommit {
-        if (!app.isLive(entry.owner)) return@afterCommit
+        if (entry.owner.isReleased) return@afterCommit
         queue.addLast(entry)
         if (queue.size == 1) show(entry.scope)
     }
@@ -121,7 +121,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
         if (queue.firstOrNull() !== entry) return@runAction
         queue.removeFirst()
         show(queue.firstOrNull()?.scope)
-        if (app.isLive(entry.owner)) entry.owner.guard(answer)
+        if (!entry.owner.isReleased) entry.owner.guard(answer)
     }
 
     private fun dropAll(owner: CubePresenter) {

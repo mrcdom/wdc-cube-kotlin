@@ -1,17 +1,19 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
-class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplication) {
+internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     @Suppress("UNCHECKED_CAST")
     internal val app: T = app as T
 
-    internal val curPresenterMap: MutableMap<Int, CubePresenter> = app.presenterMap
+    /** The application's presenters as they are now: a navigation that waited for another sees the ones it left. */
+    private val curPresenterMap: Map<Int, CubePresenter> get() = app.presenterMap
     internal val newPresenterMap: MutableMap<Int, CubePresenter> = HashMap()
 
     internal var reflowCount: Int = 1
@@ -274,24 +276,20 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     private fun commit(nextPresenters: List<PresenterHolder>) {
         var failure: Throwable? = null
         try {
-            // Build the final presenter map from accepted presenters
-            val finalMap = HashMap<Int, CubePresenter>()
-            for (holder in nextPresenters) {
-                finalMap[holder.id] = holder.presenter!!
-                newPresenterMap.remove(holder.id)
-                curPresenterMap.remove(holder.id)
-            }
-
-            // Release non-accepted created and replaced presenters (leaf-first)
-            curPresenterMap.putAll(newPresenterMap)
+            // the accepted presenters make the new map, which takes the place of the old at once: a reader off the
+            // turn of the actions sees one composition or the other, never a mix
+            val finalMap = concurrentMutableMapOf<Int, CubePresenter>()
+            for (holder in nextPresenters) finalMap[holder.id] = holder.presenter!!
+            val leftOut = HashMap<Int, CubePresenter>()
+            for ((id, presenter) in curPresenterMap) if (finalMap[id] !== presenter) leftOut[id] = presenter
+            for ((id, presenter) in newPresenterMap) if (finalMap[id] !== presenter) leftOut[id] = presenter
+            app.presenterMap = finalMap
             newPresenterMap.clear()
-            if (curPresenterMap.isNotEmpty()) {
-                releasePresenters(app, curPresenterMap)
-            }
 
-            // Update the existing map in-place (preserves thread-safe wrapper)
-            app.presenterMap.clear()
-            app.presenterMap.putAll(finalMap)
+            // then the ones left out, made by this navigation or replaced, are released (leaves first)
+            if (leftOut.isNotEmpty()) {
+                releasePresenters(app, leftOut)
+            }
         } catch (releaseFailed: Throwable) {
             failure = releaseFailed
         }
@@ -338,6 +336,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             for (presenterId in presenterIds) {
                 val presenter = presenterMap.remove(presenterId)
                 if (presenter != null) {
+                    (presenter as? AbstractPresenter<*, *>)?.markReleased()
                     try {
                         presenter.release()
                     } catch (caught: Exception) {

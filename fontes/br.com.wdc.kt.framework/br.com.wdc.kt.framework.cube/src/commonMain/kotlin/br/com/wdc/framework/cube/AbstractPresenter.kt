@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CancellationException
+import kotlin.concurrent.Volatile
 
 /**
  * What every presenter has: the application, its scope (given when it is made) and the guarded actions. The presenter only makes
@@ -31,6 +32,18 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     }
 
     private val log by lazy { Log.getLogger(this::class.simpleName ?: "Presenter") }
+
+    /**
+     * Whether a navigation, or the application's [release][CubeApplication.release], let go of this presenter: an
+     * answer that comes after it (a [Delivery], a dialog) is not applied.
+     */
+    @Volatile
+    var isReleased: Boolean = false
+        private set
+
+    internal fun markReleased() {
+        isReleased = true
+    }
 
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
     override fun release() {}

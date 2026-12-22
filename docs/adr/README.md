@@ -69,5 +69,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) | A scope goes as a patch of what changed | Accepted; amends [0016](0016-versioned-remote-protocol.md): remote protocol version 2 |
 | [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md) | A value set again equal is no change, and a field is drawn again alone | Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) |
 | [0063](0063-one-wire-with-the-java-framework.md) | One wire with the Java framework | Accepted; amends [0016](0016-versioned-remote-protocol.md), [0028](0028-one-page-per-remote-session.md), [0056](0056-what-the-application-keeps-on-the-client.md), [0058](0058-each-tab-asks-for-its-own-session-id.md) and [0060](0060-a-session-that-could-not-be-made-closes-with-1011.md) |
+| [0064](0064-a-navigation-walks-the-whole-path-and-the-presenters-change-at-once.md) | A navigation walks the whole path, and the presenters change at once | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

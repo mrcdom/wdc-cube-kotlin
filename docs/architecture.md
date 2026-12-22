@@ -608,7 +608,7 @@ sequenceDiagram
     LP->>LP: app.startSession(signedIn): the subject, the persistent token
 
     LP->>Keys: HomeKeys(app).flip()
-    Keys->>Nav: navigate().step(RESTRICTED).step(HOME).execute()
+    Keys->>Nav: app.flip(HOME): steps RESTRICTED, HOME (its path)
 
     Nav->>Nav: app.applyParameters() — offers the content slot
     Nav->>Nav: RestrictedPresenter — there is a subject: goes on

@@ -68,7 +68,7 @@ class Delivery<T> internal constructor(
 
     /** Waits for a turn of the actions; applies the answer only if it is still wanted. */
     private suspend fun answer(token: Long, value: T?, failure: Exception?) = owner.app.runAction {
-        if (token != lastStart.load() || !owner.app.isLive(owner)) return@runAction
+        if (token != lastStart.load() || owner.isReleased) return@runAction
         owner.guard {
             @Suppress("UNCHECKED_CAST")
             if (failure == null) done(value as T) else failed(failure)
