@@ -32,7 +32,6 @@ import br.com.wdc.store.view.compose.util.productImageUrl
 import br.com.wdc.store.view.compose.util.stripHtml
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 @Composable
 fun ProductView(scope: ProductScope) {
@@ -153,7 +152,7 @@ fun ProductView(scope: ProductScope) {
                                 horizontalArrangement = Arrangement.spacedBy(StoreTokens.Spacing.Md.dp)
                             ) {
                                 Text(
-                                    messages.productQuantity(),
+                                    messages.cartQuantity(),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -171,7 +170,7 @@ fun ProductView(scope: ProductScope) {
                                             modifier = Modifier.size(36.dp),
                                             enabled = quantity > 1
                                         ) {
-                                            Icon(Icons.Default.Remove, contentDescription = messages.commonDecrease(), modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Remove, contentDescription = messages.quantityDecrease(), modifier = Modifier.size(18.dp))
                                         }
 
                                         Text(
@@ -185,7 +184,7 @@ fun ProductView(scope: ProductScope) {
                                             onClick = { quantity++ },
                                             modifier = Modifier.size(36.dp)
                                         ) {
-                                            Icon(Icons.Default.Add, contentDescription = messages.commonIncrease(), modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Add, contentDescription = messages.quantityIncrease(), modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }

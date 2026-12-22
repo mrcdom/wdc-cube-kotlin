@@ -15,12 +15,12 @@ import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorCartNotAvailable
-import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
-import br.com.wdc.store.presentation.i18n.errorInvalidQuantityFormat
-import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
+import br.com.wdc.store.presentation.i18n.errorCartUnavailable
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
-import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productPriceChanged
 import br.com.wdc.store.presentation.presenter.changePrice
@@ -126,8 +126,8 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         val product = scope.product!!
         val question = Message.productChangePriceQuestion(
             product = product.name.orEmpty(),
-            oldPrice = priceText(product.price),
-            newPrice = priceText(price),
+            from = priceText(product.price),
+            to = priceText(price),
         )
         // the product on screen when the answer comes is still the one asked about
         app.dialogs.confirm(this, question) { yes -> if (yes && scope.product?.id == product.id) changePrice(product.id, price) }
@@ -155,10 +155,10 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             }
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.error.code)
         } catch (_: ProductNotFoundException) {
-            errorPriceRefused(Message.errorProductNotInDatabase())
+            errorPriceRefused(Message.errorCartProductNotFound())
             LOG.warn("onChangePrice.errorPriceRefused: product {} not found", scope.product?.id)
         } catch (caught: OfflineException) {
-            errorPriceRefused(Message.errorDatabaseOfflineRetry())
+            errorPriceRefused(Message.errorDatabaseOffline())
             LOG.error(scope.error?.message.toString(), caught)
         }
     }
@@ -170,11 +170,11 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
     // :: Messages
 
     private fun alertDatabaseNotAvailable() {
-        scope.error = ScopeError(1, Message.errorCartNotAvailable())
+        scope.error = ScopeError(1, Message.errorCartUnavailable())
     }
 
     private fun alertCartItemWidthLessThanOneItem() {
-        scope.error = ScopeError(2, Message.errorQuantityAtLeastOne())
+        scope.error = ScopeError(2, Message.errorCartQuantityAtLeastOne())
     }
 
     private fun errorPriceMalformed() {
@@ -186,6 +186,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
     }
 
     private fun errorInvalidQuantity() {
-        scope.error = ScopeError(3, Message.errorInvalidQuantityFormat())
+        scope.error = ScopeError(3, Message.errorCartQuantityMalformed())
     }
 }

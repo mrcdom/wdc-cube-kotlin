@@ -8,9 +8,9 @@ import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.apiErrorApiTooManyRequests
 import br.com.wdc.store.presentation.i18n.apiErrorPurchaseInvalidItem
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -106,7 +106,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         restrictedView.getPurchasesPanelScope().onOpenReceipt(9_999_999L)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         assertEquals(5, home.scope.error?.code, "receipt not found")
-        assertEquals(Message.errorReceiptCodeNotFound(), home.scope.error?.message)
+        assertEquals(Message.errorHomeReceiptNotFound(), home.scope.error?.message)
     }
 
     @Test
@@ -117,7 +117,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val cartView = CartViewMock.cast(home.contentView)
         cartView.scope.onBuy()
         assertEquals(3, cartView.scope.error?.code)
-        assertEquals(Message.errorEmptyCartPurchase(), cartView.scope.error?.message)
+        assertEquals(Message.errorCartEmptyPurchase(), cartView.scope.error?.message)
     }
 
     @Test
@@ -255,7 +255,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
         assertTrue(cartView.scope.error?.code == 1, "Invalid quantity indication")
-        assertEquals(Message.errorItemQuantityBelowOne(), cartView.scope.error?.message)
+        assertEquals(Message.errorCartQuantityBelowOne(), cartView.scope.error?.message)
         cartView.scope.error = null
 
         updatesBefore = cartView.updates

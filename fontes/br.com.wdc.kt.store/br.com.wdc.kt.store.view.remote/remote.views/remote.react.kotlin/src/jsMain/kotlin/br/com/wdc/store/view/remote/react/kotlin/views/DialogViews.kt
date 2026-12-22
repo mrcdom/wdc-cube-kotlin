@@ -143,7 +143,7 @@ val AlertView = FC<RemoteViewProps> { props ->
                 color = ButtonColor.primary
                 autoFocus = true
                 onClick = { close() }
-                +messages.commonOk()
+                +messages.alertOk()
             }
         }
     }

@@ -3,8 +3,8 @@ package br.com.wdc.store.view.remote.react.kotlin
 import br.com.wdc.framework.cube.remote.bridge.RemoteBridge
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViews
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
-import br.com.wdc.store.i18n.browserOutdated
-import br.com.wdc.store.i18n.browserTakenOver
+import br.com.wdc.store.i18n.connectionOutdatedPage
+import br.com.wdc.store.i18n.connectionReplacedPage
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreTheme
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.views.registerStoreViews
@@ -25,8 +25,8 @@ fun main() {
     // what this page keeps in the browser for the application goes under its own prefix, apart from the other pages
     // of the same origin; the bridge's own alerts (a page older than the host) in the user's language too
     val bridge = RemoteBridge(storageNamespace = "store.react-kt:").apply {
-        outdatedMessage = messages.browserOutdated()
-        takenOverMessage = messages.browserTakenOver()
+        outdatedMessage = messages.connectionOutdatedPage()
+        takenOverMessage = messages.connectionReplacedPage()
     }
     val views = RemoteViews(bridge).registerStoreViews()
 

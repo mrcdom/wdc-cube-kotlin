@@ -4,8 +4,12 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
+import br.com.wdc.store.i18n.Language
+import br.com.wdc.store.i18n.Messages
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
+import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -38,10 +42,26 @@ class ScopeJsonTest {
 
     @Test
     fun anError_goesAsItsCodeAndItsMessage_together() {
-        val scope = LoginScope().apply { error = ScopeError(6, Message.errorTooManySignInsSeconds(seconds = 30)) }
+        val scope = LoginScope().apply { error = ScopeError(6, Message.errorSigninTooManySeconds(seconds = 30)) }
         assertEquals(
-            """{"#":"c:1","error":{"code":6,"message":{"key":"error.tooManySignInsSeconds","args":{"seconds":"30"}}},"loading":false}""",
+            """{"#":"c:1","error":{"code":6,"message":{"key":"error.signin.tooManySeconds","args":{"seconds":"30"}}},"loading":false}""",
             scope.toJson("c:1"),
+        )
+    }
+
+    @Test
+    fun aMessage_givenToAnother_travelsNested() {
+        val nested = Message.errorUnexpectedWithCause(cause = Message.errorCartQuantityAboveMaximum(9999))
+        val scope = LoginScope().apply { error = ScopeError(1, nested) }
+        assertEquals(
+            """{"#":"c:1","error":{"code":1,"message":{"key":"error.unexpectedWithCause","args":{"cause":""" +
+                """{"key":"error.cart.quantityAboveMaximum","args":{"max":"9999"}}}}},"loading":false}""",
+            scope.toJson("c:1"),
+        )
+        // and a local view shows it, the nested one in the same language
+        assertEquals(
+            "An unexpected error occurred: A cart holds at most 9,999 of each product: the quantity was kept at that.",
+            Messages(Language.EnUs).text(nested),
         )
     }
 

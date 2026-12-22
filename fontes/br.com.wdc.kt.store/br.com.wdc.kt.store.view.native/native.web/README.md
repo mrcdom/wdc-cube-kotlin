@@ -14,7 +14,7 @@ version of the framework. It receives the scope in its props (never the presente
 val ProductsPanelView = FC<ScopeProps<ProductsPanelScope>> { props ->
     val scope = useScope(props.scope)
     // JSX through Kotlin/JS wrappers
-    Typography { +messages.productsTitle() }
+    Typography { +messages.homeProducts() }
     for (product in scope.products) {
         CardActionArea { onClick = { safeCall { scope.onOpenProduct(product.id) } } }
     }
@@ -89,7 +89,7 @@ fresh UI state. The cart draws each row (`CartScope.rows`) in a slot of its own,
 - Text fields are uncontrolled where the value is only needed on submit (login): `useRef` + `inputRef` +
   `defaultValue`, read when the handler runs, so typing repaints nothing.
 - UI texts come from `messages` (`util/PageMessages.kt`, in `navigator.language`, US English when there is no
-  catalog for it): typed accessors such as `messages.productsTitle()`, and `messages.show(message)` for a `Message` a
+  catalog for it): typed accessors such as `messages.homeProducts()`, and `messages.show(message)` for a `Message` a
   presenter put in the scope. Dates follow the language (`formatDate`, `util/FormatUtils.kt`); prices stay in dollars.
 - A listener on the window (the Home's resize) is added in a `useEffect` and removed in its `finally`, when the effect's coroutine is cancelled as the view unmounts.
 - Notices are fields of the scopes: `RootView` shows `RootScope.errorMessage` (unexpected errors) as a snackbar at the top that closes by itself after 6 seconds over the content, once per error: the view shows one when `RootScope.errorSeq` changes (the same message twice is two toasts) and ignores the root drawn again for another reason; it never writes to the scope ([ADR 0041](../../../../docs/adr/0041-an-unexpected-error-is-a-counted-toast.md)), and the login and the cart show the message of their own `error` in place.

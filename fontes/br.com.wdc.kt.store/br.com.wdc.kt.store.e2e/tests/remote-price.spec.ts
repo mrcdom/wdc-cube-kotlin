@@ -18,11 +18,11 @@ for (const client of [
 
     await changePrice(page, '3.15')
     await answerDialog(page, 'No', /to \$3\.15\?/)
-    await expect(page.getByRole('button', { name: 'Change Price' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Change price' })).toBeVisible()
 
     await changePrice(page, '3.15')
     await answerDialog(page, 'Yes', /to \$3\.15\?/)
-    await answerDialog(page, 'OK', 'Thread Seal Tape now costs $3.15.')
+    await answerDialog(page, 'OK', 'The price of Thread Seal Tape is now $3.15.')
     await expect(page.getByText('$3.15').first()).toBeVisible()
 
     await changePrice(page, 'abc')
@@ -30,7 +30,7 @@ for (const client of [
 
     await changePrice(page, '2.67')
     await answerDialog(page, 'Yes', /to \$2\.67\?/)
-    await answerDialog(page, 'OK', 'Thread Seal Tape now costs $2.67.')
+    await answerDialog(page, 'OK', 'The price of Thread Seal Tape is now $2.67.')
     await expect(page.getByText('$2.67').first()).toBeVisible()
     expect(errors).toEqual([])
   })
@@ -41,13 +41,13 @@ for (const client of [
     await signIn(page, { signIn: 'Sign in', greeting: USER.greeting }, USER)
     await page.getByText('Italian Design Coffee Maker').first().click()
     await expect(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Change Price' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Change price' })).toHaveCount(0)
     expect(errors).toEqual([])
   })
 }
 
 async function changePrice(page: Page, typed: string) {
-  const field = page.getByLabel('New price:')
+  const field = page.getByLabel('New price')
   await field.fill(typed)
-  await page.getByRole('button', { name: 'Change Price' }).click()
+  await page.getByRole('button', { name: 'Change price' }).click()
 }

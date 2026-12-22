@@ -43,7 +43,7 @@ Store's unexpected error is not an alert: the root view shows the root's `errorM
 `errorSeq` changes, one per error; and the root's `dialogViewId` (a confirmation or an alert of the framework's
 `Dialogs`, one at a time) as a modal over the content, in `views/DialogViews.kt`. The texts
 the bridge itself shows when it stops — the page is out of date, or was opened in another tab — are given to it in
-`Main.kt`, from the catalog (`browser.outdated`, `browser.takenOver`).
+`Main.kt`, from the catalog (`connection.outdatedPage`, `connection.replacedPage`).
 
 | View | vid | Events (form fields) |
 |------|-----|----------------------|

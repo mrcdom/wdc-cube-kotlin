@@ -26,7 +26,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0018](0018-failed-sign-ins-in-the-database.md) | Failed sign-ins are counted in the database; the per-address limit stays per instance | Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 | [0019](0019-metrics-and-health.md) | Metrics with Micrometer in Prometheus format, behind a token; live and ready health checks | Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0020](0020-design-tokens.md) | One set of design tokens, generated for every view technology | Accepted |
-| [0021](0021-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted; amended by [0049](0049-the-error-a-scope-shows-is-one-field.md) |
+| [0021](0021-ui-texts-in-one-catalog.md) | The UI texts in one catalog per language, translated by the views from keys | Accepted; amended by [0049](0049-the-error-a-scope-shows-is-one-field.md), [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) and [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md) |
 | [0022](0022-remote-alerts-in-the-users-language.md) | The remote views' alerts in the user's language too | Accepted; amends [0021](0021-ui-texts-in-one-catalog.md); what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error moved to [0041](0041-an-unexpected-error-is-a-counted-toast.md) |
 | [0023](0023-docker-compose-from-gradle-artifacts.md) | A compose setup with two instances, its image made from what Gradle built | Accepted |
 | [0024](0024-a-call-is-carried-out-once.md) | A call is carried out once: the client names its transactions and its writes | Accepted; supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md); amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
@@ -81,5 +81,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0073](0073-events-are-declared-by-the-scope.md) | Events are declared by the scope, and the presenter binds them | Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) |
 | [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) | What an action changes while it runs goes out before its answer | Accepted |
 | [0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md) | A page on plain HTTP ciphers with pure JavaScript | Accepted |
+| [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md) | The UI texts are grouped by screen, and their arguments are typed | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -11,7 +11,7 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
  * ```kotlin
  * var error: ScopeError<Message>? by field(null)            // in the scope
  *
- * scope.error = ScopeError(3, Message.errorEmptyCartPurchase()) // in the presenter
+ * scope.error = ScopeError(3, Message.errorCartEmptyPurchase()) // in the presenter
  * scope.error = null
  * ```
  *

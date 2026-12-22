@@ -28,11 +28,11 @@ tasks.register<JavaExec>("generateDesignTokens") {
     args(projectDir.parentFile.absolutePath)
 }
 
-// Writes the UI texts of messages.<language>.json (in :store-i18n) as Kotlin and TypeScript.
+// Writes the UI texts of catalog/<language>/ (in :store-i18n) as Kotlin and TypeScript.
 // The result is versioned: run it after changing a catalog and commit what changes (MessagesCatalogTest checks).
 tasks.register<JavaExec>("generateMessages") {
     group = "codegen"
-    description = "Generates the UI texts (Kotlin, TypeScript) from :store-i18n's messages.<language>.json"
+    description = "Generates the UI texts (Kotlin, TypeScript) from :store-i18n's catalog/<language>/"
     classpath = project.the<SourceSetContainer>()["main"].runtimeClasspath
     mainClass.set("br.com.wdc.store.scripts.codegen.GenerateMessages")
     args(projectDir.parentFile.absolutePath)

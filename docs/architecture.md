@@ -171,7 +171,7 @@ graph TB
 | `:framework-rest` | REST APIs over Javalin — the request pipeline, the actions' routes, writes carried out once, CORS, OpenAPI |
 | `:store-presentation` | Presenters and their scopes — pure presentation logic (no UI) |
 | `:store-design` | The design tokens (colors, spacing, radii, type), the same for every view technology; generated from `tokens.json` |
-| `:store-i18n` | The UI texts in every language (en-US, pt-BR), for every view technology; generated from `messages.<language>.json` |
+| `:store-i18n` | The UI texts in every language (en-US, pt-BR), for every view technology; generated from `catalog/<language>/` |
 | `:store-api` | The contracts of the presentation's actions (`StoreApi`), with the structures they answer; no entities, no repositories |
 | `:store-api-impl` | What the server does for each action (`StoreApiImpls`), over the repositories of `:store-persistence` |
 | `:store-domain` | Domain models, repository interfaces, security contracts |
@@ -334,7 +334,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             app.startSession(signedIn) // the user; the persistent token, kept between runs
             HomeKeys(app).flip()
         } else {
-            scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized()) // a code and a key; the view translates it
+            scope.error = ScopeError(1, Message.errorSigninUnrecognized()) // a code and a key; the view translates it
         }
     }
 
@@ -509,9 +509,9 @@ private suspend fun onBuy() {
         val purchaseId = cart.commit(app.subject!!)
         ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
     } catch (caught: InvalidCartItemException) {
-        scope.error = ScopeError(1, Message.errorItemQuantityBelowOne())
+        scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
     } catch (caught: OfflineException) {
-        scope.error = ScopeError(4, Message.errorDatabaseOfflineRetry())
+        scope.error = ScopeError(4, Message.errorDatabaseOffline())
     }
 }
 

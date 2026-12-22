@@ -147,7 +147,7 @@ val CartView = FC<ScopeProps<CartScope>> { props ->
                     Typography {
                         variant = TypographyVariant.subtitle1
                         sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                        +"${messages.commonTotal()} "
+                        +"${messages.cartTotal()} "
                     }
 
                     val total = scope.total
@@ -181,7 +181,7 @@ val CartView = FC<ScopeProps<CartScope>> { props ->
                     onClick = onOpenProducts
                     sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
                     ArrowBack { sx { marginRight = 6.px; fontSize = 18.px } }
-                    +messages.commonContinueShopping()
+                    +messages.cartContinueShopping()
                 }
 
                 if (rows.isNotEmpty()) {
@@ -196,7 +196,7 @@ val CartView = FC<ScopeProps<CartScope>> { props ->
                             fontSize = StoreTokens.FontSize.BodyLarge.px
                             backgroundColor = StoreColors.PriceColor.unsafeCast<BackgroundColor>()
                         }
-                        +messages.cartBuy()
+                        +messages.cartCheckout()
                     }
                 }
             }

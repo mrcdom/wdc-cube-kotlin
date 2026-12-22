@@ -111,13 +111,13 @@ val HomeView = FC<RemoteViewProps> { props ->
                     onChange = { _, value -> selectedTab = value as Int }
                     sx { marginBottom = StoreTokens.Spacing.Xs.px; minHeight = 36.px }
                     Tab {
-                        label = ReactNode(messages.homeTabProducts())
+                        label = ReactNode(messages.homeProducts())
                         icon = ShoppingBag.create()
                         iconPosition = IconPosition.start
                         sx { minHeight = 36.px; paddingTop = StoreTokens.Spacing.Xs.px; paddingBottom = StoreTokens.Spacing.Xs.px; fontSize = 13.px }
                     }
                     Tab {
-                        label = ReactNode(messages.homeTabPurchases())
+                        label = ReactNode(messages.homeHistory())
                         icon = Inventory2.create()
                         iconPosition = IconPosition.start
                         sx { minHeight = 36.px; paddingTop = StoreTokens.Spacing.Xs.px; paddingBottom = StoreTokens.Spacing.Xs.px; fontSize = 13.px }

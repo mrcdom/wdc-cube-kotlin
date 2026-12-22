@@ -1,11 +1,11 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonContinueShopping
-import br.com.wdc.store.i18n.commonTotal
-import br.com.wdc.store.i18n.receiptColumnAmount
-import br.com.wdc.store.i18n.receiptColumnItem
-import br.com.wdc.store.i18n.receiptColumnQty
-import br.com.wdc.store.i18n.receiptPurchaseCompleted
+import br.com.wdc.store.i18n.cartContinueShopping
+import br.com.wdc.store.i18n.cartTotal
+import br.com.wdc.store.i18n.receiptPrice
+import br.com.wdc.store.i18n.receiptItem
+import br.com.wdc.store.i18n.receiptQuantity
+import br.com.wdc.store.i18n.receiptCompleted
 import br.com.wdc.store.i18n.receiptQuantityTimes
 import br.com.wdc.store.i18n.receiptTitle
 import br.com.wdc.store.design.StoreTokens
@@ -51,7 +51,7 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                         visibility = View.GONE
                     }) {
                         textView {
-                            text = "✅ " + messages.receiptPurchaseCompleted()
+                            text = "✅ " + messages.receiptCompleted()
                             textSize = 15f
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(StoreColors.SuccessColor)
@@ -103,7 +103,7 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                         gravity = Gravity.CENTER_VERTICAL
                     }) {
                         textView {
-                            text = messages.receiptColumnItem()
+                            text = messages.receiptItem()
                             textSize = StoreTokens.FontSize.Caption.toFloat()
                             setTextColor(StoreColors.OnSurfaceVariant)
                             (layoutParams as LinearLayout.LayoutParams).apply {
@@ -112,14 +112,14 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                             }
                         }
                         textView {
-                            text = messages.receiptColumnQty()
+                            text = messages.receiptQuantity()
                             textSize = StoreTokens.FontSize.Caption.toFloat()
                             setTextColor(StoreColors.OnSurfaceVariant)
                             gravity = Gravity.CENTER
                             (layoutParams as LinearLayout.LayoutParams).width = (50 * density).toInt()
                         }
                         textView {
-                            text = messages.receiptColumnAmount()
+                            text = messages.receiptPrice()
                             textSize = StoreTokens.FontSize.Caption.toFloat()
                             setTextColor(StoreColors.OnSurfaceVariant)
                             gravity = Gravity.END
@@ -141,7 +141,7 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                         gravity = Gravity.CENTER_VERTICAL
                     }) {
                         textView {
-                            text = messages.commonTotal()
+                            text = messages.cartTotal()
                             textSize = 15f
                             setTextColor(StoreColors.OnSurfaceVariant)
                             (layoutParams as LinearLayout.LayoutParams).apply {
@@ -167,7 +167,7 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                     // Back button (right-aligned)
                     hStack {
                         flexSpacer()
-                        button(messages.commonContinueShopping()) {
+                        button(messages.cartContinueShopping()) {
                             textSize = 15f
                             setTextColor(android.graphics.Color.WHITE)
                             background = StoreStyles.roundedBackground(StoreColors.Primary, Dimens.radiusMd * density)

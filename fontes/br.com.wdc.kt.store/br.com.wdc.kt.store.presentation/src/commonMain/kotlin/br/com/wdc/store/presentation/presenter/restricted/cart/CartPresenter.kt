@@ -15,13 +15,13 @@ import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
-import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
-import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
-import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorCartProductMalformed
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.fetchPrices
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
@@ -115,8 +115,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
 
         if (quantity == null) {
-            errorMalformedQuantity()
-            LOG.warn("onModifyQuantity.errorMalformedQuantity: {}", scope.error?.message)
+            errorCartQuantityMalformed()
+            LOG.warn("onModifyQuantity.errorCartQuantityMalformed: {}", scope.error?.message)
             return
         }
 
@@ -269,22 +269,22 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     }
 
     private fun alertThereIsItemWhichValueIsLessThanOne() {
-        scope.error = ScopeError(1, Message.errorItemQuantityBelowOne())
+        scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
         clearErrorAfterDelay()
     }
 
     private fun alertProductNotFound() {
-        scope.error = ScopeError(2, Message.errorProductNotInDatabase())
+        scope.error = ScopeError(2, Message.errorCartProductNotFound())
         clearErrorAfterDelay()
     }
 
     private fun alertPurchaseOfEmptyCart() {
-        scope.error = ScopeError(3, Message.errorEmptyCartPurchase())
+        scope.error = ScopeError(3, Message.errorCartEmptyPurchase())
         clearErrorAfterDelay()
     }
 
     private fun alertDatabaseOffline() {
-        scope.error = ScopeError(4, Message.errorDatabaseOfflineRetry())
+        scope.error = ScopeError(4, Message.errorDatabaseOffline())
         clearErrorAfterDelay()
     }
 
@@ -296,17 +296,17 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */
     private fun alertQuantityLimited() {
-        scope.error = ScopeError(8, Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY))
+        scope.error = ScopeError(8, Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY))
         clearErrorAfterDelay()
     }
 
     private fun errorMalformedProductId() {
-        scope.error = ScopeError(5, Message.errorMalformedProductCode())
+        scope.error = ScopeError(5, Message.errorCartProductMalformed())
         clearErrorAfterDelay()
     }
 
-    private fun errorMalformedQuantity() {
-        scope.error = ScopeError(6, Message.errorMalformedQuantity())
+    private fun errorCartQuantityMalformed() {
+        scope.error = ScopeError(6, Message.errorCartQuantityMalformed())
         clearErrorAfterDelay()
     }
 }

@@ -41,7 +41,7 @@ class RootViewClass extends BaseViewClass<ViewProps, RootScope> {
       bridge.createView(scope.contentViewId)
     ) : (
       <Box className={className} sx={{ m: 2 }}>
-        <Alert severity="error">{messages.text('browser.missingHomeContent')}</Alert>
+        <Alert severity="error">{messages.text('home.missingContent')}</Alert>
       </Box>
     )
 

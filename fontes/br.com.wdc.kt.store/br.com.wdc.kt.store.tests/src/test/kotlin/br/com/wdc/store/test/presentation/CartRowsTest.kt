@@ -14,12 +14,12 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
-import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
-import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -212,7 +212,7 @@ class CartRowsTest {
             row.onModifyQuantity(0)
 
             assertEquals(1, cart.error?.code)
-            assertEquals(Message.errorItemQuantityBelowOne(), cart.error?.message)
+            assertEquals(Message.errorCartQuantityBelowOne(), cart.error?.message)
             assertEquals(1, row.quantity, "refused: the row keeps what it had")
             assertEquals(1, home().scope.cartItemCount)
         }
@@ -249,7 +249,7 @@ class CartRowsTest {
             flashDrive.onModifyQuantity(null)
 
             assertEquals(6, cart.error?.code)
-            assertEquals(Message.errorMalformedQuantity(), cart.error?.message)
+            assertEquals(Message.errorCartQuantityMalformed(), cart.error?.message)
             assertEquals(1, flashDrive.quantity)
 
             // a view still showing a row whose product has left the cart
@@ -258,7 +258,7 @@ class CartRowsTest {
             ball.onModifyQuantity(5)
 
             assertEquals(2, cart.error?.code)
-            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
+            assertEquals(Message.errorCartProductNotFound(), cart.error?.message)
             assertSame(flashDrive, cart.rows.single())
             assertEquals(1, home().scope.cartItemCount)
 
@@ -282,7 +282,7 @@ class CartRowsTest {
             cart.onBuy()
 
             assertEquals(3, cart.error?.code)
-            assertEquals(Message.errorEmptyCartPurchase(), cart.error?.message)
+            assertEquals(Message.errorCartEmptyPurchase(), cart.error?.message)
             assertEquals(before, env.purchaseRepo.count(PurchaseCriteria()))
             assertSame(cart, cart(), "the user stays in the cart, told why")
         }
@@ -409,7 +409,7 @@ class CartRowsTest {
             assertEquals(before, purchasesOfAdmin())
             assertSame(cart, cart(), "still in the cart")
             assertEquals(2, cart.error?.code)
-            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
+            assertEquals(Message.errorCartProductNotFound(), cart.error?.message)
             assertSame(ball, cart.rows.single(), "what cannot be bought is no longer there")
             assertEquals(2 * priceOf(DBReset.WILSON_BALL_ID), cart.total, 1e-9)
             assertEquals(2, home().scope.cartItemCount)
@@ -443,7 +443,7 @@ class CartRowsTest {
 
             assertEquals(before, purchasesOfAdmin())
             assertEquals(4, cart.error?.code)
-            assertEquals(Message.errorDatabaseOfflineRetry(), cart.error?.message)
+            assertEquals(Message.errorDatabaseOffline(), cart.error?.message)
             assertEquals(shown, cart.total, 1e-9)
             assertEquals(2, cart.rows.single().quantity)
         }
@@ -553,9 +553,9 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
             assertEquals(8, cart().error?.code)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().error?.message)
+            assertEquals(Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().error?.message)
             assertEquals(
-                mapOf("maximum" to CartManager.MAX_QUANTITY.toString()),
+                mapOf("max" to CartManager.MAX_QUANTITY.toString()),
                 cart().error!!.message.args,
                 "the notice carries the maximum: the views do not know it",
             )
@@ -576,7 +576,7 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY, cart.rows.single().quantity)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
             assertEquals(8, cart.error?.code)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.error?.message)
+            assertEquals(Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.error?.message)
         }
     }
 

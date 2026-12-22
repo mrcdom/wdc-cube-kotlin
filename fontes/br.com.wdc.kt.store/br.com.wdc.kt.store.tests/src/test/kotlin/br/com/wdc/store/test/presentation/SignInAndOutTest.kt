@@ -7,12 +7,12 @@ import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.ChallengeResult
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorConnectionFailed
+import br.com.wdc.store.presentation.i18n.errorConnection
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
-import br.com.wdc.store.presentation.i18n.errorSessionExpired
-import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
+import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
+import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
-import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
+import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -90,7 +90,7 @@ class SignInAndOutTest {
                 enter(app, user, password)
 
                 assertEquals(1, login(app).error?.code, user)
-                assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).error?.message, user)
+                assertEquals(Message.errorSigninUnrecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
                 assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
@@ -116,7 +116,7 @@ class SignInAndOutTest {
             enter(app, "admin", "admin")
 
             assertEquals(5, login(app).error?.code)
-            assertEquals(Message.errorConnectionFailed(), login(app).error?.message)
+            assertEquals(Message.errorConnection(), login(app).error?.message)
             assertFalse(login(app).loading)
             assertNull(app.subject)
             assertNull(app.rootScope.errorMessage, "the login tells it: no alert of an unexpected error besides")
@@ -137,7 +137,7 @@ class SignInAndOutTest {
             LoginKeys(app).apply { sessionExpired = true }.flip()
 
             assertEquals(7, login(app).error?.code)
-            assertEquals(Message.errorSessionExpired(), login(app).error?.message)
+            assertEquals(Message.errorSigninSessionEnded(), login(app).error?.message)
 
             val another = newApp()
             LoginKeys(another).flip()

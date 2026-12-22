@@ -105,11 +105,11 @@ function AppAlert(props: AppAlertProps) {
       detailMessage = props.args[1]
       break
     case -2:
-      msgNode = messages.text('browser.uriNotReachable', { uri: props.args[0] })
+      msgNode = messages.text('connection.uriNotReachable', { uri: props.args[0] })
       detailMessage = props.args[1]
       break
     default:
-      msgNode = props.args.length > 0 ? props.args[0] : messages.text('browser.unexpectedError')
+      msgNode = props.args.length > 0 ? props.args[0] : messages.text('error.unexpected')
   }
 
   return (
@@ -118,11 +118,11 @@ function AppAlert(props: AppAlertProps) {
       sx={{ m: 2 }}
       action={
         <Button color="inherit" size="small" onClick={props.onDismiss}>
-          {messages.text('common.ok')}
+          {messages.text('alert.ok')}
         </Button>
       }
     >
-      <AlertTitle>{messages.text('browser.warning')}</AlertTitle>
+      <AlertTitle>{messages.text('alert.title')}</AlertTitle>
       {msgNode}
       {detailMessage && (
         <Typography variant="body2" sx={{ mt: 1 }}>
@@ -153,8 +153,8 @@ function ConnectionAlert(props: ConnectionAlertProps) {
     timeElm = (
       <Typography component="span" variant="body2">
         {minutes > 0
-          ? messages.text('browser.connectingInMinutes', { minutes, seconds })
-          : messages.text('browser.connectingInSeconds', { seconds })}
+          ? messages.text('connection.reconnectingInMinutes', { minutes, seconds })
+          : messages.text('connection.reconnectingInSeconds', { seconds })}
       </Typography>
     )
     retryElm = (
@@ -165,13 +165,13 @@ function ConnectionAlert(props: ConnectionAlertProps) {
         onClick={props.onReconnectNow}
         sx={{ cursor: 'pointer', ml: 1 }}
       >
-        {messages.text('browser.tryNow')}
+        {messages.text('connection.retryNow')}
       </Link>
     )
   } else {
     timeElm = (
       <Typography component="span" variant="body2">
-        {messages.text('browser.connectingNow')}
+        {messages.text('connection.reconnectingNow')}
       </Typography>
     )
   }
@@ -189,7 +189,7 @@ function ConnectionAlert(props: ConnectionAlertProps) {
         }}
       >
         <Typography component="span" variant="body2" sx={{ fontWeight: 'bold' }}>
-          {messages.text('browser.notConnected')}
+          {messages.text('connection.notConnected')}
         </Typography>{' '}
         {timeElm} {retryElm}.
       </Alert>

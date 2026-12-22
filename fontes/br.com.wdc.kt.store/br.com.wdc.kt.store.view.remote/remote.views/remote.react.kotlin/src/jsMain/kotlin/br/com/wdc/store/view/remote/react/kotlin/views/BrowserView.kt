@@ -109,10 +109,10 @@ private val AppAlert = FC<AppAlertProps> { props ->
             detail = args.getOrNull(1)
         }
         -2 -> {
-            message = messages.browserUriNotReachable(args.getOrNull(0))
+            message = messages.connectionUriNotReachable(args.getOrNull(0))
             detail = args.getOrNull(1)
         }
-        else -> message = args.getOrNull(0) ?: messages.browserUnexpectedError()
+        else -> message = args.getOrNull(0) ?: messages.errorUnexpected()
     }
 
     Alert {
@@ -122,9 +122,9 @@ private val AppAlert = FC<AppAlertProps> { props ->
             color = ButtonColor.inherit
             size = Size.small
             onClick = { props.onDismiss() }
-            +messages.commonOk()
+            +messages.alertOk()
         }
-        AlertTitle { +messages.browserWarning() }
+        AlertTitle { +messages.alertTitle() }
         +message
         if (!detail.isNullOrEmpty()) {
             Typography {
@@ -162,7 +162,7 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                 component = span
                 variant = TypographyVariant.body2
                 sx { fontWeight = FontWeight.bold }
-                +messages.browserNotConnected()
+                +messages.connectionNotConnected()
             }
             +" "
             if (props.delay > 0) {
@@ -175,7 +175,7 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                 Typography {
                     component = span
                     variant = TypographyVariant.body2
-                    +(if (minutes > 0) messages.browserConnectingInMinutes(minutes, seconds) else messages.browserConnectingInSeconds(seconds))
+                    +(if (minutes > 0) messages.connectionReconnectingInMinutes(minutes, seconds) else messages.connectionReconnectingInSeconds(seconds))
                 }
                 +" "
                 Link {
@@ -184,13 +184,13 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                     underline = LinkUnderline.always
                     onClick = { props.onReconnectNow() }
                     sx { cursor = Cursor.pointer; marginLeft = StoreTokens.Spacing.Sm.px }
-                    +messages.browserTryNow()
+                    +messages.connectionRetryNow()
                 }
             } else {
                 Typography {
                     component = span
                     variant = TypographyVariant.body2
-                    +messages.browserConnectingNow()
+                    +messages.connectionReconnectingNow()
                 }
             }
             +"."

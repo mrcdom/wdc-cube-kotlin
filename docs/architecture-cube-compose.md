@@ -526,7 +526,7 @@ fun MainViewController(baseUrl: String): UIViewController {
 The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `StoreApplication.session`), the same way on every platform:
 
 - **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `StoreSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`StoreSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StoreApplication.AUTH_TOKEN_KEY`), to resume the session on the next run;
-- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`StoreApplication.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
+- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`StoreApplication.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.signin.sessionEnded`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
 
@@ -606,11 +606,11 @@ private suspend fun onEnter(userName: String?, password: String) {
             app.startSession(signedIn)
             HomeKeys(app).flip()
         } else {
-            alertUserOrPasswordNotRecognize()  // scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized())
+            alertUserOrPasswordNotRecognize()  // scope.error = ScopeError(1, Message.errorSigninUnrecognized())
         }
     } catch (caught: Exception) {
         scope.loading = false
-        alertConnectionError(caught)  // scope.error = ScopeError(5, Message.errorConnectionFailed())
+        alertConnectionError(caught)  // scope.error = ScopeError(5, Message.errorConnection())
     }
 }
 ```
@@ -628,7 +628,7 @@ Every notice reaches the screen this way — the presenter puts a `Message` in i
 | `HomeScope.error` (product or receipt code missing or not found) | `HomeView` | a band under the header bar, above the content |
 | `ProductScope.error` (invalid quantity, product gone, a price that cannot be changed…) | `ProductView` | a band above the product's name |
 
-The cart's "prices changed" notice (`error.cartPricesChanged`) is a warning alert, and comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope, and the root draws the alert.
+The cart's "prices changed" notice (`error.cart.pricesChanged`) is a warning alert, and comes with the rows and the total already at the current prices: nothing was bought, and buying again confirms the new total ([ADR 0034](adr/0034-the-cart-buys-at-the-total-it-shows.md), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A quantity asked beyond the most a cart holds of one product (`CartManager.MAX_QUANTITY`, 9,999) is kept at it, and the cart says so (`error.cart.quantityAboveMaximum`) — also when it was the product screen that added it: that screen leaves for the cart, so it tells the cart through an attribute of the navigation (`CartKeys.quantityLimited`). The view does nothing special for either notice — it draws the rows, the total and the message of its scope, and the root draws the alert.
 
 **In the view** (Compose reacts automatically):
 

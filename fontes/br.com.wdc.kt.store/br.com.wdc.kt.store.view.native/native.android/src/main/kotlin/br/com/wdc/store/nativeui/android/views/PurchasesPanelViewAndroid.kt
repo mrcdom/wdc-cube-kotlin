@@ -1,10 +1,10 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonItemCountOne
-import br.com.wdc.store.i18n.commonItemCountOther
-import br.com.wdc.store.i18n.purchasesEmpty
-import br.com.wdc.store.i18n.purchasesPageOf
-import br.com.wdc.store.i18n.purchasesTitle
+import br.com.wdc.store.i18n.homeItemCountOne
+import br.com.wdc.store.i18n.homeItemCountOther
+import br.com.wdc.store.i18n.homeNoPurchases
+import br.com.wdc.store.i18n.homePageOf
+import br.com.wdc.store.i18n.homeHistory
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -101,7 +101,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
                     setPadding((Dimens.spacingLg * density).toInt(), (Dimens.spacingMd * density).toInt(), (Dimens.spacingLg * density).toInt(), (Dimens.spacingXs * density).toInt())
                 }) {
                     textView {
-                        text = messages.purchasesTitle()
+                        text = messages.homeHistory()
                         textSize = StoreTokens.FontSize.Title.toFloat()
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(StoreColors.OnSurface)
@@ -199,7 +199,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
 
             // Empty label
             emptyLabel = textView {
-                text = messages.purchasesEmpty()
+                text = messages.homeNoPurchases()
                 textSize = StoreTokens.FontSize.BodyLarge.toFloat()
                 setTextColor(StoreColors.OnSurfaceVariant)
                 gravity = Gravity.CENTER
@@ -278,7 +278,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
 
         if (totalCount != lastTotalCount) {
             lastTotalCount = totalCount
-            headerBadge.text = if (totalCount == 1) messages.commonItemCountOne(totalCount) else messages.commonItemCountOther(totalCount)
+            headerBadge.text = if (totalCount == 1) messages.homeItemCountOne(totalCount) else messages.homeItemCountOther(totalCount)
         }
 
         if (page != lastPage || totalCount != lastTotalCount) {
@@ -286,7 +286,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
             val totalPages = if (pageSize > 0) ((totalCount + pageSize - 1) / pageSize) else 1
             if (totalPages > 1) {
                 paginationContainer.visibility = View.VISIBLE
-                pageLabel.text = messages.purchasesPageOf(
+                pageLabel.text = messages.homePageOf(
                     page = page + 1,
                     pages = totalPages,
                 )

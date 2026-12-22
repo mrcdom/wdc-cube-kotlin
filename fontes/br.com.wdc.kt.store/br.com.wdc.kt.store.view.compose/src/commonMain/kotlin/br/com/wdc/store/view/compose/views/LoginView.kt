@@ -26,7 +26,6 @@ import br.com.wdc.store.view.compose.theme.Primary
 import br.com.wdc.store.view.compose.theme.PrimaryContainer
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 @Composable
 fun LoginView(scope: LoginScope) {

@@ -103,7 +103,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
               <Divider sx={{ mt: 1, mb: 1 }} />
               <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
                 <Typography variant="subtitle1" sx={{ color: Colors.OnSurfaceVariant }}>
-                  {messages.text('common.total')}
+                  {messages.text('cart.total')}
                 </Typography>
                 <Box sx={{ bgcolor: Colors.PriceBackground, borderRadius: '10px', px: 1.75, py: 0.75 }}>
                   <Typography variant="h6" sx={{ fontWeight: 'bold', fontSize: 22, color: Colors.PriceColor }}>
@@ -122,7 +122,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
               sx={{ borderRadius: toPx(StoreTokens.radius.md), height: 48, textTransform: 'none' }}
               startIcon={<ArrowBackIcon />}
             >
-              {messages.text('common.continueShopping')}
+              {messages.text('cart.continueShopping')}
             </Button>
             {rowsViewIds.length > 0 && (
               <Button
@@ -137,7 +137,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
                   bgcolor: Colors.PriceColor,
                 }}
               >
-                {messages.text('cart.buy')}
+                {messages.text('cart.checkout')}
               </Button>
             )}
           </Stack>

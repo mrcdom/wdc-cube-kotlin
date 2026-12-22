@@ -28,7 +28,6 @@ import br.com.wdc.store.view.compose.theme.PriceColor
 import br.com.wdc.store.view.compose.util.formatPrice
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 @Composable
 fun CartView(scope: CartScope) {
@@ -123,7 +122,7 @@ fun CartView(scope: CartScope) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            messages.commonTotal() + " ",
+                            messages.cartTotal() + " ",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -156,7 +155,7 @@ fun CartView(scope: CartScope) {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(messages.commonContinueShopping(), fontWeight = FontWeight.Medium)
+                            Text(messages.cartContinueShopping(), fontWeight = FontWeight.Medium)
                         }
                     }
                     if (scope.rows.isNotEmpty()) {
@@ -169,7 +168,7 @@ fun CartView(scope: CartScope) {
                             )
                         ) {
                             Text(
-                                messages.cartBuy(),
+                                messages.cartCheckout(),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = StoreTokens.FontSize.BodyLarge.sp,
                                 color = Color.White
@@ -233,7 +232,7 @@ fun CartItemView(scope: CartItemScope) {
                         },
                         modifier = Modifier.size(32.dp)
                     ) {
-                        Icon(Icons.Default.Remove, contentDescription = messages.commonDecrease(), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Remove, contentDescription = messages.quantityDecrease(), modifier = Modifier.size(16.dp))
                     }
 
                     Text(
@@ -247,7 +246,7 @@ fun CartItemView(scope: CartItemScope) {
                         onClick = { safeCall { scope.onModifyQuantity(scope.quantity + 1) } },
                         modifier = Modifier.size(32.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = messages.commonIncrease(), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Add, contentDescription = messages.quantityIncrease(), modifier = Modifier.size(16.dp))
                     }
                 }
             }

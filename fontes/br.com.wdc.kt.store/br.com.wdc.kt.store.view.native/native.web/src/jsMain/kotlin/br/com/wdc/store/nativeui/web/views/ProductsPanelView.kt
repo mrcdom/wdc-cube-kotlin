@@ -54,7 +54,7 @@ val ProductsPanelView = FC<ScopeProps<ProductsPanelScope>> { props ->
             Typography {
                 variant = TypographyVariant.h6
                 sx { fontWeight = FontWeight.bold }
-                +messages.productsTitle()
+                +messages.homeProducts()
             }
 
             if (products != null) {
@@ -69,7 +69,7 @@ val ProductsPanelView = FC<ScopeProps<ProductsPanelScope>> { props ->
                         sx {
                             color = StoreColors.OnPrimaryContainer.unsafeCast<Color>()
                         }
-                        +(if (products.size == 1) messages.commonItemCountOne(products.size) else messages.commonItemCountOther(products.size))
+                        +(if (products.size == 1) messages.homeItemCountOne(products.size) else messages.homeItemCountOther(products.size))
                     }
                 }
             }
@@ -91,7 +91,7 @@ val ProductsPanelView = FC<ScopeProps<ProductsPanelScope>> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { marginTop = StoreTokens.Spacing.Md.px; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                    +messages.productsLoading()
+                    +messages.homeLoadingProducts()
                 }
             }
         } else if (products.isEmpty()) {
@@ -104,7 +104,7 @@ val ProductsPanelView = FC<ScopeProps<ProductsPanelScope>> { props ->
                 Typography {
                     variant = TypographyVariant.body1
                     sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                    +messages.productsEmpty()
+                    +messages.homeNoProducts()
                 }
             }
         } else {

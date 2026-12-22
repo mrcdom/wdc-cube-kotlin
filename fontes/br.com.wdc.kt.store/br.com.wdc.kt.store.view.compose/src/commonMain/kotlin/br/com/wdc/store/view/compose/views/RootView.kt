@@ -12,7 +12,6 @@ import br.com.wdc.store.view.compose.bridge.useScope
 import br.com.wdc.store.view.compose.bridge.RenderSlot
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 /**
  * The root place: its content, the confirmation or alert over it ([RootScope.dialog], a view of its own from the

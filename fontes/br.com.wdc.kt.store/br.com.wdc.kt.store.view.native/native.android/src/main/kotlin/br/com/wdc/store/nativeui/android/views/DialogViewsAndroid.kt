@@ -6,7 +6,7 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.i18n.commonOk
+import br.com.wdc.store.i18n.alertOk
 import br.com.wdc.store.i18n.dialogAlertTitleError
 import br.com.wdc.store.i18n.dialogAlertTitleInfo
 import br.com.wdc.store.i18n.dialogAlertTitleSuccess
@@ -109,7 +109,7 @@ class AlertViewAndroid(app: AndroidNativeStoreApplication, scope: AlertScope<Mes
     override fun messageText(): String = translate(scope.message)!!
 
     override fun MaterialAlertDialogBuilder.addButtons() {
-        setPositiveButton(messages.commonOk()) { _, _ -> answer("alert-close") { scope.onClose() } }
+        setPositiveButton(messages.alertOk()) { _, _ -> answer("alert-close") { scope.onClose() } }
     }
 
     override suspend fun dismissed() = scope.onClose()

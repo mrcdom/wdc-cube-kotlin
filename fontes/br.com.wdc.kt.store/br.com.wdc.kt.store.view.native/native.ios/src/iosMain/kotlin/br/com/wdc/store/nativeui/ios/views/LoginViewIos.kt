@@ -140,7 +140,7 @@ class LoginViewIos(app: IosNativeStoreApplication, scope: LoginScope) : Abstract
 
                         // Title
                         label {
-                            text = messages.commonAppName()
+                            text = messages.appName()
                             font = UIFont.boldSystemFontOfSize(FontSize.Display.pt)
                             textColor = StoreColors.OnSurface
                             textAlignment = UIK.TextAlignCenter

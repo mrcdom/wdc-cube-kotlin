@@ -48,7 +48,7 @@ private const val ON_CHANGE_PRICE = 3
 /**
  * A product: name, description, price and image, with a quantity chosen here (client-side state, starting at 1) that
  * goes as `p.quantity` with "Add to Cart". A user who may change prices (`priceEditable`) also gets a price editor,
- * whose text goes as `p.price` with "Change Price"; the server checks the role again.
+ * whose text goes as `p.price` with "Change price"; the server checks the role again.
  */
 val ProductView = FC<RemoteViewProps> { props ->
     val bridge = useBridge()
@@ -189,7 +189,7 @@ val ProductView = FC<RemoteViewProps> { props ->
                             Typography {
                                 variant = TypographyVariant.body1
                                 sx { fontWeight = FontWeight.bold }
-                                +messages.productQuantity()
+                                +messages.cartQuantity()
                             }
                             Paper {
                                 elevation = 0

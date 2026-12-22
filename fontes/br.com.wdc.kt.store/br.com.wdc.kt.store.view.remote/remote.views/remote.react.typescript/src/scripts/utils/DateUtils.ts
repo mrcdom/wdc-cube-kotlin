@@ -3,7 +3,7 @@ import { messages } from '@root/i18n'
 export function formatDate(dateOrMillis: number | Date | null | undefined) {
   if (dateOrMillis === undefined || dateOrMillis == null) {
     console.error('Date missing or invalid!')
-    return messages.text('common.dateUnavailable')
+    return messages.text('format.dateUnavailable')
   }
 
   const purchaseDate = typeof dateOrMillis === 'number' ? new Date(dateOrMillis) : dateOrMillis

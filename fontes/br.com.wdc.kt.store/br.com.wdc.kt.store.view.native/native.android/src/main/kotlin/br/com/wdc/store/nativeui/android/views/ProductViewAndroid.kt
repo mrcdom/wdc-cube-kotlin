@@ -4,7 +4,7 @@ import br.com.wdc.store.i18n.productAddToCart
 import br.com.wdc.store.i18n.productBack
 import br.com.wdc.store.i18n.productChangePrice
 import br.com.wdc.store.i18n.productNewPrice
-import br.com.wdc.store.i18n.productQuantity
+import br.com.wdc.store.i18n.cartQuantity
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Typeface
 import android.text.InputType
@@ -148,7 +148,7 @@ class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope
                                 gravity = Gravity.CENTER_VERTICAL
                             }) {
                                 textView {
-                                    text = messages.productQuantity()
+                                    text = messages.cartQuantity()
                                     textSize = StoreTokens.FontSize.Body.toFloat()
                                     setTypeface(null, Typeface.BOLD)
                                     setTextColor(StoreColors.OnSurface)

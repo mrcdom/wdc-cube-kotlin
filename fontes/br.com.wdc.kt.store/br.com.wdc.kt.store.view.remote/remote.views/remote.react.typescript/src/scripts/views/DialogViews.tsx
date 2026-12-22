@@ -128,7 +128,7 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertScope> {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button variant="contained" color="primary" onClick={this.emitClose} autoFocus>
-            {messages.text('common.ok')}
+            {messages.text('alert.ok')}
           </Button>
         </DialogActions>
       </Dialog>

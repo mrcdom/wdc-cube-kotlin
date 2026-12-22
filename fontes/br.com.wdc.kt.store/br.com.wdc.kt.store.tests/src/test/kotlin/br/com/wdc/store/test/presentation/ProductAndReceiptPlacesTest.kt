@@ -2,12 +2,12 @@ package br.com.wdc.store.test.presentation
 
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorInvalidQuantityFormat
-import br.com.wdc.store.presentation.i18n.errorProductCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
-import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorHomeProductNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeProductRequired
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptRequired
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
@@ -68,7 +68,7 @@ class ProductAndReceiptPlacesTest {
 
             home().getProductsPanelScope().onOpenProduct(0L)
             assertEquals(6, home().scope.error?.code)
-            assertEquals(Message.errorProductCodeRequired(), home().scope.error?.message)
+            assertEquals(Message.errorHomeProductRequired(), home().scope.error?.message)
             assertNull(home().contentView)
 
             home().scope.error = null
@@ -77,7 +77,7 @@ class ProductAndReceiptPlacesTest {
 
             home().getPurchasesPanelScope().onOpenReceipt(null)
             assertEquals(7, home().scope.error?.code)
-            assertEquals(Message.errorReceiptCodeRequired(), home().scope.error?.message)
+            assertEquals(Message.errorHomeReceiptRequired(), home().scope.error?.message)
             assertNull(home().contentView)
         }
     }
@@ -90,7 +90,7 @@ class ProductAndReceiptPlacesTest {
             home().getProductsPanelScope().onOpenProduct(9_999_999L)
 
             assertEquals(3, home().scope.error?.code)
-            assertEquals(Message.errorProductCodeNotFound(), home().scope.error?.message)
+            assertEquals(Message.errorHomeProductNotFound(), home().scope.error?.message)
             assertNull(home().contentView)
         }
     }
@@ -125,7 +125,7 @@ class ProductAndReceiptPlacesTest {
             home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_FIRST_PURCHASE_ID)
 
             assertEquals(5, home().scope.error?.code)
-            assertEquals(Message.errorReceiptCodeNotFound(), home().scope.error?.message)
+            assertEquals(Message.errorHomeReceiptNotFound(), home().scope.error?.message)
             assertNull(home().contentView, "nothing of it is shown")
         }
     }
@@ -177,14 +177,14 @@ class ProductAndReceiptPlacesTest {
             screen.onAddToCart(0)
 
             assertEquals(2, screen.error?.code)
-            assertEquals(Message.errorQuantityAtLeastOne(), screen.error?.message)
+            assertEquals(Message.errorCartQuantityAtLeastOne(), screen.error?.message)
             assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the user stays on the product")
             assertEquals(0, app.cart!!.getSize())
 
             screen.onAddToCart(null)
 
             assertEquals(3, screen.error?.code)
-            assertEquals(Message.errorInvalidQuantityFormat(), screen.error?.message)
+            assertEquals(Message.errorCartQuantityMalformed(), screen.error?.message)
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
         }

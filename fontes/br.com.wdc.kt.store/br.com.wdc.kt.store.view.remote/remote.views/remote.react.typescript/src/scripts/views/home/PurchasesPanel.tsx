@@ -88,14 +88,14 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
         {/* Section header */}
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-            {messages.text('purchases.title')}
+            {messages.text('home.history')}
           </Typography>
           {scope.totalCount > 0 && (
             <Box
               sx={{ bgcolor: Colors.SecondaryContainer, borderRadius: toPx(StoreTokens.radius.sm), px: 2, py: 0.75 }}
             >
               <Typography variant="caption" sx={{ color: Colors.OnPrimaryContainer }}>
-                {messages.text(scope.totalCount === 1 ? 'common.itemCountOne' : 'common.itemCountOther', {
+                {messages.text(scope.totalCount === 1 ? 'home.itemCountOne' : 'home.itemCountOther', {
                   count: scope.totalCount,
                 })}
               </Typography>
@@ -114,7 +114,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
               >
                 <Inventory2Icon sx={{ fontSize: 48, color: Colors.OnSurfaceVariant }} />
                 <Typography variant="body1" sx={{ mt: 1, color: Colors.OnSurfaceVariant }}>
-                  {messages.text('purchases.empty')}
+                  {messages.text('home.noPurchases')}
                 </Typography>
               </Box>
             )
@@ -134,7 +134,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
               <ChevronLeftIcon />
             </IconButton>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-              {messages.text('purchases.pageOf', { page: scope.page + 1, pages: this.totalPages })}
+              {messages.text('home.pageOf', { page: scope.page + 1, pages: this.totalPages })}
             </Typography>
             <IconButton disabled={scope.page >= this.totalPages - 1} onClick={this.emitNextPage}>
               <ChevronRightIcon />

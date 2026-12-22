@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonAppName
+import br.com.wdc.store.i18n.appName
 import br.com.wdc.store.i18n.loginPassword
 import br.com.wdc.store.i18n.loginSignIn
 import br.com.wdc.store.i18n.loginSubtitle
@@ -99,7 +99,7 @@ class LoginViewAndroid(app: AndroidNativeStoreApplication, scope: LoginScope) : 
                         }
                     }) {
                         textView {
-                            text = messages.commonAppName()
+                            text = messages.appName()
                             textSize = StoreTokens.FontSize.Display.toFloat()
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(StoreColors.OnSurface)

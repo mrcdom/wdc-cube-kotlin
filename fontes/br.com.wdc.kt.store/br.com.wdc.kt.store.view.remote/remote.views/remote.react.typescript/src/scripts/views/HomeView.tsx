@@ -68,13 +68,13 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
           <Box sx={{ flex: '1 1 0', p: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <Tabs value={this.selectedTab} onChange={this.onTabChange} sx={{ mb: 0.5, minHeight: 36 }}>
               <Tab
-                label={messages.text('home.tabProducts')}
+                label={messages.text('home.products')}
                 icon={<ShoppingBagIcon />}
                 iconPosition="start"
                 sx={{ minHeight: 36, py: 0.5, fontSize: 13 }}
               />
               <Tab
-                label={messages.text('home.tabPurchases')}
+                label={messages.text('home.history')}
                 icon={<Inventory2Icon />}
                 iconPosition="start"
                 sx={{ minHeight: 36, py: 0.5, fontSize: 13 }}

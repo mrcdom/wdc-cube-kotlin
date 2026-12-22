@@ -59,7 +59,7 @@ abstract class AbstractViewAndroid<S : Scope>(
     protected val messages: Messages get() = app.messages
 
     /** A presenter's [message] in the device's language; `null` when there is none. */
-    protected fun translate(message: Message?): String? = message?.let { messages.text(it.key, it.args) }
+    protected fun translate(message: Message?): String? = message?.let(messages::text)
 
     /** The scope changed: draw it again. */
     fun update() {

@@ -4,7 +4,7 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.i18n.commonOk
+import br.com.wdc.store.i18n.alertOk
 import br.com.wdc.store.i18n.dialogAlertTitleError
 import br.com.wdc.store.i18n.dialogAlertTitleInfo
 import br.com.wdc.store.i18n.dialogAlertTitleSuccess
@@ -140,6 +140,6 @@ class AlertViewIos(app: IosNativeStoreApplication, scope: AlertScope<Message>) :
     override fun messageText(): String = textOf(scope.message)
 
     override fun buttons(): List<UIAlertAction> = listOf(
-        button(messages.commonOk(), cancel = false, context = "alert-close") { scope.onClose() },
+        button(messages.alertOk(), cancel = false, context = "alert-close") { scope.onClose() },
     )
 }

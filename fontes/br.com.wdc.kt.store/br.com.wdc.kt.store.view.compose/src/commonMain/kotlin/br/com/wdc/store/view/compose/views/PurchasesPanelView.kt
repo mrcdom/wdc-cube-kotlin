@@ -56,7 +56,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                messages.purchasesTitle(),
+                messages.homeHistory(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -67,7 +67,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        if (scope.totalCount == 1) messages.commonItemCountOne(scope.totalCount) else messages.commonItemCountOther(scope.totalCount),
+                        if (scope.totalCount == 1) messages.homeItemCountOne(scope.totalCount) else messages.homeItemCountOther(scope.totalCount),
                         modifier = Modifier.padding(horizontal = StoreTokens.Spacing.Md.dp, vertical = StoreTokens.Spacing.Xs.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -101,7 +101,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
                             )
                             Spacer(Modifier.height(StoreTokens.Spacing.Sm.dp))
                             Text(
-                                messages.purchasesEmpty(),
+                                messages.homeNoPurchases(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -181,7 +181,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
 
                 Spacer(Modifier.width(StoreTokens.Spacing.Lg.dp))
                 Text(
-                    messages.purchasesPageOf(page = scope.page + 1, pages = totalPages),
+                    messages.homePageOf(page = scope.page + 1, pages = totalPages),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )

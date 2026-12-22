@@ -61,7 +61,7 @@ class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPane
             ))
         }) {
             label {
-                text = messages.purchasesTitle()
+                text = messages.homeHistory()
                 font = UIFont.boldSystemFontOfSize(17.0)
                 textColor = StoreColors.OnSurface
                 NSLayoutConstraint.activateConstraints(listOf(
@@ -164,7 +164,7 @@ class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPane
         }
 
         emptyLabel = label {
-            text = messages.purchasesEmpty()
+            text = messages.homeNoPurchases()
             font = UIFont.systemFontOfSize(FontSize.BodyLarge.pt)
             textColor = StoreColors.OnSurfaceVariant
             textAlignment = UIK.TextAlignCenter
@@ -224,13 +224,13 @@ class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPane
             lastPage = page
             lastTotalCount = totalCount
             paginationContainer.hidden = totalPages <= 1
-            pageLabel.text = messages.purchasesPageOf(
+            pageLabel.text = messages.homePageOf(
                 page = page + 1,
                 pages = totalPages,
             )
             prevButton.enabled = page > 0
             nextButton.enabled = page < totalPages - 1
-            headerBadge.text = if (totalCount == 1) messages.commonItemCountOne(count = totalCount) else messages.commonItemCountOther(count = totalCount)
+            headerBadge.text = if (totalCount == 1) messages.homeItemCountOne(count = totalCount) else messages.homeItemCountOther(count = totalCount)
         }
     }
 

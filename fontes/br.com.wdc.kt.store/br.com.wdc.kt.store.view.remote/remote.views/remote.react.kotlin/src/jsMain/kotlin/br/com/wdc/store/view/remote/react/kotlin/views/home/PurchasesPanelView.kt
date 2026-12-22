@@ -116,7 +116,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
             Typography {
                 variant = TypographyVariant.h6
                 sx { fontWeight = FontWeight.bold }
-                +messages.purchasesTitle()
+                +messages.homeHistory()
             }
             if (totalCount > 0) {
                 Box {
@@ -128,7 +128,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.caption
                         sx { color = StoreColors.OnPrimaryContainer.unsafeCast<Color>() }
-                        +(if (totalCount == 1) messages.commonItemCountOne(totalCount) else messages.commonItemCountOther(totalCount))
+                        +(if (totalCount == 1) messages.homeItemCountOne(totalCount) else messages.homeItemCountOther(totalCount))
                     }
                 }
             }
@@ -155,7 +155,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                         Typography {
                             variant = TypographyVariant.body1
                             sx { marginTop = StoreTokens.Spacing.Sm.px; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.purchasesEmpty()
+                            +messages.homeNoPurchases()
                         }
                     }
                 }
@@ -238,7 +238,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { fontWeight = FontWeight.bold }
-                    +messages.purchasesPageOf(page + 1, totalPages)
+                    +messages.homePageOf(page + 1, totalPages)
                 }
                 IconButton {
                     disabled = page >= totalPages - 1

@@ -27,23 +27,23 @@ export async function remoteJourney(page: Page, path: string) {
 
   await page.getByText('Italian Design Coffee Maker').first().click()
   await page.getByRole('button', { name: 'Add to Cart' }).click()
-  await expect(page.getByText('Shopping Cart')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeVisible()
   await expect(page.getByText('$199.99').first()).toBeVisible()
 
   const beforeLeaving = socket.received.length
-  await page.getByRole('button', { name: 'Continue Shopping' }).click()
-  await expect(page.getByText('Shopping Cart')).toBeHidden()
+  await page.getByRole('button', { name: 'Continue shopping' }).click()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeHidden()
   await expect
     .poll(() => socket.releasedSince(beforeLeaving).map((id) => id.split(':')[0]))
     .toEqual(expect.arrayContaining([CART_VID, CART_ROW_VID]))
 
   // back in the browser's history: the host follows the signed address
   await page.goBack()
-  await expect(page.getByText('Shopping Cart')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Remove' }).click()
   await answerDialog(page, 'Yes', 'Remove Italian Design Coffee Maker from the cart?')
-  await expect(page.getByText('Shopping Cart')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Checkout' })).toBeHidden()
 
   expect(errors).toEqual([])
 }

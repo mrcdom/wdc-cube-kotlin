@@ -93,7 +93,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
             Typography {
                 variant = TypographyVariant.h6
                 sx { fontWeight = FontWeight.bold }
-                +messages.purchasesTitle()
+                +messages.homeHistory()
             }
 
             if (scope.totalCount > 0) {
@@ -108,7 +108,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                         sx {
                             color = StoreColors.OnPrimaryContainer.unsafeCast<Color>()
                         }
-                        +(if (scope.totalCount == 1) messages.commonItemCountOne(scope.totalCount) else messages.commonItemCountOther(scope.totalCount))
+                        +(if (scope.totalCount == 1) messages.homeItemCountOne(scope.totalCount) else messages.homeItemCountOther(scope.totalCount))
                     }
                 }
             }
@@ -136,7 +136,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                         Typography {
                             variant = TypographyVariant.body1
                             sx { marginTop = StoreTokens.Spacing.Sm.px; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.purchasesEmpty()
+                            +messages.homeNoPurchases()
                         }
                     }
                 }
@@ -228,7 +228,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { fontWeight = FontWeight.bold }
-                    +messages.purchasesPageOf(scope.page + 1, totalPages)
+                    +messages.homePageOf(scope.page + 1, totalPages)
                 }
 
                 IconButton {

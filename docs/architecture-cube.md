@@ -163,7 +163,7 @@ class CartScope : Scope() {
 class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, CartScope>(app, CartScope()) {
 
     private fun alertPurchaseOfEmptyCart() {
-        scope.error = ScopeError(3, Message.errorEmptyCartPurchase()) // the view repaints; several changes in a row still cost one paint
+        scope.error = ScopeError(3, Message.errorCartEmptyPurchase()) // the view repaints; several changes in a row still cost one paint
     }
 }
 ```
@@ -943,7 +943,7 @@ sequenceDiagram
     participant Pres as Presenter
     participant Repo as Repository (I/O)
 
-    User->>View: click on the "Buy" button
+    User->>View: click on the "Checkout" button
     View->>Safe: safeCall → scope.onBuy()
     Safe->>Scope: launch → action()
     Note over View: UI thread freed immediately
@@ -982,7 +982,7 @@ The actions already have their own guard, so the `catch` here only sees failures
 
 ```kotlin
 // Compose
-Button(onClick = { safeCall { scope.onBuy() } }) { Text("Buy") }
+Button(onClick = { safeCall { scope.onBuy() } }) { Text("Checkout") }
 
 // Native Android (iOS calls the same safeAction from its target's method)
 setOnClickListener { safeAction("buy") { scope.onBuy() } }

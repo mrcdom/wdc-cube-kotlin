@@ -8,4 +8,4 @@ import kotlinx.browser.window
 val messages: Messages by lazy { Messages.of(window.navigator.language) }
 
 /** The text of a message a presenter put in a scope, in this language. */
-fun Messages.show(message: Message): String = text(message.key, message.args)
+fun Messages.show(message: Message): String = text(message)

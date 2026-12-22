@@ -57,7 +57,7 @@ abstract class AbstractViewIos<S : Scope>(
     protected val messages: Messages get() = app.messages
 
     /** The text of a message of the presentation, in the app's language. */
-    protected fun textOf(message: Message): String = messages.text(message.key, message.args)
+    protected fun textOf(message: Message): String = messages.text(message)
 
     private val myGcRetained = mutableListOf<Any>()
     private val myListSlots = mutableListOf<Releasable>()

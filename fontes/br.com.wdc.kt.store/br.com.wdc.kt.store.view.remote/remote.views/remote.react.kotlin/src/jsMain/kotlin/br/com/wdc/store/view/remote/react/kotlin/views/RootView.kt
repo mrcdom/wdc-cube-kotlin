@@ -53,7 +53,7 @@ val RootView = FC<RemoteViewProps> { props ->
             sx { margin = StoreTokens.Spacing.Lg.px }
             Alert {
                 severity = "error"
-                +messages.browserMissingHomeContent()
+                +messages.homeMissingContent()
             }
         }
     }

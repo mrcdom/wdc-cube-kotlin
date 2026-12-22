@@ -53,7 +53,7 @@ class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelS
             ))
         }) {
             headerTitle = label {
-                text = messages.productsTitle()
+                text = messages.homeProducts()
                 font = UIFont.boldSystemFontOfSize(17.0)
                 textColor = StoreColors.OnSurface
                 NSLayoutConstraint.activateConstraints(listOf(
@@ -116,7 +116,7 @@ class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelS
         }
 
         emptyLabel = label {
-            text = messages.productsEmpty()
+            text = messages.homeNoProducts()
             font = UIFont.systemFontOfSize(FontSize.BodyLarge.pt)
             textColor = StoreColors.OnSurfaceVariant
             textAlignment = UIK.TextAlignCenter
@@ -138,13 +138,13 @@ class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelS
 
         if (products.isNullOrEmpty()) {
             // no list yet: the products are still coming
-            emptyLabel.text = if (products == null) messages.productsLoading() else messages.productsEmpty()
+            emptyLabel.text = if (products == null) messages.homeLoadingProducts() else messages.homeNoProducts()
             emptyLabel.hidden = false
             scrollView.hidden = true
             productsSlot.sync(emptyList())
             if (lastCount != 0) {
                 lastCount = 0
-                headerBadge.text = messages.commonItemCountOther(count = 0)
+                headerBadge.text = messages.homeItemCountOther(count = 0)
             }
         } else {
             emptyLabel.hidden = true
@@ -153,7 +153,7 @@ class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelS
             val count = products.size
             if (count != lastCount) {
                 lastCount = count
-                headerBadge.text = if (count == 1) messages.commonItemCountOne(count = count) else messages.commonItemCountOther(count = count)
+                headerBadge.text = if (count == 1) messages.homeItemCountOne(count = count) else messages.homeItemCountOther(count = count)
             }
         }
     }

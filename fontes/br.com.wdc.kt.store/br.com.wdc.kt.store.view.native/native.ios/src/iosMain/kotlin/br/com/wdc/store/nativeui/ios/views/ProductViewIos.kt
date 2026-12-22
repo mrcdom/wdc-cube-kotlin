@@ -136,7 +136,7 @@ class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : Abst
                         // Quantity selector
                         hStack(spacing = Spacing.Xs.pt, configure = { alignment = UIK.StackAlignCenter }) {
                             label {
-                                text = messages.productQuantity()
+                                text = messages.cartQuantity()
                                 font = UIFont.systemFontOfSize(FontSize.Body.pt)
                                 textColor = StoreColors.OnSurfaceVariant
                             }

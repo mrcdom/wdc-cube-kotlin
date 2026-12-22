@@ -1,7 +1,14 @@
-// Generated from br.com.wdc.kt.store.i18n/messages.<language>.json by ./gradlew :store-scripts:generateMessages: do not edit.
+// Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 package br.com.wdc.store.presentation.i18n
 
+import br.com.wdc.store.i18n.MessageArgs
 import br.com.wdc.store.i18n.MessageKeys
+
+/** OK */
+fun Message.Companion.alertOk(): Message = Message(MessageKeys.AlertOk)
+
+/** Warning! */
+fun Message.Companion.alertTitle(): Message = Message(MessageKeys.AlertTitle)
 
 /** You may not do this. */
 fun Message.Companion.apiErrorApiForbidden(): Message = Message(MessageKeys.ApiErrorApiForbidden)
@@ -24,7 +31,7 @@ fun Message.Companion.apiErrorApiSessionExpired(): Message = Message(MessageKeys
 /** Too many requests. Wait a moment and try again. */
 fun Message.Companion.apiErrorApiTooManyRequests(): Message = Message(MessageKeys.ApiErrorApiTooManyRequests)
 
-/** The service is unavailable now. Wait a moment and try again. */
+/** The service is unavailable now. Try again in a moment. */
 fun Message.Companion.apiErrorApiUnavailable(): Message = Message(MessageKeys.ApiErrorApiUnavailable)
 
 /** The price must be more than zero, at most one million dollars, in whole cents. */
@@ -33,7 +40,7 @@ fun Message.Companion.apiErrorProductInvalidPrice(): Message = Message(MessageKe
 /** This product does not exist. */
 fun Message.Companion.apiErrorProductNotFound(): Message = Message(MessageKeys.ApiErrorProductNotFound)
 
-/** A line of the purchase has no product, or a quantity below one. */
+/** A line of the purchase has no product, or a quantity under 1. */
 fun Message.Companion.apiErrorPurchaseInvalidItem(): Message = Message(MessageKeys.ApiErrorPurchaseInvalidItem)
 
 /** This purchase was not found. */
@@ -45,91 +52,88 @@ fun Message.Companion.apiErrorPurchaseProductNotFound(): Message = Message(Messa
 /** The user name or the password is wrong. */
 fun Message.Companion.apiErrorSessionInvalidCredentials(): Message = Message(MessageKeys.ApiErrorSessionInvalidCredentials)
 
-/** Connecting in {minutes}m {seconds}s... */
-fun Message.Companion.browserConnectingInMinutes(minutes: Any, seconds: Any): Message = Message(MessageKeys.BrowserConnectingInMinutes, mapOf("minutes" to minutes.toString(), "seconds" to seconds.toString()))
+/** By WeDoCode */
+fun Message.Companion.appByWedocode(): Message = Message(MessageKeys.AppByWedocode)
 
-/** Connecting in {seconds}s... */
-fun Message.Companion.browserConnectingInSeconds(seconds: Any): Message = Message(MessageKeys.BrowserConnectingInSeconds, mapOf("seconds" to seconds.toString()))
+/** WDC Store */
+fun Message.Companion.appName(): Message = Message(MessageKeys.AppName)
 
-/** Connecting now... */
-fun Message.Companion.browserConnectingNow(): Message = Message(MessageKeys.BrowserConnectingNow)
+/** Store */
+fun Message.Companion.appStore(): Message = Message(MessageKeys.AppStore)
 
-/** Missing content for the home page */
-fun Message.Companion.browserMissingHomeContent(): Message = Message(MessageKeys.BrowserMissingHomeContent)
+/** Your trusted online store. */
+fun Message.Companion.appTagline(): Message = Message(MessageKeys.AppTagline)
 
-/** Not connected. */
-fun Message.Companion.browserNotConnected(): Message = Message(MessageKeys.BrowserNotConnected)
+/** Checkout */
+fun Message.Companion.cartCheckout(): Message = Message(MessageKeys.CartCheckout)
 
-/** This page is out of date. Reload it to continue. */
-fun Message.Companion.browserOutdated(): Message = Message(MessageKeys.BrowserOutdated)
-
-/** This page was opened in another tab or window. Reload it to continue here. */
-fun Message.Companion.browserTakenOver(): Message = Message(MessageKeys.BrowserTakenOver)
-
-/** Try now */
-fun Message.Companion.browserTryNow(): Message = Message(MessageKeys.BrowserTryNow)
-
-/** An unexpected error occurred */
-fun Message.Companion.browserUnexpectedError(): Message = Message(MessageKeys.BrowserUnexpectedError)
-
-/** The URI {uri} is not reachable */
-fun Message.Companion.browserUriNotReachable(uri: Any): Message = Message(MessageKeys.BrowserUriNotReachable, mapOf("uri" to uri.toString()))
-
-/** Warning! */
-fun Message.Companion.browserWarning(): Message = Message(MessageKeys.BrowserWarning)
-
-/** Buy */
-fun Message.Companion.cartBuy(): Message = Message(MessageKeys.CartBuy)
+/** Continue shopping */
+fun Message.Companion.cartContinueShopping(): Message = Message(MessageKeys.CartContinueShopping)
 
 /** Your cart is empty */
 fun Message.Companion.cartEmpty(): Message = Message(MessageKeys.CartEmpty)
 
-/** Add products to start shopping */
+/** Add products to get started */
 fun Message.Companion.cartEmptyHint(): Message = Message(MessageKeys.CartEmptyHint)
 
-/** {price} × {quantity} */
-fun Message.Companion.cartItemPriceTimesQuantity(price: Any, quantity: Any): Message = Message(MessageKeys.CartItemPriceTimesQuantity, mapOf("price" to price.toString(), "quantity" to quantity.toString()))
+/** {price} × {quantity,number} */
+fun Message.Companion.cartItemPriceTimesQuantity(price: Any, quantity: Number): Message = Message(MessageKeys.CartItemPriceTimesQuantity, mapOf("price" to (price as? Message ?: price.toString()), "quantity" to MessageArgs.number(quantity)))
+
+/** Qty: */
+fun Message.Companion.cartQuantity(): Message = Message(MessageKeys.CartQuantity)
 
 /** Remove */
 fun Message.Companion.cartRemove(): Message = Message(MessageKeys.CartRemove)
 
 /** Remove {product} from the cart? */
-fun Message.Companion.cartRemoveQuestion(product: Any): Message = Message(MessageKeys.CartRemoveQuestion, mapOf("product" to product.toString()))
+fun Message.Companion.cartRemoveQuestion(product: Any): Message = Message(MessageKeys.CartRemoveQuestion, mapOf("product" to (product as? Message ?: product.toString())))
 
-/** Shopping Cart */
+/** Your selected products */
+fun Message.Companion.cartSubtitle(): Message = Message(MessageKeys.CartSubtitle)
+
+/** Cart */
 fun Message.Companion.cartTitle(): Message = Message(MessageKeys.CartTitle)
 
-/** WDC Store */
-fun Message.Companion.commonAppName(): Message = Message(MessageKeys.CommonAppName)
-
-/** Continue Shopping */
-fun Message.Companion.commonContinueShopping(): Message = Message(MessageKeys.CommonContinueShopping)
-
-/** Date unavailable */
-fun Message.Companion.commonDateUnavailable(): Message = Message(MessageKeys.CommonDateUnavailable)
-
-/** Decrease */
-fun Message.Companion.commonDecrease(): Message = Message(MessageKeys.CommonDecrease)
-
-/** Increase */
-fun Message.Companion.commonIncrease(): Message = Message(MessageKeys.CommonIncrease)
-
-/** {count} item */
-fun Message.Companion.commonItemCountOne(count: Any): Message = Message(MessageKeys.CommonItemCountOne, mapOf("count" to count.toString()))
-
-/** {count} items */
-fun Message.Companion.commonItemCountOther(count: Any): Message = Message(MessageKeys.CommonItemCountOther, mapOf("count" to count.toString()))
-
-/** OK */
-fun Message.Companion.commonOk(): Message = Message(MessageKeys.CommonOk)
-
 /** Total: */
-fun Message.Companion.commonTotal(): Message = Message(MessageKeys.CommonTotal)
+fun Message.Companion.cartTotal(): Message = Message(MessageKeys.CartTotal)
+
+/** View products */
+fun Message.Companion.cartViewProducts(): Message = Message(MessageKeys.CartViewProducts)
+
+/** Not connected. */
+fun Message.Companion.connectionNotConnected(): Message = Message(MessageKeys.ConnectionNotConnected)
+
+/** This app is out of date. Please update it to connect to the server. */
+fun Message.Companion.connectionOutdatedApp(): Message = Message(MessageKeys.ConnectionOutdatedApp)
+
+/** This page is out of date. Reload it to continue. */
+fun Message.Companion.connectionOutdatedPage(): Message = Message(MessageKeys.ConnectionOutdatedPage)
+
+/** Reconnecting in {minutes,number}m {seconds,number}s... */
+fun Message.Companion.connectionReconnectingInMinutes(minutes: Number, seconds: Number): Message = Message(MessageKeys.ConnectionReconnectingInMinutes, mapOf("minutes" to MessageArgs.number(minutes), "seconds" to MessageArgs.number(seconds)))
+
+/** Reconnecting in {seconds,number}s... */
+fun Message.Companion.connectionReconnectingInSeconds(seconds: Number): Message = Message(MessageKeys.ConnectionReconnectingInSeconds, mapOf("seconds" to MessageArgs.number(seconds)))
+
+/** Reconnecting now... */
+fun Message.Companion.connectionReconnectingNow(): Message = Message(MessageKeys.ConnectionReconnectingNow)
+
+/** This session was opened somewhere else. Restart the app to continue here. */
+fun Message.Companion.connectionReplacedApp(): Message = Message(MessageKeys.ConnectionReplacedApp)
+
+/** This page was opened in another tab or window. Reload it to continue here. */
+fun Message.Companion.connectionReplacedPage(): Message = Message(MessageKeys.ConnectionReplacedPage)
+
+/** Retry now */
+fun Message.Companion.connectionRetryNow(): Message = Message(MessageKeys.ConnectionRetryNow)
+
+/** The URI {uri} is not reachable */
+fun Message.Companion.connectionUriNotReachable(uri: Any): Message = Message(MessageKeys.ConnectionUriNotReachable, mapOf("uri" to (uri as? Message ?: uri.toString())))
 
 /** Something went wrong */
 fun Message.Companion.dialogAlertTitleError(): Message = Message(MessageKeys.DialogAlertTitleError)
 
-/** Notice */
+/** Information */
 fun Message.Companion.dialogAlertTitleInfo(): Message = Message(MessageKeys.DialogAlertTitleInfo)
 
 /** Done */
@@ -138,7 +142,10 @@ fun Message.Companion.dialogAlertTitleSuccess(): Message = Message(MessageKeys.D
 /** Attention */
 fun Message.Companion.dialogAlertTitleWarning(): Message = Message(MessageKeys.DialogAlertTitleWarning)
 
-/** Confirm */
+/** OK */
+fun Message.Companion.dialogClose(): Message = Message(MessageKeys.DialogClose)
+
+/** Please confirm */
 fun Message.Companion.dialogConfirmTitle(): Message = Message(MessageKeys.DialogConfirmTitle)
 
 /** No */
@@ -147,110 +154,173 @@ fun Message.Companion.dialogNo(): Message = Message(MessageKeys.DialogNo)
 /** Yes */
 fun Message.Companion.dialogYes(): Message = Message(MessageKeys.DialogYes)
 
-/** The cart is not available. Please wait a moment and try again. */
-fun Message.Companion.errorCartNotAvailable(): Message = Message(MessageKeys.ErrorCartNotAvailable)
+/** Access denied: {reason} */
+fun Message.Companion.errorAccessDenied(reason: Any): Message = Message(MessageKeys.ErrorAccessDenied, mapOf("reason" to (reason as? Message ?: reason.toString())))
+
+/** The cart must have at least one item to complete a purchase. */
+fun Message.Companion.errorCartEmptyPurchase(): Message = Message(MessageKeys.ErrorCartEmptyPurchase)
 
 /** The prices have changed. Check the new total and buy again to confirm. */
 fun Message.Companion.errorCartPricesChanged(): Message = Message(MessageKeys.ErrorCartPricesChanged)
 
-/** Failed to communicate with the server. Check your connection. */
-fun Message.Companion.errorConnectionFailed(): Message = Message(MessageKeys.ErrorConnectionFailed)
-
-/** The database is offline! */
-fun Message.Companion.errorDatabaseOffline(): Message = Message(MessageKeys.ErrorDatabaseOffline)
-
-/** The database is currently offline. Please wait a moment and try again. */
-fun Message.Companion.errorDatabaseOfflineRetry(): Message = Message(MessageKeys.ErrorDatabaseOfflineRetry)
-
-/** There must be at least one item in the cart to complete a purchase. */
-fun Message.Companion.errorEmptyCartPurchase(): Message = Message(MessageKeys.ErrorEmptyCartPurchase)
-
-/** Invalid quantity format. */
-fun Message.Companion.errorInvalidQuantityFormat(): Message = Message(MessageKeys.ErrorInvalidQuantityFormat)
-
-/** Some products have a quantity of less than one item. Unable to purchase. */
-fun Message.Companion.errorItemQuantityBelowOne(): Message = Message(MessageKeys.ErrorItemQuantityBelowOne)
-
 /** Malformed product code. */
-fun Message.Companion.errorMalformedProductCode(): Message = Message(MessageKeys.ErrorMalformedProductCode)
-
-/** Malformed quantity value. */
-fun Message.Companion.errorMalformedQuantity(): Message = Message(MessageKeys.ErrorMalformedQuantity)
-
-/** Product code not found. */
-fun Message.Companion.errorProductCodeNotFound(): Message = Message(MessageKeys.ErrorProductCodeNotFound)
-
-/** Product code is a required argument. */
-fun Message.Companion.errorProductCodeRequired(): Message = Message(MessageKeys.ErrorProductCodeRequired)
+fun Message.Companion.errorCartProductMalformed(): Message = Message(MessageKeys.ErrorCartProductMalformed)
 
 /** Product not found in the database. */
-fun Message.Companion.errorProductNotInDatabase(): Message = Message(MessageKeys.ErrorProductNotInDatabase)
+fun Message.Companion.errorCartProductNotFound(): Message = Message(MessageKeys.ErrorCartProductNotFound)
+
+/** A cart holds at most {max,number} of each product: the quantity was kept at that. */
+fun Message.Companion.errorCartQuantityAboveMaximum(max: Number): Message = Message(MessageKeys.ErrorCartQuantityAboveMaximum, mapOf("max" to MessageArgs.number(max)))
+
+/** The quantity of items in the cart must be at least 1 (one). */
+fun Message.Companion.errorCartQuantityAtLeastOne(): Message = Message(MessageKeys.ErrorCartQuantityAtLeastOne)
+
+/** Some products have a quantity of less than one item. Unable to purchase. */
+fun Message.Companion.errorCartQuantityBelowOne(): Message = Message(MessageKeys.ErrorCartQuantityBelowOne)
+
+/** The quantity value is malformed. */
+fun Message.Companion.errorCartQuantityMalformed(): Message = Message(MessageKeys.ErrorCartQuantityMalformed)
+
+/** Cart unavailable. Please wait a moment and try again. */
+fun Message.Companion.errorCartUnavailable(): Message = Message(MessageKeys.ErrorCartUnavailable)
+
+/** Could not reach the server. Check your connection. */
+fun Message.Companion.errorConnection(): Message = Message(MessageKeys.ErrorConnection)
+
+/** The database is offline. Please wait a moment and try again. */
+fun Message.Companion.errorDatabaseOffline(): Message = Message(MessageKeys.ErrorDatabaseOffline)
+
+/** Product code not found. */
+fun Message.Companion.errorHomeProductNotFound(): Message = Message(MessageKeys.ErrorHomeProductNotFound)
+
+/** Product code is a required argument. */
+fun Message.Companion.errorHomeProductRequired(): Message = Message(MessageKeys.ErrorHomeProductRequired)
+
+/** Receipt code not found. */
+fun Message.Companion.errorHomeReceiptNotFound(): Message = Message(MessageKeys.ErrorHomeReceiptNotFound)
+
+/** Receipt code is a required argument. */
+fun Message.Companion.errorHomeReceiptRequired(): Message = Message(MessageKeys.ErrorHomeReceiptRequired)
+
+/** The given value is not a number! */
+fun Message.Companion.errorNotANumber(): Message = Message(MessageKeys.ErrorNotANumber)
 
 /** Enter the price as a number, such as 19.99. */
 fun Message.Companion.errorProductPriceMalformed(): Message = Message(MessageKeys.ErrorProductPriceMalformed)
 
-/** The quantity was limited to {maximum}, the most a cart holds of one product. */
-fun Message.Companion.errorQuantityAboveMaximum(maximum: Any): Message = Message(MessageKeys.ErrorQuantityAboveMaximum, mapOf("maximum" to maximum.toString()))
+/** Your session ended. Sign in again to continue. */
+fun Message.Companion.errorSigninSessionEnded(): Message = Message(MessageKeys.ErrorSigninSessionEnded)
 
-/** The quantity of items in the cart must be at least 1 (one). */
-fun Message.Companion.errorQuantityAtLeastOne(): Message = Message(MessageKeys.ErrorQuantityAtLeastOne)
+/** Too many failed sign-ins. Try again later. */
+fun Message.Companion.errorSigninTooMany(): Message = Message(MessageKeys.ErrorSigninTooMany)
 
-/** Receipt code not found. */
-fun Message.Companion.errorReceiptCodeNotFound(): Message = Message(MessageKeys.ErrorReceiptCodeNotFound)
-
-/** Receipt code is a required argument. */
-fun Message.Companion.errorReceiptCodeRequired(): Message = Message(MessageKeys.ErrorReceiptCodeRequired)
-
-/** Your session has expired. Please sign in again. */
-fun Message.Companion.errorSessionExpired(): Message = Message(MessageKeys.ErrorSessionExpired)
-
-/** Too many failed sign-ins. Try again in a few minutes. */
-fun Message.Companion.errorTooManySignIns(): Message = Message(MessageKeys.ErrorTooManySignIns)
-
-/** Too many failed sign-ins. Try again in {seconds} seconds. */
-fun Message.Companion.errorTooManySignInsSeconds(seconds: Any): Message = Message(MessageKeys.ErrorTooManySignInsSeconds, mapOf("seconds" to seconds.toString()))
-
-/** Unexpected error */
-fun Message.Companion.errorUnexpected(): Message = Message(MessageKeys.ErrorUnexpected)
-
-/** Unexpected error: {cause} */
-fun Message.Companion.errorUnexpectedWithCause(cause: Any): Message = Message(MessageKeys.ErrorUnexpectedWithCause, mapOf("cause" to cause.toString()))
+/** Too many failed sign-ins. Try again in {seconds,number} s. */
+fun Message.Companion.errorSigninTooManySeconds(seconds: Number): Message = Message(MessageKeys.ErrorSigninTooManySeconds, mapOf("seconds" to MessageArgs.number(seconds)))
 
 /** Username or password not recognized! */
-fun Message.Companion.errorUserOrPasswordNotRecognized(): Message = Message(MessageKeys.ErrorUserOrPasswordNotRecognized)
+fun Message.Companion.errorSigninUnrecognized(): Message = Message(MessageKeys.ErrorSigninUnrecognized)
 
-/** {month}/{day}/{year} */
-fun Message.Companion.formatDate(month: Any, day: Any, year: Any): Message = Message(MessageKeys.FormatDate, mapOf("month" to month.toString(), "day" to day.toString(), "year" to year.toString()))
+/** An unexpected error occurred */
+fun Message.Companion.errorUnexpected(): Message = Message(MessageKeys.ErrorUnexpected)
+
+/** An unexpected error occurred: {cause} */
+fun Message.Companion.errorUnexpectedWithCause(cause: Any): Message = Message(MessageKeys.ErrorUnexpectedWithCause, mapOf("cause" to (cause as? Message ?: cause.toString())))
+
+/** MM/dd/yyyy */
+fun Message.Companion.formatDate(): Message = Message(MessageKeys.FormatDate)
+
+/** MM/dd/yyyy h:mm a */
+fun Message.Companion.formatDateTime(): Message = Message(MessageKeys.FormatDateTime)
+
+/** Date unavailable */
+fun Message.Companion.formatDateUnavailable(): Message = Message(MessageKeys.FormatDateUnavailable)
+
+/** . */
+fun Message.Companion.formatDecimalSeparator(): Message = Message(MessageKeys.FormatDecimalSeparator)
+
+/** , */
+fun Message.Companion.formatGroupSeparator(): Message = Message(MessageKeys.FormatGroupSeparator)
 
 /** Cart */
 fun Message.Companion.homeCart(): Message = Message(MessageKeys.HomeCart)
 
 /** Hello, {name} */
-fun Message.Companion.homeGreeting(name: Any): Message = Message(MessageKeys.HomeGreeting, mapOf("name" to name.toString()))
+fun Message.Companion.homeGreeting(name: Any): Message = Message(MessageKeys.HomeGreeting, mapOf("name" to (name as? Message ?: name.toString())))
+
+/** History */
+fun Message.Companion.homeHistory(): Message = Message(MessageKeys.HomeHistory)
+
+/** Tap for details */
+fun Message.Companion.homeHistoryHint(): Message = Message(MessageKeys.HomeHistoryHint)
+
+/** {count,number} item */
+fun Message.Companion.homeItemCountOne(count: Number): Message = Message(MessageKeys.HomeItemCountOne, mapOf("count" to MessageArgs.number(count)))
+
+/** {count,number} items */
+fun Message.Companion.homeItemCountOther(count: Number): Message = Message(MessageKeys.HomeItemCountOther, mapOf("count" to MessageArgs.number(count)))
+
+/** Loading products... */
+fun Message.Companion.homeLoadingProducts(): Message = Message(MessageKeys.HomeLoadingProducts)
+
+/** Missing content for the home page */
+fun Message.Companion.homeMissingContent(): Message = Message(MessageKeys.HomeMissingContent)
+
+/** No products available */
+fun Message.Companion.homeNoProducts(): Message = Message(MessageKeys.HomeNoProducts)
+
+/** No purchases yet */
+fun Message.Companion.homeNoPurchases(): Message = Message(MessageKeys.HomeNoPurchases)
+
+/** {page,number} / {pages,number} */
+fun Message.Companion.homePageOf(page: Number, pages: Number): Message = Message(MessageKeys.HomePageOf, mapOf("page" to MessageArgs.number(page), "pages" to MessageArgs.number(pages)))
+
+/** Products */
+fun Message.Companion.homeProducts(): Message = Message(MessageKeys.HomeProducts)
 
 /** Sign out */
 fun Message.Companion.homeSignOut(): Message = Message(MessageKeys.HomeSignOut)
 
-/** Sign out? The cart will be emptied. */
+/** Sign out? Your cart will be emptied. */
 fun Message.Companion.homeSignOutQuestion(): Message = Message(MessageKeys.HomeSignOutQuestion)
 
-/** Products */
-fun Message.Companion.homeTabProducts(): Message = Message(MessageKeys.HomeTabProducts)
+/** Welcome, */
+fun Message.Companion.homeWelcome(): Message = Message(MessageKeys.HomeWelcome)
 
-/** Purchases */
-fun Message.Companion.homeTabPurchases(): Message = Message(MessageKeys.HomeTabPurchases)
+/** Demo access: */
+fun Message.Companion.loginDemoAccess(): Message = Message(MessageKeys.LoginDemoAccess)
+
+/** Fast delivery */
+fun Message.Companion.loginFeatureFastDelivery(): Message = Message(MessageKeys.LoginFeatureFastDelivery)
+
+/** Hassle-free returns */
+fun Message.Companion.loginFeatureReturns(): Message = Message(MessageKeys.LoginFeatureReturns)
+
+/** Secure checkout */
+fun Message.Companion.loginFeatureSecureCheckout(): Message = Message(MessageKeys.LoginFeatureSecureCheckout)
 
 /** Password */
 fun Message.Companion.loginPassword(): Message = Message(MessageKeys.LoginPassword)
 
+/** Enter your password */
+fun Message.Companion.loginPasswordPlaceholder(): Message = Message(MessageKeys.LoginPasswordPlaceholder)
+
 /** Sign in */
 fun Message.Companion.loginSignIn(): Message = Message(MessageKeys.LoginSignIn)
 
-/** Sign in to continue */
+/** Signing in... */
+fun Message.Companion.loginSigningIn(): Message = Message(MessageKeys.LoginSigningIn)
+
+/** Sign in with your credentials to continue */
 fun Message.Companion.loginSubtitle(): Message = Message(MessageKeys.LoginSubtitle)
 
 /** Username */
 fun Message.Companion.loginUsername(): Message = Message(MessageKeys.LoginUsername)
+
+/** Enter your username */
+fun Message.Companion.loginUsernamePlaceholder(): Message = Message(MessageKeys.LoginUsernamePlaceholder)
+
+/** Welcome */
+fun Message.Companion.loginWelcome(): Message = Message(MessageKeys.LoginWelcome)
 
 /** Add to Cart */
 fun Message.Companion.productAddToCart(): Message = Message(MessageKeys.ProductAddToCart)
@@ -258,56 +328,53 @@ fun Message.Companion.productAddToCart(): Message = Message(MessageKeys.ProductA
 /** Back */
 fun Message.Companion.productBack(): Message = Message(MessageKeys.ProductBack)
 
-/** Change Price */
+/** Change price */
 fun Message.Companion.productChangePrice(): Message = Message(MessageKeys.ProductChangePrice)
 
-/** Change the price of {product} from {oldPrice} to {newPrice}? */
-fun Message.Companion.productChangePriceQuestion(product: Any, oldPrice: Any, newPrice: Any): Message = Message(MessageKeys.ProductChangePriceQuestion, mapOf("product" to product.toString(), "oldPrice" to oldPrice.toString(), "newPrice" to newPrice.toString()))
+/** Change the price of {product} from {from} to {to}? */
+fun Message.Companion.productChangePriceQuestion(product: Any, from: Any, to: Any): Message = Message(MessageKeys.ProductChangePriceQuestion, mapOf("product" to (product as? Message ?: product.toString()), "from" to (from as? Message ?: from.toString()), "to" to (to as? Message ?: to.toString())))
 
 /** Loading product... */
 fun Message.Companion.productLoading(): Message = Message(MessageKeys.ProductLoading)
 
-/** New price: */
+/** New price */
 fun Message.Companion.productNewPrice(): Message = Message(MessageKeys.ProductNewPrice)
 
-/** {product} now costs {price}. */
-fun Message.Companion.productPriceChanged(product: Any, price: Any): Message = Message(MessageKeys.ProductPriceChanged, mapOf("product" to product.toString(), "price" to price.toString()))
+/** No description. */
+fun Message.Companion.productNoDescription(): Message = Message(MessageKeys.ProductNoDescription)
 
-/** Qty: */
-fun Message.Companion.productQuantity(): Message = Message(MessageKeys.ProductQuantity)
+/** The price of {product} is now {price}. */
+fun Message.Companion.productPriceChanged(product: Any, price: Any): Message = Message(MessageKeys.ProductPriceChanged, mapOf("product" to (product as? Message ?: product.toString()), "price" to (price as? Message ?: price.toString())))
 
-/** No products available */
-fun Message.Companion.productsEmpty(): Message = Message(MessageKeys.ProductsEmpty)
+/** Decrease */
+fun Message.Companion.quantityDecrease(): Message = Message(MessageKeys.QuantityDecrease)
 
-/** Loading products... */
-fun Message.Companion.productsLoading(): Message = Message(MessageKeys.ProductsLoading)
+/** Increase */
+fun Message.Companion.quantityIncrease(): Message = Message(MessageKeys.QuantityIncrease)
 
-/** Products */
-fun Message.Companion.productsTitle(): Message = Message(MessageKeys.ProductsTitle)
-
-/** No purchases yet */
-fun Message.Companion.purchasesEmpty(): Message = Message(MessageKeys.PurchasesEmpty)
-
-/** {page} / {pages} */
-fun Message.Companion.purchasesPageOf(page: Any, pages: Any): Message = Message(MessageKeys.PurchasesPageOf, mapOf("page" to page.toString(), "pages" to pages.toString()))
-
-/** Purchases */
-fun Message.Companion.purchasesTitle(): Message = Message(MessageKeys.PurchasesTitle)
-
-/** Amount */
-fun Message.Companion.receiptColumnAmount(): Message = Message(MessageKeys.ReceiptColumnAmount)
-
-/** Item */
-fun Message.Companion.receiptColumnItem(): Message = Message(MessageKeys.ReceiptColumnItem)
-
-/** Qty */
-fun Message.Companion.receiptColumnQty(): Message = Message(MessageKeys.ReceiptColumnQty)
+/** Back to products */
+fun Message.Companion.receiptBackToProducts(): Message = Message(MessageKeys.ReceiptBackToProducts)
 
 /** Purchase completed successfully! */
-fun Message.Companion.receiptPurchaseCompleted(): Message = Message(MessageKeys.ReceiptPurchaseCompleted)
+fun Message.Companion.receiptCompleted(): Message = Message(MessageKeys.ReceiptCompleted)
 
-/** {quantity}x */
-fun Message.Companion.receiptQuantityTimes(quantity: Any): Message = Message(MessageKeys.ReceiptQuantityTimes, mapOf("quantity" to quantity.toString()))
+/** Date: */
+fun Message.Companion.receiptDate(): Message = Message(MessageKeys.ReceiptDate)
 
-/** Receipt */
+/** ITEM */
+fun Message.Companion.receiptItem(): Message = Message(MessageKeys.ReceiptItem)
+
+/** PRICE */
+fun Message.Companion.receiptPrice(): Message = Message(MessageKeys.ReceiptPrice)
+
+/** QTY */
+fun Message.Companion.receiptQuantity(): Message = Message(MessageKeys.ReceiptQuantity)
+
+/** {quantity,number}x */
+fun Message.Companion.receiptQuantityTimes(quantity: Number): Message = Message(MessageKeys.ReceiptQuantityTimes, mapOf("quantity" to MessageArgs.number(quantity)))
+
+/** Purchase Receipt */
 fun Message.Companion.receiptTitle(): Message = Message(MessageKeys.ReceiptTitle)
+
+/** TOTAL: */
+fun Message.Companion.receiptTotal(): Message = Message(MessageKeys.ReceiptTotal)

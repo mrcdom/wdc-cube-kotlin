@@ -44,14 +44,14 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
         {/* Section header */}
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-            {messages.text('products.title')}
+            {messages.text('home.products')}
           </Typography>
           {products && (
             <Box
               sx={{ bgcolor: Colors.SecondaryContainer, borderRadius: toPx(StoreTokens.radius.sm), px: 2, py: 0.75 }}
             >
               <Typography variant="caption" sx={{ color: Colors.OnPrimaryContainer }}>
-                {messages.text(products.length === 1 ? 'common.itemCountOne' : 'common.itemCountOther', {
+                {messages.text(products.length === 1 ? 'home.itemCountOne' : 'home.itemCountOther', {
                   count: products.length,
                 })}
               </Typography>
@@ -66,13 +66,13 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 6 }}>
             <CircularProgress />
             <Typography variant="body2" sx={{ mt: 1.5, color: Colors.OnSurfaceVariant }}>
-              {messages.text('products.loading')}
+              {messages.text('home.loadingProducts')}
             </Typography>
           </Box>
         ) : products.length === 0 ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
             <Typography variant="body1" sx={{ color: Colors.OnSurfaceVariant }}>
-              {messages.text('products.empty')}
+              {messages.text('home.noProducts')}
             </Typography>
           </Box>
         ) : (

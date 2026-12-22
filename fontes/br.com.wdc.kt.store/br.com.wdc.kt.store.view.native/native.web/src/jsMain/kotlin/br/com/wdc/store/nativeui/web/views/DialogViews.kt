@@ -144,7 +144,7 @@ val AlertView = FC<ScopeProps<AlertScope<*>>> { props ->
             autoFocus = true
             onClick = { safeCall { scope.onClose() } }
             sx { borderRadius = StoreTokens.Radius.Md.px; textTransform = None.none }
-            +messages.commonOk()
+            +messages.alertOk()
         }
     }
 }

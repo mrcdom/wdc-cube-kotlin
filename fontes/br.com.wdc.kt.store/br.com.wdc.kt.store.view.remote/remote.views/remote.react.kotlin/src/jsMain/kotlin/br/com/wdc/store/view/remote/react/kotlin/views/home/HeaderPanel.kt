@@ -157,7 +157,7 @@ private fun ChildrenBuilder.brand(titleVariant: TypographyVariant, captionSize: 
         Typography {
             variant = titleVariant
             sx { fontWeight = FontWeight.bold; color = NamedColor.white }
-            +messages.commonAppName()
+            +messages.appName()
         }
         Typography {
             variant = TypographyVariant.caption

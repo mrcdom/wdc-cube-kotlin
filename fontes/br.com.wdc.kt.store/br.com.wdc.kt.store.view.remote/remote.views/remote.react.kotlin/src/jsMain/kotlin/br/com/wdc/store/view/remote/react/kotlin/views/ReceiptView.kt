@@ -82,7 +82,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                             Typography {
                                 variant = TypographyVariant.subtitle1
                                 sx { fontWeight = medium; color = StoreColors.SuccessColor.unsafeCast<Color>() }
-                                +messages.receiptPurchaseCompleted()
+                                +messages.receiptCompleted()
                             }
                         }
                     }
@@ -121,17 +121,17 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.caption
                         sx { flex = Flex(number(1.0), number(1.0), 0.px); color = muted }
-                        +messages.receiptColumnItem()
+                        +messages.receiptItem()
                     }
                     Typography {
                         variant = TypographyVariant.caption
                         sx { width = 50.px; textAlign = TextAlign.center; color = muted }
-                        +messages.receiptColumnQty()
+                        +messages.receiptQuantity()
                     }
                     Typography {
                         variant = TypographyVariant.caption
                         sx { width = 100.px; textAlign = TextAlign.right; color = muted }
-                        +messages.receiptColumnAmount()
+                        +messages.receiptPrice()
                     }
                 }
 
@@ -185,7 +185,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.subtitle1
                         sx { color = muted }
-                        +messages.commonTotal()
+                        +messages.cartTotal()
                     }
                     Box {
                         sx {
@@ -209,7 +209,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                         startIcon = ArrowBack.create()
                         onClick = { bridge.submit(props.vsid, ON_OPEN_PRODUCTS) }
                         sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none; fontWeight = medium }
-                        +messages.commonContinueShopping()
+                        +messages.cartContinueShopping()
                     }
                 }
             }

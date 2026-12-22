@@ -76,7 +76,7 @@ class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractVi
         })
 
         // Back button (visible in empty state, aligned right below empty message)
-        backButton = button(messages.commonContinueShopping()) {
+        backButton = button(messages.cartContinueShopping()) {
             setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
             titleLabel?.font = UIFont.systemFontOfSize(FontSize.Body.pt)
             setImage(StoreIcons.arrowBack(18.0, StoreColors.Primary), forState = UIControlStateNormal)
@@ -150,7 +150,7 @@ class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractVi
                         ))
                     }) {
                         label {
-                            text = messages.commonTotal()
+                            text = messages.cartTotal()
                             font = UIFont.systemFontOfSize(FontSize.BodyLarge.pt)
                             textColor = StoreColors.OnSurfaceVariant
                             NSLayoutConstraint.activateConstraints(listOf(
@@ -190,7 +190,7 @@ class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractVi
                             heightAnchor.constraintEqualToConstant(48.0)
                         ))
                     }) {
-                        buyButton = button(messages.cartBuy()) {
+                        buyButton = button(messages.cartCheckout()) {
                             setTitleColor(UIColor.whiteColor, forState = UIControlStateNormal)
                             backgroundColor = StoreColors.PriceColor
                             layer.cornerRadius = Radius.Md.pt
@@ -203,7 +203,7 @@ class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractVi
                                 heightAnchor.constraintEqualToConstant(48.0)
                             ))
                         }
-                        button(messages.commonContinueShopping()) {
+                        button(messages.cartContinueShopping()) {
                             setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
                             titleLabel?.font = UIFont.systemFontOfSize(FontSize.Body.pt)
                             setImage(StoreIcons.arrowBack(18.0, StoreColors.Primary), forState = UIControlStateNormal)

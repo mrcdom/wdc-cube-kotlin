@@ -24,7 +24,6 @@ import br.com.wdc.store.view.compose.bridge.RenderSlot
 import br.com.wdc.store.view.compose.components.StoreLogoHeader
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 private val COMPACT_BREAKPOINT = 518.dp
 
@@ -76,7 +75,7 @@ fun HomeView(scope: HomeScope) {
                 if (isCompact) {
                     // Tabs for mobile
                     var selectedTab by remember { mutableIntStateOf(0) }
-                    val tabTitles = listOf(messages.homeTabProducts() to Icons.Filled.ShoppingBag, messages.homeTabPurchases() to Icons.Filled.Inventory2)
+                    val tabTitles = listOf(messages.homeProducts() to Icons.Filled.ShoppingBag, messages.homeHistory() to Icons.Filled.Inventory2)
 
                     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                         PrimaryTabRow(

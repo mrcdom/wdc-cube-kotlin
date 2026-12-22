@@ -111,7 +111,7 @@ val LoginView = FC<ScopeProps<LoginScope>> { props ->
                         Typography {
                             variant = TypographyVariant.h5
                             sx { fontWeight = FontWeight.bold }
-                            +messages.commonAppName()
+                            +messages.appName()
                         }
                         Typography {
                             variant = TypographyVariant.caption

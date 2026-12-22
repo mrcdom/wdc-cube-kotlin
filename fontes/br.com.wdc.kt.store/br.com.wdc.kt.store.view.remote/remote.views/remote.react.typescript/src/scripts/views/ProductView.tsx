@@ -67,7 +67,7 @@ function stripHtml(html: string): string {
 }
 
 class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
-  /** The price being typed: client-side state, sent as `p.price` with "Change Price". */
+  /** The price being typed: client-side state, sent as `p.price` with "Change price". */
   private newPrice = ''
 
   override render() {
@@ -169,7 +169,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
                 {/* Quantity selector */}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
-                    {messages.text('product.quantity')}
+                    {messages.text('cart.quantity')}
                   </Typography>
                   <Paper
                     elevation={0}

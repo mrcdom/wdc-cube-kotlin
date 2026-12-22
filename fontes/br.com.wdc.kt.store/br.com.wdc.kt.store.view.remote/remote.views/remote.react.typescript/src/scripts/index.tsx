@@ -24,8 +24,8 @@ import { AlertView, ConfirmView } from './views/DialogViews'
 bridge.setStorageNamespace('store.react:')
 
 // the bridge's own alerts (a page older than the host, a session taken over by another tab) in the user's language too
-bridge.setOutdatedMessage(messages.text('browser.outdated'))
-bridge.setTakenOverMessage(messages.text('browser.takenOver'))
+bridge.setOutdatedMessage(messages.text('connection.outdatedPage'))
+bridge.setTakenOverMessage(messages.text('connection.replacedPage'))
 
 bridge.registerComponents(
   BrowserView,

@@ -127,7 +127,7 @@ class HomeViewIos(app: IosNativeStoreApplication, scope: HomeScope) : AbstractVi
                         size(logoIv, width = 20.0, height = 20.0)
                     }
                     val compactBrandLabel = label {
-                        text = messages.commonAppName()
+                        text = messages.appName()
                         font = UIFont.boldSystemFontOfSize(FontSize.Title.pt)
                         textColor = UIColor.whiteColor
                         NSLayoutConstraint.activateConstraints(listOf(
@@ -239,7 +239,7 @@ class HomeViewIos(app: IosNativeStoreApplication, scope: HomeScope) : AbstractVi
                     size(logoIv, width = 22.0, height = 22.0)
                 }
                 val wideBrandLabel = label {
-                    text = messages.commonAppName()
+                    text = messages.appName()
                     font = UIFont.boldSystemFontOfSize(18.0)
                     textColor = UIColor.whiteColor
                     NSLayoutConstraint.activateConstraints(listOf(
@@ -336,7 +336,7 @@ class HomeViewIos(app: IosNativeStoreApplication, scope: HomeScope) : AbstractVi
                 heightAnchor.constraintEqualToConstant(48.0)
             ))
         }) {
-            productsTab = button(messages.homeTabProducts().uppercase()) {
+            productsTab = button(messages.homeProducts().uppercase()) {
                 setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
                 titleLabel?.font = UIFont.boldSystemFontOfSize(FontSize.Body.pt)
                 setImage(StoreIcons.shoppingBag(22.0, StoreColors.Primary), forState = UIControlStateNormal)
@@ -347,7 +347,7 @@ class HomeViewIos(app: IosNativeStoreApplication, scope: HomeScope) : AbstractVi
                     centerYAnchor.constraintEqualToAnchor(parent().centerYAnchor)
                 ))
             }
-            purchasesTab = button(messages.homeTabPurchases().uppercase()) {
+            purchasesTab = button(messages.homeHistory().uppercase()) {
                 setTitleColor(StoreColors.OnSurfaceVariant, forState = UIControlStateNormal)
                 titleLabel?.font = UIFont.systemFontOfSize(FontSize.Body.pt)
                 setImage(StoreIcons.inventory(22.0, StoreColors.OnSurfaceVariant), forState = UIControlStateNormal)

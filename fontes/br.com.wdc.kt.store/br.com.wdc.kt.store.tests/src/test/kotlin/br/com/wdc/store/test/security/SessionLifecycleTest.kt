@@ -9,7 +9,7 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorSessionExpired
+import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
@@ -190,7 +190,7 @@ class AppSessionLifecycleTest {
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         val login = untilTheLogin()
-        withTimeout(5_000) { while (login.scope.error?.message != Message.errorSessionExpired()) delay(10) }
+        withTimeout(5_000) { while (login.scope.error?.message != Message.errorSigninSessionEnded()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
         assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))

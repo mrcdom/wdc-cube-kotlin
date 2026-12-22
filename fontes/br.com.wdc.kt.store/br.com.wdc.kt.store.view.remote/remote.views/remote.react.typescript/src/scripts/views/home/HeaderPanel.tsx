@@ -54,7 +54,7 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
               </Avatar>
               <Box sx={{ position: 'relative' }}>
                 <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#fff' }}>
-                  {messages.text('common.appName')}
+                  {messages.text('app.name')}
                 </Typography>
                 <Typography
                   variant="caption"
@@ -122,7 +122,7 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
 
           <Box sx={{ position: 'relative' }}>
             <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#fff' }}>
-              {messages.text('common.appName')}
+              {messages.text('app.name')}
             </Typography>
             <Typography
               variant="caption"

@@ -13,10 +13,10 @@ import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorProductCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
+import br.com.wdc.store.presentation.i18n.errorHomeProductNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeProductRequired
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptRequired
 import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
@@ -259,19 +259,19 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     }
 
     private fun alertProductNotFound() {
-        scope.error = ScopeError(3, Message.errorProductCodeNotFound())
+        scope.error = ScopeError(3, Message.errorHomeProductNotFound())
     }
 
     private fun alertPurchaseNotFound() {
-        scope.error = ScopeError(5, Message.errorReceiptCodeNotFound())
+        scope.error = ScopeError(5, Message.errorHomeReceiptNotFound())
     }
 
     private fun alertProductIdRequired() {
-        scope.error = ScopeError(6, Message.errorProductCodeRequired())
+        scope.error = ScopeError(6, Message.errorHomeProductRequired())
     }
 
     private fun alertPurchaseIdRequired() {
-        scope.error = ScopeError(7, Message.errorReceiptCodeRequired())
+        scope.error = ScopeError(7, Message.errorHomeReceiptRequired())
     }
 
     // :: Slots

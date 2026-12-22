@@ -135,7 +135,7 @@ val CartView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.subtitle1
                         sx { color = muted }
-                        +messages.commonTotal()
+                        +messages.cartTotal()
                     }
                     Box {
                         sx {
@@ -166,7 +166,7 @@ val CartView = FC<RemoteViewProps> { props ->
                     startIcon = ArrowBack.create()
                     onClick = { bridge.submit(props.vsid, ON_OPEN_PRODUCTS) }
                     sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
-                    +messages.commonContinueShopping()
+                    +messages.cartContinueShopping()
                 }
                 if (rows.isNotEmpty()) {
                     Button {
@@ -180,7 +180,7 @@ val CartView = FC<RemoteViewProps> { props ->
                             fontSize = StoreTokens.FontSize.BodyLarge.px
                             backgroundColor = StoreColors.PriceColor.unsafeCast<BackgroundColor>()
                         }
-                        +messages.cartBuy()
+                        +messages.cartCheckout()
                     }
                 }
             }

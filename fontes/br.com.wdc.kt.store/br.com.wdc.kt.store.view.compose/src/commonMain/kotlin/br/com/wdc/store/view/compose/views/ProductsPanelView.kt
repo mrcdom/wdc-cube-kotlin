@@ -48,7 +48,7 @@ fun ProductsPanelView(scope: ProductsPanelScope) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                messages.productsTitle(),
+                messages.homeProducts(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -59,7 +59,7 @@ fun ProductsPanelView(scope: ProductsPanelScope) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        if (products.size == 1) messages.commonItemCountOne(products.size) else messages.commonItemCountOther(products.size),
+                        if (products.size == 1) messages.homeItemCountOne(products.size) else messages.homeItemCountOther(products.size),
                         modifier = Modifier.padding(horizontal = StoreTokens.Spacing.Md.dp, vertical = StoreTokens.Spacing.Xs.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -82,7 +82,7 @@ fun ProductsPanelView(scope: ProductsPanelScope) {
                     )
                     Spacer(Modifier.height(StoreTokens.Spacing.Md.dp))
                     Text(
-                        messages.productsLoading(),
+                        messages.homeLoadingProducts(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -91,7 +91,7 @@ fun ProductsPanelView(scope: ProductsPanelScope) {
         } else if (products.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    messages.productsEmpty(),
+                    messages.homeNoProducts(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

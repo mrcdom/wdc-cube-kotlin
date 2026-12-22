@@ -68,7 +68,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
                     variant="subtitle1"
                     sx={{ fontWeight: StoreTokens.fontWeight.medium, color: Colors.SuccessColor }}
                   >
-                    {messages.text('receipt.purchaseCompleted')}
+                    {messages.text('receipt.completed')}
                   </Typography>
                 </Stack>
               </Paper>
@@ -95,13 +95,13 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
             {/* Items header */}
             <Stack direction="row" sx={{ justifyContent: 'space-between', px: 0.5 }}>
               <Typography variant="caption" sx={{ flex: '1 1 0', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnItem')}
+                {messages.text('receipt.item')}
               </Typography>
               <Typography variant="caption" sx={{ width: 50, textAlign: 'center', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnQty')}
+                {messages.text('receipt.quantity')}
               </Typography>
               <Typography variant="caption" sx={{ width: 100, textAlign: 'right', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnAmount')}
+                {messages.text('receipt.price')}
               </Typography>
             </Stack>
 
@@ -140,7 +140,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
             <Divider />
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
               <Typography variant="subtitle1" sx={{ color: Colors.OnSurfaceVariant }}>
-                {messages.text('common.total')}
+                {messages.text('cart.total')}
               </Typography>
               <Box sx={{ bgcolor: Colors.PriceBackground, borderRadius: '10px', px: 1.75, py: 0.75 }}>
                 <Typography variant="h6" sx={{ fontWeight: 'bold', fontSize: 22, color: Colors.PriceColor }}>
@@ -162,7 +162,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
                 }}
                 startIcon={<ArrowBackIcon />}
               >
-                {messages.text('common.continueShopping')}
+                {messages.text('cart.continueShopping')}
               </Button>
             </Stack>
           </Stack>

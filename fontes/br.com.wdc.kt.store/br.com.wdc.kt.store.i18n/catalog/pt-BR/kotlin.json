@@ -1,0 +1,17 @@
+{
+  "cart.itemPriceTimesQuantity": "{price} × {quantity,number}",
+  "cart.remove": "Remover",
+  "connection.uriNotReachable": "O endereço {uri} não está acessível",
+  "error.cart.productMalformed": "Código de produto malformado.",
+  "home.cart": "Carrinho",
+  "home.greeting": "Olá, {name}",
+  "home.itemCountOne": "{count,number} item",
+  "home.itemCountOther": "{count,number} itens",
+  "home.loadingProducts": "Carregando produtos...",
+  "home.noPurchases": "Nenhuma compra ainda",
+  "home.pageOf": "{page,number} / {pages,number}",
+  "product.loading": "Carregando produto...",
+  "quantity.decrease": "Diminuir",
+  "quantity.increase": "Aumentar",
+  "receipt.quantityTimes": "{quantity,number}x"
+}

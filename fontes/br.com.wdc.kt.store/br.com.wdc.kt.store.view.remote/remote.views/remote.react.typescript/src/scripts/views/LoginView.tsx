@@ -68,7 +68,7 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
 
                 <Box sx={{ position: 'relative' }}>
                   <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-                    {messages.text('common.appName')}
+                    {messages.text('app.name')}
                   </Typography>
                   <Typography
                     variant="caption"

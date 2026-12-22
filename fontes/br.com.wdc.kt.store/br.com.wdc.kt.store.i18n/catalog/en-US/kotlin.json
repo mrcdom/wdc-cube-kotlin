@@ -1,0 +1,17 @@
+{
+  "cart.itemPriceTimesQuantity": "{price} × {quantity,number}",
+  "cart.remove": "Remove",
+  "connection.uriNotReachable": "The URI {uri} is not reachable",
+  "error.cart.productMalformed": "Malformed product code.",
+  "home.cart": "Cart",
+  "home.greeting": "Hello, {name}",
+  "home.itemCountOne": "{count,number} item",
+  "home.itemCountOther": "{count,number} items",
+  "home.loadingProducts": "Loading products...",
+  "home.noPurchases": "No purchases yet",
+  "home.pageOf": "{page,number} / {pages,number}",
+  "product.loading": "Loading product...",
+  "quantity.decrease": "Decrease",
+  "quantity.increase": "Increase",
+  "receipt.quantityTimes": "{quantity,number}x"
+}
