@@ -24,7 +24,7 @@ class HostileClientTest {
         JsonInputFactory.installCommon()
     }
 
-    private val app = RemoteRootPresenter("hostile-client-test")
+    private val app = RemoteRootPresenter("hostile-client-test", TEST_SECURITY)
     private val sent = ArrayList<String>()
 
     @AfterTest

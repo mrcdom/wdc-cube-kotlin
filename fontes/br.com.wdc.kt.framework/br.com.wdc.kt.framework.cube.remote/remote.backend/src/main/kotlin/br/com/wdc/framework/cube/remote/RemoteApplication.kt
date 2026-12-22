@@ -9,8 +9,8 @@ import br.com.wdc.framework.commons.log.Log
  * [remote].
  *
  * ```kotlin
- * class ShopRemoteApplication(id: String) : ShopRootPresenter(), RemoteApplication {
- *     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
+ * class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopRootPresenter(), RemoteApplication {
+ *     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)
  *
  *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
  *         logger.error(message, e)

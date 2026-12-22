@@ -31,7 +31,7 @@ class RemoteClientStorageTest {
     private class PageScope : Scope()
 
     private class StoringApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "c5000000000a"), content = PageScope())
+        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "c5000000000a"), content = PageScope(), security = TEST_SECURITY)
 
         override fun clientSessionStore() = remote.clientStorage.session()
 
@@ -44,7 +44,7 @@ class RemoteClientStorageTest {
         override fun updateHistory() = remote.updateHistory()
     }
 
-    private val registry = RemoteApplicationRegistry(::StoringApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::StoringApplication)
     private val app = registry.getOrCreate("client-storage", emptyMap()) as StoringApplication
     private val got = ArrayList<String>()
     private var failing = false

@@ -4,7 +4,7 @@ The WDC Store as a remote application. The remote backend itself is the framewor
 
 - `RemoteRootPresenter` — the Store's root presenter as a `RemoteApplication`: it holds the session's `RemoteApplicationSupport` and supplies what is the Store's:
   - the vid of each of its scopes (`VIDS`, read from each scope's `VID`);
-  - its registry (`REGISTRY`, which the backend gives to `DispatcherController` and starts the cleanup and the flush of);
+  - its registry (`registry(security)`: the backend makes one with the key it derives from the JWT secret, gives it to `DispatcherController` and `SessionInitController`, and starts its cleanup and flush);
   - that a signed-in user's session outlives its connection (`keepsSessionWithoutConnection`);
   - its actions, run in process (`actions`, a `LocalActionRunner` over `StoreApiImpls.invoker`) for the user the access token of its API session names, with the session's roles (`StoreCaller.of`; `RootPresenter.session`, which it holds like any client: its sign-in keeps its session, and an expired token is renewed the same way);
   - the sign-out of its user when the user's sessions are ended (`signOutUser`), or when a notice of that may have been missed (`signOutUserIfChanged`); both run as an action of the application (`launchNavigation`) and ask the server whether the session still stands (`signOutIfChanged`, `SessionQuery`): one the server ended forgets the user and goes to the login saying the session expired, and a page signed in after the change stays ([ADR 0036](../../../../docs/adr/0036-a-remote-view-follows-its-user.md), [ADR 0046](../../../../docs/adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md));

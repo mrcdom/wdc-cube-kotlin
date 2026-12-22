@@ -14,11 +14,11 @@ import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.test.hostile.HostileJson
 import br.com.wdc.store.test.util.HostErrorLog
+import br.com.wdc.store.test.util.REMOTE_APPS
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import io.javalin.Javalin
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -27,12 +27,12 @@ import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
-import kotlin.test.fail
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
 
 /**
  * A signed-in user opens a product, adds it to the cart and buys it, while the connection drops right after a step is
@@ -56,9 +56,9 @@ class RemoteChannelFaultProperties {
         @JvmStatic
         @BeforeAll
         fun startHost() {
-            host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
+            host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             // as in the backend: what changes outside a request (a load off the turn) is pushed
-            RemoteRootPresenter.REGISTRY.startFlushing()
+            REMOTE_APPS.startFlushing()
             errors.start()
         }
 
@@ -66,7 +66,7 @@ class RemoteChannelFaultProperties {
         @AfterAll
         fun stopHost() {
             errors.stop()
-            RemoteRootPresenter.REGISTRY.stopFlushing()
+            REMOTE_APPS.stopFlushing()
             host.stop()
         }
     }
@@ -117,7 +117,7 @@ class RemoteChannelFaultProperties {
             if (logged.isNotEmpty()) fail("the host logged errors: $logged")
         } finally {
             client.close()
-            RemoteRootPresenter.REGISTRY.get(sessionId)?.release()
+            REMOTE_APPS.get(sessionId)?.release()
         }
     }
 
@@ -198,7 +198,7 @@ class RemoteChannelFaultProperties {
                     if (problems.isNotEmpty()) fail(problems.joinToString("\n") + "\nsteps: $story")
                 } finally {
                     client.close()
-                    RemoteRootPresenter.REGISTRY.get(sessionId)?.release()
+                    REMOTE_APPS.get(sessionId)?.release()
                 }
             }
         }

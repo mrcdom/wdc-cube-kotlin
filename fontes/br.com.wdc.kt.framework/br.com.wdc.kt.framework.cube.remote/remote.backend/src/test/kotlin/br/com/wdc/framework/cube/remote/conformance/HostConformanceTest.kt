@@ -10,8 +10,9 @@ import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteProtocol
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.cube.remote.RemoteProtocol
+import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.WebSocketConnection
 import com.google.gson.Gson
 import com.google.gson.JsonElement
@@ -72,6 +73,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(emptyList())
         this,
         mapOf(CounterScope::class to "c0ffee000001", RowScope::class to "c0ffee000002"),
         content = counter.scope,
+        security = TEST_SECURITY,
     )
 
     override fun updateHistory() = remote.updateHistory()
@@ -99,7 +101,7 @@ class HostConformanceTest {
     }
 
     private fun run(fixture: JsonObject) {
-        val registry = RemoteApplicationRegistry(::ConformanceApplication)
+        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
         val app = registry.getOrCreate("conformance-${System.nanoTime()}", emptyMap()) as ConformanceApplication
         val sent = ArrayList<String>()
         app.remote.wsSession = object : WebSocketConnection {

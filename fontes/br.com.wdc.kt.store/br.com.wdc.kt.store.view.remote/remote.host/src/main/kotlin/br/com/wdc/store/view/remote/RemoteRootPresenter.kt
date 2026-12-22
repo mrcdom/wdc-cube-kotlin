@@ -6,6 +6,7 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.api.server.LocalActionRunner
@@ -38,7 +39,7 @@ import kotlinx.coroutines.launch
  * text of an unexpected error. It holds an API session like any client ([session]): its actions run here, for the
  * user its access token names.
  */
-class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
+class RemoteRootPresenter(id: String, security: RemoteAppSecurity) : RootPresenter(), RemoteApplication {
 
     companion object {
         /** Where the sign-outs of released pages run: in this process, on blocking calls to the database. */
@@ -71,11 +72,12 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
             AlertScope::class to ALERT_VID,
         )
 
-        /** The Store's remote sessions. */
-        val REGISTRY = RemoteApplicationRegistry(::RemoteRootPresenter)
+        /** The Store's remote sessions, signed with [security]: one registry per host. */
+        fun registry(security: RemoteAppSecurity): RemoteApplicationRegistry =
+            RemoteApplicationRegistry(security) { id -> RemoteRootPresenter(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
+    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)
 
     /** The tab's storage, in the user's browser: the saved cart. */
     override fun clientSessionStore(): ClientStorage = remote.clientStorage.session()

@@ -85,14 +85,14 @@ class RemoteDataSecurityTest {
 
     @Test
     fun sessionIds_andAddresses_areSignedByTheHostAlone() {
-        val id = RemoteAppSecurity.newSessionId()
-        assertTrue(RemoteAppSecurity.isSessionId(id))
-        assertFalse(RemoteAppSecurity.isSessionId(id.substringBefore('.') + ".forged"))
-        assertFalse(RemoteAppSecurity.isSessionId("no-signature"))
+        val id = TEST_SECURITY.newSessionId()
+        assertTrue(TEST_SECURITY.isSessionId(id))
+        assertFalse(TEST_SECURITY.isSessionId(id.substringBefore('.') + ".forged"))
+        assertFalse(TEST_SECURITY.isSessionId("no-signature"))
 
-        val signature = RemoteAppSecurity.sign("home?pr-id=1")
-        assertTrue(RemoteAppSecurity.verify("home?pr-id=1", signature))
-        assertFalse(RemoteAppSecurity.verify("home?pr-id=2", signature))
+        val signature = TEST_SECURITY.sign("home?pr-id=1")
+        assertTrue(TEST_SECURITY.verify("home?pr-id=1", signature))
+        assertFalse(TEST_SECURITY.verify("home?pr-id=2", signature))
     }
 
     @Test

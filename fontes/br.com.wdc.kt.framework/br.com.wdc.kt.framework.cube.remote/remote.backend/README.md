@@ -9,7 +9,7 @@ Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-backend:0
 ## How an application uses it
 
 ```kotlin
-class ShopRemoteApplication(id: String) : ShopRootPresenter(), RemoteApplication {
+class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopRootPresenter(), RemoteApplication {
 
     companion object {
         /** The client component that paints each scope: its id in the protocol (each scope declares its own). */
@@ -18,10 +18,12 @@ class ShopRemoteApplication(id: String) : ShopRootPresenter(), RemoteApplication
             OrderScope::class to OrderScope.VID,
         )
 
-        val REGISTRY = RemoteApplicationRegistry(::ShopRemoteApplication)
+        /** One per host: the ids it hands out, and the addresses of its sessions, are signed with [security]. */
+        fun registry(security: RemoteAppSecurity) =
+            RemoteApplicationRegistry(security) { id -> ShopRemoteApplication(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
+    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)
 
     // a signed-in user's session waits for the client to reconnect
     override fun keepsSessionWithoutConnection() = user != null
@@ -44,8 +46,9 @@ class ShopRemoteApplication(id: String) : ShopRootPresenter(), RemoteApplication
 }
 
 // in the server (the routes: framework-cube-remote-backend-javalin, or your own over another web server)
-ShopRemoteApplication.REGISTRY.startFlushing()           // pushes changes made outside a client message
-ShopRemoteApplication.REGISTRY.startCleanup(executor)    // releases the sessions whose client went away
+val registry = ShopRemoteApplication.registry(RemoteAppSecurity(secret)) // secret: at least 32 bytes, kept by the server
+registry.startFlushing()                                 // pushes changes made outside a client message
+registry.startCleanup(executor)                          // releases the sessions whose client went away
 ```
 
 ## Main classes
@@ -60,7 +63,7 @@ ShopRemoteApplication.REGISTRY.startCleanup(executor)    // releases the session
 | `RemoteViewImpl` | The remote view of any scope, known by `"<vid>:<n>"`. Writing it is drawing it: whole the first time, then a patch of what changed since its last write (`writtenAt`), or nothing; `resend()` makes the next one whole (a new connection, an answer that did not go) and `redraw()` also marks it dirty (what the client sent was not taken). It keeps the views it refers to by field and releases the ones it no longer refers to (in cascade, once no view holds them), and their ids go to the client in `releasedViews`. |
 | `RemoteViewHost` | What a view needs from its session (`viewOf`, `markDirty`, …); `RemoteApplicationSupport` is the real one. |
 | `BrowserScope`, `RemoteBrowserPresenter` | The client's browser tab, its top view (`7b32e816a191:0`): the alert (`alert(action, code, args…)`: the client turns the code and its arguments into a text; `alertUnexpectedError(message)` sends the code `-1`, a text as it is), the application's root scope (`contentViewId`), start (`-1`), history (`-2`), the alert's OK (`1`), keep-alive (`2`). |
-| `RemoteAppSecurity` | The host's signatures: HMAC-SHA256 of the session ids (`newSessionId`, `isSessionId`) and of the navigation addresses (`sign`, `verify`), each in a domain of its own (a prefix in what is signed), so that a signed address — which every client is handed — never makes a session id. The key is random per process; several instances serving the same clients share one with `useKey` (at least 32 bytes; the WDC Store's backend derives it from `security.jwt.secret`, `RemoteSigningKey`, so its instances accept each other's ids). Only the server signs and checks: there is no public key. `logName(id)` is how a session id goes to a log: the start of its random part, never the whole id, which is what lets a socket take the session. |
+| `RemoteAppSecurity` | The host's signatures: HMAC-SHA256 of the session ids (`newSessionId`, `isSessionId`) and of the navigation addresses (`sign`, `verify`), each in a domain of its own (a prefix in what is signed), so that a signed address — which every client is handed — never makes a session id. One per host, with the key it is given (`RemoteAppSecurity(secret)`, at least 32 bytes; `RemoteAppSecurity.newKey()` makes a random one for a host that alone serves its clients): two hosts in one process sign each with its own. The registry holds it (`security`) and gives it to the routes; each session is given it too. Several instances serving the same clients are given the same secret (the WDC Store's backend derives it from `security.jwt.secret`, `RemoteSigningKey`, so its instances accept each other's ids). Only the server signs and checks: there is no public key. `logName(id)` is how a session id goes to a log: the start of its random part, never the whole id, which is what lets a socket take the session. |
 | `RemoteDataSecurity` | A session's cipher for sensitive values (a typed password), on top of TLS: each connection agrees on an AES-256-GCM key by ECDH P-256 (`handshake(clientKey)` returns the `serverKey`) and HKDF-SHA256 (salt = the session id, info `wdc-cube-remote/aes-256-gcm/v1`); every value carries a random IV of its own, `Base64(IV ‖ ciphertext and tag)`. No long-lived key: forward secrecy. `b64Decipher` answers a value that does not decipher with a `ClientInputException`: the client's mistake, discarded. |
 | `WebSocketConnection` | Where a session sends its messages: the web server's socket. The routes hand each message over with the connection it came on (`remote.receive(connection, request)`: the connection becomes the session's with its handshake, and a message of any other is not read), and let go of it when it closes or another takes its place (`remote.detach(connection)`, which does so only if it is still the one attached). `isOpen` (true unless the implementation says otherwise) tells whether the socket can still carry a message: a session attached to a closed one is held by nothing, and expires. |
 

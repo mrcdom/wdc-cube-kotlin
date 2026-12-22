@@ -25,7 +25,7 @@ internal class TestRemoteApplication(id: String) : CubeApplication(emptyList()),
 
     val page = PageScope()
 
-    override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page)
+    override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page, security = TEST_SECURITY)
 
     val alerts = ArrayList<String>()
 
@@ -50,7 +50,7 @@ class ExpiredApplicationsTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::TestRemoteApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
 
     private val ids = mutableListOf<String>()
 
@@ -67,6 +67,14 @@ class ExpiredApplicationsTest {
         assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "#home?sign=b")))
         assertNull(RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "")))
         assertNull(RemoteApplicationRegistry.initialPath(emptyMap()))
+    }
+
+    @Test
+    fun aSessionThatSignsWithAnotherKeyThanItsRegistry_isRefused() {
+        // the id is checked with the registry's key, the session's addresses with its own: they must be one
+        val other = RemoteApplicationRegistry(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }
+        assertFailsWith<IllegalStateException> { other.getOrCreate("another-key", emptyMap()) }
+        assertNull(other.get("another-key"), "the registry keeps no session it refused")
     }
 
     @Test
@@ -179,7 +187,8 @@ class ExpiredApplicationsTest {
             app = this,
             vids = mapOf(TestRemoteApplication.PageScope::class to "0123456789ab"),
             content = TestRemoteApplication.PageScope(),
-        )
+        security = TEST_SECURITY,
+    )
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
             throw IllegalStateException("nowhere to go")
@@ -196,7 +205,7 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
         val made = ArrayList<StuckApplication>()
-        val stuck = RemoteApplicationRegistry { id -> StuckApplication(id).also { made += it } }
+        val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
 
         // made by the handshake, it starts with the first message after it
         val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication

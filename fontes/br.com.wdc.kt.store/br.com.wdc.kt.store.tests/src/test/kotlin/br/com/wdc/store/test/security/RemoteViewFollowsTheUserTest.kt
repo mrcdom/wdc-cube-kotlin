@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.security
 
-import kotlin.test.assertFailsWith
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.StoreTransactions
@@ -14,6 +13,7 @@ import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.REMOTE_APPS
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.RestTestEnvironment
@@ -23,8 +23,13 @@ import br.com.wdc.store.view.remote.RemoteUserSessions
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.javalin.Javalin
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,10 +37,6 @@ import kotlin.test.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * A remote view is signed in as its user on the server, with no token to refuse. When the user's sessions are ended —
@@ -63,16 +64,16 @@ class RemoteViewFollowsTheUserTest {
         @JvmStatic
         @BeforeAll
         fun startHost() {
-            host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
-            RemoteRootPresenter.REGISTRY.startFlushing()
-            following = RemoteUserSessions().follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
+            host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
+            REMOTE_APPS.startFlushing()
+            following = RemoteUserSessions(REMOTE_APPS).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
         }
 
         @JvmStatic
         @AfterAll
         fun stopHost() {
             following?.close()
-            RemoteRootPresenter.REGISTRY.stopFlushing()
+            REMOTE_APPS.stopFlushing()
             host.stop()
         }
     }
@@ -80,7 +81,7 @@ class RemoteViewFollowsTheUserTest {
     /** A browser tab on a remote view, and the application the host keeps for it. */
     private class Page(val client: RemoteChannelClient) {
         var requestId = 0L
-        val app: RemoteRootPresenter get() = RemoteRootPresenter.REGISTRY.get(client.sessionId) as RemoteRootPresenter
+        val app: RemoteRootPresenter get() = REMOTE_APPS.get(client.sessionId) as RemoteRootPresenter
     }
 
     private val pages = ArrayList<Page>()
@@ -90,7 +91,7 @@ class RemoteViewFollowsTheUserTest {
         env.logout()
         for (page in pages) {
             page.client.close()
-            RemoteRootPresenter.REGISTRY.get(page.client.sessionId)?.release()
+            REMOTE_APPS.get(page.client.sessionId)?.release()
         }
     }
 

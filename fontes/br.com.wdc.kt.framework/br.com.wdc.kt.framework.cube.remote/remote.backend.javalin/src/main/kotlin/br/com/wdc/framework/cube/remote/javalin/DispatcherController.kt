@@ -39,7 +39,7 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
             val sessionId = ctx.pathParam("id")
             // the id the page got from the host: a random part and the host's signature of it. A socket of any other
             // id is closed before it takes a handler: it must not replace the connection of a session it is not of
-            if (sessionId.isBlank() || !RemoteAppSecurity.isSessionId(sessionId)) {
+            if (sessionId.isBlank() || !registry.security.isSessionId(sessionId)) {
                 LOG.warn("WebSocket connection rejected: invalid session ID signature")
                 ctx.closeSession(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
                 return

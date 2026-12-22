@@ -1,6 +1,5 @@
 package br.com.wdc.framework.cube.remote.javalin
 
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import io.javalin.Javalin
 import java.net.URI
 import java.net.http.HttpClient
@@ -16,7 +15,7 @@ import kotlin.test.assertTrue
 class SessionInitControllerTest {
 
     private val server: Javalin = Javalin.create { config ->
-        SessionInitController.configure(config)
+        SessionInitController.configure(config, TEST_SECURITY)
     }.start("127.0.0.1", 0)
 
     private val http = HttpClient.newHttpClient()
@@ -34,7 +33,7 @@ class SessionInitControllerTest {
         assertEquals("no-cache, no-store", response.headers().firstValue("Cache-Control").orElse(null))
         val id = Regex("""^\{"appId":"([^"]+)"}$""").find(response.body())?.groupValues?.get(1)
             ?: error("not an id: ${response.body()}")
-        assertTrue(RemoteAppSecurity.isSessionId(id), id)
+        assertTrue(TEST_SECURITY.isSessionId(id), id)
         return id
     }
 

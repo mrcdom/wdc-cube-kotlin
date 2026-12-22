@@ -37,7 +37,7 @@ class PendingLoadsTest {
 
         val page = PageScope()
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page)
+        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page, security = TEST_SECURITY)
 
         private val offTurn = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -70,7 +70,7 @@ class PendingLoadsTest {
         val extra = delivery<String> {}.complementary()
     }
 
-    private val registry = RemoteApplicationRegistry(::LoadingApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LoadingApplication)
     private val apps = ArrayList<LoadingApplication>()
 
     @AfterTest

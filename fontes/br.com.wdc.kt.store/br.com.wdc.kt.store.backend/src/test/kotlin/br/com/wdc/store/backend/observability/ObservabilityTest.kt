@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.store.backend.TEST_SECURITY
 import io.javalin.Javalin
 import org.h2.jdbcx.JdbcDataSource
 import java.net.URI
@@ -47,7 +48,7 @@ class ObservabilityTest {
         val observability = Observability(
             token = token,
             dataSource = dataSource,
-            remoteApps = RemoteApplicationRegistry { error("no sessions here") },
+            remoteApps = RemoteApplicationRegistry(TEST_SECURITY) { error("no sessions here") },
             cluster = { null },
         )
         observability.start(cleanUp)

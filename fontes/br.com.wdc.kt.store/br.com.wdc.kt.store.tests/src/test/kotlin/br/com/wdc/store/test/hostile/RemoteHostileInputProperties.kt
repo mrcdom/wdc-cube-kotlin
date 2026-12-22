@@ -5,11 +5,11 @@ import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.test.util.HostErrorLog
+import br.com.wdc.store.test.util.REMOTE_APPS
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import io.javalin.Javalin
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -26,13 +26,13 @@ import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
-import java.util.concurrent.TimeUnit
-import kotlin.test.fail
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.util.concurrent.TimeUnit
+import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
 
 /**
  * The remote channel after a valid handshake, sent messages no client of this project writes — request ids of any
@@ -57,7 +57,7 @@ class RemoteHostileInputProperties {
         @JvmStatic
         @BeforeAll
         fun startHost() {
-            host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
+            host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             errors.start()
         }
 
@@ -144,7 +144,7 @@ class RemoteHostileInputProperties {
                 } finally {
                     reconnected?.close()
                     client.close()
-                    RemoteRootPresenter.REGISTRY.get(client.sessionId)?.release()
+                    REMOTE_APPS.get(client.sessionId)?.release()
                 }
             }
         }

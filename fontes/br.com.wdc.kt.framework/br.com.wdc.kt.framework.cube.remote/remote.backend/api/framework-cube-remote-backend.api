@@ -27,13 +27,18 @@ public final class br/com/wdc/framework/cube/remote/BrowserScope$Companion {
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
-	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
+	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion;
+	public static final field KEY_BYTES I
+	public fun <init> ([B)V
 	public final fun isSessionId (Ljava/lang/String;)Z
-	public final fun logName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun newSessionId ()Ljava/lang/String;
 	public final fun sign (Ljava/lang/String;)Ljava/lang/String;
-	public final fun useKey ([B)V
 	public final fun verify (Ljava/lang/String;Ljava/lang/String;)Z
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion {
+	public final fun logName (Ljava/lang/String;)Ljava/lang/String;
+	public final fun newKey ()[B
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/RemoteApplication {
@@ -50,12 +55,13 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplication$DefaultImp
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Companion;
 	public static final field FLUSH_INTERVAL_MS J
-	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function1;)V
 	public final fun applications ()Ljava/util/List;
 	public final fun arrived (Ljava/lang/String;)V
 	public final fun get (Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getActiveSessionCount ()I
 	public final fun getOrCreate (Ljava/lang/String;Ljava/util/Map;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
+	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
 	public final fun messageHandled (JZ)V
 	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
 	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Ljava/lang/AutoCloseable;
@@ -74,8 +80,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Co
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : br/com/wdc/framework/cube/remote/RemoteViewHost {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport$Companion;
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Ljava/util/Map;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun claimIfIdle ()Z
 	public final fun deliveriesSettled ()V
@@ -88,6 +94,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public final fun getClientStorage ()Lbr/com/wdc/framework/cube/remote/RemoteClientStorage;
 	public final fun getDataSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteDataSecurity;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
 	public final fun getUri ()Ljava/lang/String;
 	public final fun getWsSession ()Lbr/com/wdc/framework/cube/remote/WebSocketConnection;
 	public final fun isExpired (J)Z

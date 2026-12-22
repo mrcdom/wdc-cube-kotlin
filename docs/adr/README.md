@@ -16,7 +16,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0008](0008-remote-transactions-over-rest.md) | Remote transactions over REST | Accepted; its `begin` superseded by [0024](0024-a-call-is-carried-out-once.md), its limits by [0025](0025-one-remote-transaction-per-user-at-a-time.md); superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0009](0009-suspending-http-on-every-client.md) | HTTP suspends on every client; the remote transaction goes with the coroutine | Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0010](0010-server-driven-remote-views.md) | Server-driven remote views, independent of UI and server technology | Accepted |
-| [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted; amended by [0058](0058-each-tab-asks-for-its-own-session-id.md) |
+| [0011](0011-remote-channel-security.md) | The remote channel: a key agreed per connection, signatures by HMAC | Accepted; amended by [0058](0058-each-tab-asks-for-its-own-session-id.md) and [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) |
 | [0012](0012-scram-sign-in.md) | Sign-in with SCRAM-SHA-256 | Accepted; amended by [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 | [0013](0013-the-server-prices-items.md) | The server decides the price of an item | Accepted; the update's rule moved into the item repository |
 | [0014](0014-explicit-work-directory.md) | The backend runs from an explicit work directory | Accepted |
@@ -74,5 +74,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0066](0066-the-runner-renews-the-session.md) | The runner renews the session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 | [0067](0067-a-work-directory-keeps-its-own-key.md) | A work directory keeps its own key | Accepted; amends [0044](0044-the-store-calls-actions.md) |
 | [0068](0068-the-store-uses-the-names-of-the-java-store.md) | The Store uses the names of the Java Store | Accepted |
+| [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) | A remote host signs with the key it is given | Accepted; amends [0011](0011-remote-channel-security.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -58,7 +58,8 @@ class FailedAnswerTest {
             this,
             mapOf(PageScope::class to "fa0000000001", PanelScope::class to "fa0000000002", BrokenScope::class to "fa0000000003"),
             content = page,
-        )
+        security = TEST_SECURITY,
+    )
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
             logger.error(message, e)
@@ -72,7 +73,7 @@ class FailedAnswerTest {
         }
     }
 
-    private val registry = RemoteApplicationRegistry(::PageApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::PageApplication)
     private val app = registry.getOrCreate("failed-answer", emptyMap()) as PageApplication
     private val got = ArrayList<String>()
     private var failing = false

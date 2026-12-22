@@ -15,7 +15,6 @@ import br.com.wdc.store.backend.supports.WorkDirectory
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
 import br.com.wdc.store.api.rest.StoreApiRoutes
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
@@ -346,13 +345,13 @@ class JavalinApplication(
             config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
         }
 
-        DispatcherController.configure(config, RemoteRootPresenter.REGISTRY)
+        DispatcherController.configure(config, businessContext.remoteApps)
         // the other instances' connections, with cluster.peers
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context
         IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
         // the id each tab asks for before it opens the socket
-        SessionInitController.configure(config)
+        SessionInitController.configure(config, businessContext.remoteApps.security)
 
         config.routes.before { ctx ->
             val path = ctx.path()
@@ -373,7 +372,7 @@ class JavalinApplication(
 
     fun start() {
         try {
-            RemoteRootPresenter.REGISTRY.startFlushing()
+            businessContext.remoteApps.startFlushing()
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
@@ -393,7 +392,7 @@ class JavalinApplication(
      */
     fun stop() {
         stopEach(
-            "remote views" to { RemoteRootPresenter.REGISTRY.stopFlushing() },
+            "remote views" to { businessContext.remoteApps.stopFlushing() },
             "HTTP server" to {
                 app.stop()
                 LOG.info("Javalin server stopped")

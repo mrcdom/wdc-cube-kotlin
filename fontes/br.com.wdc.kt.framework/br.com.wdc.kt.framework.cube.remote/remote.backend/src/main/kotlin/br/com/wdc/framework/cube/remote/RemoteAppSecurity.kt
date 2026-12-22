@@ -15,28 +15,40 @@ import javax.crypto.spec.SecretKeySpec
  * Each of the two is signed in a domain of its own (a prefix in what the key signs): the signature of an address —
  * which every client is handed — is never the signature of a session id, so no address makes an id the host accepts.
  *
- * Without [useKey], the key is random, made when the process starts: enough while the sessions live in this process
- * (a restart ends them anyway). Several instances behind one address need the same key: give each the same secret.
+ * One per remote host, with the key it is given: several hosts in one process each sign with their own, and a test
+ * makes the one it needs. Several instances behind one address need the same key: give each the same secret.
  */
-object RemoteAppSecurity {
+class RemoteAppSecurity(secret: ByteArray) {
 
-    private const val ALGORITHM = "HmacSHA256"
+    companion object {
+        private const val ALGORITHM = "HmacSHA256"
 
-    /** Bytes of the random part of a session id. */
-    private const val SESSION_ID_BYTES = 32
+        /** Bytes of the random part of a session id. */
+        private const val SESSION_ID_BYTES = 32
 
-    /** What goes in front of a session id's random part, and of an address, in what the key signs. */
-    private const val SESSION_ID_DOMAIN = "sid:"
-    private const val ADDRESS_DOMAIN = "addr:"
+        /** What goes in front of a session id's random part, and of an address, in what the key signs. */
+        private const val SESSION_ID_DOMAIN = "sid:"
+        private const val ADDRESS_DOMAIN = "addr:"
 
-    private val random = SecureRandom()
+        /** The least a key holds, in bytes. */
+        const val KEY_BYTES = 32
 
-    @Volatile
-    private var key: SecretKeySpec = SecretKeySpec(ByteArray(32).also(random::nextBytes), ALGORITHM)
+        private val random = SecureRandom()
 
-    /** Signs with [secret] from now on (at least 32 bytes): the same on every instance that serves the same clients. */
-    fun useKey(secret: ByteArray) {
-        require(secret.size >= 32) { "The signing key must have at least 32 bytes" }
+        /** A random key, for a host that alone serves its clients: its sessions end with the process. */
+        fun newKey(): ByteArray = ByteArray(KEY_BYTES).also(random::nextBytes)
+
+        /**
+         * How a session id appears in a log: the first characters of its random part. The id is what lets a socket
+         * take the session, so it never goes to a log whole; this is enough to tell sessions apart.
+         */
+        fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
+    }
+
+    private val key: SecretKeySpec
+
+    init {
+        require(secret.size >= KEY_BYTES) { "The signing key must have at least $KEY_BYTES bytes" }
         key = SecretKeySpec(secret.copyOf(), ALGORITHM)
     }
 
@@ -63,12 +75,6 @@ object RemoteAppSecurity {
 
     private fun same(expected: String, actual: String): Boolean =
         MessageDigest.isEqual(expected.toByteArray(StandardCharsets.UTF_8), actual.toByteArray(StandardCharsets.UTF_8))
-
-    /**
-     * How a session id appears in a log: the first characters of its random part. The id is what lets a socket take
-     * the session, so it never goes to a log whole; this is enough to tell sessions apart.
-     */
-    fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
 
     private fun hmac(data: ByteArray): ByteArray = Mac.getInstance(ALGORITHM).apply { init(key) }.doFinal(data)
 }

@@ -45,12 +45,15 @@ import kotlin.time.Duration.Companion.minutes
  * @param vids the vid of each scope class the application shows (the browser's is built in); two scopes with the same
  *   vid, or one with the browser's, are refused
  * @param content the application's root scope: what the browser tab shows
+ * @param security the host's signatures: of this session's id, and of the addresses it hands its client
  */
 class RemoteApplicationSupport(
     val id: String,
     private val app: CubeApplication,
     private val vids: Map<KClass<out Scope>, String>,
     content: Scope,
+    /** The host's signatures, the registry's: a session signed with another key would refuse its own addresses. */
+    val security: RemoteAppSecurity,
     private val lifeSpan: Duration = DEFAULT_LIFE_SPAN,
 ) : RemoteViewHost {
 
@@ -316,7 +319,7 @@ class RemoteApplicationSupport(
 
         val actualSignature = intent.removeParameter("sign")?.toString() ?: ""
         // compared in constant time: the time an answer takes says nothing of how much of a forged signature was right
-        if (!RemoteAppSecurity.verify(intent.toString(), actualSignature)) {
+        if (!security.verify(intent.toString(), actualSignature)) {
             updateHistory()
             val current = app.newIntent()
             if (current.place == null) current.place = CubeTreePlace.ROOT
@@ -326,7 +329,7 @@ class RemoteApplicationSupport(
         }
     }
 
-    private fun sign(intent: CubeIntent): String = RemoteAppSecurity.sign(intent.toString())
+    private fun sign(intent: CubeIntent): String = security.sign(intent.toString())
 
     // :: Protocol
 

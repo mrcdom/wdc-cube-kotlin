@@ -19,7 +19,7 @@ class AnswerNotSentTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::ConformanceApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
     private val app = registry.getOrCreate("answer-not-sent", emptyMap())
     private val got = ArrayList<String>()
     private var failing = false

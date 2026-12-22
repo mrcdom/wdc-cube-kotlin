@@ -1,7 +1,7 @@
 # 0011. The remote channel: a key agreed per connection, signatures by HMAC
 
 - **Date:** 2026-11-25
-- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md))
+- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md)). The key is no longer random per process: each host is given its own ([0069](0069-a-remote-host-signs-with-the-key-it-is-given.md))
 
 ## Context
 
@@ -16,7 +16,7 @@ The remote view sends some values ciphered on top of TLS, such as the password t
 
 - **The key is agreed per connection by ECDH P-256.** The client sends its ephemeral public key (`clientKey`, Base64 SubjectPublicKeyInfo) in its first message; the server answers with its own (`serverKey`). Both derive an AES-256-GCM key with HKDF-SHA256: the session id as salt, `wdc-cube-remote/aes-256-gcm/v1` as info.
 - **Every ciphered value has its own random 12-byte IV**, sent in front of it: `Base64(IV ‖ ciphertext and tag)`.
-- **The server signs with HMAC-SHA256** (`RemoteAppSecurity`): session ids (`newSessionId`, `isSessionId`) and addresses (`sign`, `verify`). The key is random per process, or given with `useKey` when several instances must accept each other's signatures.
+- **The server signs with HMAC-SHA256** (`RemoteAppSecurity`): session ids (`newSessionId`, `isSessionId`) and addresses (`sign`, `verify`). The key is random per process, or given with `useKey` when several instances must accept each other's signatures. *(Since [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md): each host is given its key, `RemoteAppSecurity(secret)`; there is no `useKey`.)*
 - The only cookie is `app_id`, the signed session id.
 
 The three ends change together: the backend, both bridges (Web Crypto in the browser) and the stress client.

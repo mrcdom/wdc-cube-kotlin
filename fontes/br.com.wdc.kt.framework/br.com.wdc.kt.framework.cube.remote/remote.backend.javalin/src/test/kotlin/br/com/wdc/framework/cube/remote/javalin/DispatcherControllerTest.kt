@@ -7,7 +7,6 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
@@ -52,7 +51,7 @@ class DispatcherControllerTest {
         CubeApplication(emptyList()), RemoteApplication {
         class PageScope : Scope()
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope())
+        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope(), security = TEST_SECURITY)
         val alerts = CopyOnWriteArrayList<String>()
 
         override fun keepsSessionWithoutConnection() = outlivesItsConnection
@@ -84,7 +83,7 @@ class DispatcherControllerTest {
     /** Runs when a session is about to be made: a test holds the making back with it. */
     private var beforeMaking: () -> Unit = {}
 
-    private val registry = RemoteApplicationRegistry { id ->
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY) { id ->
         beforeMaking()
         TestApplication(
             id = id,
@@ -94,7 +93,7 @@ class DispatcherControllerTest {
         )
     }
     private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
-    private val sessionId = RemoteAppSecurity.newSessionId()
+    private val sessionId = TEST_SECURITY.newSessionId()
 
     @AfterTest
     fun stop() {

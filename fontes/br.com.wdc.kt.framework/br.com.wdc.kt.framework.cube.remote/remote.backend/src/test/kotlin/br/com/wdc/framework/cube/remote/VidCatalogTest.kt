@@ -19,7 +19,7 @@ class VidCatalogTest {
     private class Alert : Scope()
 
     private class Host(vids: Map<KClass<out Scope>, String>) : CubeApplication() {
-        val support = RemoteApplicationSupport(id = "vids", app = this, vids = vids, content = Page())
+        val support = RemoteApplicationSupport(id = "vids", app = this, vids = vids, content = Page(), security = TEST_SECURITY)
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) = Unit
     }

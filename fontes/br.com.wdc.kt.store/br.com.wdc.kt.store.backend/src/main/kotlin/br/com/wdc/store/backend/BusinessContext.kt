@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -43,6 +44,13 @@ class BusinessContext(private val config: AppConfig) {
     lateinit var observability: Observability
         private set
 
+    /**
+     * The remote view's sessions; set by [start]. Their ids and addresses are signed with a key every instance of this
+     * configuration shares, derived from the JWT secret ([RemoteSigningKey]).
+     */
+    lateinit var remoteApps: RemoteApplicationRegistry
+        private set
+
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
     private val peers: List<String> = config.getList("cluster.peers")
 
@@ -74,24 +82,24 @@ class BusinessContext(private val config: AppConfig) {
 
             StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
 
+            // set, or the work directory's own ([requireSecret]): security is always on
+            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
+            remoteApps = RemoteRootPresenter.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))
+
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(
                 token = config.get("management.token")?.takeIf { it.isNotBlank() },
                 dataSource = dataSource,
-                remoteApps = RemoteRootPresenter.REGISTRY,
+                remoteApps = remoteApps,
                 cluster = { cluster },
             )
             observability.start(cleanUp)
 
             // releases the remote React applications whose client went away
-            val remoteApps = RemoteRootPresenter.REGISTRY.startCleanup(scheduledExecutor)
-            cleanUp.push { remoteApps.close() }
+            val remoteCleanup = remoteApps.startCleanup(scheduledExecutor)
+            cleanUp.push { remoteCleanup.close() }
 
-            // set, or the work directory's own ([requireSecret]): security is always on
-            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
             val cluster = createCluster(jwtSecret)
-            // the remote view's session ids are signed with a key every instance of this configuration shares
-            RemoteAppSecurity.useKey(RemoteSigningKey.from(jwtSecret))
             StoreRepositoryBootstrap.initializeSecurity(
                 jwtSecret = jwtSecret,
                 refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
@@ -104,7 +112,7 @@ class BusinessContext(private val config: AppConfig) {
                 cleanUp.push { cleanup.close() }
                 // a remote view is signed in as its user with no token to refuse: it is signed out when the
                 // user's sessions are ended, on this instance or on another
-                val remoteUsers = RemoteUserSessions().follow(auth)
+                val remoteUsers = RemoteUserSessions(remoteApps).follow(auth)
                 cleanUp.push { remoteUsers.close() }
             }
 
@@ -153,7 +161,7 @@ class BusinessContext(private val config: AppConfig) {
         val cluster = StoreCluster(mesh)
         val images = cluster.shareImageChanges()
         cleanUp.push { images.close() }
-        val remoteSessions = cluster.shareRemoteSessions(RemoteRootPresenter.REGISTRY)
+        val remoteSessions = cluster.shareRemoteSessions(remoteApps)
         cleanUp.push { remoteSessions.close() }
         this.cluster = cluster
         return cluster

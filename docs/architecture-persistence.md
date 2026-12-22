@@ -340,9 +340,9 @@ The startup order (`JavalinApplication`, then `BusinessContext`):
 2. `SqlDataSourceSupport` builds the pool.
 3. `DBCreate` creates what is missing and runs the migrations.
 4. `StoreRepositoryBootstrap.initialize(…)` registers the `DSLContext`, the `TransactionService`, and the repositories; then the metrics and health checks start (`Observability`).
-5. The periodic cleanup of the remote view sessions whose client went away (`RemoteRootPresenter.REGISTRY.startCleanup`).
+5. With the JWT secret — the configured one, or the work directory's (`config/jwt.secret`) —, the remote view's sessions: their registry (`RemoteRootPresenter.registry`), signing with a key derived from the secret (`RemoteSigningKey`, in a `RemoteAppSecurity`), and its periodic cleanup of the sessions whose client went away (`startCleanup`).
 6. The mesh to the other instances, if `cluster.peers` names them (`ClusterMesh`; the backend does not start with peers and no JWT secret). It connects once the server is up.
-7. With the JWT secret — the configured one, or the work directory's (`config/jwt.secret`) —: the key that signs the remote view's session ids is derived from it (`RemoteSigningKey`, given to `RemoteAppSecurity.useKey`), and `StoreRepositoryBootstrap.initializeSecurity(…)` registers the authentication service — with the session-end notices going through the mesh or, without it, on PostgreSQL, through `LISTEN`/`NOTIFY` (`PostgresSessionEvents`) — and starts its periodic cleanup of expired sessions and persistent sign-ins, nonces and old failed sign-ins (`AuthenticationServiceImpl.startCleanup`); the remote views start following the authentication service (`RemoteUserSessions.follow`): a user whose sessions are ended is signed out of them.
+7. With the same secret, `StoreRepositoryBootstrap.initializeSecurity(…)` registers the authentication service — with the session-end notices going through the mesh or, without it, on PostgreSQL, through `LISTEN`/`NOTIFY` (`PostgresSessionEvents`) — and starts its periodic cleanup of expired sessions and persistent sign-ins, nonces and old failed sign-ins (`AuthenticationServiceImpl.startCleanup`); the remote views start following the authentication service (`RemoteUserSessions.follow`): a user whose sessions are ended is signed out of them.
 
 ---
 

@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  */
 class SessionWithoutConnectionTest {
 
-    private val app = RemoteRootPresenter("session-without-connection-test")
+    private val app = RemoteRootPresenter("session-without-connection-test", TEST_SECURITY)
 
     @AfterTest
     fun release() {

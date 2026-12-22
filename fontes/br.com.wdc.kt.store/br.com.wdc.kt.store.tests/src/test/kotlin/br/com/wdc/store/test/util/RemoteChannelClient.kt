@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.util
 
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -34,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec
  * @param port the host's port
  * @param sessionId the session to talk to; a new one, signed by the host, by default
  */
-class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteAppSecurity.newSessionId()) : WebSocket.Listener {
+class RemoteChannelClient(private val port: Int, val sessionId: String = TEST_SECURITY.newSessionId()) : WebSocket.Listener {
 
     companion object {
         const val BROWSER = "7b32e816a191:0"

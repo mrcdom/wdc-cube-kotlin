@@ -16,7 +16,7 @@ import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
  * When notices of the other instances may have been missed, nobody knows whose sessions ended meanwhile: each
  * application checks its session ([RemoteRootPresenter.signOutUserIfChanged]).
  */
-class RemoteUserSessions(private val registry: RemoteApplicationRegistry = RemoteRootPresenter.REGISTRY) {
+class RemoteUserSessions(private val registry: RemoteApplicationRegistry) {
 
     /** Listens to [auth] from now on. Closing the result stops it. */
     fun follow(auth: AuthenticationServiceImpl): AutoCloseable {

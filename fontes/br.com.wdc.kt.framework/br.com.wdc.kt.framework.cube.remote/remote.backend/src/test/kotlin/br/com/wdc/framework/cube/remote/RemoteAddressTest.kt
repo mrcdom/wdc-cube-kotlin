@@ -78,6 +78,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
         app = this,
         vids = mapOf(PageScope::class to "ad0123456789"),
         content = page,
+        security = TEST_SECURITY,
     )
 
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
@@ -100,7 +101,7 @@ class RemoteAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::LibraryApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LibraryApplication)
     private val sent = ArrayList<String>()
     private val app = registry.getOrCreate("address-test", emptyMap()) as LibraryApplication
     private var requests = 0
@@ -171,7 +172,7 @@ class RemoteAddressTest {
     @Test
     fun theMessageTheSessionIsMadeFrom_goesWhereItsAddressSays_once_thoughItCarriesThePagesStart() {
         val browser = RemoteBrowserPresenter.VSID
-        val shelf = "shelf?sign=" + RemoteAppSecurity.sign("shelf")
+        val shelf = "shelf?sign=" + TEST_SECURITY.sign("shelf")
 
         send(mapOf("event" to listOf("$browser:-1"), browser to mapOf("p.path" to shelf)))
 

@@ -7,8 +7,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.store.backend.TEST_SECURITY
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.CryptoProvider
 import br.com.wdc.store.domain.security.JceCryptoProvider
@@ -26,6 +25,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.view.remote.RemoteRootPresenter
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import io.javalin.Javalin
+import org.h2.jdbcx.JdbcConnectionPool
 import java.time.Duration
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -37,7 +37,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
-import org.h2.jdbcx.JdbcConnectionPool
 
 /**
  * Two backend instances on one database, joined by their mesh, with real servers on free ports. Instance A ends a
@@ -76,7 +75,7 @@ class RemoteViewsAcrossTheMeshTest {
 
     private val cleanUp = Defer()
     private val nodes = ArrayList<Node>()
-    private val registryB = RemoteApplicationRegistry(::RemoteRootPresenter)
+    private val registryB = RemoteRootPresenter.registry(TEST_SECURITY)
 
     @BeforeTest
     fun start() {
@@ -138,7 +137,7 @@ class RemoteViewsAcrossTheMeshTest {
     /** A remote view on instance B, with [userName] signed in on it (the seed's password is the login). */
     private fun remoteViewOn(b: Node, userName: String): RemoteRootPresenter {
         AuthenticationService.BEAN.set(b.auth)
-        val app = registryB.getOrCreate(RemoteAppSecurity.newSessionId(), emptyMap()) as RemoteRootPresenter
+        val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteRootPresenter
         // a session goes where its client is with the first message after the handshake: here, with no client, at once
         runBlocking { app.remote.safeGo(null) }
         val login = app.scope.content as? LoginScope ?: fail("a new remote view shows the login")

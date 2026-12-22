@@ -13,7 +13,11 @@ import java.util.concurrent.TimeUnit
  *
  * @param factory makes the application of a new session, given its id
  */
-class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteApplication) {
+class RemoteApplicationRegistry(
+    /** The host's signatures: the ids it hands out ([newSessionId]) and checks, and each session's addresses. */
+    val security: RemoteAppSecurity,
+    private val factory: (id: String) -> RemoteApplication,
+) {
 
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
@@ -91,6 +95,8 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         val app = factory(id)
         val session = app.remote
         check(session.id == id) { "The application of session $id says it is ${session.id}" }
+        // the id is checked with the registry's key, the session's addresses with its own: they are one
+        check(session.security === security) { "The application of session $id signs with another key than its registry" }
         session.startAt(initialPath(request))
         // from now on, changes outside a message are flushed
         session.registry = this

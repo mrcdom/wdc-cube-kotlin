@@ -1,7 +1,5 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
@@ -14,10 +12,14 @@ import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
+import br.com.wdc.store.test.util.TEST_SECURITY
 import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import br.com.wdc.store.view.remote.RemoteRootPresenter
 import br.com.wdc.store.view.remote.RemoteUserSessions
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -27,9 +29,6 @@ import kotlin.test.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * Two backend instances on the same database. Instance A answers the API, where a user is changed; instance B holds
@@ -101,7 +100,7 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     private val environmentService: AuthenticationService = AuthenticationService.BEAN.get()
-    private val registryB = RemoteApplicationRegistry(::RemoteRootPresenter)
+    private val registryB = RemoteRootPresenter.registry(TEST_SECURITY)
     private val closing = ArrayList<AutoCloseable>()
 
     /** Instance B's authentication service, once [twoInstances] made it. */
@@ -137,7 +136,7 @@ class RemoteViewOnAnotherInstanceTest {
         val instanceA = AuthenticationService.BEAN.get()
         AuthenticationService.BEAN.set(instanceB)
         try {
-            val app = registryB.getOrCreate(RemoteAppSecurity.newSessionId(), emptyMap()) as RemoteRootPresenter
+            val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteRootPresenter
             // a session goes where its client is with the first message after the handshake: here, with no client, at once
             runBlocking { app.remote.safeGo(null) }
             val login = app.scope.content as? LoginScope ?: fail("a new remote view shows the login")
