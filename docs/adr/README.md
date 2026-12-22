@@ -62,7 +62,8 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) | A failure the action does not declare is `api.INTERNAL` | Accepted |
 | [0055](0055-a-load-the-screen-does-not-need-is-complementary.md) | A load the screen does not need is complementary | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) and [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md); amended by [0056](0056-what-the-application-keeps-on-the-client.md) |
 | [0056](0056-what-the-application-keeps-on-the-client.md) | What the application keeps on the client | Accepted; amends [0055](0055-a-load-the-screen-does-not-need-is-complementary.md); amended by [0057](0057-a-released-application-ends-its-session.md) |
-| [0057](0057-a-released-application-ends-its-session.md) | A released application ends its session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) |
+| [0057](0057-a-released-application-ends-its-session.md) | A released application ends its session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md); amended by [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) |
 | [0058](0058-each-tab-asks-for-its-own-session-id.md) | Each tab asks for its own session id | Accepted; amends [0011](0011-remote-channel-security.md) |
+| [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) | A sign-in that ends after the release ends its persistent sign-in | Accepted; amends [0057](0057-a-released-application-ends-its-session.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -1,7 +1,7 @@
 # 0057. A released application ends its session
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) (who signs out a released application); follows the Java framework, whose `StoreApplication.release` ends the API session of a released application
+- **Status:** Accepted; amended by [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) (a sign-in that ends after the release ends its persistent sign-in too). Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) (who signs out a released application); follows the Java framework, whose `StoreApplication.release` ends the API session of a released application
 
 ## Context
 

@@ -26,6 +26,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -199,9 +200,11 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
         private set
 
     /**
-     * Whether [release] ran. A session that opens after it (a sign-in under way) is signed out as it opens, and what
-     * the application still does on its way out touches neither the persistent sign-in nor what the client keeps.
+     * Whether [release] ran, on the host's thread. A session that opens after it (a sign-in under way) is signed out as
+     * it opens, with the persistent sign-in a new sign-in made ([signOutLate]). Otherwise, what the application still
+     * does on its way out touches neither the persistent sign-in nor what the client keeps.
      */
+    @Volatile
     private var released = false
 
     /**
@@ -270,18 +273,33 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
     // :: Session
 
     /**
-     * The user signed in ([StoreSession.signIn]): keeps who it is, and the persistent token for the next runs
-     * ([AUTH_TOKEN_KEY]).
+     * The user signed in ([StoreSession.signIn], or a resume): keeps who it is, and the persistent token for the next
+     * runs ([AUTH_TOKEN_KEY]). After the release, it keeps nothing ([signOutLate]).
      */
     open fun startSession(signedIn: SignedIn) {
+        if (released) return signOutLate(signedIn)
         subject = Subject().also {
             it.id = signedIn.user.id
             it.nickName = signedIn.user.name
             it.roles = signedIn.user.roles.toSet()
         }
         signedIn.persistentToken?.let { tokenStore.set(AUTH_TOKEN_KEY, it) }
-        // a sign-in that ended after the application was released: nothing will use its session
-        if (released) signOutReleased()
+        // released meanwhile, on the host's thread, before this was kept: no one is left to keep it either
+        if (released) {
+            subject = null
+            tokenStore.remove(AUTH_TOKEN_KEY)
+            signOutLate(signedIn)
+        }
+    }
+
+    /**
+     * A session that opened after the application was released: nothing will use it, and no client is left to keep
+     * the persistent sign-in it made, so both end. Only a new sign-in makes one; a resume makes none, and the client
+     * keeps the token it resumed with.
+     */
+    private fun signOutLate(signedIn: SignedIn) {
+        val madeNow = signedIn.persistentToken
+        releaseSignOut = releaseSignOutScope().launch { session.signOut(madeNow) }
     }
 
     /**
