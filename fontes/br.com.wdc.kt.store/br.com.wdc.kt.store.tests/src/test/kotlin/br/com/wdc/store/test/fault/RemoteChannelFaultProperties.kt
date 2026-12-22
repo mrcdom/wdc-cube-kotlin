@@ -93,7 +93,7 @@ class RemoteChannelFaultProperties {
             client.hello()
             client.send("""{"requestId":0,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
             val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
-            // signed in, the session outlives its connection (an anonymous one goes with it)
+            // signed in, the session outlives its connection (an anonymous one waits only a moment for it)
             val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}"""
             client.send(signIn)
             client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")

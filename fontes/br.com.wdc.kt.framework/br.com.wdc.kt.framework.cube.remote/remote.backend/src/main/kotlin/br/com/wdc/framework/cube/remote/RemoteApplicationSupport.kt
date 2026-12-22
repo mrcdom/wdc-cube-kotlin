@@ -21,6 +21,7 @@ import kotlin.concurrent.withLock
 import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The work of a remote session, held by its [RemoteApplication]: it is the rendering technology of the remote client.
@@ -39,7 +40,8 @@ import kotlin.time.Duration.Companion.minutes
  * - **The connection.** The transport hands each message over with the connection it came on ([receive]); the
  *   connection becomes the session's with its handshake, and stops being it when it closes ([detach]) or another one
  *   takes its place. A new connection gets every view again.
- * - **Life.** [lifeSpan] without a message and without an open socket, and the registry releases it.
+ * - **Life.** [lifeSpan] without a message and without an open socket, and the registry releases it; a session that
+ *   does not outlive its connection, [GRACE_AFTER_DROP] once its socket closed ([shortenLife]).
  *
  * @param app the application whose presenters it draws
  * @param vids the vid of each scope class the application shows (the browser's is built in); two scopes with the same
@@ -62,6 +64,13 @@ class RemoteApplicationSupport(
 
         /** How long a session lives without a message (each one, or a connected socket, extends it). */
         val DEFAULT_LIFE_SPAN: Duration = 3.minutes
+
+        /**
+         * How long a session that does not outlive its connection ([RemoteApplication.keepsSessionWithoutConnection])
+         * waits for its client once its socket closed: a network that drops for a moment does not cost the page its
+         * session, nor its place on a host with a limit to them ([RemoteApplicationRegistry.maxSessions]).
+         */
+        val GRACE_AFTER_DROP: Duration = 30.seconds
     }
 
     init {
@@ -188,6 +197,13 @@ class RemoteApplicationSupport(
 
     /** The ids of the views released since the last message: the client drops them. */
     private val releasedViews = ConcurrentLinkedQueue<String>()
+
+    /**
+     * Whether the next answer carries every live view (`activeViews`): after a handshake, what went to the connection
+     * before — the views it released among it — may never have arrived, and the client drops the ones not listed.
+     */
+    @Volatile
+    private var activeViewsDue = false
     private var lastRequestId: Long = 0L
 
     /**
@@ -225,7 +241,25 @@ class RemoteApplicationSupport(
 
     /** Gives the session [lifeSpan] more, from now. */
     fun extendLife() {
+        waitsAfterDrop = false
         expireMoment = System.currentTimeMillis() + lifeSpan.inWholeMilliseconds
+    }
+
+    /**
+     * Whether the session's life was cut to the wait for its client ([shortenLife]) and not given back since: one
+     * that came to outlive its connection meanwhile (a sign-in that ended after the drop) gets its whole life.
+     */
+    @Volatile
+    internal var waitsAfterDrop = false
+        private set
+
+    /**
+     * Leaves the session at most [span] more, from now: its socket closed, and it does not outlive its connection. The
+     * registry's cleanup releases it once past it, unless its client connected again.
+     */
+    fun shortenLife(span: Duration = GRACE_AFTER_DROP) {
+        waitsAfterDrop = true
+        expireMoment = minOf(expireMoment, System.currentTimeMillis() + span.inWholeMilliseconds)
     }
 
     /** Whether the session is past its life at [now] (epoch millis). */
@@ -424,6 +458,11 @@ class RemoteApplicationSupport(
         val protocol = pendingProtocol
         val address = uri?.takeIf { uriDue || it != lastSentUri }
         val announced = pendingAnnounced
+        // not in the answer to the handshake of a session not started: the views it lists are the ones the start
+        // answer brings, under ids a session made anew hands out again — listed before them, the client would take
+        // its old views of those ids for released ones
+        val active = activeViewsDue && !startDue
+        if (active) activeViewsDue = false
         // the views released up to the end of the writing: a scope written lets go of the views it no longer holds
         val released = ArrayList<String>()
         // the views this answer takes from the dirty ones: those given, and those found while writing them
@@ -441,6 +480,7 @@ class RemoteApplicationSupport(
                 released = released,
                 taken = taken,
                 storage = storage,
+                activeViews = active,
             )
             ws.sendText(text)
         } catch (e: Exception) {
@@ -452,6 +492,7 @@ class RemoteApplicationSupport(
                 }
             }
             releasedViews.addAll(released)
+            if (active) activeViewsDue = true
             storage?.let(clientStorage::putBack)
             pendingAnnounced = announced
             throw e
@@ -596,6 +637,12 @@ class RemoteApplicationSupport(
             storageDue = true
             // the new connection is told the address, whatever the one before was told
             lastSentUri = null
+            // the list of the live views supersedes the releases, the ones written to the connection before included.
+            // A page that is not new holds views: of this session, or of one under its id that the host let go of (a
+            // drop, an expiry, a restart) and makes anew now — a release it never heard of; that one gets the list in
+            // the answer that starts it, after the views it brings. Only a new page holds none
+            releasedViews.clear()
+            activeViewsDue = !startDue || !isNewPage(request)
             // a new connection gets every view again: what was sent to the one before may never have arrived (a send
             // to a socket that is going away fails without a word), and a new page has none
             updateAllViews()
@@ -732,7 +779,7 @@ class RemoteApplicationSupport(
 
         // outside a request of the client's, a new address alone waits for the next answer
         val nothingToSay = views.isEmpty() && releasedViews.isEmpty() && pendingServerKey == null && !pendingProtocol &&
-            !clientStorage.hasChanges()
+            !activeViewsDue && !clientStorage.hasChanges()
         val started = startAnswerDue
         startAnswerDue = false
         if (!isPing && !ranEvents && !started && nothingToSay) return
@@ -765,6 +812,7 @@ class RemoteApplicationSupport(
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
+        activeViews: Boolean,
     ): String {
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
@@ -813,6 +861,13 @@ class RemoteApplicationSupport(
                 json.name("releasedViews")
                 json.beginArray()
                 released.forEach { json.value(it) }
+                json.endArray()
+            }
+            // after the scopes too: every view alive once this answer is read
+            if (activeViews) {
+                json.name("activeViews")
+                json.beginArray()
+                viewMap.keys.forEach { json.value(it) }
                 json.endArray()
             }
             json.endObject()

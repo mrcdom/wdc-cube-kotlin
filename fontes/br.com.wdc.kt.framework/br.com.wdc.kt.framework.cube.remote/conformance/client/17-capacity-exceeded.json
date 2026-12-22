@@ -1,0 +1,13 @@
+{
+  "description": "A host with its most sessions alive closes the socket that would make one with 4003, before answering its handshake: the client does not reload and is not out of date; it shows the failed attempt and connects again later with the same id, as after any drop.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "clientKey": "$string", "protocol": 2 } },
+    { "closeSocket": 4003 },
+    { "expectReload": false },
+    { "expectOutdated": false },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "error": { "numAttempt": 1 } } } },
+    { "expectReconnect": true },
+    { "expectSent": { "ping": true, "requestId": -1, "clientKey": "$string", "protocol": 2 } }
+  ]
+}

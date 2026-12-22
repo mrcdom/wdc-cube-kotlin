@@ -61,7 +61,7 @@ class FixtureMatcher {
                     val inner = actual.asJsonObject.get(name)
                     when (name) {
                         "scopes" -> if (value.isJsonArray) matchScopes(value.asJsonArray, inner, "$path.scopes") else match(value, inner, "$path.scopes")
-                        "releasedViews" -> if (value.isJsonArray) matchSet(value.asJsonArray, inner, "$path.releasedViews") else match(value, inner, "$path.releasedViews")
+                        "releasedViews", "activeViews" -> if (value.isJsonArray) matchSet(value.asJsonArray, inner, "$path.$name") else match(value, inner, "$path.$name")
                         else -> match(value, inner, "$path.$name")
                     }
                 }

@@ -1,7 +1,7 @@
 # 0069. A remote host signs with the key it is given
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted. `SessionInitController.configure` takes the registry, and signs with its key, since [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md).
 
 ## Context
 

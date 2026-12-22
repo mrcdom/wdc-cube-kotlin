@@ -34,6 +34,13 @@ object RemoteProtocol {
      */
     const val CLOSE_UNSUPPORTED_PROTOCOL = 4002
 
+    /**
+     * The close code of a socket that would make a session on a host that has its most alive
+     * ([RemoteApplicationRegistry.maxSessions]): the client connects again later, as after any drop, waiting longer
+     * each time.
+     */
+    const val CLOSE_CAPACITY_EXCEEDED = 4003
+
     /** The close code of a socket another one took the session from (a tab with the same id): its page stops. */
     const val CLOSE_SESSION_REPLACED = 4004
 

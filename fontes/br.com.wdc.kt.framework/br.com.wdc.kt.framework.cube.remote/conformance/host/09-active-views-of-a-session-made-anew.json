@@ -1,0 +1,21 @@
+{
+  "description": "A page that is not new (newPage false) and reconnects under an id the host no longer has a session of — it let it go: a drop, an expiry, a restart — holds the views of that session, and never heard of their release. The host makes the session anew, and the answer that starts it lists the views it has (activeViews), after the scopes it brings: a session made anew hands out the ids of the one before, and those the page keeps. The answer to the handshake, before them, lists nothing.",
+  "steps": [
+    {
+      "send": { "requestId": 4, "ping": true, "clientKey": "$clientKey", "protocol": 2, "newPage": false },
+      "expect": { "requestId": 4, "ping": true, "scopes": "$absent", "activeViews": "$absent" }
+    },
+    {
+      "send": { "requestId": 5, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 5,
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }],
+        "activeViews": ["7b32e816a191:0", "${counter}"]
+      }
+    },
+    {
+      "send": { "requestId": 6, "event": ["${counter}:1"] },
+      "expect": { "requestId": 6, "activeViews": "$absent", "scopes": [{ "#": "${counter}", "count": 1 }] }
+    }
+  ]
+}

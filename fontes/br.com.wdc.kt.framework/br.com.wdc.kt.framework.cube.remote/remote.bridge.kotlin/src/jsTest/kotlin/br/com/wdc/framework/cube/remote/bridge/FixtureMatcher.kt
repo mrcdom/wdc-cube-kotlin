@@ -67,7 +67,7 @@ internal class FixtureMatcher {
                     val value = expected[key]
                     when {
                         name == "scopes" && isArray(value) -> matchScopes(value, actual[name], "$path.scopes")
-                        name == "releasedViews" && isArray(value) -> matchSet(value, actual[name], "$path.releasedViews")
+                        (name == "releasedViews" || name == "activeViews") && isArray(value) -> matchSet(value, actual[name], "$path.$name")
                         else -> match(value, actual[name], "$path.$name")
                     }
                 }

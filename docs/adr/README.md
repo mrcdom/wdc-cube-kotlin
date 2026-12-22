@@ -74,6 +74,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0066](0066-the-runner-renews-the-session.md) | The runner renews the session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 | [0067](0067-a-work-directory-keeps-its-own-key.md) | A work directory keeps its own key | Accepted; amends [0044](0044-the-store-calls-actions.md) |
 | [0068](0068-the-store-uses-the-names-of-the-java-store.md) | The Store uses the names of the Java Store | Accepted |
-| [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) | A remote host signs with the key it is given | Accepted; amends [0011](0011-remote-channel-security.md) |
+| [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) | A remote host signs with the key it is given | Accepted; amends [0011](0011-remote-channel-security.md); amended by [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md) |
+| [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md) | The live views after a reconnection, and a limit to the sessions | Accepted; amends [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

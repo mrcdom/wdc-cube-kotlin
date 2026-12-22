@@ -26,6 +26,11 @@ public final class br/com/wdc/framework/cube/remote/BrowserScope : br/com/wdc/fr
 public final class br/com/wdc/framework/cube/remote/BrowserScope$Companion {
 }
 
+public final class br/com/wdc/framework/cube/remote/CapacityExceededException : java/lang/IllegalStateException {
+	public fun <init> (I)V
+	public final fun getMaxSessions ()I
+}
+
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion;
 	public static final field KEY_BYTES I
@@ -55,13 +60,17 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplication$DefaultImp
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Companion;
 	public static final field FLUSH_INTERVAL_MS J
+	public static final field UNLIMITED I
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;ILkotlin/jvm/functions/Function1;)V
 	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function1;)V
 	public final fun applications ()Ljava/util/List;
 	public final fun arrived (Ljava/lang/String;)V
 	public final fun get (Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getActiveSessionCount ()I
+	public final fun getMaxSessions ()I
 	public final fun getOrCreate (Ljava/lang/String;Ljava/util/Map;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
+	public final fun isFull ()Z
 	public final fun messageHandled (JZ)V
 	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
 	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Ljava/lang/AutoCloseable;
@@ -107,6 +116,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public final fun safeGo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendResponse (Ljava/util/Map;)V
 	public final fun setWsSession (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
+	public final fun shortenLife-LRDsOJo (J)V
+	public static synthetic fun shortenLife-LRDsOJo$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport;JILjava/lang/Object;)V
 	public final fun updateAllViews ()V
 	public final fun updateHistory ()V
 	public fun viewOf (Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;
@@ -114,6 +125,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport$Companion {
 	public final fun getDEFAULT_LIFE_SPAN-UwyO8pc ()J
+	public final fun getGRACE_AFTER_DROP-UwyO8pc ()J
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter : br/com/wdc/framework/cube/AbstractPresenter {
@@ -149,6 +161,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity$Companion
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
+	public static final field CLOSE_CAPACITY_EXCEEDED I
 	public static final field CLOSE_SESSION_INVALID I
 	public static final field CLOSE_SESSION_NOT_MADE I
 	public static final field CLOSE_SESSION_REPLACED I

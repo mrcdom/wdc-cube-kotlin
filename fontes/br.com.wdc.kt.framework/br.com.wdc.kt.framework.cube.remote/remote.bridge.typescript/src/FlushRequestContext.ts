@@ -19,6 +19,8 @@ type HostMessage = {
   pending?: boolean
   scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
   releasedViews?: string[]
+  /** Sent once after a reconnect: every view the host still has. */
+  activeViews?: string[]
 }
 
 export class FlushRequestContext {
@@ -434,6 +436,9 @@ export class FlushRequestContext {
     // after the scopes that let go of them
     if (response.releasedViews) {
       app.viewGarbageCollector.released(response.releasedViews)
+    }
+    if (response.activeViews) {
+      app.viewGarbageCollector.active(response.activeViews)
     }
   }
 

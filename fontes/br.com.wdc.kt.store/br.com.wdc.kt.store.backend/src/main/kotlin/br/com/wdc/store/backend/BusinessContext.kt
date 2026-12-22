@@ -84,7 +84,9 @@ class BusinessContext(private val config: AppConfig) {
 
             // set, or the work directory's own ([requireSecret]): security is always on
             val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
-            remoteApps = RemoteRootPresenter.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))
+            val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
+            if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
+            remoteApps = RemoteRootPresenter.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
 
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(

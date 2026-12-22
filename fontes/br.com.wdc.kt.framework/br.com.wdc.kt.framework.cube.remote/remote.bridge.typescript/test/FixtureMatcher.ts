@@ -59,8 +59,8 @@ export class FixtureMatcher {
         const name = this.substituteText(key)
         if (name === 'scopes' && Array.isArray(value)) {
           this.matchScopes(value, actual[name], `${path}.scopes`)
-        } else if (name === 'releasedViews' && Array.isArray(value)) {
-          this.matchSet(value, actual[name], `${path}.releasedViews`)
+        } else if ((name === 'releasedViews' || name === 'activeViews') && Array.isArray(value)) {
+          this.matchSet(value, actual[name], `${path}.${name}`)
         } else {
           this.match(value, actual[name], `${path}.${name}`)
         }

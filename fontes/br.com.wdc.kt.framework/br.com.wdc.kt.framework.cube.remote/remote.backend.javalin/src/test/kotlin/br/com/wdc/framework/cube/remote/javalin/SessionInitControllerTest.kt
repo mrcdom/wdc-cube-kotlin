@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.javalin
 
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import io.javalin.Javalin
 import java.net.URI
 import java.net.http.HttpClient
@@ -15,7 +16,7 @@ import kotlin.test.assertTrue
 class SessionInitControllerTest {
 
     private val server: Javalin = Javalin.create { config ->
-        SessionInitController.configure(config, TEST_SECURITY)
+        SessionInitController.configure(config, RemoteApplicationRegistry(TEST_SECURITY) { error("no session is made here") })
     }.start("127.0.0.1", 0)
 
     private val http = HttpClient.newHttpClient()

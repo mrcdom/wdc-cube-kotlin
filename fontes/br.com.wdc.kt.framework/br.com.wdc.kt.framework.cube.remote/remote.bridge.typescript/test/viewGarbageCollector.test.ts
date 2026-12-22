@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { ScopeCoordinator } from '../src/ScopeCoordinator'
+
+describe('ViewGarbageCollector', () => {
+  it('drops a view on screen the host left out of its live views, once it leaves the screen', () => {
+    const client = new ScopeCoordinator()
+    client.applyScopes([{ '#': 'c0ffee000002:2', label: 'row' }])
+    client.viewGarbageCollector.mount('c0ffee000002:2')
+
+    client.viewGarbageCollector.active([])
+    expect(client.viewMap.has('c0ffee000002:2')).toBe(true)
+    client.viewGarbageCollector.mark(client.viewMap.get('c0ffee000002:2')!)
+    expect(client.viewMap.has('c0ffee000002:2')).toBe(false)
+  })
+
+  it('keeps a view on screen the host sent again after it said it was released: a session made anew', () => {
+    const client = new ScopeCoordinator()
+    client.applyScopes([{ '#': 'c0ffee000002:2', label: 'old' }])
+    client.viewGarbageCollector.mount('c0ffee000002:2')
+    client.viewGarbageCollector.released(['c0ffee000002:2'])
+
+    // the new session hands out the same id
+    client.applyScopes([{ '#': 'c0ffee000002:2', label: 'new' }])
+    client.viewGarbageCollector.mark(client.viewMap.get('c0ffee000002:2')!)
+    expect(client.viewMap.has('c0ffee000002:2')).toBe(true)
+  })
+})

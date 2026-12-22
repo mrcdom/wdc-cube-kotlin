@@ -28,6 +28,7 @@ class FakeWebSocket {
   onerror: ((event: Event) => void) | null = null
 
   constructor(readonly url: string) {
+    if ([...retired].some((id) => url.endsWith(`/dispatcher/${id}`))) return
     FakeWebSocket.opened.push(this)
     setTimeout(() => {
       this.readyState = FakeWebSocket.OPEN
@@ -102,6 +103,18 @@ async function storageCiphered(client: ScopeCoordinator, message: Record<string,
   return message
 }
 
+/**
+ * The sessions of the clients a fixture let go of: a reconnection one still had due — after a few failed attempts it
+ * waits a while — opens a socket a later fixture would take for its own. No socket of theirs counts.
+ */
+const retired = new Set<string>()
+
+function letGo(client: ScopeCoordinator) {
+  client.onStop()
+  // a client let go of before it had an id opens no socket under one
+  if (client.id) retired.add(client.id)
+}
+
 async function runFixture(fixture: { steps: Record<string, any>[] }) {
   const matcher = new FixtureMatcher()
   let client: ScopeCoordinator | null = null
@@ -132,7 +145,7 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         window.location.hash = step.start.hash
         sessionStorage.removeItem('app_id')
         const before = FakeWebSocket.opened.length
-        client?.onStop()
+        if (client) letGo(client)
         if (step.start.noWebCrypto) {
           // as on a page served on plain HTTP; the fixture's end gives it back
           Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })
@@ -220,7 +233,7 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
       throw new Error(`step ${index + 1}: ${(e as Error).message}`, { cause: e })
     }
   }
-  client?.onStop()
+  if (client) letGo(client)
   delete (globalThis.crypto as unknown as Record<string, unknown>).subtle
 }
 

@@ -27,10 +27,14 @@ class ClientConformanceTest {
         js(
             """
             globalThis.__sockets = [];
+            // the sessions of the clients a fixture let go of: a reconnection one still had due — a session the host
+            // could not make waits longer after each attempt — opens a socket a later fixture would take for its own
+            globalThis.__retired = globalThis.__retired || [];
             globalThis.__RealWebSocket = globalThis.__RealWebSocket || globalThis.WebSocket;
             function FakeWebSocket(url, protocols) {
                 var me = this;
                 this.url = url; this.readyState = 0; this.sent = [];
+                if (globalThis.__retired.some(function (id) { return url.endsWith('/dispatcher/' + id); })) return;
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
@@ -135,7 +139,7 @@ class ClientConformanceTest {
                         window.location.hash = step.start.hash as String
                         js("sessionStorage.removeItem('app_id')")
                         val before = socketCount()
-                        bridge?.stop()
+                        bridge?.let(::letGo)
                         if (step.start.noWebCrypto == true) {
                             // as on a page served on plain HTTP; the fixture's end gives it back
                             js("Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })")
@@ -245,8 +249,16 @@ class ClientConformanceTest {
                 throw AssertionError("step ${index + 1}: ${e.message ?: e.toString()}")
             }
         }
-        bridge?.stop()
+        bridge?.let(::letGo)
         js("delete globalThis.crypto.subtle")
+    }
+
+    /** Lets go of a client the fixture is done with: no socket it opens from now on counts. */
+    private fun letGo(bridge: RemoteBridge) {
+        bridge.stop()
+        val id = bridge.id
+        // a client let go of before it had an id opens no socket under one
+        if (id.isNotEmpty()) js("globalThis.__retired.push(id)")
     }
 
     // :: The fake socket

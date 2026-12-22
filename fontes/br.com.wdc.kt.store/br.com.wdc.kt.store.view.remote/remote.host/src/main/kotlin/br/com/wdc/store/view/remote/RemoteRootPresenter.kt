@@ -72,9 +72,15 @@ class RemoteRootPresenter(id: String, security: RemoteAppSecurity) : RootPresent
             AlertScope::class to ALERT_VID,
         )
 
-        /** The Store's remote sessions, signed with [security]: one registry per host. */
-        fun registry(security: RemoteAppSecurity): RemoteApplicationRegistry =
-            RemoteApplicationRegistry(security) { id -> RemoteRootPresenter(id, security) }
+        /**
+         * The Store's remote sessions, signed with [security]: one registry per host, with at most [maxSessions] alive
+         * at once ([RemoteApplicationRegistry.UNLIMITED] for no limit).
+         */
+        fun registry(
+            security: RemoteAppSecurity,
+            maxSessions: Int = RemoteApplicationRegistry.UNLIMITED,
+        ): RemoteApplicationRegistry =
+            RemoteApplicationRegistry(security, maxSessions) { id -> RemoteRootPresenter(id, security) }
     }
 
     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)

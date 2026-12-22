@@ -356,13 +356,16 @@ class DispatcherControllerTest {
         assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "a client the host cannot talk to is closed")
         assertNull(app(), "a connection that has not said who it is makes no session")
 
-        // a handshake does, and the session goes with the socket
+        // a handshake does, and the session goes a moment after the socket
         val next = Client()
         next.hello()
         assertTrue("serverKey" in assertNotNull(next.next()))
         assertNotNull(app())
+        val session = assertNotNull(app())
         next.close()
-        waitUntil("the session is released") { app() == null }
+        waitForTheGrace(session)
+        registry.removeExpireds(pastTheGrace())
+        assertNull(app())
     }
 
     @Test
@@ -399,8 +402,15 @@ class DispatcherControllerTest {
         assertEquals(4001, closed.poll(5, TimeUnit.SECONDS))
     }
 
+    /** A moment past the wait of a session that does not outlive its connection. */
+    private fun pastTheGrace() = System.currentTimeMillis() + RemoteApplicationSupport.GRACE_AFTER_DROP.inWholeMilliseconds + 1_000
+
+    /** Waits for the close of a socket to reach the session: its life is cut to the wait for its client. */
+    private fun waitForTheGrace(session: RemoteApplication) =
+        waitUntil("the session waits for its client") { session.remote.isExpired(pastTheGrace()) }
+
     @Test
-    fun aSessionThatDoesNotOutliveItsConnection_isReleasedWhenItsSocketCloses() {
+    fun aSessionThatDoesNotOutliveItsConnection_waitsAMomentForItsClient_andIsReleasedPastIt() {
         outlivesItsConnection = false
         val client = Client()
         client.hello()
@@ -408,9 +418,31 @@ class DispatcherControllerTest {
         val session = assertNotNull(app())
 
         client.close()
+        waitForTheGrace(session)
+        assertSame(session, app(), "kept while its client may come back")
 
-        waitUntil("the session is released") { app() == null }
+        registry.removeExpireds(pastTheGrace())
+        assertNull(app())
         assertTrue(session.remote.browserView.released)
+    }
+
+    @Test
+    fun aSessionThatDoesNotOutliveItsConnection_isTheOneItsClientFinds_whenItComesBackInTime() {
+        outlivesItsConnection = false
+        val client = Client()
+        client.hello()
+        assertNotNull(client.next())
+        val session = assertNotNull(app())
+        client.close()
+        waitForTheGrace(session)
+
+        // the network came back: the client connects again, and the cleanup that follows keeps the session
+        val again = Client()
+        again.hello(requestId = 0)
+        assertTrue("serverKey" in assertNotNull(again.next()))
+        registry.removeExpireds(System.currentTimeMillis() + 1_000)
+        assertSame(session, app())
+        again.close()
     }
 
     @Test

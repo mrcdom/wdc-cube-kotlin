@@ -1,0 +1,25 @@
+{
+  "description": "The answer to a handshake on a started session lists every view the host has (activeViews), once: a releasedViews it sent on the socket that dropped may have been lost with it. The answers after it do not list them, nor does the answer to the handshake of a new page.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2, "newPage": true },
+      "expect": { "requestId": -1, "ping": true, "activeViews": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "activeViews": "$absent",
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
+      }
+    },
+    {
+      "send": { "requestId": 0, "ping": true, "clientKey": "$clientKey", "protocol": 2, "newPage": false },
+      "expect": { "requestId": 0, "ping": true, "activeViews": ["7b32e816a191:0", "${counter}"] }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:1"] },
+      "expect": { "requestId": 1, "activeViews": "$absent", "scopes": [{ "#": "${counter}", "count": 1 }] }
+    }
+  ]
+}

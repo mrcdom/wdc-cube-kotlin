@@ -131,6 +131,8 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - Close code `4002` means the host does not speak this page's version (it sent `unsupported-protocol` before): the page is out of date.
 - Close code `4004` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
 - Close code `1011` means the host could not make the session (its first navigation failed): the client connects again with the same id, as after a drop, and does not reload.
+- Close code `4003` means the host has its most sessions alive: the client connects again later, as after a drop. A `503` to the request for an id is asked again, from 1 s and doubling up to 30 s, with a warning in the console.
+- After a reconnection, the host lists once the views it still has (`activeViews`): the client drops the others (`viewGarbageCollector.active`), whose `releasedViews` went with the socket that dropped.
 - Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`. The count starts again only when the host answers past the handshake: the answer to a handshake alone does not.
 - Without Web Crypto (a page on plain HTTP) the client cannot make its key: it sends nothing, does not reconnect, and shows in the browser's alert that the page needs a secure connection.
 

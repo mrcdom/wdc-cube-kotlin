@@ -329,6 +329,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     internal fun applyScopes(scopes: Array<dynamic>) {
         for (scope in scopes) {
             val vsid = (if (scope == null) null else scope["#"]) as? String ?: continue
+            collector.sent(vsid)
             collector.recover(vsid)
             val binding = viewMap.getOrPut(vsid) { ViewBinding(vsid) }
             binding.setScope(scope)

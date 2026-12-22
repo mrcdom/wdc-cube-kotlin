@@ -399,6 +399,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         if (response.releasedViews != undefined) {
             bridge.collector.released(response.releasedViews.unsafeCast<Array<String>>().toList())
         }
+        if (response.activeViews != undefined) {
+            bridge.collector.active(response.activeViews.unsafeCast<Array<String>>().toList())
+        }
     }
 
     private fun initKeepAliveChecks() {

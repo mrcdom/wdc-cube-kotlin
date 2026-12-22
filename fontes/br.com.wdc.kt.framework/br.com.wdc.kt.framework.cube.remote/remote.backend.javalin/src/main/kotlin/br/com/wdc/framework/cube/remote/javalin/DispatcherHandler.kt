@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.javalin
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.cube.remote.CapacityExceededException
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
@@ -21,7 +22,8 @@ import java.util.concurrent.TimeUnit
 /**
  * One client session's connection: checks the session id on connect (its second half is the host's signature of the
  * first, [SessionInitController]), hands each message to the session's application — made on the first handshake — and, when
- * the socket closes, releases a session that does not outlive its connection.
+ * the socket closes, leaves a session that does not outlive its connection the wait for its client
+ * ([RemoteApplicationSupport.GRACE_AFTER_DROP]), after which the registry's cleanup releases it.
  *
  * A client that reconnects replaces the connection — the one replaced is closed, told it was taken over —, and the
  * close of the old one may come after the new one's connect: the handler is taken over ([takeOver]) and let go of ([onClose]) in one step each, under the controller's
@@ -165,6 +167,11 @@ internal class DispatcherHandler(
             }
             val app = existing ?: try {
                 registry.getOrCreate(appId, request)
+            } catch (full: CapacityExceededException) {
+                // the host has its most sessions alive: the client connects again later
+                LOG.warn("Session {} not made: {}", RemoteAppSecurity.logName(appId), full.message)
+                closeQuietly(connection, RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, "capacity_exceeded")
+                return true
             } catch (notMade: RuntimeException) {
                 // the application itself could not be made: its page, whose handshake goes unanswered, connects again
                 LOG.error("Making session {}", RemoteAppSecurity.logName(appId), notMade)
@@ -188,8 +195,12 @@ internal class DispatcherHandler(
 
     private fun closeAsNotMade(connection: WebSocketConnection) {
         LOG.warn("Session {} could not be made: its client connects again to make it", RemoteAppSecurity.logName(appId))
+        closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_NOT_MADE, "session_not_made")
+    }
+
+    private fun closeQuietly(connection: WebSocketConnection, code: Int, reason: String) {
         try {
-            (connection as? JavalinWebSocketConnection)?.close(code = RemoteProtocol.CLOSE_SESSION_NOT_MADE, reason = "session_not_made")
+            connection.close(code, reason)
         } catch (e: Exception) {
             LOG.debug("Closing the connection of session {}: {}", RemoteAppSecurity.logName(appId), e.message)
         }
@@ -261,12 +272,13 @@ internal class DispatcherHandler(
             val app = registry.get(appId) ?: return
             // the application lets go of this connection only: one a reconnection attached meanwhile stays
             app.remote.detach(connection)
-            // a session that does not outlive its connection goes with the handler's last one, even when that was
-            // not the one attached: the session may have been left on a socket that closed before (its handshake was
-            // still running when this one took its place), or never have had one. It is released only if no open
-            // connection holds it, in one step with one attaching
-            if (!app.keepsSessionWithoutConnection() && registry.releaseIfIdle(app)) {
-                LOG.debug("Released non-authenticated session: {}", RemoteAppSecurity.logName(appId))
+            // a session that does not outlive its connection waits a moment for its client, from the handler's last
+            // one, even when that was not the one attached: the session may have been left on a socket that closed
+            // before (its handshake was still running when this one took its place), or never have had one. The
+            // cleanup releases it then, only if no open connection holds it, in one step with one attaching
+            if (!app.keepsSessionWithoutConnection()) {
+                app.remote.shortenLife()
+                LOG.debug("Session {} without a connection: released unless its client comes back", RemoteAppSecurity.logName(appId))
             }
             LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(appId))
         } catch (e: Exception) {

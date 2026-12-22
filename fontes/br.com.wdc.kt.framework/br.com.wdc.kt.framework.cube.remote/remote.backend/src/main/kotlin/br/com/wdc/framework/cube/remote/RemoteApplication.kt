@@ -33,8 +33,9 @@ interface RemoteApplication {
     val remote: RemoteApplicationSupport
 
     /**
-     * Whether the session outlives its connection. Without it, a closed WebSocket releases the application; with it,
-     * the application waits for the client to reconnect, until it expires. Typically: a signed-in user's session.
+     * Whether the session outlives its connection. Without it, a closed WebSocket leaves the application
+     * [RemoteApplicationSupport.GRACE_AFTER_DROP] for its client to come back, and then the registry releases it; with
+     * it, the application waits for the client to reconnect, until it expires. Typically: a signed-in user's session.
      */
     fun keepsSessionWithoutConnection(): Boolean = false
 

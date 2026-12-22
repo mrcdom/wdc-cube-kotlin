@@ -46,7 +46,7 @@ The log is configured by `config/logback.xml` and written to `log/`, with rotati
   - the JVM: memory, GC, threads, CPU, uptime, classes;
   - `http_server_requests_seconds` by method, route (as declared, `/image/product/{productId}.png`) and status;
   - `store_signins_total` by outcome (`ok`, `refused`, `throttled`), `store_sessions_live`, `store_sessions_renewed_total`, `store_sessions_ended_elsewhere_total`;
-  - `store_remote_sessions`, `store_remote_messages_seconds` by outcome (the remote views' WebSocket messages);
+  - `store_remote_sessions` (the sessions alive, those whose page left less than about a minute before among them), `store_remote_messages_seconds` by outcome (the remote views' WebSocket messages);
   - `store_cluster_peers`, `store_cluster_links_ready`, `store_cluster_messages_sent_total` and `…_received_total` by type, `store_cluster_connections_total`.
 
 A Prometheus job for it:

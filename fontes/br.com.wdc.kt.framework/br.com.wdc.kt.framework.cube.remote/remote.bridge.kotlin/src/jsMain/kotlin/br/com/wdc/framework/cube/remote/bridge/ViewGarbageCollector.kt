@@ -5,7 +5,8 @@ import kotlinx.browser.window
 /**
  * Lets go of the bindings of views no longer on screen. A view that leaves the screen is collected 4 seconds later,
  * unless something holds it (a scope that refers to it, or [RemoteBridge.useHold]) or it comes back; a view the host
- * released (`releasedViews`) goes at once, or as soon as it leaves the screen.
+ * released (`releasedViews`, or left out of the `activeViews` after a reconnect) goes at once, or as soon as it
+ * leaves the screen.
  */
 internal class ViewGarbageCollector(private val bridge: RemoteBridge) {
 
@@ -49,6 +50,24 @@ internal class ViewGarbageCollector(private val bridge: RemoteBridge) {
         for (vsid in vsids) {
             if (vsid in mounted) releasedByHost += vsid else collect(vsid)
         }
+    }
+
+    /**
+     * The views the host still has (`activeViews`), sent once after a reconnect. A view it does not list was released
+     * while the socket was down, and its `releasedViews` was lost with that socket: it is treated as released now.
+     */
+    fun active(vsids: List<String>) {
+        val alive = vsids.toHashSet()
+        val gone = (bridge.viewMap.keys + garbage.keys).filter { it != RemoteBridge.BROWSER_VSID && it !in alive }
+        released(gone)
+    }
+
+    /**
+     * The host sent this view: it is alive, whatever it said before. A session made anew under the page's id hands out
+     * the ids of the one it replaces, and a view released by the old one may come back from the new one.
+     */
+    fun sent(vsid: String) {
+        releasedByHost -= vsid
     }
 
     /** The view left the screen. */

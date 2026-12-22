@@ -37,6 +37,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 | `scopes` | when views changed | Only the views that changed: `{"#": "<vsid>", <field>: <value>, …}`. A field `<name>ViewId` holds a child view's vsid; `<name>ViewIds`, a list of them (empty included). A view created while answering goes out in the same answer. A view goes whole the first time, and after that as a patch, `"~": true` after `"#"`, of the fields changed since its previous write: the client merges it — a field present replaces the one before, `null` removes it, an absent one stays —; a field the whole would leave out (null, blank) goes as `null` under the name it would use (`<name>ViewId` for one that held a scope). A scope without `"~"` replaces the one the client had. The host sends a view whole again when the client may have lost or misread what it had: the answer to a handshake on a started session, an answer after one that could not be built or sent, an event to a view the client should no longer have, what the client sent that the view did not take, and a change inside a value no field saw. A view with nothing to patch is not in `scopes`. |
 | `storage` | when the application changed what the client keeps | What changed since the last message, by scope (`session`, `persistent`, `persistent-secure`), each value ciphered with the key of the socket it goes on, `null` for a removal. Never in the answer to a handshake, which gives the client the key it needs: the changes go in the next message. What the host sent is taken as given once the message is written; if building or writing it fails, the changes go back, and a change made since wins. The client keeps what it gets, in order: a value is kept, `null` removes the key, a value that does not decipher is refused. |
 | `releasedViews` | after `scopes` | The vsids of the views the host let go of since its last message; the client drops each one (at once, or when it leaves the screen). |
+| `activeViews` | once, after a handshake on a started session, or of a page that is not new | The vsids of every view the host has, sent in the first answer after the handshake that reached the host (again in a later one if that answer could not be sent). A page that is not new holds views even when the host makes its session anew under the same id (it let the old one go): the answer that starts the new session lists the views it has, after its scopes: a session made anew hands out the ids of the one before. A `releasedViews` the host sent on the socket that dropped may have been lost with it: the client drops every view it has that is not in the list (the browser's view excepted), at once or when it leaves the screen. |
 | `error`, `protocols` | refusal | `"unsupported-protocol"`, and the versions the host speaks. |
 
 A vsid is `<vid>:<instance>`: the vid names the client component that draws that kind of scope (12 hex digits, declared by the scope class), the instance numbers the view in the session.
@@ -54,6 +55,8 @@ None of it is a failure of the host, or anything the user did: the host writes a
 ### The session
 
 The session id travels in the socket's path (`/dispatcher/<id>`). A tab that holds none asks the host for its own (`GET /api/session/init`, `{"appId": …}`), and keeps it in the tab, so that a reload finds the same session; two tabs that load at once get one each. A host that does not accept the id — it did not make it, or its signing key changed — closes the socket with code **4001**. The client then forgets the id it kept and reloads, to ask the host for another; if that one is refused too, before the host answered a handshake, the client stops and tells the user the page is out of date (the same alert as for the version), instead of reloading forever.
+
+A host may keep a limit to its sessions alive at once. At it, the request for an id answers `503 {"error":"capacity_exceeded"}`, and a socket that would make a session — its handshake, under an id the host has no session of — is closed with code **4003**, unanswered. Neither is the page's fault: it asks for an id again, and connects again, later, as after any drop (waiting longer each time).
 
 A session has one connection. A new socket of the same id takes the session over, and the host closes the one it replaces with code **4004** — to a page that reconnected, a socket it had already given up; to another page with the same id (a browser that duplicates a tab copies what the tab kept), the news that it lost the session. That page sends nothing more, does not reconnect and does not reload (which would take the session back, and so on), and tells the user (the browser's alert, `{"id": -1, "args": ["This page was opened in another tab or window. Reload it to continue here."]}`; an application may supply its own text).
 
@@ -78,6 +81,8 @@ The host answers a handshake with a version it does not speak — or with none �
 | `host/05-what-a-client-gets-wrong.json` | Messages out of the protocol's shape discarded, events the host cannot take skipped |
 | `host/06-new-page.json` | `newPage`: a page that reconnects before any answer, and one that is new |
 | `host/07-scope-patch.json` | Whole the first time, then a patch of the fields changed; the views of the fields left out stay; a handshake on a started session sends every view whole |
+| `host/08-active-views.json` | `activeViews`: once in the answer to a handshake on a started session, absent from the answers after it; not to a new page |
+| `host/09-active-views-of-a-session-made-anew.json` | `activeViews` to a page that is not new, whose session the host made anew: in the answer that starts it, after its scopes |
 
 | Client fixture | What it shows |
 |---|---|
@@ -96,6 +101,9 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/13-scope-patch.json` | A scope with `"~": true` is merged field by field (present replaces, `null` removes, absent stays); one without replaces the whole |
 | `client/14-history.json` | The first address takes the place of the browser's entry, later ones are new entries, the address the page is at adds none, and the answer to a Back takes the place of the entry the browser went to |
 | `client/15-back-across-a-drop.json` | A Back while the socket is down: the address of the handshake's answer, from before the Back's own, changes nothing; the answer to the Back takes the place of the entry |
+| `client/16-active-views.json` | `activeViews` after a reconnection: a view the host no longer lists is dropped, the others stay |
+| `client/17-capacity-exceeded.json` | Close code 4003: no reload, a reconnection with the same id, later |
+| `client/18-active-views-of-a-session-made-anew.json` | `activeViews` in the answer that starts a session made anew: a view under an id it hands out again stays, the others go |
 
 ### Host steps
 
@@ -135,6 +143,6 @@ Host fixtures run against the **conformance application**, which each host imple
 - An expected **object** matches when each of its fields matches the actual one; other actual fields are allowed. `"$absent"` as a value means the field must not be there.
 - `"$any"` matches any present value; `"$string"` and `"$number"`, any of that type.
 - `"$capture:<name>"` matches any value and keeps it; `${<name>}` later — in a value, a key, or inside a string (`"${counter}:1"`) — stands for it, in expectations and in what is sent.
-- **Arrays** match element by element, with the same length; except `scopes`, matched by `#` (each expected scope against the actual one with the same id, and the same number of scopes), and `releasedViews`, matched as a set.
+- **Arrays** match element by element, with the same length; except `scopes`, matched by `#` (each expected scope against the actual one with the same id, and the same number of scopes), and `releasedViews` and `activeViews`, matched as sets.
 - A client fixture names the values of a `storage` in clear: in what the client sends, the runner deciphers them with the connection's key before matching; in what the client receives, it ciphers them with that key (a `null` stays a removal).
 - In what a host fixture sends, `"$clientKey"` stands for a new P-256 public key the runner makes; in what a client fixture receives, `"$serverKey"` does the same for the host's.

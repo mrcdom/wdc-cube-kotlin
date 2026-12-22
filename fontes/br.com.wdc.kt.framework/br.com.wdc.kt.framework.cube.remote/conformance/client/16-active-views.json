@@ -1,0 +1,38 @@
+{
+  "description": "After a reconnection the host lists once the views it still has (activeViews). A view it released while the socket was down — its releasedViews went with that socket — is not in the list, and the client drops it; the ones listed, and the browser's view, stay.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "ping": true, "requestId": -1, "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] },
+          { "#": "c0ffee000002:2", "label": "first" }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+
+    { "closeSocket": 1006 },
+    { "expectReconnect": true },
+    { "expectSent": { "ping": true, "clientKey": "$string", "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "activeViews": ["7b32e816a191:0", "c0ffee000001:1"]
+      }
+    },
+    { "expectNoView": "c0ffee000002:2" },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 0 } } },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "contentViewId": "c0ffee000001:1" } } }
+  ]
+}

@@ -227,6 +227,7 @@ export class ScopeCoordinator {
         continue
       }
       const vsid = scope['#']
+      this.viewGarbageCollector.sent(vsid)
       this.viewGarbageCollector.recover(vsid)
 
       const binding = this.viewBinding(vsid)

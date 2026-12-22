@@ -351,7 +351,7 @@ class JavalinApplication(
         // the TypeScript client at the root, the Kotlin one under its context
         IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
         // the id each tab asks for before it opens the socket
-        SessionInitController.configure(config, businessContext.remoteApps.security)
+        SessionInitController.configure(config, businessContext.remoteApps)
 
         config.routes.before { ctx ->
             val path = ctx.path()

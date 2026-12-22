@@ -16,8 +16,17 @@ import java.util.concurrent.TimeUnit
 class RemoteApplicationRegistry(
     /** The host's signatures: the ids it hands out ([newSessionId]) and checks, and each session's addresses. */
     val security: RemoteAppSecurity,
+    /**
+     * The most sessions alive at once ([UNLIMITED], or any number below 1, for no limit). Past it the host makes no
+     * session ([CapacityExceededException]), and hands out no id ([isFull]).
+     */
+    val maxSessions: Int,
     private val factory: (id: String) -> RemoteApplication,
 ) {
+
+    /** A registry with no limit to the sessions alive at once. */
+    constructor(security: RemoteAppSecurity, factory: (id: String) -> RemoteApplication) :
+        this(security, UNLIMITED, factory)
 
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
@@ -36,6 +45,9 @@ class RemoteApplicationRegistry(
 
         /** How often the changes made outside a client message go out. */
         const val FLUSH_INTERVAL_MS = 50L
+
+        /** No limit to the sessions alive at once ([maxSessions]). */
+        const val UNLIMITED = -1
     }
 
     private val apps = ConcurrentHashMap<String, RemoteApplication>()
@@ -61,14 +73,31 @@ class RemoteApplicationRegistry(
 
     /**
      * The session [id], made on its first message ([request], the handshake): the application goes where the client is
-     * ([initialPath]) with the first message after it, which brings what the client kept in its storage.
+     * ([initialPath]) with the first message after it, which brings what the client kept in its storage. A host with
+     * its most sessions alive makes no more ([CapacityExceededException]).
      */
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
+        apps[id]?.let { return it }
         var created = false
-        val app = apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+        val app = if (maxSessions < 1) {
+            apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+        } else {
+            // one at a time: two made at once would both find a place left, and pass the limit
+            synchronized(creating) {
+                apps[id] ?: run {
+                    if (isFull) throw CapacityExceededException(maxSessions)
+                    apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+                }
+            }
+        }
         if (created) tellCreated(id)
         return app
     }
+
+    /** Whether the host has its most sessions alive ([maxSessions]): it makes no more, and hands out no id. */
+    val isFull: Boolean get() = maxSessions >= 1 && apps.size >= maxSessions
+
+    private val creating = Any()
 
     private fun tellCreated(id: String) {
         for (listener in createdListeners) {
@@ -131,6 +160,12 @@ class RemoteApplicationRegistry(
         for (app in apps.values) {
             val session = app.remote
             if (!session.isExpired(now)) continue
+            // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
+            // ended after the drop): it gets the whole life of one that does
+            if (session.waitsAfterDrop && app.keepsSessionWithoutConnection()) {
+                session.extendLife()
+                continue
+            }
             if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
         }
     }

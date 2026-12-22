@@ -98,6 +98,27 @@ export class ViewGarbageCollector {
     }
   }
 
+  /**
+   * The views the server still has (`activeViews`), sent once after a reconnect. A view it does not list was
+   * released while the socket was down, and its `releasedViews` was lost with that socket: it is treated as
+   * released now.
+   */
+  active(vsids: string[]) {
+    const alive = new Set(vsids)
+    const gone = [...this.app.viewMap.keys(), ...this.garbageViewMap.keys()].filter(
+      (vsid) => vsid !== BROWSER_VSID && !alive.has(vsid),
+    )
+    this.released([...new Set(gone)])
+  }
+
+  /**
+   * The server sent this view: it is alive, whatever it said before. A session made anew under the page's id hands
+   * out the ids of the one it replaces, and a view released by the old one may come back from the new one.
+   */
+  sent(vsid: string) {
+    this.releasedByServer.delete(vsid)
+  }
+
   private collect(vsid: string) {
     this.releaseAutoHolds(vsid)
     this.app.viewMap.delete(vsid)
