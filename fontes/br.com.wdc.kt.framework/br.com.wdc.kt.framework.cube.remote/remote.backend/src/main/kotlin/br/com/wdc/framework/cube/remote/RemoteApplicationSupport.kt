@@ -574,8 +574,8 @@ class RemoteApplicationSupport(
             try {
                 safeGo(RemoteApplicationRegistry.initialPath(request) ?: startPath)
             } catch (caught: Exception) {
-                // a session that cannot start is not kept: the transport closes its socket as one of a session the
-                // host does not know, and the page starts again
+                // a session that cannot start is not kept: the transport closes its socket (1011), and the page
+                // connects again to make it
                 LOG.error("Starting session {}", RemoteAppSecurity.logName(id), caught)
                 app.release()
                 throw caught

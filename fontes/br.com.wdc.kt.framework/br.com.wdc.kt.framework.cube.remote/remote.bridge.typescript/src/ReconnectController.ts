@@ -56,8 +56,10 @@ export class ReconnectController {
       return
     }
 
+    // a socket is open: the attempts are counted until the host answers it past the handshake (a session it could
+    // not make closes the socket after the handshake, and the next attempt waits longer)
     if (app.isConnected) {
-      this.reset()
+      this.pause()
       return
     }
 
@@ -94,6 +96,18 @@ export class ReconnectController {
     this.delay = 0
     this.cause = null
 
+    clearInterval(this.reconnectHandler)
+    this.reconnectHandler = 0
+  }
+
+  /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
+  pause() {
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (browserView) {
+      const browserScope = browserView.getScope()
+      browserScope.error = undefined
+      browserView.setScope(browserScope)
+    }
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
   }
