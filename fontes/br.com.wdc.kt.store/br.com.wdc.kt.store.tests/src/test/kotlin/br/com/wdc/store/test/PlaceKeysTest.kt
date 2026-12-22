@@ -3,7 +3,7 @@ package br.com.wdc.store.test
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -103,11 +103,11 @@ class PlaceKeysTest : BasePresentationTest() {
 
         val placeOf = keysClasses.associateWith(::placeOf)
         assertEquals(placeOf.size, placeOf.values.toSet().size, "a place declared by more than one keys class")
-        assertEquals(RootPresenter.PLACES.toSet() + CubeTreePlace.ROOT, placeOf.values.toSet(), "the places of the keys are the places of the application, and the root")
+        assertEquals(StoreApplication.PLACES.toSet(), placeOf.values.toSet(), "the places of the keys are the places of the application")
 
         for ((keys, place) in placeOf) {
             if (keys == RootKeys::class.java) {
-                assertSame(CubeTreePlace.ROOT, place, "the root keys declare the root: the application itself")
+                assertTrue(place.isRoot, "the root keys declare the root of the tree")
             } else {
                 assertSame(placeOf(keys.superclass), place.parent, "${keys.simpleName}: its place must be a child of the place of the keys it extends")
             }
@@ -120,11 +120,11 @@ class PlaceKeysTest : BasePresentationTest() {
         keys.getDeclaredField("PLACE").apply { isAccessible = true }.get(null) as CubeTreePlace
 
     private fun keysOf(keys: Class<*>): CubeKeys<*> =
-        keys.getConstructor(RootPresenter::class.java, CubeIntent::class.java).newInstance(app, CubeIntent()) as CubeKeys<*>
+        keys.getConstructor(StoreApplication::class.java, CubeIntent::class.java).newInstance(app, CubeIntent()) as CubeKeys<*>
 
     @Test
     fun anAddress_resolvesToItsPlace_andAnUnknownOneToTheRoot() {
-        for (place in RootPresenter.PLACES) assertSame(place, app.placeOf(place.placeName))
+        for (place in StoreApplication.PLACES) assertSame(place, app.placeOf(place.placeName))
         assertSame(RootKeys.PLACE, app.placeOf("nowhere"))
         assertSame(RootKeys.PLACE, app.placeOf(null))
     }

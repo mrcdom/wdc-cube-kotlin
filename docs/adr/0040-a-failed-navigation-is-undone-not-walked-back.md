@@ -1,7 +1,7 @@
 # 0040. A failed navigation is undone, not walked back
 
 - **Date:** 2026-12-03
-- **Status:** Accepted (amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md)); amended by [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
+- **Status:** Accepted (amends [0029](0029-a-failed-navigation-ends-before-what-follows-it.md)); amended by [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) and [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) (the root is a presenter, so the navigation no longer binds the application's own scope when it starts)
 
 ## Context
 

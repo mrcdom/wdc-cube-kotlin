@@ -7,11 +7,11 @@ View implementation using **UIKit** via Kotlin/Native — no SwiftUI, no Storybo
 ### Base Class: `AbstractViewIos<S>`
 
 Every view extends `AbstractViewIos<S>`. The framework knows only scopes: this module is the UIKit rendering
-technology, and it owns its views. A view receives the application (`IosNativeRootPresenter`) and the scope it paints
+technology, and it owns its views. A view receives the application (`IosNativeStoreApplication`) and the scope it paints
 — never the presenter — and calls the scope's actions (`scope.onX(...)`) inside `safeAction`:
 
 ```kotlin
-class ProductsPanelViewIos(app: IosNativeRootPresenter, scope: ProductsPanelScope)
+class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelScope)
     : AbstractViewIos<ProductsPanelScope>("products-panel-view", app, scope) {
 
     override fun createView(): UIView = UIKitDom.build {
@@ -111,7 +111,7 @@ Breakpoints:
 
 Parent views declare a `ViewSlot` over a container `UIView` (`newViewSlot(container)`). The parent scope holds the
 child's scope (`content`, and `productsPanel`/`purchasesPanel` in Home); while it draws, the parent asks for that
-scope's view with its own `viewOf(scope)`, which goes to the application (`IosNativeRootPresenter.viewOf`): the view is
+scope's view with its own `viewOf(scope)`, which goes to the application (`IosNativeStoreApplication.viewOf`): the view is
 created once per scope (from the catalog, scope class → view factory), its updater installed in the scope, drawn once
 right away, and reused while the scope is on screen. The slot pins the child view with constraints on all 4 edges:
 
@@ -133,8 +133,8 @@ The cart draws each row (`CartScope.rows`) with the view of the row's scope (`Ca
 quantity repaints that row and the total, not the list. The cards inside list slots (`ProductCardView`,
 `PurchaseCardView`) are `AbstractViewIos` items created by the `ListSlot`, not by the catalog.
 
-The application (`IosNativeRootPresenter`) holds the catalog, the live views (`viewOf`, `forgetView`, `liveViews()`);
-`AppBootstrap.kt` mounts `app.viewOf(app.scope).rootView`.
+The application (`IosNativeStoreApplication`) holds the catalog, the live views (`viewOf`, `forgetView`, `liveViews()`);
+`AppBootstrap.kt` mounts `app.viewOf(app.rootScope).rootView`.
 
 ### Kotlin/Native ↔ Objective-C Interop
 
@@ -172,7 +172,7 @@ the default. `deploy.sh` shows the simulator in Simulator.app or, on Xcode 27 (w
 
 ## Texts and session
 
-Views take `messages` from the application (`IosNativeRootPresenter.messages`, in the first of
+Views take `messages` from the application (`IosNativeStoreApplication.messages`, in the first of
 `NSLocale.preferredLanguages`, US English when there is no catalog for it) and translate the `Message`s presenters put
 in scopes (`textOf(message)`).
 
@@ -194,7 +194,7 @@ The Xcode project (`StoreNativeApp.xcodeproj`) is generated with [XcodeGen](http
 ```
 src/iosMain/kotlin/br/com/wdc/store/nativeui/ios/
 ├── AppBootstrap.kt        # Entry point: platform setup; mounts the root scope's view
-├── IosNativeRootPresenter.kt # The application: view catalog, live views, viewOf
+├── IosNativeStoreApplication.kt # The application: view catalog, live views, viewOf
 ├── theme/
 │   ├── Colors.kt          # Palette from the design tokens, as UIColor
 │   ├── Dimensions.kt      # Int.pt: token dimensions (StoreTokens spacing, radius, font size) as UIKit points

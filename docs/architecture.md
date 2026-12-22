@@ -302,7 +302,7 @@ See [architecture-react.md](architecture-react.md) for full details of this moda
 
 ```kotlin
 // the scope is given when the presenter is made; a field change repaints the view: no update() calls
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
+class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, LoginScope>(app, LoginScope()) {
 
     private var ownerSlot: ScopeSlot? = null
 
@@ -365,7 +365,7 @@ class LoginScope : Scope() {
 
 The view puts what the user typed in the scope and calls the action inside its own launch: `safeCall { scope.onEnter() }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
 
-Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`CubeTreePlace.ROOT`) is the application itself: it is not a step, but `RootPresenter.applyParameters` runs before the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**, as in the Java version: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
+Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`RootKeys.PLACE`, the place `public`) is a presenter like the others, `RootPresenter`, and the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**, as in the Java version: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
 
 | Route                     | Steps                            |
 |---------------------------|----------------------------------|
@@ -412,7 +412,7 @@ sequenceDiagram
     Home->>Intent: parentSlot (HomeKeys)
     Intent-->>Home: contentSlot
     Home->>Root: contentSlot.setScope(homeScope)
-    Root->>Root: scope.content = homeScope
+    Root->>Root: scope.content = homeScope (the application's rootScope)
     Note over RootView: Recomposes: RenderSlot(scope.content) draws HomeView
 ```
 
@@ -429,7 +429,7 @@ The domain layer contains:
 
 Models and interfaces are shared across all platforms (`commonMain`); the repositories are implemented only on the server, on jOOQ, and are not served over HTTP ([ADR 0047](adr/0047-the-repositories-are-not-served-over-http.md)).
 
-The presentation never reaches the repositories: it runs the server's **actions** on `RootPresenter.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares thirteen (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductPriceUpdate` (`PUT /products/{productId}/price`, for the roles `ADMIN` and `MANAGER`), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction), and the session's: `SignInChallenge` (`POST /auth/challenge`), `SignIn` (`POST /auth/login`), `SessionResume` (`POST /auth/resume`), `SessionRenew` (`POST /auth/refresh`) and `SignOut` (`POST /auth/logout`), all public, and `SessionQuery` (`GET /session`) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. An action that only some roles may run names them in its contract and checks them first (`requireRole`): the caller (`StoreCaller`) carries the session's roles, and a screen offers it only to whoever holds one ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). A product's image is not an action: every view loads it from `GET /image/product/{productId}.png`. Every app holds an API session (`StoreSession`, `RootPresenter.session`), whose access token each action that is not public carries, and which renews it once when an action is refused for it ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)). A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
+The presentation never reaches the repositories: it runs the server's **actions** on `StoreApplication.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares thirteen (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductPriceUpdate` (`PUT /products/{productId}/price`, for the roles `ADMIN` and `MANAGER`), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction), and the session's: `SignInChallenge` (`POST /auth/challenge`), `SignIn` (`POST /auth/login`), `SessionResume` (`POST /auth/resume`), `SessionRenew` (`POST /auth/refresh`) and `SignOut` (`POST /auth/logout`), all public, and `SessionQuery` (`GET /session`) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. An action that only some roles may run names them in its contract and checks them first (`requireRole`): the caller (`StoreCaller`) carries the session's roles, and a screen offers it only to whoever holds one ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). A product's image is not an action: every view loads it from `GET /image/product/{productId}.png`. Every app holds an API session (`StoreSession`, `StoreApplication.session`), whose access token each action that is not public carries, and which renews it once when an action is refused for it ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)). A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
 
 See [architecture-persistence.md](architecture-persistence.md) for details of the criteria-based repository pattern.
 
@@ -502,7 +502,7 @@ graph TB
 Errors are handled at **two levels**:
 
 1. **In the Presenter** — expected errors (failed login, database offline) are handled with friendly messages in the presenter's scope
-2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to the text of its code for an action's failure (`ApiErrorMessages`, [ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), else to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
+2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `StoreApplication.alertUnexpectedError()`, which sets the root scope's `errorMessage` to the text of its code for an action's failure (`ApiErrorMessages`, [ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), else to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
 
 What a **remote client** gets wrong is neither: a message outside the protocol, an event code no action is bound to, a form value that does not convert or decipher are discarded by the remote host with a warning in its log, and the user sees no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). A navigation that fails is undone — the scope fields it changed given back, no presenter applied again — before whatever was asked for after it runs ([ADR 0040](adr/0040-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)).
 
@@ -549,8 +549,9 @@ Each platform has an entry point that:
 sequenceDiagram
     participant Main as Entry Point
     participant Platform as Platform Config
-    participant App as RootPresenter
+    participant App as StoreApplication
     participant Keys as RootKeys
+    participant Root as RootPresenter
     participant Rs as RestrictedPresenter
     participant Op as OpenPresenter
     participant Compose as Compose Runtime
@@ -558,19 +559,19 @@ sequenceDiagram
     Main->>Platform: initializePlatform(baseUrl)
     Note over Platform: JSON, HTTP, Crypto,<br/>Scheduler
 
-    Main->>App: create RootPresenter()
+    Main->>App: create StoreApplication()
     Main->>App: ViewUpdateScheduler.initialize { app }
     Main->>Keys: app.launchNavigation { RootKeys(app).flip() }
-    Keys->>App: app.flip(CubeTreePlace.ROOT, intent) — no steps
-    App->>App: applyParameters(init=true, deepest=true):<br/>resumes the session (persistent token, once per run)
-    App->>Rs: RestrictedKeys(app, intent).flip() (redirect)
+    Keys->>App: app.flip(RootKeys.PLACE, intent) — the root alone
+    App->>Root: applyParameters(init=true, deepest=true):<br/>resumes the session (persistent token, once per run)
+    Root->>Rs: RestrictedKeys(app, intent).flip() (redirect)
     Rs->>Rs: Checks subject
     Rs->>Keys: HomeKeys(app, intent).flip() when there is one
     Rs->>Op: OpenKeys(app, intent).flip() when there is none
     Op->>Keys: LoginKeys(app, intent).flip() (deepest step)
 
     Main->>Compose: StoreApp(app)
-    Compose->>App: RenderSlot(app.scope) → RootView
+    Compose->>App: RenderSlot(app.rootScope) → RootView
 ```
 
 ---
@@ -608,9 +609,9 @@ sequenceDiagram
     LP->>LP: app.startSession(signedIn): the subject, the persistent token
 
     LP->>Keys: HomeKeys(app).flip()
-    Keys->>Nav: app.flip(HOME): steps RESTRICTED, HOME (its path)
+    Keys->>Nav: app.flip(HOME): steps ROOT, RESTRICTED, HOME (its path)
 
-    Nav->>Nav: app.applyParameters() — offers the content slot
+    Nav->>Nav: RootPresenter — offers the content slot
     Nav->>Nav: RestrictedPresenter — there is a subject: goes on
     Nav->>HP: applyParameters(init=true, deepest=true)
     Note over HP: Creates CartManager; its panels are segments of HomeScope.<br/>Starts the products' load (a Delivery: app.fetchProducts() → GET /api/products),<br/>which runs off the turn once the navigation is accepted

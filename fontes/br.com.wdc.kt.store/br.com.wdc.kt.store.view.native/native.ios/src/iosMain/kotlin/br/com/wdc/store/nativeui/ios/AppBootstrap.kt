@@ -35,14 +35,14 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 @OptIn(ExperimentalForeignApi::class)
 fun createRootViewController(baseUrl: String): UIViewController {
     // Initialize platform services
-    lateinit var app: IosNativeRootPresenter
+    lateinit var app: IosNativeStoreApplication
     val actions = initializePlatform(baseUrl) { app.session }
 
     // Configure view utilities
     ViewUtils.baseUrl = baseUrl
 
     // Create the application (it holds the view catalog)
-    app = IosNativeRootPresenter(actions)
+    app = IosNativeStoreApplication(actions)
 
     // Create root ViewController
     val viewController = UIViewController()
@@ -54,7 +54,7 @@ fun createRootViewController(baseUrl: String): UIViewController {
 
     // Mount the root view: every other view is asked for by the view that holds its scope
     run {
-        val rv = app.viewOf(app.scope).rootView
+        val rv = app.viewOf(app.rootScope).rootView
         rv.translatesAutoresizingMaskIntoConstraints = false
         viewController.view.addSubview(rv)
 

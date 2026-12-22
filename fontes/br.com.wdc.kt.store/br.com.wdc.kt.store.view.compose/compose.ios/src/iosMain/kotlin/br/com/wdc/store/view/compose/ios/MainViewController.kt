@@ -22,14 +22,14 @@ import br.com.wdc.framework.commons.storage.IosKeychainClientStorage
 import br.com.wdc.store.api.client.IosHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
 import br.com.wdc.store.view.compose.views.*
 import platform.UIKit.UIViewController
 
-private class IosRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+private class IosStoreApplication(override val actions: ActionRunner) : StoreApplication() {
 
     private val persistentStore = IosKeychainClientStorage()
 
@@ -55,10 +55,10 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
  * Call from Swift: MainViewControllerKt.MainViewController(baseUrl: "http://...")
  */
 fun MainViewController(baseUrl: String): UIViewController {
-    lateinit var app: IosRootPresenter
+    lateinit var app: IosStoreApplication
     val actions = initializePlatform(baseUrl) { app.session }
 
-    app = IosRootPresenter(actions)
+    app = IosStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives

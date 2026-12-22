@@ -12,7 +12,7 @@ import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
@@ -42,7 +42,7 @@ class ProductAndReceiptPlacesTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val app = RootPresenterMock()
+    private val app = StoreApplicationMock()
 
     @AfterEach
     fun tearDown() {

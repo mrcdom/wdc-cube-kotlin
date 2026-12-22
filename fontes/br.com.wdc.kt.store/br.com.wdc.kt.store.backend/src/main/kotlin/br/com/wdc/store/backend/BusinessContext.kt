@@ -19,7 +19,7 @@ import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import br.com.wdc.store.view.remote.VirtualThreadFactory
 import java.util.concurrent.Executors
@@ -86,7 +86,7 @@ class BusinessContext(private val config: AppConfig) {
             val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
             val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
             if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
-            remoteApps = RemoteRootPresenter.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
+            remoteApps = RemoteStoreApplication.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
 
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(

@@ -4,13 +4,13 @@ import br.com.wdc.framework.commons.log.Log
 
 /**
  * An application whose presenters run on the server and whose views run in a browser: one per client session. The
- * application keeps extending its own root presenter (or `CubeApplication`) and holds a [RemoteApplicationSupport],
+ * application keeps extending its own application (a `CubeApplication`) and holds a [RemoteApplicationSupport],
  * which does the session's work — the views, the protocol, the history; the registry and the host talk to it through
  * [remote].
  *
  * ```kotlin
- * class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopRootPresenter(), RemoteApplication {
- *     override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)
+ * class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopApplication(), RemoteApplication {
+ *     override val remote = RemoteApplicationSupport(id, this, VIDS, content = rootScope, security = security)
  *
  *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
  *         logger.error(message, e)

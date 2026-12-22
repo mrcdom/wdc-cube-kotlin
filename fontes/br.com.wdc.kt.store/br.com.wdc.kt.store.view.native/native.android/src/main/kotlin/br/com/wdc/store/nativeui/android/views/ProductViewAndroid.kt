@@ -16,11 +16,11 @@ import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 
-class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
+class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
 
     private lateinit var imageView: ImageView
     private lateinit var nameLabel: TextView

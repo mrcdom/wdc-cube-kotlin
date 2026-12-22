@@ -22,14 +22,14 @@ import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.fetchPrices
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
-class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
+class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, CartScope>(app, CartScope()) {
 
     companion object {
         private val LOG = Log.getLogger("CartPresenter")

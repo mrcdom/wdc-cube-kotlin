@@ -45,13 +45,13 @@ class TodoHost(val app: TodoApp) {
     suspend fun start(address: String) {
         open(address)
         if (app.currentPlace == null) {
-            enter { app.flip(CubeTreePlace.ROOT, CubeIntent()) }
+            enter { app.flip(RootKeys.PLACE, CubeIntent()) }
         }
     }
 
     /** The user types an address. */
     suspend fun open(address: String) {
-        enter { app.flip(address) }
+        enter { app.go(address) }
     }
 
     /** The browser's Back: the address changes first; a navigation that fails puts the browser back where it was. */
@@ -61,7 +61,7 @@ class TodoHost(val app: TodoApp) {
                 index--
                 historyNavigation = true
                 try {
-                    app.flip(entries[index])
+                    app.go(entries[index])
                 } catch (failure: Throwable) {
                     index++
                     throw failure

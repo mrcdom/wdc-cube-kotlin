@@ -12,7 +12,7 @@ import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.signOutIfChanged
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -32,14 +32,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * The WDC Store as a remote application (`framework-cube-remote-backend`): its root presenter, with a remote session around
- * it. The session's work — views, protocol, history, life — is the framework's ([RemoteApplicationSupport]); what is
+ * The WDC Store as a remote application (`framework-cube-remote-backend`): its application, with a remote session
+ * around it. The session's work — views, protocol, history, life — is the framework's ([RemoteApplicationSupport]); what is
  * the Store's is here: which client component paints each of its scopes ([VIDS]), that a signed-in user's session
  * outlives its connection, that the user is signed out when their sessions are ended ([RemoteUserSessions]), and the
  * text of an unexpected error. It holds an API session like any client ([session]): its actions run here, for the
  * user its access token names.
  */
-class RemoteRootPresenter(id: String, security: RemoteAppSecurity) : RootPresenter(), RemoteApplication {
+class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApplication(), RemoteApplication {
 
     companion object {
         /** Where the sign-outs of released pages run: in this process, on blocking calls to the database. */
@@ -80,10 +80,10 @@ class RemoteRootPresenter(id: String, security: RemoteAppSecurity) : RootPresent
             security: RemoteAppSecurity,
             maxSessions: Int = RemoteApplicationRegistry.UNLIMITED,
         ): RemoteApplicationRegistry =
-            RemoteApplicationRegistry(security, maxSessions) { id -> RemoteRootPresenter(id, security) }
+            RemoteApplicationRegistry(security, maxSessions) { id -> RemoteStoreApplication(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope, security = security)
+    override val remote = RemoteApplicationSupport(id, this, VIDS, content = rootScope, security = security)
 
     /** The tab's storage, in the user's browser: the saved cart. */
     override fun clientSessionStore(): ClientStorage = remote.clientStorage.session()
@@ -140,7 +140,7 @@ class RemoteRootPresenter(id: String, security: RemoteAppSecurity) : RootPresent
     override fun deliveriesSettled() = remote.deliveriesSettled()
 
     /**
-     * The page is gone for good: its loads stop, and [RootPresenter.release] ends its session on the server, keeping
+     * The page is gone for good: its loads stop, and [StoreApplication.release] ends its session on the server, keeping
      * the persistent sign-in in the user's browser for the next visit.
      */
     override fun release() {

@@ -11,7 +11,7 @@ import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.ios.views.*
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -30,7 +30,7 @@ import platform.Foundation.preferredLanguages
  * kind of scope, and the view of each scope drawn, until it is released. Views are UIKit objects: everything here
  * runs on the main thread.
  */
-class IosNativeRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+class IosNativeStoreApplication(override val actions: ActionRunner) : StoreApplication() {
 
     private val persistentStore = IosKeychainClientStorage()
 

@@ -2,12 +2,12 @@ package br.com.wdc.store.test.mock.viewimpl
 
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
 import java.util.Date
 
 class ReceiptViewMock(
-    app: RootPresenterMock,
+    app: StoreApplicationMock,
     scope: ReceiptScope,
 ) : AbstractViewMock<ReceiptScope>(app, scope) {
 

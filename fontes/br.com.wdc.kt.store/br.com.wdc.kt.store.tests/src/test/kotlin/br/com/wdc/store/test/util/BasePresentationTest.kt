@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.util
 
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.extension.RegisterExtension
 
 open class BasePresentationTest {
@@ -13,7 +13,7 @@ open class BasePresentationTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    protected val app = RootPresenterMock()
+    protected val app = StoreApplicationMock()
 
     @org.junit.jupiter.api.BeforeEach
     fun setUp() {

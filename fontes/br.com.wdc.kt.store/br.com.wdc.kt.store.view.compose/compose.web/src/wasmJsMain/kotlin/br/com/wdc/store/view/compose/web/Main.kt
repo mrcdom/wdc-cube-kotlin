@@ -22,7 +22,7 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.api.client.WasmHttpTransport
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
@@ -43,15 +43,15 @@ private lateinit var signingSession: StoreSession
 /** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
 private const val STORAGE_NAMESPACE = "store.compose-web:"
 
-private class ComposeRootPresenter(
+private class ComposeStoreApplication(
     override val actions: ActionRunner,
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
-        intent.place = getLastPlace() ?: getRootPlace()
+        intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
 
         val intentStr = intent.toString()
@@ -67,7 +67,7 @@ private class ComposeRootPresenter(
     suspend fun safeGo(path: String?) {
         val intent = CubeIntent.parse(path ?: "")
         if (intent.place == null) {
-            intent.place = getRootPlace()
+            intent.place = rootPlace
         }
 
         val actualSignature = (intent.removeParameter("sign") as? String) ?: ""
@@ -80,7 +80,7 @@ private class ComposeRootPresenter(
             updateHistory()
             val newIntent = newIntent()
             if (newIntent.place == null) {
-                newIntent.place = getRootPlace()
+                newIntent.place = rootPlace
             }
             flip(newIntent)
         }
@@ -115,10 +115,10 @@ fun main() {
 
 private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
-    lateinit var app: ComposeRootPresenter
+    lateinit var app: ComposeStoreApplication
     val actions = initializePlatform(baseUrl) { app.session }
 
-    app = ComposeRootPresenter(actions, session, persistent)
+    app = ComposeStoreApplication(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 

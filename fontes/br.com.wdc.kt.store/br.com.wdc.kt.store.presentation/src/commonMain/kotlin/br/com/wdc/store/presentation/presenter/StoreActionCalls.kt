@@ -20,6 +20,7 @@ import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.api.session.SessionQuery
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.domain.exception.InvalidCartItemException
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
@@ -29,13 +30,13 @@ import kotlinx.coroutines.CancellationException
 
 /*
  * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
- * ([br.com.wdc.store.api.StoreApi]) on the app's runner ([RootPresenter.actions]) and turns what it answers into the
+ * ([br.com.wdc.store.api.StoreApi]) on the app's runner ([StoreApplication.actions]) and turns what it answers into the
  * scopes' values, and an error it declares into the presentation's exception for it. None names the user: the action
  * is for the session's.
  */
 
 /** One product, with its description; [ProductNotFoundException] if it does not exist. */
-suspend fun RootPresenter.fetchProduct(productId: Long): ProductInfo {
+suspend fun StoreApplication.fetchProduct(productId: Long): ProductInfo {
     val outcome = try {
         call(ProductQuery(productId))
     } catch (caught: ApiException) {
@@ -50,7 +51,7 @@ suspend fun RootPresenter.fetchProduct(productId: Long): ProductInfo {
  * [ProductPriceUpdate.ROLES] may: anyone else is refused with an [ApiException] `api.FORBIDDEN`, as a price the server
  * refuses is with `product.INVALID_PRICE`. [ProductNotFoundException] if the product does not exist.
  */
-suspend fun RootPresenter.changePrice(productId: Long, price: Double): ProductInfo {
+suspend fun StoreApplication.changePrice(productId: Long, price: Double): ProductInfo {
     val outcome = try {
         call(ProductPriceUpdate(productId, price))
     } catch (caught: ApiException) {
@@ -61,22 +62,22 @@ suspend fun RootPresenter.changePrice(productId: Long, price: Double): ProductIn
 }
 
 /** The products by name, without their descriptions. */
-suspend fun RootPresenter.fetchProducts(): List<ProductInfo> = call(ProductListQuery()).products.map(ProductInfo::of)
+suspend fun StoreApplication.fetchProducts(): List<ProductInfo> = call(ProductListQuery()).products.map(ProductInfo::of)
 
 /** What each of [productIds] costs now, by product id; a product that no longer exists is not in the answer. */
-suspend fun RootPresenter.fetchPrices(productIds: Collection<Long>): Map<Long, Double> {
+suspend fun StoreApplication.fetchPrices(productIds: Collection<Long>): Map<Long, Double> {
     if (productIds.isEmpty()) return emptyMap()
     return call(ProductPricesQuery(productIds.distinct())).prices.associate { it.productId to it.price }
 }
 
 /** One page of the user's statement, from the most recent purchase to the oldest. */
-suspend fun RootPresenter.fetchPurchases(page: Int, pageSize: Int): Page<PurchaseInfo> {
+suspend fun StoreApplication.fetchPurchases(page: Int, pageSize: Int): Page<PurchaseInfo> {
     val answer = call(PurchasesPageQuery(page, pageSize)).page
     return Page(answer.items.map(PurchaseInfo::of), answer.page, answer.totalPages, answer.totalItems)
 }
 
 /** The receipt of one of the user's purchases, or `null`: someone else's is the same as one that does not exist. */
-suspend fun RootPresenter.fetchReceipt(purchaseId: Long): ReceiptForm? = try {
+suspend fun StoreApplication.fetchReceipt(purchaseId: Long): ReceiptForm? = try {
     ReceiptForm.of(call(ReceiptQuery(purchaseId)).receipt)
 } catch (caught: ApiException) {
     if (caught.error == PurchaseStructs.Error.NOT_FOUND) null else throw caught
@@ -88,7 +89,7 @@ suspend fun RootPresenter.fetchReceipt(purchaseId: Long): ReceiptForm? = try {
  * [InvalidCartItemException] for a cart the server refuses (empty, a quantity below 1); [ProductNotFoundException]
  * for a product gone.
  */
-suspend fun RootPresenter.checkout(checkoutId: String, items: List<CartItem>): Long {
+suspend fun StoreApplication.checkout(checkoutId: String, items: List<CartItem>): Long {
     val checkout = PurchaseCreate.Checkout(checkoutId, items.map { PurchaseCreate.PurchaseLine(it.id, it.quantity) })
     return try {
         call(PurchaseCreate(checkout)).purchaseId
@@ -105,7 +106,7 @@ suspend fun RootPresenter.checkout(checkoutId: String, items: List<CartItem>): L
  * Signs [userName] in ([StoreSession.signIn]); `null` when the user or the password is wrong. A server that cannot reach
  * its data is an [OfflineException], too many attempts a [TooManyRequestsException] with the seconds to wait.
  */
-suspend fun RootPresenter.signIn(userName: String, password: String): SignedIn? = presentationErrors {
+suspend fun StoreApplication.signIn(userName: String, password: String): SignedIn? = presentationErrors {
     session.signIn(userName, password)
 }
 
@@ -115,7 +116,7 @@ suspend fun RootPresenter.signIn(userName: String, password: String): SignedIn? 
  * for ([SessionQuery]); one the server ended takes the user to the login, as any action refused for it does ([call]).
  * A server that cannot answer leaves the user signed in: the next action tells.
  */
-suspend fun RootPresenter.signOutIfChanged() {
+suspend fun StoreApplication.signOutIfChanged() {
     if (subject == null) return
     try {
         call(SessionQuery())
@@ -131,10 +132,10 @@ suspend fun RootPresenter.signOutIfChanged() {
 /**
  * Runs [action] for the session. The runner renews a token refused as expired once, and goes again
  * ([br.com.wdc.framework.api.ApiSession.renew], [StoreSession.renew]); an action still refused for its session — the
- * server would not renew it, or ended it meanwhile — takes the user to the login ([RootPresenter.sessionLost]), and
+ * server would not renew it, or ended it meanwhile — takes the user to the login ([StoreApplication.sessionLost]), and
  * fails with [UnauthenticatedException].
  */
-private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = presentationErrors {
+private suspend fun <O> StoreApplication.call(action: ApiAction<O>): O = presentationErrors {
     try {
         actions.run(action)
     } catch (refused: ApiException) {

@@ -11,10 +11,10 @@ import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
  * A remote view's presenters run here, and hold an API session like any client: its next action would be refused,
  * but a page left open would go on showing the user until then. The authentication service says whose sessions
  * ended, on this instance or on another ([AuthenticationServiceImpl.onUserSessionsEnded]); each application is then
- * asked, as an action of its own, to check that its session still stands ([RemoteRootPresenter.signOutUser]).
+ * asked, as an action of its own, to check that its session still stands ([RemoteStoreApplication.signOutUser]).
  *
  * When notices of the other instances may have been missed, nobody knows whose sessions ended meanwhile: each
- * application checks its session ([RemoteRootPresenter.signOutUserIfChanged]).
+ * application checks its session ([RemoteStoreApplication.signOutUserIfChanged]).
  */
 class RemoteUserSessions(private val registry: RemoteApplicationRegistry) {
 
@@ -34,14 +34,14 @@ class RemoteUserSessions(private val registry: RemoteApplicationRegistry) {
      */
     fun userSessionsEnded(userId: Long) {
         for (app in registry.applications()) {
-            (app as? RemoteRootPresenter)?.signOutUser(userId)
+            (app as? RemoteStoreApplication)?.signOutUser(userId)
         }
     }
 
     /** Notices may have been missed: every application checks the user it has. */
     fun noticesMissed() {
         for (app in registry.applications()) {
-            (app as? RemoteRootPresenter)?.signOutUserIfChanged()
+            (app as? RemoteStoreApplication)?.signOutUserIfChanged()
         }
     }
 }

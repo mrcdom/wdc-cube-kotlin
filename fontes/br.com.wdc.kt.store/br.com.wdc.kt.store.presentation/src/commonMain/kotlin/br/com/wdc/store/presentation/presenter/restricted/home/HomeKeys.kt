@@ -2,14 +2,14 @@ package br.com.wdc.store.presentation.presenter.restricted.home
 
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
 
 /** The keys of the home and the places inside it. See [RootKeys]. */
-open class HomeKeys protected constructor(app: RootPresenter, intent: CubeIntent?, place: CubeTreePlace) :
+open class HomeKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubeTreePlace) :
     RestrictedKeys(app, intent, place) {
 
-    constructor(app: RootPresenter, intent: CubeIntent? = null) : this(app, intent, PLACE)
+    constructor(app: StoreApplication, intent: CubeIntent? = null) : this(app, intent, PLACE)
 
     companion object {
         const val PREFIX = "hm"

@@ -11,7 +11,7 @@ import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
@@ -27,7 +27,7 @@ import kotlin.math.max
  * Uses ListSlot with PurchaseCardView sub-views for efficient recycling.
  */
 @OptIn(ExperimentalForeignApi::class)
-class PurchasesPanelViewIos(app: IosNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchases-panel-view", app, scope) {
+class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchases-panel-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var stackView: UIStackView
@@ -266,7 +266,7 @@ private class PurchasesPanelActions(private val view: PurchasesPanelViewIos) : N
 // --- Item sub-view: PurchaseCardView ---
 
 @OptIn(ExperimentalForeignApi::class)
-private class PurchaseCardView(app: IosNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchase-card", app, scope) {
+private class PurchaseCardView(app: IosNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchase-card", app, scope) {
 
     private lateinit var dateLabel: UILabel
     private lateinit var totalLabel: UILabel

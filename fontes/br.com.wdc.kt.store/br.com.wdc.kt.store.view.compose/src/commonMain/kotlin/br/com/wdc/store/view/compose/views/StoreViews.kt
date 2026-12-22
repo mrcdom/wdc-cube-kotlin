@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -34,8 +34,8 @@ val storeViews: ScopeComposables = ScopeComposables()
 
 /** The whole application: its root scope, drawn with [storeViews]. Every Compose entry point (web, desktop, Android, iOS) shows it. */
 @Composable
-fun StoreApp(app: RootPresenter) {
+fun StoreApp(app: StoreApplication) {
     CompositionLocalProvider(LocalScopeComposables provides storeViews) {
-        RenderSlot(app.scope)
+        RenderSlot(app.rootScope)
     }
 }

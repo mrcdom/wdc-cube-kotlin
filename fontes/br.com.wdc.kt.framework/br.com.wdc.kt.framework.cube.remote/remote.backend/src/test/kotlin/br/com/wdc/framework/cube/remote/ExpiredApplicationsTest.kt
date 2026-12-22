@@ -19,7 +19,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** The smallest remote application: no places, an empty root scope. */
-internal class TestRemoteApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class PageScope : Scope()
 
@@ -179,7 +179,7 @@ class ExpiredApplicationsTest {
     }
 
     /** An application that cannot go anywhere: its first navigation fails. */
-    private class StuckApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class StuckApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication, RootStep {
         var released = false
 
         override val remote = RemoteApplicationSupport(
@@ -190,8 +190,7 @@ class ExpiredApplicationsTest {
         security = TEST_SECURITY,
     )
 
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
-            throw IllegalStateException("nowhere to go")
+        override suspend fun atTheRoot(initialization: Boolean): Unit = throw IllegalStateException("nowhere to go")
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) = Unit
 

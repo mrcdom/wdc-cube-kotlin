@@ -12,7 +12,7 @@ import br.com.wdc.store.i18n.dialogAlertTitleWarning
 import br.com.wdc.store.i18n.dialogConfirmTitle
 import br.com.wdc.store.i18n.dialogNo
 import br.com.wdc.store.i18n.dialogYes
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
 import br.com.wdc.store.presentation.i18n.Message
 import platform.UIKit.UIAlertAction
@@ -39,7 +39,7 @@ import platform.darwin.dispatch_time
  * The controller is presented after the drawing that made it: the dialog that just left may still be on its way off
  * the screen, and UIKit presents one controller at a time.
  */
-abstract class DialogViewIos<S : Scope>(viewId: String, app: IosNativeRootPresenter, scope: S) :
+abstract class DialogViewIos<S : Scope>(viewId: String, app: IosNativeStoreApplication, scope: S) :
     AbstractViewIos<S>(viewId, app, scope) {
 
     private var controller: UIAlertController? = null
@@ -101,7 +101,7 @@ abstract class DialogViewIos<S : Scope>(viewId: String, app: IosNativeRootPresen
 
     /** The controller on top of the window that shows the root view. */
     private fun topController(): UIViewController? {
-        var top = app.viewOf(app.scope).rootView.window?.rootViewController ?: return null
+        var top = app.viewOf(app.rootScope).rootView.window?.rootViewController ?: return null
         while (true) top = top.presentedViewController ?: return top
     }
 
@@ -113,7 +113,7 @@ abstract class DialogViewIos<S : Scope>(viewId: String, app: IosNativeRootPresen
 }
 
 /** A [ConfirmScope]: "No" (the cancel button) and "Yes". */
-class ConfirmViewIos(app: IosNativeRootPresenter, scope: ConfirmScope<Message>) :
+class ConfirmViewIos(app: IosNativeStoreApplication, scope: ConfirmScope<Message>) :
     DialogViewIos<ConfirmScope<Message>>("confirm-view", app, scope) {
 
     override fun titleText(): String = scope.title?.let(::textOf) ?: messages.dialogConfirmTitle()
@@ -127,7 +127,7 @@ class ConfirmViewIos(app: IosNativeRootPresenter, scope: ConfirmScope<Message>) 
 }
 
 /** An [AlertScope]: "OK"; the severity picks the default title. */
-class AlertViewIos(app: IosNativeRootPresenter, scope: AlertScope<Message>) :
+class AlertViewIos(app: IosNativeStoreApplication, scope: AlertScope<Message>) :
     DialogViewIos<AlertScope<Message>>("alert-view", app, scope) {
 
     override fun titleText(): String = scope.title?.let(::textOf) ?: when (scope.severity) {

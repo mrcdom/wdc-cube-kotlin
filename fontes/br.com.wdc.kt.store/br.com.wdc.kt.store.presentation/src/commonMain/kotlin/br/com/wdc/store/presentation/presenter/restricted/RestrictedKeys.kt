@@ -3,16 +3,16 @@ package br.com.wdc.store.presentation.presenter.restricted
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 
 /**
  * The keys of the restricted branch (the places that need a user). A guard place: alone, it goes on to the home. See
  * [RootKeys].
  */
-open class RestrictedKeys protected constructor(app: RootPresenter, intent: CubeIntent?, place: CubeTreePlace) :
+open class RestrictedKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubeTreePlace) :
     RootKeys(app, intent, place) {
 
-    constructor(app: RootPresenter, intent: CubeIntent? = null) : this(app, intent, PLACE)
+    constructor(app: StoreApplication, intent: CubeIntent? = null) : this(app, intent, PLACE)
 
     companion object {
         const val PREFIX = "rs"

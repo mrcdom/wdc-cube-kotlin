@@ -15,7 +15,7 @@ class RootScope : Scope() {
 
     /**
      * The confirmation or alert on screen, over the content: a `ConfirmScope<Message>` or an `AlertScope<Message>`
-     * ([RootPresenter.dialogs]). Kept: the dialogs are not part of what a failed navigation gives back.
+     * ([StoreApplication.dialogs]). Kept: the dialogs are not part of what a failed navigation gives back.
      */
     var dialog: Scope? by keptField(null)
     /**

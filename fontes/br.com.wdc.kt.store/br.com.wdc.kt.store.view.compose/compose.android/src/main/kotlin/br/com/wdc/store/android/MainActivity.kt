@@ -23,7 +23,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
@@ -31,7 +31,7 @@ import br.com.wdc.store.view.compose.views.*
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var app: RootPresenter
+    private lateinit var app: StoreApplication
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         val actions = initializePlatform(baseUrl) { app.session }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
+        app = AndroidStoreApplication(AndroidKeystoreClientStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -70,10 +70,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class AndroidRootPresenter(
+private class AndroidStoreApplication(
     private val persistentStorage: AndroidKeystoreClientStorage,
     override val actions: ActionRunner,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun clientPersistentStore(): ClientStorage = persistentStorage
 }

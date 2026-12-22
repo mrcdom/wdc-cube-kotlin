@@ -16,11 +16,11 @@ import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 
-class PurchasesPanelViewAndroid(app: AndroidNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewAndroid<PurchasesPanelScope>("purchases-panel-view", app, scope) {
+class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewAndroid<PurchasesPanelScope>("purchases-panel-view", app, scope) {
 
     private lateinit var stackView: LinearLayout
     private lateinit var emptyLabel: TextView
@@ -303,7 +303,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeRootPresenter, scope: Purchase
 
 // --- Purchase Card sub-view ---
 
-private class PurchaseCardView(app: AndroidNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewAndroid<PurchasesPanelScope>("purchase-card", app, scope) {
+private class PurchaseCardView(app: AndroidNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewAndroid<PurchasesPanelScope>("purchase-card", app, scope) {
 
     private lateinit var dateLabel: TextView
     private lateinit var totalLabel: TextView

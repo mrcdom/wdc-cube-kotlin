@@ -22,7 +22,7 @@ import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import io.javalin.Javalin
 import java.time.Duration
@@ -75,7 +75,7 @@ class RemoteViewsAcrossTheMeshTest {
 
     private val cleanUp = Defer()
     private val nodes = ArrayList<Node>()
-    private val registryB = RemoteRootPresenter.registry(TEST_SECURITY)
+    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
 
     @BeforeTest
     fun start() {
@@ -135,12 +135,12 @@ class RemoteViewsAcrossTheMeshTest {
     }
 
     /** A remote view on instance B, with [userName] signed in on it (the seed's password is the login). */
-    private fun remoteViewOn(b: Node, userName: String): RemoteRootPresenter {
+    private fun remoteViewOn(b: Node, userName: String): RemoteStoreApplication {
         AuthenticationService.BEAN.set(b.auth)
-        val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteRootPresenter
+        val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteStoreApplication
         // a session goes where its client is with the first message after the handshake: here, with no client, at once
         runBlocking { app.remote.safeGo(null) }
-        val login = app.scope.content as? LoginScope ?: fail("a new remote view shows the login")
+        val login = app.rootScope.content as? LoginScope ?: fail("a new remote view shows the login")
         login.userName = userName
         login.password = userName
         runBlocking { login.onEnter() }
@@ -148,16 +148,16 @@ class RemoteViewsAcrossTheMeshTest {
         return app
     }
 
-    private fun assertSignedOut(app: RemoteRootPresenter) {
-        waitFor("the remote view to be signed out") { app.subject == null && app.scope.content is LoginScope }
-        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).error?.code, "the login says the session expired")
+    private fun assertSignedOut(app: RemoteStoreApplication) {
+        waitFor("the remote view to be signed out") { app.subject == null && app.rootScope.content is LoginScope }
+        assertEquals(SESSION_EXPIRED, (app.rootScope.content as LoginScope).error?.code, "the login says the session expired")
     }
 
-    private fun assertStillSignedIn(app: RemoteRootPresenter, userId: Long) {
+    private fun assertStillSignedIn(app: RemoteStoreApplication, userId: Long) {
         // whatever was asked of the application has run: its actions run one after the other
         runBlocking { app.launchNavigation { }.join() }
         assertEquals(userId, app.subject?.id)
-        assertTrue(app.scope.content is HomeScope)
+        assertTrue(app.rootScope.content is HomeScope)
     }
 
     @Test

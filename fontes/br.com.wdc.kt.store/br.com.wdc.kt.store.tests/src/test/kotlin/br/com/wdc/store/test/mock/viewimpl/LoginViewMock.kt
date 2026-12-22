@@ -1,11 +1,11 @@
 package br.com.wdc.store.test.mock.viewimpl
 
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
 
 class LoginViewMock(
-    app: RootPresenterMock,
+    app: StoreApplicationMock,
     scope: LoginScope,
 ) : AbstractViewMock<LoginScope>(app, scope) {
 

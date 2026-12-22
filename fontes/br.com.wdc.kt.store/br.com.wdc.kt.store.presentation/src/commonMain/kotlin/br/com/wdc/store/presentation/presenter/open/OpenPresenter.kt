@@ -4,7 +4,7 @@ import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubePresenter
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
 
@@ -14,7 +14,7 @@ import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
  * goes to the restricted area; a navigation that ends here goes on to the login. The slot of the level above passes
  * through it untouched.
  */
-class OpenPresenter(override val app: RootPresenter) : CubePresenter {
+class OpenPresenter(override val app: StoreApplication) : CubePresenter {
 
     /** Shows nothing of its own: its scope has no fields. */
     override val scope = EmptyScope()

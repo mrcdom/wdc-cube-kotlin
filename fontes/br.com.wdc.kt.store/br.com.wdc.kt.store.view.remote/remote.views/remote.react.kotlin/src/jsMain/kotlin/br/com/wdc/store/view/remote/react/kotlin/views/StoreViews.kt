@@ -10,7 +10,7 @@ import react.useRequired
 
 /**
  * The vids of the Store's scopes: the server's `XxxScope.VID`, the protocol's names for each screen; the framework's
- * dialogs, generic, take theirs from the host's `RemoteRootPresenter` (`CONFIRM_VID`, `ALERT_VID`).
+ * dialogs, generic, take theirs from the host's `RemoteStoreApplication` (`CONFIRM_VID`, `ALERT_VID`).
  */
 object StoreVids {
     const val ROOT = "f2d345c4a610"

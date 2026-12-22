@@ -21,7 +21,7 @@ import br.com.wdc.store.nativeui.web.bridge.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.web.theme.StoreTheme
 import br.com.wdc.store.nativeui.web.views.*
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.StoreSession
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
@@ -47,15 +47,15 @@ private lateinit var signingSession: StoreSession
 /** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
 private const val STORAGE_NAMESPACE = "store.native-web:"
 
-private class JsRootPresenter(
+private class JsStoreApplication(
     override val actions: ActionRunner,
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
-        intent.place = getLastPlace() ?: getRootPlace()
+        intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
 
         val intentStr = intent.toString()
@@ -71,7 +71,7 @@ private class JsRootPresenter(
     suspend fun safeGo(path: String?) {
         val intent = CubeIntent.parse(path ?: "")
         if (intent.place == null) {
-            intent.place = getRootPlace()
+            intent.place = rootPlace
         }
 
         val actualSignature = (intent.removeParameter("sign") as? String) ?: ""
@@ -83,7 +83,7 @@ private class JsRootPresenter(
             updateHistory()
             val newIntent = newIntent()
             if (newIntent.place == null) {
-                newIntent.place = getRootPlace()
+                newIntent.place = rootPlace
             }
             flip(newIntent)
         }
@@ -132,10 +132,10 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     }
 
     val baseUrl = window.location.origin
-    lateinit var app: JsRootPresenter
+    lateinit var app: JsStoreApplication
     val actions = initializePlatform(baseUrl) { app.session }
 
-    app = JsRootPresenter(actions, session, persistent)
+    app = JsStoreApplication(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 
@@ -177,7 +177,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
 
             ScopeComponentsContext.Provider {
                 value = storeViews
-                RenderSlot { scope = app.scope }
+                RenderSlot { scope = app.rootScope }
             }
         }
     }

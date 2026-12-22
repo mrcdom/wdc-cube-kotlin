@@ -41,8 +41,19 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     var isReleased: Boolean = false
         private set
 
+    /** Marks the presenter released and unbinds the event codes it bound ([bindEvent]). */
     internal fun markReleased() {
         isReleased = true
+        boundEvents.forEach { (target, code, handler) -> target.unbindEvent(code, handler) }
+        boundEvents.clear()
+    }
+
+    /** The event codes this presenter bound, each with its scope and handler, to unbind them when it is released. */
+    private val boundEvents = mutableListOf<Triple<Scope, Int, suspend (Map<String, Any?>) -> Unit>>()
+
+    private fun bindEvent(target: Scope, eventCode: Int, handler: suspend (Map<String, Any?>) -> Unit) {
+        target.onEvent(eventCode, handler)
+        boundEvents += Triple(target, eventCode, handler)
     }
 
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
@@ -60,10 +71,10 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     // :: Actions a remote view fires, by event code
 
     protected fun action(eventCode: Int, target: Scope = scope, fn: suspend () -> Unit): Action =
-        action(fn).also { action -> target.onEvent(eventCode) { action() } }
+        action(fn).also { action -> bindEvent(target, eventCode) { action() } }
 
     protected fun <T> actionOf(eventCode: Int, param: FormParam<T>, target: Scope = scope, fn: suspend (T) -> Unit): ActionOf<T> =
-        actionOf(fn).also { action -> target.onEvent(eventCode) { action(param.read(it)) } }
+        actionOf(fn).also { action -> bindEvent(target, eventCode) { action(param.read(it)) } }
 
     protected fun <T, U> actionOf2(
         eventCode: Int,
@@ -72,14 +83,14 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         target: Scope = scope,
         fn: suspend (T, U) -> Unit,
     ): ActionOf2<T, U> =
-        actionOf2(fn).also { action -> target.onEvent(eventCode) { action(first.read(it), second.read(it)) } }
+        actionOf2(fn).also { action -> bindEvent(target, eventCode) { action(first.read(it), second.read(it)) } }
 
     /**
      * Handles an event code of a remote view by hand, for an action whose values the form data can't give (they
      * arrive by [Scope.sync] first): `onEvent(1) { onSubmit() }`.
      */
     protected fun onEvent(eventCode: Int, target: Scope = scope, handler: suspend (Map<String, Any?>) -> Unit) {
-        target.onEvent(eventCode, handler)
+        bindEvent(target, eventCode, handler)
     }
 
     /**

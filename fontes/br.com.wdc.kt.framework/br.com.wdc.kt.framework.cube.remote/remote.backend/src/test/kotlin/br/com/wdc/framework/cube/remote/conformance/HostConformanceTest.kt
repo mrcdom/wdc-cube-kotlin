@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.conformance
 
+import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -29,7 +30,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /** The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. */
-internal class ConformanceApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class CounterScope : Scope() {
         var count: Int by field(0)

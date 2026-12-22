@@ -52,7 +52,7 @@ The bridge between the Cube framework (imperative) and React (declarative) is th
 |--------|-----------|
 | **RenderSlot** | Memoized component that draws the view of a child scope, from the catalog |
 | **Responsive breakpoints** | `window.innerWidth` against 518px (`COMPACT_BREAKPOINT`, in `HomeView`) to switch between compact and wide layouts |
-| **Hash routing** | `window.location.hash` kept in sync with Cube navigation (in `Main.kt`): the first navigation and every `hashchange` (back, forward, an edited address) run through `RootPresenter.launchNavigation`, as an action of the application — an address change waits for the action in progress instead of navigating in the middle of it. An address whose signature does not verify is replaced by the current one |
+| **Hash routing** | `window.location.hash` kept in sync with Cube navigation (in `Main.kt`): the first navigation and every `hashchange` (back, forward, an edited address) run through `StoreApplication.launchNavigation`, as an action of the application — an address change waits for the action in progress instead of navigating in the middle of it. An address whose signature does not verify is replaced by the current one |
 | **MUI theming** | Colors, styles and the MUI theme through constants (`StoreColors`, `StoreStyles`, `StoreTheme`); the colors come from the design tokens (`TokenColors.css(StoreTokens.Color…)`), and on-scale spacing, radius and font sizes from `StoreTokens` |
 | **useScope** | Each view is its scope's updater while mounted, to repaint when it changes |
 

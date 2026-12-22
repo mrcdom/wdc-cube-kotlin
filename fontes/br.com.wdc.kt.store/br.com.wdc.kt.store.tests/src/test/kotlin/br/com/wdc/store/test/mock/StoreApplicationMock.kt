@@ -10,7 +10,7 @@ import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -45,10 +45,10 @@ import kotlinx.coroutines.launch
  * [sessionStore] is the tab's storage and [persistentStore] the one kept across runs: a page reload is a new application on the
  * same storages.
  */
-class RootPresenterMock(
+class StoreApplicationMock(
     private val sessionStore: ClientStorage = InMemoryClientStorage(),
     private val persistentStore: ClientStorage = InMemoryClientStorage(),
-) : RootPresenter() {
+) : StoreApplication() {
 
     /** The test views — a rendering technology of their own: which view draws each scope class. */
     private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewMock<*>> = mapOf(
@@ -80,11 +80,11 @@ class RootPresenterMock(
 
     /** The question on screen ([dialogs]); fails when there is none. */
     val question: ConfirmScope<*>
-        get() = scope.dialog as? ConfirmScope<*> ?: throw IllegalStateException("No question on screen: ${scope.dialog}")
+        get() = rootScope.dialog as? ConfirmScope<*> ?: throw IllegalStateException("No question on screen: ${rootScope.dialog}")
 
     /** The alert on screen ([dialogs]); fails when there is none. */
     val alert: AlertScope<*>
-        get() = scope.dialog as? AlertScope<*> ?: throw IllegalStateException("No alert on screen: ${scope.dialog}")
+        get() = rootScope.dialog as? AlertScope<*> ?: throw IllegalStateException("No alert on screen: ${rootScope.dialog}")
 
     /** Answers the question on screen, as the user would. */
     suspend fun answer(yes: Boolean) = if (yes) question.onYes() else question.onNo()
@@ -116,7 +116,7 @@ class RootPresenterMock(
         LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true, session = { session }, caller = caller)
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
-    fun getRootView(): RootViewMock? = viewOf(scope) as? RootViewMock
+    fun getRootView(): RootViewMock? = viewOf(rootScope) as? RootViewMock
 
     override fun updateHistory() {
         // NOOP

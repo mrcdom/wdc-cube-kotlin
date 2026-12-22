@@ -164,6 +164,14 @@ abstract class Scope {
     }
 
     /**
+     * Lets go of the handler of an event code, if it is still [handler]: a released presenter unbinds what it bound, so
+     * a scope that outlives its presenter (the root's, which the application keeps) takes the next one's.
+     */
+    internal fun unbindEvent(eventCode: Int, handler: suspend (Map<String, Any?>) -> Unit) {
+        if (events[eventCode] === handler) events.remove(eventCode)
+    }
+
+    /**
      * Runs the action bound to [eventCode], reading its values from [formData]. A code no action is bound to is the
      * client's mistake ([ClientInputException]).
      */
@@ -286,7 +294,7 @@ abstract class Scope {
     // :: What a navigation that fails gives back
 
     /**
-     * The application this scope belongs to: set when the presenter is made with it (when a navigation starts, for the application's own scope;
+     * The application this scope belongs to: set when the presenter is made with it (by
      * the navigation, for a presenter that implements [CubePresenter] itself), and passed on to every scope held in a
      * field of this one or in a list declared with [scopes], as it comes in — not to a scope inside a plain list, a map
      * or a value. While a navigation of that application runs, each field that changes

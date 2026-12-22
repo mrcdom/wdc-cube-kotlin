@@ -112,7 +112,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         product.dispatch(3, mapOf("p.price" to "49.90"))
         app.answer(false)
 
-        assertNull(app.scope.dialog)
+        assertNull(app.rootScope.dialog)
         assertEquals(45.30, product.product!!.price, 1e-9)
         assertEquals(45.30, recordedPrice(), 1e-9)
     }
@@ -125,7 +125,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.COFFEE_MAKER_ID)
 
-        assertNull(app.scope.dialog, "the question went away with the screen")
+        assertNull(app.rootScope.dialog, "the question went away with the screen")
         assertEquals(45.30, recordedPrice(), 1e-9)
     }
 

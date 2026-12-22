@@ -11,7 +11,7 @@ import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.StoreIcons
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.useContents
@@ -36,7 +36,7 @@ private const val MAX_DETAIL_WIDTH = 560.0
  * - Wide (>=700pt): 1-row header + side-by-side panels
  */
 @OptIn(ExperimentalForeignApi::class)
-class HomeViewIos(app: IosNativeRootPresenter, scope: HomeScope) : AbstractViewIos<HomeScope>("home-view", app, scope) {
+class HomeViewIos(app: IosNativeStoreApplication, scope: HomeScope) : AbstractViewIos<HomeScope>("home-view", app, scope) {
 
     // Compact header UI
     private lateinit var compactHeaderContent: UIView

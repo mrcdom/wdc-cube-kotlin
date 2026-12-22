@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
  */
 class UnexpectedErrorToastTest {
 
-    private val app = RemoteRootPresenter("unexpected-error-toast-test", TEST_SECURITY)
+    private val app = RemoteStoreApplication("unexpected-error-toast-test", TEST_SECURITY)
     private val log = Log.getLogger("UnexpectedErrorToastTest")
 
     @AfterTest
@@ -30,7 +30,7 @@ class UnexpectedErrorToastTest {
         return out.toString()
     }
 
-    private fun rootScope(): String = write(app.scope, "${RootScope.VID}:1")
+    private fun rootScope(): String = write(app.rootScope, "${RootScope.VID}:1")
 
     @Test
     fun theClientGetsTheMessageWithTheCause_andTheCount_neverTheStackTrace() {

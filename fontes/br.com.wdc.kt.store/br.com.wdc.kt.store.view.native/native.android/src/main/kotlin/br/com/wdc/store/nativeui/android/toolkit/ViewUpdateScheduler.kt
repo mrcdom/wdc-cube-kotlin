@@ -3,7 +3,7 @@ package br.com.wdc.store.nativeui.android.toolkit
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 
 /**
  * Centralized dirty-view scheduler for the Android platform.
@@ -18,10 +18,10 @@ object ViewUpdateScheduler {
 
     private val dirtyViews = linkedSetOf<AbstractViewAndroid<*>>()
     private var flushScheduled = false
-    private var appProvider: (() -> RootPresenter?)? = null
+    private var appProvider: (() -> StoreApplication?)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun initialize(appProvider: () -> RootPresenter?) {
+    fun initialize(appProvider: () -> StoreApplication?) {
         this.appProvider = appProvider
     }
 

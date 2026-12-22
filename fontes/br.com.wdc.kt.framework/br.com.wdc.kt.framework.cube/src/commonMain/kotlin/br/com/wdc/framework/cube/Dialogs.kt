@@ -42,7 +42,7 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  *
  * ```kotlin
  * var dialog: Scope? by keptField(null)                                // in the root scope
- * val dialogs = Dialogs<Message>(this) { scope.dialog = it }           // in the application
+ * val dialogs = Dialogs<Message>(this) { rootScope.dialog = it }       // in the application
  *
  * app.dialogs.confirm(this, Message.removeItemQuestion(name)) { yes ->  // in a presenter
  *     if (yes) remove(itemId)

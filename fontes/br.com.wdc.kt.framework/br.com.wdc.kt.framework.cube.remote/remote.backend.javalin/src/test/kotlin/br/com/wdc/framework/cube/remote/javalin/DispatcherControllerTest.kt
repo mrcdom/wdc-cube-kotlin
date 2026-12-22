@@ -48,7 +48,7 @@ class DispatcherControllerTest {
         private val failsToStart: Boolean = false,
         private val startFailureCause: Throwable? = null,
     ) :
-        CubeApplication(emptyList()), RemoteApplication {
+        CubeApplication(listOf(TEST_ROOT)), RemoteApplication, RootStep {
         class PageScope : Scope()
 
         override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = PageScope(), security = TEST_SECURITY)
@@ -62,8 +62,9 @@ class DispatcherControllerTest {
 
         override fun updateHistory() = remote.updateHistory()
 
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
-            if (failsToStart) throw IllegalStateException("nowhere to go", startFailureCause) else super.applyParameters(intent, initialization, deepest)
+        override suspend fun atTheRoot(initialization: Boolean) {
+            if (failsToStart) throw IllegalStateException("nowhere to go", startFailureCause)
+        }
 
         override fun release() {
             remote.release()

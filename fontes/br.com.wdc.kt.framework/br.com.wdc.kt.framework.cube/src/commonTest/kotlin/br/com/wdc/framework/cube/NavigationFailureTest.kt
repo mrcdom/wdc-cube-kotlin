@@ -46,9 +46,8 @@ class NavigationFailureTest {
         }
     }
 
-    private class App : CubeApplication(listOf(GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
+    private class App : CubeApplication(listOf(ROOT, GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)) {
+        val scope = RootScope()
 
         /** Another application, whose scope the broken place changes while this one navigates. */
         var other: App? = null
@@ -68,8 +67,6 @@ class NavigationFailureTest {
         override fun updateHistory() {
             if (historyFails) throw IllegalStateException("history failed")
         }
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
 
         val log = mutableListOf<String>()
 
@@ -152,7 +149,8 @@ class NavigationFailureTest {
     }
 
     private companion object {
-        val GUARD = CubeTreePlace.ROOT.child("failure-guard") { app: App -> Guard(app) }
+        val ROOT = CubeTreePlace.root("failure") { app: App -> TestRoot(app, app.scope) }
+        val GUARD = ROOT.child("failure-guard") { app: App -> Guard(app) }
         val INSIDE = GUARD.child("failure-inside") { app: App ->
             Plain(
                 app = app,
@@ -165,13 +163,13 @@ class NavigationFailureTest {
                 name = "broken",
             )
         }
-        val OUTSIDE = CubeTreePlace.ROOT.child("failure-outside") { app: App ->
+        val OUTSIDE = ROOT.child("failure-outside") { app: App ->
             Plain(
                 app = app,
                 name = "outside",
             )
         }
-        val LOOP = CubeTreePlace.ROOT.child("failure-loop") { app: App ->
+        val LOOP = ROOT.child("failure-loop") { app: App ->
             Plain(
                 app = app,
                 name = "loop",
@@ -189,7 +187,7 @@ class NavigationFailureTest {
                 name = "rows-broken",
             )
         }
-        val DETOUR = CubeTreePlace.ROOT.child("failure-detour") { app: App ->
+        val DETOUR = ROOT.child("failure-detour") { app: App ->
             Plain(
                 app = app,
                 name = "detour",
@@ -315,7 +313,7 @@ class NavigationFailureTest {
     }
 
     @Test
-    fun theApplicationsOwnScope_boundByBind_getsItsValuesBack() = runTest {
+    fun theRootsScope_getsItsValuesBack() = runTest {
         val app = App()
         assertTrue(app.flip(INSIDE))
         app.clearsRoot = true

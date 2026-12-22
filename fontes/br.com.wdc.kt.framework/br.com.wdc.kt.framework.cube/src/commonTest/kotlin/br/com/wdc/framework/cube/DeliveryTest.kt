@@ -23,11 +23,8 @@ class DeliveryTest {
         var failure: String? by field(null)
     }
 
-    private class App : CubeApplication(listOf(LIST, OTHER)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, LIST, OTHER)) {
+        val scope = RootScope()
 
         /** Where the calls run: the test's own scope, so that `runCurrent` moves them. */
         lateinit var offTurn: CoroutineScope
@@ -84,8 +81,9 @@ class DeliveryTest {
     }
 
     private companion object {
-        val LIST = CubeTreePlace.ROOT.child("delivery-list") { app: App -> ListPresenter(app) }
-        val OTHER = CubeTreePlace.ROOT.child("delivery-other") { app: App -> Other(app) }
+        val ROOT = CubeTreePlace.root("delivery") { app: App -> TestRoot(app, app.scope) }
+        val LIST = ROOT.child("delivery-list") { app: App -> ListPresenter(app) }
+        val OTHER = ROOT.child("delivery-other") { app: App -> Other(app) }
     }
 
     private val App.list: ListPresenter get() = getPresenter(LIST.id) as ListPresenter

@@ -4,6 +4,7 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.ScopeSlot
+import br.com.wdc.store.presentation.StoreApplication
 
 /**
  * The names a place reads from and writes to the [CubeIntent], typed, on the framework's [CubeKeys]. **Each place has
@@ -20,26 +21,26 @@ import br.com.wdc.framework.cube.ScopeSlot
  *   (`val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`), so the class tree is the place tree:
  *   `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys`. The open
  *   and restricted places are guards: no scope, no view, only the rule of their area (a user, or none). A name is declared once, in the keys of whoever publishes it; the places
- *   below inherit it to read. [RootPresenter.PLACES] lists them all; `PlaceKeysTest` checks the tree.
+ *   below inherit it to read. [StoreApplication.PLACES] lists them all; `PlaceKeysTest` checks the tree.
  * - **The one name reused on purpose is the composition slot** ([parentSlot]): each level reads the slot it got and
  *   republishes, under the same name, the slot of its content for the level below.
  * - **Validation is in the getter, which never throws**: the address is input from outside. A getter returns a usable
  *   value or `null`. A setter given the default (or `null`) removes the name from the address.
- * - **Navigating starts from the state:** without an intent, the keys start from [RootPresenter.newIntent],
+ * - **Navigating starts from the state:** without an intent, the keys start from [StoreApplication.newIntent],
  *   which asks every live presenter what it shows — `ProductKeys(app).apply { productId = id }.flip()`.
  * - **Redirecting from inside `applyParameters` uses the intent in transit** (`HomeKeys(app, intent).flip()`), not a new
  *   one: that presenter is not accepted yet, and a new intent would lose what the address just brought.
  */
-open class RootKeys protected constructor(app: RootPresenter, intent: CubeIntent?, place: CubeTreePlace) :
-    CubeKeys<RootPresenter>(app, intent, place) {
+open class RootKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubeTreePlace) :
+    CubeKeys<StoreApplication>(app, intent, place) {
 
-    constructor(app: RootPresenter, intent: CubeIntent? = null) : this(app, intent, PLACE)
+    constructor(app: StoreApplication, intent: CubeIntent? = null) : this(app, intent, PLACE)
 
     companion object {
         const val PREFIX = "rt"
 
-        /** The root: the application itself (the page frame); alone, it goes on to the restricted area. */
-        val PLACE: CubeTreePlace = CubeTreePlace.ROOT
+        /** The root: the page frame ([RootPresenter]); alone, it goes on to the restricted area. */
+        val PLACE: CubeTreePlace = CubeTreePlace.root("public") { app: StoreApplication -> RootPresenter(app) }
     }
 
     private object A {

@@ -16,7 +16,7 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
@@ -41,7 +41,7 @@ class CheckoutTransactionTest {
     private fun product(id: Long, price: Double) = ProductInfo(id = id, name = "p$id", price = price)
 
     /** The app of a signed-in jdoe: its checkout is the server's action, run here for him. */
-    private fun jdoe() = RootPresenterMock().apply { runBlocking { startSession(session.signIn("jdoe", "jdoe")!!) } }
+    private fun jdoe() = StoreApplicationMock().apply { runBlocking { startSession(session.signIn("jdoe", "jdoe")!!) } }
 
     private suspend fun purchases() = env.purchaseRepo.count(PurchaseCriteria())
 

@@ -9,7 +9,7 @@ import br.com.wdc.store.nativeui.ios.theme.pt
 import br.com.wdc.store.nativeui.ios.toolkit.*
 import br.com.wdc.store.nativeui.ios.theme.*
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import platform.CoreGraphics.CGRectInset
@@ -30,7 +30,7 @@ import platform.darwin.NSObject
  * password; return on the password signs in. A tap outside the fields, or a drag of the card, closes the keyboard.
  */
 @OptIn(ExperimentalForeignApi::class)
-class LoginViewIos(app: IosNativeRootPresenter, scope: LoginScope) : AbstractViewIos<LoginScope>("login-view", app, scope) {
+class LoginViewIos(app: IosNativeStoreApplication, scope: LoginScope) : AbstractViewIos<LoginScope>("login-view", app, scope) {
 
     // UI references for doUpdate()
     private lateinit var userField: UITextField

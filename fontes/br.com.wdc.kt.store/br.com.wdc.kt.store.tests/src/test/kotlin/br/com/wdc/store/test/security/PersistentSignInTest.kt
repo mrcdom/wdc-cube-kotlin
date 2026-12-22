@@ -6,10 +6,10 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.PersistentLoginStore
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
@@ -45,7 +45,7 @@ class PersistentSignInTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val app = RootPresenterMock(sessionStore, persistentStore)
+    private val app = StoreApplicationMock(sessionStore, persistentStore)
     private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     private fun dsl() = StoreDSLContext.BEAN.get()
@@ -69,7 +69,7 @@ class PersistentSignInTest {
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
-    private fun keptToken(): String = assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+    private fun keptToken(): String = assertNotNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
 
     private fun digestOf(token: String): String =
         Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray(StandardCharsets.UTF_8)))
@@ -97,10 +97,10 @@ class PersistentSignInTest {
         assertNotNull(app.releaseSignOut, "a session was open").join()
 
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)), "the session ended")
-        assertEquals(token, persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the client keeps the persistent token")
+        assertEquals(token, persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "the client keeps the persistent token")
         assertEquals(1, persistentSignInsOfJdoe(), "and the server keeps it good")
 
-        val nextRun = RootPresenterMock(sessionStore, persistentStore)
+        val nextRun = StoreApplicationMock(sessionStore, persistentStore)
         try {
             nextRun.resumeSession()
             assertEquals(DBReset.JOHN_DOE_ID, nextRun.subject?.id)
@@ -126,7 +126,7 @@ class PersistentSignInTest {
         assertNull(login.scope.error, "and the login reports no failure")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(0, persistentSignInsOfJdoe(), "the persistent sign-in it made ends too")
-        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "and the client keeps no token")
+        assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "and the client keeps no token")
     }
 
     @Test
@@ -137,14 +137,14 @@ class PersistentSignInTest {
         assertNotNull(app.releaseSignOut).join()
 
         // the next run is released while it resumes: its session ends, and the token it resumed with stays good
-        val nextRun = RootPresenterMock(sessionStore, persistentStore)
+        val nextRun = StoreApplicationMock(sessionStore, persistentStore)
         nextRun.release()
         nextRun.resumeSession()
 
         assertNotNull(nextRun.releaseSignOut, "the session that opened after the release").join()
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(1, persistentSignInsOfJdoe(), "the persistent sign-in stays")
-        assertEquals(token, persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+        assertEquals(token, persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
     }
 
     @Test
@@ -156,7 +156,7 @@ class PersistentSignInTest {
     @Test
     fun theKeptToken_signsTheUserInAgain_onTheNextRun(): Unit = runBlocking {
         signIn()
-        val nextRun = RootPresenterMock(sessionStore, persistentStore)
+        val nextRun = StoreApplicationMock(sessionStore, persistentStore)
         try {
             nextRun.resumeSession()
             assertEquals(DBReset.JOHN_DOE_ID, nextRun.subject?.id)

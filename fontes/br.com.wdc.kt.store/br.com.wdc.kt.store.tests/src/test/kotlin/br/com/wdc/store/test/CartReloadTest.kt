@@ -6,7 +6,7 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -33,14 +33,14 @@ class CartReloadTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val apps = mutableListOf<RootPresenterMock>()
+    private val apps = mutableListOf<StoreApplicationMock>()
 
     @AfterEach
     fun tearDown() = apps.forEach { it.release() }
 
-    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
+    private fun newApp() = StoreApplicationMock(sessionStore, persistentStore).also { apps += it }
 
-    private suspend fun signIn(app: RootPresenterMock, user: String, password: String): RestrictedViewMock {
+    private suspend fun signIn(app: StoreApplicationMock, user: String, password: String): RestrictedViewMock {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = user
@@ -49,7 +49,7 @@ class CartReloadTest {
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
-    private suspend fun addToCart(app: RootPresenterMock, productId: Long, quantity: Int) {
+    private suspend fun addToCart(app: StoreApplicationMock, productId: Long, quantity: Int) {
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(productId)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         ProductViewMock.cast(home.contentView).scope.onAddToCart(quantity)

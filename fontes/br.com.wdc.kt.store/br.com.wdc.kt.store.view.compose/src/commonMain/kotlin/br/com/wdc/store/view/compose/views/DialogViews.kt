@@ -24,7 +24,7 @@ import br.com.wdc.store.view.compose.i18n.LocalMessages
 import br.com.wdc.store.view.compose.i18n.text
 import br.com.wdc.store.view.compose.theme.SuccessColor
 
-/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.presenter.RootPresenter.dialogs]). */
+/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.StoreApplication.dialogs]). */
 private fun Messages.textOf(message: Any?): String? = (message as Message?)?.let { text(it) }
 
 /**

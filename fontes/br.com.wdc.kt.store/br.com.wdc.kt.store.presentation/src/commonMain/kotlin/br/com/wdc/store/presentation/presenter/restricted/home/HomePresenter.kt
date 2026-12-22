@@ -18,7 +18,7 @@ import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
 import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
 import br.com.wdc.store.presentation.presenter.fetchPurchases
@@ -33,7 +33,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 
-class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, HomeScope>(app, HomeScope()) {
+class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, HomeScope>(app, HomeScope()) {
 
     companion object {
         private val LOG = Log.getLogger("HomePresenter")

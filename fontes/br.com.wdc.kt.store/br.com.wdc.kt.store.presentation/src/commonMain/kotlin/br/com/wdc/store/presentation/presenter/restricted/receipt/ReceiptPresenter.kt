@@ -5,13 +5,13 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import br.com.wdc.store.presentation.exception.WrongParametersException
 
-class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ReceiptScope>(app, ReceiptScope()) {
+class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, ReceiptScope>(app, ReceiptScope()) {
 
     companion object {
         private val LOG = Log.getLogger("ReceiptPresenter")

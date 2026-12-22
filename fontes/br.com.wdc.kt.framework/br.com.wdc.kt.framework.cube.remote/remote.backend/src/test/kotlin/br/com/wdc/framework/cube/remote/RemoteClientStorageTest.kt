@@ -30,7 +30,7 @@ class RemoteClientStorageTest {
 
     private class PageScope : Scope()
 
-    private class StoringApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class StoringApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
         override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "c5000000000a"), content = PageScope(), security = TEST_SECURITY)
 
         override fun clientSessionStore() = remote.clientStorage.session()

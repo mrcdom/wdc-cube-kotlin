@@ -32,7 +32,7 @@ class PendingLoadsTest {
         JsonInputFactory.installCommon()
     }
 
-    private class LoadingApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class LoadingApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
         class PageScope : Scope()
 
         val page = PageScope()

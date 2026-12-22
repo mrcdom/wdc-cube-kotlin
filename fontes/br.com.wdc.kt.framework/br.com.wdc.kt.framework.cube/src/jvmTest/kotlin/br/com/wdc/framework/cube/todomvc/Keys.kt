@@ -5,7 +5,7 @@ import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.ScopeSlot
 
-/** The root, the application itself: goes on to the lists, or to the login with no session. */
+/** The root ([TodoRoot]): goes on to the lists, or to the login with no session. */
 open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubeTreePlace) :
     CubeKeys<TodoApp>(app, intent, place) {
 
@@ -17,7 +17,7 @@ open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, pla
         set(value) = intent.setScopeSlot(PARENT_SLOT, value)
 
     companion object {
-        val PLACE: CubeTreePlace = CubeTreePlace.ROOT
+        val PLACE: CubeTreePlace = CubeTreePlace.root("start") { app: TodoApp -> TodoRoot(app) }
         private const val PARENT_SLOT = "rt-parent-slot"
     }
 }

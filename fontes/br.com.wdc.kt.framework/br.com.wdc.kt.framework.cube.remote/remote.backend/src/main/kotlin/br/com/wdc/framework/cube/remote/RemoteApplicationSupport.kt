@@ -339,24 +339,27 @@ class RemoteApplicationSupport(
     private fun doUpdateHistory() {
         if (!historyDirty) return
         val intent = app.newIntent()
-        if (intent.place == null) intent.place = CubeTreePlace.ROOT
+        if (intent.place == null) intent.place = rootOfTheApp()
         intent.setParameter("sign", sign(intent))
         uri = intent.toString()
         historyDirty = false
         uriDue = true
     }
 
+    /** The root of the application's places, where an address that names none goes; `null` for one without places. */
+    private fun rootOfTheApp(): CubeTreePlace? = app.places.firstOrNull { it.isRoot }
+
     /** Navigates to [path] if its signature is the host's; otherwise stays where it is, and the client is corrected. */
     suspend fun safeGo(path: String?) {
         val intent = CubeIntent.parse(path ?: "")
-        if (intent.place == null) intent.place = CubeTreePlace.ROOT
+        if (intent.place == null) intent.place = rootOfTheApp()
 
         val actualSignature = intent.removeParameter("sign")?.toString() ?: ""
         // compared in constant time: the time an answer takes says nothing of how much of a forged signature was right
         if (!security.verify(intent.toString(), actualSignature)) {
             updateHistory()
             val current = app.newIntent()
-            if (current.place == null) current.place = CubeTreePlace.ROOT
+            if (current.place == null) current.place = rootOfTheApp()
             app.flip(current)
         } else {
             app.flip(intent)

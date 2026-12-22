@@ -18,7 +18,7 @@ import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -81,7 +81,7 @@ class RemoteViewFollowsTheUserTest {
     /** A browser tab on a remote view, and the application the host keeps for it. */
     private class Page(val client: RemoteChannelClient) {
         var requestId = 0L
-        val app: RemoteRootPresenter get() = REMOTE_APPS.get(client.sessionId) as RemoteRootPresenter
+        val app: RemoteStoreApplication get() = REMOTE_APPS.get(client.sessionId) as RemoteStoreApplication
     }
 
     private val pages = ArrayList<Page>()
@@ -141,7 +141,7 @@ class RemoteViewFollowsTheUserTest {
     private fun assertSignedOut(page: Page): String {
         val login = awaitExpiredLogin(page)
         assertNull(page.app.subject, "the application forgot the user")
-        val shown = page.app.scope.content
+        val shown = page.app.rootScope.content
         assertTrue(shown is LoginScope, "the application shows the login, not ${shown?.let { it::class.simpleName }}")
         assertEquals(SESSION_EXPIRED, shown.error?.code)
         assertTrue(page.client.views.none { it.startsWith(HomeScope.VID + ":") }, "the browser was told to drop the home")
@@ -153,7 +153,7 @@ class RemoteViewFollowsTheUserTest {
         // whatever was asked of the application has run: its actions run one after the other
         runBlocking { withTimeout(10_000) { page.app.launchNavigation { }.join() } }
         assertEquals(userId, page.app.subject?.id)
-        assertTrue(page.app.scope.content is HomeScope)
+        assertTrue(page.app.rootScope.content is HomeScope)
         assertTrue(page.client.views.any { it.startsWith(HomeScope.VID + ":") })
     }
 

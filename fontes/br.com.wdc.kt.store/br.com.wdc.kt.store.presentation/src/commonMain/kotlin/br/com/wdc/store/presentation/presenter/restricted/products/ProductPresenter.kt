@@ -23,14 +23,14 @@ import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productPriceChanged
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.changePrice
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.util.priceText
 
-class ProductPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ProductScope>(app, ProductScope()) {
+class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, ProductScope>(app, ProductScope()) {
 
     companion object {
         private val LOG = Log.getLogger("ProductPresenter")

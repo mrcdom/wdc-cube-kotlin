@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -31,7 +31,7 @@ import kotlin.test.assertNotSame
 @OptIn(ExperimentalTestApi::class)
 class RecompositionTest {
 
-    private class TestApp : RootPresenter() {
+    private class TestApp : StoreApplication() {
         override val actions: ActionRunner get() = error("not used")
     }
 

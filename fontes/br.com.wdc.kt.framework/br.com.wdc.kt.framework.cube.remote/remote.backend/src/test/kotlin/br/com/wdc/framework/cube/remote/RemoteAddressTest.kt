@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A remote application with two places, each showing the book its address names. */
-internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BOOK)), RemoteApplication {
+internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHELF, BOOK)), RemoteApplication {
 
     class PageScope : Scope() {
         var showing: String? by field(null)
@@ -51,14 +51,18 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
         }
     }
 
+    /** The root: it shows nothing, and hands every navigation on. */
+    private class Root(app: LibraryApplication) : AbstractCubePresenter<LibraryApplication, EmptyScope>(app, EmptyScope())
+
     companion object {
-        val SHELF = CubeTreePlace.ROOT.child("shelf") { app: LibraryApplication ->
+        val ROOT = CubeTreePlace.root("library") { app: LibraryApplication -> Root(app) }
+        val SHELF = ROOT.child("shelf") { app: LibraryApplication ->
             PlacePresenter(
                 app = app,
                 name = "shelf",
             )
         }
-        val BOOK = CubeTreePlace.ROOT.child("book") { app: LibraryApplication ->
+        val BOOK = ROOT.child("book") { app: LibraryApplication ->
             PlacePresenter(
                 app = app,
                 name = "book",

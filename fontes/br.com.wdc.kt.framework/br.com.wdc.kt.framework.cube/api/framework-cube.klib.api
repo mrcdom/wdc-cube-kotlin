@@ -119,6 +119,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <get-deliveriesPending>(): kotlin/Int // br.com.wdc.framework.cube/CubeApplication.deliveriesPending.<get-deliveriesPending>|<get-deliveriesPending>(){}[0]
     final val places // br.com.wdc.framework.cube/CubeApplication.places|{}places[0]
         final fun <get-places>(): kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> // br.com.wdc.framework.cube/CubeApplication.places.<get-places>|<get-places>(){}[0]
+    final val rootPlace // br.com.wdc.framework.cube/CubeApplication.rootPlace|{}rootPlace[0]
+        final fun <get-rootPlace>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.rootPlace.<get-rootPlace>|<get-rootPlace>(){}[0]
 
     final var fragment // br.com.wdc.framework.cube/CubeApplication.fragment|{}fragment[0]
         final fun <get-fragment>(): kotlin/String? // br.com.wdc.framework.cube/CubeApplication.fragment.<get-fragment>|<get-fragment>(){}[0]
@@ -147,7 +149,6 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     open fun setAttribute(kotlin/String, kotlin/Any?): kotlin/Any? // br.com.wdc.framework.cube/CubeApplication.setAttribute|setAttribute(kotlin.String;kotlin.Any?){}[0]
     open fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     open fun updateHistory() // br.com.wdc.framework.cube/CubeApplication.updateHistory|updateHistory(){}[0]
-    open suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
 
     final object Companion { // br.com.wdc.framework.cube/CubeApplication.Companion|null[0]
         final const val MAX_DELIVERIES_RUNNING // br.com.wdc.framework.cube/CubeApplication.Companion.MAX_DELIVERIES_RUNNING|{}MAX_DELIVERIES_RUNNING[0]
@@ -311,6 +312,8 @@ final class br.com.wdc.framework.cube/CubeTreePlace : br.com.wdc.framework.cube/
         final fun <get-path>(): kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> // br.com.wdc.framework.cube/CubeTreePlace.path.<get-path>|<get-path>(){}[0]
     final val placeName // br.com.wdc.framework.cube/CubeTreePlace.placeName|{}placeName[0]
         final fun <get-placeName>(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.placeName.<get-placeName>|<get-placeName>(){}[0]
+    final val root // br.com.wdc.framework.cube/CubeTreePlace.root|{}root[0]
+        final fun <get-root>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.root.<get-root>|<get-root>(){}[0]
 
     final fun <#A1: br.com.wdc.framework.cube/CubeApplication> child(kotlin/String, kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.child|child(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
     final fun <#A1: br.com.wdc.framework.cube/CubeApplication> presenterFactory(): kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter> // br.com.wdc.framework.cube/CubeTreePlace.presenterFactory|presenterFactory(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
@@ -318,8 +321,7 @@ final class br.com.wdc.framework.cube/CubeTreePlace : br.com.wdc.framework.cube/
     final fun toString(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.toString|toString(){}[0]
 
     final object Companion { // br.com.wdc.framework.cube/CubeTreePlace.Companion|null[0]
-        final val ROOT // br.com.wdc.framework.cube/CubeTreePlace.Companion.ROOT|{}ROOT[0]
-            final fun <get-ROOT>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.Companion.ROOT.<get-ROOT>|<get-ROOT>(){}[0]
+        final fun <#A2: br.com.wdc.framework.cube/CubeApplication> root(kotlin/String, kotlin/Function1<#A2, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.Companion.root|root(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
     }
 }
 

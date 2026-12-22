@@ -12,7 +12,7 @@ The webpack proxy forwards `/api/*` and `/image/*` to the backend on port 8080 (
 
 - **Language:** the browser's (`Locale.current`): Brazilian Portuguese or, for any other, US English.
 - **Session:** the app's API session (`app.session`, `StoreSession`) lives in memory; only the persistent token of the sign-in is kept, in `window.localStorage` through the secure view of `BrowserClientStorage` (namespace `store.compose-web:`; AES-256-GCM under a key the page cannot export, kept in IndexedDB), so a reload or a later visit opens a new session with it (`app.resumeSession()`). The saved cart is in `window.sessionStorage` and ends with the tab. `main()` reads both storages first (their factories suspend), then starts the app. When the server no longer renews the session, the app goes back to the login with a notice.
-- **Address:** the place and its parameters are in the hash (`#home`, `#product?pr-id=1&sign=…`). The first navigation, and every change of the hash (back, forward, an edited address), run as an action of the application (`RootPresenter.launchNavigation`): an address change waits for the action in progress instead of navigating in the middle of it.
+- **Address:** the place and its parameters are in the hash (`#home`, `#product?pr-id=1&sign=…`). The first navigation, and every change of the hash (back, forward, an edited address), run as an action of the application (`StoreApplication.launchNavigation`): an address change waits for the action in progress instead of navigating in the middle of it.
 - **Headless testing:** Compose draws on a canvas through WebGL; headless Chrome needs `--use-angle=swiftshader --enable-unsafe-swiftshader` (not `--disable-gpu`).
 
 ## Navigation Security — HMAC Signing of Intents
@@ -88,7 +88,7 @@ back to the current place, or to the root when there is none yet.
 | Secret generation | `IntentSecretStore.kt` | `getOrCreate(userId)` — persists in `EN_USER_INTENT_SECRET` |
 | Transport in auth | `SignedIn.intentSignKey` (`:store-api`, `session`) | field in the login/resume/refresh JSON |
 | Client storage | `StoreSession.kt` (`:store-presentation`) | `intentSignKey`, in memory |
-| F5 persistence | `RootPresenter.kt` | the persistent token only (`AUTH_TOKEN_KEY`, in `clientPersistentStore().secure()`) |
+| F5 persistence | `StoreApplication.kt` | the persistent token only (`AUTH_TOKEN_KEY`, in `clientPersistentStore().secure()`) |
 | Restore before go | `Main.kt` | `app.resumeSession()` in `main()`, before the first address |
 | Local signing | `Main.kt` | `signIntent()` → `CryptoProvider.hmacSha256()` + `Base62` |
 | Local verification | `Main.kt` | `verifyIntent()` — tries the user's secret, anonymous fallback |

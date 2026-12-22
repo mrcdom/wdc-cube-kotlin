@@ -4,7 +4,7 @@ import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.i18n.Messages
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.launch
 import platform.Foundation.NSLog
@@ -21,7 +21,7 @@ interface Releasable {
  * Base class for all iOS native views in the Cube MVP architecture.
  *
  * A view draws one [Scope]; it knows the application ([app]) and its scope, never the presenter. The application
- * makes it the first time the scope is asked for ([IosNativeRootPresenter.viewOf]) and installs its [updater] in the
+ * makes it the first time the scope is asked for ([IosNativeStoreApplication.viewOf]) and installs its [updater] in the
  * scope: a change marks the view dirty, and the scheduler redraws it once per run-loop pass ([ViewUpdateScheduler]).
  *
  * A view that holds other scopes (a slot, the rows of a list) asks for their views with [viewOf] while it draws
@@ -38,7 +38,7 @@ interface Releasable {
 @OptIn(ExperimentalForeignApi::class)
 abstract class AbstractViewIos<S : Scope>(
     private val viewId: String,
-    protected val app: IosNativeRootPresenter,
+    protected val app: IosNativeStoreApplication,
     val scope: S
 ) {
 

@@ -7,11 +7,11 @@ View implementation using **programmatic Android Views** — no XML layouts, no 
 ### Base Class: `AbstractViewAndroid<S>`
 
 Every view extends `AbstractViewAndroid<S>`. The framework knows only scopes: this module is the Android Views
-rendering technology, and it owns its views. A view receives the application (`AndroidNativeRootPresenter`) and the
+rendering technology, and it owns its views. A view receives the application (`AndroidNativeStoreApplication`) and the
 scope it paints — never the presenter — and calls the scope's actions (`scope.onX(...)`) inside `safeAction`:
 
 ```kotlin
-class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsPanelScope)
+class ProductsPanelViewAndroid(app: AndroidNativeStoreApplication, scope: ProductsPanelScope)
     : AbstractViewAndroid<ProductsPanelScope>("products-panel-view", app, scope) {
 
     override fun createView(): View = AndroidDom.build(ctx) {
@@ -77,7 +77,7 @@ The scheduler works via `Handler(Looper.getMainLooper())`:
 
 Parent views declare a `ViewSlot` over a `FrameLayout` (`newViewSlot(container)`). The parent scope holds the child's
 scope (`content`, and `productsPanel`/`purchasesPanel` in Home); while it draws, the parent asks for that scope's view
-with its own `viewOf(scope)`, which goes to the application (`AndroidNativeRootPresenter.viewOf`): the view is created
+with its own `viewOf(scope)`, which goes to the application (`AndroidNativeStoreApplication.viewOf`): the view is created
 once per scope (from the catalog, scope class → view factory), its updater installed in the scope, drawn once right
 away, and reused while the scope is on screen:
 
@@ -97,8 +97,8 @@ keeps its `children` and `holders`, and is released only when no view holds it �
 So **every `doUpdate()` asks for all the views it holds, on every drawing**, not only when they change (the cart
 calls `rows.map(::viewOf)` outside its "rows changed" guard). The presenters take no part.
 
-The application (`AndroidNativeRootPresenter`) holds the catalog and the live views (`viewOf`, `forgetView`,
-`liveViews()`). `MainActivity` shows `app.viewOf(app.scope).rootView`, keeps that root view and releases it in
+The application (`AndroidNativeStoreApplication`) holds the catalog and the live views (`viewOf`, `forgetView`,
+`liveViews()`). `MainActivity` shows `app.viewOf(app.rootScope).rootView`, keeps that root view and releases it in
 `onDestroy()`; the cascade takes the rest. It releases the application there too: each `onCreate` makes one, and its
 session ends on the server ([ADR 0057](../../../../docs/adr/0057-a-released-application-ends-its-session.md)).
 
@@ -127,7 +127,7 @@ The backend URL is baked into the APK as `BuildConfig.BASE_URL` at build time (`
 
 ## Texts and session
 
-Views take `messages` from the application (`AndroidNativeRootPresenter.messages`, in the language of
+Views take `messages` from the application (`AndroidNativeStoreApplication.messages`, in the language of
 `Locale.getDefault()`, US English when there is no catalog for it; `AbstractViewAndroid.messages`) and translate the
 `Message`s presenters put in scopes (`translate(message)`). To try another language on this app only:
 `adb shell cmd locale set-app-locales br.com.wdc.store.nativeui.android --locales pt-BR` (`--locales ""` undoes it).
@@ -149,7 +149,7 @@ presenters' scope, off the main thread, and the root view, mounted right away, r
 ```
 src/main/kotlin/br/com/wdc/store/nativeui/android/
 ├── MainActivity.kt        # Entry point: bootstrap; shows and releases the root scope's view
-├── AndroidNativeRootPresenter.kt # The application: view catalog, live views, viewOf
+├── AndroidNativeStoreApplication.kt # The application: view catalog, live views, viewOf
 ├── AndroidScheduledExecutor.kt
 ├── theme/
 │   ├── Colors.kt          # Palette from the design tokens (TokenColors.argbInt(StoreTokens.Color…))

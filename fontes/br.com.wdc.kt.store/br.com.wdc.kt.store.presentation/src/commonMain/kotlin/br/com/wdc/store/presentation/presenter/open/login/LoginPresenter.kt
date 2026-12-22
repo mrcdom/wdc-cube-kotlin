@@ -15,14 +15,14 @@ import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.i18n.errorTooManySignIns
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
+class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, LoginScope>(app, LoginScope()) {
 
     companion object {
         private val LOG = Log.getLogger("LoginPresenter")

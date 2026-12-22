@@ -42,13 +42,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
     /** A probe's trial ([NavigationProbe]): everything but the commit, then undone as a failure would be. */
     internal var trial = false
 
-    /**
-     * Whether the application had had its first `applyParameters` before this navigation (or the first of the chain a
-     * redirect interrupts): a failure gives it back, so that the next navigation after a first one that failed is the
-     * first again.
-     */
-    private var appliedBefore = false
-
     /** The commit started: from then on, a failure leaves the new composition as it is. */
     private var committed = false
     private var notInterrupted: Boolean = true
@@ -70,14 +63,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
         try {
             var result = true
             val nextPresenters = ArrayList<PresenterHolder>()
-
-            // the application first: it is the root of the tree, before every step
-            val initialization = !app.applied
-            val appGoesOn = applyIn { app.applyParameters(targetIntent, initialization, steps.isEmpty()) }
-            app.applied = true
-            if (!appGoesOn || !notInterrupted) {
-                result = false
-            }
 
             for (i in steps.indices) {
                 if (!result) break
@@ -167,7 +152,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             // and what waits for the commit, and, for a probe, that it must not commit
             effects = current.effects
             trial = current.trial
-            appliedBefore = current.appliedBefore
             newPresenterMap.putAll(current.newPresenterMap)
             app.replaceNavigation(this)
             return true
@@ -190,7 +174,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     /** Takes the slot: from now on, what changes in the application's scopes goes to this navigation's journal. */
     private fun start() {
-        appliedBefore = app.applied
         app.startNavigation(this)
     }
 
@@ -234,7 +217,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
      * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back — whatever fails here, which
      * goes along with [caught]. No `applyParameters` runs on the way back, so no rule that depends on data (a guard)
      * can lead elsewhere. What the navigation asked to run once accepted ([CubeApplication.afterCommit]) never runs. A
-     * first navigation that fails leaves the next one as the first (`initialization` again for the application).
+     * first navigation that fails releases the root presenter it made: the next one makes another (`initialization`
+     * again).
      */
     private fun rollback(caught: Throwable) {
         // what waited for the commit never runs; an effect a release asks for from here on runs at once
@@ -255,7 +239,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                 if (undoFailed !== caught) caught.addSuppressed(undoFailed)
             }
         } finally {
-            app.applied = appliedBefore
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {

@@ -1,11 +1,11 @@
 package br.com.wdc.store.test.mock.viewimpl
 
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
 
 class ProductViewMock(
-    app: RootPresenterMock,
+    app: StoreApplicationMock,
     scope: ProductScope,
 ) : AbstractViewMock<ProductScope>(app, scope) {
 

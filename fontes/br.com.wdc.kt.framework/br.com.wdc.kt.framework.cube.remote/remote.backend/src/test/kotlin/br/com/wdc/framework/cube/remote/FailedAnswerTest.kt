@@ -50,7 +50,7 @@ class FailedAnswerTest {
         }
     }
 
-    private class PageApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class PageApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
         val page = PageScope()
 
         override val remote = RemoteApplicationSupport(

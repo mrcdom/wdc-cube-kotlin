@@ -18,10 +18,10 @@ import android.widget.*
 import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 
-class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : AbstractViewAndroid<HomeScope>("home-view", app, scope) {
+class HomeViewAndroid(app: AndroidNativeStoreApplication, scope: HomeScope) : AbstractViewAndroid<HomeScope>("home-view", app, scope) {
 
     // Compact header
     private lateinit var compactHeader: LinearLayout

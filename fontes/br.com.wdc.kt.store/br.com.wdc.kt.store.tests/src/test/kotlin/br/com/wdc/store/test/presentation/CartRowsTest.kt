@@ -26,7 +26,7 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -56,7 +56,7 @@ class CartRowsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val app = RootPresenterMock()
+    private val app = StoreApplicationMock()
     private val purchases: PurchaseRepository = PurchaseRepository.BEAN.get()
     private val products: ProductRepository = ProductRepository.BEAN.get()
 
@@ -265,7 +265,7 @@ class CartRowsTest {
 
             // and removing it again changes nothing, nor asks
             ball.onRemove()
-            assertNull(app.scope.dialog)
+            assertNull(app.rootScope.dialog)
 
             assertSame(cart, cart(), "still in the cart")
             assertSame(flashDrive, cart.rows.single())
@@ -497,7 +497,7 @@ class CartRowsTest {
             assertTrue(cart.rows.isEmpty(), "what was bought is no longer there to buy again")
             assertEquals(0.0, cart.total, 1e-9)
             assertNotEquals(4, cart.error?.code, "the purchase did not fail")
-            assertNotNull(app.scope.errorMessage, "the failure to show the receipt is told as what it is")
+            assertNotNull(app.rootScope.errorMessage, "the failure to show the receipt is told as what it is")
         }
     }
 
@@ -605,7 +605,7 @@ class CartRowsTest {
                 quantities = mapOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY + 1, DBReset.FLASH_DRIVE_2GB_ID to 3),
             )
             session.set(HomePresenter.CART_KEY, saved.format())
-            val reloaded = RootPresenterMock(session)
+            val reloaded = StoreApplicationMock(session)
             try {
                 LoginKeys(reloaded).flip()
                 val login = LoginViewMock.cast(reloaded.getRootView()!!.contentView)

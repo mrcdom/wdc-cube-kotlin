@@ -8,7 +8,7 @@ import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
@@ -26,7 +26,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class DesktopLanguageTest {
 
-    private class TestApp : RootPresenter() {
+    private class TestApp : StoreApplication() {
         override val actions: ActionRunner get() = error("not used")
     }
 

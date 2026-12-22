@@ -23,22 +23,13 @@ class UndoProbeTest {
         var notice: String? by keptField(null)
     }
 
-    private class App : CubeApplication(listOf(PAGE)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, PAGE)) {
+        val scope = RootScope()
 
         /** The rules a page breaks, when set. */
         var privateField = false
         var inPlace = false
         var navigations = 0
-
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            // a method reference made again at each navigation
-            intent.setScopeSlot("slot") { scope.content = it }
-            return true
-        }
     }
 
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
@@ -59,7 +50,14 @@ class UndoProbeTest {
     }
 
     private companion object {
-        val PAGE = CubeTreePlace.ROOT.child("probe-page") { app: App -> Page(app) }
+        val ROOT = CubeTreePlace.root("probe") { app: App ->
+            TestRoot(app, app.scope) { intent, _, _ ->
+                // a method reference made again at each navigation
+                intent.setScopeSlot("slot") { app.scope.content = it }
+                true
+            }
+        }
+        val PAGE = ROOT.child("probe-page") { app: App -> Page(app) }
     }
 
     private suspend fun App.go(page: String): Boolean = flip(PAGE, CubeIntent().apply { setParameter("p", page) })

@@ -18,11 +18,8 @@ class DialogsTest {
         var dialog: Scope? by keptField(null)
     }
 
-    private class App : CubeApplication(listOf(PAGE, OTHER)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, PAGE, OTHER)) {
+        val scope = RootScope()
 
         val dialogs = Dialogs<String>(this) { scope.dialog = it }
 
@@ -62,8 +59,9 @@ class DialogsTest {
     }
 
     private companion object {
-        val PAGE = CubeTreePlace.ROOT.child("dialogs-page") { app: App -> Page(app) }
-        val OTHER = CubeTreePlace.ROOT.child("dialogs-other") { app: App -> Other(app) }
+        val ROOT = CubeTreePlace.root("dialogs") { app: App -> TestRoot(app, app.scope) }
+        val PAGE = ROOT.child("dialogs-page") { app: App -> Page(app) }
+        val OTHER = ROOT.child("dialogs-other") { app: App -> Other(app) }
     }
 
     private val App.page: Page get() = getPresenter(PAGE.id) as Page

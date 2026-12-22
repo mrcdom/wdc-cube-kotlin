@@ -10,11 +10,11 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSessionExpired
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -107,7 +107,7 @@ class AppSessionLifecycleTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val app = RootPresenterMock(sessionStore, persistentStore)
+    private val app = StoreApplicationMock(sessionStore, persistentStore)
     private val server: AuthenticationService get() = AuthenticationService.BEAN.get()
 
     @AfterEach
@@ -137,7 +137,7 @@ class AppSessionLifecycleTest {
     fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
         signIn()
         assertTrue(app.session.isOpen)
-        assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+        assertNotNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
         assertEquals(1, sessionsOfJdoe())
     }
 
@@ -194,9 +194,9 @@ class AppSessionLifecycleTest {
         withTimeout(5_000) { while (login.scope.error?.message != Message.errorSessionExpired()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+        assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
         assertEquals("the saved cart", sessionStore.get(HomePresenter.CART_KEY))
-        assertNull(app.scope.errorMessage, "no unexpected-error alert")
+        assertNull(app.rootScope.errorMessage, "no unexpected-error alert")
 
         // nothing is left waiting: the user signs in again
         withTimeout(5_000) { signIn() }
@@ -213,7 +213,7 @@ class AppSessionLifecycleTest {
         assertEquals(0, sessionsOfJdoe())
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+        assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 }

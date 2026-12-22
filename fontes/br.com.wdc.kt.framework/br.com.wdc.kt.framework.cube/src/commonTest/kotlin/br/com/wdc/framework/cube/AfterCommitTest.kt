@@ -35,15 +35,12 @@ class AfterCommitTest {
         var lines: List<String> by field(emptyList())
     }
 
-    private class App : CubeApplication(listOf(OPEN, HOME, DETAIL)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, OPEN, HOME, DETAIL)) {
+        val scope = RootScope()
 
         val log = mutableListOf<String>()
 
-        /** Run by every presenter (and the application, as "root") at the start of its applyParameters. */
+        /** Run by every presenter (the root as "root") at the start of its applyParameters. */
         var onApply: (String) -> Unit = {}
 
         /** Run by every presenter when released, with its name. */
@@ -55,14 +52,8 @@ class AfterCommitTest {
         /** With a user, the open area sends to the home. */
         var signedIn = false
 
-        /** The `initialization` of each of the application's own `applyParameters`. */
+        /** The `initialization` of each of the root's `applyParameters`. */
         val initializations = mutableListOf<Boolean>()
-
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            initializations += initialization
-            onApply("root")
-            return true
-        }
     }
 
     private class Open(app: App) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
@@ -113,8 +104,15 @@ class AfterCommitTest {
     }
 
     private companion object {
-        val OPEN = CubeTreePlace.ROOT.child("commit-open") { app: App -> Open(app) }
-        val HOME = CubeTreePlace.ROOT.child("commit-home") { app: App -> Home(app) }
+        val ROOT = CubeTreePlace.root("commit") { app: App ->
+            TestRoot(app, app.scope) { _, initialization, _ ->
+                app.initializations += initialization
+                app.onApply("root")
+                true
+            }
+        }
+        val OPEN = ROOT.child("commit-open") { app: App -> Open(app) }
+        val HOME = ROOT.child("commit-home") { app: App -> Home(app) }
         val DETAIL = HOME.child("commit-detail") { app: App -> Detail(app) }
     }
 
@@ -143,7 +141,7 @@ class AfterCommitTest {
         assertTrue(app.flip(HOME))
 
         assertEquals(
-            listOf("home+", "open-", "effect, presenters [${HOME.id}]", "effect asked for by an effect"),
+            listOf("home+", "open-", "effect, presenters [${ROOT.id}, ${HOME.id}]", "effect asked for by an effect"),
             app.log,
         )
         assertNull(app.navigation, "the slot is given back once the effects ran")
@@ -186,7 +184,7 @@ class AfterCommitTest {
 
         app.flip(OPEN)
 
-        assertEquals(setOf(HOME.id), app.presenterMap.keys)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
         assertEquals(1, app.log.count { it == "effect" }, "asked for by the first navigation, run once by the redirect")
     }
 
@@ -216,7 +214,7 @@ class AfterCommitTest {
         assertEquals("effect failed", caught.message)
         assertTrue("second effect" in app.log)
         assertNull(app.navigation)
-        assertEquals(setOf(HOME.id), app.presenterMap.keys)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
         app.onApply = {}
         assertTrue(app.flip(DETAIL), "the next navigation runs")
     }

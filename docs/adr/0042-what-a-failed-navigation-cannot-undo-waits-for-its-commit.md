@@ -1,7 +1,7 @@
 # 0042. What a failed navigation cannot undo waits for its commit
 
 - **Date:** 2026-12-04
-- **Status:** Accepted (amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0004](0004-actions-are-guarded-scope-fields.md))
+- **Status:** Accepted (amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0004](0004-actions-are-guarded-scope-fields.md)); amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md): the root is a presenter, so a failed first navigation releases it, and the next one makes another; the navigation no longer keeps whether the application had had its first `applyParameters`
 
 ## Context
 

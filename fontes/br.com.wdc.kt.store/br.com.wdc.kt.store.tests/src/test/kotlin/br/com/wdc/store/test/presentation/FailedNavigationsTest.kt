@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.presentation
 
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
@@ -12,7 +12,7 @@ import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -57,7 +57,7 @@ class FailedNavigationsTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val apps = ArrayList<RootPresenterMock>()
+    private val apps = ArrayList<StoreApplicationMock>()
     private val products: ProductRepository = ProductRepository.BEAN.get()
 
     @AfterEach
@@ -66,11 +66,11 @@ class FailedNavigationsTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp(storage: ClientStorage = sessionStore) = RootPresenterMock(storage, persistentStore).also { apps += it }
+    private fun newApp(storage: ClientStorage = sessionStore) = StoreApplicationMock(storage, persistentStore).also { apps += it }
 
-    private fun home(app: RootPresenterMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+    private fun home(app: StoreApplicationMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
 
-    private suspend fun enter(app: RootPresenterMock) {
+    private suspend fun enter(app: StoreApplicationMock) {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
         login.userName = "admin"
@@ -95,7 +95,7 @@ class FailedNavigationsTest {
             assertEquals(8, login.error?.code)
             assertEquals(false, login.loading)
             assertNull(app.subject, "nobody is left signed in on the login")
-            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "nor kept for the next run")
+            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "nor kept for the next run")
 
             // nothing is left waiting: entering again gets to the home
             withTimeout(5_000) { login.onEnter() }
@@ -157,19 +157,19 @@ class FailedNavigationsTest {
             // an address of a receipt that does not exist, as the browser's history could bring
             app.launchNavigation { app.flip("receipt?rc-id=999999") }.join()
 
-            assertNotNull(app.scope.errorMessage)
-            app.scope.errorMessage = null
+            assertNotNull(app.rootScope.errorMessage)
+            app.rootScope.errorMessage = null
 
             // an Error is told too, not swallowed
             app.launchNavigation { throw NotImplementedError("not there yet") }.join()
 
-            assertEquals(Message.errorUnexpectedWithCause(cause = "not there yet"), app.scope.errorMessage)
-            app.scope.errorMessage = null
+            assertEquals(Message.errorUnexpectedWithCause(cause = "not there yet"), app.rootScope.errorMessage)
+            app.rootScope.errorMessage = null
 
             var ran = false
             app.launchNavigation { ran = true }.join()
             assertTrue(ran)
-            assertNull(app.scope.errorMessage)
+            assertNull(app.rootScope.errorMessage)
         }
     }
 
@@ -181,7 +181,7 @@ class FailedNavigationsTest {
 
             app.presenterScope.launch { app.flip("receipt?rc-id=999999") }.join()
 
-            assertNotNull(app.scope.errorMessage, "the failure nobody caught is the unexpected-error alert")
+            assertNotNull(app.rootScope.errorMessage, "the failure nobody caught is the unexpected-error alert")
 
             var ran = false
             val next = app.presenterScope.launch { ran = true }

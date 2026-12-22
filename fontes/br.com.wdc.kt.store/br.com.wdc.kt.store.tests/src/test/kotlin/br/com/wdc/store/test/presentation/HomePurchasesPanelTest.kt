@@ -7,7 +7,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -38,7 +38,7 @@ class HomePurchasesPanelTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val app = RootPresenterMock()
+    private val app = StoreApplicationMock()
 
     @AfterEach
     fun tearDown() {
@@ -236,7 +236,7 @@ class HomePurchasesPanelTest {
             assertEquals(0, panel().page, "both purchases fit the first page: it is the last one")
             assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
             assertNull(home().scope.error)
-            assertEquals(null, app.scope.errorMessage)
+            assertEquals(null, app.rootScope.errorMessage)
         }
     }
 }

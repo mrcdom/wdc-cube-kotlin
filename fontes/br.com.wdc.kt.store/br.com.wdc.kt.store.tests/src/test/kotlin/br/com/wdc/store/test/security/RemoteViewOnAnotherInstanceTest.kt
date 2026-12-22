@@ -15,7 +15,7 @@ import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_SECURITY
 import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -100,7 +100,7 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     private val environmentService: AuthenticationService = AuthenticationService.BEAN.get()
-    private val registryB = RemoteRootPresenter.registry(TEST_SECURITY)
+    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
     private val closing = ArrayList<AutoCloseable>()
 
     /** Instance B's authentication service, once [twoInstances] made it. */
@@ -132,19 +132,19 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     /** A remote view on instance B, with [userName] signed in on it through B's authentication service. */
-    private fun remoteViewOnB(userName: String, password: String = userName): RemoteRootPresenter {
+    private fun remoteViewOnB(userName: String, password: String = userName): RemoteStoreApplication {
         val instanceA = AuthenticationService.BEAN.get()
         AuthenticationService.BEAN.set(instanceB)
         try {
-            val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteRootPresenter
+            val app = registryB.getOrCreate(TEST_SECURITY.newSessionId(), emptyMap()) as RemoteStoreApplication
             // a session goes where its client is with the first message after the handshake: here, with no client, at once
             runBlocking { app.remote.safeGo(null) }
-            val login = app.scope.content as? LoginScope ?: fail("a new remote view shows the login")
+            val login = app.rootScope.content as? LoginScope ?: fail("a new remote view shows the login")
             login.userName = userName
             login.password = password
             runBlocking { login.onEnter() }
             assertNotNull(app.subject, "$userName is signed in on B")
-            val home = app.scope.content as? HomeScope ?: fail("$userName is on the Home")
+            val home = app.rootScope.content as? HomeScope ?: fail("$userName is on the Home")
             // the Home loads its products off the turn of the actions: a session ended before that load reached the
             // server would sign the view out for the load, not for what the test does next
             val loaded = runBlocking {
@@ -161,24 +161,24 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     /** Waits for [app] to be signed out, for a few seconds; `false` when it never is. */
-    private fun signedOutSoon(app: RemoteRootPresenter): Boolean = runBlocking {
+    private fun signedOutSoon(app: RemoteStoreApplication): Boolean = runBlocking {
         withTimeoutOrNull(10_000) {
-            while (app.subject != null || app.scope.content !is LoginScope) delay(20)
+            while (app.subject != null || app.rootScope.content !is LoginScope) delay(20)
             true
         } ?: false
     }
 
-    private fun assertSignedOut(app: RemoteRootPresenter, why: String) {
+    private fun assertSignedOut(app: RemoteStoreApplication, why: String) {
         assertTrue(signedOutSoon(app), why)
         assertNull(app.subject)
-        assertEquals(SESSION_EXPIRED, (app.scope.content as LoginScope).error?.code, "the login says the session expired")
+        assertEquals(SESSION_EXPIRED, (app.rootScope.content as LoginScope).error?.code, "the login says the session expired")
     }
 
-    private fun assertStillSignedIn(app: RemoteRootPresenter, userId: Long) {
+    private fun assertStillSignedIn(app: RemoteStoreApplication, userId: Long) {
         // whatever was asked of the application has run: its actions run one after the other
         runBlocking { app.launchNavigation { }.join() }
         assertEquals(userId, app.subject?.id)
-        assertTrue(app.scope.content is HomeScope)
+        assertTrue(app.rootScope.content is HomeScope)
     }
 
     /** A change of a user on instance A, through its repository. */

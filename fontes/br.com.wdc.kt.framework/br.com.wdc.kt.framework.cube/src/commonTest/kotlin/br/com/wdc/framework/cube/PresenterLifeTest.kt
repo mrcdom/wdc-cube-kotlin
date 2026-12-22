@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  */
 class PresenterLifeTest {
 
-    private class App : CubeApplication(listOf(OUTER, INNER, OTHER)) {
+    private class App : CubeApplication(listOf(ROOT, OUTER, INNER, OTHER)) {
         val log = mutableListOf<String>()
 
         /** The presenters whose `applyParameters` fails. */
@@ -59,7 +59,8 @@ class PresenterLifeTest {
     }
 
     private companion object {
-        val OUTER = CubeTreePlace.ROOT.child("life-outer") { app: App ->
+        val ROOT = CubeTreePlace.root("life") { app: App -> TestRoot(app) }
+        val OUTER = ROOT.child("life-outer") { app: App ->
             Step(
                 app = app,
                 name = "outer",
@@ -71,7 +72,7 @@ class PresenterLifeTest {
                 name = "inner",
             )
         }
-        val OTHER = CubeTreePlace.ROOT.child("life-other") { app: App ->
+        val OTHER = ROOT.child("life-other") { app: App ->
             Step(
                 app = app,
                 name = "other",

@@ -31,7 +31,7 @@ import react.useId
 import web.cssom.*
 import mui.icons.material.Error as ErrorIcon
 
-/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.presenter.RootPresenter.dialogs]). */
+/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.StoreApplication.dialogs]). */
 private fun textOf(message: Any?): String? = (message as Message?)?.let(messages::show)
 
 /** What the dialogs share: a modal window over the screen, labelled by its title and described by its message. */

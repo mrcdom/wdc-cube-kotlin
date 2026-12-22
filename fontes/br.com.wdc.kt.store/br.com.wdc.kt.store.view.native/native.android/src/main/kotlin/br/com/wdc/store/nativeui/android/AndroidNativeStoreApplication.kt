@@ -11,7 +11,7 @@ import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.android.views.*
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -30,10 +30,10 @@ import kotlin.reflect.KClass
  * scope, and the view of each scope drawn, until it is released. Android views live on the main thread, and so does
  * everything here.
  */
-class AndroidNativeRootPresenter(
+class AndroidNativeStoreApplication(
     private val persistentStorage: AndroidKeystoreClientStorage,
     override val actions: ActionRunner,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun updateHistory() { /* No browser history on Android */ }
 

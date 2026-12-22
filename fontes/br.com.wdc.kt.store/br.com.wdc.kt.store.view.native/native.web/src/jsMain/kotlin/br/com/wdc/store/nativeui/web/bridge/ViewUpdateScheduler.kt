@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.web.bridge
 
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import kotlinx.browser.window
 
 /**
@@ -16,11 +16,11 @@ object ViewUpdateScheduler {
     private val dirtyViews = linkedSetOf<() -> Unit>()
     private var flushScheduled = false
     private var committing = false
-    private var appProvider: (() -> RootPresenter?)? = null
+    private var appProvider: (() -> StoreApplication?)? = null
 
-    internal val app: RootPresenter get() = appProvider!!.invoke()!!
+    internal val app: StoreApplication get() = appProvider!!.invoke()!!
 
-    fun initialize(appProvider: () -> RootPresenter?) {
+    fun initialize(appProvider: () -> StoreApplication?) {
         this.appProvider = appProvider
     }
 

@@ -14,7 +14,7 @@ import br.com.wdc.store.nativeui.ios.theme.StoreIcons
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import platform.UIKit.*
@@ -27,7 +27,7 @@ import platform.darwin.NSObject
  * A row that stays keeps its view; the view of a row that leaves is released when the cart is drawn without it.
  */
 @OptIn(ExperimentalForeignApi::class)
-class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewIos<CartScope>("cart-view", app, scope) {
+class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractViewIos<CartScope>("cart-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var stackView: UIStackView

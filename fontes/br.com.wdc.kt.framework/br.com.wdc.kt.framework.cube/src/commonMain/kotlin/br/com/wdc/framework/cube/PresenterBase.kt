@@ -4,14 +4,14 @@ package br.com.wdc.framework.cube
  * Common contract for all presenters in the Cube architecture.
  * Guarantees access to the application instance and lifecycle release.
  *
- * Implemented by every presenter ([AbstractPresenter]) and by the application's root presenter.
+ * Implemented by every presenter ([AbstractPresenter]), the root of the place tree included.
  */
 interface PresenterBase {
     val app: CubeApplication
 
     /**
      * The scope this presenter shows: every presenter has one, given when it is made ([EmptyScope] when it shows
-     * nothing); the application, as the root presenter, shows its own. The scope belongs to the application: while a
+     * nothing). The scope belongs to the application: while a
      * navigation runs, its fields' first values go to that navigation's journal, and a navigation that fails gives
      * them back ([ScopeJournal]).
      */

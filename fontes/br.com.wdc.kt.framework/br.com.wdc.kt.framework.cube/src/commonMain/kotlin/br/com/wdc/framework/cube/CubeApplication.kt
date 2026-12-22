@@ -31,11 +31,12 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /**
- * The application: the presenters alive, the navigation in progress, and the root of the place tree.
+ * The application: the presenters alive and the navigation in progress, over a place tree.
  *
- * @param places every place an address can name ([flip] by address resolves names among them; an unknown name goes
- *   to [CubeTreePlace.ROOT]). Listed by hand: a place declared in a keys class is only created when that class is
- *   first used, and listing it creates it before the first navigation.
+ * @param places every place of the tree, its root ([CubeTreePlace.root]) among them: an address names one of them
+ *   ([flip] by address resolves names among them; an unknown name goes to the root). Listed by hand: a place declared
+ *   in a keys class is only created when that class is first used, and listing it creates it before the first
+ *   navigation.
  */
 @OptIn(ExperimentalAtomicApi::class)
 abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
@@ -45,10 +46,24 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.placeName }
 
+    private val root: CubeTreePlace?
+
     init {
         require(placesByName.size == this.places.size) { "Two places with the same name: ${this.places}" }
-        require(this.places.none { it.isRoot }) { "The root is the application itself: do not list it" }
+        val roots = this.places.filter { it.isRoot }
+        require(this.places.isEmpty() || roots.size == 1) {
+            "The places have one root, and only one: ${roots.ifEmpty { "none" }}"
+        }
+        root = roots.singleOrNull()
+        val strangers = this.places.filter { it.root !== root }
+        require(strangers.isEmpty()) { "Places of another tree: $strangers" }
     }
+
+    /**
+     * The root of the place tree: the first step of every navigation, and where an unknown address goes. An
+     * application without places (one that never navigates) has none.
+     */
+    val rootPlace: CubeTreePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubeTreePlace.root)")
 
     /** The presenters alive. A commit puts a new map in its place at once, so it is read afresh each time. */
     @Volatile
@@ -68,9 +83,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** The outside request waiting for the running navigation. Only the last one waits; the earlier ones give up. */
     internal var waitingNavigation: CubeNavigation<*>? = null
-
-    /** Whether the application has had its first [applyParameters]. */
-    internal var applied: Boolean = false
 
     fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
@@ -299,17 +311,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    /**
-     * The application's own part in every navigation, run before the first step: the application is the root of the
-     * place tree ([CubeTreePlace.ROOT]) — it may own the page frame (alerts, the slot of the first level) and hand it
-     * down through the intent, as a presenter does. A navigation requested from in here is a redirect.
-     *
-     * @param initialization `true` only the first time
-     * @param deepest `true` when the navigation goes to the root itself (no steps)
-     * @return `false` to stop the navigation at the root
-     */
-    open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
-
     open fun release() {
         // the application is left with none at once, as a commit does; then the ones it had are released, leaves first
         val released = presenterMap
@@ -357,19 +358,19 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Navigates to [place], stepping through its [path][CubeTreePlace.path] from the root, with [intent] (by default
-     * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]). To
-     * [CubeTreePlace.ROOT], only the application's [applyParameters] runs.
+     * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]).
      *
      * @return `true` if the whole path was accepted
      */
     suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean {
+        require(place.root === rootPlace) { "The place '$place' is not of this application's tree" }
         val navigation = navigate<CubeApplication>()
         for (step in place.path) navigation.step(step)
         return navigation.execute(intent)
     }
 
-    /** The place named [placeName] among [places], or [CubeTreePlace.ROOT] when none has it. */
-    fun placeOf(placeName: String?): CubeTreePlace = placesByName[placeName] ?: CubeTreePlace.ROOT
+    /** The place named [placeName] among [places], or [rootPlace] when none has it. */
+    fun placeOf(placeName: String?): CubeTreePlace = placesByName[placeName] ?: rootPlace
 
     /** Navigates to an address (`product?pr-id=7`): the place it names, with its parameters. See [placeOf]. */
     suspend fun flip(address: String): Boolean = flip(CubeIntent.parse(address))
@@ -379,8 +380,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** Navigation [nav] becomes the current one, during an idle period. */
     internal fun startNavigation(nav: CubeNavigation<*>) {
-        // the application's own scope, a root presenter's, belongs to it like a presenter's: bound before it can change
-        (this as? PresenterBase)?.scope?.attachTo(this)
         navigation = nav
         navigationDone = CompletableDeferred()
     }

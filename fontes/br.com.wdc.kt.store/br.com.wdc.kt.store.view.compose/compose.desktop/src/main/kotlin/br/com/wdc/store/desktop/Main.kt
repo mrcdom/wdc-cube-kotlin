@@ -21,7 +21,7 @@ import br.com.wdc.framework.commons.storage.PreferencesClientStorage
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.presentation.presenter.RootKeys
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
@@ -35,7 +35,7 @@ fun main() {
     System.setProperty("apple.awt.application.name", "WDC Store")
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
-    lateinit var app: DesktopRootPresenter
+    lateinit var app: DesktopStoreApplication
     val actions = initializePlatform(baseUrl) { app.session }
 
     // Set macOS Dock icon
@@ -49,7 +49,7 @@ fun main() {
         }
     } catch (_: Exception) { }
 
-    app = DesktopRootPresenter(actions)
+    app = DesktopStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
@@ -81,9 +81,9 @@ fun main() {
     }
 }
 
-private class DesktopRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+private class DesktopStoreApplication(override val actions: ActionRunner) : StoreApplication() {
 
-    private val persistentStore = PreferencesClientStorage(DesktopRootPresenter::class.java)
+    private val persistentStore = PreferencesClientStorage(DesktopStoreApplication::class.java)
 
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }

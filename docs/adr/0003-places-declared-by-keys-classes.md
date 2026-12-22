@@ -1,7 +1,7 @@
 # 0003. Places are declared by keys classes, in a tree
 
 - **Date:** 2026-11-22
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) (the root is a presenter, `CubeTreePlace.root`, and `CubeTreePlace.ROOT` is gone)
 
 ## Context
 

@@ -12,7 +12,7 @@ import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
@@ -27,7 +27,7 @@ import platform.darwin.NSObject
  * Uses ListSlot with ProductCardView sub-views for efficient recycling.
  */
 @OptIn(ExperimentalForeignApi::class)
-class ProductsPanelViewIos(app: IosNativeRootPresenter, scope: ProductsPanelScope) : AbstractViewIos<ProductsPanelScope>("products-panel-view", app, scope) {
+class ProductsPanelViewIos(app: IosNativeStoreApplication, scope: ProductsPanelScope) : AbstractViewIos<ProductsPanelScope>("products-panel-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var stackView: FlowLayoutView
@@ -162,7 +162,7 @@ class ProductsPanelViewIos(app: IosNativeRootPresenter, scope: ProductsPanelScop
 // --- Item sub-view: ProductCardView ---
 
 @OptIn(ExperimentalForeignApi::class)
-private class ProductCardView(app: IosNativeRootPresenter, scope: ProductsPanelScope) : AbstractViewIos<ProductsPanelScope>("product-card", app, scope) {
+private class ProductCardView(app: IosNativeStoreApplication, scope: ProductsPanelScope) : AbstractViewIos<ProductsPanelScope>("product-card", app, scope) {
 
     private lateinit var imageView: UIImageView
     private lateinit var nameLabel: UILabel

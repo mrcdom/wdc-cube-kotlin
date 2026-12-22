@@ -13,12 +13,12 @@ import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -56,7 +56,7 @@ class SignInAndOutTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val apps = ArrayList<RootPresenterMock>()
+    private val apps = ArrayList<StoreApplicationMock>()
     private val users: AuthenticationService = AuthenticationService.BEAN.get()
 
     @AfterEach
@@ -65,13 +65,13 @@ class SignInAndOutTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
+    private fun newApp() = StoreApplicationMock(sessionStore, persistentStore).also { apps += it }
 
-    private fun login(app: RootPresenterMock) = LoginViewMock.cast(app.getRootView()!!.contentView).scope
+    private fun login(app: StoreApplicationMock) = LoginViewMock.cast(app.getRootView()!!.contentView).scope
 
-    private fun home(app: RootPresenterMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+    private fun home(app: StoreApplicationMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
 
-    private suspend fun enter(app: RootPresenterMock, user: String, password: String) {
+    private suspend fun enter(app: StoreApplicationMock, user: String, password: String) {
         val login = login(app)
         login.userName = user
         login.password = password
@@ -94,7 +94,7 @@ class SignInAndOutTest {
                 assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
-                assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+                assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
             }
         }
     }
@@ -120,7 +120,7 @@ class SignInAndOutTest {
             assertEquals(Message.errorConnectionFailed(), login(app).error?.message)
             assertFalse(login(app).loading)
             assertNull(app.subject)
-            assertNull(app.scope.errorMessage, "the login tells it: no alert of an unexpected error besides")
+            assertNull(app.rootScope.errorMessage, "the login tells it: no alert of an unexpected error besides")
 
             // and once they can be read again, the same screen lets the user in
             AuthenticationService.BEAN.set(users)
@@ -166,7 +166,7 @@ class SignInAndOutTest {
             assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
-            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
             assertNull(sessionStore.get(HomePresenter.CART_KEY))
 
             enter(app, "jdoe", "jdoe")
@@ -189,24 +189,24 @@ class SignInAndOutTest {
 
             // nobody signed in anymore: the user is already on the way to the login
             app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
-            assertNull(app.scope.errorMessage)
+            assertNull(app.rootScope.errorMessage)
 
             enter(app, "admin", "admin")
             app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
-            assertEquals(Message.errorUnexpectedWithCause(cause = "HTTP 401"), app.scope.errorMessage)
+            assertEquals(Message.errorUnexpectedWithCause(cause = "HTTP 401"), app.rootScope.errorMessage)
         }
     }
 
     @Test
     fun aKeptTokenThatIsNoLongerGood_startsAtTheLogin_andIsForgotten() {
         runBlocking {
-            persistentStore.set(RootPresenter.AUTH_TOKEN_KEY, "not.a.token")
+            persistentStore.set(StoreApplication.AUTH_TOKEN_KEY, "not.a.token")
             val app = newApp()
             HomeKeys(app).flip()
 
             login(app)
             assertNull(app.subject)
-            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
         }
     }
 
@@ -216,7 +216,7 @@ class SignInAndOutTest {
             val first = newApp()
             LoginKeys(first).flip()
             enter(first, "jdoe", "jdoe")
-            assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
+            assertNotNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
 
             // the next run: nothing asked, a new session for the same user
             val second = newApp()

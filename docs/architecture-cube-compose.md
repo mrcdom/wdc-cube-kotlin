@@ -108,7 +108,7 @@ Several changes in a row cost one recomposition per view. The dirty set is touch
 
 ### safeCall — Serialized Asynchronous Execution
 
-`safeCall` (a top-level function of the bridge) dispatches a scope action to the application's **coroutine with parallelism limited to 1** (`RootPresenter.presenterScope`, reached through the scheduler):
+`safeCall` (a top-level function of the bridge) dispatches a scope action to the application's **coroutine with parallelism limited to 1** (`StoreApplication.presenterScope`, reached through the scheduler):
 
 ```kotlin
 fun safeCall(action: suspend () -> Unit) {
@@ -125,7 +125,7 @@ The actions of an application run one at a time (`CubeApplication.runAction`), e
 | **Free UI thread** | The action runs in the background — the interface stays responsive |
 | **Serial execution** | `limitedParallelism(1)` — scope mutations never run concurrently; the action guard runs one action at a time |
 | **Linear code in the presenter** | The presenter writes linear `suspend` code, with no callbacks |
-| **Captured errors** | Unhandled exceptions are delegated to `RootPresenter.alertUnexpectedError()` |
+| **Captured errors** | Unhandled exceptions are delegated to `StoreApplication.alertUnexpectedError()` |
 
 ```mermaid
 sequenceDiagram
@@ -190,9 +190,9 @@ val storeViews: ScopeComposables = ScopeComposables()
     .register<AlertScope<*>> { AlertView(it) }
 
 @Composable
-fun StoreApp(app: RootPresenter) {
+fun StoreApp(app: StoreApplication) {
     CompositionLocalProvider(LocalScopeComposables provides storeViews) {
-        RenderSlot(app.scope)
+        RenderSlot(app.rootScope)
     }
 }
 ```
@@ -202,7 +202,7 @@ Every Compose entry point (web, desktop, Android, iOS) shows `StoreApp(app)`.
 ```mermaid
 graph TD
     subgraph "Presenter (commonMain)"
-        LP["LoginPresenter<br/>AbstractCubePresenter&lt;RootPresenter, LoginScope&gt;(app, LoginScope())"]
+        LP["LoginPresenter<br/>AbstractCubePresenter&lt;StoreApplication, LoginScope&gt;(app, LoginScope())"]
     end
 
     subgraph "View (view-compose)"
@@ -335,26 +335,23 @@ sequenceDiagram
     Note over RootView: RenderSlot(scope.content) draws HomeView
 ```
 
-**In the RootPresenter code** (the root presenter is the application: it extends `CubeApplication`, is the root of the place tree and the presenter of the root scope):
+**In the RootPresenter code** (the root of the place tree is a presenter like the others; its scope is the application's `rootScope`, which the view layer binds before the first navigation):
 
 ```kotlin
-abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
-
-    // What the root view shows; each view layer draws it
-    val scope = RootScope()
+class RootPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, RootScope>(app, app.rootScope) {
 
     // Callback that receives the child's scope and stores it in the root scope
     private val contentSlot = ScopeSlot { if (scope.content !== it) scope.content = it }
 
-    // Runs in every navigation, before the first step
+    // The first step of every navigation
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        if (initialization) resumeSession()  // once per run: a new session from the persistent token, if one is kept
-        if (deepest) {                       // navigation to the root itself: the restricted area decides (home or login)
-            RestrictedKeys(this, intent).flip()
+        if (initialization) app.resumeSession()  // once per run: a new session from the persistent token, if one is kept
+        if (deepest) {                           // navigation to the root itself: the restricted area decides (home or login)
+            RestrictedKeys(app, intent).flip()
             return false
         }
-        // Publishes the slot in the intent so the first step can use it
-        RootKeys(this, intent).parentSlot = contentSlot
+        // Publishes the slot in the intent so the next step can use it
+        RootKeys(app, intent).parentSlot = contentSlot
         return true
     }
 }
@@ -386,7 +383,7 @@ Each platform has an entry point that follows the same pattern:
 sequenceDiagram
     participant Main as Entry Point
     participant Plat as Platform Config
-    participant App as RootPresenter
+    participant App as StoreApplication
     participant Compose as Compose Runtime
 
     Main->>Plat: Configures JSON, HTTP, Crypto, Scheduler
@@ -396,17 +393,17 @@ sequenceDiagram
     Main->>Compose: Shows StoreApp(app)
 ```
 
-The first navigation goes through `RootPresenter.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the application's persistent client storage keeps one (`clientPersistentStore().secure()`; `RootPresenter.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`StoreApiClient.connect`), which carries the token of the application's session (`app.session.accessToken`).
+The first navigation goes through `StoreApplication.launchNavigation { }`: it runs in the presenters' scope, as an action of the application, so the entry point does not wait for the network — the root view is shown right away and repaints when the navigation arrives — and a failure becomes the unexpected-error alert instead of stopping the application ([ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)). On its first navigation the application resumes the session with the persistent token of the last sign-in, if the application's persistent client storage keeps one (`clientPersistentStore().secure()`; `StoreApplication.resumeSession`, `SessionResume`): a new session, for the user as they are now. `initializePlatform` answers the runner of the actions (`StoreApiClient.connect`), which carries the token of the application's session (`app.session.accessToken`).
 
 ### Desktop (JVM)
 
 ```kotlin
 fun main() {
-    lateinit var app: DesktopRootPresenter
+    lateinit var app: DesktopStoreApplication
     // JSON, HTTP, Crypto, Scheduler; baseUrl is the system property "baseUrl"; the calls carry the session's token
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = DesktopRootPresenter(actions)
+    app = DesktopStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -440,10 +437,10 @@ fun main() {
 }
 
 private fun start(session: ClientStorage, persistent: ClientStorage) {
-    lateinit var app: ComposeRootPresenter
+    lateinit var app: ComposeStoreApplication
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = ComposeRootPresenter(actions, session, persistent)  // clientSessionStore(), clientPersistentStore()
+    app = ComposeStoreApplication(actions, session, persistent)  // clientSessionStore(), clientPersistentStore()
     ViewUpdateScheduler.initialize { app }
 
     app.launchNavigation {
@@ -482,7 +479,7 @@ class MainActivity : ComponentActivity() {
         val actions = initializePlatform(BuildConfig.BASE_URL) { app.session.accessToken }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)  // its clientPersistentStore()
+        app = AndroidStoreApplication(AndroidKeystoreClientStorage(prefs), actions)  // its clientPersistentStore()
         ViewUpdateScheduler.initialize { app }
         app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -504,10 +501,10 @@ class MainActivity : ComponentActivity() {
 
 ```kotlin
 fun MainViewController(baseUrl: String): UIViewController {
-    lateinit var app: IosRootPresenter
+    lateinit var app: IosStoreApplication
     val actions = initializePlatform(baseUrl) { app.session.accessToken }
 
-    app = IosRootPresenter(actions)
+    app = IosStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     app.launchNavigation { RootKeys(app).flip() }  // the network is awaited off this thread
 
@@ -526,10 +523,10 @@ fun MainViewController(baseUrl: String): UIViewController {
 
 ### A session that ends
 
-The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `RootPresenter.session`), the same way on every platform:
+The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `StoreApplication.session`), the same way on every platform:
 
-- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `StoreSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`StoreSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `RootPresenter.AUTH_TOKEN_KEY`), to resume the session on the next run;
-- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`RootPresenter.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
+- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `StoreSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`StoreSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StoreApplication.AUTH_TOKEN_KEY`), to resume the session on the next run;
+- **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`StoreApplication.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.sessionExpired`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
 
@@ -543,7 +540,7 @@ On the Web platform, Cube navigation is synchronized with the browser's `locatio
 sequenceDiagram
     participant User as User
     participant Browser as Browser
-    participant App as RootPresenter
+    participant App as StoreApplication
     participant Nav as CubeNavigation
 
     Note over App: Internal navigation

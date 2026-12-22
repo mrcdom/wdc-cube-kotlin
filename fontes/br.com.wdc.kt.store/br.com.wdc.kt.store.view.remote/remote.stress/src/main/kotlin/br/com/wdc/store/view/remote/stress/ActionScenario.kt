@@ -9,7 +9,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScop
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import kotlin.random.Random
 import org.slf4j.LoggerFactory
 
@@ -101,7 +101,7 @@ object Vid {
     const val CART = CartScope.VID
     const val CART_ITEM = CartItemScope.VID
     const val RECEIPT = ReceiptScope.VID
-    const val CONFIRM = RemoteRootPresenter.CONFIRM_VID
+    const val CONFIRM = RemoteStoreApplication.CONFIRM_VID
 }
 
 /**

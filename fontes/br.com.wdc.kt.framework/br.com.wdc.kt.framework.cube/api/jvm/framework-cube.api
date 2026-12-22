@@ -91,7 +91,6 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun afterCommit (Lkotlin/jvm/functions/Function0;)V
 	public fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Lkotlinx/coroutines/Deferred;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun clientPersistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public fun clientSessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
@@ -108,6 +107,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getPlaces ()Ljava/util/List;
 	public final fun getPresenter (I)Lbr/com/wdc/framework/cube/CubePresenter;
+	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
@@ -200,13 +200,14 @@ public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framewor
 	public final fun getParent ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun getPath ()Ljava/util/List;
 	public fun getPlaceName ()Ljava/lang/String;
+	public final fun getRoot ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun isRoot ()Z
 	public fun presenterFactory ()Lkotlin/jvm/functions/Function1;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
-	public final fun getROOT ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun root (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 }
 
 public final class br/com/wdc/framework/cube/Delivery {
