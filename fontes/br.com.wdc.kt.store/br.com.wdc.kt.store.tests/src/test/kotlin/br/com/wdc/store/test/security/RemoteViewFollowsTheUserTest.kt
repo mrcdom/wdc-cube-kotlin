@@ -129,7 +129,7 @@ class RemoteViewFollowsTheUserTest {
             val scopes = (JsonParser.parseString(message) as? JsonObject)?.getAsJsonArray("scopes") ?: continue
             for (scope in scopes) {
                 val fields = scope.asJsonObject
-                val id = fields["id"]?.asString ?: continue
+                val id = fields["#"]?.asString ?: continue
                 if (id.startsWith(LoginScope.VID + ":") && fields["error"]?.asJsonObject?.get("code")?.asInt == SESSION_EXPIRED) return id
             }
         }

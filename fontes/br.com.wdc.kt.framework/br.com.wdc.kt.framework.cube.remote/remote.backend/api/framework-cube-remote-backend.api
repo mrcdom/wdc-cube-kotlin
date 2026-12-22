@@ -142,6 +142,10 @@ public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity$Companion
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
+	public static final field CLOSE_SESSION_INVALID I
+	public static final field CLOSE_SESSION_NOT_MADE I
+	public static final field CLOSE_SESSION_REPLACED I
+	public static final field CLOSE_UNSUPPORTED_PROTOCOL I
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/RemoteProtocol;
 	public static final field MAX_REQUEST_ID J
 	public static final field NEW_PAGE J
@@ -179,6 +183,7 @@ public class br/com/wdc/framework/cube/remote/RemoteViewImpl {
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/WebSocketConnection {
+	public abstract fun close (ILjava/lang/String;)V
 	public fun isOpen ()Z
 	public abstract fun sendText (Ljava/lang/String;)V
 }

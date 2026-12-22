@@ -1,7 +1,7 @@
 # 0060. A session that could not be made closes with 1011
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0056](0056-what-the-application-keeps-on-the-client.md) (what the host does with a session whose first navigation fails); follows the Java framework, whose host closes such a socket with `1011 session_not_made`
+- **Status:** Accepted. Amends [0056](0056-what-the-application-keeps-on-the-client.md) (what the host does with a session whose first navigation fails); follows the Java framework, whose host closes such a socket with `1011 session_not_made`. The taken-over code it names, `4002`, is `4004` since [0063](0063-one-wire-with-the-java-framework.md).
 
 ## Context
 

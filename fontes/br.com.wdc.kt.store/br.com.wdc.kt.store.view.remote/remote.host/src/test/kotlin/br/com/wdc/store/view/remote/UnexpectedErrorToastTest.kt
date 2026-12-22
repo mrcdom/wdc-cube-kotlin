@@ -36,7 +36,7 @@ class UnexpectedErrorToastTest {
     fun theClientGetsTheMessageWithTheCause_andTheCount_neverTheStackTrace() {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException("connection refused"))
         assertEquals(
-            """{"id":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpectedWithCause","args":{"cause":"connection refused"}},"errorSeq":1}""",
+            """{"#":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpectedWithCause","args":{"cause":"connection refused"}},"errorSeq":1}""",
             rootScope(),
         )
     }
@@ -46,7 +46,7 @@ class UnexpectedErrorToastTest {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
         assertEquals(
-            """{"id":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpected","args":{}},"errorSeq":2}""",
+            """{"#":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpected","args":{}},"errorSeq":2}""",
             rootScope(),
         )
     }

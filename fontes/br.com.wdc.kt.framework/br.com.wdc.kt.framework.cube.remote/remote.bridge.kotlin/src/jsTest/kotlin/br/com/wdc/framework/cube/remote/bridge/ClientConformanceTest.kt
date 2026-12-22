@@ -120,6 +120,9 @@ class ClientConformanceTest {
         var bridge: RemoteBridge? = null
         var seen = 0
         var reloaded = false
+
+        // the browser's entries when the fixture's page started
+        var historyBase = 0
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
         js("localStorage.clear()")
@@ -157,6 +160,7 @@ class ClientConformanceTest {
                         repeat(250) { if (socketCount() == before) delay(20) }
                         if (socketCount() == before) fail("the client opened no socket")
                         seen = 0
+                        historyBase = window.history.length
                     }
                     step.expectSent != undefined -> {
                         val message = storagePlain(bridge!!, nextSent(seen) { seen = it })
@@ -214,6 +218,20 @@ class ClientConformanceTest {
                         repeat(250) { if (socketCount() == before) delay(20) }
                         if (socketCount() == before) fail("the client did not connect again")
                         seen = 0
+                    }
+                    step.expectAddress != undefined -> {
+                        val hash = "#${step.expectAddress.hash}"
+                        if (window.location.hash != hash) fail("expected address $hash, was ${window.location.hash}")
+                        val entries = window.history.length - historyBase
+                        if (entries != (step.expectAddress.entries as Number).toInt()) {
+                            fail("expected ${step.expectAddress.entries} entries added, were $entries")
+                        }
+                    }
+                    step.back != undefined -> {
+                        val from = window.location.hash
+                        window.history.back()
+                        repeat(100) { if (window.location.hash == from) delay(20) }
+                        if (window.location.hash == from) fail("the browser did not go back")
                     }
                     step.expectReload != undefined -> if (reloaded != (step.expectReload == true)) {
                         fail("expected reload = ${step.expectReload}")

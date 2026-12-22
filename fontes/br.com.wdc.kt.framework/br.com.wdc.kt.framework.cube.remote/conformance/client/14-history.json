@@ -1,0 +1,34 @@
+{
+  "description": "The address the host gives is the page's. The first one takes the place of the entry the page was opened at, which Back would otherwise revisit; each later one is a new entry, and the address the page is at already adds none. The answer to a Back takes the place of the entry the browser went to, also when the host does not follow it (an address it did not sign) and answers with the address it is at: no entry is added.",
+  "steps": [
+    { "start": { "hash": "opened" } },
+    { "expectSent": { "ping": true, "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "ping": true,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "start?sign=a" } },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 0 } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:next", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${next}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:same", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${same}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+    { "back": true },
+    { "expectSent": { "requestId": "$capture:back", "event": ["7b32e816a191:0:-2"], "7b32e816a191:0": { "p.path": "start?sign=a" } } },
+    { "receive": { "requestId": "${back}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } }
+  ]
+}

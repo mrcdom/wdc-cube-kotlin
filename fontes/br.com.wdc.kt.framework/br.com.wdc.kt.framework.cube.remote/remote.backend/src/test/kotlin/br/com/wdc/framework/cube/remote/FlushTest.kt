@@ -64,6 +64,7 @@ class FlushTest {
     fun aSessionBusyWithAMessage_doesNotHoldBackTheFlushOfTheOthers() {
         val toB = LinkedBlockingQueue<String>()
         val b = newApp("flush-b", object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 toB += text
             }
@@ -74,6 +75,7 @@ class FlushTest {
         // the session A is busy with a message: its answer waits on a socket that does not take it
         val busy = CountDownLatch(1)
         val a = newApp("flush-a", object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 busy.countDown()
                 release.await()
@@ -99,6 +101,7 @@ class FlushTest {
         val firstAnswer = AtomicBoolean(true)
         // the socket does not take the first answer until told to
         val a = newApp("flush-later", object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 if (firstAnswer.compareAndSet(true, false)) {
                     busy.countDown()
@@ -128,6 +131,7 @@ class FlushTest {
         val flushes = AtomicIntegerArray(4)
         val sessions = List(4) { i ->
             newApp("sweep-$i", object : WebSocketConnection {
+                override fun close(code: Int, reason: String) {}
                 override fun sendText(text: String) {
                     flushes.incrementAndGet(i)
                 }
@@ -164,6 +168,7 @@ class FlushTest {
     fun afterAFlush_theSessionStillAnswersItsClient() {
         val toA = LinkedBlockingQueue<String>()
         val a = newApp("flush-then-message", object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 toA += text
             }

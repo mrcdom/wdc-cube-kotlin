@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.hostile
 
+import br.com.wdc.framework.cube.remote.RemoteProtocol
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
@@ -25,6 +26,7 @@ import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.orNull
 import io.kotest.property.checkAll
+import java.util.concurrent.TimeUnit
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
@@ -36,7 +38,9 @@ import org.junit.jupiter.api.extension.RegisterExtension
  * The remote channel after a valid handshake, sent messages no client of this project writes — request ids of any
  * type, events for views that exist and views that do not, with codes out of range, form data of any shape (the real
  * parameter names, with values of any type, ciphered with the connection's key too), and text that is no object or no
- * JSON: the session still answers a valid navigation, and the host logs no error.
+ * JSON: the session still answers a valid navigation, and the host logs no error. A handshake the host cannot take (a
+ * version it does not speak, a key it cannot read) closes the socket with a code of the protocol, and a new socket of
+ * the same id reaches the session.
  */
 class RemoteHostileInputProperties {
 
@@ -64,6 +68,9 @@ class RemoteHostileInputProperties {
             host.stop()
         }
 
+        /** The codes the host closes a hostile client's socket with: a key it cannot read, a version it does not speak. */
+        private val REFUSALS = setOf(RemoteProtocol.CLOSE_SESSION_INVALID, RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL)
+
         private val VIEW = Regex("\\\$V(\\d+)")
         private val CIPHER = Regex("\\\$CIPHER:([a-z0-9]*)")
 
@@ -86,6 +93,7 @@ class RemoteHostileInputProperties {
                 env.resetDatabase()
                 errors.take()
                 val client = RemoteChannelClient(host.port())
+                var reconnected: RemoteChannelClient? = null
                 try {
                     client.hello()
                     var requestId = 0L
@@ -99,18 +107,42 @@ class RemoteHostileInputProperties {
                         client.awaitView(HomeScope.VID) ?: fail("the home never came: ${errors.take()}")
                     }
 
-                    for (message in hostile) client.send(resolve(message, client, ++requestId))
+                    for (message in hostile) {
+                        if (client.closed.isDone) break
+                        try {
+                            client.send(resolve(message, client, ++requestId))
+                        } catch (_: Exception) {
+                            // the host closed the socket under it: told below
+                            break
+                        }
+                    }
+
+                    // a handshake the host cannot take closes the socket with a code of the protocol: a version it does
+                    // not speak (4002), or a key it cannot read (4001). The session stands, and a new socket reaches it
+                    if (client.closed.isDone || hostile.any { "clientKey" in it || "protocol" in it }) {
+                        val code = runCatching { client.closed.get(200, TimeUnit.MILLISECONDS) }.getOrNull()
+                        if (code != null && code !in REFUSALS) fail("the host closed the socket with $code\n" + shown(hostile))
+                    }
+                    val line = if (client.closed.isDone) {
+                        RemoteChannelClient(host.port(), client.sessionId).also {
+                            reconnected = it
+                            it.hello()
+                        }
+                    } else {
+                        client
+                    }
 
                     // a new handshake (a hostile one may have left the session refusing this client), then a navigation
                     val last = 1_000_000_000_000L
-                    client.send("""{"requestId":${last - 1},"ping":true,"clientKey":"${newClientKey()}","protocol":2}""")
-                    client.send("""{"requestId":$last,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-                    val answer = client.answerTo(last)
-                        ?: fail("the session no longer answers" + (if (client.closed.isDone) " (closed: ${client.closed.get()})" else "") + "\n" + shown(hostile))
+                    line.send("""{"requestId":${last - 1},"ping":true,"clientKey":"${newClientKey()}","protocol":2}""")
+                    line.send("""{"requestId":$last,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
+                    val answer = line.answerTo(last)
+                        ?: fail("the session no longer answers" + (if (line.closed.isDone) " (closed: ${line.closed.get()})" else "") + "\n" + shown(hostile))
                     if (answer.has("error")) fail("the session refuses its client: $answer\n${shown(hostile)}")
                     val logged = errors.take()
                     if (logged.isNotEmpty()) fail("the host logged errors: $logged\n${shown(hostile)}")
                 } finally {
+                    reconnected?.close()
                     client.close()
                     RemoteRootPresenter.REGISTRY.get(client.sessionId)?.release()
                 }

@@ -37,11 +37,11 @@ class ScopePatchTest {
     fun theFirstWrite_isWhole_andTheNext_onlyWhatChanged() {
         val page = Page()
         val (first, at) = write(page, null)
-        assertEquals("""{"id":"v:1","name":"a","count":0,"rowsViewIds":[]}""", first)
+        assertEquals("""{"#":"v:1","name":"a","count":0,"rowsViewIds":[]}""", first)
 
         page.count = 1
         val (patch, _) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"count":1}""", patch)
+        assertEquals("""{"#":"v:1","~":true,"count":1}""", patch)
     }
 
     @Test
@@ -55,7 +55,7 @@ class ScopePatchTest {
 
         assertEquals(1, told, "a touch asks for a repaint")
         val (patch, _) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"count":0}""", patch)
+        assertEquals("""{"#":"v:1","~":true,"count":0}""", patch)
     }
 
     @Test
@@ -76,7 +76,7 @@ class ScopePatchTest {
         page.name = null
         page.panel = null
         val (patch, _) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"name":null,"panelViewId":null,"panel":null}""", patch)
+        assertEquals("""{"#":"v:1","~":true,"name":null,"panelViewId":null,"panel":null}""", patch)
     }
 
     @Test
@@ -87,11 +87,11 @@ class ScopePatchTest {
 
         page.shown = "text"
         val (toText, next) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"shown":"text","shownViewId":null}""", toText)
+        assertEquals("""{"#":"v:1","~":true,"shown":"text","shownViewId":null}""", toText)
 
         page.shown = Inner()
         val (toScope, _) = write(page, next)
-        assertEquals("""{"id":"v:1","~":true,"shownViewId":"c:2","shown":null}""", toScope)
+        assertEquals("""{"#":"v:1","~":true,"shownViewId":"c:2","shown":null}""", toScope)
     }
 
     @Test
@@ -100,7 +100,7 @@ class ScopePatchTest {
         val (_, at) = write(page, null)
         page.rows = listOf(Inner())
         val (patch, _) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"rowsViewIds":["c:2"]}""", patch)
+        assertEquals("""{"#":"v:1","~":true,"rowsViewIds":["c:2"]}""", patch)
     }
 
     @Test
@@ -109,7 +109,7 @@ class ScopePatchTest {
         val (_, at) = write(page, null)
         page.changed()
         val (again, _) = write(page, at)
-        assertTrue(again!!.startsWith("""{"id":"v:1","name":"a""""), again)
+        assertTrue(again!!.startsWith("""{"#":"v:1","name":"a""""), again)
     }
 
     @Test
@@ -127,9 +127,9 @@ class ScopePatchTest {
         val (_, at) = write(page, null)
         page.count = 1
         val (first, next) = write(page, at)
-        assertEquals("""{"id":"v:1","~":true,"count":1}""", first)
+        assertEquals("""{"#":"v:1","~":true,"count":1}""", first)
         page.count = 2
         val (second, _) = write(page, next)
-        assertEquals("""{"id":"v:1","~":true,"count":2}""", second)
+        assertEquals("""{"#":"v:1","~":true,"count":2}""", second)
     }
 }

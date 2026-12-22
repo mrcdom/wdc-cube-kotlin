@@ -26,6 +26,7 @@ class RemoteProtocolTest {
 
     init {
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 sent += text
             }
@@ -73,9 +74,9 @@ class RemoteProtocolTest {
         val answer = lastAnswer()
         assertEquals(1, answer["requestId"].asInt)
         val scopes = answer["scopes"].asJsonArray.map { it.asJsonObject }
-        val browser = scopes.first { it["id"].asString == RemoteBrowserPresenter.VSID }
+        val browser = scopes.first { it["#"].asString == RemoteBrowserPresenter.VSID }
         assertEquals("0123456789ab:1", browser["contentViewId"].asString)
-        assertTrue(scopes.any { it["id"].asString == "0123456789ab:1" }, "the page goes in the same message")
+        assertTrue(scopes.any { it["#"].asString == "0123456789ab:1" }, "the page goes in the same message")
         assertTrue(answer["uri"].asString.contains("sign="), "the address is signed: ${answer["uri"]}")
     }
 
@@ -101,7 +102,7 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 2.0, "ping" to true))
 
         val browser = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["id"].asString == RemoteBrowserPresenter.VSID }
+            .first { it["#"].asString == RemoteBrowserPresenter.VSID }
         assertEquals("""{"id":-1,"args":["Buying a product: connection refused"]}""", browser["alertMessage"].toString())
     }
 
@@ -154,6 +155,7 @@ class RemoteProtocolTest {
         val got = ArrayList<String>()
         var failing = true
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 if (failing) throw java.io.IOException("Broken pipe")
                 got += text
@@ -330,6 +332,7 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 1.0))
         app.alertUnexpectedError(Log.getLogger("test"), "shown", IllegalStateException())
         val dead = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
         }
         app.remote.attach(dead)
@@ -339,13 +342,14 @@ class RemoteProtocolTest {
         val after = ArrayList<String>()
         assertTrue(app.remote.detach(dead))
         app.remote.attach(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 after += text
             }
         })
         send(mapOf("requestId" to 3.0, "ping" to true))
         val scopes = JsonParser.parseString(after.last()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject }
-        assertTrue(scopes.any { it["id"].asString == RemoteBrowserPresenter.VSID && it.has("alertMessage") }, after.last())
+        assertTrue(scopes.any { it["#"].asString == RemoteBrowserPresenter.VSID && it.has("alertMessage") }, after.last())
     }
 
     @Test
@@ -359,9 +363,11 @@ class RemoteProtocolTest {
     @Test
     fun aConnectionThatClosesAfterANewerOneTookItsPlace_leavesTheNewerOneAttached() {
         val older = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) = Unit
         }
         val newer = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) = Unit
         }
         app.remote.attach(older)
@@ -388,6 +394,7 @@ class RemoteProtocolTest {
         }
         assertTrue(idle.remote.claimIfIdle())
         val late = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) = Unit
         }
         assertTrue(!idle.remote.attach(late), "let go of: a connection that comes now makes the session anew")
@@ -398,6 +405,7 @@ class RemoteProtocolTest {
     // :: Whose connection a message came on
 
     private class Line : WebSocketConnection {
+        override fun close(code: Int, reason: String) {}
         val got = ArrayList<String>()
         override fun sendText(text: String) {
             got += text
@@ -421,7 +429,7 @@ class RemoteProtocolTest {
         val second = Line()
         assertTrue(helloOn(second, requestId = 0.0))
         assertTrue(app.remote.wsSession === second)
-        val scopes = JsonParser.parseString(second.got.single()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }
+        val scopes = JsonParser.parseString(second.got.single()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject["#"].asString }
         assertEquals(setOf(RemoteBrowserPresenter.VSID, "0123456789ab:1"), scopes.toSet(), "every view, though none changed")
 
         // a message of the connection it replaced, still on its way, is not read
@@ -467,7 +475,7 @@ class RemoteProtocolTest {
 
     /** The ids of the scopes the last answer carries. */
     private fun scopesOfTheLastAnswer(): List<String> =
-        lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject["id"].asString }
+        lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject["#"].asString }
 
     @Test
     fun aPageThatStarts_orNamesAViewTheHostNoLongerHas_getsEveryViewAgain_thoughNoneChanged() {

@@ -1,7 +1,7 @@
 # 0016. The remote protocol is versioned, and specified by shared fixtures
 
 - **Date:** 2026-11-25
-- **Status:** Accepted; amended by [0028](0028-one-page-per-remote-session.md), [0032](0032-a-page-says-whether-it-is-new.md) and [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) (version 2)
+- **Status:** Accepted; amended by [0028](0028-one-page-per-remote-session.md), [0032](0032-a-page-says-whether-it-is-new.md), [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) (version 2) and [0063](0063-one-wire-with-the-java-framework.md) (`"#"`, the socket closed after a refusal)
 
 ## Context
 

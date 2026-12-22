@@ -79,6 +79,7 @@ class FailedAnswerTest {
 
     init {
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 if (failing) throw IOException("Broken pipe")
                 got += text
@@ -103,7 +104,7 @@ class FailedAnswerTest {
 
     /** The scopes of the last answer, by view id. */
     private fun lastScopes(): Map<String, JsonObject> = JsonParser.parseString(got.last()).asJsonObject["scopes"]
-        ?.asJsonArray?.map { it.asJsonObject }?.associateBy { it["id"].asString.substringBefore(':') }.orEmpty()
+        ?.asJsonArray?.map { it.asJsonObject }?.associateBy { it["#"].asString.substringBefore(':') }.orEmpty()
 
     @Test
     fun aViewFound_whileWritingAnAnswerThatCouldNotBeSent_goesInTheNextOne() {

@@ -22,6 +22,27 @@ object RemoteProtocol {
     /** The `error` of the answer to a client whose version is not spoken here. */
     const val UNSUPPORTED = "unsupported-protocol"
 
+    /**
+     * The close code of a socket whose session the host does not accept (an id it did not make, or a handshake with a
+     * key it cannot read): the page forgets its id and reloads once, to take a new one.
+     */
+    const val CLOSE_SESSION_INVALID = 4001
+
+    /**
+     * The close code of a socket whose client the host cannot talk to ([UNSUPPORTED], sent before it): the page is out
+     * of date, and does not reconnect.
+     */
+    const val CLOSE_UNSUPPORTED_PROTOCOL = 4002
+
+    /** The close code of a socket another one took the session from (a tab with the same id): its page stops. */
+    const val CLOSE_SESSION_REPLACED = 4004
+
+    /**
+     * The close code of a session that could not be made (its first navigation failed): the client reconnects, as
+     * after any drop, with the same id, and its next handshake makes the session again, with what it keeps.
+     */
+    const val CLOSE_SESSION_NOT_MADE = 1011
+
     /** The largest request id: the largest integer every client represents exactly (a JavaScript number's). */
     const val MAX_REQUEST_ID = (1L shl 53) - 1
 

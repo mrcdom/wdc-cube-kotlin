@@ -10,8 +10,8 @@
         "serverKey": "$serverKey",
         "protocol": 2,
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
-          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
         ]
       }
     },

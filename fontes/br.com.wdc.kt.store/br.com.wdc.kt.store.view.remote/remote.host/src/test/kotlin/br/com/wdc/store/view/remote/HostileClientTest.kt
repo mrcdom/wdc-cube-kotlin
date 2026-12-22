@@ -36,13 +36,14 @@ class HostileClientTest {
     fun aPasswordThatDoesNotDecipher_isDiscarded_withNoAlert() {
         runBlocking { app.remote.safeGo("") } // no one signed in: the login
         app.remote.attach(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 sent += text
             }
         })
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         send(mapOf("requestId" to -1.0, "ping" to true, "clientKey" to Base64.getEncoder().encodeToString(key.public.encoded), "protocol" to RemoteProtocol.VERSION))
-        val login = sent.flatMap { JsonParser.parseString(it).asJsonObject["scopes"]?.asJsonArray?.map { s -> s.asJsonObject["id"].asString } ?: emptyList() }
+        val login = sent.flatMap { JsonParser.parseString(it).asJsonObject["scopes"]?.asJsonArray?.map { s -> s.asJsonObject["#"].asString } ?: emptyList() }
             .first { it.startsWith(LoginScope.VID) }
 
         // ciphered with another key, cut short, or not ciphered at all

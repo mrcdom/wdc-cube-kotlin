@@ -60,6 +60,12 @@ export class ScopeCoordinator {
   outdated = false
 
   path = ''
+
+  /**
+   * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the
+   * address the page was opened at) instead of adding one.
+   */
+  firstAddressDue = true
   baseWebSocketUrl = ''
   unlistenHistory = NOOP_VOID
 
@@ -189,6 +195,7 @@ export class ScopeCoordinator {
 
       const hash = window.location.hash
       this.path = hash && hash.length > 1 ? hash.substring(1) : '/'
+      this.firstAddressDue = true
 
       this.setFormField(BROWSER_VSID, 'p.path', this.path)
       this.submit(BROWSER_VSID, -1)
@@ -206,19 +213,20 @@ export class ScopeCoordinator {
   onHistoryChange(path: string) {
     this.setFormField(BROWSER_VSID, 'p.path', path)
     this.submit(BROWSER_VSID, -2)
+    this.contextExchanger.historyRequested()
   }
 
   onKeepAlive() {
     this.submit(BROWSER_VSID, 2)
   }
 
-  applyScopes(scopeList: { id: string }[]) {
+  applyScopes(scopeList: { '#': string }[]) {
     for (let i = 0, ilen = scopeList.length; i < ilen; i++) {
       const scope = scopeList[i]
-      if (!scope || !scope.id) {
+      if (!scope || !scope['#']) {
         continue
       }
-      const vsid = scope.id
+      const vsid = scope['#']
       this.viewGarbageCollector.recover(vsid)
 
       const binding = this.viewBinding(vsid)
@@ -240,7 +248,7 @@ export class ScopeCoordinator {
   insecureMessage: string = INSECURE_MESSAGE
 
   /**
-   * What the user is told when another connection took this page's session over (close code 4002: another tab with
+   * What the user is told when another connection took this page's session over (close code 4004: another tab with
    * the same session id): {@link TAKEN_OVER_MESSAGE} (English) unless the application gives it in the user's language.
    */
   takenOverMessage: string = TAKEN_OVER_MESSAGE

@@ -314,8 +314,9 @@ class RemoteApplicationSupport(
         val intent = CubeIntent.parse(path ?: "")
         if (intent.place == null) intent.place = CubeTreePlace.ROOT
 
-        val actualSignature = intent.removeParameter("sign") ?: ""
-        if (actualSignature != sign(intent)) {
+        val actualSignature = intent.removeParameter("sign")?.toString() ?: ""
+        // compared in constant time: the time an answer takes says nothing of how much of a forged signature was right
+        if (!RemoteAppSecurity.verify(intent.toString(), actualSignature)) {
             updateHistory()
             val current = app.newIntent()
             if (current.place == null) current.place = CubeTreePlace.ROOT
@@ -391,7 +392,14 @@ class RemoteApplicationSupport(
                     wsSession?.let { refuse(request, it) }
                     return
                 }
-                val ranEvents = runBlocking { dispatch(request) }
+                val ranEvents = try {
+                    runBlocking { dispatch(request) }
+                } catch (_: InvalidClientKey) {
+                    // a key the host cannot read: the page takes a new session, instead of one ciphered with the key of
+                    // the connection before
+                    wsSession?.close(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
+                    return
+                }
                 respond(
                     request = request,
                     ranEvents = ranEvents,
@@ -524,7 +532,21 @@ class RemoteApplicationSupport(
         return protocolAccepted
     }
 
-    /** The answer to a client this host cannot talk to: the versions it speaks. */
+    /** A handshake whose `clientKey` the host cannot read. */
+    private class InvalidClientKey : Exception()
+
+    /**
+     * The failure of a handshake whose `clientKey` the host cannot read (not Base64, not a P-256 key): nothing more is
+     * ciphered with the key of the connection before. A failure of the host's own goes on as one.
+     */
+    private fun invalidClientKey(e: Exception): InvalidClientKey {
+        LOG.warn("Session {}: the handshake brought a key the host cannot read ({})", RemoteAppSecurity.logName(id), e.message)
+        dataSecurity.forget()
+        pendingServerKey = null
+        return InvalidClientKey()
+    }
+
+    /** The answer to a client this host cannot talk to: the versions it speaks; then its socket is closed. */
     private fun refuse(request: Map<String, Any?>, ws: WebSocketConnection) {
         val requestId = answeredIdOf(request)
         val out = StringWriter()
@@ -541,7 +563,11 @@ class RemoteApplicationSupport(
         } finally {
             json.flush()
         }
-        ws.sendText(out.toString())
+        try {
+            ws.sendText(out.toString())
+        } finally {
+            ws.close(RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
+        }
     }
 
     /**
@@ -555,9 +581,12 @@ class RemoteApplicationSupport(
         if (clientKey != null) {
             pendingServerKey = try {
                 dataSecurity.handshake(clientKey)
-            } catch (e: Exception) {
-                LOG.warn("Session {}: the handshake failed ({})", RemoteAppSecurity.logName(id), e.message)
-                null
+            } catch (e: IllegalArgumentException) {
+                throw invalidClientKey(e)
+            } catch (e: java.security.spec.InvalidKeySpecException) {
+                throw invalidClientKey(e)
+            } catch (e: java.security.InvalidKeyException) {
+                throw invalidClientKey(e)
             }
             // a new page counts its requests from the start
             if (isNewPage(request)) processedRequestId = -1L
@@ -589,6 +618,12 @@ class RemoteApplicationSupport(
                 app.release()
                 throw caught
             }
+            // the message the session was made from goes where its address says, and no further: what the user typed
+            // and the events in it (the page's start, -1, which would navigate again) were aimed at the session the
+            // page asked for, and that navigation made it. It is answered as a request carried out, so the client
+            // neither waits for it nor sends it again
+            if (requestId != null && requestId > processedRequestId) processedRequestId = requestId
+            return false
         }
 
         // a request already run (sent again after a socket dropped) is not read again

@@ -95,11 +95,11 @@ class ScopeTest {
         val viewIdOf = { s: Scope -> ids.getOrPut(s) { "v:${ids.size + 1}" } }
         val holder = Holder().apply { content = TestScope(); rows = listOf(TestScope(), TestScope()) }
         assertEquals(
-            """{"id":"h:1","contentViewId":"v:1","rowsViewIds":["v:2","v:3"]}""",
+            """{"#":"h:1","contentViewId":"v:1","rowsViewIds":["v:2","v:3"]}""",
             holder.toJson("h:1", viewIdOf),
         )
-        assertEquals("""{"id":"h:1","rowsViewIds":[]}""", Holder().toJson("h:1", viewIdOf), "an empty list still goes")
-        assertEquals("""{"id":"h:1"}""", holder.toJson("h:1"), "without viewIdOf, the scopes are left out")
+        assertEquals("""{"#":"h:1","rowsViewIds":[]}""", Holder().toJson("h:1", viewIdOf), "an empty list still goes")
+        assertEquals("""{"#":"h:1"}""", holder.toJson("h:1"), "without viewIdOf, the scopes are left out")
     }
 
     private enum class Color { RED }
@@ -126,7 +126,7 @@ class ScopeTest {
     @Test
     fun write_sendsTheFieldsInOrder_byTheirRules() {
         assertEquals(
-            """{"id":"v:1","title":"Cart","count":0,"price":2.5,"open":false,"color":"RED",""" +
+            """{"#":"v:1","title":"Cart","count":0,"price":2.5,"open":false,"color":"RED",""" +
                 """"points":[{"x":1,"y":2}],"tags":{"a":1}}""",
             WireScope().toJson("v:1"),
         )

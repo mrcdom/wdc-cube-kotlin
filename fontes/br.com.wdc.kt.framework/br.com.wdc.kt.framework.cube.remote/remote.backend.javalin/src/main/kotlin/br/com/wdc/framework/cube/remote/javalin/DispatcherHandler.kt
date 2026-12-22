@@ -35,16 +35,6 @@ internal class DispatcherHandler(
 
     companion object {
         private val LOG = Log.getLogger("DispatcherHandler")
-        internal const val CLOSE_SESSION_INVALID = 4001
-
-        /**
-         * The close code of a session that could not be made (its first navigation failed): the client reconnects, as
-         * after any drop, with the same id, and its next handshake makes the session again, with what it keeps.
-         */
-        internal const val CLOSE_SESSION_NOT_MADE = 1011
-
-        /** The close code of a connection another one took the session from: its page stops, and does not reconnect. */
-        internal const val CLOSE_TAKEN_OVER = 4002
 
         private val GSON: Gson = GsonBuilder()
             .serializeNulls()
@@ -87,7 +77,7 @@ internal class DispatcherHandler(
     /**
      * The connection [ctx] is the session's from now on (called under the controller's map). The one it replaces —
      * whose close may come late, or never — is let go of by the session at once: it must not stay attached, dead.
-     * And it is closed, with a code of its own ([CLOSE_TAKEN_OVER]): when it is another page's (a tab duplicated
+     * And it is closed, with a code of its own ([RemoteProtocol.CLOSE_SESSION_REPLACED]): when it is another page's (a tab duplicated
      * with its session id), that page is told it lost the session, instead of sending messages nobody reads.
      */
     @Synchronized
@@ -99,8 +89,8 @@ internal class DispatcherHandler(
         registry.get(appId)?.remote?.detach(replaced)
         try {
             replaced.close(
-                code = CLOSE_TAKEN_OVER,
-                reason = "taken_over",
+                code = RemoteProtocol.CLOSE_SESSION_REPLACED,
+                reason = "session_replaced",
             )
         } catch (e: Exception) {
             LOG.debug("Closing the connection replaced in session {}: {}", RemoteAppSecurity.logName(appId), e.message)
@@ -199,7 +189,7 @@ internal class DispatcherHandler(
     private fun closeAsNotMade(connection: WebSocketConnection) {
         LOG.warn("Session {} could not be made: its client connects again to make it", RemoteAppSecurity.logName(appId))
         try {
-            (connection as? JavalinWebSocketConnection)?.close(code = CLOSE_SESSION_NOT_MADE, reason = "session_not_made")
+            (connection as? JavalinWebSocketConnection)?.close(code = RemoteProtocol.CLOSE_SESSION_NOT_MADE, reason = "session_not_made")
         } catch (e: Exception) {
             LOG.debug("Closing the connection of session {}: {}", RemoteAppSecurity.logName(appId), e.message)
         }
@@ -215,7 +205,11 @@ internal class DispatcherHandler(
             "error" to RemoteProtocol.UNSUPPORTED,
             "protocols" to RemoteProtocol.SUPPORTED,
         )
-        connection.sendText(GSON.toJson(answer))
+        try {
+            connection.sendText(GSON.toJson(answer))
+        } finally {
+            connection.close(RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
+        }
     }
 
     /**

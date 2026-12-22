@@ -22,8 +22,11 @@ export const TAKEN_OVER_MESSAGE = 'This page was opened in another tab or window
 /** The close code of a session id the host does not accept: the page reloads, to take the one the host gives. */
 export const CLOSE_SESSION_INVALID = 4001
 
+/** The close code of a host that does not speak this page's version (`unsupported-protocol`): the page is out of date. */
+export const CLOSE_UNSUPPORTED_PROTOCOL = 4002
+
 /** The close code of a socket another one took the session from: the page stops. */
-export const CLOSE_TAKEN_OVER = 4002
+export const CLOSE_SESSION_REPLACED = 4004
 
 // Keepalive interval to prevent "Idle Timeout" errors
 // Reduced to 15 seconds to ensure WebSocket stays active while page is open

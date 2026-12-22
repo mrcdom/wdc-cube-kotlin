@@ -14,7 +14,7 @@ class ViewBindingTest {
     @Test
     fun aView_readsItsScope_byName() {
         val binding = ViewBinding("473dbdd7a36a:3")
-        binding.setScope(scopeFromHost("""{"id":"473dbdd7a36a:3","nickName":"John Doe","cartItemCount":2,"total":12.5,"open":true,"productsPanelViewId":"a1b2c3d4e5f6:4","rowsViewIds":["r:1","r:2"],"product":{"name":"Ball"}}"""))
+        binding.setScope(scopeFromHost("""{"#":"473dbdd7a36a:3","nickName":"John Doe","cartItemCount":2,"total":12.5,"open":true,"productsPanelViewId":"a1b2c3d4e5f6:4","rowsViewIds":["r:1","r:2"],"product":{"name":"Ball"}}"""))
 
         val scope = binding.scope
         assertEquals("John Doe", scope.string("nickName"))
@@ -33,8 +33,8 @@ class ViewBindingTest {
         val binding = ViewBinding("v:1")
         var repaints = 0
         binding.onChange = { repaints++ }
-        binding.setScope(scopeFromHost("""{"id":"v:1","errorMessage":"Wrong"}"""))
-        binding.setScope(scopeFromHost("""{"id":"v:1"}"""))
+        binding.setScope(scopeFromHost("""{"#":"v:1","errorMessage":"Wrong"}"""))
+        binding.setScope(scopeFromHost("""{"#":"v:1"}"""))
 
         assertNull(binding.scope.string("errorMessage"), "a field left out is gone")
         assertEquals(2, repaints)
@@ -43,7 +43,7 @@ class ViewBindingTest {
     @Test
     fun theViewsAScopeRefersTo_areItsNestedViews() {
         val binding = ViewBinding("v:1")
-        binding.setScope(scopeFromHost("""{"id":"v:1","contentViewId":"c:2","rowsViewIds":["r:3"],"emptyViewIds":[],"name":"x"}"""))
+        binding.setScope(scopeFromHost("""{"#":"v:1","contentViewId":"c:2","rowsViewIds":["r:3"],"emptyViewIds":[],"name":"x"}"""))
         assertEquals(setOf("c:2", "r:3"), binding.referencedViewIds)
     }
 }

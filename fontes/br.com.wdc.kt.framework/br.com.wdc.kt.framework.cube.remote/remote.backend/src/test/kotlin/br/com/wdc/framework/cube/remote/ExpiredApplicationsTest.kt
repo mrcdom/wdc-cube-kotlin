@@ -101,6 +101,7 @@ class ExpiredApplicationsTest {
     fun pastItsLife_withASocket_itGetsMoreLife() {
         val app = newApp("expired-with-socket")
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
         }
         app.remote.expireMoment = System.currentTimeMillis() - 1
@@ -117,6 +118,7 @@ class ExpiredApplicationsTest {
         val app = newApp("expired-on-a-closed-socket")
         var open = true
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
             override val isOpen: Boolean get() = open
         }
@@ -199,6 +201,7 @@ class ExpiredApplicationsTest {
         // made by the handshake, it starts with the first message after it
         val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) = Unit
         }
         val clientKey = java.security.KeyPairGenerator.getInstance("EC")

@@ -50,7 +50,7 @@ import kotlin.reflect.KProperty0
  * that change repaints the parent's view, and the technology lets go of the child's view there. The presenter only
  * takes the scope out of the field.
  *
- * **As JSON** ([write]), the fields go out in declaration order, after `"id"` (the view instance): `null` and blank
+ * **As JSON** ([write]), the fields go out in declaration order, after `"#"` (the view instance): `null` and blank
  * strings are left out; numbers and booleans always go; a [Scope] goes as `"<name>ViewId"` with the instance id of the
  * view that draws it (the `viewIdOf` the technology passes), and a list declared with [scopes] as `"<name>ViewIds"`;
  * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves. Plain `var`s (the actions)
@@ -91,7 +91,7 @@ abstract class Scope {
     /**
      * Writes this scope for a view whose client has it as it was at the tick [since] ([stamp]): whole when [since] is
      * `null`, or when a change no field saw came after it ([changed]); otherwise as a patch of the fields changed
-     * after it, after `"id"` and `"~": true` — or nothing at all, when none did (`null`). [viewIdOf] gives the
+     * after it, after `"#"` and `"~": true` — or nothing at all, when none did (`null`). [viewIdOf] gives the
      * instance id of the view of a scope held in a field, with the field's name. Says what it wrote. Override it only
      * for a shape the rules above can't give; an override that always writes the whole scope, with no `"~"`, is right,
      * as long as it says so ([Written.whole]).
@@ -106,7 +106,7 @@ abstract class Scope {
         val toWrite = if (whole) fields.filter { it.sent } else fields.filter { it.sent && it.changedAt > since }
         if (!whole && toWrite.isEmpty()) return null
         json.beginObject()
-        json.name("id").value(instanceId)
+        json.name("#").value(instanceId)
         if (!whole) json.name("~").value(true)
         for (field in toWrite) {
             val ofField = viewIdOf?.let { of -> { scope: Scope -> of(field.name, scope) } }

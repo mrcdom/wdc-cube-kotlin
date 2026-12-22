@@ -28,9 +28,9 @@ class ScopeErrorTest {
     @Test
     fun anError_goesAsItsCodeAndItsMessage_andNoErrorIsLeftOut() {
         val scope = FormScope()
-        assertEquals("""{"id":"f:1"}""", scope.toJson("f:1"))
+        assertEquals("""{"#":"f:1"}""", scope.toJson("f:1"))
         scope.error = ScopeError(3, Text("error.empty"))
-        assertEquals("""{"id":"f:1","error":{"code":3,"message":{"key":"error.empty"}}}""", scope.toJson("f:1"))
+        assertEquals("""{"#":"f:1","error":{"code":3,"message":{"key":"error.empty"}}}""", scope.toJson("f:1"))
     }
 
     @Test
@@ -54,7 +54,7 @@ class ScopeErrorTest {
     @Test
     fun aPlainText_isAMessageToo() {
         val scope = PlainScope().apply { error = ScopeError(2, "Name is required") }
-        assertEquals("""{"id":"p:1","error":{"code":2,"message":"Name is required"}}""", scope.toJson("p:1"))
+        assertEquals("""{"#":"p:1","error":{"code":2,"message":"Name is required"}}""", scope.toJson("p:1"))
     }
 
     @Test

@@ -170,7 +170,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
 **A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `field(...)` registers each field as it is declared, and `write` follows these rules:
 
-- the fields go out in declaration order, after `"id"` (the view instance);
+- the fields go out in declaration order, after `"#"` (the view instance);
 - `null` and blank strings are left out; numbers and booleans always go;
 - a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out;
 - lists, maps, enums, `ScopeValue` and `Externalizable` values are written as themselves; any other type fails, naming the field;

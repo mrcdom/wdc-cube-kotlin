@@ -111,7 +111,7 @@ The view's lifecycle on the client:
 | `baseWebSocketUrl` | The WebSocket base URL |
 | `outdated` | Whether the page stopped: the host refused its protocol version (or, twice, its session id), another connection took the session over, or the browser can't secure the session. Nothing more is sent, and the alert's OK reloads the page |
 | `outdatedMessage` | The text shown in the browser's alert when the host refuses the protocol version; English (`OUTDATED_MESSAGE`) by default, an application may give a translation |
-| `takenOverMessage` | The text shown in the browser's alert when another tab or window took the session over (close code `4002`); English (`TAKEN_OVER_MESSAGE`) by default, an application may give a translation |
+| `takenOverMessage` | The text shown in the browser's alert when another tab or window took the session over (close code `4004`); English (`TAKEN_OVER_MESSAGE`) by default, an application may give a translation |
 | `insecureMessage` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the handshake needs; English (`INSECURE_MESSAGE`) by default, an application may give a translation |
 
 Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), `PROTOCOL_VERSION`, the default texts `OUTDATED_MESSAGE`, `TAKEN_OVER_MESSAGE` and `INSECURE_MESSAGE`, and the types `BrowserScope`, `FormMapType`, `ViewGarbageCollector` and `ClientStorage`.
@@ -128,7 +128,8 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - Browser view events: `-1` start (with `p.path`), `-2` history change, `2` keep-alive (every 15 s, and when the page becomes visible or focused). The other events of the browser view (such as dismissing the alert) are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
 - Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, which asks the host for another. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.
-- Close code `4002` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
+- Close code `4002` means the host does not speak this page's version (it sent `unsupported-protocol` before): the page is out of date.
+- Close code `4004` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
 - Close code `1011` means the host could not make the session (its first navigation failed): the client connects again with the same id, as after a drop, and does not reload.
 - Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`. The count starts again only when the host answers past the handshake: the answer to a handshake alone does not.
 - Without Web Crypto (a page on plain HTTP) the client cannot make its key: it sends nothing, does not reconnect, and shows in the browser's alert that the page needs a secure connection.

@@ -12,4 +12,11 @@ interface WebSocketConnection {
      * as one with no connection does.
      */
     val isOpen: Boolean get() = true
+
+    /**
+     * Closes the socket with [code] (one of the protocol's: [RemoteProtocol.CLOSE_SESSION_INVALID] and the others) and
+     * [reason], if it is still open. The client reads the code to know what to do next (reload, stop, reconnect): a
+     * transport that cannot say a code closes the socket all the same, and the client reconnects.
+     */
+    fun close(code: Int, reason: String)
 }

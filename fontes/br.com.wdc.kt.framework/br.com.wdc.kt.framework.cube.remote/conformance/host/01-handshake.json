@@ -20,8 +20,8 @@
         "protocol": "$absent",
         "uri": "$string",
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "$capture:counter" },
-          { "id": "${counter}", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "#": "${counter}", "count": 0, "rowsViewIds": [] }
         ]
       }
     },

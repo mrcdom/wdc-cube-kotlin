@@ -4,7 +4,8 @@ import {
   BROWSER_VSID,
   CAUTHED,
   CLOSE_SESSION_INVALID,
-  CLOSE_TAKEN_OVER,
+  CLOSE_SESSION_REPLACED,
+  CLOSE_UNSUPPORTED_PROTOCOL,
   KEEP_ALIVE_INTERVAL,
   PENDING_HOLD_MS,
   PROTOCOL_VERSION,
@@ -13,6 +14,7 @@ import { SecretValue } from './SecretValue.js'
 
 /** What the host sends that a page draws (the rest of a message is the channel's). */
 type HostMessage = {
+  requestId?: number
   uri?: string
   pending?: boolean
   scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
@@ -47,6 +49,9 @@ export class FlushRequestContext {
   lastSentRequestId = -1
   requestCount = 0
   lastProcessedId = -1
+
+  /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
+  historyRequestId: number | null = null
   keepAliveHandler = 0
   pendingKeepAlive = 0
   private submittingTimer = 0
@@ -75,6 +80,11 @@ export class FlushRequestContext {
 
     document.addEventListener('visibilitychange', this.onVisibilityOrFocus)
     window.addEventListener('focus', this.onVisibilityOrFocus)
+  }
+
+  /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
+  historyRequested() {
+    this.historyRequestId = this.requestCount - 1
   }
 
   submit(formMap: FormMapType, vsid: string, eventId: number, silent = false) {
@@ -284,8 +294,12 @@ export class FlushRequestContext {
       }
       // another connection took the session over (another tab with the same id): this page stops. A socket this
       // page itself replaced is not told so
-      if (event.code === CLOSE_TAKEN_OVER && this.socket === socket) {
+      if (event.code === CLOSE_SESSION_REPLACED && this.socket === socket) {
         app.markTakenOver()
+      }
+      // the host does not speak this page's version: out of date, also when the answer that said so was lost
+      if (event.code === CLOSE_UNSUPPORTED_PROTOCOL && this.socket === socket && !app.outdated) {
+        app.markOutdated()
       }
       handleDisconnect(event)
     }
@@ -402,9 +416,15 @@ export class FlushRequestContext {
 
   private draw(response: HostMessage) {
     const { app } = this
-    if (response.uri) {
+    const back = this.historyRequestId
+    // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
+    // before that answer (the one the answer to a handshake brings) changes nothing
+    if (response.uri && (back === null || (typeof response.requestId === 'number' && response.requestId >= back))) {
       app.path = response.uri
-      window.location.href = `#${response.uri}`
+      // the page's first address, and the answer to a Back, take the place of the browser's entry
+      showAddress(response.uri, back !== null || app.firstAddressDue)
+      app.firstAddressDue = false
+      this.historyRequestId = null
     }
 
     if (response.scopes) {
@@ -501,4 +521,17 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = window.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
+}
+
+/**
+ * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place of
+ * the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at, which
+ * Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new entry; the
+ * address the page is at already, none.
+ */
+function showAddress(uri: string, replace: boolean) {
+  const hash = `#${uri}`
+  if (window.location.hash === hash) return
+  if (replace) window.history.replaceState(null, '', hash)
+  else window.history.pushState(null, '', hash)
 }

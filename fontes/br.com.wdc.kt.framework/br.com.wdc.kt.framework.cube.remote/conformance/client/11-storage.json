@@ -17,8 +17,8 @@
         "requestId": "${start}",
         "uri": "start?sign=abc",
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
-          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
         ],
         "storage": { "session": { "cart": null }, "persistent": { "lang": "pt-BR" }, "persistent-secure": { "token": "t-1" } }
       }

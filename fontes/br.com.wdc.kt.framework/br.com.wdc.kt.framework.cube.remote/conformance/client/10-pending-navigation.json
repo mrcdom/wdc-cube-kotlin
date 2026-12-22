@@ -11,8 +11,8 @@
         "protocol": 2,
         "uri": "first?sign=a",
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
-          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
         ]
       }
     },
@@ -26,8 +26,8 @@
         "uri": "second?sign=b",
         "pending": true,
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:2" },
-          { "id": "c0ffee000001:2", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:2" },
+          { "#": "c0ffee000001:2", "count": 0, "rowsViewIds": [] }
         ]
       }
     },
@@ -38,7 +38,7 @@
         "requestId": "${open}",
         "uri": "second?sign=b",
         "pending": false,
-        "scopes": [{ "id": "c0ffee000001:2", "count": 5, "rowsViewIds": [] }]
+        "scopes": [{ "#": "c0ffee000001:2", "count": 5, "rowsViewIds": [] }]
       }
     },
     { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "contentViewId": "c0ffee000001:2" } } },
@@ -50,7 +50,7 @@
         "requestId": "${add}",
         "uri": "second?sign=b",
         "pending": true,
-        "scopes": [{ "id": "c0ffee000001:2", "count": 6, "rowsViewIds": [] }]
+        "scopes": [{ "#": "c0ffee000001:2", "count": 6, "rowsViewIds": [] }]
       }
     },
     { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 5 } } },
@@ -62,7 +62,7 @@
       "receive": {
         "requestId": "${page}",
         "uri": "second?page=2&sign=c",
-        "scopes": [{ "id": "c0ffee000001:2", "count": 7, "rowsViewIds": [] }]
+        "scopes": [{ "#": "c0ffee000001:2", "count": 7, "rowsViewIds": [] }]
       }
     },
     { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 7 } } },
@@ -70,7 +70,7 @@
       "receive": {
         "requestId": "${page}",
         "pending": true,
-        "scopes": [{ "id": "c0ffee000001:2", "count": 8, "rowsViewIds": [] }]
+        "scopes": [{ "#": "c0ffee000001:2", "count": 8, "rowsViewIds": [] }]
       }
     },
     { "expectScope": { "vsid": "c0ffee000001:2", "scope": { "count": 8 } } }

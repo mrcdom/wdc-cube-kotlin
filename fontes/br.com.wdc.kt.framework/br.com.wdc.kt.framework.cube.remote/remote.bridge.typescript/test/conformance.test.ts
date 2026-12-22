@@ -108,6 +108,8 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
   let socket: FakeWebSocket | null = null
   let seen = 0
   let reloaded = false
+  // the browser's entries when the fixture's page started
+  let historyBase = 0
   // a new tab, with Web Crypto even if the last fixture failed without it
   sessionStorage.clear()
   localStorage.clear()
@@ -150,6 +152,7 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         if (FakeWebSocket.opened.length === before) throw new Error('the client opened no socket')
         socket = FakeWebSocket.opened[FakeWebSocket.opened.length - 1]
         seen = 0
+        historyBase = window.history.length
       } else if (step.expectSent) {
         matcher.match(step.expectSent, await nextSent())
       } else if (step.expectNothingSent) {
@@ -194,6 +197,18 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
         if (FakeWebSocket.opened.length === before) throw new Error('the client did not connect again')
         socket = FakeWebSocket.opened[FakeWebSocket.opened.length - 1]
         seen = 0
+      } else if (step.expectAddress) {
+        const hash = `#${step.expectAddress.hash}`
+        if (window.location.hash !== hash) throw new Error(`expected address ${hash}, was ${window.location.hash}`)
+        const entries = window.history.length - historyBase
+        if (entries !== step.expectAddress.entries) {
+          throw new Error(`expected ${step.expectAddress.entries} entries added, were ${entries}`)
+        }
+      } else if (step.back) {
+        const from = window.location.hash
+        window.history.back()
+        for (let attempt = 0; attempt < 100 && window.location.hash === from; attempt++) await delay(20)
+        if (window.location.hash === from) throw new Error('the browser did not go back')
       } else if (step.expectReload !== undefined) {
         if (reloaded !== step.expectReload) throw new Error(`expected reload = ${step.expectReload}`)
       } else if (step.expectOutdated !== undefined) {

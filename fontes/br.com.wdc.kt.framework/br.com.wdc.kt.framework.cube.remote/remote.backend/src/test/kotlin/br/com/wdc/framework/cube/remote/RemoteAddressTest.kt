@@ -34,6 +34,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             book = intent.getParameterAsLong("bk-id")
+            app.applied++
             app.page.showing = if (book == null) name else "$name $book"
             return true
         }
@@ -69,6 +70,9 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
 
     val page = PageScope()
 
+    /** How many times a place took an address. */
+    var applied = 0
+
     override val remote = RemoteApplicationSupport(
         id = id,
         app = this,
@@ -103,6 +107,7 @@ class RemoteAddressTest {
 
     init {
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 sent += text
             }
@@ -164,6 +169,18 @@ class RemoteAddressTest {
     }
 
     @Test
+    fun theMessageTheSessionIsMadeFrom_goesWhereItsAddressSays_once_thoughItCarriesThePagesStart() {
+        val browser = RemoteBrowserPresenter.VSID
+        val shelf = "shelf?sign=" + RemoteAppSecurity.sign("shelf")
+
+        send(mapOf("event" to listOf("$browser:-1"), browser to mapOf("p.path" to shelf)))
+
+        assertEquals("shelf", app.page.showing)
+        assertEquals(1, app.applied, "the start event of that message would navigate again")
+        assertTrue(addressOfTheLastAnswer().startsWith("shelf?sign="), addressOfTheLastAnswer())
+    }
+
+    @Test
     fun anAddressTheHostDidNotSign_isNotFollowed_andTheClientGetsBackTheOneItIsAt() {
         goTo("book?bk-id=7")
         send()
@@ -185,7 +202,7 @@ class RemoteAddressTest {
         send()
 
         val page = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["id"].asString == LibraryApplication.PAGE }
+            .first { it["#"].asString == LibraryApplication.PAGE }
         assertEquals("book 7", page["showing"].asString)
         assertEquals("BOOK 7", page["title"].asString, "of this very paint cycle")
     }
@@ -194,13 +211,13 @@ class RemoteAddressTest {
     fun aViewChangedByADerivedField_goesOutOnce_notAgainInTheNextAnswer() {
         goTo("book?bk-id=7")
         send()
-        val withThePage = lastAnswer()["scopes"].asJsonArray.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE }
+        val withThePage = lastAnswer()["scopes"].asJsonArray.any { it.asJsonObject["#"].asString == LibraryApplication.PAGE }
         assertEquals(true, withThePage)
 
         // nothing changed since: the page must not come again (the derived field marked it dirty while it was
         // already taken for the answer before, and it stayed marked)
         send()
-        val again = lastAnswer()["scopes"]?.asJsonArray?.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE } ?: false
+        val again = lastAnswer()["scopes"]?.asJsonArray?.any { it.asJsonObject["#"].asString == LibraryApplication.PAGE } ?: false
         assertEquals(false, again)
     }
 }

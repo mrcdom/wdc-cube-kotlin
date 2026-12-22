@@ -104,6 +104,12 @@ class RemoteBridge(private val storageNamespace: String = "") {
     var path = ""
         internal set
 
+    /**
+     * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the
+     * address the page was opened at) instead of adding one.
+     */
+    internal var firstAddressDue = true
+
     internal val collector = ViewGarbageCollector(this)
     internal val channel: RequestChannel
     internal val reconnect: ReconnectController
@@ -271,6 +277,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
             window.addEventListener("hashchange", listener)
 
             path = currentHash()
+            firstAddressDue = true
             setFormField(BROWSER_VSID, "p.path", path)
             submit(BROWSER_VSID, -1)
         }
@@ -295,6 +302,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     private fun onHistoryChange(newPath: String) {
         setFormField(BROWSER_VSID, "p.path", newPath)
         submit(BROWSER_VSID, -2)
+        channel.historyRequested()
     }
 
     private fun currentHash(): String = window.location.hash.let { if (it.length > 1) it.substring(1) else "/" }
@@ -320,7 +328,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     internal fun applyScopes(scopes: Array<dynamic>) {
         for (scope in scopes) {
-            val vsid = scope?.id as? String ?: continue
+            val vsid = (if (scope == null) null else scope["#"]) as? String ?: continue
             collector.recover(vsid)
             val binding = viewMap.getOrPut(vsid) { ViewBinding(vsid) }
             binding.setScope(scope)
@@ -369,7 +377,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     var insecureMessage: String = INSECURE_MESSAGE
 
     /**
-     * What the user is told when another connection took this page's session over (close code 4002: another tab with
+     * What the user is told when another connection took this page's session over (close code 4004: another tab with
      * the same session id): [TAKEN_OVER_MESSAGE] (English) unless the application gives it in the user's language.
      */
     var takenOverMessage: String = TAKEN_OVER_MESSAGE

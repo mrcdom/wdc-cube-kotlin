@@ -10,9 +10,9 @@
         "serverKey": "$serverKey",
         "protocol": 2,
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
-          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": ["c0ffee000002:2"] },
-          { "id": "c0ffee000002:2", "label": "first" }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": ["c0ffee000002:2"] },
+          { "#": "c0ffee000002:2", "label": "first" }
         ]
       }
     },
@@ -24,7 +24,7 @@
     {
       "receive": {
         "requestId": "${fire}",
-        "scopes": [{ "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }],
+        "scopes": [{ "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }],
         "releasedViews": ["c0ffee000002:2"]
       }
     },

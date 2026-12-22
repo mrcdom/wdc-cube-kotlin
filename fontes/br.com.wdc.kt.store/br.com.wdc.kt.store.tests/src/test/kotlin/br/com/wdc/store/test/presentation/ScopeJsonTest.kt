@@ -31,7 +31,7 @@ class ScopeJsonTest {
     fun login_neverSendsThePassword() {
         val scope = LoginScope().apply { userName = "admin"; password = "admin"; loading = true }
         val json = scope.toJson("c:1")
-        assertEquals("""{"id":"c:1","userName":"admin","loading":true}""", json)
+        assertEquals("""{"#":"c:1","userName":"admin","loading":true}""", json)
         assertFalse("password" in json)
     }
 
@@ -39,7 +39,7 @@ class ScopeJsonTest {
     fun anError_goesAsItsCodeAndItsMessage_together() {
         val scope = LoginScope().apply { error = ScopeError(6, Message.errorTooManySignInsSeconds(seconds = 30)) }
         assertEquals(
-            """{"id":"c:1","error":{"code":6,"message":{"key":"error.tooManySignInsSeconds","args":{"seconds":"30"}}},"loading":false}""",
+            """{"#":"c:1","error":{"code":6,"message":{"key":"error.tooManySignInsSeconds","args":{"seconds":"30"}}},"loading":false}""",
             scope.toJson("c:1"),
         )
     }
@@ -51,7 +51,7 @@ class ScopeJsonTest {
         val views = mapOf<Scope, String>(cart to "p:7", product to "a:2")
         val scope = HomeScope().apply { content = cart; productsPanel = product; nickName = "John"; cartItemCount = 3 }
         assertEquals(
-            """{"id":"h:1","contentViewId":"p:7","productsPanelViewId":"a:2","nickName":"John","cartItemCount":3}""",
+            """{"#":"h:1","contentViewId":"p:7","productsPanelViewId":"a:2","nickName":"John","cartItemCount":3}""",
             scope.toJson("h:1") { views.getValue(it) },
         )
     }
@@ -61,32 +61,32 @@ class ScopeJsonTest {
         val row = CartItemScope().apply { productId = 4; name = "Ball"; price = 12.5; quantity = 2; image = "x.png" }
         val views = mapOf<Scope, String>(row to "i:9")
         assertEquals(
-            """{"id":"c:2","rowsViewIds":["i:9"],"total":25.0}""",
+            """{"#":"c:2","rowsViewIds":["i:9"],"total":25.0}""",
             CartScope().apply { rows = listOf(row); total = 25.0 }.toJson("c:2") { views.getValue(it) },
         )
         assertEquals(
-            """{"id":"i:9","productId":4,"name":"Ball","image":"x.png","price":12.5,"quantity":2}""",
+            """{"#":"i:9","productId":4,"name":"Ball","image":"x.png","price":12.5,"quantity":2}""",
             row.toJson("i:9"),
         )
-        assertEquals("""{"id":"c:2","rowsViewIds":[],"total":0.0}""", CartScope().toJson("c:2") { error("none") })
+        assertEquals("""{"#":"c:2","rowsViewIds":[],"total":0.0}""", CartScope().toJson("c:2") { error("none") })
     }
 
     @Test
     fun productsPanel_notLoadedYet_sendsNoList() {
         // the React panel shows "Loading products..." for a missing list
-        assertEquals("""{"id":"a:2"}""", ProductsPanelScope().toJson("a:2"))
+        assertEquals("""{"#":"a:2"}""", ProductsPanelScope().toJson("a:2"))
     }
 
     @Test
     fun purchasesPanel_andReceipt_keepTheirShape() {
         val purchase = PurchaseInfo(id = 9, date = 1000, total = 7.5, items = listOf("Ball"))
         assertEquals(
-            """{"id":"b:3","purchases":[{"id":9,"date":1000,"total":7.5,"items":["Ball"]}],"page":1,"pageSize":5,"totalCount":6}""",
+            """{"#":"b:3","purchases":[{"id":9,"date":1000,"total":7.5,"items":["Ball"]}],"page":1,"pageSize":5,"totalCount":6}""",
             PurchasesPanelScope().apply { purchases = listOf(purchase); page = 1; pageSize = 5; totalCount = 6 }.toJson("b:3"),
         )
         val receipt = ReceiptForm(date = 1000, total = 7.5, items = listOf(ReceiptItem(description = "Ball", value = 7.5, quantity = 1)))
         assertEquals(
-            """{"id":"r:4","notifySuccess":true,"receipt":{"date":1000,"total":7.5,"items":[{"description":"Ball","value":7.5,"quantity":1}]}}""",
+            """{"#":"r:4","notifySuccess":true,"receipt":{"date":1000,"total":7.5,"items":[{"description":"Ball","value":7.5,"quantity":1}]}}""",
             ReceiptScope().apply { notifySuccess = true; this.receipt = receipt }.toJson("r:4"),
         )
     }

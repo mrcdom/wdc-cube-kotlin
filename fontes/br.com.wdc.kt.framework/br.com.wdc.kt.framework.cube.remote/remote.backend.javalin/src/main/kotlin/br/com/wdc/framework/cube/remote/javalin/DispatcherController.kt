@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote.javalin
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteProtocol
 import io.javalin.config.JavalinConfig
 import io.javalin.websocket.WsCloseContext
 import io.javalin.websocket.WsConnectContext
@@ -40,7 +41,7 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
             // id is closed before it takes a handler: it must not replace the connection of a session it is not of
             if (sessionId.isBlank() || !RemoteAppSecurity.isSessionId(sessionId)) {
                 LOG.warn("WebSocket connection rejected: invalid session ID signature")
-                ctx.closeSession(DispatcherHandler.CLOSE_SESSION_INVALID, "reload_required")
+                ctx.closeSession(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
                 return
             }
             // The connection takes the session's handler over in the same step that finds it: a close of the previous

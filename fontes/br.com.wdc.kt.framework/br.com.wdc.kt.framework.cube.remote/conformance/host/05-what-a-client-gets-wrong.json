@@ -9,7 +9,7 @@
       "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
       "expect": {
         "requestId": 0,
-        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "id": "${counter}", "count": 0 }]
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
       }
     },
     { "send": { "requestId": 1e+20, "event": ["${counter}:1"] }, "expectNothing": true },
@@ -19,7 +19,7 @@
     { "send": { "requestId": 1, "ping": "yes" }, "expectNothing": true },
     {
       "send": { "requestId": 1, "event": ["${counter}:99"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 0 }] }
+      "expect": { "requestId": 1, "scopes": [{ "#": "${counter}", "count": 0 }] }
     },
     { "send": { "requestId": 2, "event": ["${counter}:abc"] }, "expect": { "requestId": 2, "scopes": "$absent" } },
     {
@@ -28,7 +28,7 @@
     },
     {
       "send": { "requestId": 4, "event": ["${counter}:1"] },
-      "expect": { "requestId": 4, "scopes": [{ "id": "${counter}", "count": 1 }] }
+      "expect": { "requestId": 4, "scopes": [{ "#": "${counter}", "count": 1 }] }
     }
   ]
 }

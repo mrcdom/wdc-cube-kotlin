@@ -53,6 +53,7 @@ class RemoteClientStorageTest {
 
     init {
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 if (failing) throw IOException("Broken pipe")
                 got += text
@@ -107,6 +108,26 @@ class RemoteClientStorageTest {
         assertEquals("1:2", app.clientSessionStore().get("cart"))
         assertEquals("en-US", app.clientPersistentStore().get("lang"))
         assertEquals("a token", app.clientPersistentStore().secure().get("auth.token"))
+    }
+
+    @Test
+    fun theReservedPrefix_isRefusedByThePlainScopes_whetherTheApplicationWritesItOrTheClientSendsIt() {
+        handshake()
+        send(
+            mapOf(
+                "storage" to mapOf(
+                    "session" to mapOf("sec.token" to client.cipher("planted")),
+                    "persistent" to mapOf("sec.token" to client.cipher("planted")),
+                    "persistent-secure" to mapOf("sec.kept" to client.cipher("kept")),
+                ),
+            ),
+        )
+
+        assertNull(app.clientSessionStore().get("sec.token"), "the browser keeps its secure values under the prefix")
+        assertNull(app.clientPersistentStore().get("sec.token"))
+        assertEquals("kept", app.clientPersistentStore().secure().get("sec.kept"), "the secure scope may use it")
+        assertFailsWith<IllegalArgumentException> { app.clientSessionStore().set("sec.token", "x") }
+        assertFailsWith<IllegalArgumentException> { app.clientPersistentStore().set("sec.token", "x") }
     }
 
     @Test

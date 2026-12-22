@@ -311,7 +311,7 @@ class DispatcherControllerTest {
         second.hello()
         assertNotNull(second.next())
 
-        assertEquals(4002, first.closed.poll(5, TimeUnit.SECONDS), "the page it was taken from stops, instead of going unheard")
+        assertEquals(4004, first.closed.poll(5, TimeUnit.SECONDS), "the page it was taken from stops, instead of going unheard")
         assertNull(second.closed.poll(200, TimeUnit.MILLISECONDS))
         second.close()
     }
@@ -331,7 +331,7 @@ class DispatcherControllerTest {
 
         // meanwhile a second socket takes the session's place: the first one is closed
         val second = Client()
-        assertEquals(4002, first.closed.poll(5, TimeUnit.SECONDS))
+        assertEquals(4004, first.closed.poll(5, TimeUnit.SECONDS))
 
         // the handshake goes on, and attaches a connection that is gone; then the second socket goes away too
         goOn.countDown()
@@ -354,14 +354,37 @@ class DispatcherControllerTest {
 
         val answer = assertNotNull(client.next())
         assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
+        assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "a client the host cannot talk to is closed")
         assertNull(app(), "a connection that has not said who it is makes no session")
 
-        // its handshake does, and the session goes with the socket
-        client.hello()
-        assertTrue("serverKey" in assertNotNull(client.next()))
+        // a handshake does, and the session goes with the socket
+        val next = Client()
+        next.hello()
+        assertTrue("serverKey" in assertNotNull(next.next()))
         assertNotNull(app())
-        client.close()
+        next.close()
         waitUntil("the session is released") { app() == null }
+    }
+
+    @Test
+    fun aHandshakeOfAVersionTheHostDoesNotSpeak_isRefused_andItsSocketClosed() {
+        val client = Client()
+        val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        client.send("""{"requestId":-1,"ping":true,"clientKey":"${Base64.getEncoder().encodeToString(key.public.encoded)}","protocol":1}""")
+
+        val answer = assertNotNull(client.next())
+        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
+        assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "the page is out of date: it is not left waiting")
+    }
+
+    @Test
+    fun aHandshakeWithAKeyTheHostCannotRead_closesItsSocket_asOfASessionToTakeAnew() {
+        val client = Client()
+        client.send("""{"requestId":-1,"ping":true,"clientKey":"bm90IGEga2V5","protocol":2}""")
+
+        assertEquals(4001, client.closed.poll(5, TimeUnit.SECONDS), "the page takes a new session")
+        assertTrue(client.received.none { "serverKey" in it }, "no key is agreed on: ${client.received}")
+        assertEquals(false, app()?.remote?.dataSecurity?.ready ?: false, "and none is kept to cipher with")
     }
 
     @Test

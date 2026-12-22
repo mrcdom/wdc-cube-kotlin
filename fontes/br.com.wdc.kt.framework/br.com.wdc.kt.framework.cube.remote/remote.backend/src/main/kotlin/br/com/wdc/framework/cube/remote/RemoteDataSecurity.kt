@@ -48,6 +48,11 @@ class RemoteDataSecurity(private val sessionId: String) {
     /** Whether a handshake ran: values can be ciphered. */
     val ready: Boolean get() = secret != null
 
+    /** Forgets the key: nothing is ciphered until the next handshake. */
+    internal fun forget() {
+        secret = null
+    }
+
     /**
      * Agrees on the session's key with the client's public key ([clientKey], Base64 SPKI of a P-256 key) and returns
      * the host's public key for the client, in the same form. A later handshake (a reconnection) replaces the key.

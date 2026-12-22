@@ -83,6 +83,7 @@ class PendingLoadsTest {
         (registry.getOrCreate(id, emptyMap()) as LoadingApplication).also {
             apps += it
             it.remote.wsSession = object : WebSocketConnection {
+                override fun close(code: Int, reason: String) {}
                 override fun sendText(text: String) {
                     toClient += text
                 }
@@ -147,11 +148,13 @@ class PendingLoadsTest {
         assertEquals(0, app.deliveriesPending)
 
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
         }
         assertFailsWith<java.io.IOException> { ping(app, 1.0) }
 
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 toClient += text
             }

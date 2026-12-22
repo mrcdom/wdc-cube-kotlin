@@ -1,7 +1,7 @@
 # 0058. Each tab asks for its own session id
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the page gets its session id, and the cookie it no longer has); follows the Java framework (commit `217ce8f7`), with the differences named below
+- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the page gets its session id, and the cookie it no longer has); follows the Java framework (commit `217ce8f7`), with the differences named below. The taken-over code it names, `4002`, is `4004` since [0063](0063-one-wire-with-the-java-framework.md).
 
 ## Context
 

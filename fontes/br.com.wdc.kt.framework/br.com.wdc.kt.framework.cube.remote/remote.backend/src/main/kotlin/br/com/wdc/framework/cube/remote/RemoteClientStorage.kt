@@ -12,7 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
  * sends the client what differs from it — a change written to a socket that was going away is not lost.
  *
  * The plain and the secure view of the persistent storage read the same values: what differs is where the client
- * keeps them.
+ * keeps them. Keys starting with [SECURE_KEY_PREFIX] are reserved: the browser clients keep their secure values under
+ * that prefix, next to the plain ones, so the plain scopes refuse them — written by the application or sent by the
+ * client.
  */
 class RemoteClientStorage internal constructor(private val security: RemoteDataSecurity) {
 
@@ -72,7 +74,7 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
     }
 
     private fun load(raw: Any?, into: MutableMap<String, String>, scope: String) {
-        for ((key, plain) in deciphered(raw)) {
+        for ((key, plain) in deciphered(raw, scope)) {
             if (plain == null) continue
             // a change the application made already wins over what the client kept
             if (into.putIfAbsent(key, plain) == null && into === persistentData) persistentScopes.putIfAbsent(key, scope)
@@ -80,7 +82,7 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
     }
 
     private fun reconcile(scopes: Map<*, *>) {
-        val client = SCOPES.associateWith { deciphered(scopes[it]) }
+        val client = SCOPES.associateWith { deciphered(scopes[it], it) }
         var changed = false
         fun due(scope: String, key: String, value: String?) {
             // a change not sent yet already says it
@@ -100,12 +102,16 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         if (changed) onChange?.invoke()
     }
 
-    /** The entries of one scope as the client sent them, deciphered; `null` for a value that does not decipher. */
-    private fun deciphered(raw: Any?): Map<String, String?> {
+    /**
+     * The entries of [scope] as the client sent them, deciphered; `null` for a value that does not decipher. A reserved
+     * key in a plain scope is left out.
+     */
+    private fun deciphered(raw: Any?, scope: String): Map<String, String?> {
         val entries = raw as? Map<*, *> ?: return emptyMap()
         val out = LinkedHashMap<String, String?>()
         for ((key, value) in entries) {
             if (key !is String || value !is String || value.isBlank()) continue
+            if (scope != PERSISTENT_SECURE && key.startsWith(SECURE_KEY_PREFIX)) continue
             out[key] = try {
                 security.b64Decipher(value)
             } catch (_: Exception) {
@@ -151,6 +157,10 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         override fun get(key: String): String? = data[key]
 
         override fun set(key: String, value: String?) {
+            // a removal goes through: the plain and the secure view of the persistent storage share their values
+            require(value == null || scope == PERSISTENT_SECURE || !key.startsWith(SECURE_KEY_PREFIX)) {
+                "A plain scope's key may not start with $SECURE_KEY_PREFIX: $key"
+            }
             if (data === persistentData) {
                 // a value moving between the plain and the secure view leaves the one it was in
                 val before = persistentScopes[key]
@@ -169,6 +179,9 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         const val SESSION = "session"
         const val PERSISTENT = "persistent"
         const val PERSISTENT_SECURE = "persistent-secure"
+
+        /** The prefix the plain scopes refuse: the browser clients keep their secure values under it. */
+        const val SECURE_KEY_PREFIX = "sec."
         val SCOPES = listOf(SESSION, PERSISTENT, PERSISTENT_SECURE)
     }
 }

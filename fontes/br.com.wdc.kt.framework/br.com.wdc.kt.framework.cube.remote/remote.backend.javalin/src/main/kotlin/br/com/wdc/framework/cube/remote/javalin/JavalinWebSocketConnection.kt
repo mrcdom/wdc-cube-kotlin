@@ -19,8 +19,7 @@ internal class JavalinWebSocketConnection(private val wsContext: WsContext) : We
 
     override val isOpen: Boolean get() = wsContext.session.isOpen
 
-    /** Closes the socket with [code], if it is still open. */
-    fun close(code: Int, reason: String) {
+    override fun close(code: Int, reason: String) {
         if (wsContext.session.isOpen) wsContext.closeSession(code, reason)
     }
 }

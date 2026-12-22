@@ -86,7 +86,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
             return
         }
         answer.getAsJsonArray("scopes")?.forEach { scope ->
-            val id = scope.asJsonObject["id"]?.asString ?: return@forEach
+            val id = scope.asJsonObject["#"]?.asString ?: return@forEach
             if (id !in views) views += id
             for (field in scope.asJsonObject.keySet()) fieldsSeen += id.substringBefore(':') + "." + field
         }

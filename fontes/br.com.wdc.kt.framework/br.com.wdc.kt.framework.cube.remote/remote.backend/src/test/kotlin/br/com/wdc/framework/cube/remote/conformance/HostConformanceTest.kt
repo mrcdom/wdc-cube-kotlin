@@ -103,6 +103,7 @@ class HostConformanceTest {
         val app = registry.getOrCreate("conformance-${System.nanoTime()}", emptyMap()) as ConformanceApplication
         val sent = ArrayList<String>()
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 sent += text
             }

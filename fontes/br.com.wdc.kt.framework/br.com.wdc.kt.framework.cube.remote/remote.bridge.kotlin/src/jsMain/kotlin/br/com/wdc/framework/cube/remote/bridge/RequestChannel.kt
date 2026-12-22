@@ -24,8 +24,11 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         const val KEEP_ALIVE_INTERVAL = 15_000
         const val SESSION_INVALID = 4001.toShort()
 
+        /** The close code of a host that does not speak this page's version: the page is out of date. */
+        const val UNSUPPORTED_PROTOCOL = 4002.toShort()
+
         /** The close code of a socket another one took the session from: the page stops. */
-        const val TAKEN_OVER = 4002.toShort()
+        const val SESSION_REPLACED = 4004.toShort()
 
         /** The longest a message is held while the loads its screen waits for are on their way. */
         const val HOLD_MS = 1_000
@@ -44,6 +47,14 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     private var lastSentRequestId = -1
     private var requestCount = 0
     private var lastProcessedId = -1
+
+    /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
+    private var historyRequestId: Int? = null
+
+    /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
+    fun historyRequested() {
+        historyRequestId = requestCount - 1
+    }
     private var keepAliveHandler = 0
     private var pendingKeepAlive = 0
     private var submittingTimer = 0
@@ -236,7 +247,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             } else {
                 // another connection took the session over (another tab with the same id): this page stops. A
                 // socket this page itself replaced is not told so
-                if (code == TAKEN_OVER && socket === ws) bridge.markTakenOver()
+                if (code == SESSION_REPLACED && socket === ws) bridge.markTakenOver()
+                // the host does not speak this page's version: out of date, also when the answer that said so was lost
+                if (code == UNSUPPORTED_PROTOCOL && socket === ws && !bridge.outdated) bridge.markOutdated()
                 disconnected(event)
             }
         }
@@ -347,6 +360,18 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         draw(response)
     }
 
+    /**
+     * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place
+     * of the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at,
+     * which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new
+     * entry; the address the page is at already, none.
+     */
+    private fun showAddress(uri: String, replace: Boolean) {
+        val hash = "#$uri"
+        if (window.location.hash == hash) return
+        if (replace) window.history.replaceState(null, "", hash) else window.history.pushState(null, "", hash)
+    }
+
     /** Draws what is held, in the order it came. */
     private fun drawHeld() {
         val waiting = held ?: return
@@ -358,9 +383,16 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
     private fun draw(response: dynamic) {
         val uri = response.uri
-        if (uri != null && uri != undefined) {
+        val back = historyRequestId
+        val answered = response.requestId as? Number
+        // while a Back or Forward waits for its answer, the browser is at the entry the user went to: an address from
+        // before that answer (the one the answer to a handshake brings) changes nothing
+        if (uri != null && uri != undefined && (back == null || (answered != null && answered.toInt() >= back))) {
             bridge.path = uri as String
-            window.location.href = "#$uri"
+            // the page's first address, and the answer to a Back, take the place of the browser's entry
+            showAddress(uri, back != null || bridge.firstAddressDue)
+            bridge.firstAddressDue = false
+            historyRequestId = null
         }
         if (response.scopes != undefined) bridge.applyScopes(response.scopes.unsafeCast<Array<dynamic>>())
         // after the scopes that let go of them

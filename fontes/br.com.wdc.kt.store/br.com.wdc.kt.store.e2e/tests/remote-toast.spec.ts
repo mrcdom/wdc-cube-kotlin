@@ -13,7 +13,7 @@ import { answerDialog, signIn, USER } from './support'
  */
 const ROOT_VID = 'f2d345c4a610'
 
-type Scope = Record<string, unknown> & { id: string }
+type Scope = Record<string, unknown> & { '#': string }
 
 async function withHostLine(page: Page): Promise<{ error: (cause: string) => void; garbage: () => void }> {
   let toPage: ((message: string) => void) | null = null
@@ -31,7 +31,7 @@ async function withHostLine(page: Page): Promise<{ error: (cause: string) => voi
       if (typeof message === 'string') {
         const answer = JSON.parse(message) as { requestId?: number; scopes?: Scope[] }
         if (typeof answer.requestId === 'number') requestId = answer.requestId
-        const scope = answer.scopes?.find((it) => it.id.startsWith(`${ROOT_VID}:`))
+        const scope = answer.scopes?.find((it) => it['#'].startsWith(`${ROOT_VID}:`))
         if (scope) root = scope
       }
       ws.send(message)

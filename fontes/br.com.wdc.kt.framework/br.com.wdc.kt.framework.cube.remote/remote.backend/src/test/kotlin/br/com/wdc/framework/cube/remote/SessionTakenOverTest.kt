@@ -55,6 +55,7 @@ class SessionTakenOverTest {
     fun aSessionWithASocket_isKept() {
         val app = newApp("connected")
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
         }
         assertFalse(registry.releaseIdle("connected"))
