@@ -94,17 +94,24 @@ class RemoteProtocolTest {
     }
 
     @Test
-    fun theAlert_showsOnlyWhatFailed() {
+    fun theAlert_carriesOnlyTheCause_andWhatFailedStaysInTheLog() {
+        // as in the Java framework: the client words the alert; its only argument is the cause's message
         hello()
         send(mapOf("requestId" to 1.0))
-        app.alertUnexpectedError(Log.getLogger("test"), "Buying a product: connection refused", IllegalStateException())
+        app.alertUnexpectedError(Log.getLogger("test"), "Buying a product", IllegalStateException("connection refused"))
 
         send(mapOf("requestId" to 2.0, "ping" to true))
+        assertEquals("""{"id":-1,"args":["connection refused"]}""", browserAlert().toString())
 
-        val browser = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["#"].asString == RemoteBrowserPresenter.VSID }
-        assertEquals("""{"id":-1,"args":["Buying a product: connection refused"]}""", browser["alertMessage"].toString())
+        // without a cause's message, there is no argument
+        send(mapOf("requestId" to 3.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:1")))
+        app.alertUnexpectedError(Log.getLogger("test"), "Buying a product", IllegalStateException())
+        send(mapOf("requestId" to 4.0, "ping" to true))
+        assertEquals("""{"id":-1,"args":[]}""", browserAlert().toString())
     }
+
+    private fun browserAlert() = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
+        .first { it["#"].asString == RemoteBrowserPresenter.VSID }["alertMessage"]
 
     @Test
     fun anAddressWithAWrongSignature_isNotFollowed_andTheClientIsCorrected() = kotlinx.coroutines.runBlocking {

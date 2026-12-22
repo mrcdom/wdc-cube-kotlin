@@ -1,7 +1,7 @@
 # 0022. The remote views' alerts in the user's language too
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English; what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error no longer goes to the alert (code `-3` is gone): it is the root's toast, [0041](0041-an-unexpected-error-is-a-counted-toast.md)
+- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English; what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error no longer goes to the alert (code `-3` is gone): it is the root's toast, [0041](0041-an-unexpected-error-is-a-counted-toast.md); the host's alert `-1` carries only the cause's message, which the client words ([0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md))
 
 ## Context
 

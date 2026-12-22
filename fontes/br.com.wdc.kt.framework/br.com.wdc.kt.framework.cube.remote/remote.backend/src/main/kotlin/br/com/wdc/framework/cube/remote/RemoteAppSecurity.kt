@@ -12,8 +12,9 @@ import javax.crypto.spec.SecretKeySpec
  * back and must not forge — the session id ([newSessionId], checked by [isSessionId]) and the navigation addresses
  * ([sign], [verify]). Only the server signs and checks, so there is no key pair and nothing public.
  *
- * Each of the two is signed in a domain of its own (a prefix in what the key signs): the signature of an address —
- * which every client is handed — is never the signature of a session id, so no address makes an id the host accepts.
+ * Each of the two is signed for a purpose of its own, as in the Java framework: HMAC-SHA256 of `<purpose>\n<text>`
+ * (`session-id`, `address`), its first 16 bytes, in Base62. The signature of an address — which every client is handed
+ * — is never the signature of a session id, so no address makes an id the host accepts.
  *
  * One per remote host, with the key it is given: several hosts in one process each sign with their own, and a test
  * makes the one it needs. Several instances behind one address need the same key: give each the same secret.
@@ -26,9 +27,12 @@ class RemoteAppSecurity(secret: ByteArray) {
         /** Bytes of the random part of a session id. */
         private const val SESSION_ID_BYTES = 32
 
-        /** What goes in front of a session id's random part, and of an address, in what the key signs. */
-        private const val SESSION_ID_DOMAIN = "sid:"
-        private const val ADDRESS_DOMAIN = "addr:"
+        /** What a session id's signature is for, and an address's: in front of what the key signs, with a newline. */
+        private const val SESSION_ID_PURPOSE = "session-id"
+        private const val ADDRESS_PURPOSE = "address"
+
+        /** The bytes of the HMAC a signature keeps: 128 bits, as in the Java framework. */
+        private const val SIGNATURE_BYTES = 16
 
         /** The least a key holds, in bytes. */
         const val KEY_BYTES = 32
@@ -53,7 +57,7 @@ class RemoteAppSecurity(secret: ByteArray) {
     }
 
     /** The signature of the address [text], in Base62. It is no signature of a session id ([isSessionId]). */
-    fun sign(text: String): String = signature(ADDRESS_DOMAIN, text)
+    fun sign(text: String): String = signature(ADDRESS_PURPOSE, text)
 
     /** Whether [signature] is this host's signature of the address [text] ([sign]), compared in constant time. */
     fun verify(text: String, signature: String): Boolean = same(sign(text), signature)
@@ -61,17 +65,17 @@ class RemoteAppSecurity(secret: ByteArray) {
     /** A new session id: a random part and its signature, `<random>.<signature>`, both Base62. */
     fun newSessionId(): String {
         val part = Base62.encodeToString(ByteArray(SESSION_ID_BYTES).also(random::nextBytes))
-        return "$part.${signature(SESSION_ID_DOMAIN, part)}"
+        return "$part.${signature(SESSION_ID_PURPOSE, part)}"
     }
 
     /** Whether [id] is a session id this host made ([newSessionId]). */
     fun isSessionId(id: String): Boolean {
         val parts = id.split('.')
-        return parts.size == 2 && parts[0].isNotEmpty() && same(signature(SESSION_ID_DOMAIN, parts[0]), parts[1])
+        return parts.size == 2 && parts[0].isNotEmpty() && same(signature(SESSION_ID_PURPOSE, parts[0]), parts[1])
     }
 
-    private fun signature(domain: String, text: String): String =
-        Base62.encodeToString(hmac((domain + text).toByteArray(StandardCharsets.UTF_8)))
+    private fun signature(purpose: String, text: String): String =
+        Base62.encodeToString(hmac("$purpose\n$text".toByteArray(StandardCharsets.UTF_8)).copyOf(SIGNATURE_BYTES))
 
     private fun same(expected: String, actual: String): Boolean =
         MessageDigest.isEqual(expected.toByteArray(StandardCharsets.UTF_8), actual.toByteArray(StandardCharsets.UTF_8))

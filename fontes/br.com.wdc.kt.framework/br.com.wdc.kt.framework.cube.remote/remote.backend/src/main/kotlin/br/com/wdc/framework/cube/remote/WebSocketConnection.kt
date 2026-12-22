@@ -19,4 +19,11 @@ interface WebSocketConnection {
      * transport that cannot say a code closes the socket all the same, and the client reconnects.
      */
     fun close(code: Int, reason: String)
+
+    /**
+     * The client's address, as the proxy in front tells it (`X-Real-IP`, which the proxy overwrites; never the first
+     * item of `X-Forwarded-For`, which the client chooses), else the socket's; `null` when unknown. Behind no such
+     * proxy, `X-Real-IP` is whatever the client sent.
+     */
+    val clientIp: String? get() = null
 }

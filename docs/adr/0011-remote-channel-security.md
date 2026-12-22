@@ -1,7 +1,7 @@
 # 0011. The remote channel: a key agreed per connection, signatures by HMAC
 
 - **Date:** 2026-11-25
-- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md)). The key is no longer random per process: each host is given its own ([0069](0069-a-remote-host-signs-with-the-key-it-is-given.md)). A page without Web Crypto (plain HTTP) makes the same key with a pure JavaScript cryptography, instead of being refused ([0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md))
+- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md)). The key is no longer random per process: each host is given its own ([0069](0069-a-remote-host-signs-with-the-key-it-is-given.md)). A page without Web Crypto (plain HTTP) makes the same key with a pure JavaScript cryptography, instead of being refused ([0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)). Signatures are of `<purpose>\n<text>`, cut to 16 bytes, as in the Java framework ([0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)).
 
 ## Context
 

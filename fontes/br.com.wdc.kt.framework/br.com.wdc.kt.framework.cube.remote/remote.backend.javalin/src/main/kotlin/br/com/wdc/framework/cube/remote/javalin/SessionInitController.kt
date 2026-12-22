@@ -13,16 +13,17 @@ import io.javalin.http.Context
  */
 object SessionInitController {
 
-    /** The route, at the root as the socket's: a page served under a context asks there too. */
+    /** The route, at the root as the socket's (a page served under a context asks there), and under each context. */
     const val PATH = "/api/session/init"
 
     /**
      * Registers the route on [config] for the sessions of [registry]: the ids are signed by its key, and none is handed
      * out while it has its most sessions alive ([RemoteApplicationRegistry.isFull]): `503 {"error":"capacity_exceeded"}`,
-     * and the page asks again later.
+     * and the page asks again later. It answers at the root and under each of [contextPaths], as in the Java framework.
      */
-    fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry) {
+    fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry, vararg contextPaths: String) {
         config.routes.get(PATH) { ctx -> handle(ctx, registry) }
+        for (context in contextPaths) config.routes.get("/$context$PATH") { ctx -> handle(ctx, registry) }
     }
 
     private fun handle(ctx: Context, registry: RemoteApplicationRegistry) {

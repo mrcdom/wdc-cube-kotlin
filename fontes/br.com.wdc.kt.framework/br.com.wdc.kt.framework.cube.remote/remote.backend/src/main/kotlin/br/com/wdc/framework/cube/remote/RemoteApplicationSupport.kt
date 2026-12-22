@@ -150,6 +150,13 @@ class RemoteApplicationSupport(
     private var connection: WebSocketConnection? = null
 
     /**
+     * The address of the client attached ([WebSocketConnection.clientIp]), as in the Java framework; `127.0.0.1` with
+     * no connection, or one that does not know it. For the log and the application: an action run in this process is
+     * given no address.
+     */
+    val clientIp: String get() = connection?.clientIp ?: "127.0.0.1"
+
+    /**
      * Attaches the client's connection: where the answers and the flushes go from now on. `false` when the session
      * was let go of meanwhile ([claimIfIdle]) — the caller then makes the session anew.
      */

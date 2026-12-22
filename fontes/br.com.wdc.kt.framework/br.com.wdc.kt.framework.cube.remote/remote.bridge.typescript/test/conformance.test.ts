@@ -2,13 +2,24 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'vitest'
 import { ScopeCoordinator } from '../src/ScopeCoordinator'
+import { type ChannelCrypto, NobleChannelCrypto, WebChannelCrypto } from '../src/ChannelCrypto'
 import { BROWSER_VSID } from '../src/constants'
 import { FixtureMatcher } from './FixtureMatcher'
 
 /**
  * Runs every client fixture of `conformance/client/` against this client, with a fake WebSocket: the runner plays the
- * host, the coordinator is the client under test.
+ * host, the coordinator is the client under test. Each fixture runs with both channel cryptographies, as in the Java
+ * framework: Web Crypto, and the pure JavaScript one a page served on plain HTTP takes.
  */
+
+/**
+ * The channel cryptography of each run. A page without Web Crypto (`noWebCrypto`) has only the pure JavaScript one:
+ * its fixtures run in the pure JS run alone, as in the Java framework.
+ */
+const cryptos: { name: string; make: (noWebCrypto: boolean) => ChannelCrypto | null }[] = [
+  { name: 'Web Crypto', make: (noWebCrypto) => (noWebCrypto ? null : new WebChannelCrypto(hostSubtle)) },
+  { name: 'pure JS', make: () => new NobleChannelCrypto() },
+]
 
 const FIXTURES = join(__dirname, '..', '..', 'conformance', 'client')
 
@@ -118,7 +129,10 @@ function letGo(client: ScopeCoordinator) {
   if (client.id) retired.add(client.id)
 }
 
-async function runFixture(fixture: { steps: Record<string, any>[] }) {
+async function runFixture(
+  fixture: { steps: Record<string, any>[] },
+  makeCrypto: (noWebCrypto: boolean) => ChannelCrypto | null,
+) {
   const matcher = new FixtureMatcher()
   let client: ScopeCoordinator | null = null
   let socket: FakeWebSocket | null = null
@@ -153,7 +167,9 @@ async function runFixture(fixture: { steps: Record<string, any>[] }) {
           // as on a page served on plain HTTP; the fixture's end gives it back
           Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })
         }
-        client = new ScopeCoordinator()
+        const channelCrypto = makeCrypto(step.start.noWebCrypto === true)
+        if (!channelCrypto) throw new Error('no channel cryptography for this page')
+        client = new ScopeCoordinator('', { channelCrypto })
         for (const [scope, entries] of Object.entries(
           (step.start.kept ?? {}) as Record<string, Record<string, string>>,
         )) {
@@ -292,9 +308,14 @@ describe('client conformance fixtures', () => {
   it('has fixtures', () => {
     if (files.length === 0) throw new Error(`no client fixtures in ${FIXTURES}`)
   })
-  for (const file of files) {
-    it(file, async () => {
-      await runFixture(JSON.parse(readFileSync(join(FIXTURES, file), 'utf8')))
-    })
+  for (const { name, make } of cryptos) {
+    for (const file of files) {
+      const fixture = JSON.parse(readFileSync(join(FIXTURES, file), 'utf8'))
+      const needsNoWebCrypto = fixture.steps.some((step: Record<string, any>) => step.start?.noWebCrypto === true)
+      const run = needsNoWebCrypto && make(true) === null ? it.skip : it
+      run(`${file} (${name})`, async () => {
+        await runFixture(fixture, make)
+      })
+    }
   }
 })

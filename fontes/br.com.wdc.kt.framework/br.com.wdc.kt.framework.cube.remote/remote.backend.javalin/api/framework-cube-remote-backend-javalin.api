@@ -4,7 +4,7 @@ public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion {
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/IndexHtmlController {
@@ -15,6 +15,6 @@ public final class br/com/wdc/framework/cube/remote/javalin/IndexHtmlController 
 public final class br/com/wdc/framework/cube/remote/javalin/SessionInitController {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/javalin/SessionInitController;
 	public static final field PATH Ljava/lang/String;
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
 }
 

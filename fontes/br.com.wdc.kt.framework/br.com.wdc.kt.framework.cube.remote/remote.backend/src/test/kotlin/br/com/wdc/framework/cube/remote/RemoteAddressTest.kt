@@ -89,7 +89,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
     )
 
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
-        remote.browser.alertUnexpectedError(message)
+        remote.browser.alertUnexpectedError(logger, message, e)
     }
 
     override fun updateHistory() = remote.updateHistory()

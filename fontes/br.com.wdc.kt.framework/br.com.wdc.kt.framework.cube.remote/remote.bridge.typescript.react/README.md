@@ -100,6 +100,7 @@ The default export, `bridge`:
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
 | `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
 | `connect()` | Reconnects now, without waiting for the backoff |
+| `isStopped()` | Whether the page stopped (out of date, taken over, the session unknown again): the browser's alert `-1` is then the bridge's own text; otherwise it is the host's unexpected error, whose argument is the cause's message ([ADR 0083](../../../../docs/adr/0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)) |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 

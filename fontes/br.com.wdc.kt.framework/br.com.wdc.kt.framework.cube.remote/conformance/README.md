@@ -12,7 +12,7 @@ One WebSocket per page, at `/dispatcher/<session id>`, with the subprotocol `wdc
 |---|---|---|
 | `requestId` | always | A whole number from `0` to 2^53−1 (the largest every client represents exactly), growing. The handshake carries the last one the client saw answered (`-1` when none). The host runs a request once: a message whose `requestId` is not above the last one it ran (the client sends anew, on a new socket, what it saw no answer to) is not read. A client whose handshake is answered with a `requestId` above every one it made — the host ran, under this session id, requests of another page — numbers its next request after that one. |
 | `newPage` | handshake, optional | Whether none of the page's requests went out yet: `true` in every handshake of a page until the host answers one of them, `false` from then on — also while the page has seen no request answered (`-1`). With `true`, the host counts requests from the start (a page that reloads keeps its session, which ran the requests of the page before); with `false` it keeps its count, whatever the `requestId`, and its answer tells the page the last request run. Without the field — a client from before it existed — a handshake with `-1` is a new page, and any other is not. |
-| `ping` | handshake, keep-alive | `true`: the host answers even if nothing changed. |
+| `ping` | handshake | `true`: the host answers even if nothing changed. The keep-alive needs none: it is a request (the browser's event `2`), and every request is answered. |
 | `clientKey` | handshake | The client's ephemeral ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | handshake | The version the client speaks: `2`. |
 | `path` | handshake | The page's address (its hash). A host that makes the session from the message after it — the client reconnected to a session the host no longer has — goes there, if the address carries the host's signature. |
@@ -41,6 +41,8 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 | `error`, `protocols` | refusal | `"unsupported-protocol"`, and the versions the host speaks. |
 
 A vsid is `<vid>:<instance>`: the vid names the client component that draws that kind of scope (12 hex digits, declared by the scope class), the instance numbers the view in the session.
+
+The browser's alert `{"id": -1, …}` says two things by who made it, as in the Java framework: from the host, the unexpected error, its one argument the cause's message, when there is one (the client words the alert in its user's language; what failed stays in the host's log); made by the client itself, when it stops (out of date, taken over, the session unknown again), the whole text in its one argument. A client tells them apart by whether it has stopped.
 
 ### What a client gets wrong
 

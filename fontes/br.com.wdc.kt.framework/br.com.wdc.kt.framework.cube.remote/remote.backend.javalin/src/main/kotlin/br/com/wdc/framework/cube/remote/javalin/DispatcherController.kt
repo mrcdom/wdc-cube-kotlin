@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * The WebSocket of the remote clients, `ws://…/dispatcher/{id}`, on Javalin: it hands each socket, each message and
+ * The WebSocket of the remote clients, `ws://…/dispatcher/{id}` (and `/<context>/dispatcher/{id}`), on Javalin: it hands each socket, each message and
  * each close to the [RemoteDispatcher] of [registry], which holds the protocol. What is Javalin's stays here: the
  * route, the automatic pings, and one [JavalinWebSocketConnection] per socket, handed over for each of its callbacks.
  */
@@ -22,14 +22,19 @@ class DispatcherController(registry: RemoteApplicationRegistry) {
     companion object {
         private val LOG = Log.getLogger("DispatcherController")
 
-        /** Registers the WebSocket route on [config], for the sessions of [registry]. */
-        fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry) {
+        /**
+         * Registers the WebSocket route on [config], for the sessions of [registry]: at the root, and under each of
+         * [contextPaths] (a client served behind a proxy that forwards only its context), as in the Java framework.
+         */
+        fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry, vararg contextPaths: String) {
             val controller = DispatcherController(registry)
-            config.routes.ws("/dispatcher/{id}") { ws ->
-                ws.onConnect { ctx -> controller.onConnect(ctx) }
-                ws.onMessage { ctx -> controller.onMessage(ctx) }
-                ws.onClose { ctx -> controller.onClose(ctx) }
-                ws.onError { ctx -> controller.onError(ctx) }
+            for (path in listOf("") + contextPaths.map { "/$it" }) {
+                config.routes.ws("$path/dispatcher/{id}") { ws ->
+                    ws.onConnect { ctx -> controller.onConnect(ctx) }
+                    ws.onMessage { ctx -> controller.onMessage(ctx) }
+                    ws.onClose { ctx -> controller.onClose(ctx) }
+                    ws.onError { ctx -> controller.onError(ctx) }
+                }
             }
         }
     }

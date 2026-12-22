@@ -56,7 +56,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
         private const val RELOADED_KEY = "app_reloaded_for_session"
 
         /** The bridge's own keys: in an empty namespace, the host neither receives them nor may change them. */
-        private val BRIDGE_KEYS = setOf(SESSION_ID_KEY, RELOADED_KEY)
+        internal val BRIDGE_KEYS = setOf(SESSION_ID_KEY, RELOADED_KEY)
 
         /** How long a tab waits, at most, before asking the host for a session id again. */
         private const val SESSION_ID_RETRY_MAX_MS = 30_000
@@ -117,7 +117,8 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
     @OptIn(DelicateCoroutinesApi::class)
     private val stores: Deferred<Pair<ClientStorage, ClientStorage>> = GlobalScope.async {
-        BrowserClientStorage.session(storageNamespace) to BrowserClientStorage.persistent(storageNamespace)
+        BridgeKeysGuard(BrowserClientStorage.session(storageNamespace), storageNamespace) to
+            BrowserClientStorage.persistent(storageNamespace)
     }
 
     /** What the page keeps for the application while the tab lives (`sessionStorage`). */
@@ -416,3 +417,31 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
 /** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */
 internal class StorageEntry(val scope: String, val key: String, val value: Deferred<Result<String>>?)
+
+/**
+ * The session scope, with the bridge's own keys kept to the bridge, as in the Java framework: hidden from [all], and
+ * refused, with a warning, to [set] and [remove] (they matter only in an empty namespace, where the application's keys
+ * and the bridge's share the tab's storage).
+ */
+internal class BridgeKeysGuard(private val store: ClientStorage, private val namespace: String) : ClientStorage {
+
+    private fun isBridgeKey(key: String): Boolean {
+        if (namespace + key !in RemoteBridge.BRIDGE_KEYS) return false
+        console.warn("[storage] the session scope may not write the bridge's own key: $key")
+        return true
+    }
+
+    override fun get(key: String): String? = store.get(key)
+
+    override fun set(key: String, value: String?) {
+        if (!isBridgeKey(key)) store.set(key, value)
+    }
+
+    override fun remove(key: String) {
+        if (!isBridgeKey(key)) store.remove(key)
+    }
+
+    override fun all(): Map<String, String> = store.all().filterKeys { namespace + it !in RemoteBridge.BRIDGE_KEYS }
+
+    override fun secure(): ClientStorage = store.secure()
+}

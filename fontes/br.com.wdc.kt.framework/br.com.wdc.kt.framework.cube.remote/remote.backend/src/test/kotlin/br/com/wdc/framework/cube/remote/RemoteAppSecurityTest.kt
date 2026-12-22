@@ -36,7 +36,7 @@ class RemoteAppSecurityTest {
     @Test
     fun theSignatureOfAnAddress_makesNoSessionId() {
         // every client is handed signed addresses: none of them, with its signature, is an id the host made
-        for (address in listOf("home", "product?pr-id=3", "sid:home", "addr:home")) {
+        for (address in listOf("home", "product?pr-id=3", "session-id\nhome", "address\nhome")) {
             val signature = security.sign(address)
             assertTrue(security.verify(address, signature))
             assertFalse(security.isSessionId("$address.$signature"), address)
@@ -54,9 +54,10 @@ class RemoteAppSecurityTest {
         val secret = ByteArray(32) { it.toByte() }
         val one = RemoteAppSecurity(secret)
         val other = RemoteAppSecurity(secret.copyOf())
-        // what another instance, given the same secret, computes: HMAC-SHA256 of the address, in its domain, in Base62
+        // what another instance — or the Java framework — given the same secret, computes: HMAC-SHA256 of
+        // "address\n" and the address, its first 16 bytes, in Base62
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
-        val expected = Base62.encodeToString(mac.doFinal("addr:home?pr-id=1".toByteArray()))
+        val expected = Base62.encodeToString(mac.doFinal("address\nhome?pr-id=1".toByteArray()).copyOf(16))
         assertEquals(expected, one.sign("home?pr-id=1"))
         assertTrue(other.isSessionId(one.newSessionId()), "the same key: an id of one is the other's")
     }

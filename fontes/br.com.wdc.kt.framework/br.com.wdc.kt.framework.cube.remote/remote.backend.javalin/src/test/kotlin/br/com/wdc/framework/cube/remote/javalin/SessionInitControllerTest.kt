@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class SessionInitControllerTest {
 
     private val server: Javalin = Javalin.create { config ->
-        SessionInitController.configure(config, RemoteApplicationRegistry(TEST_SECURITY) { error("no session is made here") })
+        SessionInitController.configure(config, RemoteApplicationRegistry(TEST_SECURITY) { error("no session is made here") }, "ctx")
     }.start("127.0.0.1", 0)
 
     private val http = HttpClient.newHttpClient()
@@ -26,7 +26,8 @@ class SessionInitControllerTest {
         server.stop()
     }
 
-    private fun request() = HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}/api/session/init")).build()
+    private fun request(path: String = "/api/session/init") =
+        HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}$path")).build()
 
     private fun idOf(response: HttpResponse<String>): String {
         assertEquals(200, response.statusCode(), response.body())
@@ -44,5 +45,11 @@ class SessionInitControllerTest {
         CompletableFuture.allOf(*asked.toTypedArray()).join()
         val ids = asked.map { idOf(it.join()) }
         assertEquals(ids.size, ids.toSet().size, "an id given twice: $ids")
+    }
+
+    @Test
+    fun aPageUnderAContext_asksThere_asAtTheRoot() {
+        // as in the Java framework: the route also answers under each context it is given
+        idOf(http.send(request("/ctx/api/session/init"), HttpResponse.BodyHandlers.ofString()))
     }
 }

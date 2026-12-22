@@ -12,10 +12,9 @@ import br.com.wdc.framework.commons.log.Log
  * class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopApplication(), RemoteApplication {
  *     override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
  *
- *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
- *         logger.error(message, e)
- *         remote.browser.alertUnexpectedError(message)
- *     }
+ *     // logs what failed, and shows the user the cause's message, worded by the client
+ *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) =
+ *         remote.browser.alertUnexpectedError(logger, message, e)
  *
  *     // the client, told that more was coming (a load off the turn), is told nothing is
  *     override fun deliveriesSettled() = remote.deliveriesSettled()
@@ -39,7 +38,7 @@ interface RemoteApplication {
      */
     fun keepsSessionWithoutConnection(): Boolean = false
 
-    /** Shows an unexpected failure to the user — the text only, in the browser's alert ([RemoteBrowserPresenter]). */
+    /** Shows an unexpected failure to the user, for instance in the browser's alert ([RemoteBrowserPresenter.alertUnexpectedError]). */
     fun alertUnexpectedError(logger: Log, message: String, e: Throwable)
 
     /** Releases the application: its presenters, and the session ([RemoteApplicationSupport.release]). */

@@ -86,11 +86,20 @@ export abstract class WebClientStorage implements ClientStorage {
   }
 
   set(key: string, value: string): void {
+    if (this.isBridgeKey(key)) return
     this.backing().setItem(this.namespace + key, value)
   }
 
   remove(key: string): void {
+    if (this.isBridgeKey(key)) return
     this.backing().removeItem(this.namespace + key)
+  }
+
+  /** The bridge's own keys are not the application's to write, as in the Java framework: refused, with a warning. */
+  private isBridgeKey(key: string): boolean {
+    if (!this.bridgeKeys.has(this.namespace + key)) return false
+    console.warn(`[storage] the session scope may not write the bridge's own key: ${key}`)
+    return true
   }
 
   all(): Record<string, string> {

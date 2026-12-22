@@ -25,7 +25,8 @@ type HostMessage = {
 
 export class FlushRequestContext {
   private readonly app: ScopeCoordinator
-  private readonly onVisibilityOrFocus = () => {
+  /** A page shown again checks its connection at once (a focus alone is no sign the page was away, as in Java). */
+  private readonly onVisibilityChange = () => {
     if (!document.hidden) {
       this.keepAliveNow()
     }
@@ -80,8 +81,7 @@ export class FlushRequestContext {
     this.app = app
     this.socket = null
 
-    document.addEventListener('visibilitychange', this.onVisibilityOrFocus)
-    window.addEventListener('focus', this.onVisibilityOrFocus)
+    document.addEventListener('visibilitychange', this.onVisibilityChange)
   }
 
   /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
@@ -286,7 +286,8 @@ export class FlushRequestContext {
 
     socket.onclose = (event: CloseEvent) => {
       // the host does not know this session: a new page, with the session the host plants with it
-      if (event.code === CLOSE_SESSION_INVALID) {
+      // only the current socket's: a socket this page already let go of says nothing about the session it has now
+      if (event.code === CLOSE_SESSION_INVALID && this.socket === socket) {
         this.drawHeld()
         app.sessionInvalid()
         return
@@ -308,7 +309,17 @@ export class FlushRequestContext {
       // a message of a socket this page already replaced says nothing about the one it has now: taken for its
       // handshake's answer, it would open the queue before the host answered
       if (this.socket !== socket) return
-      const response = JSON.parse(e.data)
+      // a message that is no JSON object is none of the protocol's: discarded, as the host discards one
+      let response
+      try {
+        response = JSON.parse(e.data)
+      } catch (error) {
+        console.warn('A message that is no JSON was discarded', error)
+        return
+      }
+      if (response === null || typeof response !== 'object' || Array.isArray(response)) {
+        return
+      }
       // the connection is back once the host answers past the handshake: the answer to the hello comes before the
       // session is made, and a session the host could not make closes the socket after it (1011)
       if (app.reconnectController.count > 0 && !response.serverKey) {

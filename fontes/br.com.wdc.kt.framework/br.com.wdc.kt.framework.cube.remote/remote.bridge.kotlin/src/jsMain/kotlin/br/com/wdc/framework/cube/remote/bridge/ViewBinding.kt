@@ -38,6 +38,13 @@ class ViewBinding internal constructor(val vsid: String) {
         onChange()
     }
 
+    /** Takes one value of the client's side away (the browser's `error`), and repaints only when it was there. */
+    internal fun remove(name: String) {
+        if (js("Object.prototype.hasOwnProperty").call(values, name) != true) return
+        js("Reflect.deleteProperty")(values, name)
+        onChange()
+    }
+
     /** Sets one value on the client's side (the browser's `submitting` or `error`) and repaints. */
     internal fun set(name: String, value: Any?) {
         values[name] = value

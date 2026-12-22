@@ -281,6 +281,10 @@ class JavalinApplication(
 
         config.routes.before { ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()) }
 
+        // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
+        // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
+        SessionInitController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
+
         // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
         for (context in deployedContexts) {
             val contextBaseDir = File(deploymentDir(), context).canonicalFile
@@ -347,13 +351,12 @@ class JavalinApplication(
             config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
         }
 
-        DispatcherController.configure(config, businessContext.remoteApps)
+        // the remote clients' socket and session id, at the root and under the Kotlin client's context
+        DispatcherController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
         // the other instances' connections, with cluster.peers
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context
         IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
-        // the id each tab asks for before it opens the socket
-        SessionInitController.configure(config, businessContext.remoteApps)
 
         config.routes.before { ctx ->
             val path = ctx.path()
@@ -361,6 +364,8 @@ class JavalinApplication(
                 && !path.startsWith("/health")
                 && path != "/metrics"
                 && !path.startsWith("/dispatcher")
+                && !path.startsWith("/$REMOTE_KOTLIN_CONTEXT/dispatcher")
+                && path != "/$REMOTE_KOTLIN_CONTEXT${SessionInitController.PATH}"
                 && path != "/index.html"
                 && path != "/"
                 && !isStaticResource(path)

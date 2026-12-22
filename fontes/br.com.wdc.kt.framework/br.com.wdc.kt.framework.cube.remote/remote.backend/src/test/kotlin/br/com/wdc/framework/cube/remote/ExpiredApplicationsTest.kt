@@ -35,7 +35,7 @@ internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_R
 
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         alerts += message
-        remote.browser.alertUnexpectedError(message)
+        remote.browser.alertUnexpectedError(logger, message, e)
     }
 
     override fun updateHistory() = remote.updateHistory()

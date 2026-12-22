@@ -5,6 +5,7 @@ import { NOOP_VOID, CAUTHED, BROWSER_VSID, OUTDATED_MESSAGE, TAKEN_OVER_MESSAGE 
 import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
+import type { ChannelCrypto } from './ChannelCrypto.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
 import { ReconnectController } from './ReconnectController.js'
 import { ViewGarbageCollector } from './ViewGarbageCollector.js'
@@ -62,7 +63,7 @@ export class ScopeCoordinator {
   baseWebSocketUrl = ''
   unlistenHistory = NOOP_VOID
 
-  readonly dataSecurity = new DataSecurity()
+  readonly dataSecurity: DataSecurity
   readonly contextExchanger: FlushRequestContext
   readonly reconnectController: ReconnectController
   /** Public: the technology binding reports views entering and leaving the screen, and holds views. */
@@ -81,8 +82,11 @@ export class ScopeCoordinator {
   /**
    * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
    *   on the same origin (as `'store.react:'`)
+   * @param options.channelCrypto the channel's cryptography: by default Web Crypto where the page has it, else the pure
+   *   JavaScript one (as in the Java framework; the conformance runs each fixture with both)
    */
-  constructor(storageNamespace = '') {
+  constructor(storageNamespace = '', options: { channelCrypto?: ChannelCrypto } = {}) {
+    this.dataSecurity = new DataSecurity(options.channelCrypto)
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
     // each storage's secure view ciphers its values where it keeps them, as the Kotlin and the Java ones do

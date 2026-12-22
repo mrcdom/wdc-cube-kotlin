@@ -21,6 +21,12 @@ class RemoteBrowserPresenter(
 
         /** The id of the browser's view: always instance 0. */
         const val VSID = "${BrowserScope.CLASS_ID}:0"
+
+        /**
+         * The alert of an unexpected error ([alertUnexpectedError]); its argument, when there is one, is the cause's
+         * message. A client stopping its page shows its own text under the same id.
+         */
+        const val ALERT_UNEXPECTED_ERROR = -1
     }
 
 
@@ -37,9 +43,16 @@ class RemoteBrowserPresenter(
         scope.onHistoryChanged.bind { goTo(it) }
     }
 
-    /** Shows [message] in the alert; only the text goes to the client, never a stack trace. */
-    fun alertUnexpectedError(message: String) {
-        alert({}, -1, message.ifBlank { "An unexpected error occurred" })
+    /**
+     * Shows the client an unexpected error, as in the Java framework: alert `-1`, with the cause's message as its only
+     * argument when there is one. The client words the alert in its user's language; what failed ([message]) and the
+     * stack trace stay in the server's log.
+     */
+    fun alertUnexpectedError(logger: Log, message: String, cause: Throwable?) {
+        val logged = message.ifBlank { "Unexpected error" }
+        if (cause != null) logger.error(logged, cause) else logger.error(logged)
+        val causeMessage = cause?.message
+        if (causeMessage.isNullOrBlank()) alert({}, ALERT_UNEXPECTED_ERROR) else alert({}, ALERT_UNEXPECTED_ERROR, causeMessage)
     }
 
     /** Shows the alert of [code] (the client turns it and [args] into its text); [action] runs when it is dismissed. */

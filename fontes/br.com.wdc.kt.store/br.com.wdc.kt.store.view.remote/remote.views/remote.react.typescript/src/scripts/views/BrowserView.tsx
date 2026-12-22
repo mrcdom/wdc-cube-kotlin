@@ -50,7 +50,12 @@ class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
     let alertView: ReactNode
     if (scope.alertMessage) {
       alertView = (
-        <AppAlert code={scope.alertMessage.id} args={scope.alertMessage.args ?? []} onDismiss={this.emitAlertOk} />
+        <AppAlert
+          code={scope.alertMessage.id}
+          args={scope.alertMessage.args ?? []}
+          stopped={bridge.isStopped()}
+          onDismiss={this.emitAlertOk}
+        />
       )
     }
 
@@ -93,16 +98,26 @@ export default BaseViewClass.FC(BrowserViewClass, BROWSER_VID)
 type AppAlertProps = {
   code: number
   args: string[]
+  /** The page stopped: the alert is the bridge's own, its text in its first argument, and its OK reloads the page. */
+  stopped: boolean
   onDismiss?: () => void
 }
+
+/** The host's alert of an unexpected error; its argument, when present, is the cause's message. */
+const ALERT_UNEXPECTED_ERROR = -1
 
 function AppAlert(props: AppAlertProps) {
   let msgNode: React.ReactNode
   let detailMessage: string | null = null
   switch (props.code) {
-    case -1:
-      msgNode = props.args[0]
-      detailMessage = props.args[1]
+    case ALERT_UNEXPECTED_ERROR:
+      if (props.stopped) {
+        msgNode = props.args[0] || messages.text('error.unexpected')
+      } else {
+        msgNode = props.args[0]
+          ? messages.text('error.unexpectedWithCause', { cause: props.args[0] })
+          : messages.text('error.unexpected')
+      }
       break
     case -2:
       msgNode = messages.text('connection.uriNotReachable', { uri: props.args[0] })

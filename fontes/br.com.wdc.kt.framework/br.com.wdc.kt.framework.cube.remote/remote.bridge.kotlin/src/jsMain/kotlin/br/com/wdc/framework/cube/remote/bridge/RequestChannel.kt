@@ -91,9 +91,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     private var keeping: Job? = null
 
     init {
-        val onBack: (dynamic) -> Unit = { if (!document.asDynamic().hidden.unsafeCast<Boolean>()) keepAliveNow() }
-        document.addEventListener("visibilitychange", onBack)
-        window.addEventListener("focus", onBack)
+        // a page shown again checks its connection at once (a focus alone is no sign the page was away, as in Java)
+        val onShown: (dynamic) -> Unit = { if (!document.asDynamic().hidden.unsafeCast<Boolean>()) keepAliveNow() }
+        document.addEventListener("visibilitychange", onShown)
     }
 
     /** Queues the form data of [formMap] with the event `<vsid>:<eventId>` and sends what the socket allows. */
@@ -238,7 +238,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             // what this socket brought and was held is drawn; a socket another one replaced holds nothing of it
             if (socket == null || socket === ws) drawHeld()
             val code = (event as CloseEvent).code
-            if (code == SESSION_INVALID) {
+            // only the current socket's: a socket this page already let go of says nothing about the session it has now
+            if (code == SESSION_INVALID && socket === ws) {
                 // the host does not know this session: a new page, with the session the host plants with it
                 bridge.sessionInvalid()
             } else {
@@ -252,8 +253,14 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
         // a message of a socket this page already replaced says nothing about the one it has now: taken for its
         // handshake's answer, it would open the queue before the host answered
-        ws.onmessage = { event -> if (socket === ws) receive(JSON.parse((event as MessageEvent).data as String)) }
+        ws.onmessage = { event ->
+            if (socket === ws) {
+                val response = parsedHostMessage((event as MessageEvent).data as String)
+                if (response != null) receive(response)
+            }
+        }
     }
+
 
     private fun receive(response: dynamic) {
         // the connection is back once the host answers past the handshake: the answer to the hello comes before the
@@ -468,4 +475,18 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         val browser = bridge.viewMap[RemoteBridge.BROWSER_VSID] ?: return
         if (browser.scope.boolean("submitting") != value) browser.set("submitting", value)
     }
+}
+
+/**
+ * The host's message, or `null` for one that is none of the protocol's, discarded as the host discards one: text that
+ * is no JSON (with a warning in the console), or JSON that is no object.
+ */
+internal fun parsedHostMessage(text: String): dynamic {
+    val value: dynamic = try {
+        JSON.parse<dynamic>(text)
+    } catch (e: Throwable) {
+        console.warn("A message that is no JSON was discarded", e)
+        return null
+    }
+    return if (value == null || jsTypeOf(value) != "object" || js("Array").isArray(value) as Boolean) null else value
 }

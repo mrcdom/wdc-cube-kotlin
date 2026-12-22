@@ -84,13 +84,7 @@ export class ReconnectController {
   }
 
   reset() {
-    const app = this.app
-    const browserView = app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getScope()
-      browserScope.error = undefined
-      browserView.setScope(browserScope)
-    }
+    this.clearAttempt()
 
     this.count = 0
     this.delay = 0
@@ -102,12 +96,8 @@ export class ReconnectController {
 
   /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
   pause() {
-    const browserView = this.app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getScope()
-      browserScope.error = undefined
-      browserView.setScope(browserScope)
-    }
+    this.clearAttempt()
+    this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
   }
@@ -115,5 +105,15 @@ export class ReconnectController {
   checkNow() {
     this.delay = 0
     this.check()
+  }
+
+  /** Takes the attempt off the browser view, and draws it again only when one was shown (as in the Java framework). */
+  private clearAttempt() {
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (!browserView) return
+    const browserScope = browserView.getScope()
+    if (!('error' in browserScope)) return
+    delete browserScope.error
+    browserView.forceUpdate()
   }
 }

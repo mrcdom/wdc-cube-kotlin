@@ -98,7 +98,7 @@ class DispatcherControllerTest {
             startFailureCause = startFailureCause,
         )
     }
-    private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
+    private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry, "ctx") }.start("127.0.0.1", 0)
     private val sessionId = TEST_SECURITY.newSessionId()
 
     @AfterTest
@@ -108,14 +108,18 @@ class DispatcherControllerTest {
     }
 
     /** A client's socket: what the host sent it, in order. */
-    private inner class Client : WebSocket.Listener {
+    private inner class Client(
+        route: String = "/dispatcher",
+        headers: Map<String, String> = emptyMap(),
+    ) : WebSocket.Listener {
         val received = LinkedBlockingQueue<String>()
 
         /** The code the host closed this socket with. */
         val closed = LinkedBlockingQueue<Int>()
         private val text = StringBuilder()
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
-            .buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/$sessionId"), this).get(5, TimeUnit.SECONDS)
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .buildAsync(URI("ws://127.0.0.1:${server.port()}$route/$sessionId"), this).get(5, TimeUnit.SECONDS)
 
         override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
             text.append(data)
@@ -173,6 +177,33 @@ class DispatcherControllerTest {
             assertTrue(System.currentTimeMillis() < deadline, what)
             Thread.sleep(20)
         }
+    }
+
+    @Test
+    fun aClientUnderAContext_isServedAsOneAtTheRoot() {
+        // as in the Java framework: the socket also answers under each context it is given
+        val client = Client(route = "/ctx/dispatcher")
+        assertTrue(""""requestId":0""" in client.start())
+        assertNotNull(app(), "the session is made")
+        client.close()
+    }
+
+    @Test
+    fun theClientAddress_isTheOneTheProxyTells_notTheOneTheClientChose() {
+        // with no proxy, the socket's address: X-Forwarded-For is what the client wrote, to which a proxy only appends
+        val direct = Client(headers = mapOf("X-Forwarded-For" to "203.0.113.9"))
+        direct.start()
+        // the connection's own reading (the session's fallback is the same address)
+        assertEquals("127.0.0.1", app()!!.remote.wsSession?.clientIp)
+        assertEquals("127.0.0.1", app()!!.remote.clientIp)
+        direct.close()
+        waitUntil("the first socket is let go of") { app()?.remote?.wsSession == null }
+
+        // through a proxy, which overwrites X-Real-IP with the address that connected to it
+        val proxied = Client(headers = mapOf("X-Forwarded-For" to "203.0.113.9, 198.51.100.7", "X-Real-IP" to "198.51.100.7"))
+        proxied.start()
+        assertEquals("198.51.100.7", app()!!.remote.clientIp)
+        proxied.close()
     }
 
     @Test
