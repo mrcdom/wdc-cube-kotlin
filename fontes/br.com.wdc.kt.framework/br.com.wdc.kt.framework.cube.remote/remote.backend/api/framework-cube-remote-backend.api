@@ -154,7 +154,23 @@ public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity {
 	public final fun handshake (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity$Agreed {
+	public final fun getServerKey ()Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/cube/remote/RemoteDataSecurity$Companion {
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteDispatcher {
+	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteDispatcher$Companion;
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;)V
+	public final fun closed (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
+	public final fun connected (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
+	public final fun received (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/lang/String;)V
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteDispatcher$Companion {
+	public final fun isDisconnection (Ljava/lang/Throwable;)Z
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
@@ -168,7 +184,10 @@ public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 	public static final field NEW_PAGE J
 	public static final field UNSUPPORTED Ljava/lang/String;
 	public static final field VERSION I
+	public final fun answeredIdOf (Ljava/util/Map;)Ljava/lang/Long;
 	public final fun getSUPPORTED ()Ljava/util/List;
+	public final fun isHandshake (Ljava/util/Map;)Z
+	public final fun isNewPage (Ljava/util/Map;)Z
 	public final fun malformed (Ljava/util/Map;)Ljava/lang/String;
 	public final fun requestIdOf (Ljava/lang/Object;)Ljava/lang/Long;
 	public final fun versionOf (Ljava/lang/Object;)Ljava/lang/Integer;

@@ -1,0 +1,409 @@
+package br.com.wdc.framework.cube.remote
+
+import br.com.wdc.framework.commons.log.Log
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.ToNumberPolicy
+import com.google.gson.reflect.TypeToken
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The remote protocol between the sockets and the sessions, with no web server: a route hands it each socket of a
+ * session ([connected]), each message ([received]) and each close ([closed]); `framework-cube-remote-backend-javalin`
+ * does it on Javalin.
+ *
+ * It checks the session id (its second half is the host's signature of the first), agrees each connection's key in its
+ * handshake, makes the session from the first message after it — with what the client keeps and the address it is at
+ * —, refuses a client of another version, and leaves a session that does not outlive its connection the wait for its
+ * client when the socket closes ([RemoteApplicationSupport.GRACE_AFTER_DROP]). A session has one connection: a new
+ * socket of the same id takes it over, and the one it replaces is closed with [RemoteProtocol.CLOSE_SESSION_REPLACED].
+ *
+ * A route hands over the same [WebSocketConnection] for each callback of one socket: a connection is told apart from
+ * another by identity.
+ */
+class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
+
+    companion object {
+        private val LOG = Log.getLogger("RemoteDispatcher")
+
+        private val GSON: Gson = GsonBuilder()
+            .serializeNulls()
+            .setObjectToNumberStrategy(ToNumberPolicy.DOUBLE)
+            .create()
+
+        private val REQUEST_TYPE = object : TypeToken<Map<String, Any?>>() {}
+
+        /** The wrapper `RemoteApplicationSupport.sendResponse` puts around whatever failed: not the socket's own. */
+        private const val SENDING_RESPONSE = "Sending response"
+
+        /**
+         * Whether the error is the connection's: the socket's input or output failing (`IOException` — a closed
+         * channel, a broken pipe, a reset), alone or as the cause of another. The client went away, or the network
+         * dropped it: routine, and nothing failed in the session.
+         */
+        fun isDisconnection(error: Throwable?): Boolean {
+            var e = error
+            var depth = 0
+            while (e != null && depth++ < 16) {
+                if (e is IOException && e.message != SENDING_RESPONSE) return true
+                e = e.cause
+            }
+            return false
+        }
+
+        private fun firstLine(text: String?): String {
+            val line = text?.lineSequence()?.firstOrNull() ?: return ""
+            return if (line.length > 200) line.substring(0, 200) + "…" else line
+        }
+    }
+
+    private val endpoints = ConcurrentHashMap<String, Endpoint>()
+
+    /**
+     * A socket of session [appId] opened: it is the session's from now on. One whose id the host did not make is
+     * closed with [RemoteProtocol.CLOSE_SESSION_INVALID] before it takes anything: it must not replace the connection of
+     * a session it is not of.
+     */
+    fun connected(appId: String, connection: WebSocketConnection) {
+        if (appId.isBlank() || !registry.security.isSessionId(appId)) {
+            LOG.warn("WebSocket connection rejected: invalid session ID signature")
+            closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
+            return
+        }
+        // The connection takes the session's endpoint over in the same step that finds it: a close of the previous
+        // connection, coming at the same time, then sees it superseded and leaves the endpoint in place
+        var replaced: WebSocketConnection? = null
+        val endpoint = endpoints.compute(appId) { id, current ->
+            (current ?: Endpoint(id)).also { replaced = it.takeOver(connection) }
+        }!!
+        endpoint.letGoOf(replaced)
+        LOG.debug("WebSocket connection established for session: {}", RemoteAppSecurity.logName(appId))
+    }
+
+    /** A message of session [appId] came on [connection]. */
+    fun received(appId: String, connection: WebSocketConnection, text: String) {
+        endpoints[appId]?.onMessage(connection, text)
+    }
+
+    /** The socket [connection] of session [appId] closed. */
+    fun closed(appId: String, connection: WebSocketConnection) {
+        endpoints[appId]?.onClose(connection)
+    }
+
+    // :: One session's endpoint
+
+    private inner class Endpoint(private val appId: String) {
+
+        /** The connection the session is on: set when a connection takes the endpoint over, cleared when it closes. */
+        private var connection: WebSocketConnection? = null
+
+        /** The key the current connection agreed on; `null` until its handshake. */
+        private var agreed: RemoteDataSecurity.Agreed? = null
+
+        /** The current connection's handshake, which a session made from the message after it reads. */
+        private var handshake: Map<String, Any?>? = null
+
+        /** Whether the first message after the handshake (with what the client keeps) is still to come. */
+        private var bootstrapDue = false
+
+        /**
+         * The connection becomes the session's: until its handshake it has no key. In one step with the handshake's
+         * check and its attach (and with the attach of a session made from the first message), so a handshake of the
+         * connection replaced, still under way, never puts its key or its socket in place of this one's.
+         *
+         * @return the connection it replaced, or `null`
+         */
+        @Synchronized
+        fun takeOver(taking: WebSocketConnection): WebSocketConnection? {
+            val previous = connection
+            connection = taking
+            agreed = null
+            handshake = null
+            bootstrapDue = false
+            return previous
+        }
+
+        @Synchronized
+        private fun isCurrent(candidate: WebSocketConnection): Boolean = connection === candidate
+
+        /**
+         * The session lets go of the connection a newer one replaced, which is closed with
+         * [RemoteProtocol.CLOSE_SESSION_REPLACED]: a page still open on it (a duplicated tab) stops and tells its user,
+         * and does not reconnect, which would take the session back from the other.
+         */
+        fun letGoOf(replaced: WebSocketConnection?) {
+            if (replaced == null) return
+            registry.get(appId)?.remote?.detach(replaced)
+            closeQuietly(replaced, RemoteProtocol.CLOSE_SESSION_REPLACED, "session_replaced")
+        }
+
+        fun onMessage(from: WebSocketConnection, text: String) {
+            if (!isCurrent(from)) return // a connection a newer one replaced
+            val request = parseRequest(text) ?: return
+            val started = System.nanoTime()
+            var failed = true
+            try {
+                failed = !if (RemoteProtocol.isHandshake(request)) handshake(from, request) else deliver(from, request)
+            } catch (e: Exception) {
+                if (isDisconnection(e)) {
+                    LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(appId))
+                    failed = false
+                } else {
+                    LOG.error("Unexpected error in WebSocket message handler", e)
+                }
+            } finally {
+                registry.messageHandled(System.nanoTime() - started, failed)
+            }
+        }
+
+        /**
+         * The first message of a connection: `{"requestId": <last answered>, "protocol": 2, "clientKey": "<P-256
+         * key>"}`. The answer carries the host's key and version; both ends derive the connection's key. A session that
+         * already started also answers with the address and every view; one not made yet is made from the message
+         * after it.
+         *
+         * @return `false` when the message could not be handled
+         */
+        private fun handshake(from: WebSocketConnection, request: Map<String, Any?>): Boolean {
+            val version = RemoteProtocol.versionOf(request["protocol"])
+            if (version == null || version !in RemoteProtocol.SUPPORTED) {
+                LOG.warn(
+                    "Session {}: a client of protocol {} (this host speaks {})",
+                    RemoteAppSecurity.logName(appId), version, RemoteProtocol.SUPPORTED,
+                )
+                refuse(from, request)
+                return true
+            }
+
+            val key = try {
+                RemoteDataSecurity.agree(appId, request["clientKey"] as String)
+            } catch (invalid: IllegalArgumentException) {
+                LOG.warn("Session {}: the handshake brought a key the host cannot read ({})", RemoteAppSecurity.logName(appId), invalid.message)
+                // nothing more is ciphered with the key of the connection before: unless a newer connection took the
+                // session over meanwhile, and agreed on its own
+                synchronized(this) {
+                    if (isCurrent(from)) registry.get(appId)?.remote?.dataSecurity?.useKey(null)
+                }
+                closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
+                return true
+            }
+
+            val accepted = synchronized(this) {
+                // a connection a newer one replaced while this handshake was under way: its key and its socket stay
+                // out — the newer connection's handshake agrees on its own. In one step with the attach below, so a
+                // takeover coming now waits for it, and then lets go of this connection
+                if (!isCurrent(from)) return true
+                agreed = key
+                handshake = request
+                bootstrapDue = true
+
+                val existing = registry.get(appId)
+                if (existing != null) {
+                    existing.remote.extendLife()
+                    if (existing.remote.acceptHandshake(from, key, request)) {
+                        true
+                    } else {
+                        // let go of while this connection was coming: made anew from the next message
+                        registry.forgetClaimed(existing)
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
+            if (accepted) {
+                // its client is here again: with several instances, the others let go of their copy
+                registry.arrived(appId)
+                return true
+            }
+            // no session yet: it starts with the next message, which brings what the client keeps
+            val answer = LinkedHashMap<String, Any?>()
+            answer["requestId"] = RemoteProtocol.answeredIdOf(request) ?: 0L
+            if (request["ping"] == true) answer["ping"] = true
+            answer["serverKey"] = key.serverKey
+            answer["protocol"] = RemoteProtocol.VERSION
+            from.sendText(GSON.toJson(answer))
+            return true
+        }
+
+        /** Whether the message is the first after its connection's handshake: asked once. */
+        @Synchronized
+        private fun takeBootstrap(): Boolean = bootstrapDue.also { bootstrapDue = false }
+
+        @Synchronized
+        private fun hasHandshake(from: WebSocketConnection): Boolean = isCurrent(from) && agreed != null
+
+        /**
+         * A message after the handshake: to the session, made now from it if this host has none — with the
+         * connection's key, what the client keeps (when the message is the first after the handshake; otherwise what
+         * it keeps comes with its next one) and the address it is at.
+         *
+         * @return `false` when the message could not be handled
+         */
+        private fun deliver(from: WebSocketConnection, request: Map<String, Any?>): Boolean {
+            if (!hasHandshake(from)) {
+                // a connection that has not said who it is: it makes no session, and goes nowhere
+                refuse(from, request)
+                return true
+            }
+            val bootstrap = takeBootstrap()
+            val existing = registry.get(appId)
+            // the session on this connection; or one to attach it to: made now, or here already when its handshake was
+            // answered with none (another instance had it, or it was being let go of)
+            val app = existing?.takeIf { it.remote.isAttached(from) } ?: try {
+                make(from, request, bootstrap) ?: return true
+            } catch (full: CapacityExceededException) {
+                // the host has its most sessions alive: the client connects again later
+                LOG.warn("Session {} not made: {}", RemoteAppSecurity.logName(appId), full.message)
+                closeQuietly(from, RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, "capacity_exceeded")
+                return true
+            } catch (notMade: RuntimeException) {
+                // the application itself could not be made: its page connects again to make it
+                LOG.error("Making session {}", RemoteAppSecurity.logName(appId), notMade)
+                closeAsNotMade(from)
+                return false
+            }
+            app.remote.extendLife()
+            try {
+                app.remote.receive(from, request)
+            } catch (processingError: Exception) {
+                if (registry.get(appId) == null) {
+                    // a session that could not start was let go of: its connection closes, and the page connects again
+                    // with the same id, as after any drop — the message after its next handshake makes the session, with what the page
+                    // keeps and the address it is at. Before the test of a drop: a failure of the server's own sockets
+                    // (a database down) would pass for one
+                    app.alertUnexpectedError(LOG, "Could not start the session", processingError)
+                    closeAsNotMade(from)
+                    return false
+                }
+                if (isDisconnection(processingError)) {
+                    // the client went away under the answer: its next connection gets every view again
+                    LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(appId))
+                    return true
+                }
+                app.alertUnexpectedError(LOG, "Could not process the request", processingError)
+                return false
+            }
+            return true
+        }
+
+        /**
+         * The session of [request], made now if this host has none, attached to [from] with its key; `null` when [from]
+         * was replaced meanwhile. One let go of while it was found ([RemoteApplicationSupport.claimIfIdle]) leaves the
+         * registry, and the session is made anew.
+         */
+        private fun make(from: WebSocketConnection, request: Map<String, Any?>, bootstrap: Boolean): RemoteApplication? {
+            val key: RemoteDataSecurity.Agreed
+            val handshakeMessage: Map<String, Any?>
+            synchronized(this) {
+                key = agreed ?: return null
+                handshakeMessage = handshake ?: return null
+            }
+            val creation = HashMap(request)
+            (handshakeMessage["path"] as? String)?.let { creation.putIfAbsent("path", it) }
+            repeat(2) {
+                // a connection replaced, or closed, before the session is made makes none
+                if (!isCurrent(from)) return null
+                val app = registry.getOrCreate(appId, creation)
+                synchronized(this) {
+                    // in one step with a takeover: a connection that took the session over meanwhile goes through its
+                    // own handshake, and the session made waits for it as one whose socket closed
+                    if (!isCurrent(from)) {
+                        if (!app.keepsSessionWithoutConnection()) app.remote.shortenLife()
+                        return null
+                    }
+                    if (app.remote.begin(from, key, handshakeMessage, bootstrap)) return app
+                }
+                registry.forgetClaimed(app)
+            }
+            throw IllegalStateException("Session ${RemoteAppSecurity.logName(appId)} was let go of twice while it was made")
+        }
+
+        private fun closeAsNotMade(connection: WebSocketConnection) {
+            LOG.warn("Session {} could not be made: its client connects again to make it", RemoteAppSecurity.logName(appId))
+            closeQuietly(connection, RemoteProtocol.CLOSE_SESSION_NOT_MADE, "session_not_made")
+        }
+
+        fun onClose(closing: WebSocketConnection) {
+            // Leaves the endpoints only while this is still the session's connection, in one step with the check: a
+            // reconnection taking the endpoint over at the same time is either before it (and the close is ignored)
+            // or after it (and gets an endpoint of its own)
+            var closedActive = false
+            endpoints.computeIfPresent(appId) { _, current ->
+                synchronized(this) {
+                    if (current !== this || !isCurrent(closing)) {
+                        current
+                    } else {
+                        closedActive = true
+                        connection = null
+                        agreed = null
+                        handshake = null
+                        null
+                    }
+                }
+            }
+            if (!closedActive) {
+                LOG.debug("Ignoring close for a superseded WebSocket of session: {}", RemoteAppSecurity.logName(appId))
+                return
+            }
+
+            val app = registry.get(appId) ?: return
+            // the application lets go of this connection only: one a reconnection attached meanwhile stays
+            app.remote.detach(closing)
+            // a session that does not outlive its connection waits a moment for its client, from the endpoint's last
+            // one, even when that was not the one attached: the session may have been left on a socket that closed
+            // before (its handshake was still running when this one took its place), or never have had one. The
+            // cleanup releases it then, only if no open connection holds it, in one step with one attaching
+            if (!app.keepsSessionWithoutConnection()) {
+                app.remote.shortenLife()
+                LOG.debug("Session {} without a connection: released unless its client comes back", RemoteAppSecurity.logName(appId))
+            }
+            LOG.debug("WebSocket connection closed for session: {}", RemoteAppSecurity.logName(appId))
+        }
+
+        /**
+         * The message as the protocol defines it ([RemoteProtocol.malformed]); anything else is the client's mistake,
+         * discarded with one line in the log — not a failure of this host, and nothing the user did.
+         */
+        private fun parseRequest(text: String): Map<String, Any?>? {
+            val request: Map<String, Any?>? = try {
+                GSON.fromJson(text, REQUEST_TYPE.type)
+            } catch (parseError: RuntimeException) {
+                return discarded("not a JSON object: ${firstLine(parseError.message)}")
+            }
+            RemoteProtocol.malformed(request)?.let { return discarded(it) }
+            return request
+        }
+
+        private fun discarded(why: String): Map<String, Any?>? {
+            LOG.warn("Discarded a WebSocket message of session {}: {}", RemoteAppSecurity.logName(appId), why)
+            return null
+        }
+    }
+
+    /**
+     * The answer to a client this host cannot talk to — a handshake of a version it does not speak, or any message
+     * before an accepted handshake: the versions it speaks. Then its socket is closed.
+     */
+    private fun refuse(to: WebSocketConnection, request: Map<String, Any?>) {
+        val answer = linkedMapOf(
+            "requestId" to (RemoteProtocol.answeredIdOf(request) ?: 0L),
+            "error" to RemoteProtocol.UNSUPPORTED,
+            "protocols" to RemoteProtocol.SUPPORTED,
+        )
+        try {
+            to.sendText(GSON.toJson(answer))
+        } finally {
+            closeQuietly(to, RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
+        }
+    }
+
+    private fun closeQuietly(connection: WebSocketConnection, code: Int, reason: String) {
+        try {
+            connection.close(code, reason)
+        } catch (e: Exception) {
+            LOG.debug("Closing a connection with {}: {}", code, e.message)
+        }
+    }
+}

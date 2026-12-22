@@ -415,10 +415,11 @@ class RemoteApplicationSupport(
     private var dispatching = false
 
     /**
-     * A message that came on [connection], as the transport hands it over: read only if that connection is the
-     * session's. The connection becomes the session's with its handshake, here, in one step with the message — so a
-     * flush never reaches a connection before the answer to its handshake, and a message of a connection another one
-     * replaced is not read. Before its handshake, a connection is answered that the host cannot talk to it.
+     * A message that came on [connection], as [RemoteDispatcher] hands it over: read only if that connection is the
+     * session's — a message of a connection another one replaced is not read. A handshake handed here (as a test that
+     * drives a session without a socket does) makes the connection the session's, in one step with the message, so a
+     * flush never reaches a connection before the answer to its handshake; the dispatcher attaches it itself
+     * ([acceptHandshake], [begin]). Before its handshake, a connection is answered that the host cannot talk to it.
      *
      * @return `false` when the session was let go of meanwhile ([claimIfIdle]): the caller makes it anew
      */
@@ -436,6 +437,9 @@ class RemoteApplicationSupport(
     }
 
     private fun isClaimed(): Boolean = synchronized(connectionLock) { claimed }
+
+    /** Whether [connection] is the one attached. */
+    internal fun isAttached(connection: WebSocketConnection): Boolean = this.connection === connection
 
     /** Copies what the user typed into the scopes of the views, before the events of the same message. */
     private fun syncForms(request: Map<String, Any?>) {
@@ -705,20 +709,7 @@ class RemoteApplicationSupport(
             } catch (e: java.security.InvalidKeyException) {
                 throw invalidClientKey(e)
             }
-            // a new page counts its requests from the start
-            if (isNewPage(request)) processedRequestId = -1L
-            storageDue = true
-            // the new connection is told the address, whatever the one before was told
-            lastSentUri = null
-            // the list of the live views supersedes the releases, the ones written to the connection before included.
-            // A page that is not new holds views: of this session, or of one under its id that the host let go of (a
-            // drop, an expiry, a restart) and makes anew now — a release it never heard of; that one gets the list in
-            // the answer that starts it, after the views it brings. Only a new page holds none
-            releasedViews.clear()
-            activeViewsDue = !startDue || !isNewPage(request)
-            // a new connection gets every view again: what was sent to the one before may never have arrived (a send
-            // to a socket that is going away fails without a word), and a new page has none
-            updateAllViews()
+            handshakeTaken(request)
             return false
         }
 
@@ -805,26 +796,76 @@ class RemoteApplicationSupport(
         return requestId != null
     }
 
-    /**
-     * Whether the handshake [request] is of a page none of whose requests ran here: the session then counts requests
-     * from the start again (a page that reloads keeps its session, which may have run the requests of the page before).
-     *
-     * The page says so itself, in `newPage`. Without that field — a client from before it existed — a handshake that
-     * saw no request answered (`-1`) is taken for a new page; which is wrong for a page whose first requests ran but
-     * whose socket dropped before any answer reached it: counted from the start, its requests, sent again, would run
-     * again. With `newPage: false` the count is kept, and the answer tells that page the last request run.
-     */
-    private fun isNewPage(request: Map<String, Any?>): Boolean {
-        val stated = request["newPage"] as? Boolean
-        return stated ?: ((request["requestId"] as? Number)?.toDouble() == RemoteProtocol.NEW_PAGE.toDouble())
+    /** What a handshake [request] does to the session, once its connection's key is in place. */
+    private fun handshakeTaken(request: Map<String, Any?>) {
+        // a new page counts its requests from the start
+        if (isNewPage(request)) processedRequestId = -1L
+        storageDue = true
+        // the new connection is told the address, whatever the one before was told
+        lastSentUri = null
+        // the list of the live views supersedes the releases, the ones written to the connection before included.
+        // A page that is not new holds views: of this session, or of one under its id that the host let go of (a
+        // drop, an expiry, a restart) and makes anew now — a release it never heard of; that one gets the list in
+        // the answer that starts it, after the views it brings. Only a new page holds none
+        releasedViews.clear()
+        activeViewsDue = !startDue || !isNewPage(request)
+        // a new connection gets every view again: what was sent to the one before may never have arrived (a send
+        // to a socket that is going away fails without a word), and a new page has none
+        updateAllViews()
     }
 
-    /** The id an answer to [request] carries: its own — a handshake's may be the new page's `-1` —, or the last one's. */
-    private fun answeredIdOf(request: Map<String, Any?>): Long {
-        val raw = request["requestId"]
-        if ((raw as? Number)?.toDouble() == RemoteProtocol.NEW_PAGE.toDouble()) return RemoteProtocol.NEW_PAGE
-        return RemoteProtocol.requestIdOf(raw) ?: lastRequestId
+    /**
+     * The handshake [request] of [connection], whose key the dispatcher agreed ([key], and [serverKey] for the
+     * client): the connection is the session's from now on, and the answer carries the host's key and version.
+     *
+     * @return `false` when the session was let go of meanwhile ([claimIfIdle]): the dispatcher makes it anew
+     */
+    @Throws(IOException::class)
+    internal fun acceptHandshake(
+        connection: WebSocketConnection,
+        key: RemoteDataSecurity.Agreed,
+        request: Map<String, Any?>,
+    ): Boolean = messageLock.withLock {
+        if (!attach(connection)) return false
+        dataSecurity.useKey(key.key)
+        protocolAccepted = true
+        pendingProtocol = true
+        pendingServerKey = key.serverKey
+        handshakeTaken(request)
+        try {
+            respond(request = request, ranEvents = false)
+        } catch (e: Exception) {
+            throw IOException("Sending response", e)
+        }
+        true
     }
+
+    /**
+     * A session made from the first message after the handshake [handshake] of [connection], whose answer the
+     * dispatcher already sent with [key]'s host part: the connection is attached, and the session reads the message
+     * next ([receive]), with what the client keeps when [bootstrap] — the message is the first after the handshake —
+     * and otherwise with it still to come, in the next bootstrap.
+     *
+     * @return `false` when the session was let go of meanwhile ([claimIfIdle])
+     */
+    internal fun begin(
+        connection: WebSocketConnection,
+        key: RemoteDataSecurity.Agreed,
+        handshake: Map<String, Any?>,
+        bootstrap: Boolean,
+    ): Boolean = messageLock.withLock {
+        if (!attach(connection)) return false
+        dataSecurity.useKey(key.key)
+        protocolAccepted = true
+        handshakeTaken(handshake)
+        if (!bootstrap) storageDue = false
+        true
+    }
+
+    private fun isNewPage(request: Map<String, Any?>): Boolean = RemoteProtocol.isNewPage(request)
+
+    /** The id an answer to [request] carries: its own — a handshake's may be the new page's `-1` —, or the last one's. */
+    private fun answeredIdOf(request: Map<String, Any?>): Long = RemoteProtocol.answeredIdOf(request) ?: lastRequestId
 
     private fun discarded(what: String, e: ClientInputException) {
         LOG.warn("Session {}: discarded {} ({})", RemoteAppSecurity.logName(id), what, e.message)

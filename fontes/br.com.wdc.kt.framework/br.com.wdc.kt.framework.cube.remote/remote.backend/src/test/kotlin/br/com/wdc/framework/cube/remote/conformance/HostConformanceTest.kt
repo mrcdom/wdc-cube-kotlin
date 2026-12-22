@@ -10,19 +10,18 @@ import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
-import br.com.wdc.framework.cube.remote.RemoteProtocol
+import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.WebSocketConnection
-import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
 import java.io.File
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.junit.jupiter.api.DynamicTest
@@ -107,25 +106,37 @@ class HostConformanceTest {
         return files.map { file -> DynamicTest.dynamicTest(file.name) { run(JsonParser.parseString(file.readText()).asJsonObject) } }
     }
 
+    /** The socket of the session: what the host sends is recorded, and so is how it closed it. */
+    private class FakeConnection : WebSocketConnection {
+        val sent = ArrayList<String>()
+        val closes = ArrayList<Int>()
+
+        @Synchronized
+        override fun sendText(text: String) {
+            sent += text
+        }
+
+        @Synchronized
+        override fun close(code: Int, reason: String) {
+            closes += code
+        }
+    }
+
+    /** Through the host's [RemoteDispatcher], on a connection the test holds, as a WebSocket route hands it over. */
     private fun run(fixture: JsonObject) {
         val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
-        val app = registry.getOrCreate("conformance-${System.nanoTime()}", emptyMap()) as ConformanceApplication
-        val sent = ArrayList<String>()
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
+        val dispatcher = RemoteDispatcher(registry)
+        val appId = TEST_SECURITY.newSessionId()
+        val connection = FakeConnection()
+        dispatcher.connected(appId, connection)
         val matcher = FixtureMatcher()
         try {
             fixture["steps"].asJsonArray.forEachIndexed { index, element ->
                 val step = element.asJsonObject
-                val before = sent.size
-                // as the WebSocket route does: what is no message of the protocol is discarded before the session
-                val message = toMap(withClientKey(matcher.substitute(step["send"])))
-                if (RemoteProtocol.malformed(message) == null) app.remote.sendResponse(message)
-                val answers = sent.drop(before)
+                val sentBefore = connection.sent.size
+                val closesBefore = connection.closes.size
+                dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
+                val answers = connection.sent.drop(sentBefore)
                 try {
                     when {
                         step.has("expect") -> {
@@ -134,12 +145,15 @@ class HostConformanceTest {
                         }
                         step.has("expectNothing") -> if (answers.isNotEmpty()) fail("expected no answer, got $answers")
                     }
+                    if (step.has("expectClosed")) {
+                        assertEquals(listOf(step["expectClosed"].asInt), connection.closes.drop(closesBefore), "the close codes")
+                    }
                 } catch (e: AssertionError) {
                     throw AssertionError("step ${index + 1}: ${e.message}", e)
                 }
             }
         } finally {
-            app.release()
+            registry.get(appId)?.release()
         }
     }
 
@@ -152,8 +166,4 @@ class HostConformanceTest {
         }
         return obj
     }
-
-    /** The message as the WebSocket route gives it to the session: Gson's maps, numbers as doubles. */
-    private fun toMap(message: JsonElement): Map<String, Any?> =
-        Gson().fromJson(message, object : TypeToken<Map<String, Any?>>() {}.type)
 }

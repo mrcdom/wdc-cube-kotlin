@@ -72,9 +72,10 @@ class RemoteApplicationRegistry(
     fun applications(): List<RemoteApplication> = ArrayList(apps.values)
 
     /**
-     * The session [id], made on its first message ([request], the handshake): the application goes where the client is
-     * ([initialPath]) with the first message after it, which brings what the client kept in its storage. A host with
-     * its most sessions alive makes no more ([CapacityExceededException]).
+     * The session [id], made from the first message after its client's handshake ([request], which [RemoteDispatcher]
+     * gives the handshake's `path`): the application goes where the client is ([initialPath]) with that message, which
+     * brings what the client kept in its storage. A host with its most sessions alive makes no more
+     * ([CapacityExceededException]).
      */
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
         apps[id]?.let { return it }
@@ -227,6 +228,14 @@ class RemoteApplicationRegistry(
      */
     fun arrived(id: String) {
         if (apps.containsKey(id)) tellCreated(id)
+    }
+
+    /**
+     * [app], let go of while a connection was coming ([RemoteApplicationSupport.claimIfIdle]) and not out of the
+     * registry yet: it leaves now, and the connection makes the session anew.
+     */
+    internal fun forgetClaimed(app: RemoteApplication) {
+        apps.remove(app.remote.id, app)
     }
 
     /** The session was released ([RemoteApplicationSupport.release]). */

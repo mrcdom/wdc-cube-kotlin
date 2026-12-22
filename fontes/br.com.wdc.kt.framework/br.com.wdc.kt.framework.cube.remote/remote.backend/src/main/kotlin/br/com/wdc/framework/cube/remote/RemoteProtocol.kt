@@ -46,7 +46,8 @@ object RemoteProtocol {
 
     /**
      * The close code of a session that could not be made (its first navigation failed): the client reconnects, as
-     * after any drop, with the same id, and its next handshake makes the session again, with what it keeps.
+     * after any drop, with the same id, and the message after its next handshake makes the session again, with what it
+     * keeps.
      */
     const val CLOSE_SESSION_NOT_MADE = 1011
 
@@ -76,6 +77,30 @@ object RemoteProtocol {
         val d = (value as? Number)?.toDouble() ?: return null
         if (d != Math.rint(d) || d < Int.MIN_VALUE || d > Int.MAX_VALUE) return null
         return d.toInt()
+    }
+
+    /** Whether [request] is a handshake: a message with a `clientKey`. */
+    fun isHandshake(request: Map<String, Any?>): Boolean = (request["clientKey"] as? String)?.isNotBlank() == true
+
+    /**
+     * Whether the handshake [request] is of a page none of whose requests ran here: the session then counts requests
+     * from the start again (a page that reloads keeps its session, which may have run the requests of the page before).
+     *
+     * The page says so itself, in `newPage`. Without that field — a client from before it existed — a handshake that
+     * saw no request answered ([NEW_PAGE]) is taken for a new page; which is wrong for a page whose first requests ran
+     * but whose socket dropped before any answer reached it: counted from the start, its requests, sent again, would
+     * run again. With `newPage: false` the count is kept, and the answer tells that page the last request run.
+     */
+    fun isNewPage(request: Map<String, Any?>): Boolean {
+        val stated = request["newPage"] as? Boolean
+        return stated ?: ((request["requestId"] as? Number)?.toDouble() == NEW_PAGE.toDouble())
+    }
+
+    /** The id an answer to [request] carries, when it has one: its own, or [NEW_PAGE] for a new page's handshake. */
+    fun answeredIdOf(request: Map<String, Any?>): Long? {
+        val raw = request["requestId"]
+        if ((raw as? Number)?.toDouble() == NEW_PAGE.toDouble()) return NEW_PAGE
+        return requestIdOf(raw)
     }
 
     /**

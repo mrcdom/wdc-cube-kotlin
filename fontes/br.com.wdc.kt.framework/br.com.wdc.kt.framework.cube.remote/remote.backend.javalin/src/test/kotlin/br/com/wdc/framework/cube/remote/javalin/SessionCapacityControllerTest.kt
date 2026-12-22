@@ -108,6 +108,11 @@ class SessionCapacityControllerTest {
             socket.sendText("""{"requestId":-1,"ping":true,"clientKey":"$clientKey","protocol":2,"newPage":true}""", true)
                 .get(5, TimeUnit.SECONDS)
         }
+
+        /** The first message after the handshake: the one that makes the session. */
+        fun first() {
+            socket.sendText("""{"requestId":0,"storage":{}}""", true).get(5, TimeUnit.SECONDS)
+        }
     }
 
     @Test
@@ -115,6 +120,8 @@ class SessionCapacityControllerTest {
         val first = Client(TEST_SECURITY.newSessionId())
         first.hello()
         assertTrue("serverKey" in assertNotNull(first.received.poll(5, TimeUnit.SECONDS)))
+        first.first()
+        assertNotNull(first.received.poll(5, TimeUnit.SECONDS))
         assertTrue(registry.isFull)
 
         val refused = askForAnId()
@@ -125,8 +132,10 @@ class SessionCapacityControllerTest {
         val secondId = TEST_SECURITY.newSessionId()
         val second = Client(secondId)
         second.hello()
+        assertTrue("serverKey" in assertNotNull(second.received.poll(5, TimeUnit.SECONDS)), "its handshake is answered")
+        second.first()
         assertEquals(RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, second.closed.poll(5, TimeUnit.SECONDS))
-        assertNull(second.received.poll(100, TimeUnit.MILLISECONDS), "no answer to its handshake")
+        assertNull(second.received.poll(100, TimeUnit.MILLISECONDS), "no answer to the message that would make it")
         assertNull(registry.get(secondId), "no session made")
 
         // the first page goes away: its place is kept a moment for it, then freed

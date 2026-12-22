@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
@@ -143,6 +144,17 @@ class DispatcherControllerTest {
 
         fun next(): String? = received.poll(5, TimeUnit.SECONDS)
 
+        /**
+         * The handshake and the first message after it, which makes the session (with an empty storage): the answer to
+         * the second.
+         */
+        fun start(): String {
+            hello()
+            assertTrue("serverKey" in assertNotNull(next()))
+            send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
+            return assertNotNull(next())
+        }
+
         fun close() {
             try {
                 socket.sendClose(WebSocket.NORMAL_CLOSURE, "").get(5, TimeUnit.SECONDS)
@@ -192,8 +204,7 @@ class DispatcherControllerTest {
     @Test
     fun aClientThatReconnects_keepsItsSession_andTheLateCloseOfTheOldSocketDoesNotTakeItsNewOne() {
         val first = Client()
-        first.hello()
-        assertNotNull(first.next())
+        first.start()
         val session = assertNotNull(app())
         val heard = CopyOnWriteArrayList<String>()
         registry.onCreated { heard += it }.use {
@@ -224,8 +235,7 @@ class DispatcherControllerTest {
     @Test
     fun aSocketThatConnectsAndGoesAwayBeforeItsHandshake_leavesNoDeadConnectionAttached() {
         val first = Client()
-        first.hello()
-        assertNotNull(first.next())
+        first.start()
         val session = assertNotNull(app())
 
         // a second socket takes the session's place and closes without a word; the first one's close comes after
@@ -237,14 +247,11 @@ class DispatcherControllerTest {
         assertNull(session.remote.wsSession, "nothing attached: the session can expire")
         assertSame(session, app(), "and it waits for its client, as a signed-in user's does")
 
-        // the client comes back, and gets every view with the first message after its handshake, which starts the
-        // session (none came before)
+        // the client comes back, and gets every view in the answer to its handshake
         val third = Client()
-        third.hello(requestId = -1)
-        assertNotNull(third.next())
-        third.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
+        third.hello(requestId = 0)
         val answer = assertNotNull(third.next())
-        assertTrue("0123456789ab:1" in answer, answer)
+        assertTrue("serverKey" in answer && "0123456789ab:1" in answer, answer)
         third.close()
     }
 
@@ -293,15 +300,16 @@ class DispatcherControllerTest {
         beforeMaking = { if (fails) throw IllegalStateException("cannot be made") }
         val client = Client()
         client.hello()
+        assertTrue("serverKey" in assertNotNull(client.next()), "the handshake is answered before any session")
+        client.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
 
         assertEquals(1011, client.closed.poll(5, TimeUnit.SECONDS))
         assertNull(app())
 
         fails = false
         val again = Client()
-        again.hello()
-        assertNotNull(again.next(), "the next handshake makes it")
-        assertNotNull(app())
+        again.start()
+        assertNotNull(app(), "the next connection makes it")
     }
 
     @Test
@@ -322,7 +330,7 @@ class DispatcherControllerTest {
 
     @Test
     fun aHandshakeStillRunningWhenAnotherSocketTakesItsPlace_leavesNoSessionThatNeverExpires() {
-        // the first socket's handshake makes the session, and is held there
+        // the first message after the first socket's handshake makes the session, and is held there
         val making = CountDownLatch(1)
         val goOn = CountDownLatch(1)
         beforeMaking = {
@@ -331,15 +339,19 @@ class DispatcherControllerTest {
         }
         val first = Client()
         first.hello()
+        assertNotNull(first.next())
+        first.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
         assertTrue(making.await(5, TimeUnit.SECONDS))
 
         // meanwhile a second socket takes the session's place: the first one is closed
         val second = Client()
         assertEquals(4004, first.closed.poll(5, TimeUnit.SECONDS))
 
-        // the handshake goes on, and attaches a connection that is gone; then the second socket goes away too
+        // the making goes on, and leaves the session with no connection: the first socket is no longer the session's;
+        // then the second socket goes away too
         goOn.countDown()
-        waitUntil("the handshake of the first socket ended") { app()?.remote?.wsSession != null }
+        waitUntil("the session is made") { app() != null }
+        assertNull(app()!!.remote.wsSession, "the replaced socket is not attached")
         second.close()
 
         // no close will ever let go of that connection: the session expires all the same, as one with none does
@@ -361,11 +373,9 @@ class DispatcherControllerTest {
         assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "a client the host cannot talk to is closed")
         assertNull(app(), "a connection that has not said who it is makes no session")
 
-        // a handshake does, and the session goes a moment after the socket
+        // a handshake and the message after it do, and the session goes a moment after the socket
         val next = Client()
-        next.hello()
-        assertTrue("serverKey" in assertNotNull(next.next()))
-        assertNotNull(app())
+        next.start()
         val session = assertNotNull(app())
         next.close()
         waitForTheGrace(session)
@@ -418,8 +428,7 @@ class DispatcherControllerTest {
     fun aSessionThatDoesNotOutliveItsConnection_waitsAMomentForItsClient_andIsReleasedPastIt() {
         outlivesItsConnection = false
         val client = Client()
-        client.hello()
-        assertNotNull(client.next())
+        client.start()
         val session = assertNotNull(app())
 
         client.close()
@@ -435,8 +444,7 @@ class DispatcherControllerTest {
     fun aSessionThatDoesNotOutliveItsConnection_isTheOneItsClientFinds_whenItComesBackInTime() {
         outlivesItsConnection = false
         val client = Client()
-        client.hello()
-        assertNotNull(client.next())
+        client.start()
         val session = assertNotNull(app())
         client.close()
         waitForTheGrace(session)
@@ -473,13 +481,13 @@ class DispatcherControllerTest {
     @Test
     fun aFailureOfTheSocketItself_isToldApartFromOneOfTheSession() {
         // the client went away: routine, and its user gets no alert once back
-        assertTrue(DispatcherHandler.isDisconnection(IOException("Broken pipe")))
-        assertTrue(DispatcherHandler.isDisconnection(RuntimeException("writing", ClosedChannelException())))
-        assertTrue(DispatcherHandler.isDisconnection(IOException("Sending response", IOException("Connection reset"))))
+        assertTrue(RemoteDispatcher.isDisconnection(IOException("Broken pipe")))
+        assertTrue(RemoteDispatcher.isDisconnection(RuntimeException("writing", ClosedChannelException())))
+        assertTrue(RemoteDispatcher.isDisconnection(IOException("Sending response", IOException("Connection reset"))))
 
         // what failed while the session answered comes wrapped in an IOException that is not the socket's
-        assertTrue(!DispatcherHandler.isDisconnection(IOException("Sending response", IllegalStateException("the application's own"))))
-        assertTrue(!DispatcherHandler.isDisconnection(IllegalStateException("the application's own")))
-        assertTrue(!DispatcherHandler.isDisconnection(null))
+        assertTrue(!RemoteDispatcher.isDisconnection(IOException("Sending response", IllegalStateException("the application's own"))))
+        assertTrue(!RemoteDispatcher.isDisconnection(IllegalStateException("the application's own")))
+        assertTrue(!RemoteDispatcher.isDisconnection(null))
     }
 }

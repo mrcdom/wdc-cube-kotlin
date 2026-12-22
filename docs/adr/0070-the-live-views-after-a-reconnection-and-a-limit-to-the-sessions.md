@@ -1,7 +1,7 @@
 # 0070. The live views after a reconnection, and a limit to the sessions
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted. Since [0082](0082-the-hosts-protocol-is-in-its-core-and-a-session-is-made-from-the-first-message.md) the host fixtures it names are `host/09-active-views.json` and `host/10-active-views-of-a-session-made-anew.json`, and the `4003` comes after the handshake's answer, from the message that would make the session.
 
 ## Context
 

@@ -37,6 +37,9 @@ class RemoteDataSecurity(private val sessionId: String) {
         const val INFO = "wdc-cube-remote/aes-256-gcm/v1"
 
         private const val CURVE = "secp256r1"
+
+        /** The key of a connection of session [sessionId] whose client sent [clientKey] ([Agreement.agree]). */
+        internal fun agree(sessionId: String, clientKey: String): Agreed = Agreement.agree(sessionId, clientKey)
         private const val TAG_BITS = 128
     }
 
@@ -54,27 +57,70 @@ class RemoteDataSecurity(private val sessionId: String) {
     }
 
     /**
+     * Uses [key], agreed by the dispatcher in a connection's handshake ([agree]), from now on; `null` forgets the one
+     * before, and nothing is ciphered until the next handshake.
+     */
+    internal fun useKey(key: ByteArray?) {
+        secret = key?.let { SecretKeySpec(it, "AES") }
+    }
+
+    /**
      * Agrees on the session's key with the client's public key ([clientKey], Base64 SPKI of a P-256 key) and returns
      * the host's public key for the client, in the same form. A later handshake (a reconnection) replaces the key.
      */
     fun handshake(clientKey: String): String {
-        val keyFactory = KeyFactory.getInstance("EC")
-        val clientPublic = keyFactory.generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(clientKey)))
+        val agreed = agree(sessionId, clientKey)
+        useKey(agreed.key)
+        return agreed.serverKey
+    }
 
-        val generator = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec(CURVE), random) }
-        val serverPair = generator.generateKeyPair()
-        val serverPublic = serverPair.public as ECPublicKey
-        require(clientPublic is ECPublicKey && clientPublic.params.order == serverPublic.params.order) {
-            "The client's key is not a P-256 key"
+    /** The AES key both ends derive in a handshake, and the host's public key that goes to the client. */
+    class Agreed internal constructor(internal val key: ByteArray, val serverKey: String)
+
+    // :: The agreement, as the dispatcher runs it before a session exists
+
+    internal object Agreement {
+        private val random = SecureRandom()
+
+        /**
+         * The key of a connection of session [sessionId] whose client sent [clientKey].
+         *
+         * @throws IllegalArgumentException if [clientKey] is not a P-256 public key in Base64 SPKI
+         */
+        fun agree(sessionId: String, clientKey: String): Agreed {
+            val clientPublic = try {
+                KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(clientKey)))
+            } catch (e: java.security.spec.InvalidKeySpecException) {
+                throw IllegalArgumentException("The client's key is not a public key", e)
+            }
+            val generator = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec(CURVE), random) }
+            val serverPair = generator.generateKeyPair()
+            val serverPublic = serverPair.public as ECPublicKey
+            require(clientPublic is ECPublicKey && clientPublic.params.order == serverPublic.params.order) {
+                "The client's key is not a P-256 key"
+            }
+            val shared = try {
+                KeyAgreement.getInstance("ECDH").run {
+                    init(serverPair.private)
+                    doPhase(clientPublic, true)
+                    generateSecret()
+                }
+            } catch (e: java.security.InvalidKeyException) {
+                throw IllegalArgumentException("The client's key does not agree with a P-256 key", e)
+            }
+            return Agreed(
+                key = hkdf(ikm = shared, salt = sessionId.toByteArray(StandardCharsets.UTF_8)),
+                serverKey = Base64.getEncoder().encodeToString(serverPublic.encoded),
+            )
         }
 
-        val shared = KeyAgreement.getInstance("ECDH").run {
-            init(serverPair.private)
-            doPhase(clientPublic, true)
-            generateSecret()
+        /** HKDF-SHA256 (RFC 5869) for a 32-byte key: one block of expansion. */
+        private fun hkdf(ikm: ByteArray, salt: ByteArray): ByteArray {
+            fun hmac(key: ByteArray, data: ByteArray) =
+                Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
+            val prk = hmac(salt, ikm)
+            return hmac(prk, INFO.toByteArray(StandardCharsets.UTF_8) + byteArrayOf(1))
         }
-        secret = SecretKeySpec(hkdf(ikm = shared, salt = sessionId.toByteArray(StandardCharsets.UTF_8)), "AES")
-        return Base64.getEncoder().encodeToString(serverPublic.encoded)
     }
 
     /** Ciphers [binData] with a new random IV, which goes in front of the result. */
@@ -109,12 +155,4 @@ class RemoteDataSecurity(private val sessionId: String) {
     }
 
     private fun key(): SecretKeySpec = secret ?: throw IllegalStateException("No session key yet: the handshake did not run")
-
-    /** HKDF-SHA256 (RFC 5869) for a 32-byte key: one block of expansion. */
-    private fun hkdf(ikm: ByteArray, salt: ByteArray): ByteArray {
-        fun hmac(key: ByteArray, data: ByteArray) =
-            Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
-        val prk = hmac(salt, ikm)
-        return hmac(prk, INFO.toByteArray(StandardCharsets.UTF_8) + byteArrayOf(1))
-    }
 }

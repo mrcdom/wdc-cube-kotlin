@@ -3,19 +3,21 @@ package br.com.wdc.framework.cube.remote.javalin
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteProtocol
+import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import io.javalin.config.JavalinConfig
 import io.javalin.websocket.WsCloseContext
 import io.javalin.websocket.WsConnectContext
 import io.javalin.websocket.WsErrorContext
 import io.javalin.websocket.WsMessageContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
- * The WebSocket of the remote clients, `ws://…/dispatcher/{id}`: one [DispatcherHandler] per session id, which checks
- * the id's signature on connect and hands each message to the session of [registry].
+ * The WebSocket of the remote clients, `ws://…/dispatcher/{id}`, on Javalin: it hands each socket, each message and
+ * each close to the [RemoteDispatcher] of [registry], which holds the protocol. What is Javalin's stays here: the
+ * route, the automatic pings, and one [JavalinWebSocketConnection] per socket, handed over for each of its callbacks.
  */
-class DispatcherController(private val registry: RemoteApplicationRegistry) {
+class DispatcherController(registry: RemoteApplicationRegistry) {
 
     companion object {
         private val LOG = Log.getLogger("DispatcherController")
@@ -32,25 +34,17 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
         }
     }
 
-    private val handlers = ConcurrentHashMap<String, DispatcherHandler>()
+    private val dispatcher = RemoteDispatcher(registry)
+
+    /** The connection of each open socket, by its Javalin id: one object for all of its callbacks. */
+    private val connections = ConcurrentHashMap<String, JavalinWebSocketConnection>()
 
     private fun onConnect(ctx: WsConnectContext) {
         try {
-            val sessionId = ctx.pathParam("id")
-            // the id the page got from the host: a random part and the host's signature of it. A socket of any other
-            // id is closed before it takes a handler: it must not replace the connection of a session it is not of
-            if (sessionId.isBlank() || !registry.security.isSessionId(sessionId)) {
-                LOG.warn("WebSocket connection rejected: invalid session ID signature")
-                ctx.closeSession(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
-                return
-            }
-            // The connection takes the session's handler over in the same step that finds it: a close of the previous
-            // connection, coming at the same time, then sees it superseded and leaves the handler in place
-            val handler = handlers.compute(sessionId) { id, current ->
-                (current ?: DispatcherHandler(id, registry)).also { it.takeOver(ctx) }
-            }!!
-            handler.onConnectOpen(ctx)
-            LOG.debug("WebSocket dispatcher connected for session: {}", RemoteAppSecurity.logName(sessionId))
+            val connection = JavalinWebSocketConnection(ctx)
+            connections[ctx.sessionId()] = connection
+            ctx.enableAutomaticPings(15, TimeUnit.SECONDS)
+            dispatcher.connected(ctx.pathParam("id"), connection)
         } catch (e: Exception) {
             LOG.error("Error during WebSocket connect", e)
             try {
@@ -63,8 +57,9 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
 
     private fun onMessage(ctx: WsMessageContext) {
         try {
-            // only a connection makes a handler: a message of one already closed finds none
-            handlers[ctx.pathParam("id")]?.onMessage(ctx)
+            // a message of a socket already closed finds no connection
+            val connection = connections[ctx.sessionId()] ?: return
+            dispatcher.received(ctx.pathParam("id"), connection, ctx.message())
         } catch (e: Throwable) {
             LOG.error("Error during WebSocket message", e)
         }
@@ -72,15 +67,29 @@ class DispatcherController(private val registry: RemoteApplicationRegistry) {
 
     private fun onClose(ctx: WsCloseContext) {
         try {
-            handlers[ctx.pathParam("id")]?.onClose(ctx, handlers)
+            ctx.disableAutomaticPings()
+            val connection = connections.remove(ctx.sessionId()) ?: return
+            dispatcher.closed(ctx.pathParam("id"), connection)
         } catch (e: Exception) {
             LOG.warn("Error during WebSocket close", e)
         }
     }
 
+    /**
+     * The connection failed: under a write or a read (the client went away, the network dropped it), by its idle
+     * timeout, or on a frame the client got wrong (too large, not UTF-8). All of it is the connection's, routine or
+     * the client's mistake — nothing failed in the session, and its user, once reconnected, gets no alert.
+     */
     private fun onError(ctx: WsErrorContext) {
         try {
-            handlers[ctx.pathParam("id")]?.onError(ctx)
+            ctx.disableAutomaticPings()
+            val error = ctx.error()
+            val appId = RemoteAppSecurity.logName(ctx.pathParam("id"))
+            if (RemoteDispatcher.isDisconnection(error)) {
+                LOG.debug("WebSocket closed abruptly for session {}: {}", appId, error?.message)
+            } else {
+                LOG.warn("WebSocket error for session {}: {}", appId, error?.toString())
+            }
         } catch (e: Exception) {
             LOG.error("Error in WebSocket error handler", e)
         }

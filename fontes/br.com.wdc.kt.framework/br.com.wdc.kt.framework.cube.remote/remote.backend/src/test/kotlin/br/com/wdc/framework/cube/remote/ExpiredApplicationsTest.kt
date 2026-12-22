@@ -209,7 +209,7 @@ class ExpiredApplicationsTest {
         val made = ArrayList<StuckApplication>()
         val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
 
-        // made by the handshake, it starts with the first message after it
+        // made for the handshake, it starts with the first message after it
         val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication
         app.remote.wsSession = object : WebSocketConnection {
             override fun close(code: Int, reason: String) {}
