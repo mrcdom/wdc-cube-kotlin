@@ -78,7 +78,8 @@ class StoreSession(private val actions: () -> ActionRunner) {
             throw refused
         }
         if (!response.serverIsAuthentic(signedIn.serverSignature.orEmpty())) {
-            quietlySignOut(signedIn.refreshToken)
+            // the persistent sign-in it made too: the client throws it away with the rest
+            quietlySignOut(signedIn.refreshToken, signedIn.persistentToken)
             throw IllegalStateException("The server could not prove it holds the user's credentials")
         }
         start(signedIn)

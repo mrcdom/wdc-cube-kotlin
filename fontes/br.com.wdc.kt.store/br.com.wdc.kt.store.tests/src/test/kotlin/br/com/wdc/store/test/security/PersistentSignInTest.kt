@@ -110,15 +110,41 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aSignInThatEndsAfterTheRelease_isSignedOutAsItEnds(): Unit = runBlocking {
-        // the activity was destroyed while the sign-in was on its way: the session it opens is of no use
+    fun aSignInThatEndsAfterTheRelease_isSignedOutAsItEnds_withThePersistentSignInItMade(): Unit = runBlocking {
+        // the window closed while the sign-in was on its way: no client is left to use its session, nor to keep the
+        // persistent sign-in it made
+        LoginKeys(app).flip()
+        val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         app.release()
         assertNull(app.releaseSignOut, "no session yet")
-        signIn()
+        login.scope.userName = "fulano"
+        login.scope.password = "fulano"
+        login.scope.onEnter()
 
         assertNotNull(app.releaseSignOut, "the session that opened after the release").join()
+        assertNull(app.subject, "no one is signed in on the released application")
+        assertNull(login.scope.error, "and the login reports no failure")
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertEquals(0, persistentSignInsOfFulano(), "the persistent sign-in it made ends too")
+        assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "and the client keeps no token")
+    }
+
+    @Test
+    fun aResumeThatEndsAfterTheRelease_isSignedOutAsItEnds_andTheClientKeepsItsToken(): Unit = runBlocking {
+        signIn()
+        val token = keptToken()
+        app.release()
+        assertNotNull(app.releaseSignOut).join()
+
+        // the next run is released while it resumes: its session ends, and the token it resumed with stays good
+        val nextRun = RootPresenterMock(sessionStore, persistentStore)
+        nextRun.release()
+        nextRun.resumeSession()
+
+        assertNotNull(nextRun.releaseSignOut, "the session that opened after the release").join()
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
         assertEquals(1, persistentSignInsOfFulano(), "the persistent sign-in stays")
+        assertEquals(token, persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
     }
 
     @Test
