@@ -5,11 +5,11 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Delivery
-import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
@@ -18,7 +18,6 @@ import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
 import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
 import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
-import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
 import br.com.wdc.store.presentation.presenter.fetchPurchases
@@ -78,16 +77,15 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     }.complementary()
 
     init {
-        scope.onExit = action(1) { askToExit() }
-        scope.onOpenCart = action(2) { onOpenCart() }
+        scope.onExit.bind { askToExit() }
+        scope.onOpenCart.bind { onOpenCart() }
 
-        products.onOpenProduct = actionOf(1, FormParam.long("p.productId"), target = products) { onOpenProduct(it) }
+        products.onOpenProduct.bind { onOpenProduct(it) }
 
         // not navigations: the guard republishes the address, which follows the page
-        purchases.onOpenReceipt = actionOf(1, FormParam.long("p.purchaseId"), target = purchases) { onOpenReceipt(it) }
-        purchases.onPageChange = actionOf(2, FormParam.int("p.page"), target = purchases) { onPageChange(it) }
-        purchases.onItemSizeCapacityChanged =
-            actionOf(3, FormParam.int("p.capacity"), target = purchases) { onItemSizeCapacityChanged(it) }
+        purchases.onOpenReceipt.bind { onOpenReceipt(it) }
+        purchases.onPageChange.bind { onPageChange(it) }
+        purchases.onItemSizeCapacityChanged.bind { onItemSizeCapacityChanged(it) }
     }
 
     // :: Cube API

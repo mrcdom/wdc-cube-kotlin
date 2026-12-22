@@ -1,7 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
-import br.com.wdc.framework.cube.Action
-import br.com.wdc.framework.cube.ActionOf
+import br.com.wdc.framework.cube.Event
+import br.com.wdc.framework.cube.EventOf
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
@@ -27,8 +28,8 @@ class HomeScope : Scope() {
     var cartItemCount: Int by field(0)
     var error: ScopeError<Message>? by field(null)
 
-    var onOpenCart: Action = Action.NOOP
-    var onExit: Action = Action.NOOP
+    val onExit: Event = event(1)
+    val onOpenCart: Event = event(2)
 }
 
 /** The home's products panel: the catalog, without descriptions. */
@@ -41,7 +42,7 @@ class ProductsPanelScope : Scope() {
 
     var products: List<ProductInfo>? by field(null)
 
-    var onOpenProduct: ActionOf<Long?> = ActionOf.noop()
+    val onOpenProduct: EventOf<Long?> = eventOf(1, FormParam.long("p.productId"))
 }
 
 /** The home's purchases panel: one page of the user's statement. */
@@ -57,7 +58,7 @@ class PurchasesPanelScope : Scope() {
     var pageSize: Int by field(-1)
     var totalCount: Int by field(0)
 
-    var onOpenReceipt: ActionOf<Long?> = ActionOf.noop()
-    var onPageChange: ActionOf<Int?> = ActionOf.noop()
-    var onItemSizeCapacityChanged: ActionOf<Int?> = ActionOf.noop()
+    val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.long("p.purchaseId"))
+    val onPageChange: EventOf<Int?> = eventOf(2, FormParam.int("p.page"))
+    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.int("p.capacity"))
 }

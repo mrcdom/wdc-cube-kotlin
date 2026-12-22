@@ -18,8 +18,7 @@ class GuardPlacesTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(rootContent())
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
         RestrictedViewMock.cast(rootContent())
     }
 

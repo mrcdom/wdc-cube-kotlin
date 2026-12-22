@@ -272,7 +272,7 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 - **`scopes`**: only the views that changed (dirty tracking); each goes whole the first time its view writes it, and after that as a patch of the fields changed since the view's previous write (`"~": true`): the client merges it field by field — a field present replaces the one before, `null` removes it, an absent one stays. A field the whole scope would leave out goes as `null` in a patch, under the name it would use (`contentViewId`). A field drawn again with the value it holds (`Scope.touch`) goes alone in the patch. The whole scope goes again on a change no field sees (`Scope.changed()`), when the client may have lost what it had (a new connection, an answer that did not go, an event to a view it should no longer have), and when what it sent was not taken (the view drawn again as the host has it). A view with nothing to patch writes nothing.
 - **`uri`**: the current navigation fragment, signed (for the browser history: the page's first address and the answer to a Back or Forward take the place of the browser's entry, any other address is a new entry, and the address the page is at adds none; while a Back or Forward waits for its answer, an address from before that answer changes nothing); in the first message after the host published it again (a navigation, an action, a load's answer), in one whose address changed, in the answer to the message that starts a session and in the answer to a handshake on a started session (not in the answer to a session's first handshake), not in a keep-alive's answer or a push of views alone (ADR 0055)
 - **`pending`**: after `uri`; `true` while a load off the turn of the actions is still on its way (the Home's products, ADR 0050), and `false` once in the first message after the last one is answered — with no `scopes` if nothing else changed; left out otherwise. Both bridges hold a message that says `pending: true` and brings a `uri`, keeping the previous screen and the page busy, along with the messages after it; they draw them all together, in order, when one without `pending: true` comes, after 1 second, or when the socket fails or closes, so the user does not see an empty screen first (ADR 0051). Which loads count is the presenter's to say: a load that only completes the screen (`Delivery.complementary()`, as the Home's purchase history) does not make the host say `pending`, and is drawn when it comes (ADR 0055)
-- **Fields**: in the scope's declaration order, after `#` (the view instance; a name no field of a scope can have, unlike `id`); `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` (the login's password) never go
+- **Fields**: in the scope's declaration order, after `#` (the view instance; a name no field of a scope can have, unlike `id`); `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` never go, nor the scope's events (the login's password is no field: it is an argument of the login's event)
 - **References between views**: `*ViewId` fields point to other views, `*ViewIds` fields to a list of views (the cart rows, `rowsViewIds`, empty included). A view created while writing a message (a scope sent for the first time) goes out in the same message
 - **`storage`**: what the application changed in the page's storage since the last message, by scope, each value ciphered with the connection's key, `null` for a removal; never in a handshake's answer (above)
 - **`activeViews`**: once, in the first answer after a handshake on a session that had started, or of a page that is not new, the ids of every view the server has. A `releasedViews` sent on the socket that dropped may have been lost with it: the client drops every view it has that is not listed (the browser's view excepted), as if it had been released ([ADR 0070](adr/0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md)).
@@ -307,7 +307,7 @@ class RemoteStoreApplication(id: String) : StoreApplication(), RemoteApplication
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
     override fun clientSessionStore() = remote.clientStorage.session()        // the tab's, in the user's browser: the cart
     override fun clientPersistentStore() = remote.clientStorage.persistent()  // the site's: the persistent sign-in (secure view)
-    override fun b64Decipher(b64Text: String) = remote.dataSecurity.b64Decipher(b64Text)
+    override fun decipherClientValue(text: String) = remote.dataSecurity.b64Decipher(text)  // a ciphered event value: the password
     override fun updateHistory() = remote.updateHistory()
     override fun deliveriesSettled() = remote.deliveriesSettled()   // the loads off the turn answered: `pending: false`
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
@@ -365,17 +365,21 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
 
 Each view keeps the views its fields refer to, by field, as its writes left them (`children`) and those that refer to it (`holders`); one is **released only when no view holds it**: it takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the session's maps and the dirty set (`forgetView`), and its id is queued for the client (`removeView` → `releasedViews` in the next message); then the views it held are dropped in cascade. A view released while an earlier one was being written is skipped by the flush. When the session ends, `RemoteStoreApplication.release()` releases the browser's view and the cascade takes the rest. The presenters take no part. `RemoteViewReleaseTest` covers this.
 
-The event codes live in the presenter, next to the action they fire, with how to read their values from the form data:
+The event codes live in the scope, which declares each event with how to read its values from the form data; the presenter binds a body to it ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
+// ProductScope
+val onOpenProducts = event(1)
+val onAddToCart = eventOf(2, FormParam.int("p.quantity"))
+
 // ProductPresenter
-scope.onOpenProducts = action(1) { onOpenProducts() }
-scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
+scope.onOpenProducts.bind { onOpenProducts() }
+scope.onAddToCart.bind { onAddToCart(it) }
 ```
 
-The login's values arrive by sync, not as form parameters of the event, and the presenter copies them into the scope (`scope.onSync(::sync)` in `LoginPresenter`). The password goes ciphered with the session key; the presenter deciphers it with `app.b64Decipher`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`). The server applies the sync before it dispatches the events, so the presenter binds the action like any other: `scope.onEnter = action(1) { onEnter() }`, reading the user name and password from the scope.
+The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. The user name also comes by sync (`scope.onSync(::sync)` in `LoginPresenter`), which the server applies before it dispatches the events, so a failed sign-in still shows what was typed.
 
-The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose actions `RemoteBrowserPresenter` binds with their codes like any presenter; the presentation knows nothing of it.
+The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose events (the alert's OK, the keep-alive, the start and the history's changes) `RemoteBrowserPresenter` binds like any presenter; the presentation knows nothing of it.
 
 **Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `error` is a `ScopeError` and goes as `{"code": …, "message": {"key": …, "args": {…}}}` (left out when there is none), and the root's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); and -2, an address that could not be reached (the Store's clients know it, `browser.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (the text of its code for an action's failure, `apiError.*`; else `error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)`, `setTakenOverMessage` and `setInsecureMessage` in TypeScript; English by default): the Store passes `browser.outdated`, `browser.takenOver` and `browser.insecure`.
 
@@ -385,7 +389,7 @@ The mapping between hexadecimal View IDs and views is fixed and shared between c
 |------|---------|---------------|-------------------|--------|
 | Browser | `7b32e816a191` | BrowserView.tsx | `RemoteViewImpl` (`BrowserScope`, actions bound by `RemoteBrowserPresenter`; instance `:0`) | 1 alert OK, 2 keep-alive, -1 start (`p.path`), -2 history changed (`p.path`) |
 | Root | `f2d345c4a610` | RootView.tsx | `RemoteViewImpl` (`RootScope`) | |
-| Login | `c677cda52d14` | LoginView.tsx | `RemoteViewImpl` (`LoginScope`; `LoginPresenter` deciphers the password on sync) | 1 enter |
+| Login | `c677cda52d14` | LoginView.tsx | `RemoteViewImpl` (`LoginScope`; the password is an argument of its event, which the application deciphers) | 1 enter |
 | Home | `473dbdd7a36a` | HomeView.tsx | `RemoteViewImpl` (`HomeScope`) | 1 exit (asks first: a confirmation), 2 open cart |
 | Cart | `7eb485e5f843` | CartView.tsx | `RemoteViewImpl` (`CartScope`) | 1 buy, 3 open products |
 | Cart row | `c8a1f0e2b7d4` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove (asks first: a confirmation), 2 quantity (`p.quantity`) |
@@ -396,7 +400,7 @@ The mapping between hexadecimal View IDs and views is fixed and shared between c
 | Confirm | `3c7f1a9d5e20` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; vid `RemoteStoreApplication.CONFIRM_VID`) | 1 yes, 2 no (also Escape or a click outside) |
 | Alert | `a1e27b04c9d6` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; vid `RemoteStoreApplication.ALERT_VID`) | 1 close (OK, Escape or a click outside) |
 
-The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run actions the `HomePresenter` bound with `target = products` / `target = purchases`. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
+The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run the events the segments declare, which the `HomePresenter` bound. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
 
 The confirmations and alerts the presenters ask for (`StoreApplication.dialogs`, the framework's `Dialogs`) go in the root's `dialog` field, one at a time, so the root goes out with `dialogViewId`; both clients draw that view as a modal over the content. Their `title` and `message` are catalog messages (`{"key", "args"}`; without a title the client uses `dialog.confirmTitle`, or `dialog.alertTitleInfo|Success|Warning|Error` by the alert's `severity`, sent by its name), and their buttons are `dialog.no`, `dialog.yes` and `common.ok`.
 
@@ -591,10 +595,9 @@ sequenceDiagram
     Disp->>LView: syncClientToServer(formData)
     LView->>LPres: scope.sync(formData) → onSync
     LPres->>LPres: scope.userName = admin
-    LPres->>LPres: scope.password = app.b64Decipher(AES)
 
-    Disp->>LView: submit(eventCode=1, ...)
-    LView->>LPres: scope.dispatch(1) → scope.onEnter()
+    Disp->>LView: submit(eventCode=1, formData)
+    LView->>LPres: scope.dispatch(1, formData) → onEnter(userName, app.decipherClientValue(AES))
 
     LPres->>URepo: app.signIn(admin, password)
     Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it opens is the app's

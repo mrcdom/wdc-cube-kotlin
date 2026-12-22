@@ -11,16 +11,12 @@ public final class br/com/wdc/framework/cube/remote/BrowserScope : br/com/wdc/fr
 	public fun <init> ()V
 	public final fun getAlertMessage ()Lbr/com/wdc/framework/cube/remote/BrowserAlert;
 	public final fun getContent ()Lbr/com/wdc/framework/cube/Scope;
-	public final fun getOnAlertOk ()Lbr/com/wdc/framework/cube/Action;
-	public final fun getOnHistoryChanged ()Lbr/com/wdc/framework/cube/ActionOf;
-	public final fun getOnKeepAlive ()Lbr/com/wdc/framework/cube/Action;
-	public final fun getOnStart ()Lbr/com/wdc/framework/cube/ActionOf;
+	public final fun getOnAlertOk ()Lbr/com/wdc/framework/cube/Event;
+	public final fun getOnHistoryChanged ()Lbr/com/wdc/framework/cube/EventOf;
+	public final fun getOnKeepAlive ()Lbr/com/wdc/framework/cube/Event;
+	public final fun getOnStart ()Lbr/com/wdc/framework/cube/EventOf;
 	public final fun setAlertMessage (Lbr/com/wdc/framework/cube/remote/BrowserAlert;)V
 	public final fun setContent (Lbr/com/wdc/framework/cube/Scope;)V
-	public final fun setOnAlertOk (Lbr/com/wdc/framework/cube/Action;)V
-	public final fun setOnHistoryChanged (Lbr/com/wdc/framework/cube/ActionOf;)V
-	public final fun setOnKeepAlive (Lbr/com/wdc/framework/cube/Action;)V
-	public final fun setOnStart (Lbr/com/wdc/framework/cube/ActionOf;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/BrowserScope$Companion {

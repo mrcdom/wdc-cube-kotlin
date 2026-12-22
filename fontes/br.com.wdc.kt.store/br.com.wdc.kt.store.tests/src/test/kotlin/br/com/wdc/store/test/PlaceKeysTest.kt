@@ -157,8 +157,7 @@ class PlaceKeysTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
     }
 
     private fun home(): RestrictedViewMock = RestrictedViewMock.cast(app.getRootView()!!.contentView)

@@ -141,8 +141,7 @@ class RemoteViewOnAnotherInstanceTest {
             runBlocking { app.remote.safeGo(null) }
             val login = app.rootScope.content as? LoginScope ?: fail("a new remote view shows the login")
             login.userName = userName
-            login.password = password
-            runBlocking { login.onEnter() }
+            runBlocking { login.onEnter(login.userName, password) }
             assertNotNull(app.subject, "$userName is signed in on B")
             val home = app.rootScope.content as? HomeScope ?: fail("$userName is on the Home")
             // the Home loads its products off the turn of the actions: a session ended before that load reached the

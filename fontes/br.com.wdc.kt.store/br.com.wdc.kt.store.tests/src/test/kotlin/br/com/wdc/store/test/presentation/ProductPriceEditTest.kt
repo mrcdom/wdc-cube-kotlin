@@ -32,8 +32,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = userName
-        loginView.scope.password = userName
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, userName)
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
         return ProductViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView).scope
     }

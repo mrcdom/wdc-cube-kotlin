@@ -53,8 +53,7 @@ class HomePurchasesPanelTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
         home()
     }
 

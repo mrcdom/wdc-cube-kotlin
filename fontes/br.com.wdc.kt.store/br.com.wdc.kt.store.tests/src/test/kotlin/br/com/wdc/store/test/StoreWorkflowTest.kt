@@ -38,8 +38,7 @@ class StoreWorkflowTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         return RestrictedViewMock.cast(rootView.contentView)
     }
@@ -221,8 +220,7 @@ class StoreWorkflowTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         var homeView = RestrictedViewMock.cast(rootView.contentView)
 

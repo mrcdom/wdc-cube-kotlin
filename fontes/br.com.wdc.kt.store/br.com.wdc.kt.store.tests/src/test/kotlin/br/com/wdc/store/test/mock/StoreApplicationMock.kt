@@ -23,8 +23,8 @@ import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.test.mock.viewimpl.AbstractViewMock
 import br.com.wdc.store.test.mock.viewimpl.AlertViewMock
 import br.com.wdc.store.test.mock.viewimpl.CartItemViewMock
-import br.com.wdc.store.test.mock.viewimpl.ConfirmViewMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
+import br.com.wdc.store.test.mock.viewimpl.ConfirmViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductsPanelViewMock
@@ -93,7 +93,7 @@ class StoreApplicationMock(
     suspend fun closeAlert(): AlertScope<*> = alert.also { it.onClose() }
 
     /** A remote view's cipher stands in as plain Base64: the tests check who deciphers, not the cipher. */
-    override fun b64Decipher(b64Text: String): String = String(Base64.getDecoder().decode(b64Text), Charsets.UTF_8)
+    override fun decipherClientValue(text: String): String = String(Base64.getDecoder().decode(text), Charsets.UTF_8)
 
     override fun clientSessionStore(): ClientStorage = sessionStore
 

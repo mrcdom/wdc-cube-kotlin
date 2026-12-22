@@ -37,7 +37,8 @@ private const val ON_ENTER = 1
 
 /**
  * The sign-in: the user name goes as typed and the password ciphered with the session's key, both as form fields
- * (`userName`, `password`) that the server syncs into the login scope before it runs the event.
+ * (`userName`, `password`) of the login's event, which reads them as its arguments (the server deciphers the password, and
+ * no scope keeps it).
  */
 val LoginView = FC<RemoteViewProps> { props ->
     val bridge = useBridge()

@@ -23,7 +23,6 @@ const ON_ENTER = 1
 
 export type LoginScope = {
   userName?: string
-  password?: string
   loading?: boolean
   error?: ScopeError
 }
@@ -109,7 +108,6 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
                   type="password"
                   name="login-pwd"
                   autoComplete="current-password"
-                  defaultValue={scope.password ?? ''}
                   fullWidth
                   disabled={!!scope.loading}
                   onKeyDown={this.onKeyDown}

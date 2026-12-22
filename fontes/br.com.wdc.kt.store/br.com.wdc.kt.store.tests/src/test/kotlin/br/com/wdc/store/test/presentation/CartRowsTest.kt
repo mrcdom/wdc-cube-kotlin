@@ -105,8 +105,7 @@ class CartRowsTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
         home()
     }
 
@@ -610,8 +609,7 @@ class CartRowsTest {
                 LoginKeys(reloaded).flip()
                 val login = LoginViewMock.cast(reloaded.getRootView()!!.contentView)
                 login.scope.userName = "admin"
-                login.scope.password = "admin"
-                login.scope.onEnter()
+                login.scope.onEnter(login.scope.userName, "admin")
                 CartKeys(reloaded).flip()
 
                 val home = RestrictedViewMock.cast(reloaded.getRootView()!!.contentView)

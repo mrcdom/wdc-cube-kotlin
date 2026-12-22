@@ -31,15 +31,14 @@ class StoreLoginTest : BasePresentationTest() {
 
         var loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "unrecognized password"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "unrecognized password")
 
         // Check if it keeps bean login view
         loginView = LoginViewMock.cast(rootView.contentView)
         assertTrue(loginView.scope.error?.code == 1, "The user should not have been validated")
     }
 
-    /** A remote view sends what the user typed by sync, the password ciphered; the presenter deciphers it. */
+    /** A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers it. */
     @Test
     fun testLoginFromARemoteView() = runBlocking {
         LoginKeys(app).flip()
@@ -47,8 +46,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.sync(mapOf("userName" to "admin", "password" to ciphered))
-        loginView.scope.dispatch(1, emptyMap())
+        loginView.scope.dispatch(1, mapOf("userName" to "admin", "password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)
@@ -62,8 +60,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.sync(mapOf("userName" to " Admin ", "password" to ciphered))
-        loginView.scope.dispatch(1, emptyMap())
+        loginView.scope.dispatch(1, mapOf("userName" to " Admin ", "password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)
@@ -77,8 +74,7 @@ class StoreLoginTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
 

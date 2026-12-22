@@ -1,20 +1,19 @@
 package br.com.wdc.store.view.remote
 
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
-import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
-import br.com.wdc.store.presentation.presenter.signOutIfChanged
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
@@ -23,6 +22,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScop
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
+import br.com.wdc.store.presentation.presenter.signOutIfChanged
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +122,7 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     fun signOutUserIfChanged(): Job = launchNavigation { signOutIfChanged() }
 
     /** What the client ciphered with the session's key (the login's password). */
-    override fun b64Decipher(b64Text: String): String = remote.dataSecurity.b64Decipher(b64Text)
+    override fun decipherClientValue(text: String): String = remote.dataSecurity.b64Decipher(text)
 
     override fun updateHistory() = remote.updateHistory()
 

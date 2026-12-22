@@ -74,8 +74,7 @@ class FailedNavigationsTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView).scope
         login.userName = "admin"
-        login.password = "admin"
-        login.onEnter()
+        login.onEnter(login.userName, "admin")
     }
 
     @Test
@@ -98,7 +97,7 @@ class FailedNavigationsTest {
             assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "nor kept for the next run")
 
             // nothing is left waiting: entering again gets to the home
-            withTimeout(5_000) { login.onEnter() }
+            withTimeout(5_000) { login.onEnter(login.userName, "admin") }
             assertNotNull(home(app).scope.productsPanel, "the home opened on the second try")
             withTimeout(5_000) { home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
             assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home(app).contentView).scope.product!!.id)
@@ -121,7 +120,7 @@ class FailedNavigationsTest {
             assertNull(app.subject)
 
             storage.failures = 0
-            withTimeout(5_000) { login.onEnter() }
+            withTimeout(5_000) { login.onEnter(login.userName, "admin") }
             assertNotNull(home(app).scope.productsPanel)
         }
     }

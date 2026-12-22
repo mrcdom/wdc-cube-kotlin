@@ -307,10 +307,10 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     private var ownerSlot: ScopeSlot? = null
 
     init {
-        // the init only binds: the action is a field of the scope, bound once and guarded (an unhandled failure
-        // becomes the application's unexpected-error alert); what a remote view typed comes by sync, handled by a
-        // method of the presenter
-        scope.onEnter = action(1) { onEnter() }
+        // the init only binds: the event is declared by the scope, and bound once and guarded (an unhandled failure
+        // goes to onActionFailure, by default the application's unexpected-error alert); what a remote view typed
+        // comes by sync, handled by a method of the presenter
+        scope.onEnter.bind { userName, password -> onEnter(userName, password) }
         scope.onSync(::sync)
     }
 
@@ -321,14 +321,13 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         return false
     }
 
-    private suspend fun onEnter() {
+    // the password is the event's argument: no scope ever holds it
+    private suspend fun onEnter(userName: String?, password: String) {
+        scope.userName = userName
         scope.loading = true
 
         // the sign-in: the session's actions (SCRAM-SHA-256); the answer carries who the user is
-        val signedIn = app.signIn(
-            userName = scope.userName ?: "",
-            password = scope.password ?: "",
-        )
+        val signedIn = app.signIn(userName = userName ?: "", password = password)
         scope.loading = false
 
         if (signedIn != null) {
@@ -339,31 +338,27 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         }
     }
 
-    // a remote view's form: the password comes ciphered with the session's key, which only the remote host holds
+    // what a remote view typed, before its event: the user name, kept if the sign-in fails
     private fun sync(formData: Map<String, Any?>) {
         if (formData.containsKey("userName")) scope.userName = CoerceUtils.asString(formData["userName"])
-        if (formData.containsKey("password")) {
-            scope.password = app.b64Decipher(CoerceUtils.asString(formData["password"]) ?: "")
-        }
     }
 }
 ```
 
-The **scope** is what a presenter shows: a simple mutable object holding the data its view paints, and the actions the view calls. Its fields are observed: assigning one a different value asks for a repaint; it also writes itself as JSON for the remote view, field by field, with no code per scope ([details](architecture-cube.md#scope)):
+The **scope** is what a presenter shows: a simple mutable object holding the data its view paints, and the events the view fires. Its fields are observed: assigning one a different value asks for a repaint; it also writes itself as JSON for the remote view, field by field, with no code per scope ([details](architecture-cube.md#scope)):
 
 ```kotlin
 class LoginScope : Scope() {
     var userName: String? by field(null)
-    var password: String? by field(null, sent = false) // never sent to a remote view
     var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
     var loading: Boolean by field(false)
 
-    /** Signs in with the user name and password the view put in this scope. */
-    var onEnter: Action = Action.NOOP
+    /** Signs in: a remote view sends the password ciphered with its connection's key, and the application deciphers it. */
+    val onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))
 }
 ```
 
-The view puts what the user typed in the scope and calls the action inside its own launch: `safeCall { scope.onEnter() }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
+The view calls the event with what the user typed, inside its own launch: `safeCall { scope.onEnter(userName, password) }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
 
 Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`RootKeys.PLACE`, the place `public`) is a presenter like the others, `RootPresenter`, and the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**, as in the Java version: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
 
@@ -507,7 +502,7 @@ Errors are handled at **two levels**:
 What a **remote client** gets wrong is neither: a message outside the protocol, an event code no action is bound to, a form value that does not convert or decipher are discarded by the remote host with a warning in its log, and the user sees no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). A navigation that fails is undone — the scope fields it changed given back, no presenter applied again — before whatever was asked for after it runs ([ADR 0040](adr/0040-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)).
 
 ```kotlin
-// Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() }; simplified:
+// Level 1: Specific handling in the Presenter (the body bound by scope.onBuy.bind { onBuy() }; simplified:
 // the real one first reads the prices again and buys only at the total on the screen — ADR 0034)
 private suspend fun onBuy() {
     try {

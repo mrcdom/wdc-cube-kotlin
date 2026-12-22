@@ -1,28 +1,27 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.log.Log
-import kotlinx.coroutines.CancellationException
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
 
 /**
  * What every presenter has: the application, its scope (given when it is made) and the guarded actions. The presenter only makes
  * scopes: drawing them, and letting go of what drew them once they leave the screen, is up to the rendering
  * technology.
  *
- * An action is bound once, in the constructor, into a field of the scope (`scope.onBuy = action { onBuy() }`). The
- * guard catches whatever the body did not handle and hands it to [onActionFailure] (by default
+ * The scope declares its events ([ScopeEvent]: `val onBuy = event(1)`), each with its event code and the values it reads
+ * from the form data a remote view sends ([FormParam]). The presenter binds each once, in its constructor
+ * (`scope.onBuy.bind { onBuy() }`, the member extensions below), and its guard runs the body. The guard catches whatever the body did not handle and hands it to [onActionFailure] (by default
  * [CubeApplication.alertUnexpectedError]); at the end, failing or not, the application republishes the address
  * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish. Expected failures
  * (an invalid item, an offline database) stay in the body, which turns them into messages of its own. The actions of
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
- *
- * An action a remote view fires is bound with its **event code**, and with how to read its values from the form data
- * ([FormParam]): `actionOf(2, FormParam.long("p.productId")) { onRemoveProduct(it) }`. The code goes to the presenter's scope,
- * or to [Scope] `target` (a scope inside it), which dispatches it ([Scope.dispatch]).
+ * An event of a scope inside the presenter's (a segment, a row) is bound the same way: `row.onRemove.bind { … }`. A
+ * released presenter unbinds what it bound, so a scope that outlives it takes the next presenter's.
  */
 abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     override val app: A,
-    /** The scope this presenter shows, given when it is made: the actions bound with an event code go to it. */
+    /** The scope this presenter shows, given when it is made. */
     final override val scope: S,
 ) : PresenterBase {
 
@@ -41,19 +40,23 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     var isReleased: Boolean = false
         private set
 
-    /** Marks the presenter released and unbinds the event codes it bound ([bindEvent]). */
+    /** Marks the presenter released and unbinds the events it bound. */
     internal fun markReleased() {
         isReleased = true
-        boundEvents.forEach { (target, code, handler) -> target.unbindEvent(code, handler) }
-        boundEvents.clear()
+        unbinders.forEach { it() }
+        unbinders.clear()
     }
 
-    /** The event codes this presenter bound, each with its scope and handler, to unbind them when it is released. */
-    private val boundEvents = mutableListOf<Triple<Scope, Int, suspend (Map<String, Any?>) -> Unit>>()
+    /** How to unbind each event of its own scope this presenter bound, when it is released. */
+    private val unbinders = mutableListOf<() -> Unit>()
 
-    private fun bindEvent(target: Scope, eventCode: Int, handler: suspend (Map<String, Any?>) -> Unit) {
-        target.onEvent(eventCode, handler)
-        boundEvents += Triple(target, eventCode, handler)
+    /**
+     * Unbinds an event of the presenter's own scope when it is released: that scope may outlive it (the root's, which
+     * the application keeps), and takes the bodies of the next presenter. A segment or a row is made by its presenter
+     * and goes with it; its events stay bound, and the guard runs nothing once the presenter is released.
+     */
+    private fun ScopeEvent.unbindOnRelease(unbind: () -> Unit) {
+        if (owner === scope) unbinders += unbind
     }
 
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
@@ -68,29 +71,36 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     protected fun <T, U> actionOf2(fn: suspend (T, U) -> Unit): ActionOf2<T, U> =
         ActionOf2 { first, second -> guard { fn(first, second) } }
 
-    // :: Actions a remote view fires, by event code
+    // :: The events of the scopes, bound to what they do
 
-    protected fun action(eventCode: Int, target: Scope = scope, fn: suspend () -> Unit): Action =
-        action(fn).also { action -> bindEvent(target, eventCode) { action() } }
+    /** Binds the event to [fn], guarded: `scope.onBuy.bind { onBuy() }`. Once; a released presenter unbinds it. */
+    protected fun Event.bind(fn: suspend () -> Unit) {
+        val body: suspend () -> Unit = { guard { fn() } }
+        bindBody(body)
+        unbindOnRelease { unbindBody(body) }
+    }
 
-    protected fun <T> actionOf(eventCode: Int, param: FormParam<T>, target: Scope = scope, fn: suspend (T) -> Unit): ActionOf<T> =
-        actionOf(fn).also { action -> bindEvent(target, eventCode) { action(param.read(it)) } }
+    /** Binds the event to [fn], guarded: `scope.onOpenProduct.bind { onOpenProduct(it) }`. */
+    protected fun <T> EventOf<T>.bind(fn: suspend (T) -> Unit) {
+        val body: suspend (T) -> Unit = { guard { fn(it) } }
+        bindBody(body)
+        unbindOnRelease { unbindBody(body) }
+    }
 
-    protected fun <T, U> actionOf2(
-        eventCode: Int,
-        first: FormParam<T>,
-        second: FormParam<U>,
-        target: Scope = scope,
-        fn: suspend (T, U) -> Unit,
-    ): ActionOf2<T, U> =
-        actionOf2(fn).also { action -> bindEvent(target, eventCode) { action(first.read(it), second.read(it)) } }
+    /** Binds the event to [fn], guarded: `scope.onEnter.bind { userName, password -> onEnter(userName, password) }`. */
+    protected fun <T, U> EventOf2<T, U>.bind(fn: suspend (T, U) -> Unit) {
+        val body: suspend (T, U) -> Unit = { first, second -> guard { fn(first, second) } }
+        bindBody(body)
+        unbindOnRelease { unbindBody(body) }
+    }
 
     /**
-     * Handles an event code of a remote view by hand, for an action whose values the form data can't give (they
-     * arrive by [Scope.sync] first): `onEvent(1) { onSubmit() }`.
+     * Binds the event to [fn] with no guard: it runs outside the turn of the actions and does not republish the
+     * address. For what is no step of the user's (a remote view's keep-alive).
      */
-    protected fun onEvent(eventCode: Int, target: Scope = scope, handler: suspend (Map<String, Any?>) -> Unit) {
-        bindEvent(target, eventCode, handler)
+    protected fun Event.bindUnguarded(fn: suspend () -> Unit) {
+        bindBody(fn)
+        unbindOnRelease { unbindBody(fn) }
     }
 
     /**
@@ -101,7 +111,15 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         app.alertUnexpectedError(log, "Unexpected error", caught)
     }
 
+    /**
+     * Runs [block] as an action of the application, once it has its turn: nothing, if the presenter was released by then
+     * (a click on a screen that is gone, or one that waited for the turn behind the navigation that left it).
+     */
     internal suspend fun guard(block: suspend () -> Unit) = app.runAction {
+        if (isReleased) {
+            log.debug("An action of a released presenter: nothing runs")
+            return@runAction
+        }
         try {
             block()
         } catch (e: CancellationException) {

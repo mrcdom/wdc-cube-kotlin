@@ -591,17 +591,15 @@ stateDiagram-v2
     }
 ```
 
-**In the presenter** (linear code; the body of the `onEnter` action, bound in the constructor with `scope.onEnter = action(1) { onEnter() }`; the view has put the user name and password in the scope):
+**In the presenter** (linear code; the body of the scope's `onEnter` event, bound in the constructor with `scope.onEnter.bind { userName, password -> onEnter(userName, password) }`; the view calls `scope.onEnter(userName, password)` with what the user typed, and the password is never kept in the scope):
 
 ```kotlin
-private suspend fun onEnter() {
+private suspend fun onEnter(userName: String?, password: String) {
+    scope.userName = userName
     scope.loading = true  // → UI shows spinner (the view is the scope's updater)
 
     try {
-        val signedIn = app.signIn(
-            userName = scope.userName ?: "",
-            password = scope.password ?: "",
-        )
+        val signedIn = app.signIn(userName = userName ?: "", password = password)
         scope.loading = false
 
         if (signedIn != null) {

@@ -74,8 +74,7 @@ class SignInAndOutTest {
     private suspend fun enter(app: StoreApplicationMock, user: String, password: String) {
         val login = login(app)
         login.userName = user
-        login.password = password
-        login.onEnter()
+        login.onEnter(login.userName, password)
     }
 
     @Test

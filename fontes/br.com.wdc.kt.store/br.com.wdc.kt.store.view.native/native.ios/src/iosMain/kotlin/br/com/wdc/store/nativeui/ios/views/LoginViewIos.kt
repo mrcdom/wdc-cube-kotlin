@@ -279,9 +279,7 @@ class LoginViewIos(app: IosNativeStoreApplication, scope: LoginScope) : Abstract
 
     internal fun performLogin() {
         safeAction("login") {
-            scope.setSilently(scope::userName, userField.text ?: "")
-            scope.setSilently(scope::password, passwordField.text ?: "")
-            scope.onEnter()
+            scope.onEnter(userField.text ?: "", passwordField.text ?: "")
         }
     }
 }

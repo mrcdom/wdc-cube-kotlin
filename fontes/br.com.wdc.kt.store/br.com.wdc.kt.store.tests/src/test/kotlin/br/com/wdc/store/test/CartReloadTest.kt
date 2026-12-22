@@ -44,8 +44,7 @@ class CartReloadTest {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = user
-        loginView.scope.password = password
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, password)
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 

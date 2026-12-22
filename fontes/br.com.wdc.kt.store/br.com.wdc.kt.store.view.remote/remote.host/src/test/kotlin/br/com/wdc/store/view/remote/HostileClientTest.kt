@@ -46,11 +46,11 @@ class HostileClientTest {
         val login = sent.flatMap { JsonParser.parseString(it).asJsonObject["scopes"]?.asJsonArray?.map { s -> s.asJsonObject["#"].asString } ?: emptyList() }
             .first { it.startsWith(LoginScope.VID) }
 
-        // ciphered with another key, cut short, or not ciphered at all
-        send(mapOf("requestId" to 0.0, login to mapOf("userName" to "jdoe", "password" to "bm90IGNpcGhlcmVk")))
+        // the login's event, with a password ciphered with another key, cut short, or not ciphered at all
+        send(mapOf("requestId" to 0.0, login to mapOf("userName" to "jdoe", "password" to "bm90IGNpcGhlcmVk"), "event" to listOf("$login:1")))
 
         assertNull(app.remote.browser.scope.alertMessage, "the client's mistake: nothing to tell the user")
-        val scope = assertNotNull(app.remote.liveViews().map { it.scope }.filterIsInstance<LoginScope>().firstOrNull())
-        assertNull(scope.password, "and nothing was taken for a password")
+        assertNotNull(app.remote.liveViews().map { it.scope }.filterIsInstance<LoginScope>().firstOrNull(), "the login stays")
+        assertNull(app.subject, "and nobody signed in: the event did not run")
     }
 }

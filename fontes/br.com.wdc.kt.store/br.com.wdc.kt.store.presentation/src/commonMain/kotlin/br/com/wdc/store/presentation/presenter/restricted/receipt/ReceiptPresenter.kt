@@ -1,15 +1,15 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt
 
-import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
+import br.com.wdc.store.presentation.exception.WrongParametersException
+import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
-import br.com.wdc.store.presentation.exception.WrongParametersException
 
 class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, ReceiptScope>(app, ReceiptScope()) {
 
@@ -25,7 +25,7 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
     private var ownerSlot: ScopeSlot? = null
 
     init {
-        scope.onOpenProducts = action(1) { onOpenProducts() }
+        scope.onOpenProducts.bind { onOpenProducts() }
     }
 
     // :: Cube API

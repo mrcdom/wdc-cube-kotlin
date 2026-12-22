@@ -119,8 +119,7 @@ class AppSessionLifecycleTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "jdoe"
-        login.scope.password = "jdoe"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "jdoe")
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 

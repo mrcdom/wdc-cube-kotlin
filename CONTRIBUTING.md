@@ -37,7 +37,7 @@ cd fontes
 
 ## Conventions worth knowing
 
-- Presenters only make scopes and bind their actions in the constructor; the method an action runs carries the action's name (`scope.onBuy = action(1) { onBuy() }`).
+- Scopes declare their events (`val onBuy = event(1)`); presenters only make scopes and bind the events in the constructor, and the method an event runs carries its name (`scope.onBuy.bind { onBuy() }`).
 - The presentation reaches data only through the server's actions (the contracts in `:store-api`, run on `StoreApplication.actions` through the helpers in `StoreActionCalls.kt`); the repositories stay in the server ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0045](docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)). A new action is a class with its contract in the package of its subject, listed in `StoreApi.ALL`, with its implementation in `:store-api-impl`.
 - Calls with two or more arguments pass them by name, one per line.
 - Scopes that make up the same screen live in the same file.

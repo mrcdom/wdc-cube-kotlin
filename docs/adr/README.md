@@ -9,7 +9,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-the-cube-knows-only-scopes.md) | The Cube knows only scopes; each rendering technology owns its views | Accepted |
 | [0003](0003-places-declared-by-keys-classes.md) | Places are declared by keys classes, in a tree | Accepted; amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) |
-| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope, run one at a time | Accepted; waiting for the user without the turn in [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
+| [0004](0004-actions-are-guarded-scope-fields.md) | Actions are guarded fields of the scope, run one at a time | Accepted; waiting for the user without the turn in [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0073](0073-events-are-declared-by-the-scope.md) |
 | [0005](0005-computed-state-once-per-paint.md) | Computed state is committed once per paint cycle | Accepted |
 | [0006](0006-access-control-at-the-rest-boundary.md) | Access control lives at the REST boundary, as data policies | Superseded by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), carried out by [0047](0047-the-repositories-are-not-served-over-http.md) |
 | [0007](0007-repositories-and-resource-calls.md) | Read-only and read-write repositories; the presentation uses resource calls | Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md) |
@@ -78,5 +78,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md) | The live views after a reconnection, and a limit to the sessions | Accepted; amends [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) |
 | [0071](0071-the-sign-in-s-scram-is-in-the-framework.md) | The sign-in's SCRAM is in the framework | Accepted; amends [0012](0012-scram-sign-in.md) |
 | [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) | The root of the place tree is a presenter | Accepted; amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
+| [0073](0073-events-are-declared-by-the-scope.md) | Events are declared by the scope, and the presenter binds them | Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

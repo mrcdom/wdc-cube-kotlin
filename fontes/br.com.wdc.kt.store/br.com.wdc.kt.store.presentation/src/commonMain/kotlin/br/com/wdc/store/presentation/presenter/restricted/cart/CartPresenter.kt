@@ -6,11 +6,11 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
@@ -22,7 +22,6 @@ import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
 import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
 import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
-import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.fetchPrices
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
@@ -48,8 +47,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     private val rows = LinkedHashMap<Long, CartItemScope>()
 
     init {
-        scope.onBuy = action(1) { onBuy() }
-        scope.onOpenProducts = action(3) { onOpenProducts() }
+        scope.onBuy.bind { onBuy() }
+        scope.onOpenProducts.bind { onOpenProducts() }
     }
 
     // :: Cube API
@@ -102,8 +101,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     private fun newRow(productId: Long): CartItemScope = CartItemScope().also { row ->
         row.id = productId
-        row.onRemove = action(1, target = row) { askToRemove(productId) }
-        row.onModifyQuantity = actionOf(2, FormParam.int("p.quantity"), target = row) { onModifyQuantity(productId, it) }
+        row.onRemove.bind { askToRemove(productId) }
+        row.onModifyQuantity.bind { onModifyQuantity(productId, it) }
     }
 
     // :: User Actions

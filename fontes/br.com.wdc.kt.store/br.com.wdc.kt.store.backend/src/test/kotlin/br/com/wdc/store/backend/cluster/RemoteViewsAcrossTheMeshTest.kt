@@ -142,8 +142,7 @@ class RemoteViewsAcrossTheMeshTest {
         runBlocking { app.remote.safeGo(null) }
         val login = app.rootScope.content as? LoginScope ?: fail("a new remote view shows the login")
         login.userName = userName
-        login.password = userName
-        runBlocking { login.onEnter() }
+        runBlocking { login.onEnter(login.userName, userName) }
         assertNotNull(app.subject, "$userName is signed in on B")
         return app
     }

@@ -13,10 +13,11 @@ class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope(
     var message: M by field(message)
         internal set
 
-    var onYes: Action = Action.NOOP
-        internal set
-    var onNo: Action = Action.NOOP
-        internal set
+    /** Yes: bound by [Dialogs], and by nobody else. */
+    val onYes: Event = event(1)
+
+    /** No: bound by [Dialogs], and by nobody else. */
+    val onNo: Event = event(2)
 }
 
 /**
@@ -31,8 +32,8 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
     var message: M by field(message)
         internal set
 
-    var onClose: Action = Action.NOOP
-        internal set
+    /** Closed: bound by [Dialogs], and by nobody else. */
+    val onClose: Event = event(1)
 }
 
 /**
@@ -87,10 +88,8 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
     fun confirm(owner: AbstractCubePresenter<*, *>, message: M, title: M? = null, answer: suspend (Boolean) -> Unit) {
         val scope = ConfirmScope(message, title)
         val entry = Entry(owner, scope)
-        scope.onYes = Action { answered(entry) { answer(true) } }
-        scope.onNo = Action { answered(entry) { answer(false) } }
-        scope.onEvent(1) { scope.onYes() }
-        scope.onEvent(2) { scope.onNo() }
+        scope.onYes.bindBody { answered(entry) { answer(true) } }
+        scope.onNo.bindBody { answered(entry) { answer(false) } }
         enqueue(entry)
     }
 
@@ -104,8 +103,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
     ) {
         val scope = AlertScope(severity, message, title)
         val entry = Entry(owner, scope)
-        scope.onClose = Action { answered(entry) { closed() } }
-        scope.onEvent(1) { scope.onClose() }
+        scope.onClose.bindBody { answered(entry) { closed() } }
         enqueue(entry)
     }
 

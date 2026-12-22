@@ -28,8 +28,9 @@ class ScopeJsonTest {
     }
 
     @Test
-    fun login_neverSendsThePassword() {
-        val scope = LoginScope().apply { userName = "admin"; password = "admin"; loading = true }
+    fun login_hasNoPasswordToSend() {
+        // the password reaches the presenter only as the argument of the login's event: the scope never holds it
+        val scope = LoginScope().apply { userName = "admin"; loading = true }
         val json = scope.toJson("c:1")
         assertEquals("""{"#":"c:1","userName":"admin","loading":true}""", json)
         assertFalse("password" in json)

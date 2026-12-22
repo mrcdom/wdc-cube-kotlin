@@ -8,6 +8,7 @@ import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnectionFailed
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
@@ -15,7 +16,6 @@ import br.com.wdc.store.presentation.i18n.errorSessionExpired
 import br.com.wdc.store.presentation.i18n.errorTooManySignIns
 import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
 import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
-import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
@@ -36,7 +36,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     private var ownerSlot: ScopeSlot? = null
 
     init {
-        scope.onEnter = action(1) { onEnter() }
+        scope.onEnter.bind { userName, password -> onEnter(userName, password) }
         scope.onSync(::sync)
     }
 
@@ -89,25 +89,20 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     // :: User Actions
 
-    /**
-     * What a remote view sends before firing enter (1): what the user typed, with the password ciphered with the
-     * session's key.
-     */
+    /** What a remote view sends before firing enter (1): the user name typed, kept to show it again. */
     private fun sync(formData: Map<String, Any?>) {
         if (formData.containsKey("userName")) {
             scope.userName = CoerceUtils.asString(formData["userName"])
         }
-        if (formData.containsKey("password")) {
-            scope.password = app.b64Decipher(CoerceUtils.asString(formData["password"]) ?: "")
-        }
     }
 
-    private suspend fun onEnter() {
+    private suspend fun onEnter(userName: String?, password: String) {
+        scope.userName = userName
         scope.loading = true
         scope.error = null
 
         val signedIn = try {
-            app.signIn(userName = scope.userName ?: "", password = scope.password ?: "")
+            app.signIn(userName = userName ?: "", password = password)
         } catch (caught: Exception) {
             scope.loading = false
             when (caught) {

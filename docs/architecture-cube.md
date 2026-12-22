@@ -108,7 +108,7 @@ interface CubePresenter : PresenterBase {
 | `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. |
 | `release` | When the presenter is discarded | Free resources (listeners, connections); empty by default. It releases no view: the scopes it showed leave the screen when they leave their parent's field, and the rendering technology lets go of their views. **Called exactly once.** |
 
-Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, its scope — given in the constructor (`AbstractCubePresenter<App, CartScope>(app, CartScope())`), typed, and bound to the application there — and the guarded actions (`action`, `actionOf`, `actionOf2`, `onEvent`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
+Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, its scope — given in the constructor (`AbstractCubePresenter<App, CartScope>(app, CartScope())`), typed, and bound to the application there — and the guarded binding of its scope's events (`bind`) and of codeless actions (`action`, `actionOf`, `actionOf2`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
 
 ### CubeIntent
 
@@ -145,7 +145,7 @@ ownerSlot?.setScope(scope)
 
 ### Scope
 
-A scope is what a presenter shows: the values its view paints, as plain mutable fields, and the actions the view calls. Extend `Scope` and declare each field with `field(...)`: assigning a value different from the current one (`!=`, so lists compare by content) is a change, and the scope tells its **updater** — whatever draws it — so its view repaints. The presenter binds it once, with `bind(...)`, and asks for no repaint by hand:
+A scope is what a presenter shows: the values its view paints, as plain mutable fields, and the events the view fires. Extend `Scope` and declare each field with `field(...)`: assigning a value different from the current one (`!=`, so lists compare by content) is a change, and the scope tells its **updater** — whatever draws it — so its view repaints. The presenter binds it once, with `bind(...)`, and asks for no repaint by hand:
 
 ```kotlin
 class CartScope : Scope() {
@@ -155,8 +155,8 @@ class CartScope : Scope() {
     var total: Double by field(0.0)
     var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
 
-    var onBuy: Action = Action.NOOP
-    var onOpenProducts: Action = Action.NOOP
+    val onBuy = event(1)
+    val onOpenProducts = event(3)
 }
 
 // the scope is given when the presenter is made: `scope` is a CartScope from the first line of the constructor
@@ -174,7 +174,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 - `null` and blank strings are left out; numbers and booleans always go;
 - a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out;
 - lists, maps, enums, `ScopeValue` and `Externalizable` values are written as themselves; any other type fails, naming the field;
-- a field declared with `field(initial, sent = false)` never goes (the password the user types in `LoginScope`), and plain `var`s (the actions) never go.
+- a field declared with `field(initial, sent = false)` never goes (none in the Store: the password reaches the presenter only as the argument of the login's event), and neither do the scope's events nor any plain `var`.
 
 **After its first write, a scope goes as a patch** ([ADR 0061](adr/0061-a-scope-goes-as-a-patch-of-what-changed.md)). Each change of a field takes a tick of a clock shared by every scope (`Scope.stamp()`); `write(instanceId, json, since, viewIdOf)` writes, for a view whose client has the scope as it was at `since`, only the fields changed after it, marked `"~": true` — or nothing, when none did. A field the whole scope would leave out goes as `null` there, under the name it would use. A change no field sees (`changed()`) makes the next write whole; a value the view wrote back with `setSilently` (what the user typed) is not patched, since the client has it. `since = null` writes the whole scope. The remote view keeps the tick ([RemoteViewImpl](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.backend/src/main/kotlin/br/com/wdc/framework/cube/remote/RemoteViewImpl.kt)) and the views each field refers to, so that a patch releases only what the fields it rewrote let go of.
 
@@ -182,7 +182,7 @@ A struct of the presentation that a field holds implements **`ScopeValue`** (`fu
 
 **What the fields cannot see:** a change *inside* an object already assigned — a field of a nested object, or an object shared with someone who mutates it. Assign a new value (a copy); or call `scope.touch(scope::field)`, which draws that field again with the value it holds (a remote client gets it alone); or, for what no field holds, `scope.changed()`, which sends the whole scope. A list, a set or a map is copied when it is assigned, into a read-only copy of the framework's own: the collection it came from can change without reaching the field, and changing the copy fails (on the JVM, the cast to a mutable type and a change through the Java interface) ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-**Two other kinds of write.** A field declared `by keptField(initial)` is left as it was set by a navigation that fails: it holds what is said to the user (the Store's toast, `RootScope.errorMessage` and `errorSeq`). `scope.setSilently(scope::field, value)` writes with no repaint and outside the journal: it is how a view writes back what the user types (every local Store login view), and what it writes stays when a navigation that runs meanwhile fails. It is refused on a field that holds scopes. Declare collection fields as `List`, `Set` or `Map`: a field typed `MutableList` or `ArrayList` would hold the read-only copy and fail at run time.
+**Two other kinds of write.** A field declared `by keptField(initial)` is left as it was set by a navigation that fails: it holds what is said to the user (the Store's toast, `RootScope.errorMessage` and `errorSeq`). `scope.setSilently(scope::field, value)` writes with no repaint and outside the journal: it is how a view writes back what the user types (the Compose login, for the user name), and what it writes stays when a navigation that runs meanwhile fails. It is refused on a field that holds scopes. Declare collection fields as `List`, `Set` or `Map`: a field typed `MutableList` or `ArrayList` would hold the read-only copy and fail at run time.
 
 A new view needs no repaint request either: every rendering technology paints the current scope when the view is created. Keep in the scope what the view shows — the WDC Store home keeps the cart count as a field, set by the cart's change listener. For state the view reads from somewhere else, `scope.changed()` tells the updater.
 
@@ -190,16 +190,21 @@ A new view needs no repaint request either: every rendering technology paints th
 
 ### Actions
 
-An action is an entry point of a presenter, kept in a **field of its scope**: `Action` (no value), `ActionOf<T>` (one value) and `ActionOf2<T, U>` (two values), each with a `suspend operator fun invoke`. They start as `Action.NOOP` / `ActionOf.noop()` / `ActionOf2.noop()` and the presenter binds them once, in its constructor, with `action { … }`, `actionOf { … }` or `actionOf2 { … }` (`AbstractPresenter`):
+An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.long/int/string(name)`, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
+// CartScope
+val onBuy = event(1)
+val onOpenProducts = event(3)
+
+// CartPresenter
 init {
-    scope.onBuy = action(1) { onBuy() }
-    scope.onOpenProducts = action(3) { onOpenProducts() }
+    scope.onBuy.bind { onBuy() }
+    scope.onOpenProducts.bind { onOpenProducts() }
 }
 ```
 
-The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
+An event is an `Action`, `ActionOf<T>` or `ActionOf2<T, U>` (a `suspend operator fun invoke`). The view calls it, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
 
 **The guard.** Every bound action catches what its body did not handle and hands it to `onActionFailure`, which by default calls `CubeApplication.alertUnexpectedError` (in the WDC Store the user sees, in their language, the text of its code for an action's failure ([ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)); for any other, the catalog message `error.unexpectedWithCause` — or `error.unexpected` —; and the log gets the stack trace). At the end, failing or not, it calls `app.updateHistory()`, since the action may have changed what the presenters publish. Expected failures (an invalid item, an offline database) stay in the body, which turns them into messages of its own. `CancellationException` passes through.
 
@@ -207,13 +212,18 @@ The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (C
 
 **Waiting inside an action.** A question the user may never answer ("Are you sure?") is a dialog of the framework, which does not wait (see [Dialogs](#dialogs), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A wait that is part of one action's work uses `app.await(answer)` (a `Deferred`): the action gives up the turn while it waits, so the click that answers, Back or a push can run, and then waits for its turn again behind the ones that arrived meanwhile. When it resumes, what it read before may have changed (the page may be gone). Only the action's own coroutine may call it (not a coroutine it started, which takes turns like any other while the action waits), once at a time; `await` is refused outside an action of the application and inside a navigation ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-**Remote views: event codes.** An action a remote view fires is bound with its **event code**, and with how to read its values from the form data the client sends (`FormParam.long/int/string(name)`):
+**Remote views: event codes.** A remote view fires an event by its code, with the form data of its view; `Scope.dispatch(eventCode, formData)` reads the event's values with its `FormParam`s and runs it:
 
 ```kotlin
-scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
+// ProductScope
+val onAddToCart = eventOf(2, FormParam.int("p.quantity"))
 ```
 
-The code goes to the bound scope (or to `target`, a segment), and `Scope.dispatch(eventCode, formData)` runs it; binding a code twice fails. A code no action is bound to, and a form value that does not convert to what the action reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds. An action whose values the form data can't give reads them from the scope, which the sync filled first — the login: the user name and the password (ciphered on the wire; the presenter deciphers it with `app.b64Decipher`, which only the remote host implements, and which answers a value that does not decipher with a `ClientInputException` too) arrive by sync, and `action(1) { onEnter() }` reads them from the scope. `onEvent(code) { … }` handles a code by hand, when the action itself can't be bound to it.
+A scope refuses a code declared twice, and an event refuses a second body. A code the scope does not declare, an event no presenter bound, and a form value that does not convert to what the event reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). The values are read before the guard runs, so such a mistake never reaches `onActionFailure`. What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds.
+
+**A password is an argument, never a field.** The login declares `val onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))`: the remote client ciphers the password with the key of its connection, and `FormParam.ciphered` has the application decipher it (`CubeApplication.decipherClientValue`; only the remote host deciphers, any other application refuses, and a value that does not decipher is a `ClientInputException` too). It reaches the body as an argument, and no scope holds it. A local view passes what the user typed: `scope.onEnter(userName, password)`.
+
+**A released presenter runs nothing.** The guard runs nothing once the presenter is released, even for a click that waited for its turn behind the navigation that let it go. The presenter also unbinds, when it is released, the events of its own scope it bound, so that a scope it does not own outright (the root presenter's, kept by the application) takes the bodies of the next presenter; a segment or a row is made by its presenter and goes with it. `bindUnguarded` binds a body with no guard and no republishing of the address (the remote browser's keep-alive). The codeless `action { … }`, `actionOf { … }` and `actionOf2 { … }` remain, for a guarded entry point no client fires (the answer of a load, a clock's tick).
 
 ### Dialogs
 
@@ -234,7 +244,7 @@ The Store confirms removing an item from the cart and signing out (which empties
 
 ### Segments
 
-A piece of the screen without navigation of its own (a panel, a row of a list) gets **no presenter**: it is a smaller scope in a field of the owner's, with a view of its own. The owner just creates it, binds its actions with `target` and puts it in a field of its scope:
+A piece of the screen without navigation of its own (a panel, a row of a list) gets **no presenter**: it is a smaller scope in a field of the owner's, with a view of its own, which declares its own events. The owner just creates it, binds its events and puts it in a field of its scope:
 
 ```kotlin
 // HomePresenter
@@ -242,8 +252,8 @@ private val products = ProductsPanelScope()
 private val purchases = PurchasesPanelScope()
 
 init {
-    products.onOpenProduct = actionOf(1, FormParam.long("p.productId"), target = products) { onOpenProduct(it) }
-    purchases.onPageChange = actionOf(2, FormParam.int("p.page"), target = purchases) { onPageChange(it) }
+    products.onOpenProduct.bind { onOpenProduct(it) }
+    purchases.onPageChange.bind { onPageChange(it) }
 }
 // in applyParameters: scope.productsPanel = products; scope.purchasesPanel = purchases
 ```
@@ -1054,7 +1064,7 @@ sequenceDiagram
 
     Note over Home: constructor
     Home->>Seg: products = ProductsPanelScope()
-    Home->>Seg: products.onOpenProduct = actionOf(1, …, target = products)
+    Home->>Seg: products.onOpenProduct.bind { … }
     Home->>Home: productsLoad = delivery { products.products = it }
 
     Note over Home: applyParameters() — in the navigation
@@ -1073,7 +1083,7 @@ sequenceDiagram
     View->>View: RenderSlot(scope.productsPanel) → ProductsPanelView (from the technology's catalog)
 ```
 
-A segment needs nothing from the framework: the presenter creates it (`private val products = ProductsPanelScope()`), binds its actions with `target = products` and puts it in a field of its scope. A change in a segment repaints its own view, not the owner's whole screen. The cart uses the same mechanism for its rows: `CartScope.rows` is a list declared with `scopes()`, each row a `CartItemScope` with its own `onRemove` and `onModifyQuantity`. The presenter reuses a row, by identity, while its product stays in the cart, and drops the one that leaves from the list (`rows.keys.retainAll(alive)`), so changing a quantity repaints that row and the total, not the list. The row that left leaves the screen with the list: the technology notices it when it redraws the cart's view.
+A segment needs nothing from the framework: the presenter creates it (`private val products = ProductsPanelScope()`), binds its events (`products.onOpenProduct.bind { … }`) and puts it in a field of its scope. A change in a segment repaints its own view, not the owner's whole screen. The cart uses the same mechanism for its rows: `CartScope.rows` is a list declared with `scopes()`, each row a `CartItemScope` with its own `onRemove` and `onModifyQuantity`. The presenter reuses a row, by identity, while its product stays in the cart, and drops the one that leaves from the list (`rows.keys.retainAll(alive)`), so changing a quantity repaints that row and the total, not the list. The row that left leaves the screen with the list: the technology notices it when it redraws the cart's view.
 
 ### When to Use and When NOT to Use Suspend
 
@@ -1137,7 +1147,7 @@ private suspend fun onBuy() {
 }
 ```
 
-The action fields that call them (`action { … }`, `actionOf { … }`) are always `suspend`; the bodies follow the rule above.
+The events that call them (and the codeless `action { … }`, `actionOf { … }`) are always `suspend`; the bodies follow the rule above.
 
 ### Practical Rules for the Developer
 

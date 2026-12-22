@@ -1,6 +1,9 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
+import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
@@ -22,6 +25,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -64,8 +69,7 @@ class PersistentSignInTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "jdoe"
-        login.scope.password = "jdoe"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "jdoe")
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
@@ -115,11 +119,26 @@ class PersistentSignInTest {
         // persistent sign-in it made
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
+
+        // the sign-in is held on its way to the server, and the application is released meanwhile
+        val real = app.actions
+        val onItsWay = CompletableDeferred<Unit>()
+        val server = CompletableDeferred<Unit>()
+        app.actions = object : ActionRunner {
+            override suspend fun <O> run(action: ApiAction<O>): O {
+                if (action is SignIn) {
+                    onItsWay.complete(Unit)
+                    server.await()
+                }
+                return real.run(action)
+            }
+        }
+        val entering = launch { login.scope.onEnter("jdoe", "jdoe") }
+        onItsWay.await()
         app.release()
         assertNull(app.releaseSignOut, "no session yet")
-        login.scope.userName = "jdoe"
-        login.scope.password = "jdoe"
-        login.scope.onEnter()
+        server.complete(Unit)
+        entering.join()
 
         assertNotNull(app.releaseSignOut, "the session that opened after the release").join()
         assertNull(app.subject, "no one is signed in on the released application")

@@ -49,8 +49,7 @@ class OwnerSlotTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 

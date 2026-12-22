@@ -1,11 +1,9 @@
 package br.com.wdc.framework.cube.remote.conformance
 
-import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractPresenter
-import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
@@ -13,6 +11,7 @@ import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteProtocol
+import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.WebSocketConnection
 import com.google.gson.Gson
@@ -20,14 +19,14 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
-import org.junit.jupiter.api.DynamicTest
-import org.junit.jupiter.api.TestFactory
 import java.io.File
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 
 /** The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. */
 internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
@@ -35,20 +34,20 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
     class CounterScope : Scope() {
         var count: Int by field(0)
         var rows: List<RowScope> by scopes()
-        var onIncrement: Action = Action.NOOP
-        var onAddRow: br.com.wdc.framework.cube.ActionOf<String?> = br.com.wdc.framework.cube.ActionOf.noop()
+        val onIncrement = event(1)
+        val onAddRow = eventOf(2, FormParam.string("p.label"))
     }
 
     class RowScope : Scope() {
         var label: String? by field(null)
-        var onRemove: Action = Action.NOOP
+        val onRemove = event(1)
     }
 
     private class CounterPresenter(app: ConformanceApplication) : AbstractPresenter<ConformanceApplication, CounterScope>(app, CounterScope()) {
 
         init {
-            scope.onIncrement = action(1) { onIncrement() }
-            scope.onAddRow = actionOf(2, FormParam.string("p.label")) { onAddRow(it) }
+            scope.onIncrement.bind { onIncrement() }
+            scope.onAddRow.bind { onAddRow(it) }
         }
 
         private fun onIncrement() {
@@ -58,7 +57,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
         private fun onAddRow(label: String?) {
             val row = RowScope()
             row.label = label
-            row.onRemove = action(1, target = row) { onRemove(row) }
+            row.onRemove.bind { onRemove(row) }
             scope.rows = scope.rows + row
         }
 

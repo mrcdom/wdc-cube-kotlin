@@ -1,8 +1,9 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.framework.cube.Action
-import br.com.wdc.framework.cube.ActionOf
+import br.com.wdc.framework.cube.Event
+import br.com.wdc.framework.cube.EventOf
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeValue
 
@@ -24,10 +25,17 @@ class BrowserScope : Scope() {
     /** The application's root scope: goes out as "contentViewId". */
     var content: Scope? by field(null)
 
-    var onAlertOk: Action = Action.NOOP
-    var onKeepAlive: Action = Action.NOOP
-    var onStart: ActionOf<String?> = ActionOf.noop()
-    var onHistoryChanged: ActionOf<String?> = ActionOf.noop()
+    /** The alert on screen was dismissed. */
+    val onAlertOk: Event = event(1)
+
+    /** The client is still there: its keep-alive. */
+    val onKeepAlive: Event = event(2)
+
+    /** The page started, at an address. */
+    val onStart: EventOf<String?> = eventOf(-1, FormParam.string("p.path"))
+
+    /** The browser's address changed (back, forward, a typed address). */
+    val onHistoryChanged: EventOf<String?> = eventOf(-2, FormParam.string("p.path"))
 }
 
 /** An alert of the browser tab: the client turns [id] and [args] into its text (-1 = unexpected error). */

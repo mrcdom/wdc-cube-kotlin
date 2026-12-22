@@ -55,8 +55,7 @@ class ProductAndReceiptPlacesTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = user
-        login.scope.password = user
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, user)
         home()
     }
 

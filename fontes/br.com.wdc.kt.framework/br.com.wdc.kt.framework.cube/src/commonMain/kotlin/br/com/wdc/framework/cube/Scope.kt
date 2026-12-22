@@ -1,9 +1,9 @@
 package br.com.wdc.framework.cube
 
-import kotlin.concurrent.Volatile
-import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -53,9 +53,9 @@ import kotlin.reflect.KProperty0
  * **As JSON** ([write]), the fields go out in declaration order, after `"#"` (the view instance): `null` and blank
  * strings are left out; numbers and booleans always go; a [Scope] goes as `"<name>ViewId"` with the instance id of the
  * view that draws it (the `viewIdOf` the technology passes), and a list declared with [scopes] as `"<name>ViewIds"`;
- * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves. Plain `var`s (the actions)
- * never go. A field declared with `sent = false` never goes (a password the user types, for example). Override [write]
- * only for a shape these rules can't give.
+ * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves. The events and plain `var`s
+ * never go. A field declared with `sent = false` never goes (a secret the user types is not a field at all: it is an
+ * argument of an event, [FormParam.ciphered]). Override [write] only for a shape these rules can't give.
  *
  * **A patch of what changed:** each change of a field takes a tick of a clock shared by every scope ([stamp]). A remote
  * view that already sent the scope writes, the next time, only the fields changed after its previous write
@@ -72,7 +72,7 @@ abstract class Scope {
 
     private val fields = mutableListOf<Field<*>>()
 
-    private val events = mutableMapOf<Int, suspend (Map<String, Any?>) -> Unit>()
+    private val events = mutableMapOf<Int, ScopeEvent>()
 
     private var syncScope: ((Map<String, Any?>) -> Unit)? = null
 
@@ -157,28 +157,30 @@ abstract class Scope {
 
     // :: Remote views
 
-    /** Keeps the handler of an event code (the presenter binds it with `action(code) { … }`). */
-    internal fun onEvent(eventCode: Int, handler: suspend (Map<String, Any?>) -> Unit) {
-        check(eventCode !in events) { "${this::class.simpleName}: event code $eventCode is bound twice" }
-        events[eventCode] = handler
+    /** Declares an event with no values, with its code: `val onBuy = event(1)` ([ScopeEvent]). */
+    protected fun event(code: Int): Event = declare(Event(this, code))
+
+    /** Declares an event with one value read from the form data: `val onOpen = eventOf(1, FormParam.long("p.id"))`. */
+    protected fun <T> eventOf(code: Int, param: FormParam<T>): EventOf<T> = declare(EventOf(this, code, param))
+
+    /** Declares an event with two values read from the form data. */
+    protected fun <T, U> eventOf2(code: Int, first: FormParam<T>, second: FormParam<U>): EventOf2<T, U> =
+        declare(EventOf2(this, code, first, second))
+
+    private fun <E : ScopeEvent> declare(event: E): E {
+        check(event.code !in events) { "${this::class.simpleName}: event code ${event.code} is declared twice" }
+        events[event.code] = event
+        return event
     }
 
     /**
-     * Lets go of the handler of an event code, if it is still [handler]: a released presenter unbinds what it bound, so
-     * a scope that outlives its presenter (the root's, which the application keeps) takes the next one's.
-     */
-    internal fun unbindEvent(eventCode: Int, handler: suspend (Map<String, Any?>) -> Unit) {
-        if (events[eventCode] === handler) events.remove(eventCode)
-    }
-
-    /**
-     * Runs the action bound to [eventCode], reading its values from [formData]. A code no action is bound to is the
-     * client's mistake ([ClientInputException]).
+     * Runs the event of [eventCode], reading its values from [formData]. A code the scope does not declare, or one no
+     * presenter bound, is the client's mistake ([ClientInputException]).
      */
     suspend fun dispatch(eventCode: Int, formData: Map<String, Any?>) {
-        val handler = events[eventCode]
+        val event = events[eventCode]
             ?: throw ClientInputException("${this::class.simpleName}: no action for event code $eventCode")
-        handler(formData)
+        event.dispatch(formData)
     }
 
     /** What to copy into the scope from the form data a remote view sends before each event (what the user typed). */
@@ -302,6 +304,9 @@ abstract class Scope {
      */
     @Volatile
     private var app: CubeApplication? = null
+
+    /** The application this scope belongs to, once it is bound to one. */
+    internal val application: CubeApplication? get() = app
 
     /** The fields a failed navigation gives back (all but the kept ones), by name, with their values: for a probe. */
     internal fun journaledFields(): List<Pair<String, Any?>> = fields.filterNot { it.kept }.map { it.name to it.value }

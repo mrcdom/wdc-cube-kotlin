@@ -212,9 +212,7 @@ class LoginViewAndroid(app: AndroidNativeStoreApplication, scope: LoginScope) : 
 
     private fun performLogin() {
         safeAction("login") {
-            scope.setSilently(scope::userName, userField.text.toString())
-            scope.setSilently(scope::password, passwordField.text.toString())
-            scope.onEnter()
+            scope.onEnter(userField.text.toString(), passwordField.text.toString())
         }
     }
 }

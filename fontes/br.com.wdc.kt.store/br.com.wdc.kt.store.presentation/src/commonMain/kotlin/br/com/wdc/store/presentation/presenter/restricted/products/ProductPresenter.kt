@@ -6,24 +6,23 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
+import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorCartNotAvailable
 import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
 import br.com.wdc.store.presentation.i18n.errorInvalidQuantityFormat
 import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productPriceChanged
-import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.changePrice
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
@@ -44,9 +43,9 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
     private var ownerSlot: ScopeSlot? = null
 
     init {
-        scope.onOpenProducts = action(1) { onOpenProducts() }
-        scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
-        scope.onChangePrice = actionOf(3, FormParam.string("p.price")) { onChangePrice(it) }
+        scope.onOpenProducts.bind { onOpenProducts() }
+        scope.onAddToCart.bind { onAddToCart(it) }
+        scope.onChangePrice.bind { onChangePrice(it) }
     }
 
     // :: Cube API

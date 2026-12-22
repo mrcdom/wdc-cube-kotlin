@@ -48,9 +48,7 @@ val LoginView = FC<ScopeProps<LoginScope>> { props ->
         val userName = userNameRef.current?.value ?: ""
         val password = passwordRef.current?.value ?: ""
         safeCall {
-            scope.setSilently(scope::userName, userName)
-            scope.setSilently(scope::password, password)
-            scope.onEnter()
+            scope.onEnter(userName, password)
         }
     }
 
@@ -150,7 +148,6 @@ val LoginView = FC<ScopeProps<LoginScope>> { props ->
                         fullWidth = true
                         label = ReactNode(messages.loginPassword())
                         inputRef = passwordRef
-                        defaultValue = scope.password ?: ""
                         asDynamic().type = "password"
                         asDynamic().autoComplete = "current-password"
                         disabled = loading

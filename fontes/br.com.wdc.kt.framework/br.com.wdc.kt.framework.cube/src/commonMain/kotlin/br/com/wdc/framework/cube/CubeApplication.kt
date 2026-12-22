@@ -1,15 +1,17 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlin.concurrent.Volatile
-import kotlin.concurrent.atomics.incrementAndFetch
-import kotlin.concurrent.atomics.decrementAndFetch
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicBoolean
-import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
-import br.com.wdc.framework.commons.log.Log
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.decrementAndFetch
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -27,8 +29,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
 
 /**
  * The application: the presenters alive and the navigation in progress, over a place tree.
@@ -432,6 +432,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     open fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         logger.error(message, e)
     }
+
+    /**
+     * Deciphers a value a remote client ciphered with the key of its connection ([FormParam.ciphered], a password).
+     * Only a remote host has that key: an application whose views run in the same process gets nothing ciphered, and
+     * refuses it by default.
+     */
+    open fun decipherClientValue(text: String): String =
+        throw ClientInputException("This application takes no ciphered values")
 
     fun forEachPresenter(action: (CubePresenter) -> Unit) {
         presenterMap.values.forEach(action)

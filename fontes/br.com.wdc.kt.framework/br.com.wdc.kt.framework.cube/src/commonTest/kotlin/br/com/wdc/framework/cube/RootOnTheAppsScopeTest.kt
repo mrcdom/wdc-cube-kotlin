@@ -8,18 +8,20 @@ import kotlin.test.assertTrue
 
 /**
  * A root presenter on a scope the application keeps: the scope outlives the presenter, so a first navigation that
- * fails, which releases the root presenter it made, leaves the scope free for the next one — the event codes the
- * released presenter bound go with it.
+ * fails, which releases the root presenter it made, leaves the scope free for the next one — the events the
+ * released presenter bound are unbound with it.
  */
 class RootOnTheAppsScopeTest {
 
-    class FrameScope : Scope()
+    class FrameScope : Scope() {
+        val onClick = event(1)
+    }
 
     private class Root(app: App) : AbstractCubePresenter<App, FrameScope>(app, app.frame) {
         private val number = ++app.made
 
         init {
-            action(1) { app.clicks += "root $number" }
+            scope.onClick.bind { app.clicks += "root $number" }
         }
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
@@ -45,7 +47,7 @@ class RootOnTheAppsScopeTest {
         assertFailsWith<IllegalStateException> { app.flip(app.rootPlace) }
 
         app.failing = false
-        assertTrue(app.flip(app.rootPlace), "the second root presenter binds the same event code")
+        assertTrue(app.flip(app.rootPlace), "the second root presenter binds the same event")
         assertEquals(2, app.made)
 
         app.frame.dispatch(1, emptyMap())
