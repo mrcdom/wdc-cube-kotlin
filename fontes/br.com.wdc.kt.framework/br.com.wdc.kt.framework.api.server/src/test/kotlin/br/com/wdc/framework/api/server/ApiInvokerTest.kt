@@ -146,6 +146,39 @@ class ApiInvokerTest {
         assertEquals(1, asked)
     }
 
+    /** A session whose token renews once, to "new"; the token "new" names jane, any other no one. */
+    private class OnceRenewed(var token: String?) : ApiSession {
+        var renewals = 0
+        override val accessToken: String? get() = token
+        override suspend fun renew(refused: String): Boolean {
+            renewals++
+            if (token == "new") return true
+            token = "new"
+            return renewals == 1
+        }
+    }
+
+    @Test
+    fun aTokenRefusedAsExpired_isRenewedOnce_andTheActionRunsAgain_asOverRest() = runTest {
+        jane.run(PlaceOrder(ball))
+        val session = OnceRenewed("old")
+        val runner = LocalActionRunner(shop.invoker, session = { session }) { token -> if (token == "new") "jane" else null }
+
+        assertEquals("jane", runner.run(OrderQuery(1)).order.customer)
+        assertEquals(1, session.renewals)
+
+        // a session renewed but still refused is not renewed again in the same call
+        val stuck = OnceRenewed("old")
+        val refusing = LocalActionRunner(shop.invoker, session = { stuck }) { null }
+        assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { refusing.run(OrderQuery(1)) }.error)
+        assertEquals(1, stuck.renewals)
+
+        // without a token there is nothing to renew
+        val none = OnceRenewed(null)
+        assertFailsWith<ApiException> { LocalActionRunner(shop.invoker, session = { none }) { null }.run(OrderQuery(1)) }
+        assertEquals(0, none.renewals)
+    }
+
     /** A transaction service that only counts the transactions asked of it. */
     private fun countingTransactions(onRequired: () -> Unit): TransactionService {
         val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {

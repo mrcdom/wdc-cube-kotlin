@@ -1,5 +1,6 @@
 package br.com.wdc.store.desktop
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,7 @@ fun main() {
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
     lateinit var app: DesktopRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    val actions = initializePlatform(baseUrl) { app.session }
 
     // Set macOS Dock icon
     try {
@@ -87,12 +88,12 @@ private class DesktopRootPresenter(override val actions: ActionRunner) : RootPre
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(DesktopScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
 }

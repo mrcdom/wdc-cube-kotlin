@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.web
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.JsScheduledExecutor
@@ -93,7 +94,7 @@ private class JsRootPresenter(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -101,7 +102,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JsCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JsCryptoProvider(), session)
 }
 
 /** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
@@ -132,7 +133,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
 
     val baseUrl = window.location.origin
     lateinit var app: JsRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    val actions = initializePlatform(baseUrl) { app.session }
 
     app = JsRootPresenter(actions, session, persistent)
     signingSession = app.session

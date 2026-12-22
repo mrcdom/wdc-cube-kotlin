@@ -75,7 +75,7 @@ class SessionFollowsTheUserTest {
 
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
 
-        assertTrue(session.renew(session.accessToken))
+        assertTrue(session.renew(session.accessToken!!))
         assertEquals(setOf("MANAGER"), session.roles)
         session.clear()
         assertEquals(emptySet<String>(), session.roles)

@@ -71,5 +71,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0063](0063-one-wire-with-the-java-framework.md) | One wire with the Java framework | Accepted; amends [0016](0016-versioned-remote-protocol.md), [0028](0028-one-page-per-remote-session.md), [0056](0056-what-the-application-keeps-on-the-client.md), [0058](0058-each-tab-asks-for-its-own-session-id.md) and [0060](0060-a-session-that-could-not-be-made-closes-with-1011.md) |
 | [0064](0064-a-navigation-walks-the-whole-path-and-the-presenters-change-at-once.md) | A navigation walks the whole path, and the presenters change at once | Accepted; amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md) |
 | [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) | The actions answer and record alike in process and over REST | Accepted; amends [0024](0024-a-call-is-carried-out-once.md), [0044](0044-the-store-calls-actions.md), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md) |
+| [0066](0066-the-runner-renews-the-session.md) | The runner renews the session | Accepted; amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

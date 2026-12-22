@@ -64,12 +64,12 @@ class RestTestEnvironment(
     var port: Int = 0
         private set
 
-    /** The client transport of [loginAs]'s session, for tests that call the server with it. */
+    /** The client transport [loginAs]'s session goes over; the session's own runner carries its token ([TestSession.actions]). */
     lateinit var transport: OkHttpTransport; private set
 
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
-        val session = TestSession(transport).attach()
+        val session = TestSession(transport)
         runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
         this.session = session
     }
@@ -80,9 +80,9 @@ class RestTestEnvironment(
      */
     fun actionsAs(userName: String, password: String = userName): ActionRunner {
         val transport = OkHttpTransport("http://127.0.0.1:$port")
-        val session = TestSession(transport).attach()
+        val session = TestSession(transport)
         runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
-        return HttpActionRunner(transport)
+        return session.actions
     }
 
     /** The server's actions over HTTP, for a client with no session: no token. */
@@ -95,7 +95,6 @@ class RestTestEnvironment(
     /** Returns the client to the unauthenticated state (the session is forgotten here, not ended on the server). */
     fun logout() {
         session = null
-        transport.accessTokenSupplier = null
     }
 
     override fun start() {

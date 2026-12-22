@@ -23,6 +23,8 @@ class ApiCall(
     val public: Boolean,
     /** The answer is bytes (`Accept: application/octet-stream`), not JSON. */
     val acceptsBytes: Boolean,
+    /** The session's access token, to send as `Authorization: Bearer`; `null` on a public call, or with no session. */
+    val accessToken: String? = null,
 )
 
 /** What a call answered: its status, its body as bytes and its headers. */
@@ -38,9 +40,8 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 }
 
 /**
- * Sends a call to the server. The transport owns the credentials: it sends the session's token on a call that is not
- * [ApiCall.public], renews the token once when it is refused (401), sends `X-Request-Id` on a write — the same on a
- * retry — and throws when no answer came.
+ * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one, `X-Request-Id` on a
+ * write, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
  */
 interface ActionTransport {
     suspend fun send(call: ApiCall): ApiAnswer
@@ -50,6 +51,10 @@ interface ActionTransport {
  * Runs actions over REST, under [basePath] of the transport's server: the action's route with its path and query
  * values, the body as JSON, the answer read through the action's codec and its outcome made of the reply, with the
  * server's time (`Server-Timing`) and the call's.
+ *
+ * A call that is not public goes with the [session]'s access token. One the server refuses as expired
+ * (`api.SESSION_EXPIRED`) asks the session to renew it, once, and goes again with the new one; refused again, or with
+ * no renewal, it fails as it was answered.
  *
  * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
  * error when the action declares the code or it is one of [Api.Error]. A failure without a code — the server's
@@ -62,6 +67,8 @@ interface ActionTransport {
 class HttpActionRunner(
     private val transport: ActionTransport,
     private val basePath: String = DEFAULT_BASE_PATH,
+    /** The application's session, asked at each call: its holder may make it after the runner. */
+    private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
 ) : ActionRunner {
 
     override suspend fun <O> run(action: ApiAction<O>): O {
@@ -70,9 +77,15 @@ class HttpActionRunner(
         contract.validate()
         val request = ActionRequest()
         contract.write(request, action)
-        val call = ApiCall(contract.method, basePath + request.uri(contract.route), request.bodyJson, contract.public, contract.answer.bytes)
+        val uri = basePath + request.uri(contract.route)
+        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.bytes, token)
         val start = TimeSource.Monotonic.markNow()
-        val answer = transport.send(call)
+        val current = session()
+        val token = if (contract.public) null else current.accessToken
+        var answer = transport.send(callWith(token))
+        if (token != null && answer.status == Api.Error.SESSION_EXPIRED.status && sessionExpired(answer) && current.renew(token)) {
+            answer = transport.send(callWith(current.accessToken))
+        }
         val total = start.elapsedNow()
         if (answer.status !in 200..299) throw failure(contract, answer)
         val body = bodyOf(contract, answer)
@@ -95,6 +108,13 @@ class HttpActionRunner(
                 throw IllegalStateException("$contract answered a body that is not what it declares: ${e.message}", e)
             }
         }
+    }
+
+    /** Whether the server refused the call for its token: a 401 whose body says `api.SESSION_EXPIRED`. */
+    private fun sessionExpired(answer: ApiAnswer): Boolean = try {
+        ApiErrorBody.read(JsonStreamReader(answer.text())).code == Api.Error.SESSION_EXPIRED.code
+    } catch (e: RuntimeException) {
+        false
     }
 
     private fun failure(contract: ActionContract<*, *, *>, answer: ApiAnswer): RuntimeException {

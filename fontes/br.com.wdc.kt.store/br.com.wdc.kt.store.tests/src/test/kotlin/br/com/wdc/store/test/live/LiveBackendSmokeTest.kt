@@ -2,7 +2,6 @@ package br.com.wdc.store.test.live
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
-import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -48,8 +47,8 @@ class LiveBackendSmokeTest {
         CryptoProvider.BEAN.set(JceCryptoProvider())
 
         val transport = OkHttpTransport(baseUrl!!)
-        val session = TestSession(transport).attach()
-        val actions = HttpActionRunner(transport)
+        val session = TestSession(transport)
+        val actions = session.actions
 
         // without a session, only the session's actions answer
         assertThrows(ApiException::class.java) { runBlocking { actions.run(ProductListQuery()) } }

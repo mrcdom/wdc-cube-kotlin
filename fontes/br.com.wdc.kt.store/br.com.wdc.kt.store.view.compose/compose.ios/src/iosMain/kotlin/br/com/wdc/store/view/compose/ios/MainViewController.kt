@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.ios
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +36,7 @@ private class IosRootPresenter(override val actions: ActionRunner) : RootPresent
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Configure platform base URL for image loading
     PlatformConfig.baseUrl = baseUrl
 
@@ -46,7 +47,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, IosCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, IosCryptoProvider(), session)
 }
 
 /**
@@ -55,7 +56,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
  */
 fun MainViewController(baseUrl: String): UIViewController {
     lateinit var app: IosRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    val actions = initializePlatform(baseUrl) { app.session }
 
     app = IosRootPresenter(actions)
     ViewUpdateScheduler.initialize { app }

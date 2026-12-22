@@ -101,11 +101,19 @@ class RootPresenterMock(
 
     /**
      * The server's actions, run here for the user the session's access token names, as a remote view runs them;
-     * through their codecs, as a client's would go: what an action answers is what crosses the network.
+     * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
+     * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    override var actions: ActionRunner = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) {
-        StoreCaller.of(session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token) })
+    override var actions: ActionRunner = runnerFor { token ->
+        StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
     }
+
+    /**
+     * A runner like this app's, over this session, whose caller [caller] makes from the token: a test that refuses a
+     * token makes its own.
+     */
+    fun runnerFor(caller: (token: String?) -> StoreCaller?): ActionRunner =
+        LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true, session = { session }, caller = caller)
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
     fun getRootView(): RootViewMock? = viewOf(scope) as? RootViewMock

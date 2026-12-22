@@ -1,5 +1,6 @@
 package br.com.wdc.store.android
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val baseUrl = BuildConfig.BASE_URL
-        val actions = initializePlatform(baseUrl) { app.session.accessToken }
+        val actions = initializePlatform(baseUrl) { app.session }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
@@ -77,12 +78,12 @@ private class AndroidRootPresenter(
     override fun clientPersistentStore(): ClientStorage = persistentStorage
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
 }

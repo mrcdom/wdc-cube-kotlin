@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.web
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -90,7 +91,7 @@ private class ComposeRootPresenter(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -98,7 +99,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, WasmCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, WasmCryptoProvider(), session)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -115,7 +116,7 @@ fun main() {
 private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
     lateinit var app: ComposeRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    val actions = initializePlatform(baseUrl) { app.session }
 
     app = ComposeRootPresenter(actions, session, persistent)
     signingSession = app.session

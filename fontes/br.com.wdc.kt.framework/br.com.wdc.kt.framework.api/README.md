@@ -14,7 +14,8 @@ The contract of the actions a presentation asks of its server, shared by both si
 | `ApiTiming` | How long the call took: `server`, from `Server-Timing: action;dur=…`, and `total`, measured by the runner. An outcome carries it. |
 | `JsonCodec<T>`, `Codecs` | Writes and reads one value with the streaming JSON of `framework-commons`, without reflection: each structure writes its own by hand. `Codecs` has the plain values, `nullable`, `listOf`, `enumOf`, and the markers `BYTES` and `VOID`. |
 | `ActionRunner` | `suspend fun run(action)`: what a presentation holds, without knowing where the action runs. In the server's process it is `LocalActionRunner`, of [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md). |
-| `HttpActionRunner` | Runs over REST, under `/api` unless told otherwise, through an `ActionTransport` the application implements over its HTTP client (`send(ApiCall): ApiAnswer`: the session's token and its renewal, `X-Request-Id` on a write). A failure comes back as the same `ApiException` when the action declares its code or it is one of `Api.Error`. An answer without a code (the server's pipeline refused before the action) becomes the `Api.Error` of its status. A code the contract does not declare is `api.INTERNAL`, with the code and the server's message in its message; a failure without a code of no `Api.Error` status is `api.UNAVAILABLE` for a gateway's 502 or 504 and `api.INTERNAL` otherwise ([ADR 0054](../../../docs/adr/0054-a-failure-the-action-does-not-declare-is-api-internal.md)). |
+| `ApiSession` | The application's API session: its `accessToken`, and `renew(refused)`, which answers whether a call refused with that token can go again with the session's token now (by default it cannot). `ApiSession.ANONYMOUS` and `bearer(token)` never renew. Both runners take one. |
+| `HttpActionRunner` | Runs over REST, under `/api` unless told otherwise, through an `ActionTransport` the application implements over its HTTP client (`send(ApiCall): ApiAnswer`: the call's token as `Authorization: Bearer`, `X-Request-Id` on a write), for the `ApiSession` it is given: it puts the session's access token in each call that is not public and, when one is refused as `api.SESSION_EXPIRED`, asks the session to renew (`ApiSession.renew`) and sends the call once more ([ADR 0066](../../../docs/adr/0066-the-runner-renews-the-session.md)). A failure comes back as the same `ApiException` when the action declares its code or it is one of `Api.Error`. An answer without a code (the server's pipeline refused before the action) becomes the `Api.Error` of its status. A code the contract does not declare is `api.INTERNAL`, with the code and the server's message in its message; a failure without a code of no `Api.Error` status is `api.UNAVAILABLE` for a gateway's 502 or 504 and `api.INTERNAL` otherwise ([ADR 0054](../../../docs/adr/0054-a-failure-the-action-does-not-declare-is-api-internal.md)). |
 | `doc.ApiDoc` | Documents a type or a field for the OpenAPI description `framework-rest` generates (moved here from `framework-domain` in 0.6.0). |
 
 ## Example
@@ -66,11 +67,13 @@ src/commonMain/kotlin/br/com/wdc/framework/api/
 ├── ActionContract.kt   # HttpMethod, ApiAction, ActionContract, the parameters and the body, ActionRequest
 ├── ActionRunner.kt     # ActionRunner, ApiCall, ApiAnswer, ActionTransport, HttpActionRunner
 ├── ApiError.kt         # ApiError, Api (Api.Error, the header names), ApiException, ApiErrorBody
+├── ApiSession.kt       # ApiSession: the access token, and its renewal
 ├── ApiTiming.kt        # ApiTiming, ApiReply
 ├── JsonCodec.kt        # JsonCodec, Codecs
 └── doc/
     └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI generator of framework-rest
 src/commonTest/kotlin/br/com/wdc/framework/api/
 ├── Orders.kt           # A small contract of a shop's orders, for the tests
-└── ActionContractTest.kt
+├── ActionContractTest.kt
+└── HttpActionRunnerRenewalTest.kt
 ```

@@ -73,6 +73,20 @@ abstract interface br.com.wdc.framework.api/ApiError { // br.com.wdc.framework.a
         open fun <get-code>(): kotlin/String // br.com.wdc.framework.api/ApiError.code.<get-code>|<get-code>(){}[0]
 }
 
+abstract interface br.com.wdc.framework.api/ApiSession { // br.com.wdc.framework.api/ApiSession|null[0]
+    abstract val accessToken // br.com.wdc.framework.api/ApiSession.accessToken|{}accessToken[0]
+        abstract fun <get-accessToken>(): kotlin/String? // br.com.wdc.framework.api/ApiSession.accessToken.<get-accessToken>|<get-accessToken>(){}[0]
+
+    open suspend fun renew(kotlin/String): kotlin/Boolean // br.com.wdc.framework.api/ApiSession.renew|renew(kotlin.String){}[0]
+
+    final object Companion { // br.com.wdc.framework.api/ApiSession.Companion|null[0]
+        final val ANONYMOUS // br.com.wdc.framework.api/ApiSession.Companion.ANONYMOUS|{}ANONYMOUS[0]
+            final fun <get-ANONYMOUS>(): br.com.wdc.framework.api/ApiSession // br.com.wdc.framework.api/ApiSession.Companion.ANONYMOUS.<get-ANONYMOUS>|<get-ANONYMOUS>(){}[0]
+
+        final fun bearer(kotlin/String?): br.com.wdc.framework.api/ApiSession // br.com.wdc.framework.api/ApiSession.Companion.bearer|bearer(kotlin.String?){}[0]
+    }
+}
+
 abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.api/ActionContract { // br.com.wdc.framework.api/ActionContract|null[0]
     constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String, kotlin/String, br.com.wdc.framework.api/ActionAnswer<#B>, kotlin.collections/List<br.com.wdc.framework.api/ApiError> = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ...) // br.com.wdc.framework.api/ActionContract.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String;kotlin.String;br.com.wdc.framework.api.ActionAnswer<1:1>;kotlin.collections.List<br.com.wdc.framework.api.ApiError>;kotlin.Boolean;kotlin.String?;kotlin.Boolean){}[0]
 
@@ -211,10 +225,12 @@ final class br.com.wdc.framework.api/ApiAnswer { // br.com.wdc.framework.api/Api
 }
 
 final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCall|null[0]
-    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean){}[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ...) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
 
     final val acceptsBytes // br.com.wdc.framework.api/ApiCall.acceptsBytes|{}acceptsBytes[0]
         final fun <get-acceptsBytes>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.acceptsBytes.<get-acceptsBytes>|<get-acceptsBytes>(){}[0]
+    final val accessToken // br.com.wdc.framework.api/ApiCall.accessToken|{}accessToken[0]
+        final fun <get-accessToken>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.accessToken.<get-accessToken>|<get-accessToken>(){}[0]
     final val body // br.com.wdc.framework.api/ApiCall.body|{}body[0]
         final fun <get-body>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.body.<get-body>|<get-body>(){}[0]
     final val method // br.com.wdc.framework.api/ApiCall.method|{}method[0]
@@ -275,7 +291,7 @@ final class br.com.wdc.framework.api/ApiTiming { // br.com.wdc.framework.api/Api
 }
 
 final class br.com.wdc.framework.api/HttpActionRunner : br.com.wdc.framework.api/ActionRunner { // br.com.wdc.framework.api/HttpActionRunner|null[0]
-    constructor <init>(br.com.wdc.framework.api/ActionTransport, kotlin/String = ...) // br.com.wdc.framework.api/HttpActionRunner.<init>|<init>(br.com.wdc.framework.api.ActionTransport;kotlin.String){}[0]
+    constructor <init>(br.com.wdc.framework.api/ActionTransport, kotlin/String = ..., kotlin/Function0<br.com.wdc.framework.api/ApiSession> = ...) // br.com.wdc.framework.api/HttpActionRunner.<init>|<init>(br.com.wdc.framework.api.ActionTransport;kotlin.String;kotlin.Function0<br.com.wdc.framework.api.ApiSession>){}[0]
 
     final suspend fun <#A1: kotlin/Any?> run(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.api/HttpActionRunner.run|run(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
 

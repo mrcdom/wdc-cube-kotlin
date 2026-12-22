@@ -85,10 +85,10 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
 
     /**
      * Inside the server: each action runs here, for the user the session's access token names — as it would over
-     * HTTP: an expired token is refused the same way, and the session renewed the same way.
+     * HTTP: an expired token is refused the same way, and the runner renews the session the same way, once.
      */
-    override val actions = LocalActionRunner(StoreApiImpls.invoker) {
-        StoreCaller.of(session.accessToken?.let { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token) })
+    override val actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }) { token ->
+        StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
     }
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */

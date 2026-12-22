@@ -74,12 +74,16 @@ abstract class RootPresenter : CubeApplication(PLACES), PresenterBase {
      * The server's actions ([br.com.wdc.store.api.StoreApi]): the only way the presenters reach the
      * data, for the user [session]'s access token names. Inside the server it runs them there (`LocalActionRunner`,
      * in `framework-api-server`); in a client it sends them to the server ([br.com.wdc.framework.api.HttpActionRunner]).
-     * Each platform gives its own, and makes it carry the session's token.
+     * Each platform gives its own, over [session]: the runner sends its access token and renews it once when it is
+     * refused as expired.
      */
     abstract val actions: ActionRunner
 
     /** The API session: the tokens every action that is not public carries ([StoreSession]). */
-    val session = StoreSession { actions }
+    val session = StoreSession { actions }.also { session ->
+        // the renewal brings the roles the user has now: the screens offer what they allow, as a change of the state
+        session.onRenewed = { runAction { subject?.roles = session.roles } }
+    }
 
     var subject: Subject? = null
 

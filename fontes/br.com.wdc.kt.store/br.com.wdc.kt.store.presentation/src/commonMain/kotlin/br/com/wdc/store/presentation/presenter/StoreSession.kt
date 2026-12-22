@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.api.session.SessionRenew
 import br.com.wdc.store.api.session.SessionResume
@@ -28,12 +29,18 @@ import kotlin.time.Instant
  * action refuses it ([renew]) and ends ([signOut]). The session's actions are public: they go on [actions] without a
  * token.
  */
-class StoreSession(private val actions: () -> ActionRunner) {
+class StoreSession(private val actions: () -> ActionRunner) : ApiSession {
 
     /** What the actions that are not public carry; `null` with no session. */
     @Volatile
-    var accessToken: String? = null
+    override var accessToken: String? = null
         private set
+
+    /**
+     * Told after each renewal that took, outside the renewal's lock: the roles it brought ([roles]) are the user's now,
+     * for the screens to offer what they allow.
+     */
+    var onRenewed: (suspend () -> Unit)? = null
 
     @Volatile
     private var refreshToken: String? = null
@@ -105,22 +112,30 @@ class StoreSession(private val actions: () -> ActionRunner) {
      * A refusal of a session that was replaced meanwhile (a sign-out, a new sign-in) ends nothing: the action goes again
      * with what there is now.
      */
-    suspend fun renew(refused: String?): Boolean = renewing.withLock {
+    override suspend fun renew(refused: String): Boolean {
+        var renewedHere = false
+        val renewed = renewing.withLock { renewLocked(refused).also { renewedHere = it == RENEWED } } != ENDED
+        if (renewedHere) onRenewed?.invoke()
+        return renewed
+    }
+
+    private suspend fun renewLocked(refused: String): Int {
         val current = accessToken
-        if (current != null && current != refused) return@withLock true
-        val refresh = refreshToken ?: return@withLock false
+        if (current != null && current != refused) return ALREADY
+        val refresh = refreshToken ?: return ENDED
         val renewed = try {
             actions().run(SessionRenew(refresh)).signedIn
         } catch (failed: ApiException) {
             if (failed.error == SessionStructs.Error.INVALID_CREDENTIALS || failed.error == Api.Error.SESSION_EXPIRED) {
-                if (refresh != refreshToken) return@withLock true
+                if (refresh != refreshToken) return ALREADY
                 clear()
-                return@withLock false
+                return ENDED
             }
             throw failed
         }
-        if (refresh == refreshToken) start(renewed)
-        true
+        if (refresh != refreshToken) return ALREADY
+        start(renewed)
+        return RENEWED
     }
 
     /**
@@ -161,5 +176,10 @@ class StoreSession(private val actions: () -> ActionRunner) {
 
     private companion object {
         val LOG = Log.getLogger("StoreSession")
+
+        /** What a renewal came to: the token renewed here, already replaced meanwhile, or the session over. */
+        const val RENEWED = 0
+        const val ALREADY = 1
+        const val ENDED = 2
     }
 }

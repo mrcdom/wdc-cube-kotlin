@@ -311,7 +311,7 @@ class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; release → signs the session out on the server (the
     // persistent sign-in stays, in the browser), remote.release(), then super.release()
-    // actions = LocalActionRunner(StoreApiImpls.invoker) { StoreCaller of session.accessToken: user and roles }: as over HTTP
+    // actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }) { StoreCaller of session.accessToken }: as over HTTP, renewal included
     // signOutUser(userId), signOutUserIfChanged() → launchNavigation { signOutIfChanged() }: the user's sessions were
     // ended (RemoteUserSessions asks every application of the registry); SessionQuery tells whether this one still stands
 }

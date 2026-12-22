@@ -1,12 +1,12 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
+import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
+import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSessionExpired
@@ -145,17 +145,15 @@ class AppSessionLifecycleTest {
     fun anActionRefusedForItsToken_renewsTheSession_andGoesOn(): Unit = runBlocking {
         val home = signIn()
         val before = app.session.accessToken
-        // the next action is refused as if its token had expired: the server's answer for one
-        val real = app.actions
+        // the next action is refused as if its token had expired, the server's answer for one: the app's runner renews
+        // the session and runs it again
         var refusals = 0
-        app.actions = object : ActionRunner {
-            override suspend fun <O> run(action: ApiAction<O>): O {
-                if (!action.contract.public && app.session.accessToken == before) {
-                    refusals++
-                    throw ApiException(Api.Error.SESSION_EXPIRED)
-                }
-                return real.run(action)
+        app.actions = app.runnerFor { token ->
+            if (token == before) {
+                refusals++
+                throw ApiException(Api.Error.SESSION_EXPIRED)
             }
+            StoreCaller.of(token?.let { server.resolveToken(it) })
         }
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
@@ -164,6 +162,23 @@ class AppSessionLifecycleTest {
         assertNotEquals(before, app.session.accessToken, "renewed")
         ProductViewMock.cast(home.contentView)
         assertNotNull(app.subject)
+    }
+
+    @Test
+    fun aRenewalTheRunnerMakes_givesTheUserTheRolesTheyHaveNow(): Unit = runBlocking {
+        val home = signIn()
+        assertEquals(setOf("CUSTOMER"), app.subject!!.roles)
+        // changed behind the repository's back: the session goes on, and its renewal reads the user again
+        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+        val before = app.session.accessToken
+        app.actions = app.runnerFor { token ->
+            if (token == before) throw ApiException(Api.Error.SESSION_EXPIRED)
+            StoreCaller.of(token?.let { server.resolveToken(it) })
+        }
+
+        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+
+        assertEquals(setOf("MANAGER"), app.subject!!.roles, "the screens offer what the user may do now")
     }
 
     @Test

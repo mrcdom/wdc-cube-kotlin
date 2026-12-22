@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android
 
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ActionRunner
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -47,7 +48,7 @@ class MainActivity : AppCompatActivity() {
 
         val baseUrl = BuildConfig.BASE_URL
         lateinit var app: AndroidNativeRootPresenter
-        val actions = initializePlatform(baseUrl) { app.session.accessToken }
+        val actions = initializePlatform(baseUrl) { app.session }
         ViewUtils.baseUrl = baseUrl
         RootViewAndroid.appContext = this
 
@@ -74,12 +75,12 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+    private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()
         ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
         val transport = OkHttpTransport(baseUrl)
-        return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
+        return StoreApiClient.connect(transport, JceCryptoProvider(), session)
     }
 }

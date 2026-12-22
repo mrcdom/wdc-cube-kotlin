@@ -129,30 +129,18 @@ suspend fun RootPresenter.signOutIfChanged() {
 }
 
 /**
- * Runs [action] for the session. An action refused for its token (`api.SESSION_EXPIRED`) renews the session and goes
- * **once** more ([StoreSession.renew]); a session the server will not renew takes the user to the login
- * ([RootPresenter.sessionLost]), and the action fails with [UnauthenticatedException].
+ * Runs [action] for the session. The runner renews a token refused as expired once, and goes again
+ * ([br.com.wdc.framework.api.ApiSession.renew], [StoreSession.renew]); an action still refused for its session — the
+ * server would not renew it, or ended it meanwhile — takes the user to the login ([RootPresenter.sessionLost]), and
+ * fails with [UnauthenticatedException].
  */
 private suspend fun <O> RootPresenter.call(action: ApiAction<O>): O = presentationErrors {
-    val token = session.accessToken
     try {
         actions.run(action)
     } catch (refused: ApiException) {
-        if (refused.error != Api.Error.SESSION_EXPIRED || action.contract.public) throw refused
         // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
-        if (!session.renew(token)) {
-            runAction { sessionLost() }
-            throw refused
-        }
-        // the renewal brings the roles the user has now: the screens offer what they allow
-        runAction { subject?.roles = session.roles }
-        try {
-            actions.run(action)
-        } catch (again: ApiException) {
-            // refused with a token just renewed: the session ended meanwhile
-            if (again.error == Api.Error.SESSION_EXPIRED) runAction { sessionLost() }
-            throw again
-        }
+        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
+        throw refused
     }
 }
 

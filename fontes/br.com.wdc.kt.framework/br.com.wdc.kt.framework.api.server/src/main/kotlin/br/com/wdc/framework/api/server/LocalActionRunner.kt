@@ -5,16 +5,23 @@ import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiReply
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import kotlin.time.TimeSource
 
 /**
- * Runs actions in the server's process, for the caller [caller] gives at each call — the application's signed-in
- * user. The server's own presenters (a remote view) hold one. The action's outcome is made by its contract, as over
+ * Runs actions in the server's process, for the caller [caller] makes of the session's access token at each call —
+ * the application's signed-in user. The server's own presenters (a remote view) hold one. The action's outcome is made by its contract, as over
  * REST, with the headers its implementation added and both times measured here.
+ *
+ * An action that is not public refused as expired (`api.SESSION_EXPIRED`) while the [session] has an access token asks
+ * it to renew, once, and runs again for the caller of the new token, as [br.com.wdc.framework.api.HttpActionRunner]
+ * does over REST.
  *
  * The action and the answer pass as they are, with no copy. With [throughCodecs], both go through the contract first,
  * as over REST — the action into its request and back, the answer through its codec —: a test runs in the process and
@@ -23,7 +30,10 @@ import kotlin.time.TimeSource
 class LocalActionRunner<P : Any>(
     private val invoker: ApiInvoker<P>,
     private val throughCodecs: Boolean = false,
-    private val caller: () -> P?,
+    /** The application's session, asked at each call: its holder may make it after the runner. */
+    private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
+    /** Who the token names (`null` for none, or for one that names no one): asked only for an action that is not public. */
+    private val caller: (token: String?) -> P?,
 ) : ActionRunner {
 
     override suspend fun <O> run(action: ApiAction<O>): O {
@@ -31,7 +41,14 @@ class LocalActionRunner<P : Any>(
         val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
         val start = TimeSource.Monotonic.markNow()
         val received = if (throughCodecs) copy(contract, action) else action
-        val answer = invoker.invoke(contract, received, callerOf(contract), clientAddress = null)
+        val current = session()
+        val token = if (contract.public) null else current.accessToken
+        val answer = try {
+            invoker.invoke(contract, received, callerOf(contract, token), clientAddress = null)
+        } catch (refused: ApiException) {
+            if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
+            invoker.invoke(contract, received, callerOf(contract, current.accessToken), clientAddress = null)
+        }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))
     }
@@ -40,10 +57,10 @@ class LocalActionRunner<P : Any>(
      * Who calls, asked only for an action that is not public; what goes wrong finding out (a database that cannot be
      * reached) is answered as the action's own failure would be.
      */
-    private fun callerOf(contract: ActionContract<*, *, *>): P? {
+    private fun callerOf(contract: ActionContract<*, *, *>, token: String?): P? {
         if (contract.public) return null
         return try {
-            caller()
+            caller(token)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

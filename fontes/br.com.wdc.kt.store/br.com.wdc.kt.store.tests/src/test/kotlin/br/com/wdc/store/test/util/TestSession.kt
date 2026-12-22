@@ -1,6 +1,8 @@
 package br.com.wdc.store.test.util
 
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.store.api.session.SessionRenew
 import br.com.wdc.store.api.session.SessionStructs
@@ -17,12 +19,14 @@ import kotlin.time.Instant
 
 /**
  * A client's session for the tests that talk to the API over HTTP: signed in through the session's actions, its tokens
- * in view (the app's [br.com.wdc.store.presentation.presenter.StoreSession] keeps them to itself), and carried by
- * [transport] on every call. A test renews it by hand ([renew]), as the app's session does on a refused token.
+ * in view (the app's [br.com.wdc.store.presentation.presenter.StoreSession] keeps them to itself). Its runner
+ * ([actions]) carries the token on every call and renews it once when it is refused as expired, as the app's does; a
+ * test may also renew it by hand ([renew]).
  */
-class TestSession(private val transport: HttpTransport) {
+class TestSession(transport: HttpTransport) : ApiSession {
 
-    private val actions = HttpActionRunner(transport)
+    /** The server's actions over [transport], for this session. */
+    val actions: ActionRunner = HttpActionRunner(transport, session = { this })
     private val renewing = Mutex()
 
     /** What the last sign-in or renewal answered; `null` without a session. */
@@ -30,13 +34,8 @@ class TestSession(private val transport: HttpTransport) {
     var signedIn: SignedIn? = null
         private set
 
-    val accessToken: String? get() = signedIn?.accessToken
+    override val accessToken: String? get() = signedIn?.accessToken
     val refreshToken: String? get() = signedIn?.refreshToken
-
-    /** Makes [transport] carry this session's token. */
-    fun attach(): TestSession = apply {
-        transport.accessTokenSupplier = { accessToken }
-    }
 
     /** Signs [userName] in with SCRAM; `null` when the user or the password is wrong. */
     suspend fun signIn(userName: String, password: String = userName): SignedIn? {
@@ -56,10 +55,10 @@ class TestSession(private val transport: HttpTransport) {
         return answer
     }
 
-    /** Renews the session after [stale] was refused: `true` if a call can go again with the current token. */
-    suspend fun renew(stale: String): Boolean = renewing.withLock {
+    /** Renews the session after [refused] was refused: `true` if a call can go again with the current token. */
+    override suspend fun renew(refused: String): Boolean = renewing.withLock {
         val current = signedIn ?: return@withLock false
-        if (current.accessToken != stale) return@withLock true
+        if (current.accessToken != refused) return@withLock true
         try {
             signedIn = actions.run(SessionRenew(current.refreshToken)).signedIn
             true

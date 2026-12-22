@@ -4,13 +4,12 @@ import br.com.wdc.framework.api.ApiAnswer
 import br.com.wdc.framework.api.ApiCall
 
 /**
- * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, session token)
+ * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, the call's token)
  * and the answer of each action. A platform implements only [exchange]: send one request and wait for its answer
  * without blocking a thread.
  */
 abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
 
-    override var accessTokenSupplier: (() -> String?)? = null
     override val clientId: String = newId()
 
     /** An answer of the server: the status, the body as it came and the headers (any case). */
@@ -29,7 +28,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
 
     /**
      * Sends the action, with this client's id ([CLIENT_HEADER]) and, on a write, a new call id ([REQUEST_HEADER]), and
-     * the session's token unless it is public. A copy the HTTP client sends by itself, when the connection drops,
+     * the call's token ([ApiCall.accessToken]), which the runner leaves out of a public action. A copy the HTTP client sends by itself, when the connection drops,
      * keeps the id: the server carries the write out once.
      */
     override suspend fun send(call: ApiCall): ApiAnswer {
@@ -38,7 +37,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         headers[CLIENT_HEADER] = clientId
         if (call.method.writes) headers[REQUEST_HEADER] = newId()
         if (body != null) headers["Content-Type"] = JSON_CONTENT_TYPE
-        if (!call.public) accessTokenSupplier?.invoke()?.let { headers["Authorization"] = "Bearer $it" }
+        call.accessToken?.let { headers["Authorization"] = "Bearer $it" }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE
         val answer = exchange(call.method.name, baseUrl + call.uri, headers, body)
         return ApiAnswer(answer.status, answer.body, answer.headers)
