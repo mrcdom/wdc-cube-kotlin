@@ -33,7 +33,8 @@ import kotlin.time.Duration.Companion.seconds
  *   `clientKey` ([RemoteDataSecurity]) and the client's `protocol` version, what the user typed (`Scope.sync`), the
  *   events (`Scope.dispatch`), then the answer — the scopes of the dirty views, the signed address when it was published again or changed, and the host's
  *   `serverKey` and version after a handshake. Nothing is read before a handshake with a version the host speaks. Changes made outside a
- *   message go out at the registry's next flush ([flushDirtyViews]).
+ *   message, and what a message's events change while they run (ADR 0074), go out at the registry's next flush
+ *   ([flushDirtyViews]).
  * - **The history.** The address the client shows carries a signature ([RemoteAppSecurity.sign]); an address
  *   with a wrong one is not followed ([safeGo]).
  * - **The browser tab** ([browser], [RemoteBrowserPresenter]), the top view, around the application's root scope.
@@ -373,9 +374,26 @@ class RemoteApplicationSupport(
     /**
      * One message at a time per session: a client message and its answer ([sendResponse]), or a flush of what changed
      * outside one ([flushDirtyViews]). The flush only tries it, so that a slow action holds back its own session,
-     * not the flush of every other.
+     * not the flush of every other; finding it taken while the events run, it writes their progress under [writeLock]
+     * alone.
      */
     private val messageLock = ReentrantLock()
+
+    /**
+     * One write at a time: the answer to a message and a flush both take the dirty views and write them. A flush may
+     * write while a message's events run ([dispatching]), so the client sees an action's progress (the login's
+     * "loading") before its answer; a view born while a scope is written goes in the write that refers to it.
+     */
+    private val writeLock = ReentrantLock()
+
+    /**
+     * The events of a client message are running: a flush may send what they changed so far, but not compute the
+     * presenters' derived fields nor publish the address, which a navigation halfway would get wrong; the answer does
+     * both once the events are done. Not during a handshake, nor while the session starts: the client gets nothing
+     * before their answers.
+     */
+    @Volatile
+    private var dispatching = false
 
     /**
      * A message that came on [connection], as the transport hands it over: read only if that connection is the
@@ -439,6 +457,8 @@ class RemoteApplicationSupport(
                     // the connection before
                     wsSession?.close(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
                     return
+                } finally {
+                    dispatching = false
                 }
                 respond(
                     request = request,
@@ -451,15 +471,23 @@ class RemoteApplicationSupport(
     }
 
     /**
-     * Sends the answer to [requestId], with [views] in it, to the client. Nothing is taken as given before the answer
+     * Sends the answer to [requestId], with [views] in it, to the client — or, with [computed] `false`, an action's
+     * progress under the id of the last request answered, without the derived fields nor the address. Nothing is taken as given before the answer
      * goes: when building it or sending it fails, the host owes the client what it owed before — its key and version
      * after a handshake, the address, the views it released, what it said about the loads on their way — and every
      * view the answer held, the ones found while writing it included, waits for the next one, whole.
      */
-    private fun send(ws: WebSocketConnection, requestId: Long, isPing: Boolean, views: List<RemoteViewImpl<*>>) {
+    private fun send(
+        ws: WebSocketConnection,
+        requestId: Long,
+        isPing: Boolean,
+        views: List<RemoteViewImpl<*>>,
+        computed: Boolean = true,
+    ) {
         val serverKey = pendingServerKey
         val protocol = pendingProtocol
-        val address = uri?.takeIf { uriDue || it != lastSentUri }
+        // an action's progress never carries the address: the answer publishes it, with the screen it brings
+        val address = if (computed) uri?.takeIf { uriDue || it != lastSentUri } else null
         val announced = pendingAnnounced
         // not in the answer to the handshake of a session not started: the views it lists are the ones the start
         // answer brings, under ids a session made anew hands out again — listed before them, the client would take
@@ -484,6 +512,7 @@ class RemoteApplicationSupport(
                 taken = taken,
                 storage = storage,
                 activeViews = active,
+                computed = computed,
             )
             ws.sendText(text)
         } catch (e: Exception) {
@@ -509,33 +538,52 @@ class RemoteApplicationSupport(
     }
 
     /**
-     * Sends the views that changed outside a client message (the registry's flush). While the session is busy with a
-     * message, it waits for the next flush: the answer to that message may carry them anyway.
+     * Sends the views that changed outside the answer to a client message (the registry's flush), with the id of the
+     * last request answered: the client never takes it for the answer to one still running. While a message's events
+     * run, it sends what they changed so far — an action's progress, as in the Java version — without the derived
+     * fields nor the address, which the answer brings. While the session is busy otherwise (a handshake, its start, an
+     * answer being written), it waits for the next flush.
      */
     fun flushDirtyViews() {
-        if (!messageLock.tryLock()) {
+        if (messageLock.tryLock()) {
+            try {
+                writeLock.withLock { flush(progress = false) }
+            } finally {
+                messageLock.unlock()
+            }
+        } else if (dispatching && writeLock.tryLock()) {
+            try {
+                // the events may have ended meanwhile: then their answer, waiting for this write, takes what is left
+                if (dispatching) flush(progress = true)
+            } finally {
+                writeLock.unlock()
+            }
+        } else {
             registry?.markDirty(this)
-            return
         }
-        try {
-            // a session not started yet has no screen to show: its first message starts it, and its answer shows it
-            if (!protocolAccepted || startDue) return
-            if (dirtyViewMap.isEmpty() && !settleDue() && !clientStorage.hasChanges()) return
-            val ws = wsSession ?: return
+    }
 
-            val views = takeDirtyViews()
-            if (views.isEmpty() && !settleDue() && !clientStorage.hasChanges()) return
+    private fun flush(progress: Boolean) {
+        // a session not started yet has no screen to show: its first message starts it, and its answer shows it
+        if (!protocolAccepted || startDue || startAnswerDue) return
+        // a navigation that started counted loads has shown a screen whose data are on their way: its answer, with the
+        // address and `pending`, makes the client hold it (ADR 0051); a progress drawn before would show it empty
+        if (progress && app.deliveriesPending > 0) return
+        val settle = !progress && settleDue()
+        if (dirtyViewMap.isEmpty() && !settle && !clientStorage.hasChanges()) return
+        val ws = wsSession ?: return
 
-            doUpdateHistory()
-            send(
-                ws = ws,
-                requestId = lastRequestId,
-                isPing = false,
-                views = views,
-            )
-        } finally {
-            messageLock.unlock()
-        }
+        val views = takeDirtyViews()
+        if (views.isEmpty() && !settle && !clientStorage.hasChanges()) return
+
+        if (!progress) doUpdateHistory()
+        send(
+            ws = ws,
+            requestId = lastRequestId,
+            isPing = false,
+            views = views,
+            computed = !progress,
+        )
     }
 
     // :: Loads off the turn (protocol: pending)
@@ -610,10 +658,13 @@ class RemoteApplicationSupport(
         } finally {
             json.flush()
         }
-        try {
-            ws.sendText(out.toString())
-        } finally {
-            ws.close(RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
+        // under the write lock: an action's progress of the message before may still be going out on this socket
+        writeLock.withLock {
+            try {
+                ws.sendText(out.toString())
+            } finally {
+                ws.close(RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
+            }
         }
     }
 
@@ -684,6 +735,9 @@ class RemoteApplicationSupport(
             if (requestId <= processedRequestId) return false
             processedRequestId = requestId
         }
+
+        // from here on, a flush may show what the events change so far (an action's progress)
+        dispatching = true
 
         // what the user typed, before the events — as an action of the application: never in the middle of a navigation
         // that runs as one, which a failure would undo along with what the user typed
@@ -761,7 +815,10 @@ class RemoteApplicationSupport(
      * Answers [request]. With [ranEvents], even when nothing changed: the client waits for the answer to what its user
      * did (it shows it is busy until then), and drops the request from its queue with it.
      */
-    private fun respond(request: Map<String, Any?>, ranEvents: Boolean) {
+    private fun respond(request: Map<String, Any?>, ranEvents: Boolean) =
+        writeLock.withLock { respondLocked(request, ranEvents) }
+
+    private fun respondLocked(request: Map<String, Any?>, ranEvents: Boolean) {
         // up to the last request run: to a handshake, what the client may drop from its queue
         val requestId = maxOf(answeredIdOf(request), processedRequestId)
         lastRequestId = requestId
@@ -816,6 +873,7 @@ class RemoteApplicationSupport(
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
         activeViews: Boolean,
+        computed: Boolean,
     ): String {
         val out = StringWriter()
         val json = JsonExtensibleObjectOutput(JsonWriter(out))
@@ -855,7 +913,7 @@ class RemoteApplicationSupport(
             if (views.isNotEmpty()) {
                 json.name("scopes")
                 json.beginArray()
-                writeScopes(json, views, taken)
+                writeScopes(json, views, taken, computed)
                 json.endArray()
             }
             // after the scopes that let go of them
@@ -883,17 +941,21 @@ class RemoteApplicationSupport(
     /**
      * Writes the scopes of [views] and of every view created while writing them (a scope written for the first time
      * creates the views of the scopes inside it), so the client gets a parent and its children in the same message.
-     * The presenters compute their derived fields first, once per paint cycle.
+     * The presenters compute their derived fields first, once per paint cycle ([computed]).
      */
     private fun writeScopes(
         json: ExtensibleObjectOutput,
         views: List<RemoteViewImpl<*>>,
         taken: MutableList<RemoteViewImpl<*>>,
+        computed: Boolean,
     ) {
-        try {
-            app.commitComputedState()
-        } catch (e: Exception) {
-            LOG.error("commitComputedState", e)
+        // not while a message's events run ([dispatching]): its answer computes them, once they are done
+        if (computed) {
+            try {
+                app.commitComputedState()
+            } catch (e: Exception) {
+                LOG.error("commitComputedState", e)
+            }
         }
         // a derived field may have changed a view already taken for this message: it goes now, as it is, and not
         // again in the next one

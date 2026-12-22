@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The remote sessions alive, by id: creates each one with [factory] on the client's first message, releases the ones
- * past their life ([startCleanup]), and sends what changed in a session outside a client message ([startFlushing]).
+ * past their life ([startCleanup]), and sends what changed in a session outside a client message, or while its events run ([startFlushing]).
  *
  * @param factory makes the application of a new session, given its id
  */
@@ -43,7 +43,7 @@ class RemoteApplicationRegistry(
                 ?: (request["path"] as? String)?.takeIf { it.isNotBlank() }
         }
 
-        /** How often the changes made outside a client message go out. */
+        /** How often the changes made outside a client message, or while its events run, go out. */
         const val FLUSH_INTERVAL_MS = 50L
 
         /** No limit to the sessions alive at once ([maxSessions]). */
@@ -238,7 +238,10 @@ class RemoteApplicationRegistry(
 
     // :: Flush
 
-    /** Starts sending, every [FLUSH_INTERVAL_MS], what changed in the sessions outside a client message. */
+    /**
+     * Starts sending, every [FLUSH_INTERVAL_MS], what changed in the sessions outside a client message, or while its
+     * events run.
+     */
     @Synchronized
     fun startFlushing() {
         if (flusher != null) return

@@ -162,6 +162,10 @@ sequenceDiagram
     ViewImpl->>Presenter: scope.sync(formData) → onSync: scope.userName = formData.userName
     Dispatch->>ViewImpl: submit(eventCode=1, ...)
     ViewImpl->>Presenter: scope.dispatch(1, formData) → onEnter
+    Presenter->>ViewImpl: scope.loading = true (markDirty)
+    participant Flush as RemoteApplicationSupport (flushDirtyViews)
+    Note over Flush: the registry's next flush (≤ 50 ms), while the events run:<br/>the loading goes out, under the last request answered
+    Flush-->>Browser: scope with loading: true
     Presenter->>Repo: app.signIn(user, pass)
     Note over Repo: SCRAM exchange in the same JVM<br/>no network round trip
     Repo-->>Presenter: SignedIn
@@ -173,7 +177,9 @@ sequenceDiagram
     Browser->>Browser: applies scopes and re-renders
 ```
 
-The whole cycle happens in a single WebSocket exchange — the client sends the event, the server processes it and responds with the new scopes. There are no intermediate REST calls.
+The client sends the event, the server runs it and answers with the new scopes; what the events change while they run may go out before the answer (below). There are no intermediate REST calls.
+
+**What an action changes while it runs goes out before its answer** ([ADR 0074](adr/0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md)), as in the Java version: while a message's events run, the registry's flush (every 50 ms) writes what they changed so far — the login's `loading`, while the sign-in waits on the server — with the id of the last request answered, so the client does not take it for the answer. It leaves the presenters' derived fields (`commitComputedState`) and the address to the answer, which computes and publishes them once the events are done: a navigation halfway would get both wrong. One write at a time (the answer and a flush take the same lock); the handshake and the start of a session are never flushed into. Nor is a navigation that started counted loads: its answer, with the address and `pending`, is what makes the client hold the screen until its data come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)), and a progress drawn before it would show the screen empty.
 
 ---
 
@@ -428,13 +434,13 @@ graph TB
 
 ### Server Push
 
-When a view is marked dirty outside the request/response cycle (for example, by an asynchronous operation), the registry pushes it over WebSocket on its next tick, every 50 ms (`RemoteApplicationRegistry.startFlushing`, started by the backend):
+When a view is marked dirty outside the request/response cycle (for example, by an asynchronous operation) or while a request's events run, the registry pushes it over WebSocket on its next tick, every 50 ms (`RemoteApplicationRegistry.startFlushing`, started by the backend):
 
 ```kotlin
 override fun markDirty(view: RemoteViewImpl<*>) {
     if (view.released) return
     dirtyViewMap[view.instanceId] = view
-    registry?.markDirty(this)  // push when outside a request
+    registry?.markDirty(this)  // pushed at the registry's next tick
 }
 ```
 

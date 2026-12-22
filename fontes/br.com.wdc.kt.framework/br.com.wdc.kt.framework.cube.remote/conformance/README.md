@@ -28,7 +28,7 @@ The browser's view is `7b32e816a191:0`. Its codes: `-1` start (form `p.path`), `
 
 | Field | When | What |
 |---|---|---|
-| `requestId` | always | The last client request run; to a handshake, the higher of that and the handshake's own (`-1` to a new page, whose count starts again): the client drops its queue up to there and sends the rest again. A request that brings an `event`, the first time it comes, is always answered — with its `requestId` alone when nothing changed: the client waits for the answer to what its user did. |
+| `requestId` | always | The last client request run — in a write between answers (a flush, or an action's progress while its events run), the last one answered, below one still running; to a handshake, the higher of that and the handshake's own (`-1` to a new page, whose count starts again): the client drops its queue up to there and sends the rest again. A request that brings an `event`, the first time it comes, is always answered — with its `requestId` alone when nothing changed: the client waits for the answer to what its user did. |
 | `ping` | answer to a ping | `true`. |
 | `serverKey` | answer to a handshake | The host's ECDH P-256 public key, Base64 SubjectPublicKeyInfo. |
 | `protocol` | answer to a handshake | The version the host speaks with this client. |

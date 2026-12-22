@@ -2,6 +2,7 @@ package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.cube.Scope
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * What the remote backend draws a scope with: the client's view of it, known by an instance id ("<vid>:<n>", the vid
@@ -36,6 +37,12 @@ open class RemoteViewImpl<S : Scope>(
     /** Where the client has the scope: the tick ([Scope.stamp]) taken before the last write; `null`, the whole next. */
     private var writtenAt: Long? = null
 
+    /**
+     * The whole scope is owed ([resend]). A flag of its own, apart from [writtenAt]: an event may ask for it while an
+     * action's progress is being written, and the write, ending, must not take the request back.
+     */
+    private val resendDue = AtomicBoolean(false)
+
     /** The views whose last writing referred to this one. */
     private val holders = HashSet<RemoteViewImpl<*>>()
 
@@ -63,8 +70,9 @@ open class RemoteViewImpl<S : Scope>(
      */
     open fun writeScope(json: ExtensibleObjectOutput): Boolean {
         val at = scope.stamp()
+        val since = if (resendDue.getAndSet(false)) null else writtenAt
         val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
-        val written = scope.write(instanceId, json, writtenAt) { field, inner ->
+        val written = scope.write(instanceId, json, since) { field, inner ->
             val child = app.viewOf(inner)
             child.holders += this
             found.getOrPut(field) { LinkedHashSet() } += child
@@ -91,7 +99,7 @@ open class RemoteViewImpl<S : Scope>(
 
     /** The client may have lost what it had of this scope (a new connection, an answer that did not go): the whole next. */
     fun resend() {
-        writtenAt = null
+        resendDue.set(true)
     }
 
     /**

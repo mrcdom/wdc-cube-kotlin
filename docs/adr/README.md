@@ -79,5 +79,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0071](0071-the-sign-in-s-scram-is-in-the-framework.md) | The sign-in's SCRAM is in the framework | Accepted; amends [0012](0012-scram-sign-in.md) |
 | [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) | The root of the place tree is a presenter | Accepted; amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
 | [0073](0073-events-are-declared-by-the-scope.md) | Events are declared by the scope, and the presenter binds them | Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) |
+| [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) | What an action changes while it runs goes out before its answer | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
