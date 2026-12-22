@@ -3,19 +3,19 @@
   "steps": [
     {
       "send": { "requestId": 0, "event": ["7b32e816a191:0:2"] },
-      "expect": { "requestId": 0, "error": "unsupported-protocol", "protocols": [1], "scopes": "$absent" }
+      "expect": { "requestId": 0, "error": "unsupported-protocol", "protocols": [2], "scopes": "$absent" }
     },
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 99 },
-      "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [1], "serverKey": "$absent" }
+      "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [2], "serverKey": "$absent" }
     },
     {
       "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey" },
-      "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [1], "serverKey": "$absent" }
+      "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [2], "serverKey": "$absent" }
     },
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 1 },
-      "expect": { "requestId": -1, "protocol": 1, "serverKey": "$string", "error": "$absent" }
+      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "requestId": -1, "protocol": 2, "serverKey": "$string", "error": "$absent" }
     }
   ]
 }

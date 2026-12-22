@@ -4,8 +4,10 @@ import kotlin.concurrent.Volatile
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty0
@@ -49,6 +51,14 @@ import kotlin.reflect.KProperty
  * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves. Plain `var`s (the actions)
  * never go. A field declared with `sent = false` never goes (a password the user types, for example). Override [write]
  * only for a shape these rules can't give.
+ *
+ * **A patch of what changed:** each change of a field takes a tick of a clock shared by every scope ([stamp]). A remote
+ * view that already sent the scope writes, the next time, only the fields changed after its previous write
+ * (`since`), marked `"~": true`. A field the whole scope would leave out goes as `null` there, under the name it
+ * would use. A change no field sees ([changed]) sends the whole scope again. The write may run on another thread
+ * than the one that changes the fields: no change is missed while one thread at a time changes a field (the
+ * application's actions run one at a time). Two threads changing the same field at once may leave the last value
+ * with the older tick, and that value may not go.
  */
 @OptIn(ExperimentalAtomicApi::class)
 abstract class Scope {
@@ -61,19 +71,69 @@ abstract class Scope {
 
     private var syncScope: ((Map<String, Any?>) -> Unit)? = null
 
+    /** The tick of the last change no field saw ([changed]): a view that wrote before it writes the whole scope again. */
+    @Volatile
+    private var changedWholeAt: Long = 0L
+
     /**
      * Writes this scope as the JSON object of the view instance [instanceId]: see the rules above. [viewIdOf] gives the
      * instance id of the view of a scope held in a field (without it, such a field is left out).
      */
-    open fun write(instanceId: String, json: ExtensibleObjectOutput, viewIdOf: ((Scope) -> String)? = null) {
+    fun write(instanceId: String, json: ExtensibleObjectOutput, viewIdOf: ((Scope) -> String)? = null) {
+        write(instanceId, json, since = null, viewIdOf = viewIdOf?.let { of -> { _: String, scope: Scope -> of(scope) } })
+    }
+
+    /**
+     * Writes this scope for a view whose client has it as it was at the tick [since] ([stamp]): whole when [since] is
+     * `null`, or when a change no field saw came after it ([changed]); otherwise as a patch of the fields changed
+     * after it, after `"id"` and `"~": true` — or nothing at all, when none did (`null`). [viewIdOf] gives the
+     * instance id of the view of a scope held in a field, with the field's name. Says what it wrote. Override it only
+     * for a shape the rules above can't give; an override that always writes the whole scope, with no `"~"`, is right,
+     * as long as it says so ([Written.whole]).
+     */
+    open fun write(
+        instanceId: String,
+        json: ExtensibleObjectOutput,
+        since: Long?,
+        viewIdOf: ((field: String, scope: Scope) -> String)?,
+    ): Written? {
+        val whole = since == null || changedWholeAt > since
+        val toWrite = if (whole) fields.filter { it.sent } else fields.filter { it.sent && it.changedAt > since }
+        if (!whole && toWrite.isEmpty()) return null
         json.beginObject()
         json.name("id").value(instanceId)
-        for (field in fields) {
-            if (!field.sent) continue
-            if (field.scopes) writeScopes(json, field.name, field.value as List<*>, viewIdOf)
-            else writeField(json, field.name, field.value, viewIdOf)
+        if (!whole) json.name("~").value(true)
+        for (field in toWrite) {
+            val ofField = viewIdOf?.let { of -> { scope: Scope -> of(field.name, scope) } }
+            when {
+                field.scopes -> writeScopes(json, field.name, field.value as List<*>, ofField)
+                whole -> writeField(json, field.name, field.value, ofField)
+                else -> writePatchField(json, field, ofField)
+            }
         }
         json.endObject()
+        return Written(whole, toWrite.mapTo(LinkedHashSet()) { it.name })
+    }
+
+    /** What [write] wrote: the whole scope, or a patch of [fields]. */
+    class Written(val whole: Boolean, val fields: Set<String>)
+
+    /**
+     * A field in a patch: as in the whole scope, or `null` under the name it would use where the whole leaves it out. A
+     * field that ever held a scope may change kind: the one of its two names (`<name>`, `<name>ViewId`) the whole scope
+     * would not have goes as `null`, so the client drops what the field held before.
+     */
+    private fun writePatchField(json: ExtensibleObjectOutput, field: Field<*>, viewIdOf: ((Scope) -> String)?) {
+        val value = field.value
+        val asView = value is Scope && viewIdOf != null
+        val leftOut = value == null || value is String && value.isBlank() || value is Scope && viewIdOf == null
+        if (!leftOut) writeField(json, field.name, value, viewIdOf)
+        if (field.heldScope) {
+            if (!asView) json.name(field.name + "ViewId").nullValue()
+            if (asView || leftOut) json.name(field.name).nullValue()
+        } else if (leftOut) {
+            json.name(field.name).nullValue()
+        }
     }
 
     /** This scope as JSON, for the view instance [instanceId]. */
@@ -82,6 +142,13 @@ abstract class Scope {
         write(instanceId, jsonOutput.output, viewIdOf)
         return jsonOutput.resultString()
     }
+
+    /**
+     * The clock of changes as it is now: a view takes it before it writes the scope, and writes, the next time, what
+     * changed after it ([write]). A change the writing misses is stamped later, and goes in the next write: a value may
+     * go twice, none is missed.
+     */
+    fun stamp(): Long = CLOCK.load()
 
     // :: Remote views
 
@@ -129,8 +196,19 @@ abstract class Scope {
         this.updater.compareAndSet(updater, null)
     }
 
-    /** Asks for a repaint: for a change the fields cannot see, inside an object already assigned. */
+    /**
+     * Asks for a repaint: for a change the fields cannot see, inside an object already assigned. A remote view sends
+     * the whole scope again: no field says what changed.
+     */
     fun changed() {
+        // as a field's tick: a write that takes its tick between the clock and the store would miss the change
+        changedWholeAt = STAMPING
+        changedWholeAt = nextStamp()
+        tellUpdater()
+    }
+
+    /** Tells what draws this scope that it changed. */
+    private fun tellUpdater() {
         updater.load()?.invoke()
     }
 
@@ -226,7 +304,28 @@ abstract class Scope {
         var value: T = frozen(initial)
             private set
 
+        /**
+         * The tick of the last change ([stamp]): [STAMPING] while one is being made, so that a write that reads the
+         * field meanwhile takes it, whatever value it finds, and the tick taken after the value is in place sends it
+         * again if that one was the old.
+         */
+        @Volatile
+        var changedAt: Long = 0L
+            private set
+
+        /** Whether the field ever held a scope: in a patch, its `null` goes as `"<name>ViewId"`. */
+        @Volatile
+        var heldScope: Boolean = initial is Scope
+            private set
+
         override val current: Any? get() = value
+
+        private fun stamped(next: T) {
+            changedAt = STAMPING
+            this.value = next
+            if (next is Scope) heldScope = true
+            changedAt = nextStamp()
+        }
 
         override fun getValue(thisRef: Scope, property: KProperty<*>): T = value
 
@@ -235,14 +334,16 @@ abstract class Scope {
             val previous = this.value
             val next = frozen(value)
             if (!kept) owner.app?.navigation?.journal?.record(this, previous, next)
-            this.value = next
+            stamped(next)
             owner.adopt(next, scopes)
-            owner.changed()
+            owner.tellUpdater()
         }
 
+        /** Not stamped: what wrote it, the client typing, already has the value. */
         fun setSilently(value: T) {
             val next = frozen(value)
             this.value = next
+            if (next is Scope) heldScope = true
             owner.adopt(next, scopes)
         }
 
@@ -250,12 +351,20 @@ abstract class Scope {
         @Suppress("UNCHECKED_CAST")
         override fun restore(value: Any?) {
             if (this.value == value) return
-            this.value = value as T
-            owner.changed()
+            stamped(value as T)
+            owner.tellUpdater()
         }
     }
 
     internal companion object {
+
+        /** The clock of changes, shared by every scope ([stamp]). */
+        private val CLOCK = AtomicLong(0L)
+
+        /** A field's [Field.changedAt] while it changes: later than any tick. */
+        private const val STAMPING = Long.MAX_VALUE
+
+        fun nextStamp(): Long = CLOCK.incrementAndFetch()
 
         fun writeScopes(json: ExtensibleObjectOutput, name: String, rows: List<*>, viewIdOf: ((Scope) -> String)?) {
             if (viewIdOf == null) return

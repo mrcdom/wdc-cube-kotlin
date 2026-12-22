@@ -276,11 +276,19 @@ public abstract class br/com/wdc/framework/cube/Scope {
 	protected final fun scopes ()Lkotlin/properties/PropertyDelegateProvider;
 	public final fun setSilently (Lkotlin/reflect/KMutableProperty0;Ljava/lang/Object;)V
 	public final fun setUpdater (Lkotlin/jvm/functions/Function0;)V
+	public final fun stamp ()J
 	public final fun sync (Ljava/util/Map;)V
 	public final fun toJson (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun toJson$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
-	public fun write (Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lkotlin/jvm/functions/Function1;)V
+	public fun write (Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Long;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Scope$Written;
+	public final fun write (Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun write$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/cube/Scope$Written {
+	public fun <init> (ZLjava/util/Set;)V
+	public final fun getFields ()Ljava/util/Set;
+	public final fun getWhole ()Z
 }
 
 public final class br/com/wdc/framework/cube/ScopeError : br/com/wdc/framework/cube/ScopeValue {

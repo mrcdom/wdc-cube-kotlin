@@ -210,7 +210,7 @@ The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, B
 
 ## WebSocket Protocol
 
-Version 1. The client sends its version in the handshake (`protocol`, with `clientKey`); the host answers with the version it speaks, or — to a handshake with another version or none, and to any message before an accepted handshake — with `{"error": "unsupported-protocol", "protocols": [1]}`, after which the client stops and tells the user the page is out of date. The full specification, message by message, and the shared fixtures every host and client runs, are in [conformance/](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/conformance/README.md).
+Version 2 (a scope after its first write goes as a patch, [ADR 0061](adr/0061-a-scope-goes-as-a-patch-of-what-changed.md)). The client sends its version in the handshake (`protocol`, with `clientKey`); the host answers with the version it speaks, or — to a handshake with another version or none, and to any message before an accepted handshake — with `{"error": "unsupported-protocol", "protocols": [2]}`, after which the client stops and tells the user the page is out of date. The full specification, message by message, and the shared fixtures every host and client runs, are in [conformance/](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/conformance/README.md).
 
 **One page per session** ([ADR 0028](adr/0028-one-page-per-remote-session.md)). A connection another replaces is closed by the host with code 4002; the bridge stops and tells the user that the page was opened in another tab (the Store's clients say it in the user's language, `browser.takenOver`). A session attached to a closed connection expires like one with none; a message before any handshake makes no session; a request with an event is answered the first time it comes, even when nothing changed. Session ids and addresses are signed by the same key as different things (`sid:`, `addr:`).
 
@@ -269,7 +269,7 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 }
 ```
 
-- **`scopes`**: only the views that changed (dirty tracking)
+- **`scopes`**: only the views that changed (dirty tracking); each goes whole the first time its view writes it, and after that as a patch of the fields changed since the view's previous write (`"~": true`): the client merges it field by field — a field present replaces the one before, `null` removes it, an absent one stays. A field the whole scope would leave out goes as `null` in a patch, under the name it would use (`contentViewId`). The whole scope goes again on a change no field sees (`Scope.changed()`), when the client may have lost what it had (a new connection, an answer that did not go, an event to a view it should no longer have), and when what it sent was not taken (the view drawn again as the host has it). A view with nothing to patch writes nothing.
 - **`uri`**: the current navigation fragment, signed (for the browser history); in the first message after the host published it again (a navigation, an action, a load's answer), in one whose address changed, in the answer to the message that starts a session and in the answer to a handshake on a started session (not in the answer to a session's first handshake), not in a keep-alive's answer or a push of views alone (ADR 0055)
 - **`pending`**: after `uri`; `true` while a load off the turn of the actions is still on its way (the Home's products, ADR 0050), and `false` once in the first message after the last one is answered — with no `scopes` if nothing else changed; left out otherwise. Both bridges hold a message that says `pending: true` and brings a `uri`, keeping the previous screen and the page busy, along with the messages after it; they draw them all together, in order, when one without `pending: true` comes, after 1 second, or when the socket fails or closes, so the user does not see an empty screen first (ADR 0051). Which loads count is the presenter's to say: a load that only completes the screen (`Delivery.complementary()`, as the Home's purchase history) does not make the host say `pending`, and is drawn when it comes (ADR 0055)
 - **Fields**: in the scope's declaration order, after `id`; `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` (the login's password) never go
@@ -339,19 +339,21 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
         scope.dispatch(eventCode, formData)
     }
 
-    // 3. The scope as JSON, with the ids of the views of the scopes inside it; the views it no longer refers to
-    //    are released
-    open fun writeScope(json: ExtensibleObjectOutput) {
-        val written = LinkedHashSet<RemoteViewImpl<*>>()
-        scope.write(instanceId, json) { inner ->
+    // 3. The scope as JSON — whole the first time, then a patch of what changed since the last write, or nothing
+    //    (false) — with the ids of the views of the scopes inside it; the views it no longer refers to are released
+    open fun writeScope(json: ExtensibleObjectOutput): Boolean {
+        val at = scope.stamp()
+        val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
+        val written = scope.write(instanceId, json, writtenAt) { field, inner ->
             val child = app.viewOf(inner)
             child.holders += this
-            written += child
+            found.getOrPut(field) { LinkedHashSet() } += child
             child.instanceId
-        }
-        val before = children
-        children = written
-        for (child in before) if (child !in written) child.dropHolder(this)
+        } ?: return false
+        writtenAt = at
+        // children, by field: the whole scope replaces them, a patch only those of the fields it wrote;
+        // a child no field holds any more is dropped
+        return true
     }
 
     // 4. Released when no view refers to it any more
@@ -359,7 +361,7 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
 }
 ```
 
-Each view keeps the views it referred to the last time it was written (`children`) and those that refer to it (`holders`); one is **released only when no view holds it**: it takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the session's maps and the dirty set (`forgetView`), and its id is queued for the client (`removeView` → `releasedViews` in the next message); then the views it held are dropped in cascade. A view released while an earlier one was being written is skipped by the flush. When the session ends, `RemoteRootPresenter.release()` releases the browser's view and the cascade takes the rest. The presenters take no part. `RemoteViewReleaseTest` covers this.
+Each view keeps the views its fields refer to, by field, as its writes left them (`children`) and those that refer to it (`holders`); one is **released only when no view holds it**: it takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the session's maps and the dirty set (`forgetView`), and its id is queued for the client (`removeView` → `releasedViews` in the next message); then the views it held are dropped in cascade. A view released while an earlier one was being written is skipped by the flush. When the session ends, `RemoteRootPresenter.release()` releases the browser's view and the cascade takes the rest. The presenters take no part. `RemoteViewReleaseTest` covers this.
 
 The event codes live in the presenter, next to the action they fire, with how to read their values from the form data:
 
@@ -402,7 +404,7 @@ The confirmations and alerts the presenters ask for (`RootPresenter.dialogs`, th
 
 ### Dirty Tracking
 
-When a field of a scope changes, the scope calls its updater (the view's `update()`), and the view is marked "dirty" in its session (`RemoteApplicationSupport`). In the response, `app.commitComputedState()` runs first (every live presenter's, once per cycle), then only dirty views are serialized — plus any view created while writing them (a scope sent for the first time), so a parent and its children go out in the same message:
+When a field of a scope changes, the scope calls its updater (the view's `update()`), and the view is marked "dirty" in its session (`RemoteApplicationSupport`). In the response, `app.commitComputedState()` runs first (every live presenter's, once per cycle), then only dirty views are serialized, each whole or as a patch of what changed since its previous write (each field change takes a tick of a clock shared by every scope, `Scope.stamp()`) — plus any view created while writing them (a scope sent for the first time), so a parent and its children go out in the same message:
 
 ```mermaid
 graph TB

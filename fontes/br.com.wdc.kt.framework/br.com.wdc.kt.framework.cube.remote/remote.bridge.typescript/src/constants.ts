@@ -8,7 +8,7 @@ export const BROWSER_VID = '7b32e816a191'
 export const BROWSER_VSID = `${BROWSER_VID}:0`
 
 /** The version of the remote protocol this client speaks: it goes in the handshake (`protocol`). */
-export const PROTOCOL_VERSION = 1
+export const PROTOCOL_VERSION = 2
 
 /** What the user is told when the host does not speak this client's version. */
 export const OUTDATED_MESSAGE = 'This page is out of date. Reload it to continue.'

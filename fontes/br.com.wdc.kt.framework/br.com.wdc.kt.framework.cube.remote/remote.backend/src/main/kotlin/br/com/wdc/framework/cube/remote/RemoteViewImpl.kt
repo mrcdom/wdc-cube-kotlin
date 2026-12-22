@@ -10,9 +10,13 @@ import br.com.wdc.framework.cube.Scope
  * codes ([Scope.dispatch]), what the user typed to [Scope.sync], and the scope goes out as JSON with the ids of the
  * views of the scopes inside it.
  *
- * Writing a scope is drawing it, and that is where a scope that left is noticed: each view keeps the views it referred
- * to the last time it was written, and lets go of those it no longer refers to — with the views they referred to in
- * turn, unless another view still refers to them. Nothing else releases a view; the presenters do not take part.
+ * Writing a scope is drawing it, and that is where a scope that left is noticed: each view keeps the views each of its
+ * fields referred to the last time it was written, and lets go of those it no longer refers to — with the views they
+ * referred to in turn, unless another view still refers to them. Nothing else releases a view; the presenters do not
+ * take part.
+ *
+ * The scope goes whole the first time, and after that as a patch of the fields changed since the view's previous
+ * write ([Scope.write]); whole again when the client may have lost what it had ([resend]).
  */
 open class RemoteViewImpl<S : Scope>(
     vid: String,
@@ -26,8 +30,11 @@ open class RemoteViewImpl<S : Scope>(
     /** What the scope is told to call on a change: kept to take back only this one. */
     val updater: () -> Unit = { update() }
 
-    /** The views this one referred to the last time it was written. */
-    private var children: Set<RemoteViewImpl<*>> = emptySet()
+    /** The views this one referred to the last time each field was written, by field. */
+    private var children: Map<String, Set<RemoteViewImpl<*>>> = emptyMap()
+
+    /** Where the client has the scope: the tick ([Scope.stamp]) taken before the last write; `null`, the whole next. */
+    private var writtenAt: Long? = null
 
     /** The views whose last writing referred to this one. */
     private val holders = HashSet<RemoteViewImpl<*>>()
@@ -50,20 +57,50 @@ open class RemoteViewImpl<S : Scope>(
         scope.dispatch(eventCode, formData)
     }
 
-    /** Writes the scope for the client; the views it no longer refers to are released. */
-    open fun writeScope(json: ExtensibleObjectOutput) {
-        val written = LinkedHashSet<RemoteViewImpl<*>>()
-        scope.write(instanceId, json) { inner ->
+    /**
+     * Writes the scope for the client — whole, or what changed since its last write; nothing, when nothing did (`false`).
+     * The views it no longer refers to are released.
+     */
+    open fun writeScope(json: ExtensibleObjectOutput): Boolean {
+        val at = scope.stamp()
+        val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
+        val written = scope.write(instanceId, json, writtenAt) { field, inner ->
             val child = app.viewOf(inner)
             child.holders += this
-            written += child
+            found.getOrPut(field) { LinkedHashSet() } += child
             child.instanceId
-        }
+        } ?: return false
+        writtenAt = at
         val before = children
-        children = written
-        for (child in before) {
-            if (child !in written) child.dropHolder(this)
+        // the whole scope holds what it referred to now; a patch changes only what it wrote, and the fields it
+        // referred to a view by (an override may not name them all)
+        val now: MutableMap<String, Set<RemoteViewImpl<*>>> = if (written.whole) HashMap(found) else HashMap(before)
+        if (!written.whole) {
+            for (field in written.fields + found.keys) {
+                val ofField = found[field]
+                if (ofField == null) now.remove(field) else now[field] = ofField
+            }
         }
+        children = now
+        val held = now.values.flatMapTo(HashSet()) { it }
+        for (child in before.values.flatMapTo(HashSet()) { it }) {
+            if (child !in held) child.dropHolder(this)
+        }
+        return true
+    }
+
+    /** The client may have lost what it had of this scope (a new connection, an answer that did not go): the whole next. */
+    fun resend() {
+        writtenAt = null
+    }
+
+    /**
+     * The client's copy may differ from the scope (what it sent was not taken, and it shows what the user typed): the
+     * whole scope goes again, as the host has it.
+     */
+    fun redraw() {
+        resend()
+        update()
     }
 
     /**
@@ -76,8 +113,8 @@ open class RemoteViewImpl<S : Scope>(
         scope.clearUpdater(updater)
         app.forgetView(this)
         app.removeView(instanceId)
-        val gone = children
-        children = emptySet()
+        val gone = children.values.flatMapTo(HashSet()) { it }
+        children = emptyMap()
         for (child in gone) child.dropHolder(this)
     }
 

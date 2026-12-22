@@ -134,7 +134,7 @@ class DispatcherControllerTest {
         fun hello(requestId: Int = -1) {
             val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
-            send("""{"requestId":$requestId,"ping":true,"clientKey":"$clientKey","protocol":1}""")
+            send("""{"requestId":$requestId,"ping":true,"clientKey":"$clientKey","protocol":2}""")
         }
 
         fun next(): String? = received.poll(5, TimeUnit.SECONDS)
@@ -353,7 +353,7 @@ class DispatcherControllerTest {
         client.send("""{"requestId":0,"event":["7b32e816a191:0:-1"],"7b32e816a191:0":{"p.path":"anywhere"},"path":"anywhere"}""")
 
         val answer = assertNotNull(client.next())
-        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[1]""" in answer, answer)
+        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
         assertNull(app(), "a connection that has not said who it is makes no session")
 
         // its handshake does, and the session goes with the socket

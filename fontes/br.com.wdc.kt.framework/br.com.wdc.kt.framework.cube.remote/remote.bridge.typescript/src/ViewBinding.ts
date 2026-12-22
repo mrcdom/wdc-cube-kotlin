@@ -26,12 +26,24 @@ export class ViewBinding {
     return this.__referencedViewIds
   }
 
+  /**
+   * Takes a scope from the host: the whole one replaces what the view had; a patch (`"~": true`) is merged field by
+   * field — a field present replaces the one before, `null` removes it, an absent one stays.
+   */
   setScope(newScope: Record<string, unknown>) {
-    const newRefs = ViewBinding.extractViewIdRefs(newScope)
-    this.__referencedViewIds = newRefs
-
-    LangUtils.deleteProperties(this.__scope)
-    Object.assign(this.__scope, newScope)
+    if (newScope['~'] === true) {
+      for (const key in newScope) {
+        if (key === '~') continue
+        const value = newScope[key]
+        if (value === null) delete this.__scope[key]
+        else this.__scope[key] = value
+      }
+    } else if (newScope !== this.__scope) {
+      // the view's own scope, given back after a change made in place, is kept as it is
+      LangUtils.deleteProperties(this.__scope)
+      Object.assign(this.__scope, newScope)
+    }
+    this.__referencedViewIds = ViewBinding.extractViewIdRefs(this.__scope)
     this.forceUpdate()
   }
 

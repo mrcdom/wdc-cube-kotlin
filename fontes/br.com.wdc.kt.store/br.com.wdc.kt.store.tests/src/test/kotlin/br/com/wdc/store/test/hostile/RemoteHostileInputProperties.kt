@@ -103,7 +103,7 @@ class RemoteHostileInputProperties {
 
                     // a new handshake (a hostile one may have left the session refusing this client), then a navigation
                     val last = 1_000_000_000_000L
-                    client.send("""{"requestId":${last - 1},"ping":true,"clientKey":"${newClientKey()}","protocol":1}""")
+                    client.send("""{"requestId":${last - 1},"ping":true,"clientKey":"${newClientKey()}","protocol":2}""")
                     client.send("""{"requestId":$last,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
                     val answer = client.answerTo(last)
                         ?: fail("the session no longer answers" + (if (client.closed.isDone) " (closed: ${client.closed.get()})" else "") + "\n" + shown(hostile))
@@ -182,10 +182,10 @@ class RemoteHostileInputProperties {
         ).orNull(0.1).bind()
         val forms = Arb.list(arbitrary { HostileJson.quote(vsids.bind()) + ":" + formData.bind() }, 0..2).bind()
         val extra = Arb.element(
-            "", "", "", "\"ping\":true", "\"ping\":\"yes\"", "\"protocol\":1,\"clientKey\":\"AAAA\"", "\"protocol\":2",
-            "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"clientKey\":5", "\"path\":{}", "\"path\":\"home?sign=x\"",
-            "\"newPage\":true", "\"newPage\":\"yes\"", "\"protocol\":1,\"clientKey\":\"AAAA\",\"newPage\":false",
-            "\"protocol\":1,\"clientKey\":\"AAAA\",\"newPage\":1",
+            "", "", "", "\"ping\":true", "\"ping\":\"yes\"", "\"protocol\":2,\"clientKey\":\"AAAA\"", "\"protocol\":1",
+            "\"protocol\":1,\"clientKey\":\"AAAA\"", "\"clientKey\":5", "\"path\":{}", "\"path\":\"home?sign=x\"",
+            "\"newPage\":true", "\"newPage\":\"yes\"", "\"protocol\":2,\"clientKey\":\"AAAA\",\"newPage\":false",
+            "\"protocol\":2,\"clientKey\":\"AAAA\",\"newPage\":1",
         ).bind()
         val parts = ArrayList<String>()
         if (id != null) parts += "\"requestId\":$id"
