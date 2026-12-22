@@ -145,7 +145,16 @@ class RemoteViewOnAnotherInstanceTest {
             login.password = password
             runBlocking { login.onEnter() }
             assertNotNull(app.subject, "$userName is signed in on B")
-            assertTrue(app.scope.content is HomeScope)
+            val home = app.scope.content as? HomeScope ?: fail("$userName is on the Home")
+            // the Home loads its products off the turn of the actions: a session ended before that load reached the
+            // server would sign the view out for the load, not for what the test does next
+            val loaded = runBlocking {
+                withTimeoutOrNull(10_000) {
+                    while (home.productsPanel?.products == null) delay(20)
+                    true
+                }
+            }
+            assertEquals(true, loaded, "the Home's products arrived")
             return app
         } finally {
             AuthenticationService.BEAN.set(instanceA)
