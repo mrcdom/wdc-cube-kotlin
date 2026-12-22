@@ -8,6 +8,7 @@ import br.com.wdc.store.api.product.ProductStructs.ProductItem
 import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import java.io.File
+import java.lang.reflect.GenericArrayType
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 import java.lang.reflect.WildcardType
@@ -34,6 +35,8 @@ class ScopeStructEqualityTest {
         val structs = structsOf(scopeClasses())
         assertTrue(structs.size >= 4, "the scopes carry structures: $structs")
         for (struct in structs) {
+            // an interface says nothing of the equality of what implements it
+            if (struct.isInterface) continue
             assertNotEquals(
                 Any::class.java, struct.getMethod("equals", Any::class.java).declaringClass,
                 "${struct.name} needs equals: an equal value set again would go to the client again",
@@ -69,21 +72,22 @@ class ScopeStructEqualityTest {
         assertEquals(setOf("products"), panel.write("p:1", output(), since, null)?.fields)
     }
 
-    /** Every class of the presentation that extends [Scope], found in its sources. */
+    /** Every top-level class of the presentation's sources that extends [Scope], whatever its modifiers or parent. */
     private fun scopeClasses(): List<Class<*>> {
-        val declaration = Regex("""^class (\w+)(?:\([^)]*\))?\s*:\s*Scope\(\)""", RegexOption.MULTILINE)
+        val declaration = Regex("""^(?:\w+ )*class (\w+)""", RegexOption.MULTILINE)
         val classes = presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.flatMap { file ->
             val text = file.readText()
             val pkg = Regex("""^package ([\w.]+)""", RegexOption.MULTILINE).find(text)!!.groupValues[1]
-            declaration.findAll(text).map { Class.forName("$pkg.${it.groupValues[1]}") }
-        }.toList()
+            declaration.findAll(text).mapNotNull { runCatching { Class.forName("$pkg.${it.groupValues[1]}") }.getOrNull() }
+        }.filter { Scope::class.java.isAssignableFrom(it) }.toList()
         assertTrue(classes.size >= 9, "scopes not found under ${presentationSources.absolutePath}")
         return classes
     }
 
     /**
-     * The [ScopeValue] classes the getters of [owners] return, inside lists too, and those they carry in turn; a scope
-     * held by one of them (a dialog of the framework, for one) is looked into as well.
+     * The [ScopeValue] classes the public getters of [owners] name, inherited ones and those inside lists too, those
+     * they carry in turn, and the scope types they name. A type the signature erases (`Any?`, a type parameter) is not
+     * seen.
      */
     private fun structsOf(owners: List<Class<*>>): Set<Class<*>> {
         val found = LinkedHashSet<Class<*>>()
@@ -91,7 +95,7 @@ class ScopeStructEqualityTest {
         val pending = ArrayDeque(owners)
         while (pending.isNotEmpty()) {
             val owner = pending.removeFirst()
-            for (method in owner.declaredMethods) {
+            for (method in owner.methods) {
                 if (!method.name.startsWith("get") || method.parameterCount != 0) continue
                 for (type in classesIn(method.genericReturnType)) {
                     if (ScopeValue::class.java.isAssignableFrom(type) && found.add(type)) pending.add(type)
@@ -106,6 +110,7 @@ class ScopeStructEqualityTest {
         is Class<*> -> listOf(type)
         is ParameterizedType -> classesIn(type.rawType) + type.actualTypeArguments.flatMap(::classesIn)
         is WildcardType -> type.upperBounds.flatMap(::classesIn)
+        is GenericArrayType -> classesIn(type.genericComponentType)
         else -> emptyList()
     }
 

@@ -903,6 +903,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | Operation | Suspend? | Why |
 |----------|:--------:|---------|
 | `scope.field = value` | ❌ | Plain in-memory assignment |
+| `scope.touch(scope::field)` | ❌ | Stamps one field and calls the scope's updater (synchronous) |
 | `scope.changed()` | ❌ | Calls the scope's updater (synchronous) |
 | The updater (a view's `update()`) | ❌ | Only marks dirty / recomposes |
 | `ScopeSlot.setScope(scope)` | ❌ | Hands the scope to the parent's slot (assignment) |

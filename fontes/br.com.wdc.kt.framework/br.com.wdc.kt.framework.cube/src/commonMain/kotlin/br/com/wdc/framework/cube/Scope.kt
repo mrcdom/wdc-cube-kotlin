@@ -23,16 +23,20 @@ import kotlin.reflect.KProperty0
  * Several changes in a row cost one repaint: the technology collects them and paints once per cycle.
  *
  * ```kotlin
- * class CartScope : Scope() {
- *     var items: List<CartItem> by field(emptyList())
+ * data class Line(val name: String, val price: Double) : ScopeValue { … }
+ *
+ * class OrderScope : Scope() {
+ *     var lines: List<Line> by field(emptyList())
  *     var total: Double by field(0.0)
  * }
  * ```
  *
  * **A value is kept as it was given:** a list, a set or a map is copied, unchangeable, when it is assigned — changing
  * the copy fails, and changing the collection it was made from does not reach the field. A change *inside* another
- * object already assigned (a field of a nested object) is not seen: assign a new value instead, or call [changed]. A
- * plain `var` (not declared with [field]) is not observed either.
+ * object already assigned (a field of a nested object) is not seen: assign a new value instead, or call [touch] for
+ * that field. A plain `var` (not declared with [field]) is not observed either. A struct a field holds should be equal
+ * by value (a `data class`): a value `==` to the one held is no change, so a struct equal only to itself makes every
+ * load of the same data a change.
  *
  * **What a navigation that fails gives back:** the fields it changed get their values back ([ScopeJournal]), except
  * a field declared with [keptField] (a notice to the user) and a value the view wrote since with [setSilently] (what
@@ -198,8 +202,8 @@ abstract class Scope {
     }
 
     /**
-     * Asks for a repaint: for a change the fields cannot see, inside an object already assigned. A remote view sends
-     * the whole scope again: no field says what changed.
+     * Asks for a repaint for a change no field can name. A remote view sends the whole scope again: no field says what
+     * changed. A change a field can name (inside the object it holds, or the same value shown again) is [touch].
      */
     fun changed() {
         // as a field's tick: a write that takes its tick between the clock and the store would miss the change
@@ -250,10 +254,12 @@ abstract class Scope {
     }
 
     /**
-     * Asks for [property], a field of this scope, to be drawn again with the value it holds: the same value must be
-     * shown again, or something inside it changed that the assignment could not see. Only this field is drawn again:
-     * a remote client gets it alone, where [changed] sends the whole scope. Nothing is journaled: the value does not
-     * change.
+     * Asks for [property], a field of this scope (looked up by name: pass a property of this scope), to be drawn again
+     * with the value it holds: the same value must be shown again, or something inside it changed that the
+     * assignment could not see. Only this field is drawn again: a remote client gets it alone, where [changed] sends
+     * the whole scope. Nothing is journaled: the value does not change. Like a set, call it from the thread that
+     * changes the field (an action): a touch and a set of the same field on two threads at once may leave the new
+     * value with the older tick.
      *
      * ```kotlin
      * scope.touch(scope::notice)
@@ -359,7 +365,6 @@ abstract class Scope {
 
         /** Stamped again with the value it holds, so the next patch carries it. */
         fun touch() {
-            changedAt = STAMPING
             changedAt = nextStamp()
         }
 
