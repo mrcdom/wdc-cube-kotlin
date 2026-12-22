@@ -246,7 +246,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     }
 
     private fun receive(response: dynamic) {
-        if (bridge.reconnect.count > 0) bridge.reconnect.reset()
+        // the connection is back once the host answers past the handshake: the answer to the hello comes before the
+        // session is made, and a session the host could not make closes the socket after it (1011)
+        if (bridge.reconnect.count > 0 && response.serverKey == null) bridge.reconnect.reset()
 
         // the host does not speak this client's version (`protocols` says which it does): the page is out of date
         if (response.error == "unsupported-protocol") {

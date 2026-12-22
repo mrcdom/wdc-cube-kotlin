@@ -43,7 +43,12 @@ class DispatcherControllerTest {
     }
 
     /** A session that outlives its connection, as a signed-in user's does — or does not, as a visitor's. */
-    private class TestApplication(id: String, private val outlivesItsConnection: Boolean, private val failsToStart: Boolean = false) :
+    private class TestApplication(
+        id: String,
+        private val outlivesItsConnection: Boolean,
+        private val failsToStart: Boolean = false,
+        private val startFailureCause: Throwable? = null,
+    ) :
         CubeApplication(emptyList()), RemoteApplication {
         class PageScope : Scope()
 
@@ -59,7 +64,7 @@ class DispatcherControllerTest {
         override fun updateHistory() = remote.updateHistory()
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
-            if (failsToStart) throw IllegalStateException("nowhere to go") else super.applyParameters(intent, initialization, deepest)
+            if (failsToStart) throw IllegalStateException("nowhere to go", startFailureCause) else super.applyParameters(intent, initialization, deepest)
 
         override fun release() {
             remote.release()
@@ -73,6 +78,9 @@ class DispatcherControllerTest {
     /** Whether the sessions made from now on fail their first navigation. */
     private var failsToStart = false
 
+    /** What the start of the sessions made from now on fails from, when they fail to start. */
+    private var startFailureCause: Throwable? = null
+
     /** Runs when a session is about to be made: a test holds the making back with it. */
     private var beforeMaking: () -> Unit = {}
 
@@ -82,6 +90,7 @@ class DispatcherControllerTest {
             id = id,
             outlivesItsConnection = outlivesItsConnection,
             failsToStart = failsToStart,
+            startFailureCause = startFailureCause,
         )
     }
     private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
@@ -236,7 +245,7 @@ class DispatcherControllerTest {
     }
 
     @Test
-    fun aSessionThatFailsToStart_closesItsSocket_asOneTheHostDoesNotKnow() {
+    fun aSessionThatFailsToStart_closesItsSocket_andTheNextConnectionMakesIt() {
         failsToStart = true
         val client = Client()
         client.hello()
@@ -244,9 +253,51 @@ class DispatcherControllerTest {
 
         client.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
 
-        // its page starts again, instead of being refused as an outdated client by the next keep-alive
-        assertEquals(4001, client.closed.poll(5, TimeUnit.SECONDS))
+        // its page connects again, with the same id, instead of being refused as an outdated client by the next
+        // keep-alive
+        assertEquals(1011, client.closed.poll(5, TimeUnit.SECONDS))
         assertNull(app())
+
+        failsToStart = false
+        val again = Client()
+        again.hello()
+        assertNotNull(again.next())
+        again.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
+        assertNotNull(again.next(), "the session is made")
+        assertNotNull(app())
+        assertNull(again.closed.poll(200, TimeUnit.MILLISECONDS), "and its connection stays")
+    }
+
+    @Test
+    fun aSessionThatFailsToStart_fromASocketOfTheServersOwn_closesItsSocketToo() {
+        // a database down: the failure comes from a socket, but not the client's
+        failsToStart = true
+        startFailureCause = java.net.ConnectException("Connection refused")
+        val client = Client()
+        client.hello()
+        assertNotNull(client.next())
+
+        client.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
+
+        assertEquals(1011, client.closed.poll(5, TimeUnit.SECONDS))
+        assertNull(app())
+    }
+
+    @Test
+    fun aSessionWhoseApplicationCannotBeMade_closesItsSocket() {
+        var fails = true
+        beforeMaking = { if (fails) throw IllegalStateException("cannot be made") }
+        val client = Client()
+        client.hello()
+
+        assertEquals(1011, client.closed.poll(5, TimeUnit.SECONDS))
+        assertNull(app())
+
+        fails = false
+        val again = Client()
+        again.hello()
+        assertNotNull(again.next(), "the next handshake makes it")
+        assertNotNull(app())
     }
 
     @Test

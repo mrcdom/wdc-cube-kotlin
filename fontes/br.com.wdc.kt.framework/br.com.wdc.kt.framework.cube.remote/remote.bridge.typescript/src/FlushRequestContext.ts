@@ -295,10 +295,12 @@ export class FlushRequestContext {
       // a message of a socket this page already replaced says nothing about the one it has now: taken for its
       // handshake's answer, it would open the queue before the host answered
       if (this.socket !== socket) return
-      if (app.reconnectController.count > 0) {
+      const response = JSON.parse(e.data)
+      // the connection is back once the host answers past the handshake: the answer to the hello comes before the
+      // session is made, and a session the host could not make closes the socket after it (1011)
+      if (app.reconnectController.count > 0 && !response.serverKey) {
         app.reconnectController.reset()
       }
-      const response = JSON.parse(e.data)
 
       // the host does not speak this client's version (`protocols` says which it does): the page is out of date
       if (response.error === 'unsupported-protocol') {

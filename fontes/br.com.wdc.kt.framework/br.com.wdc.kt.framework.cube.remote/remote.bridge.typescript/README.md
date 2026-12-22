@@ -129,7 +129,8 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
 - Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, which asks the host for another. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.
 - Close code `4002` means another connection took the session over (another tab with the same session id): the client stops (no more requests, no reconnection, no reload) and says so in the browser's alert; the alert's OK reloads the page.
-- Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`.
+- Close code `1011` means the host could not make the session (its first navigation failed): the client connects again with the same id, as after a drop, and does not reload.
+- Any other close is a connection that dropped (a browser may tell it twice, an error and then the close: it counts once): the client connects again, waiting `min(2000·n, 120000)` ms after the n-th failed attempt, and shows it on the browser scope's `error`. The count starts again only when the host answers past the handshake: the answer to a handshake alone does not.
 - Without Web Crypto (a page on plain HTTP) the client cannot make its key: it sends nothing, does not reconnect, and shows in the browser's alert that the page needs a secure connection.
 
 The full specification, and the shared fixtures, are in [conformance/](../conformance/README.md).

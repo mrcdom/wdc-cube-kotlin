@@ -90,6 +90,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/09-drop-before-any-answer.json` | A drop before any answer: the next handshake says the page is not new, and the host's word is taken |
 | `client/10-pending-navigation.json` | A navigation answered with `pending: true`: the old screen stays until `pending: false` comes, and both are drawn together; a pending answer on the same screen is held too; an answer without `pending` is drawn at once, also one that only changes the address's parameters |
 | `client/11-storage.json` | What the page keeps goes, ciphered, in the first message after each handshake — the requests that waited, or a keep-alive when none did — and never in the handshake; what the host changes is kept: a value is kept, `null` removes the key; a scope with nothing kept is left out |
+| `client/12-session-not-made.json` | Close code 1011 after the handshake: no reload, a reconnection with the same id; the handshake's answer does not start the count again |
 
 ### Host steps
 

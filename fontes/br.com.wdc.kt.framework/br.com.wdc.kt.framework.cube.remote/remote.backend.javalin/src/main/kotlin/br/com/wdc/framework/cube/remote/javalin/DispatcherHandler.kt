@@ -37,6 +37,12 @@ internal class DispatcherHandler(
         private val LOG = Log.getLogger("DispatcherHandler")
         internal const val CLOSE_SESSION_INVALID = 4001
 
+        /**
+         * The close code of a session that could not be made (its first navigation failed): the client reconnects, as
+         * after any drop, with the same id, and its next handshake makes the session again, with what it keeps.
+         */
+        internal const val CLOSE_SESSION_NOT_MADE = 1011
+
         /** The close code of a connection another one took the session from: its page stops, and does not reconnect. */
         internal const val CLOSE_TAKEN_OVER = 4002
 
@@ -130,20 +136,22 @@ internal class DispatcherHandler(
         try {
             failed = !handle(connection, request) { app = it }
         } catch (processingError: Exception) {
-            if (isDisconnection(processingError)) {
+            val failing = app
+            if (failing != null && registry.get(appId) == null) {
+                // a session that could not start was let go of: its page, already past its handshake, would be refused
+                // as an outdated client. Its connection closes, and the page connects again with the same id, as after
+                // any drop: the next handshake makes the session, with what the page keeps and the address it is at.
+                // Before the test of a drop: a failure of the server's own sockets (a database down) would pass for one
+                failing.alertUnexpectedError(LOG, "Could not start the session", processingError)
+                closeAsNotMade(connection)
+            } else if (isDisconnection(processingError)) {
                 // the client went away under the answer: its next connection gets every view again
                 LOG.debug("Session {}: the client dropped while it was answered", RemoteAppSecurity.logName(appId))
                 failed = false
+            } else if (failing != null) {
+                failing.alertUnexpectedError(LOG, "Could not process the request", processingError)
             } else {
-                val failing = app
-                if (failing != null) {
-                    failing.alertUnexpectedError(LOG, "Could not process the request", processingError)
-                } else {
-                    LOG.error("Unexpected error in WebSocket message handler", processingError)
-                }
-                // a session that could not start was let go of: its page, already past its handshake, would be refused
-                // as an outdated client. Told that the host does not know its session, it starts again as a new page
-                if (failing != null && registry.get(appId) == null) closeAsInvalid(connection)
+                LOG.error("Unexpected error in WebSocket message handler", processingError)
             }
         } finally {
             registry.messageHandled(System.nanoTime() - started, failed)
@@ -165,7 +173,14 @@ internal class DispatcherHandler(
                 refuse(connection, request)
                 return true
             }
-            val app = existing ?: registry.getOrCreate(appId, request)
+            val app = existing ?: try {
+                registry.getOrCreate(appId, request)
+            } catch (notMade: RuntimeException) {
+                // the application itself could not be made: its page, whose handshake goes unanswered, connects again
+                LOG.error("Making session {}", RemoteAppSecurity.logName(appId), notMade)
+                closeAsNotMade(connection)
+                return false
+            }
             using(app)
             app.remote.extendLife()
             if (app.remote.receive(connection, request)) {
@@ -181,9 +196,10 @@ internal class DispatcherHandler(
         }
     }
 
-    private fun closeAsInvalid(connection: WebSocketConnection) {
+    private fun closeAsNotMade(connection: WebSocketConnection) {
+        LOG.warn("Session {} could not be made: its client connects again to make it", RemoteAppSecurity.logName(appId))
         try {
-            (connection as? JavalinWebSocketConnection)?.close(code = CLOSE_SESSION_INVALID, reason = "reload_required")
+            (connection as? JavalinWebSocketConnection)?.close(code = CLOSE_SESSION_NOT_MADE, reason = "session_not_made")
         } catch (e: Exception) {
             LOG.debug("Closing the connection of session {}: {}", RemoteAppSecurity.logName(appId), e.message)
         }
