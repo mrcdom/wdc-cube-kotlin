@@ -17,8 +17,8 @@ binding.onChange = { repaint(binding.scope) }
 bridge.mounted(vsid)          // … and bridge.unmounted(binding) when it leaves the screen
 
 // what the user does
-bridge.setFormField(vsid, "userName", userName)
-bridge.setFormField(vsid, "password", password, secret = true)  // ciphered when it goes out
+bridge.setFormField(vsid, "p.userName", userName)
+bridge.setFormField(vsid, "p.password", password, secret = true)  // ciphered when it goes out
 bridge.submit(vsid, 1)
 
 bridge.start()                // the handshake, then the address in the page's hash

@@ -47,7 +47,7 @@ class RemoteViewOnAnotherInstanceTest {
         @RegisterExtension
         val envExtension = TestEnvironmentExtension(env)
 
-        private const val SESSION_EXPIRED = 7
+        private const val SESSION_EXPIRED = 9
     }
 
     /**

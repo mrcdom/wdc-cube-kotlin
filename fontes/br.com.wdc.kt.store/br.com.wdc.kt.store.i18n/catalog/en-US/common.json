@@ -52,6 +52,7 @@
   "connection.replacedApp": "This session was opened somewhere else. Restart the app to continue here.",
   "connection.replacedPage": "This page was opened in another tab or window. Reload it to continue here.",
   "connection.outdatedApp": "This app is out of date. Please update it to connect to the server.",
+  "connection.insecurePage": "This page needs a secure connection (HTTPS) to work.",
   "format.date": "MM/dd/yyyy",
   "format.dateTime": "MM/dd/yyyy h:mm a",
   "format.dateUnavailable": "Date unavailable",

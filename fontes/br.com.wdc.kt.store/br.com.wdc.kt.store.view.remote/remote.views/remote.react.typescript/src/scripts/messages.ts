@@ -39,6 +39,7 @@ export type MessageKey =
   | 'cart.title'
   | 'cart.total'
   | 'cart.viewProducts'
+  | 'connection.insecurePage'
   | 'connection.notConnected'
   | 'connection.outdatedApp'
   | 'connection.outdatedPage'
@@ -60,7 +61,6 @@ export type MessageKey =
   | 'error.accessDenied'
   | 'error.cart.emptyPurchase'
   | 'error.cart.pricesChanged'
-  | 'error.cart.productMalformed'
   | 'error.cart.productNotFound'
   | 'error.cart.quantityAboveMaximum'
   | 'error.cart.quantityAtLeastOne'
@@ -168,6 +168,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'cart.title': 'Cart',
     'cart.total': 'Total:',
     'cart.viewProducts': 'View products',
+    'connection.insecurePage': 'This page needs a secure connection (HTTPS) to work.',
     'connection.notConnected': 'Not connected.',
     'connection.outdatedApp': 'This app is out of date. Please update it to connect to the server.',
     'connection.outdatedPage': 'This page is out of date. Reload it to continue.',
@@ -189,7 +190,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.accessDenied': 'Access denied: {reason}',
     'error.cart.emptyPurchase': 'The cart must have at least one item to complete a purchase.',
     'error.cart.pricesChanged': 'The prices have changed. Check the new total and buy again to confirm.',
-    'error.cart.productMalformed': 'Malformed product code.',
     'error.cart.productNotFound': 'Product not found in the database.',
     'error.cart.quantityAboveMaximum': 'A cart holds at most {max,number} of each product: the quantity was kept at that.',
     'error.cart.quantityAtLeastOne': 'The quantity of items in the cart must be at least 1 (one).',
@@ -296,6 +296,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'cart.title': 'Carrinho',
     'cart.total': 'Total:',
     'cart.viewProducts': 'Ver produtos',
+    'connection.insecurePage': 'Esta página precisa de uma conexão segura (HTTPS) para funcionar.',
     'connection.notConnected': 'Sem conexão.',
     'connection.outdatedApp': 'Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.',
     'connection.outdatedPage': 'Esta página está desatualizada. Recarregue-a para continuar.',
@@ -317,7 +318,6 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.accessDenied': 'Acesso negado: {reason}',
     'error.cart.emptyPurchase': 'O carrinho precisa ter pelo menos um item para concluir a compra.',
     'error.cart.pricesChanged': 'Os preços mudaram. Confira o novo total e compre de novo para confirmar.',
-    'error.cart.productMalformed': 'Código de produto malformado.',
     'error.cart.productNotFound': 'Produto não encontrado no banco de dados.',
     'error.cart.quantityAboveMaximum': 'Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.',
     'error.cart.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',

@@ -47,7 +47,7 @@ class HostileClientTest {
             .first { it.startsWith(LoginScope.CLASS_ID) }
 
         // the login's event, with a password ciphered with another key, cut short, or not ciphered at all
-        send(mapOf("requestId" to 0.0, login to mapOf("userName" to "jdoe", "password" to "bm90IGNpcGhlcmVk"), "event" to listOf("$login:1")))
+        send(mapOf("requestId" to 0.0, login to mapOf("p.userName" to "jdoe", "p.password" to "bm90IGNpcGhlcmVk"), "event" to listOf("$login:1")))
 
         assertNull(app.remote.browser.scope.alertMessage, "the client's mistake: nothing to tell the user")
         assertNotNull(app.remote.liveViews().map { it.scope }.filterIsInstance<LoginScope>().firstOrNull(), "the login stays")

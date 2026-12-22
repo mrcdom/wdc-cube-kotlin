@@ -6,7 +6,7 @@ package br.com.wdc.store.persistence.scheme.tables
 
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_PURCHASE
-import br.com.wdc.store.persistence.scheme.keys.UQ_PURCHASE_CHECKOUT
+import br.com.wdc.store.persistence.scheme.keys.UK_PURCHASE_CHECKOUT
 
 import java.time.LocalDateTime
 
@@ -82,7 +82,7 @@ open class EnPurchase(
     constructor(): this(DSL.name("EN_PURCHASE"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<Record> = PK_PURCHASE
-    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_PURCHASE_CHECKOUT)
+    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UK_PURCHASE_CHECKOUT)
     override fun `as`(alias: String): EnPurchase = EnPurchase(DSL.name(alias), this)
     override fun `as`(alias: Name): EnPurchase = EnPurchase(alias, this)
     override fun `as`(alias: Table<*>): EnPurchase = EnPurchase(alias.unqualifiedName, this)

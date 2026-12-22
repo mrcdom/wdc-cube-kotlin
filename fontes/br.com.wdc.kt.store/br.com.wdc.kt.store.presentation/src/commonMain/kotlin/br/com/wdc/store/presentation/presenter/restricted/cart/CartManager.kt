@@ -198,7 +198,7 @@ class CartManager {
      */
     @OptIn(ExperimentalUuidApi::class)
     suspend fun commit(app: StoreApplication): Long {
-        val id = checkoutId ?: Uuid.random().toHexString().also { checkoutId = it }
+        val id = checkoutId ?: Uuid.random().toString().also { checkoutId = it }
         val purchaseId = app.checkout(id, cart.map { it.copy() })
         clear()
 

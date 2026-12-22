@@ -56,7 +56,7 @@ class RemoteViewFollowsTheUserTest {
         @RegisterExtension
         val envExtension = TestEnvironmentExtension(env)
 
-        private const val SESSION_EXPIRED = 7
+        private const val SESSION_EXPIRED = 9
 
         private lateinit var host: Javalin
         private var following: AutoCloseable? = null
@@ -115,7 +115,7 @@ class RemoteViewFollowsTheUserTest {
     private fun signIn(page: Page, login: String, userName: String, password: String) {
         val client = page.client
         client.send(
-            """{"requestId":${page.requestId++},"event":["$login:1"],"$login":{"userName":"$userName","password":"${client.cipher(password)}"}}""",
+            """{"requestId":${page.requestId++},"event":["$login:1"],"$login":{"p.userName":"$userName","p.password":"${client.cipher(password)}"}}""",
         )
     }
 

@@ -50,7 +50,7 @@ class RemoteViewsAcrossTheMeshTest {
     private companion object {
         const val SECRET = "remote-views-across-the-mesh-secret-0123456789"
 
-        const val SESSION_EXPIRED = 7
+        const val SESSION_EXPIRED = 9
 
         val FAST = ClusterMesh.Timing(
             firstRetry = Duration.ofMillis(100),

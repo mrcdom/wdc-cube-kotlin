@@ -6,7 +6,7 @@ package br.com.wdc.store.persistence.scheme.tables
 
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_USER_SESSION
-import br.com.wdc.store.persistence.scheme.keys.UQ_US_REFRESH
+import br.com.wdc.store.persistence.scheme.keys.UK_USER_SESSION_REFRESH
 
 import java.time.LocalDateTime
 
@@ -73,7 +73,7 @@ open class EnUserSession(
 
     val EXPIRES_AT: TableField<Record, LocalDateTime?> = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
 
-    val ROLES: TableField<Record, String?> = createField(DSL.name("ROLES"), SQLDataType.VARCHAR(4000), this, "")
+    val ROLES: TableField<Record, String?> = createField(DSL.name("ROLES"), SQLDataType.VARCHAR(255), this, "")
 
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
@@ -86,7 +86,7 @@ open class EnUserSession(
     constructor(): this(DSL.name("EN_USER_SESSION"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<Record> = PK_USER_SESSION
-    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_US_REFRESH)
+    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UK_USER_SESSION_REFRESH)
     override fun `as`(alias: String): EnUserSession = EnUserSession(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUserSession = EnUserSession(alias, this)
     override fun `as`(alias: Table<*>): EnUserSession = EnUserSession(alias.unqualifiedName, this)

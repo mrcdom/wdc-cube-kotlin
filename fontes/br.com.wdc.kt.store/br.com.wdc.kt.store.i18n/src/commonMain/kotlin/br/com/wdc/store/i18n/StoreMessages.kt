@@ -55,6 +55,7 @@ object MessageKeys {
     const val CartTitle = "cart.title"
     const val CartTotal = "cart.total"
     const val CartViewProducts = "cart.viewProducts"
+    const val ConnectionInsecurePage = "connection.insecurePage"
     const val ConnectionNotConnected = "connection.notConnected"
     const val ConnectionOutdatedApp = "connection.outdatedApp"
     const val ConnectionOutdatedPage = "connection.outdatedPage"
@@ -76,7 +77,6 @@ object MessageKeys {
     const val ErrorAccessDenied = "error.accessDenied"
     const val ErrorCartEmptyPurchase = "error.cart.emptyPurchase"
     const val ErrorCartPricesChanged = "error.cart.pricesChanged"
-    const val ErrorCartProductMalformed = "error.cart.productMalformed"
     const val ErrorCartProductNotFound = "error.cart.productNotFound"
     const val ErrorCartQuantityAboveMaximum = "error.cart.quantityAboveMaximum"
     const val ErrorCartQuantityAtLeastOne = "error.cart.quantityAtLeastOne"
@@ -249,6 +249,9 @@ fun Messages.cartTotal(): String = text(MessageKeys.CartTotal)
 /** View products */
 fun Messages.cartViewProducts(): String = text(MessageKeys.CartViewProducts)
 
+/** This page needs a secure connection (HTTPS) to work. */
+fun Messages.connectionInsecurePage(): String = text(MessageKeys.ConnectionInsecurePage)
+
 /** Not connected. */
 fun Messages.connectionNotConnected(): String = text(MessageKeys.ConnectionNotConnected)
 
@@ -311,9 +314,6 @@ fun Messages.errorCartEmptyPurchase(): String = text(MessageKeys.ErrorCartEmptyP
 
 /** The prices have changed. Check the new total and buy again to confirm. */
 fun Messages.errorCartPricesChanged(): String = text(MessageKeys.ErrorCartPricesChanged)
-
-/** Malformed product code. */
-fun Messages.errorCartProductMalformed(): String = text(MessageKeys.ErrorCartProductMalformed)
 
 /** Product not found in the database. */
 fun Messages.errorCartProductNotFound(): String = text(MessageKeys.ErrorCartProductNotFound)
@@ -567,6 +567,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "cart.title" to "Cart",
     "cart.total" to "Total:",
     "cart.viewProducts" to "View products",
+    "connection.insecurePage" to "This page needs a secure connection (HTTPS) to work.",
     "connection.notConnected" to "Not connected.",
     "connection.outdatedApp" to "This app is out of date. Please update it to connect to the server.",
     "connection.outdatedPage" to "This page is out of date. Reload it to continue.",
@@ -588,7 +589,6 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "error.accessDenied" to "Access denied: {reason}",
     "error.cart.emptyPurchase" to "The cart must have at least one item to complete a purchase.",
     "error.cart.pricesChanged" to "The prices have changed. Check the new total and buy again to confirm.",
-    "error.cart.productMalformed" to "Malformed product code.",
     "error.cart.productNotFound" to "Product not found in the database.",
     "error.cart.quantityAboveMaximum" to "A cart holds at most {max,number} of each product: the quantity was kept at that.",
     "error.cart.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
@@ -696,6 +696,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "cart.title" to "Carrinho",
     "cart.total" to "Total:",
     "cart.viewProducts" to "Ver produtos",
+    "connection.insecurePage" to "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
     "connection.notConnected" to "Sem conexão.",
     "connection.outdatedApp" to "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
     "connection.outdatedPage" to "Esta página está desatualizada. Recarregue-a para continuar.",
@@ -717,7 +718,6 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "error.accessDenied" to "Acesso negado: {reason}",
     "error.cart.emptyPurchase" to "O carrinho precisa ter pelo menos um item para concluir a compra.",
     "error.cart.pricesChanged" to "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
-    "error.cart.productMalformed" to "Código de produto malformado.",
     "error.cart.productNotFound" to "Produto não encontrado no banco de dados.",
     "error.cart.quantityAboveMaximum" to "Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.",
     "error.cart.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",

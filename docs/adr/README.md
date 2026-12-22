@@ -86,5 +86,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0078](0078-the-core-reads-as-the-java-one-in-five-small-points.md) | The core reads as the Java one in five small points | Accepted |
 | [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md) | Every failure of the API has a code, and its document reads as the Java one | Accepted |
 | [0080](0080-the-sign-in-service-is-the-frameworks.md) | The sign-in service is the framework's | Accepted |
+| [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md) | The Store's screens and schema read as the Java ones | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

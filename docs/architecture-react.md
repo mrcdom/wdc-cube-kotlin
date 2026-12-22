@@ -159,7 +159,7 @@ sequenceDiagram
     Browser->>WS: JSON with event and formData
     WS->>Dispatch: parses request
     Dispatch->>ViewImpl: syncClientToServer(formData)
-    ViewImpl->>Presenter: scope.sync(formData) → onSync: scope.userName = formData.userName
+    ViewImpl->>Presenter: scope.sync(formData) (the login reads nothing from it: its values are the event's)
     Dispatch->>ViewImpl: submit(eventCode=1, ...)
     ViewImpl->>Presenter: scope.dispatch(1, formData) → onEnter
     Presenter->>ViewImpl: scope.loading = true (markDirty)
@@ -374,7 +374,7 @@ scope.onOpenProducts.bind { onOpenProducts() }
 scope.onAddToCart.bind { onAddToCart(it) }
 ```
 
-The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. The user name also comes by sync (`scope.onSync(::sync)` in `LoginPresenter`), which the server applies before it dispatches the events, so a failed sign-in still shows what was typed.
+The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. `onEnter` keeps the user name it receives in the scope, so a failed sign-in still shows what was typed.
 
 The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose events (the alert's OK, the keep-alive, the start and the history's changes) `RemoteBrowserPresenter` binds like any presenter; the presentation knows nothing of it.
 
@@ -585,16 +585,12 @@ sequenceDiagram
 
     Note over React: Encrypts password with AES-GCM
 
-    React->>WS: event=c677cda52d14:1:1<br/>formData userName=admin<br/>password=AES(password)
+    React->>WS: event=c677cda52d14:1:1<br/>formData p.userName=admin<br/>p.password=AES(password)
 
     WS->>Disp: parses request JSON
 
-    Disp->>LView: syncClientToServer(formData)
-    LView->>LPres: scope.sync(formData) → onSync
-    LPres->>LPres: scope.userName = admin
-
     Disp->>LView: submit(eventCode=1, formData)
-    LView->>LPres: scope.dispatch(1, formData) → onEnter(userName, app.decipherClientValue(AES))
+    LView->>LPres: scope.dispatch(1, formData) → onEnter(userName, app.decipherClientValue(AES))<br/>scope.userName = admin
 
     LPres->>URepo: app.signIn(admin, password)
     Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it opens is the app's

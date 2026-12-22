@@ -18,7 +18,6 @@ import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
 import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorCartProductMalformed
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
 import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
 import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
@@ -107,13 +106,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     // :: User Actions
 
-    private fun onModifyQuantity(productId: Long?, quantity: Int?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("onModifyQuantity.errorMalformedProductId: {}", scope.error?.message)
-            return
-        }
-
+    private fun onModifyQuantity(productId: Long, quantity: Int?) {
         if (quantity == null) {
             errorCartQuantityMalformed()
             LOG.warn("onModifyQuantity.errorCartQuantityMalformed: {}", scope.error?.message)
@@ -146,25 +139,14 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     }
 
     /** Removing is asked first: the product leaves the cart on yes. */
-    private fun askToRemove(productId: Long?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("askToRemove: {}", scope.error?.message)
-            return
-        }
+    private fun askToRemove(productId: Long) {
         // a row a view still shows after its product left the cart: nothing to ask, nothing to remove
         val item = cart.getCartItems().firstOrNull { it.id == productId } ?: return
         val question = Message.cartRemoveQuestion(product = item.name.orEmpty())
         app.dialogs.confirm(this, question) { yes -> if (yes) onRemove(productId) }
     }
 
-    private suspend fun onRemove(productId: Long?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("onRemoveProduct: {}", scope.error?.message)
-            return
-        }
-
+    private suspend fun onRemove(productId: Long) {
         val modified = cart.removeProduct(productId)
         if (modified) {
             // the rows follow the cart before anything else: a navigation that fails gives the scope back as it was
@@ -299,11 +281,6 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */
     private fun alertQuantityLimited() {
         scope.error = ScopeError(8, Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY))
-        clearErrorAfterDelay()
-    }
-
-    private fun errorMalformedProductId() {
-        scope.error = ScopeError(5, Message.errorCartProductMalformed())
         clearErrorAfterDelay()
     }
 

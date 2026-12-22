@@ -16,9 +16,7 @@ import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorCartUnavailable
-import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
-import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
@@ -123,6 +121,8 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             return
         }
 
+        // what the last try complained about is over: the user asks again
+        scope.error = null
         val product = scope.product!!
         val question = Message.productChangePriceQuestion(
             product = product.name.orEmpty(),
@@ -155,11 +155,12 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             }
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.error.code)
         } catch (_: ProductNotFoundException) {
-            errorPriceRefused(Message.errorCartProductNotFound())
+            // every refusal is said by the text of its code, as the toast says it
+            errorPriceRefused(ApiErrorMessages.of(ApiException(ProductStructs.Error.NOT_FOUND)))
             LOG.warn("onChangePrice.errorPriceRefused: product {} not found", scope.product?.id)
         } catch (caught: OfflineException) {
-            errorPriceRefused(Message.errorDatabaseOffline())
-            LOG.error(scope.error?.message.toString(), caught)
+            errorPriceRefused(ApiErrorMessages.of(ApiException(Api.Error.UNAVAILABLE)))
+            LOG.error("onChangePrice.errorPriceRefused: the database is offline", caught)
         }
     }
 

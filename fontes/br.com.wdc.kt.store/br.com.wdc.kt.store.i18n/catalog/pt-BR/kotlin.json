@@ -2,7 +2,6 @@
   "cart.itemPriceTimesQuantity": "{price} × {quantity,number}",
   "cart.remove": "Remover",
   "connection.uriNotReachable": "O endereço {uri} não está acessível",
-  "error.cart.productMalformed": "Código de produto malformado.",
   "home.cart": "Carrinho",
   "home.greeting": "Olá, {name}",
   "home.itemCountOne": "{count,number} item",

@@ -43,7 +43,7 @@ class Migration_0012_UniqueLoginKey(private val connection: Connection) {
         refuseLoginsWithTheSameKey(soFar = "The key was added and filled; it is not unique yet.")
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_USER ALTER COLUMN USERNAME_KEY SET NOT NULL")
-            if (!hasTheUniqueConstraint()) {
+            if (!hasTheUniqueConstraint() && !Migration_0019_ConstraintNamesAsJava.hasConstraint(connection, "EN_USER", "UK_USER_LOGIN")) {
                 stmt.execute("ALTER TABLE EN_USER ADD CONSTRAINT $UNIQUE_CONSTRAINT UNIQUE (USERNAME_KEY)")
             }
         }

@@ -46,7 +46,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.dispatch(1, mapOf("userName" to "admin", "password" to ciphered))
+        loginView.scope.dispatch(1, mapOf("p.userName" to "admin", "p.password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)
@@ -60,7 +60,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.dispatch(1, mapOf("userName" to " Admin ", "password" to ciphered))
+        loginView.scope.dispatch(1, mapOf("p.userName" to " Admin ", "p.password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)

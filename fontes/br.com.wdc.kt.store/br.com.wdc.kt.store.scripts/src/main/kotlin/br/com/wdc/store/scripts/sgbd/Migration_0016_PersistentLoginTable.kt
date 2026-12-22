@@ -11,7 +11,7 @@ internal const val PERSISTENT_LOGIN_TABLE = """
         STAMP VARCHAR(64) NOT NULL,
         EXPIRES_AT TIMESTAMP NOT NULL,
         CONSTRAINT PK_PERSISTENT_LOGIN PRIMARY KEY (TOKEN_HASH),
-        CONSTRAINT FK_PL_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
+        CONSTRAINT FK_PERSISTENT_LOGIN_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
     )"""
 
 /** A user's persistent sign-ins are removed by it, when the user changes or goes. */

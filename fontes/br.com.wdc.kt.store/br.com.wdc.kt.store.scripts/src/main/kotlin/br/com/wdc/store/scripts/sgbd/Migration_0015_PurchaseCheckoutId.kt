@@ -14,7 +14,7 @@ class Migration_0015_PurchaseCheckoutId(private val connection: Connection) {
     fun step01_addTheCheckoutId() {
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_PURCHASE ADD COLUMN IF NOT EXISTS CHECKOUT_ID VARCHAR(64)")
-            if (!hasTheUniqueConstraint()) {
+            if (!hasTheUniqueConstraint() && !Migration_0019_ConstraintNamesAsJava.hasConstraint(connection, "EN_PURCHASE", "UK_PURCHASE_CHECKOUT")) {
                 stmt.execute("ALTER TABLE EN_PURCHASE ADD CONSTRAINT $UNIQUE_CONSTRAINT UNIQUE (USERID, CHECKOUT_ID)")
             }
         }

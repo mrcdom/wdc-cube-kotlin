@@ -17,10 +17,10 @@ export async function remoteJourney(page: Page, path: string) {
   await page.goto(path)
   await signIn(page)
 
-  // the password went ciphered, inside the login's form data
-  const loginForm = socket.sent.flatMap((m) => Object.values(m ?? {})).find((v: any) => v && v.password)
+  // the password went ciphered, inside the login's form data (the event's parameter p.password)
+  const loginForm = socket.sent.flatMap((m) => Object.values(m ?? {})).find((v: any) => v && v['p.password'])
   expect(loginForm, 'the login sent its form').toBeTruthy()
-  expect(loginForm.password).not.toBe('jdoe')
+  expect(loginForm['p.password']).not.toBe('jdoe')
   // the session's key was agreed by ECDH: the client sent its key and the host answered with its own
   expect(socket.sent.some((m) => m?.clientKey)).toBe(true)
   expect(socket.received.some((m) => m?.serverKey)).toBe(true)

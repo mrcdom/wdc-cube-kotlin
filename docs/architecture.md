@@ -308,10 +308,8 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     init {
         // the init only binds: the event is declared by the scope, and bound once and guarded (an unhandled failure
-        // goes to onActionFailure, by default the application's unexpected-error alert); what a remote view typed
-        // comes by sync, handled by a method of the presenter
+        // goes to onActionFailure, by default the application's unexpected-error alert)
         scope.onEnter.bind { userName, password -> onEnter(userName, password) }
-        scope.onSync(::sync)
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
@@ -337,11 +335,6 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             scope.error = ScopeError(1, Message.errorSigninUnrecognized()) // a code and a key; the view translates it
         }
     }
-
-    // what a remote view typed, before its event: the user name, kept if the sign-in fails
-    private fun sync(formData: Map<String, Any?>) {
-        if (formData.containsKey("userName")) scope.userName = CoerceUtils.asString(formData["userName"])
-    }
 }
 ```
 
@@ -354,7 +347,7 @@ class LoginScope : Scope() {
     var loading: Boolean by field(false)
 
     /** Signs in: a remote view sends the password ciphered with its connection's key, and the application deciphers it. */
-    val onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))
+    val onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))
 }
 ```
 

@@ -22,5 +22,5 @@ class LoginScope : Scope() {
      * key of its connection, and the application deciphers it ([FormParam.ciphered]): it is the event's argument, and
      * is never kept in the scope.
      */
-    val onEnter: EventOf2<String?, String> = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))
+    val onEnter: EventOf2<String?, String> = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))
 }

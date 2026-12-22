@@ -94,7 +94,7 @@ class RemoteChannelFaultProperties {
             client.send("""{"requestId":0,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
             val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
             // signed in, the session outlives its connection (an anonymous one waits only a moment for it)
-            val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}"""
+            val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"p.userName":"jdoe","p.password":"${client.cipher("jdoe")}"}}"""
             client.send(signIn)
             client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
             // and its products, which come off the turn after it (ADR 0050): a later push names the last request too
@@ -148,7 +148,7 @@ class RemoteChannelFaultProperties {
                     val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
                     requestId++
                     client.send(
-                        """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}""",
+                        """{"requestId":$requestId,"event":["$login:1"],"$login":{"p.userName":"jdoe","p.password":"${client.cipher("jdoe")}"}}""",
                     )
                     client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
                     if (!client.awaitField(ProductsPanelScope.CLASS_ID, "products")) fail("the products never came: ${errors.take()}")

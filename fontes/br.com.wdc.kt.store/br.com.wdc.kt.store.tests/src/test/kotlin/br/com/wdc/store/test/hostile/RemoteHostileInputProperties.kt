@@ -75,7 +75,7 @@ class RemoteHostileInputProperties {
         private val CIPHER = Regex("\\\$CIPHER:([a-z0-9]*)")
 
         private val PARAMS = listOf(
-            "p.path", "p.productId", "p.quantity", "p.price", "p.capacity", "p.page", "p.purchaseId", "userName", "password", "p.label",
+            "p.path", "p.productId", "p.quantity", "p.price", "p.capacity", "p.page", "p.purchaseId", "p.userName", "p.password", "p.label",
             "p", "", "__proto__",
         )
 
@@ -102,7 +102,7 @@ class RemoteHostileInputProperties {
                     if (signedIn) {
                         requestId++
                         client.send(
-                            """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"jdoe","password":"${client.cipher("jdoe")}"}}""",
+                            """{"requestId":$requestId,"event":["$login:1"],"$login":{"p.userName":"jdoe","p.password":"${client.cipher("jdoe")}"}}""",
                         )
                         client.awaitView(HomeScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
                     }

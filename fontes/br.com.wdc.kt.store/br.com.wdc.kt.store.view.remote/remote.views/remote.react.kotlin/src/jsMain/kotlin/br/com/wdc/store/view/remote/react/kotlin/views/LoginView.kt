@@ -51,11 +51,11 @@ val LoginView = FC<RemoteViewProps> { props ->
     val emitOnEnter: () -> Unit = {
         val userName = userNameRef.current?.value ?: ""
         val password = passwordRef.current?.value ?: ""
-        bridge.setFormField(props.vsid, "userName", userName)
+        bridge.setFormField(props.vsid, "p.userName", userName)
         // a secret: the bridge ciphers it with the session's key when the request goes out
         bridge.setFormField(
             vsid = props.vsid,
-            fieldName = "password",
+            fieldName = "p.password",
             fieldValue = password,
             secret = true,
         )

@@ -72,7 +72,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0019_AddProductCategory(private val connection: Connection) {
+class Migration_0020_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -95,7 +95,7 @@ MigrationRunner(conn)
     // …the previous ones
     .run(Migration_0017_SessionWithoutKeyPair(conn))
     .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
-    .run(Migration_0019_AddProductCategory(conn))  // new
+    .run(Migration_0020_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -130,10 +130,11 @@ Rules for steps:
 | `Migration_0012_UniqueLoginKey` | 3 | Adds `EN_USER.USERNAME_KEY` — the login as a sign-in compares it (`LoginKey`: trimmed, lower case), worked out by the application, not by the database — fills it for every user and makes it required and unique. **Stops before changing anything when two existing logins have the same key; checks again before adding the constraint (a user written meanwhile), and then stops with the column already added and filled.** (the message names them): change one and start again |
 | `Migration_0013_ProductNameCaseSensitive` | 1 | H2 only: `EN_PRODUCT.NAME` goes from `VARCHAR_IGNORECASE` to a plain `VARCHAR` of the same size, so a name is compared as written on both databases. Nothing to do on PostgreSQL (`TEXT`) |
 | `Migration_0014_ForeignKeyIndexes` | 1 | An index on each foreign key, in databases created before `DBCreate` made them: PostgreSQL does not index a foreign key on its own |
-| `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`): a checkout sent again answers the purchase it made. Null in the purchases made before it |
+| `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`, renamed `UK_PURCHASE_CHECKOUT` by 0019): a checkout sent again answers the purchase it made. Null in the purchases made before it |
 | `Migration_0016_PersistentLoginTable` | 1 | Creates `EN_PERSISTENT_LOGIN`: the persistent sign-ins, each kept only as the SHA-256 of its token (`TOKEN_HASH`), with whose it is, the user's stamp (`STAMP`, never sent to anyone) and its expiry (`EXPIRES_AT`, UTC); indexed by user |
 | `Migration_0017_SessionWithoutKeyPair` | 1 | Drops `RSA_PUBLIC_KEY` and `RSA_PRIVATE_KEY` from `EN_USER_SESSION`: a session is its user, roles, refresh token and expiry ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)) |
 | `Migration_0018_SessionRolesAndExpiryIndexes` | 2 | Renames `EN_USER_SESSION.PERMISSIONS` to `ROLES`, the name of what it holds, and indexes the columns by which expired rows are purged: `EN_USER_SESSION.EXPIRES_AT`, `EN_PERSISTENT_LOGIN.EXPIRES_AT`, `EN_AUTH_NONCE.EXPIRES_AT` and `EN_LOGIN_FAILURE.LAST_FAILURE` ([ADR 0068](../../../docs/adr/0068-the-store-uses-the-names-of-the-java-store.md)) |
+| `Migration_0019_ConstraintNamesAsJava` | 3 | Renames the unique and foreign keys to the Java Store's names (`UK_`/`FK_` and the tables' whole names: `UK_USER_LOGIN`, `UK_PURCHASE_CHECKOUT`, `UK_USER_SESSION_REFRESH`, `FK_USER_SESSION_USER`, `FK_USER_INTENT_SECRET_USER`, `FK_PERSISTENT_LOGIN_USER`), sets `EN_USER_SESSION.ROLES` to `VARCHAR(255)`, and makes each script and step appear once in `EN_MIGRATION_LOG` (`UK_MIGRATION_LOG_STEP`) ([ADR 0081](../../../docs/adr/0081-the-stores-screens-and-schema-read-as-the-java-ones.md)) |
 
 ## Use in the Modules
 

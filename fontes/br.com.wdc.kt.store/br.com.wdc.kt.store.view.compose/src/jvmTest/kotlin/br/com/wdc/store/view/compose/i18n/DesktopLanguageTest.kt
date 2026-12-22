@@ -40,7 +40,7 @@ class DesktopLanguageTest {
     fun restoreLocale() = Locale.setDefault(savedLocale)
 
     private fun loginWithError() = LoginScope().also {
-        it.error = ScopeError(6, Message.errorSigninTooManySeconds(seconds = 30))
+        it.error = ScopeError(7, Message.errorSigninTooManySeconds(seconds = 30))
     }
 
     private fun emptyCartWithError() = CartScope().also {

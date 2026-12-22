@@ -42,9 +42,9 @@ class ScopeJsonTest {
 
     @Test
     fun anError_goesAsItsCodeAndItsMessage_together() {
-        val scope = LoginScope().apply { error = ScopeError(6, Message.errorSigninTooManySeconds(seconds = 30)) }
+        val scope = LoginScope().apply { error = ScopeError(7, Message.errorSigninTooManySeconds(seconds = 30)) }
         assertEquals(
-            """{"#":"c:1","error":{"code":6,"message":{"key":"error.signin.tooManySeconds","args":{"seconds":"30"}}},"loading":false}""",
+            """{"#":"c:1","error":{"code":7,"message":{"key":"error.signin.tooManySeconds","args":{"seconds":"30"}}},"loading":false}""",
             scope.toJson("c:1"),
         )
     }

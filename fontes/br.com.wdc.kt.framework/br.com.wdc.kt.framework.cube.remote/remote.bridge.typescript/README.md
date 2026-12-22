@@ -81,8 +81,8 @@ coordinator.onStart()
 coordinator.onStop()
 
 // An event: queue the view's form fields, then submit.
-coordinator.setFormField(vsid, 'userName', userName)
-coordinator.setFormField(vsid, 'password', password, true) // a secret: ciphered when its request goes out
+coordinator.setFormField(vsid, 'p.userName', userName)
+coordinator.setFormField(vsid, 'p.password', password, true) // a secret: ciphered when its request goes out
 coordinator.submit(vsid, ON_ENTER)
 ```
 

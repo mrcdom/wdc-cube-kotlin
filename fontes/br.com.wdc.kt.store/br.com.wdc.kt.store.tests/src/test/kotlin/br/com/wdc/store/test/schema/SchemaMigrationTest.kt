@@ -94,6 +94,26 @@ class SchemaMigrationTest {
         }
     }
 
+    /** The unique and foreign keys are named as in the Java Store: `UK_`/`FK_` and the tables' whole names. */
+    @Test
+    fun theKeys_areNamedAsInTheJavaStore() {
+        newDatabase().use { fresh ->
+            DBCreate().withConnection(fresh).withSkipReset().run()
+            val keys = fresh.rows(
+                """SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+                   WHERE TABLE_SCHEMA = 'PUBLIC' AND CONSTRAINT_TYPE IN ('UNIQUE', 'FOREIGN KEY') ORDER BY 1"""
+            )
+            assertEquals(
+                listOf(
+                    "FK_PERSISTENT_LOGIN_USER", "FK_PURCHASEITEM_PRODUCT", "FK_PURCHASEITEM_PURCHASE", "FK_PURCHASE_USER",
+                    "FK_USER_INTENT_SECRET_USER", "FK_USER_SESSION_USER", "UK_MIGRATION_LOG_STEP", "UK_PURCHASE_CHECKOUT",
+                    "UK_USER_LOGIN", "UK_USER_SESSION_REFRESH",
+                ),
+                keys,
+            )
+        }
+    }
+
     @Test
     fun newDatabase_hasTheOrderingForeignKeyAndExpiryIndexes_andAVariableLengthImage() {
         newDatabase().use { fresh ->

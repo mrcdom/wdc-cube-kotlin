@@ -103,6 +103,9 @@ fun Message.Companion.cartTotal(): Message = Message(MessageKeys.CartTotal)
 /** View products */
 fun Message.Companion.cartViewProducts(): Message = Message(MessageKeys.CartViewProducts)
 
+/** This page needs a secure connection (HTTPS) to work. */
+fun Message.Companion.connectionInsecurePage(): Message = Message(MessageKeys.ConnectionInsecurePage)
+
 /** Not connected. */
 fun Message.Companion.connectionNotConnected(): Message = Message(MessageKeys.ConnectionNotConnected)
 
@@ -165,9 +168,6 @@ fun Message.Companion.errorCartEmptyPurchase(): Message = Message(MessageKeys.Er
 
 /** The prices have changed. Check the new total and buy again to confirm. */
 fun Message.Companion.errorCartPricesChanged(): Message = Message(MessageKeys.ErrorCartPricesChanged)
-
-/** Malformed product code. */
-fun Message.Companion.errorCartProductMalformed(): Message = Message(MessageKeys.ErrorCartProductMalformed)
 
 /** Product not found in the database. */
 fun Message.Companion.errorCartProductNotFound(): Message = Message(MessageKeys.ErrorCartProductNotFound)

@@ -36,7 +36,7 @@ external interface RemoteViewProps : Props {
  *     val bridge = useRequired(RemoteViewsContext).bridge
  *     val scope = bridge.useView(props.vsid)
  *     …
- *     button { onClick = { bridge.setFormField(props.vsid, "userName", name); bridge.submit(props.vsid, 1) } }
+ *     button { onClick = { bridge.setFormField(props.vsid, "p.userName", name); bridge.submit(props.vsid, 1) } }
  * }
  * ```
  *

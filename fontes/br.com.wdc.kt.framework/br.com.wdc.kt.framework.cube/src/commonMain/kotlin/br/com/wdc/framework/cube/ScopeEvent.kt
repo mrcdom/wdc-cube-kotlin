@@ -103,7 +103,7 @@ class EventOf<T> internal constructor(owner: Scope, code: Int, private val param
     }
 }
 
-/** An event with two values: `val onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))`. */
+/** An event with two values: `val onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))`. */
 class EventOf2<T, U> internal constructor(
     owner: Scope,
     code: Int,

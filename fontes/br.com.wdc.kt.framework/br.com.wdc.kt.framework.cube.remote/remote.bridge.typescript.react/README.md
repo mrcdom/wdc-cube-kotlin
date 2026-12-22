@@ -72,8 +72,8 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   override render({ className }: ViewProps) {
     const { scope } = this
     // ... draw the scope; on submit:
-    // bridge.setFormField(this.vsid, 'userName', userName)
-    // bridge.setFormField(this.vsid, 'password', password, true)   // a secret: ciphered when it goes out
+    // bridge.setFormField(this.vsid, 'p.userName', userName)
+    // bridge.setFormField(this.vsid, 'p.password', password, true)   // a secret: ciphered when it goes out
     // bridge.submit(this.vsid, ON_ENTER)
   }
 }

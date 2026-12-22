@@ -137,7 +137,7 @@ class SignInAndOutTest {
             val app = newApp()
             LoginKeys(app).apply { sessionExpired = true }.flip()
 
-            assertEquals(7, login(app).error?.code)
+            assertEquals(9, login(app).error?.code)
             assertEquals(Message.errorSigninSessionEnded(), login(app).error?.message)
 
             val another = newApp()

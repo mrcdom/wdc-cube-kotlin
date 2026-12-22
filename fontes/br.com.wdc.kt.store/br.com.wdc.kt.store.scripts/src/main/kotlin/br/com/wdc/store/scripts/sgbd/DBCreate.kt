@@ -53,7 +53,8 @@ class DBCreate {
                     SCRIPT_NAME VARCHAR(255) NOT NULL,
                     STEP_NAME VARCHAR(255) NOT NULL,
                     EXECUTED_AT TIMESTAMP NOT NULL,
-                    CONSTRAINT PK_MIGRATION_LOG PRIMARY KEY (ID)
+                    CONSTRAINT PK_MIGRATION_LOG PRIMARY KEY (ID),
+                    CONSTRAINT UK_MIGRATION_LOG_STEP UNIQUE (SCRIPT_NAME, STEP_NAME)
                 )""",
                 "CREATE SEQUENCE IF NOT EXISTS SQ_MIGRATION_LOG START WITH 1 INCREMENT BY 1",
             )
@@ -72,7 +73,7 @@ class DBCreate {
                     NAME VARCHAR(255) NOT NULL,
                     ROLES VARCHAR(255) DEFAULT 'CUSTOMER',
                     CONSTRAINT PK_USER PRIMARY KEY (ID),
-                    CONSTRAINT UQ_USER_USERNAME_KEY UNIQUE (USERNAME_KEY)
+                    CONSTRAINT UK_USER_LOGIN UNIQUE (USERNAME_KEY)
                 )""",
                 "CREATE SEQUENCE IF NOT EXISTS SQ_USER START WITH 1 INCREMENT BY 1",
                 // back the NAME_A_TO_Z and LOGIN_A_TO_Z orderings of UserCriteria
@@ -117,7 +118,7 @@ class DBCreate {
                     CHECKOUT_ID VARCHAR(64),
                     CONSTRAINT PK_PURCHASE PRIMARY KEY (ID),
                     CONSTRAINT FK_PURCHASE_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
-                    CONSTRAINT UQ_PURCHASE_CHECKOUT UNIQUE (USERID, CHECKOUT_ID)
+                    CONSTRAINT UK_PURCHASE_CHECKOUT UNIQUE (USERID, CHECKOUT_ID)
                 )""",
                 "CREATE SEQUENCE IF NOT EXISTS SQ_PURCHASE START WITH 1 INCREMENT BY 1",
                 // backs MOST_RECENT_PURCHASE_FIRST and EARLIEST_PURCHASE_FIRST of PurchaseCriteria
@@ -159,7 +160,7 @@ class DBCreate {
                     USERID BIGINT NOT NULL,
                     SECRET VARCHAR(64) NOT NULL,
                     CONSTRAINT PK_USER_INTENT_SECRET PRIMARY KEY (USERID),
-                    CONSTRAINT FK_UIS_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
+                    CONSTRAINT FK_USER_INTENT_SECRET_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
                 )""",
             )
         }
@@ -173,10 +174,10 @@ class DBCreate {
                     USERNAME VARCHAR(100) NOT NULL,
                     REFRESH_TOKEN VARCHAR(36) NOT NULL,
                     EXPIRES_AT TIMESTAMP NOT NULL,
-                    ROLES VARCHAR(4000),
+                    ROLES VARCHAR(255),
                     CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
-                    CONSTRAINT FK_US_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID),
-                    CONSTRAINT UQ_US_REFRESH UNIQUE (REFRESH_TOKEN)
+                    CONSTRAINT UK_USER_SESSION_REFRESH UNIQUE (REFRESH_TOKEN),
+                    CONSTRAINT FK_USER_SESSION_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
                 )""",
                 // a user's sessions are ended by it
                 "CREATE INDEX IX_USER_SESSION_USER ON EN_USER_SESSION (USERID)",
@@ -235,6 +236,7 @@ class DBCreate {
             .run(Migration_0016_PersistentLoginTable(conn))
             .run(Migration_0017_SessionWithoutKeyPair(conn))
             .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
+            .run(Migration_0019_ConstraintNamesAsJava(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

@@ -36,7 +36,7 @@ A nested scope arrives as the id of its view (`"<name>ViewId"`, or `"<name>ViewI
 `remoteView(scope.viewId("content"))`. Each view is registered by its vid in `views/StoreViews.kt`.
 
 A value the user typed that must not travel in the clear — the login's password — is set with
-`bridge.setFormField(vsid, "password", value, secret = true)`: the bridge ciphers it when the request goes out.
+`bridge.setFormField(vsid, "p.password", value, secret = true)`: the bridge ciphers it when the request goes out.
 
 The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The
 Store's unexpected error is not an alert: the root view shows the root's `errorMessage` as a toast over the screen when

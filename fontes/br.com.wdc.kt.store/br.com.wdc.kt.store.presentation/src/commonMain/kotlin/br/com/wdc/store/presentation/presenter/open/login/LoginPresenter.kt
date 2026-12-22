@@ -1,6 +1,5 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
-import br.com.wdc.framework.commons.lang.CoerceUtils
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -37,7 +36,6 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     init {
         scope.onEnter.bind { userName, password -> onEnter(userName, password) }
-        scope.onSync(::sync)
     }
 
     // :: Cube API
@@ -56,6 +54,8 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     }
 
     // :: Messages
+    // The codes are the Java Store's: 1 unrecognized, 4 database offline, 5 connection, 7 too many, 8 the Home failed,
+    // 9 session ended. 6 (access denied) is not used: the sign-in declares no `api.FORBIDDEN`.
 
     private fun alertUserOrPasswordNotRecognize() {
         scope.error = ScopeError(1, Message.errorSigninUnrecognized())
@@ -71,11 +71,11 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         } else {
             Message.errorSigninTooMany()
         }
-        scope.error = ScopeError(6, message)
+        scope.error = ScopeError(7, message)
     }
 
     private fun alertSessionExpired() {
-        scope.error = ScopeError(7, Message.errorSigninSessionEnded())
+        scope.error = ScopeError(9, Message.errorSigninSessionEnded())
     }
 
     /** The credentials were right, but the first screen could not open: the sign-in was undone, and the login says why. */
@@ -88,13 +88,6 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     }
 
     // :: User Actions
-
-    /** What a remote view sends before firing enter (1): the user name typed, kept to show it again. */
-    private fun sync(formData: Map<String, Any?>) {
-        if (formData.containsKey("userName")) {
-            scope.userName = CoerceUtils.asString(formData["userName"])
-        }
-    }
 
     private suspend fun onEnter(userName: String?, password: String) {
         scope.userName = userName

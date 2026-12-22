@@ -1,6 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -63,14 +64,16 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     /** The products, loaded off the turn of the actions: a slow server does not hold the screen. */
     private val productsLoad = delivery<List<ProductInfo>>(
-        failed = { caught -> LOG.error("Failed to load products", caught) },
+        failed = { caught -> loadFailed("products", caught) },
     ) { products.products = it }
 
     /**
      * A page of purchases, off the turn too: the page asked last is the one shown. The history completes the Home: the
      * Home is drawn without waiting for it ([Delivery.complementary]).
      */
-    private val purchasesLoad = delivery<PurchasesPage> { shown ->
+    private val purchasesLoad = delivery<PurchasesPage>(
+        failed = { caught -> loadFailed("purchases", caught) },
+    ) { shown ->
         purchases.page = shown.index
         purchases.totalCount = shown.page.totalItems
         purchases.purchases = shown.page.items
@@ -224,15 +227,17 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         CartKeys(app).flip()
     }
 
-    /** A page of the purchases panel: the panel's action. */
+    /** A page of the purchases panel: the panel's action. One the view does not name changes nothing. */
     private suspend fun onPageChange(page: Int?) {
         clearError()
-        changePage(page ?: 0)
+        if (page == null) return
+        changePage(page)
     }
 
-    /** How many purchases the panel's view fits: the panel's action. */
+    /** How many purchases the panel's view fits: the panel's action. One the view does not name changes nothing. */
     private suspend fun onItemSizeCapacityChanged(capacity: Int?) {
-        changeCapacity(capacity ?: 0)
+        if (capacity == null) return
+        changeCapacity(capacity)
     }
 
     /** Signing out empties the cart: asked first. */
@@ -290,6 +295,15 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     private fun loadProducts() {
         productsLoad.start { app.fetchProducts() }
+    }
+
+    /**
+     * A load that failed leaves the panel as it was, and goes to the log only: the Home stays usable. An expired session
+     * still signs the user out.
+     */
+    private fun loadFailed(what: String, caught: Exception) {
+        if (caught is UnauthenticatedException) throw caught
+        LOG.error("Failed to load {}", what, caught)
     }
 
     // :: Purchases panel

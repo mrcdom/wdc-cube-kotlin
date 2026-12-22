@@ -69,8 +69,8 @@ sealed class ActionScenario(val name: String) {
         }
         val viewId = resolveView(client, Vid.LOGIN) ?: return false
         val formData = mapOf(
-            "userName" to credentials.userName,
-            "password" to client.cipherField(credentials.password),
+            "p.userName" to credentials.userName,
+            "p.password" to client.cipherField(credentials.password),
         )
         val latency = client.sendEvent(viewId, 1, formData)
         return recordAction(metrics, "login", latency)
