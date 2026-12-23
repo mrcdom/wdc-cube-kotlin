@@ -460,6 +460,28 @@ class SessionCacheTest {
     }
 
     @Test
+    fun aRenewedSessionReadFromTheDatabase_hasTheLoginAndRolesTheRenewalRead() {
+        storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN")
+        val here = cache()
+        val session = here.signIn(userId = DBReset.ADMIN_ID, userName = "admin", roles = setOf("ADMIN"))
+
+        // the user changed in the database without ending the session (as an instance that missed the notice sees it)
+        storeUser(id = DBReset.ADMIN_ID, login = "the-admin", roles = "ADMIN,MANAGER")
+        try {
+            val renewed = assertNotNull(here.refresh(session.refreshToken!!))
+            assertEquals(session.sessionId, renewed.sessionId)
+
+            // another instance reads the session from the database: with what the renewal read, not what the sign-in did
+            val restored = assertNotNull(cache().getBySessionId(session.sessionId))
+            assertEquals("the-admin", restored.userName)
+            assertEquals(setOf("ADMIN", "MANAGER"), restored.roles)
+            assertEquals(renewed.refreshToken, restored.refreshToken)
+        } finally {
+            storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN")
+        }
+    }
+
+    @Test
     fun aSessionWithoutRoles_isRestoredWithoutRoles() {
         storeUser(id = DBReset.JOHN_DOE_ID, login = "jdoe", roles = "")
         val session = cache().signIn(roles = emptySet())
