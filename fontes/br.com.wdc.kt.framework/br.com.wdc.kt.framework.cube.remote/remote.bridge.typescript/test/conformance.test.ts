@@ -169,7 +169,12 @@ async function runFixture(
         }
         const channelCrypto = makeCrypto(step.start.noWebCrypto === true)
         if (!channelCrypto) throw new Error('no channel cryptography for this page')
-        client = new ScopeCoordinator('', { channelCrypto })
+        // a page whose browser cannot make the key pair (`keyPairFails`), whatever its cryptography
+        const pageCrypto: ChannelCrypto =
+          step.start.keyPairFails === true
+            ? { newKeyAgreement: () => Promise.reject(new Error('no key pair')) }
+            : channelCrypto
+        client = new ScopeCoordinator('', { channelCrypto: pageCrypto })
         for (const [scope, entries] of Object.entries(
           (step.start.kept ?? {}) as Record<string, Record<string, string>>,
         )) {
@@ -236,6 +241,11 @@ async function runFixture(
         if (FakeWebSocket.opened.length === before) throw new Error('the client did not connect again')
         socket = FakeWebSocket.opened[FakeWebSocket.opened.length - 1]
         seen = 0
+      } else if (step.expectNoReconnect) {
+        // longer than the first wait before a reconnection (2 s)
+        const before = FakeWebSocket.opened.length
+        await delay(3000)
+        if (FakeWebSocket.opened.length !== before) throw new Error('the client connected again')
       } else if (step.expectAddress) {
         const hash = `#${step.expectAddress.hash}`
         if (window.location.hash !== hash) throw new Error(`expected address ${hash}, was ${window.location.hash}`)

@@ -33,7 +33,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's on
  *   the same origin (as `"store.react-kt:"`)
  */
-class RemoteBridge(private val storageNamespace: String = "") {
+class RemoteBridge internal constructor(private val storageNamespace: String, channelCrypto: ChannelCrypto) {
+
+    constructor(storageNamespace: String = "") : this(storageNamespace, defaultChannelCrypto())
 
     companion object {
         /** The browser tab's view: the client's top one. */
@@ -48,6 +50,9 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
         /** What the user is told when another connection took this page's session over (another tab with the same id). */
         const val TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
+
+        /** What the user is told when the page cannot make the key of its connection. */
+        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
 
         /** The tab's session id, kept in `sessionStorage` outside any namespace. */
         private const val SESSION_ID_KEY = "app_id"
@@ -92,7 +97,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     internal val viewMap = HashMap<String, ViewBinding>()
 
     /** The session's cipher: a secret form field ([setFormField]) is ciphered with it as its request goes out. */
-    val dataSecurity = DataSecurity()
+    val dataSecurity = DataSecurity(channelCrypto)
 
     internal val baseWebSocketUrl: String
     internal var isConnected = false
@@ -376,8 +381,17 @@ class RemoteBridge(private val storageNamespace: String = "") {
      */
     var takenOverMessage: String = TAKEN_OVER_MESSAGE
 
+    /**
+     * What the user is told when the page cannot make the key of its connection, so no host would take its handshake:
+     * [INSECURE_MESSAGE] (English) unless the application gives it in the user's language.
+     */
+    var insecureMessage: String = INSECURE_MESSAGE
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
     internal fun markOutdated() = stop(outdatedMessage)
+
+    /** The page cannot make the key of its connection: stop, and tell the user through the browser's alert. */
+    internal fun markInsecure() = stop(insecureMessage)
 
     /** Another connection took the session over: stop, and tell the user through the browser's alert. */
     internal fun markTakenOver() = stop(takenOverMessage)
@@ -385,6 +399,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
     private fun stop(message: String) {
         outdated = true
+        reconnect.reset()
         val alert: dynamic = js("({ id: -1 })")
         alert.args = arrayOf(message)
         viewMap[BROWSER_VSID]?.set("alertMessage", alert)

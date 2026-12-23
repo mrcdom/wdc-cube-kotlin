@@ -172,7 +172,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
 - the fields go out in declaration order, after `"#"` (the view instance);
 - `null` and blank strings are left out; numbers and booleans always go;
-- a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out;
+- a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out. A list of scopes goes only in a field declared with `scopes()`: a plain field (`prop`, `keptProp`) refuses one as it goes in, naming the field ([ADR 0096](adr/0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md));
 - lists, maps, enums, `ScopeValue` and `Externalizable` values are written as themselves; any other type fails, naming the field;
 - a field declared with `prop(initial, sent = false)` never goes (none in the Store: the password reaches the presenter only as the argument of the login's event), and neither do the scope's events nor any plain `var`.
 
@@ -914,7 +914,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | Operation | Suspend? | Why |
 |----------|:--------:|---------|
 | `scope.field = value` | ❌ | Plain in-memory assignment |
-| `scope.touch(scope::field)` | ❌ | Stamps one field and calls the scope's updater (synchronous) |
+| `scope.touch(scope::field)` | ❌ | Stamps one of the scope's own fields and calls its updater (synchronous); a field of another scope is refused |
 | `scope.changed()` | ❌ | Calls the scope's updater (synchronous) |
 | The updater (a view's `update()`) | ❌ | Only marks dirty / recomposes |
 | `ScopeSlot.setScope(scope)` | ❌ | Hands the scope to the parent's slot (assignment) |

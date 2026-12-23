@@ -189,6 +189,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     /** Opens the socket to [url], unless it is open or opening. */
     @OptIn(DelicateCoroutinesApi::class)
     fun open(url: String) {
+        // a page that stopped opens no socket: the host already told it it cannot go on
+        if (bridge.outdated) return
         socket?.let { if (it.readyState == WebSocket.OPEN || it.readyState == WebSocket.CONNECTING) return }
 
         val ws = WebSocket(url, arrayOf("wdc"))
@@ -225,9 +227,10 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 val clientKey = try {
                     bridge.dataSecurity.startHandshake()
                 } catch (e: Throwable) {
-                    // no key pair, so no handshake the host takes: this socket is a failed attempt, and the next one
-                    // tries again (a page on plain HTTP has a key pair too, from the pure JavaScript cryptography)
+                    // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain
+                    // HTTP has a key pair too, from the pure JavaScript cryptography): stop, and tell the user why
                     console.warn("Remote bridge: the key pair of the handshake could not be made", e)
+                    bridge.markInsecure()
                     ws.close()
                     return@launch
                 }

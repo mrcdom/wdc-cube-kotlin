@@ -145,7 +145,12 @@ class ClientConformanceTest {
                             js("Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })")
                         }
                         reloaded = false
-                        bridge = RemoteBridge().also {
+                        // a page whose browser cannot make the key pair (`keyPairFails`), whatever its cryptography
+                        val crypto = defaultChannelCrypto()
+                        val channelCrypto = if (step.start.keyPairFails != true) crypto else object : ChannelCrypto by crypto {
+                            override suspend fun newKeyAgreement(): KeyAgreement = throw IllegalStateException("no key pair")
+                        }
+                        bridge = RemoteBridge("", channelCrypto).also {
                             it.reloadPage = { reloaded = true }
                             // what the page kept before it started
                             val kept = step.start.kept
@@ -227,6 +232,12 @@ class ClientConformanceTest {
                         repeat(250) { if (socketCount() == before) delay(20) }
                         if (socketCount() == before) fail("the client did not connect again")
                         seen = 0
+                    }
+                    step.expectNoReconnect != undefined -> {
+                        // longer than the first wait before a reconnection (2 s)
+                        val before = socketCount()
+                        delay(3000)
+                        if (socketCount() != before) fail("the client connected again")
                     }
                     step.expectAddress != undefined -> {
                         val hash = "#${step.expectAddress.hash}"

@@ -27,6 +27,11 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
     }
 
     fun check() {
+        // a page that stopped does not come back by reconnecting: a timer armed before it stopped ends here
+        if (bridge.outdated) {
+            reset()
+            return
+        }
         if (bridge.viewMap[RemoteBridge.BROWSER_VSID] == null) {
             reset()
             return

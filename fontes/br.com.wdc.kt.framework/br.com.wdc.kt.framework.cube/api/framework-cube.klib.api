@@ -184,7 +184,6 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     final fun event(kotlin/Int, kotlin/Boolean = ...): br.com.wdc.framework.cube/Event // br.com.wdc.framework.cube/Scope.event|event(kotlin.Int;kotlin.Boolean){}[0]
     final fun onSync(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin/Unit>) // br.com.wdc.framework.cube/Scope.onSync|onSync(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.Any?>,kotlin.Unit>){}[0]
     final fun setUpdater(kotlin/Function0<kotlin/Unit>?) // br.com.wdc.framework.cube/Scope.setUpdater|setUpdater(kotlin.Function0<kotlin.Unit>?){}[0]
-    final fun stamp(): kotlin/Long // br.com.wdc.framework.cube/Scope.stamp|stamp(){}[0]
     final fun sync(kotlin.collections/Map<kotlin/String, kotlin/Any?>) // br.com.wdc.framework.cube/Scope.sync|sync(kotlin.collections.Map<kotlin.String,kotlin.Any?>){}[0]
     final fun toJson(kotlin/String, kotlin/Function1<br.com.wdc.framework.cube/Scope, kotlin/String>? = ...): kotlin/String // br.com.wdc.framework.cube/Scope.toJson|toJson(kotlin.String;kotlin.Function1<br.com.wdc.framework.cube.Scope,kotlin.String>?){}[0]
     final fun touch(kotlin.reflect/KProperty0<*>) // br.com.wdc.framework.cube/Scope.touch|touch(kotlin.reflect.KProperty0<*>){}[0]
@@ -199,6 +198,10 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
             final fun <get-fields>(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.cube/Scope.Written.fields.<get-fields>|<get-fields>(){}[0]
         final val whole // br.com.wdc.framework.cube/Scope.Written.whole|{}whole[0]
             final fun <get-whole>(): kotlin/Boolean // br.com.wdc.framework.cube/Scope.Written.whole.<get-whole>|<get-whole>(){}[0]
+    }
+
+    final object Companion { // br.com.wdc.framework.cube/Scope.Companion|null[0]
+        final fun stamp(): kotlin/Long // br.com.wdc.framework.cube/Scope.Companion.stamp|stamp(){}[0]
     }
 }
 

@@ -3,6 +3,7 @@ package br.com.wdc.store.view.remote.react.kotlin
 import br.com.wdc.framework.cube.remote.bridge.RemoteBridge
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViews
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
+import br.com.wdc.store.i18n.connectionInsecurePage
 import br.com.wdc.store.i18n.connectionOutdatedPage
 import br.com.wdc.store.i18n.connectionReplacedPage
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreTheme
@@ -27,6 +28,7 @@ fun main() {
     val bridge = RemoteBridge(storageNamespace = "store.react-kt:").apply {
         outdatedMessage = messages.connectionOutdatedPage()
         takenOverMessage = messages.connectionReplacedPage()
+        insecureMessage = messages.connectionInsecurePage()
     }
     val views = RemoteViews(bridge).registerStoreViews()
 

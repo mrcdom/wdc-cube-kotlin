@@ -86,8 +86,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     val isNavigating: Boolean get() = navigation != null
 
     /**
-     * How many navigations have started: a host that writes off the turn reads it before and after it builds a
-     * message, and does not send a screen a navigation started on meanwhile, even one that already ended.
+     * How many navigations have started, redirects included: a host that writes off the turn reads it before and after
+     * it builds a message, and does not send a screen a navigation started on meanwhile, even one that already ended.
      */
     @Volatile
     var navigationsStarted: Long = 0L
@@ -424,6 +424,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** A redirect takes the place of the current navigation, in the same period. */
     internal fun replaceNavigation(nav: CubeNavigation<*>) {
+        navigationsStarted++
         navigation = nav
     }
 

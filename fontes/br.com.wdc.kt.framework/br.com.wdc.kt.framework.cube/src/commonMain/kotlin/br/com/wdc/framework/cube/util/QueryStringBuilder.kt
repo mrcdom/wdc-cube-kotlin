@@ -1,8 +1,10 @@
 package br.com.wdc.framework.cube.util
 
 /**
- * Writes parameters as a query string (`a=1&b=x+y`), each name and value percent-encoded from its UTF-8 bytes — what
- * [QueryStringParser] reads back the same. A list or an array repeats the name, once per element; a `null` is left out.
+ * Writes parameters as a query string (`a=1&b=x%20y`), each name and value percent-encoded from its UTF-8 bytes, all
+ * but the unreserved characters of RFC 3986 (letters, digits, `-`, `.`, `_`, `~`) — what [QueryStringParser] reads back
+ * the same. A list or an array repeats the name, once per element; a `null` is left out, and an empty value is written
+ * (`a=`), so that it reads back empty, not absent.
  */
 class QueryStringBuilder {
 
@@ -38,8 +40,7 @@ class QueryStringBuilder {
                 when {
                     c in 'A'.code..'Z'.code || c in 'a'.code..'z'.code ||
                     c in '0'.code..'9'.code || c == '-'.code || c == '_'.code ||
-                    c == '.'.code || c == '*'.code -> result.append(c.toChar())
-                    c == ' '.code -> result.append('+')
+                    c == '.'.code || c == '~'.code -> result.append(c.toChar())
                     else -> {
                         result.append('%')
                         result.append(HEX_CHARS[c shr 4])

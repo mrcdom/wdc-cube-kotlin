@@ -131,11 +131,13 @@ class CubeNavigationTest {
             }
         }
 
+        val started = app.navigationsStarted
         val nav = app.navigate<TestApp>()
         nav.step(TestPlace.ROOT).step(redirectingPlace)
         // execute returns false because the original navigation was interrupted
         val result = nav.execute(CubeIntent())
         assertFalse(result)
+        assertEquals(started + 2, app.navigationsStarted, "the redirect counts as a navigation started")
 
         // After redirect: ROOT (reused), CART (new)
         assertSame(root, presenterOf(TestPlace.ROOT.id), "ROOT should be reused")

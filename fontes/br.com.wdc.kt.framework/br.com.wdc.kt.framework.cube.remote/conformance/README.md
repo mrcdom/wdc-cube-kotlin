@@ -110,6 +110,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/21-a-first-message-that-answers-no-handshake.json` | A first message on the socket with no host key: the client closes the socket, sends nothing on it, and connects again |
 | `client/22-a-released-view-on-screen.json` | `releasedViews` for a view on screen: it stays until it leaves the screen, and is dropped then, at once |
 | `client/23-a-view-off-screen-the-host-keeps.json` | A view that leaves the screen without being released stays, and a later patch to it finds it |
+| `client/24-a-key-pair-the-browser-cannot-make.json` | A browser that cannot make the connection's key pair: the client stops, sends no handshake and says the page needs a secure connection |
 
 ### Host steps
 
@@ -128,7 +129,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 | Step | What the runner does |
 |---|---|
-| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP. With `"kept": {"<scope>": {"<key>": "<value>"}}`, the page already keeps those values for the application when it starts (scopes `session`, `persistent`, `persistent-secure`). |
+| `{"start": {"hash": "…"}}` | Starts the client on a page with that hash; its socket (a fake one, in the runner) opens. A second `start` in the same fixture is a reload of the page: the tab's storage stays. With `"noWebCrypto": true`, the page has no Web Crypto (`crypto.subtle`), as on plain HTTP. With `"keyPairFails": true`, making the key pair of the connection fails, whatever the cryptography. With `"kept": {"<scope>": {"<key>": "<value>"}}`, the page already keeps those values for the application when it starts (scopes `session`, `persistent`, `persistent-secure`). |
 | `{"expectSent": {…}}` | The next message the client sends must match. The browser's keep-alives are left out: the runner removes the event `7b32e816a191:0:2` from every message (a client may send it at any time, alone or merged with other requests), and skips a message left with nothing but its `requestId`. For the same reason a client fixture captures request ids instead of naming them. |
 | `{"expectNothingSent": true}` | The client sends nothing (other than keep-alives) for a while. |
 | `{"receive": {…}}` | The host's message arrives. |
@@ -141,6 +142,7 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"expectOutdated": true}` | The client stopped: the host refused its version, the browser can't secure the session, or another connection took the session over. |
 | `{"closeSocket": <code>}` | The socket closes with that code (the host's, or `1006` for a connection that dropped). |
 | `{"socketError": true}` | The browser tells an error on the socket (before the close that follows a drop). |
+| `{"expectNoReconnect": true}` | The client opens no new socket for longer than its first wait before a reconnection (the runner waits 3 s). |
 | `{"expectReconnect": true}` | The client opens a new socket (the runner waits a few seconds for it); the steps that follow are about that one. |
 | `{"expectKept": {"<scope>": {…}}}` | What the page keeps for the application in each named scope (`session`, `persistent`, `persistent-secure`) must match, values in clear (the runner waits a moment for the client to keep what it got). |
 | `{"expectAddress": {"hash": "…", "entries": <n>}}` | The page's address (its hash, without `#`) must be that one, and the browser's history must have `n` entries more than when the page started. |

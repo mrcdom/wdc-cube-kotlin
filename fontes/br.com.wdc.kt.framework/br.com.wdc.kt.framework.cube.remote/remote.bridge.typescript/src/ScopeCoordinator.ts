@@ -1,7 +1,7 @@
 import * as history from 'history'
 
 import type { FormMapType } from './types.js'
-import { NOOP_VOID, CAUTHED, BROWSER_VSID, OUTDATED_MESSAGE, TAKEN_OVER_MESSAGE } from './constants.js'
+import { NOOP_VOID, CAUTHED, BROWSER_VSID, INSECURE_MESSAGE, OUTDATED_MESSAGE, TAKEN_OVER_MESSAGE } from './constants.js'
 import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
@@ -240,6 +240,17 @@ export class ScopeCoordinator {
    */
   takenOverMessage: string = TAKEN_OVER_MESSAGE
 
+  /**
+   * What the user is told when the page cannot make the key of its connection, so no host would take its handshake:
+   * {@link INSECURE_MESSAGE} (English) unless the application gives it in the user's language.
+   */
+  insecureMessage: string = INSECURE_MESSAGE
+
+  /** The page cannot make the key of its connection: stop, and tell the user through the browser's alert. */
+  markInsecure() {
+    this.stop(this.insecureMessage)
+  }
+
   /** Another connection took the session over: stop, and tell the user through the browser's alert. */
   markTakenOver() {
     this.stop(this.takenOverMessage)
@@ -253,6 +264,7 @@ export class ScopeCoordinator {
   /** This page can't go on ({@link outdated}): nothing more is sent, and the alert's OK reloads it. */
   private stop(message: string) {
     this.outdated = true
+    this.reconnectController.reset()
     const browser = this.viewMap.get(BROWSER_VSID)
     if (browser) {
       browser.getScope().alertMessage = { id: -1, args: [message] }

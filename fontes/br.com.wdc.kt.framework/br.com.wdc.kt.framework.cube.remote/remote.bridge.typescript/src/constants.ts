@@ -16,6 +16,9 @@ export const OUTDATED_MESSAGE = 'This page is out of date. Reload it to continue
 /** What the user is told when another connection took this page's session over (another tab with the same id). */
 export const TAKEN_OVER_MESSAGE = 'This page was opened in another tab or window. Reload it to continue here.'
 
+/** What the user is told when the page cannot make the key of its connection. */
+export const INSECURE_MESSAGE = 'This page needs a secure connection (HTTPS) to work.'
+
 /** The close code of a session id the host does not accept: the page reloads, to take the one the host gives. */
 export const CLOSE_SESSION_INVALID = 4001
 

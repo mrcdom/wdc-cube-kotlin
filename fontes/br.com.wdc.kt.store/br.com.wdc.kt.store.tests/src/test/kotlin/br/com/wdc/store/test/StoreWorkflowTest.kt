@@ -1,5 +1,6 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -197,7 +198,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val panel = homeView.getProductsPanelScope()
         val before = panel.products
         assertNotNull(before, "the products are shown")
-        val since = panel.stamp()
+        val since = Scope.stamp()
 
         panel.onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
         homeView = RestrictedViewMock.cast(rootView.contentView)

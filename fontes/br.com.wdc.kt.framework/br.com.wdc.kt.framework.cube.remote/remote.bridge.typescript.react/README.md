@@ -98,8 +98,9 @@ The default export, `bridge`:
 | `setStorageNamespace(namespace)` | The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default). Call it before anything else uses the bridge: the coordinator, and the page's storage, are made at the first use, and a later call throws |
 | `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
 | `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
+| `setInsecureMessage(text)` | The text shown in the browser's alert when the browser cannot make the key pair of the connection (English by default) |
 | `connect()` | Reconnects now, without waiting for the backoff |
-| `isStopped()` | Whether the page stopped (out of date, taken over, the session unknown again): the browser's alert `-1` is then the bridge's own text; otherwise it is the host's unexpected error, whose argument is the cause's message ([ADR 0083](../../../../docs/adr/0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)) |
+| `isStopped()` | Whether the page stopped (out of date, taken over, the session unknown again, no key pair): the browser's alert `-1` is then the bridge's own text; otherwise it is the host's unexpected error, whose argument is the cause's message ([ADR 0083](../../../../docs/adr/0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)) |
 | `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 

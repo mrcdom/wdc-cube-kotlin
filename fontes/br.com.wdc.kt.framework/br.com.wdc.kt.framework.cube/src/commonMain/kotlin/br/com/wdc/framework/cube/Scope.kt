@@ -1,12 +1,15 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.ThreadLocalRef
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
@@ -147,13 +150,6 @@ abstract class Scope {
         write(instanceId, jsonOutput.output, viewIdOf)
         return jsonOutput.resultString()
     }
-
-    /**
-     * The clock of changes as it is now: a view takes it before it writes the scope, and writes, the next time, what
-     * changed after it ([write]). A change the writing misses is stamped later, and goes in the next write: a value may
-     * go twice, none is missed.
-     */
-    fun stamp(): Long = CLOCK.load()
 
     // :: Remote views
 
@@ -302,8 +298,33 @@ abstract class Scope {
         tellUpdater()
     }
 
-    private fun fieldOf(property: KProperty<*>): Field<*> = fields.firstOrNull { it.name == property.name }
-        ?: throw IllegalArgumentException("${this::class.simpleName}.${property.name} is not a field of this scope")
+    /**
+     * The field behind [property], which must be one of this scope's. Looked up by name, then read once through the
+     * property: the read reaches this scope's field only if the property is this scope's, and not the field of the
+     * same name in another scope (`other::name`). The probe is the calling thread's own ([PROBE]), so a read of the
+     * same field on another thread meanwhile neither passes nor fails it.
+     */
+    private fun fieldOf(property: KProperty0<*>): Field<*> {
+        val field = fields.firstOrNull { it.name == property.name }
+            ?: throw IllegalArgumentException("${this::class.simpleName}.${property.name} is not a field of this scope")
+        val probe = Probe(field)
+        val outer = PROBE.get()
+        PROBE.set(probe)
+        PROBING.incrementAndFetch()
+        try {
+            property.get()
+        } finally {
+            PROBING.decrementAndFetch()
+            PROBE.set(outer)
+        }
+        require(probe.reached) { "${this::class.simpleName}.${property.name} is a field of another scope" }
+        return field
+    }
+
+    /** What [fieldOf] looks for, on the thread that reads the property, and whether the read reached it. */
+    private class Probe(val field: Field<*>) {
+        var reached = false
+    }
 
     /**
      * An observed list of scopes (the rows of a list, each one a view of its own): goes out as `"<name>ViewIds"`,
@@ -360,7 +381,7 @@ abstract class Scope {
     ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
 
         @Volatile
-        var value: T = frozen(initial)
+        var value: T = frozen(checked(initial))
             private set
 
         /**
@@ -386,16 +407,30 @@ abstract class Scope {
             changedAt = nextStamp()
         }
 
-        override fun getValue(thisRef: Scope, property: KProperty<*>): T = value
+        override fun getValue(thisRef: Scope, property: KProperty<*>): T {
+            if (PROBING.load() != 0) PROBE.get()?.let { if (it.field === this) it.reached = true }
+            return value
+        }
 
         override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) {
             if (this.value == value) return
             val previous = this.value
-            val next = frozen(value)
+            val next = frozen(checked(value))
             if (!kept) owner.app?.navigation?.journal?.record(this, previous, next)
             stamped(next)
             owner.adopt(next, scopes)
             owner.tellUpdater()
+        }
+
+        /**
+         * A list of scopes goes in a field declared with [scopes]: in a plain one ([prop], [keptProp]) its rows would not
+         * belong to the application nor go as views, so the field refuses it.
+         */
+        private fun <V> checked(value: V): V {
+            require(scopes || value !is Iterable<*> || value.none { it is Scope }) {
+                "${owner::class.simpleName}.$name holds scopes in a list: declare it with scopes()"
+            }
+            return value
         }
 
         /** Stamped again with the value it holds, so the next patch carries it. */
@@ -405,7 +440,7 @@ abstract class Scope {
 
         /** Not stamped: what wrote it, the client typing, already has the value. */
         fun setSilently(value: T) {
-            val next = frozen(value)
+            val next = frozen(checked(value))
             this.value = next
         }
 
@@ -418,7 +453,11 @@ abstract class Scope {
         }
     }
 
-    internal companion object {
+    companion object {
+
+        /** The probe of [fieldOf] on each thread, and how many run: a field's read looks for one only while some do. */
+        private val PROBE = ThreadLocalRef<Probe>()
+        private val PROBING = AtomicInt(0)
 
         /** The clock of changes, shared by every scope ([stamp]). */
         private val CLOCK = AtomicLong(0L)
@@ -426,16 +465,23 @@ abstract class Scope {
         /** A field's [Field.changedAt] while it changes: later than any tick. */
         private const val STAMPING = Long.MAX_VALUE
 
-        fun nextStamp(): Long = CLOCK.incrementAndFetch()
+        /**
+         * The clock of changes as it is now, one for every scope: a view takes it before it writes a scope, and writes,
+         * the next time, what changed after it ([write]). A change the writing misses is stamped later, and goes in the
+         * next write: a value may go twice, none is missed.
+         */
+        fun stamp(): Long = CLOCK.load()
 
-        fun writeScopes(json: ExtensibleObjectOutput, name: String, rows: List<*>, viewIdOf: ((Scope) -> String)?) {
+        internal fun nextStamp(): Long = CLOCK.incrementAndFetch()
+
+        internal fun writeScopes(json: ExtensibleObjectOutput, name: String, rows: List<*>, viewIdOf: ((Scope) -> String)?) {
             if (viewIdOf == null) return
             json.name(name + "ViewIds").beginArray()
             for (row in rows) json.value(viewIdOf(row as Scope))
             json.endArray()
         }
 
-        fun writeField(json: ExtensibleObjectOutput, name: String, value: Any?, viewIdOf: ((Scope) -> String)?) {
+        internal fun writeField(json: ExtensibleObjectOutput, name: String, value: Any?, viewIdOf: ((Scope) -> String)?) {
             when {
                 value == null -> {}
                 value is String -> if (value.isNotBlank()) json.name(name).value(value)
@@ -447,7 +493,7 @@ abstract class Scope {
             }
         }
 
-        fun writeValue(json: ExtensibleObjectOutput, name: String, value: Any?) {
+        internal fun writeValue(json: ExtensibleObjectOutput, name: String, value: Any?) {
             when (value) {
                 null -> json.nullValue()
                 is String -> json.value(value)

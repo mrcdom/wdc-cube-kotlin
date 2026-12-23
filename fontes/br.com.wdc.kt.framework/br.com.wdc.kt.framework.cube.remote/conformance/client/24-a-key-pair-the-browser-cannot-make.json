@@ -1,0 +1,17 @@
+{
+  "description": "A browser that cannot make the key pair of the connection: trying again fails the same way, so the client stops — it sends no handshake, sends nothing more and does not reconnect — and tells the user, in the browser's alert, that the page needs a secure connection.",
+  "steps": [
+    { "start": { "hash": "", "keyPairFails": true } },
+    { "expectNothingSent": true },
+    { "expectOutdated": true },
+    {
+      "expectScope": {
+        "vsid": "7b32e816a191:0",
+        "scope": { "alertMessage": { "id": -1, "args": ["This page needs a secure connection (HTTPS) to work."] } }
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectNothingSent": true },
+    { "expectNoReconnect": true }
+  ]
+}

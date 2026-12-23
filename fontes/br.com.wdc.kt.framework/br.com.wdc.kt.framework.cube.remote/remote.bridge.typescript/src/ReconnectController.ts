@@ -50,6 +50,11 @@ export class ReconnectController {
 
   check() {
     const app = this.app
+    // a page that stopped does not come back by reconnecting: a timer armed before it stopped ends here
+    if (app.outdated) {
+      this.reset()
+      return
+    }
     const bvBinding = app.viewMap.get(BROWSER_VSID)
     if (!bvBinding) {
       this.reset()

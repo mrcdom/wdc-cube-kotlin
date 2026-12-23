@@ -63,7 +63,7 @@ class RemoteBrowserPresenter(
             action()
         }
         // a new instance every time: the same message again is still a new alert
-        scope.alertMessage = BrowserAlert(code, args.map { it.toString() })
+        scope.alertMessage = BrowserAlert(code, args.map { it?.toString().orEmpty() })
     }
 
     private fun dismissAlert() {
@@ -78,10 +78,11 @@ class RemoteBrowserPresenter(
     private suspend fun start(path: String?) {
         try {
             session.safeGo(path)
-            session.updateAllViews()
         } catch (e: Exception) {
             LOG.warn("onStart", e)
         }
+        // a start that failed still draws what the page has: the root and an alert of the failure, if one came
+        session.updateAllViews()
     }
 
     private suspend fun goTo(path: String?) {

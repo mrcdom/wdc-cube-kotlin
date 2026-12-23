@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -27,7 +28,7 @@ class ScopePatchTest {
 
     /** Writes [scope] as a view whose client has it as it was at [since]; the tick to give the next write. */
     private fun write(scope: Scope, since: Long?): Pair<String?, Long> {
-        val at = scope.stamp()
+        val at = Scope.stamp()
         val out = JsonOutputFactory.createStringOutput()
         val written = scope.write("v:1", out.output, since) { _, _ -> "c:2" }
         return (if (written == null) null else out.resultString()) to at
@@ -56,6 +57,22 @@ class ScopePatchTest {
         assertEquals(1, told, "a touch asks for a repaint")
         val (patch, _) = write(page, at)
         assertEquals("""{"#":"v:1","~":true,"count":0}""", patch)
+    }
+
+    @Test
+    fun aFieldOfAnotherScope_isRefused_byTouchAndBySetSilently() {
+        val page = Page()
+        val other = Page()
+        var told = 0
+        page.setUpdater { told++ }
+
+        assertFailsWith<IllegalArgumentException> { page.touch(other::count) }
+        assertFailsWith<IllegalArgumentException> { page.setSilently(other::typed, "x") }
+
+        assertEquals(0, told)
+        assertNull(other.typed)
+        page.setSilently(page::typed, "x")
+        assertEquals("x", page.typed)
     }
 
     @Test

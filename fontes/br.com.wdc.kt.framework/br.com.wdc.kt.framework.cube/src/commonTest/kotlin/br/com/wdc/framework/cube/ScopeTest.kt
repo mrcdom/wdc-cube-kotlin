@@ -102,6 +102,26 @@ class ScopeTest {
         assertEquals("""{"#":"h:1"}""", holder.toJson("h:1"), "without viewIdOf, the scopes are left out")
     }
 
+    private class Misdeclared : Scope() {
+        var rows: List<Any> by prop(emptyList())
+    }
+
+    private class MisdeclaredFromTheStart : Scope() {
+        @Suppress("unused")
+        val rows: List<Any> by prop(listOf(TestScope()))
+    }
+
+    @Test
+    fun aListOfScopesInAPlainField_isRefused_asItGoesIn() {
+        val scope = Misdeclared()
+        val error = assertFailsWith<IllegalArgumentException> { scope.rows = listOf(1, TestScope()) }
+        assertTrue("scopes()" in error.message.orEmpty(), error.message)
+        assertEquals(emptyList(), scope.rows, "the field keeps what it had")
+        scope.rows = listOf(1, 2)
+        assertEquals(listOf<Any>(1, 2), scope.rows, "a list of values goes in")
+        assertFailsWith<IllegalArgumentException>("a field starting at one is refused too") { MisdeclaredFromTheStart() }
+    }
+
     private enum class Color { RED }
 
     private class Point(val x: Int, val y: Int) : ScopeValue {

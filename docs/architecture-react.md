@@ -232,7 +232,7 @@ Version 2 (a scope after its first write goes as a patch, [ADR 0061](adr/0061-a-
 
 Each page keeps its keys under a namespace, so that pages of the same origin keep apart: the TypeScript bridge takes it from `bridge.setStorageNamespace(…)` (React bindings, called before the bridge is first used) or `new ScopeCoordinator(namespace)`, the Kotlin bridge from `RemoteBridge(storageNamespace = …)`. The Store's pages use `store.react:` and `store.react-kt:`. The secure view writes the same format in both bridges and in `framework-commons`' `BrowserClientStorage` (AES-256-GCM under a key the page cannot export, kept in IndexedDB).
 
-**When a bridge stops** — the host refused its protocol version or, twice, its session id; or another page took the session over — it sends nothing more and shows the reason in the browser's alert, whose OK reloads the page. The two texts are English by default and the application may replace them; the Store's clients pass the catalog's `connection.outdatedPage` and `connection.replacedPage`, in the user's language. A page on plain HTTP, which has no Web Crypto, does not stop: the bridges cipher with a pure JavaScript cryptography ([ADR 0075](adr/0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)).
+**When a bridge stops** — the host refused its protocol version or, twice, its session id; another page took the session over; or the browser cannot make the key pair of the connection — it sends nothing more and shows the reason in the browser's alert, whose OK reloads the page. The texts are English by default and the application may replace them; the Store's clients pass the catalog's `connection.outdatedPage`, `connection.replacedPage` and `connection.insecurePage`, in the user's language. A page on plain HTTP, which has no Web Crypto, does not stop: the bridges cipher with a pure JavaScript cryptography ([ADR 0075](adr/0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)). A browser that cannot make the key pair at all stops, as in Java, before sending its handshake ([ADR 0096](adr/0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md)). A page that stopped does not connect again.
 
 ### Client → Server (User Event)
 
@@ -341,7 +341,7 @@ open class RemoteViewImpl<S : Scope>(classId: String, protected val app: RemoteV
     // 3. The scope as JSON — whole the first time, then a patch of what changed since the last write, or nothing
     //    (false) — with the ids of the views of the scopes inside it; the views it no longer refers to are released
     open fun writeScope(json: ExtensibleObjectOutput): Boolean {
-        val at = scope.stamp()
+        val at = Scope.stamp()
         val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
         val written = scope.write(instanceId, json, writtenAt) { field, inner ->
             val child = app.viewOf(inner)

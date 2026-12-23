@@ -52,7 +52,7 @@ class CubeIntentAddressTest {
             name = "n",
             value = arrayOf<Any?>(1, null, 2),
         )
-        assertEquals("place?tag=a&tag=b+c&n=1&n=2", intent.toString(), "an element that is null is left out")
+        assertEquals("place?tag=a&tag=b%20c&n=1&n=2", intent.toString(), "an element that is null is left out")
 
         val back = CubeIntent.parse(intent.toString())
         assertEquals(listOf("a", "b c"), back.getParameterValue("tag"))
@@ -73,16 +73,16 @@ class CubeIntentAddressTest {
         val intent = CubeIntent.parse("place")
         intent.setParameter(
             name = "q",
-            value = "AZaz09-_.*",
+            value = "AZaz09-_.~",
         )
-        assertEquals("place?q=AZaz09-_.*", intent.toString())
+        assertEquals("place?q=AZaz09-_.~", intent.toString())
 
         // the characters right outside each range, a space and one that takes two bytes
         intent.setParameter(
             name = "q",
-            value = "@[`{/:~ é",
+            value = "@[`{/:* é",
         )
-        assertEquals("place?q=%40%5B%60%7B%2F%3A%7E+%C3%A9", intent.toString())
+        assertEquals("place?q=%40%5B%60%7B%2F%3A%2A%20%C3%A9", intent.toString())
     }
 
     @Test

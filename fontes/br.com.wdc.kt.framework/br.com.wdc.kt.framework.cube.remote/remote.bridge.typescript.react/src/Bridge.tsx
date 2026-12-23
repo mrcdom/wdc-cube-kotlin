@@ -54,9 +54,14 @@ const bridge = new (class {
     coordinator().takenOverMessage = text
   }
 
+  /** The text of the alert shown when the page cannot make the key of its connection, in the user's language. */
+  setInsecureMessage(text: string) {
+    coordinator().insecureMessage = text
+  }
+
   /**
-   * Whether the page stopped (the host refused its version, another tab took its session over, or the host no longer
-   * knows it): the browser's alert `-1` is then the bridge's own, its text in its first argument. Otherwise an alert
+   * Whether the page stopped (the host refused its version, another tab took its session over, the host no longer
+   * knows it, or the browser cannot make the key pair): the browser's alert `-1` is then the bridge's own, its text in its first argument. Otherwise an alert
    * `-1` is the host's unexpected error, whose argument, when there is one, is the cause's message.
    */
   isStopped() {

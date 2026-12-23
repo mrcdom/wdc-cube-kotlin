@@ -1,7 +1,7 @@
 # 0075. A page on plain HTTP ciphers with pure JavaScript
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted. Amended by [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md): a browser that cannot make the key pair at all stops the page, and does not connect again.
 
 ## Context
 

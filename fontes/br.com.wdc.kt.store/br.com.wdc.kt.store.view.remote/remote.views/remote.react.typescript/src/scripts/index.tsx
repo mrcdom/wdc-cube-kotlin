@@ -23,9 +23,11 @@ import { AlertView, ConfirmView } from './views/DialogViews'
 // what this page keeps in the browser for the application, apart from the other pages of the same origin
 bridge.setStorageNamespace('store.react:')
 
-// the bridge's own alerts (a page older than the host, a session taken over by another tab) in the user's language too
+// the bridge's own alerts (a page older than the host, a session taken over by another tab, a page that cannot
+// make the key of its connection) in the user's language too
 bridge.setOutdatedMessage(messages.text('connection.outdatedPage'))
 bridge.setTakenOverMessage(messages.text('connection.replacedPage'))
+bridge.setInsecureMessage(messages.text('connection.insecurePage'))
 
 bridge.registerComponents(
   BrowserView,

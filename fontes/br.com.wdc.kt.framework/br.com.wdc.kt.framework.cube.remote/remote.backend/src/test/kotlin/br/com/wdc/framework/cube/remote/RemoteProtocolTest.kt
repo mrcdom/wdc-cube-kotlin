@@ -362,6 +362,13 @@ class RemoteProtocolTest {
         assertEquals(6, lastAnswer()["requestId"].asInt)
     }
 
+    @Test
+    fun anAlertArgumentThatIsNull_goesAsAnEmptyText() {
+        hello()
+        app.remote.browser.alert({}, 3, null, "x")
+        assertEquals(listOf("", "x"), app.remote.browser.scope.alertMessage?.args)
+    }
+
     // :: A client that goes away
 
     @Test

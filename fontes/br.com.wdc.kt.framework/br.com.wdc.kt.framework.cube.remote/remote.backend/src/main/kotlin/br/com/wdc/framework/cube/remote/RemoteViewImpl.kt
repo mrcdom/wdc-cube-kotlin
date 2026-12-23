@@ -69,7 +69,7 @@ open class RemoteViewImpl<S : Scope>(
      * The views it no longer refers to are released.
      */
     open fun writeScope(json: ExtensibleObjectOutput): Boolean {
-        val at = scope.stamp()
+        val at = Scope.stamp()
         val since = if (resendDue.getAndSet(false)) null else writtenAt
         val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
         val written = scope.write(instanceId, json, since) { field, inner ->

@@ -216,6 +216,10 @@ export class FlushRequestContext {
   }
 
   open(url: string) {
+    // a page that stopped opens no socket: the host already told it it cannot go on
+    if (this.app.outdated) {
+      return
+    }
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return
     }
@@ -283,11 +287,11 @@ export class FlushRequestContext {
 
       app.dataSecurity
         .startHandshake()
-        .then(sendHello)
-        .catch((error) => {
-          // no key pair, so no handshake the host takes: this socket is a failed attempt, and the next one tries again
-          // (a page on plain HTTP has a key pair too, from the pure JavaScript cryptography)
+        .then(sendHello, (error) => {
+          // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain HTTP has a
+          // key pair too, from the pure JavaScript cryptography): stop, and tell the user why
           console.warn('Remote bridge: the key pair of the handshake could not be made', error)
+          app.markInsecure()
           socket.close()
         })
     }
