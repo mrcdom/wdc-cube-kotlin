@@ -1,7 +1,11 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.util.QueryStringBuilder
 import br.com.wdc.framework.cube.util.QueryStringParser
+
+/** A parameter that is not a number gives the default, and the log says so. */
+private val logger = Log.getLogger("CubeIntent")
 
 class CubeIntent {
 
@@ -62,7 +66,7 @@ class CubeIntent {
         if (value is Double) return value
         if (value != null) {
             try { return value.toString().toDouble() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
@@ -72,7 +76,7 @@ class CubeIntent {
         if (value is Float) return value
         if (value != null) {
             try { return value.toString().toFloat() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
@@ -82,7 +86,7 @@ class CubeIntent {
         if (value is Long) return value
         if (value != null) {
             try { return value.toString().toLong() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
@@ -92,7 +96,7 @@ class CubeIntent {
         if (value is Int) return value
         if (value != null) {
             try { return value.toString().toInt() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
@@ -102,7 +106,7 @@ class CubeIntent {
         if (value is Short) return value
         if (value != null) {
             try { return value.toString().toShort() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
@@ -112,7 +116,7 @@ class CubeIntent {
         if (value is Byte) return value
         if (value != null) {
             try { return value.toString().toByte() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }

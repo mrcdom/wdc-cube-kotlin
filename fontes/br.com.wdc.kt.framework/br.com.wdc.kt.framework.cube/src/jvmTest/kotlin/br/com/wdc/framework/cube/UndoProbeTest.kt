@@ -29,11 +29,15 @@ class UndoProbeTest {
         /** The rules a page breaks, when set. */
         var privateField = false
         var inPlace = false
+        var swapsCallback = false
         var navigations = 0
     }
 
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
         private var lastShown = ""
+
+        /** Made again at each navigation when [App.swapsCallback]: the same class of lambda, with another page in it. */
+        private var onShow: () -> Unit = {}
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             app.navigations++
@@ -42,11 +46,14 @@ class UndoProbeTest {
             scope.notice = "about $page"
             if (app.privateField) lastShown = page
             if (app.inPlace) scope.holder.text = page
+            if (app.swapsCallback) onShow = { lastShown = page }
             intent.getScopeSlot("slot")!!.setScope(scope)
             return true
         }
 
         val shownLast: String get() = lastShown
+
+        fun show() = onShow()
     }
 
     private companion object {
@@ -107,6 +114,22 @@ class UndoProbeTest {
 
         assertEquals(1, probe.differences.size, probe.differences.toString())
         assertTrue(probe.differences.single().endsWith("holder.text: a -> b"), probe.differences.single())
+    }
+
+    @Test
+    fun aLambdaReplacedByAnotherOfTheSameClass_isReported() = runTest {
+        val app = App()
+        app.swapsCallback = true
+        val probe = UndoProbe.install(app)
+
+        app.go("a")
+        app.go("b")
+
+        // what the new lambda captured is not what the old one did: the trial left it behind
+        assertEquals(1, probe.differences.size, probe.differences.toString())
+        assertTrue(probe.differences.single().contains(".onShow."), probe.differences.single())
+        app.page.show()
+        assertEquals("b", app.page.shownLast)
     }
 
     @Test

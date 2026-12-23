@@ -247,8 +247,8 @@ final class <#A: kotlin/Any> br.com.wdc.framework.cube/Dialogs { // br.com.wdc.f
     final val size // br.com.wdc.framework.cube/Dialogs.size|{}size[0]
         final fun <get-size>(): kotlin/Int // br.com.wdc.framework.cube/Dialogs.size.<get-size>|<get-size>(){}[0]
 
-    final fun alert(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, br.com.wdc.framework.cube/AlertSeverity, #A, #A? = ..., kotlin.coroutines/SuspendFunction0<kotlin/Unit> = ...) // br.com.wdc.framework.cube/Dialogs.alert|alert(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;br.com.wdc.framework.cube.AlertSeverity;1:0;1:0?;kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
-    final fun confirm(br.com.wdc.framework.cube/AbstractCubePresenter<*, *>, #A, #A? = ..., kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit>) // br.com.wdc.framework.cube/Dialogs.confirm|confirm(br.com.wdc.framework.cube.AbstractCubePresenter<*,*>;1:0;1:0?;kotlin.coroutines.SuspendFunction1<kotlin.Boolean,kotlin.Unit>){}[0]
+    final fun alert(br.com.wdc.framework.cube/AbstractPresenter<*, *>, br.com.wdc.framework.cube/AlertSeverity, #A, #A? = ..., kotlin.coroutines/SuspendFunction0<kotlin/Unit> = ...) // br.com.wdc.framework.cube/Dialogs.alert|alert(br.com.wdc.framework.cube.AbstractPresenter<*,*>;br.com.wdc.framework.cube.AlertSeverity;1:0;1:0?;kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun confirm(br.com.wdc.framework.cube/AbstractPresenter<*, *>, #A, #A? = ..., kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit>) // br.com.wdc.framework.cube/Dialogs.confirm|confirm(br.com.wdc.framework.cube.AbstractPresenter<*,*>;1:0;1:0?;kotlin.coroutines.SuspendFunction1<kotlin.Boolean,kotlin.Unit>){}[0]
 }
 
 final class <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.cube/EventOf3 : br.com.wdc.framework.cube/ActionOf3<#A, #B, #C>, br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube/EventOf3|null[0]

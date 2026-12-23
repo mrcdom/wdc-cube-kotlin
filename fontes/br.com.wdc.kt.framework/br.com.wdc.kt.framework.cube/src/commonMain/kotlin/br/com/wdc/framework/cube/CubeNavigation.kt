@@ -44,6 +44,9 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     /** The commit started: from then on, a failure leaves the new composition as it is. */
     private var committed = false
+
+    /** The journal a change goes to: none once the commit started, since nothing is given back from then on. */
+    internal val openJournal: ScopeJournal? get() = if (committed) null else journal
     private var notInterrupted: Boolean = true
 
 

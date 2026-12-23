@@ -236,10 +236,10 @@ public final class br/com/wdc/framework/cube/Delivery {
 
 public final class br/com/wdc/framework/cube/Dialogs {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/jvm/functions/Function1;)V
-	public final fun alert (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun alert$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public final fun confirm (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
-	public static synthetic fun confirm$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractCubePresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public final fun alert (Lbr/com/wdc/framework/cube/AbstractPresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun alert$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractPresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun confirm (Lbr/com/wdc/framework/cube/AbstractPresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun confirm$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractPresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public final fun getCurrent ()Lbr/com/wdc/framework/cube/Scope;
 	public final fun getSize ()I
 }

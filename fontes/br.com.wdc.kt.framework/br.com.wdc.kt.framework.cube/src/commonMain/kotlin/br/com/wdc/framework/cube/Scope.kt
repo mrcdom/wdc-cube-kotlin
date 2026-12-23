@@ -274,7 +274,8 @@ abstract class Scope {
      */
     fun <T> setSilently(property: KMutableProperty0<T>, value: T) {
         val field = fieldOf(property)
-        require(!field.scopes && value !is Scope && field.value !is Scope) {
+        // a field that ever held a scope goes to a patch as a view's id: a silent value would leave the views behind it
+        require(!field.scopes && !field.heldScope && value !is Scope) {
             "${this::class.simpleName}.${property.name} holds scopes: change it with an assignment, which the views follow"
         }
         @Suppress("UNCHECKED_CAST")
@@ -416,7 +417,7 @@ abstract class Scope {
             if (this.value == value) return
             val previous = this.value
             val next = frozen(checked(value))
-            if (!kept) owner.app?.navigation?.journal?.record(this, previous, next)
+            if (!kept) owner.app?.navigation?.openJournal?.record(this, previous, next)
             stamped(next)
             owner.adopt(next, scopes)
             owner.tellUpdater()
@@ -433,8 +434,9 @@ abstract class Scope {
             return value
         }
 
-        /** Stamped again with the value it holds, so the next patch carries it. */
+        /** Stamped again with the value it holds, so the next patch carries it; [STAMPING] meanwhile, as a set. */
         fun touch() {
+            changedAt = STAMPING
             changedAt = nextStamp()
         }
 

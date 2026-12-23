@@ -278,7 +278,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private val releaseListeners = ArrayList<(CubePresenter) -> Unit>()
 
     /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
-    internal fun onPresenterReleased(listener: (CubePresenter) -> Unit) {
+    internal fun whenPresenterReleased(listener: (CubePresenter) -> Unit) {
         releaseListeners += listener
     }
 
@@ -298,7 +298,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * [listener] is told of each navigation accepted, once its composition took the place of the old one and before
      * its effects ([afterCommit]) run.
      */
-    internal fun onNavigationAccepted(listener: () -> Unit) {
+    internal fun whenNavigationAccepted(listener: () -> Unit) {
         acceptedListeners += listener
     }
 

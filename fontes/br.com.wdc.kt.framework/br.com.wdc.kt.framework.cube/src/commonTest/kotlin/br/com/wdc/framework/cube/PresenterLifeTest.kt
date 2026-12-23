@@ -179,7 +179,7 @@ class PresenterLifeTest {
         // made by a navigation that fails
         app.failing = setOf("other")
         var made: AbstractPresenter<*, *>? = null
-        app.onPresenterReleased { made = it as AbstractPresenter<*, *> }
+        app.whenPresenterReleased { made = it as AbstractPresenter<*, *> }
         assertFailsWith<IllegalStateException> { app.flip(OTHER) }
         assertTrue(made!!.isReleased)
         assertFalse(outer.isReleased, "kept: the composition from before is put back")

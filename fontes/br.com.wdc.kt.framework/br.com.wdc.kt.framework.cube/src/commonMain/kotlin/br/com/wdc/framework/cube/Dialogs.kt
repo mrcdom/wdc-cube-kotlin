@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.log.Log
+import kotlinx.coroutines.CancellationException
+
 /** How an alert reads: the views pick its icon and colour from it. */
 enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
 
@@ -82,13 +85,13 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  */
 class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scope?) -> Unit) {
 
-    private class Entry(val owner: AbstractCubePresenter<*, *>, val scope: Scope)
+    private class Entry(val owner: AbstractPresenter<*, *>, val scope: Scope)
 
     private val queue = ArrayDeque<Entry>()
 
     init {
-        app.onPresenterReleased { released -> dropAll(released) }
-        app.onNavigationAccepted { dropAll() }
+        app.whenPresenterReleased { released -> dropAll(released) }
+        app.whenNavigationAccepted { dropAll() }
     }
 
     /** The dialog on screen, if any. */
@@ -101,7 +104,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
      * Asks [owner]'s question: [answer] gets `true` for yes, `false` for no (closed any other way included). [title]
      * left out, the view uses its own.
      */
-    fun confirm(owner: AbstractCubePresenter<*, *>, message: M, title: M? = null, answer: suspend (Boolean) -> Unit) {
+    fun confirm(owner: AbstractPresenter<*, *>, message: M, title: M? = null, answer: suspend (Boolean) -> Unit) {
         val scope = ConfirmScope(message, title)
         val entry = Entry(owner, scope)
         scope.onYes.bindBody { answered(entry) { answer(true) } }
@@ -111,7 +114,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
 
     /** Shows [owner]'s notice; [closed] runs when the user closes it. */
     fun alert(
-        owner: AbstractCubePresenter<*, *>,
+        owner: AbstractPresenter<*, *>,
         severity: AlertSeverity,
         message: M,
         title: M? = null,
@@ -130,12 +133,32 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
         if (queue.size == 1) show(entry.scope)
     }
 
-    /** The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. */
+    /**
+     * The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer, guarded as
+     * its action. If the next one cannot come up, that is the application's unexpected error and the queue is
+     * emptied, so no dialog is left on screen that answers nothing; the user's answer still reaches its owner. The
+     * address is published again either way.
+     */
     private suspend fun answered(entry: Entry, answer: suspend () -> Unit) = app.runAction {
-        if (queue.firstOrNull() !== entry) return@runAction
+        if (queue.firstOrNull() !== entry) {
+            app.updateHistory()
+            return@runAction
+        }
         queue.removeFirst()
-        show(queue.firstOrNull()?.scope)
-        if (!entry.owner.isReleased) entry.owner.guard(answer)
+        try {
+            show(queue.firstOrNull()?.scope)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            app.alertUnexpectedError(LOG, "Showing the next dialog", e)
+            queue.clear()
+            try {
+                show(null)
+            } catch (cleared: Exception) {
+                if (cleared !== e) e.addSuppressed(cleared)
+            }
+        }
+        if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)
     }
 
     private fun dropAll(owner: CubePresenter) {
@@ -150,5 +173,9 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
         if (queue.isEmpty()) return
         queue.clear()
         show(null)
+    }
+
+    private companion object {
+        val LOG = Log.getLogger("Dialogs")
     }
 }

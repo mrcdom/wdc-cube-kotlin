@@ -1,7 +1,7 @@
 # 0062. A value set again equal is no change, and a field is drawn again alone
 
 - **Date:** 2026-12-22
-- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md). Follows the Java framework's ADR 0056 ("A value set again equal is no change, and a prop is drawn again alone"). Since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), Kotlin generates a view contract too; the structure test still finds the scopes in the presentation's sources. Since [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md), `touch` and `setSilently` refuse a field of another scope
+- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md). Follows the Java framework's ADR 0056 ("A value set again equal is no change, and a prop is drawn again alone"). Since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), Kotlin generates a view contract too; the structure test still finds the scopes in the presentation's sources. Since [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md), `touch` and `setSilently` refuse a field of another scope; since [0101](0101-a-dialogs-answer-is-guarded-and-the-journal-ends-at-the-commit.md), `touch` marks the field as being stamped first and `setSilently` refuses a field that ever held a scope
 
 ## Context
 

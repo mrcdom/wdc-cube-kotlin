@@ -6,6 +6,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ScopeTest {
@@ -159,5 +160,28 @@ class ScopeTest {
         }
         val e = assertFailsWith<IllegalStateException> { Odd().toJson("v:1") }
         assertTrue("thing" in e.message!!, e.message)
+    }
+
+    private class ChildHolder : Scope() {
+        var child: Scope? by prop(EmptyScope())
+    }
+
+    @Test
+    fun aFieldThatOnceHeldAScope_isNotSetSilently_evenWhenItHoldsNoneNow() {
+        val holder = ChildHolder()
+        holder.child = null
+        assertFailsWith<IllegalArgumentException> { holder.setSilently(holder::child, null) }
+    }
+
+    private class Buttons : Scope() {
+        val onBuy = event(1)
+        val onMeasure = event(2, silent = true)
+    }
+
+    @Test
+    fun aSilentEvent_saysSo_fromItsDeclaration() {
+        val buttons = Buttons()
+        assertFalse(buttons.onBuy.silent)
+        assertTrue(buttons.onMeasure.silent)
     }
 }

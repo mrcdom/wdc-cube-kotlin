@@ -41,8 +41,14 @@ class NavigationFailureTest {
         var rows: List<RowScope> by scopes()
         var repaints = 0
 
+        /** Whether asking it to repaint fails: a field given back to it fails then. */
+        var repaintFails = false
+
         init {
-            setUpdater { repaints++ }
+            setUpdater {
+                repaints++
+                if (repaintFails) throw IllegalStateException("repaint failed")
+            }
         }
     }
 
@@ -57,6 +63,9 @@ class NavigationFailureTest {
 
         /** Whether the broken place takes the root's content away before it fails. */
         var clearsRoot = false
+
+        /** Whether the broken place renames the guard and makes its repaints fail before it fails. */
+        var guardRepaintBreaks = false
 
         /** Whether releasing the broken place changes the guard's label. */
         var releaseTouchesGuard = false
@@ -115,6 +124,11 @@ class NavigationFailureTest {
                         val label = guard.scope.label
                         guard.scope.label = "$label, flickering"
                         guard.scope.label = label
+                    }
+                    if (app.guardRepaintBreaks) {
+                        val guard = app.getPresenter(GUARD.id) as Guard
+                        guard.scope.label = "broken"
+                        guard.scope.repaintFails = true
                     }
                     if (app.breakingLocks) app.locked = true
                     throw app.breakage
@@ -401,5 +415,43 @@ class NavigationFailureTest {
         assertNull(app.getPresenter(LOOP.id))
         assertFalse(app.locked)
         assertTrue(withTimeout(1000) { app.flip(OUTSIDE) })
+    }
+
+    @Test
+    fun aHistoryThatFailsOnTheWayBack_staysWithTheFailure_andLeavesTheWayFree() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.historyFails = true
+
+        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+
+        // the navigation's own failure reaches the caller, with the history's kept beside it
+        assertEquals("broken failed", failure.message)
+        assertTrue(failure.suppressedExceptions.any { it.message == "history failed" })
+        assertEquals(1, app.guard.scope.visits)
+        app.historyFails = false
+        assertTrue(withTimeout(2000) { app.flip(INSIDE) })
+    }
+
+    @Test
+    fun aFieldThatFailsAsItIsGivenBack_doesNotStopTheOthers() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        val guard = app.guard
+        guard.scope.label = "inside"
+        app.clearsRoot = true
+        app.guardRepaintBreaks = true
+
+        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+
+        assertEquals("broken failed", failure.message)
+        assertTrue(failure.suppressedExceptions.any { it.message == "repaint failed" })
+        // the guard's fields failed to repaint as they were given back, after them the root's content came back
+        assertEquals("inside", guard.scope.label)
+        assertEquals(1, guard.scope.visits)
+        assertSame(guard.scope, app.scope.content)
+        guard.scope.repaintFails = false
+        app.guardRepaintBreaks = false
+        assertTrue(withTimeout(2000) { app.flip(INSIDE) })
     }
 }

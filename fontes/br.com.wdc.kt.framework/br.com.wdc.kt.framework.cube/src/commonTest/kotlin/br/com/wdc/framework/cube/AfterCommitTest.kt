@@ -202,9 +202,9 @@ class AfterCommitTest {
     @Test
     fun aListenerOfTheAcceptedNavigationThatFails_reachesTheCaller_andTheOthersAreTold() = runTest {
         val app = appAt(OPEN)
-        app.onNavigationAccepted { throw IllegalStateException("first listener failed") }
-        app.onNavigationAccepted { app.log += "second listener" }
-        app.onNavigationAccepted { throw IllegalArgumentException("third listener failed") }
+        app.whenNavigationAccepted { throw IllegalStateException("first listener failed") }
+        app.whenNavigationAccepted { app.log += "second listener" }
+        app.whenNavigationAccepted { throw IllegalArgumentException("third listener failed") }
 
         val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
 
