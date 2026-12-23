@@ -398,11 +398,16 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
 
     /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
     private fun stop(message: String) {
+        // the first reason stays: a page stops once
+        if (outdated) return
         outdated = true
+        // no keep-alive, no activity indicator, and no reconnection (with its `error`) any more
+        channel.halt()
         reconnect.reset()
+        val browser = viewMap[BROWSER_VSID] ?: return
         val alert: dynamic = js("({ id: -1 })")
         alert.args = arrayOf(message)
-        viewMap[BROWSER_VSID]?.set("alertMessage", alert)
+        browser.set("alertMessage", alert)
     }
 
     /** Reloads the page (the conformance runner stands in for it). */

@@ -7,6 +7,24 @@ export const CAUTHED = (reason: unknown) => {
 export const BROWSER_VID = '7b32e816a191'
 export const BROWSER_VSID = `${BROWSER_VID}:0`
 
+/** Event code of the browser view's start: the page's first request, with its address (`p.path`). */
+export const ON_START = -1
+
+/** Event code of the browser view's history change (a Back or Forward), with the entry's address (`p.path`). */
+export const ON_HISTORY_CHANGE = -2
+
+/** Event code of the browser view's alert OK. */
+export const ON_ALERT_OK = 1
+
+/** Event code of the browser view's keep-alive: a request of its own, which the host always answers. */
+export const ON_KEEP_ALIVE = 2
+
+/**
+ * The id of the alert the bridge shows when the page stops (its text is the first argument); the host's alert of an
+ * unexpected error has it too.
+ */
+export const CLIENT_ALERT_ID = -1
+
 /** The version of the remote protocol this client speaks: it goes in the handshake (`protocol`). */
 export const PROTOCOL_VERSION = 2
 

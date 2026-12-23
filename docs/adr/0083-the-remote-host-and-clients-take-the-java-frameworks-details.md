@@ -1,7 +1,7 @@
 # 0083. The remote host and clients take the Java framework's details
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the host signs) and [0022](0022-remote-alerts-in-the-users-language.md) (what the unexpected error's alert carries). Amended by [0087](0087-the-handshake-carries-no-ping.md): the handshake carries no `ping`. Amended by [0091](0091-the-client-address-comes-from-a-trusted-proxy.md): `X-Real-IP` is believed only from a trusted proxy.
+- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the host signs) and [0022](0022-remote-alerts-in-the-users-language.md) (what the unexpected error's alert carries). Amended by [0087](0087-the-handshake-carries-no-ping.md): the handshake carries no `ping`. Amended by [0091](0091-the-client-address-comes-from-a-trusted-proxy.md): `X-Real-IP` is believed only from a trusted proxy. Amended by [0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md): the TypeScript bridge stops by `stop(reason)`, once.
 
 ## Context
 

@@ -15,7 +15,6 @@ See the [architecture documentation](../../../../../docs/architecture-react.md) 
 | Parcel | 2.13.3 | Bundler |
 | Prettier | 3.10.1 | Code formatting |
 | Oxlint | 1.93.0 | Linting |
-| history | 5.3.0 | Hash-based navigation |
 
 The protocol client (coordinator, WebSocket, security handshake, view bindings) is the framework package [`wdc-cube-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/), and its React bindings (the `bridge` object, the hooks, the view base classes) are [`wdc-cube-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/); both are imported from source through aliases. This client supplies the views, the theme and the texts.
 
@@ -108,7 +107,7 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 
 - `@root/*` maps to `./src/scripts/*`.
 - `wdc-cube-remote-bridge` and `wdc-cube-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
-- `react` and `history` map to this client's `node_modules`: the bridge packages' own `node_modules` are only for building, testing and linting, and their files, outside this folder, resolve these peer dependencies here (one copy of React for both).
+- `react` maps to this client's `node_modules`: the bridge packages' files, outside this folder, resolve their peer dependency here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
 
 ```typescript
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'

@@ -30,7 +30,7 @@ export const SESSION_ID_KEY = 'app_id'
 export const RELOADED_KEY = 'app_reloaded_for_session'
 
 /** The bridge's own keys: a session storage of an empty namespace neither lists them nor lets the host change them. */
-const BRIDGE_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
 
 /** A storage that lives in memory only: where there is no Web Storage, or when Web Crypto cannot protect a value. */
 export class InMemoryClientStorage implements ClientStorage {
@@ -120,7 +120,7 @@ export abstract class WebClientStorage implements ClientStorage {
 /** The session scope: `sessionStorage`, while the tab lives. */
 export class SessionStorageClientStorage extends WebClientStorage {
   constructor(namespace = '', secureFactory: () => ClientStorage = () => new InMemoryClientStorage()) {
-    super(namespace, secureFactory, BRIDGE_KEYS)
+    super(namespace, secureFactory, BRIDGE_SESSION_KEYS)
   }
 
   protected backing() {

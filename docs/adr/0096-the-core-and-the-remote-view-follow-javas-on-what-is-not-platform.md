@@ -1,7 +1,7 @@
 # 0096. The core and the remote view follow Java's on what is not the platform's
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)
+- **Status:** Accepted; amends [0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md); amended by [0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md): the page stops by `stop(reason)`, and the insecure text is an option of `bridge.configure`
 
 ## Context
 

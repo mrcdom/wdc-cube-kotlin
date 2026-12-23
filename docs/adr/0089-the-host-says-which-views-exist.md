@@ -1,7 +1,7 @@
 # 0089. The host says which views exist
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md): the TypeScript collector hears `unmount(vsid)`, and neither collector drops the browser's view
 
 ## Context
 

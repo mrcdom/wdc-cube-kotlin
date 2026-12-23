@@ -21,6 +21,8 @@ internal class ViewGarbageCollector(private val bridge: RemoteBridge) {
     /** The host let go of these views: each goes now, or when it leaves the screen. */
     fun released(vsids: List<String>) {
         for (vsid in vsids) {
+            // the browser's view is the page's own: it lives as long as the page
+            if (vsid == RemoteBridge.BROWSER_VSID) continue
             if (vsid in mounted) releasedByHost += vsid else collect(vsid)
         }
     }

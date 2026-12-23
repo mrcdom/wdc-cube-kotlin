@@ -482,6 +482,17 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         keepAliveHandler = window.setTimeout({ keepAlive() }, KEEP_ALIVE_INTERVAL)
     }
 
+    /**
+     * The page stopped: no more keep-alives, no request of the user's on its way, and the activity indicator down, its
+     * timers too, so that none raises it over the stop's alert.
+     */
+    internal fun halt() {
+        stopKeepAliveChecks()
+        cancelPendingKeepAlive()
+        userRequestIds.clear()
+        setSubmitting(false)
+    }
+
     private fun setSubmitting(value: Boolean) {
         if (value) {
             if (submittingTimer == 0) {

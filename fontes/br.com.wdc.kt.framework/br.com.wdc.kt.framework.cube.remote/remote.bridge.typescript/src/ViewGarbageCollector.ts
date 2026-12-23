@@ -1,11 +1,10 @@
 import type { ScopeCoordinator } from './ScopeCoordinator.js'
-import { ViewBinding } from './ViewBinding.js'
 import { BROWSER_VSID } from './constants.js'
 
 /**
  * Drops the bindings of the views the server released, as the Java framework's bridges do: the server is the one
  * authority on which views exist. The technology binding reports a view entering the screen (`mount`) and leaving it
- * (`mark`). A released view goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves
+ * (`unmount`). A released view goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves
  * the screen without being released stays: the server may still send it, and show it again.
  */
 export class ViewGarbageCollector {
@@ -30,6 +29,8 @@ export class ViewGarbageCollector {
    */
   released(vsids: string[]) {
     for (const vsid of vsids) {
+      // the browser's view is the page's own: it lives as long as the page
+      if (vsid === BROWSER_VSID) continue
       if (this.mountedViews.has(vsid)) {
         this.releasedByServer.add(vsid)
       } else {
@@ -45,7 +46,7 @@ export class ViewGarbageCollector {
    */
   active(vsids: string[]) {
     const alive = new Set(vsids)
-    this.released([...this.app.viewMap.keys()].filter((vsid) => vsid !== BROWSER_VSID && !alive.has(vsid)))
+    this.released([...this.app.viewMap.keys()].filter((vsid) => !alive.has(vsid)))
   }
 
   /**
@@ -56,9 +57,9 @@ export class ViewGarbageCollector {
     this.releasedByServer.delete(vsid)
   }
 
-  /** The view left the screen: dropped now if the server released it. */
-  mark(binding: ViewBinding) {
-    const vsid = binding.getId()
+  /** The view left the screen: dropped now if the server released it. The browser's view is never dropped. */
+  unmount(vsid: string) {
+    if (vsid === BROWSER_VSID) return
     this.mountedViews.delete(vsid)
     if (this.releasedByServer.has(vsid)) {
       this.collect(vsid)

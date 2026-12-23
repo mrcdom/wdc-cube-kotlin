@@ -7,12 +7,15 @@ import CircularProgress from '@mui/material/CircularProgress'
 import LinearProgress from '@mui/material/LinearProgress'
 import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
-import bridge, { BaseViewClass, type ViewProps, BROWSER_VID, type BrowserScope } from 'wdc-cube-remote-bridge-react'
+import bridge, {
+  BaseViewClass,
+  type ViewProps,
+  BROWSER_VID,
+  type BrowserScope,
+  CLIENT_ALERT_ID,
+  ON_ALERT_OK,
+} from 'wdc-cube-remote-bridge-react'
 import { messages } from '@root/i18n'
-
-// :: Actions
-
-const ON_ALERT_OK = 1
 
 // :: View
 
@@ -103,14 +106,12 @@ type AppAlertProps = {
   onDismiss?: () => void
 }
 
-/** The host's alert of an unexpected error; its argument, when present, is the cause's message. */
-const ALERT_UNEXPECTED_ERROR = -1
-
 function AppAlert(props: AppAlertProps) {
   let msgNode: React.ReactNode
   let detailMessage: string | null = null
   switch (props.code) {
-    case ALERT_UNEXPECTED_ERROR:
+    // the host's alert of an unexpected error (its argument, when present, is the cause's message), or the bridge's own
+    case CLIENT_ALERT_ID:
       if (props.stopped) {
         msgNode = props.args[0] || messages.text('error.unexpected')
       } else {

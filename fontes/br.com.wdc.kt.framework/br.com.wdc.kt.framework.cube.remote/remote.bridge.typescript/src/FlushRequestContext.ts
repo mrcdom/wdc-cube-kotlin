@@ -285,15 +285,13 @@ export class FlushRequestContext {
         this.helloSent = true
       }
 
-      app.dataSecurity
-        .startHandshake()
-        .then(sendHello, (error) => {
-          // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain HTTP has a
-          // key pair too, from the pure JavaScript cryptography): stop, and tell the user why
-          console.warn('Remote bridge: the key pair of the handshake could not be made', error)
-          app.markInsecure()
-          socket.close()
-        })
+      app.dataSecurity.startHandshake().then(sendHello, (error) => {
+        // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain HTTP has a
+        // key pair too, from the pure JavaScript cryptography): stop, and tell the user why
+        console.warn('Remote bridge: the key pair of the handshake could not be made', error)
+        app.stop('insecure')
+        socket.close()
+      })
     }
 
     socket.onerror = (error) => {
@@ -311,11 +309,11 @@ export class FlushRequestContext {
       // another connection took the session over (another tab with the same id): this page stops. A socket this
       // page itself replaced is not told so
       if (event.code === CLOSE_SESSION_REPLACED && this.socket === socket) {
-        app.markTakenOver()
+        app.stop('takenOver')
       }
       // the host does not speak this page's version: out of date, also when the answer that said so was lost
       if (event.code === CLOSE_UNSUPPORTED_PROTOCOL && this.socket === socket && !app.outdated) {
-        app.markOutdated()
+        app.stop('outdated')
       }
       handleDisconnect(event)
     }
@@ -347,7 +345,7 @@ export class FlushRequestContext {
         console.warn(
           `Remote bridge: the host speaks protocol ${JSON.stringify(response.protocols)}, this page ${PROTOCOL_VERSION}`,
         )
-        app.markOutdated()
+        app.stop('outdated')
         me.stopKeepAliveChecks()
         me.setSubmitting(false)
         socket.close()
@@ -411,8 +409,8 @@ export class FlushRequestContext {
 
       // what the host changed in the page's storage: deciphered with this connection's key, kept in order
       if (response.storage && typeof response.storage === 'object') {
-        const entries = app.decipherStorage(response.storage)
-        me.keeping = me.keeping.then(() => app.keep(entries)).catch(CAUTHED)
+        const entries = app.decipherStorageDelta(response.storage)
+        me.keeping = me.keeping.then(() => app.storeDeciphered(entries)).catch(CAUTHED)
       }
 
       me.flush()
@@ -532,6 +530,17 @@ export class FlushRequestContext {
       this.stopKeepAliveChecks()
       this.keepAliveHandler = window.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
     }
+  }
+
+  /**
+   * The page stopped: no more keep-alives, no request of the user's on its way, and the activity indicator down, its
+   * timers too, so that none raises it over the stop's alert.
+   */
+  halt() {
+    this.stopKeepAliveChecks()
+    this.cancelPendingKeepAlive()
+    this.userRequestIds.clear()
+    this.setSubmitting(false)
   }
 
   private setSubmitting(value: boolean) {

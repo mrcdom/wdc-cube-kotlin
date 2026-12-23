@@ -14,12 +14,12 @@ export class ReactViews {
     this.coordinator = coordinator
   }
 
-  register(viewId: string, factory: IViewFactory) {
+  registerView(viewId: string, factory: IViewFactory) {
     this.factories.set(viewId, factory)
   }
 
   /** The element of a view, by the factory registered under its view id (the part of the vsid before `:`). */
-  create(vsid: string, props?: Record<string, unknown>) {
+  createView(vsid: string, props?: Record<string, unknown>) {
     const viewId = vsid.split(/:/g)[0]
     const factory = this.factories.get(viewId)
     if (!factory) {
@@ -30,17 +30,17 @@ export class ReactViews {
   }
 
   /** Hook: binds a function component to its view's scope; it repaints when a new scope arrives. */
-  useBinding<T>(vsid: string) {
+  bindView<T>(vsid: string) {
     const coordinator = this.coordinator
-    const binding = coordinator.findView(vsid)
-    if (!binding) {
+    const viewBinding = coordinator.findView(vsid)
+    if (!viewBinding) {
       throw new Error(`Missing View Scope for id(${vsid})`)
     }
 
     // a hook as a method of the coordinator's view class: called only from function components, in the same order
     // oxlint-disable-next-line react-hooks/rules-of-hooks
     const [, setUpdateCount] = React.useState(0)
-    binding.forceUpdate = () => setUpdateCount((count) => count + 1)
+    viewBinding.forceUpdate = () => setUpdateCount((count) => count + 1)
 
     // oxlint-disable-next-line react-hooks/rules-of-hooks -- as above
     React.useEffect(() => {
@@ -48,12 +48,12 @@ export class ReactViews {
       coordinator.viewGarbageCollector.mount(vsid)
       return () => {
         // detached
-        coordinator.viewGarbageCollector.mark(binding)
+        coordinator.viewGarbageCollector.unmount(vsid)
       }
       // once per mount: a component draws one view for its whole life
       // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    return { scope: binding.getScope() as T, binding }
+    return { scope: viewBinding.getScope() as T, viewBinding }
   }
 }

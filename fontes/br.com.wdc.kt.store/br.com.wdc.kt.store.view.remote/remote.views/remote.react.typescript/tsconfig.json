@@ -17,8 +17,7 @@
       ],
       // The bridge packages' peer dependencies resolve to this client's (the bridge's own node_modules, which postinstall
       // makes, holds only its @noble packages and its tools).
-      "react": ["./node_modules/@types/react"],
-      "history": ["./node_modules/history"]
+      "react": ["./node_modules/@types/react"]
     }
   }
 }

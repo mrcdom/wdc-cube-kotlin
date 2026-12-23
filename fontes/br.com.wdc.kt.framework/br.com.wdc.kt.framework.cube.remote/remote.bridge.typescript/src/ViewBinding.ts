@@ -3,6 +3,9 @@ import { NOOP_VOID } from './constants.js'
 
 /** Holds one view's scope, as the server last published it. */
 export class ViewBinding {
+  /** The field that marks a scope as a patch of the one before (`"~": true`). */
+  static readonly PATCH = '~'
+
   private readonly __svid: string
   private readonly __scope: Record<string, unknown> = {}
 
@@ -26,9 +29,9 @@ export class ViewBinding {
    * field — a field present replaces the one before, `null` removes it, an absent one stays.
    */
   setScope(newScope: Record<string, unknown>) {
-    if (newScope['~'] === true) {
+    if (newScope[ViewBinding.PATCH] === true) {
       for (const key in newScope) {
-        if (key === '~') continue
+        if (key === ViewBinding.PATCH) continue
         const value = newScope[key]
         if (value === null) delete this.__scope[key]
         else this.__scope[key] = value

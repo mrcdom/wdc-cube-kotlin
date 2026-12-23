@@ -5,7 +5,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { RELOADED_KEY, SESSION_ID_KEY } from '../src/ClientStorage'
-import { BROWSER_VSID, TAKEN_OVER_MESSAGE } from '../src/constants'
+import { BROWSER_VSID, CLIENT_ALERT_ID, TAKEN_OVER_MESSAGE } from '../src/constants'
+import type { BrowserScope } from '../src/types'
 import { ScopeCoordinator } from '../src/ScopeCoordinator'
 import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, isKeepAlive, waitFor } from './remoteHost'
 
@@ -321,7 +322,7 @@ test('what is held when the connection drops is applied, its storage included', 
 test("a plain scope's key with the prefix the secure scope is kept under is refused; the secure scope takes it", () => {
   const app = newApp()
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-  const entries = app.decipherStorage({
+  const entries = app.decipherStorageDelta({
     session: { 'sec.draft': null },
     persistent: { 'sec.token': null, theme: null },
     'persistent-secure': { 'sec.token': null },
@@ -356,8 +357,7 @@ function heldSessionIds() {
 test('a page stopped while its session id is on its way neither connects nor listens to the history when it comes', async () => {
   const host = heldSessionIds()
   const app = newApp()
-  // the hash history listens to `popstate` from its creation: what the page starts is its own listener
-  const listen = vi.spyOn(app.history, 'listen')
+  const listen = vi.spyOn(window, 'addEventListener')
   app.onStart()
   await waitFor(() => host.asked() === 1 || null)
 
@@ -366,7 +366,7 @@ test('a page stopped while its session id is on its way neither connects nor lis
 
   expect(app.id).toBe('held-1')
   expect(FakeWebSocket.instances).toHaveLength(0)
-  expect(listen).not.toHaveBeenCalled()
+  expect(listen).not.toHaveBeenCalledWith('popstate', expect.anything())
 })
 
 test('a connection asked for before the session id comes opens nothing; the start connects once it comes', async () => {
@@ -418,7 +418,7 @@ test("the session scope keeps the bridge's own keys to itself, whatever its name
   expect(warn).toHaveBeenCalledTimes(2)
 
   // and so does the host's delta
-  const entries = app.decipherStorage({ session: { [SESSION_ID_KEY]: 'the-host-says', [RELOADED_KEY]: null } })
+  const entries = app.decipherStorageDelta({ session: { [SESSION_ID_KEY]: 'the-host-says', [RELOADED_KEY]: null } })
   expect(entries).toEqual([])
   expect(sessionStorage.getItem(SESSION_ID_KEY)).toBe('the-tab')
   expect(sessionStorage.getItem(RELOADED_KEY)).toBe('1')
@@ -478,4 +478,20 @@ test('a first message that is no answer to the hello closes the socket, and noth
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
   expect(sentAfterHandshake(socket)).toEqual([])
+})
+
+test('a page stops once: the first reason stays, and the activity indicator and the reconnection go', () => {
+  const app = newApp()
+  const browser = app.viewMap.get(BROWSER_VSID)!
+  const scope = browser.getScope() as BrowserScope
+  scope.submitting = true
+  scope.error = { delay: 2000, cause: 'dropped', numAttempt: 1 }
+
+  app.stop('takenOver')
+  app.stop('outdated')
+
+  expect(app.outdated).toBe(true)
+  expect(scope.alertMessage).toEqual({ id: CLIENT_ALERT_ID, args: [TAKEN_OVER_MESSAGE] })
+  expect(scope.submitting).toBe(false)
+  expect(scope.error).toBeUndefined()
 })
