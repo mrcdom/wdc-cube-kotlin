@@ -204,6 +204,11 @@ class ClientConformanceTest {
                         val binding = bridge!!.viewMap[vsid] ?: fail("no view $vsid")
                         matcher.match(step.expectScope.scope, binding.values)
                     }
+                    step.mount != undefined -> bridge!!.mounted(matcher.substitute(step.mount) as String)
+                    step.unmount != undefined -> {
+                        val vsid = matcher.substitute(step.unmount) as String
+                        bridge!!.unmounted(bridge!!.viewMap[vsid] ?: fail("no view $vsid to take off the screen"))
+                    }
                     step.expectNoView != undefined -> {
                         val vsid = matcher.substitute(step.expectNoView) as String
                         if (bridge!!.viewMap[vsid] != null) fail("the view $vsid is still there")

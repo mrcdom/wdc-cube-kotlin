@@ -108,6 +108,7 @@ The host answers a handshake with a version it does not speak — or with none �
 | `client/19-progress-address.json` | An address that comes while a step of the user's runs (its progress) makes the step's entry, and the step's later addresses, its answer's included, take its place: one entry per step |
 | `client/20-progress-address-across-a-drop-and-two-steps.json` | A socket that drops ends the step that ran: the next step's address is a new entry; two clicks before an answer are two steps, two entries |
 | `client/21-a-first-message-that-answers-no-handshake.json` | A first message on the socket with no host key: the client closes the socket, sends nothing on it, and connects again |
+| `client/22-a-released-view-on-screen.json` | `releasedViews` for a view on screen: it stays until it leaves the screen, and is dropped then, at once |
 
 ### Host steps
 
@@ -133,6 +134,8 @@ Host fixtures run against the **conformance application**, which each host imple
 | `{"setField": {"vsid", "name", "value"}}` | The user typed in a view's form. |
 | `{"fire": {"vsid", "event"}}` | The user fired a view's event. |
 | `{"expectScope": {"vsid", "scope": {…}}}` | The client's scope of that view must match. |
+| `{"mount": "<vsid>"}` | The view of that vsid enters the screen (its technology mounts it). |
+| `{"unmount": "<vsid>"}` | The view of that vsid leaves the screen (its technology unmounts it). |
 | `{"expectNoView": "<vsid>"}` | The client has no view of that vsid (it was dropped). |
 | `{"expectOutdated": true}` | The client stopped: the host refused its version, the browser can't secure the session, or another connection took the session over. |
 | `{"closeSocket": <code>}` | The socket closes with that code (the host's, or `1006` for a connection that dropped). |

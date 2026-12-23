@@ -214,6 +214,13 @@ async function runFixture(
         const binding = client!.viewMap.get(vsid)
         if (!binding) throw new Error(`no view ${vsid}`)
         matcher.match(step.expectScope.scope, binding.getScope())
+      } else if (step.mount) {
+        client!.viewGarbageCollector.mount(matcher.substitute(step.mount) as string)
+      } else if (step.unmount) {
+        const vsid = matcher.substitute(step.unmount) as string
+        const binding = client!.viewMap.get(vsid)
+        if (!binding) throw new Error(`no view ${vsid} to take off the screen`)
+        client!.viewGarbageCollector.mark(binding)
       } else if (step.expectNoView) {
         const vsid = matcher.substitute(step.expectNoView) as string
         if (client!.viewMap.has(vsid)) throw new Error(`the view ${vsid} is still there`)
