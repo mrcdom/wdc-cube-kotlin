@@ -15,12 +15,12 @@ import kotlin.test.assertTrue
 class DeliveryTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     class ListScope : Scope() {
-        var rows: List<String> by field(emptyList())
-        var failure: String? by field(null)
+        var rows: List<String> by prop(emptyList())
+        var failure: String? by prop(null)
     }
 
     private class App : CubeApplication(listOf(ROOT, LIST, OTHER)) {

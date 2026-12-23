@@ -15,15 +15,15 @@ class ProductScope : Scope() {
         const val CLASS_ID = "48b693f67410"
     }
 
-    var product: ProductInfo? by field(null)
-    var error: ScopeError<Message>? by field(null)
+    var product: ProductInfo? by prop(null)
+    var error: ScopeError<Message>? by prop(null)
 
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
-    var priceEditable: Boolean by field(false)
+    var priceEditable: Boolean by prop(false)
 
     val onOpenProducts: Event = event(1)
-    val onAddToCart: EventOf<Int?> = eventOf(2, FormParam.int("p.quantity"))
+    val onAddToCart: EventOf<Int?> = eventOf(2, FormParam.asInt("p.quantity"))
 
     /** Changes the price to what the user typed. */
-    val onChangePrice: EventOf<String?> = eventOf(3, FormParam.string("p.price"))
+    val onChangePrice: EventOf<String?> = eventOf(3, FormParam.asString("p.price"))
 }

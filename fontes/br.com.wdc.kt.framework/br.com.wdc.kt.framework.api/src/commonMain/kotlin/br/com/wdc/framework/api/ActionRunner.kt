@@ -84,8 +84,8 @@ class HttpActionRunner(
         contract.write(request, action)
         val uri = basePath + request.uri(contract.route)
         // one id for the call, the one sent again after a renewal too: the server carries a write out once
-        val requestId = if (contract.method.writes) newRequestId() else null
-        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.bytes, token, requestId)
+        val requestId = if (contract.method.isWrite) newRequestId() else null
+        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.isBytes, token, requestId)
         val start = TimeSource.Monotonic.markNow()
         val current = session()
         val token = if (contract.public) null else current.accessToken
@@ -103,8 +103,8 @@ class HttpActionRunner(
     private fun bodyOf(contract: ActionContract<*, *, *>, answer: ApiAnswer): Any? {
         val codec = contract.answer.codec
         return when {
-            contract.answer.bytes -> answer.body
-            contract.answer.void -> Unit
+            contract.answer.isBytes -> answer.body
+            contract.answer.isNone -> Unit
             answer.status == 204 || answer.body.isEmpty() -> {
                 check(codec is Codecs.Nullable<*>) { "$contract answered no body, and its answer is not optional" }
                 null

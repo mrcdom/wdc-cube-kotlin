@@ -66,7 +66,7 @@ fun <P : Any> RestApi.Routes.actions(
                 // the invoker opens the transaction, not the route
                 transactional = false,
                 doc = { describe(contract, limited = root.securityConfig?.rateLimitOptions != null) },
-            ) { call -> if (contract.method.writes && contract.keepsAnswer) call.once { serve(contract, invoker, call, caller) } else serve(contract, invoker, call, caller) }
+            ) { call -> if (contract.method.isWrite && contract.keepsAnswer) call.once { serve(contract, invoker, call, caller) } else serve(contract, invoker, call, caller) }
         }
     }
 }
@@ -94,8 +94,8 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
         answer.headers + (Api.SERVER_TIMING_HEADER to ApiTiming.serverTimingOf(answer.time))
     }
     return when {
-        contract.answer.void || answer.body == null -> RestResponse(204, null, headers)
-        contract.answer.bytes -> RestResponse(200, answer.body, headers, contentType = "application/octet-stream")
+        contract.answer.isNone || answer.body == null -> RestResponse(204, null, headers)
+        contract.answer.isBytes -> RestResponse(200, answer.body, headers, contentType = "application/octet-stream")
         else -> {
             val out = JsonStreamWriter()
             @Suppress("UNCHECKED_CAST")
@@ -131,8 +131,8 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
     contract.body?.let { body(it.type.javaType) }
     val timed = mapOf(Api.SERVER_TIMING_HEADER to SERVER_TIMING)
     when {
-        contract.answer.void -> response(204, null, description = "Done; no answer", headers = timed)
-        contract.answer.bytes -> response(200, mapOf("type" to "string", "format" to "binary"), "The bytes", "application/octet-stream", timed)
+        contract.answer.isNone -> response(204, null, description = "Done; no answer", headers = timed)
+        contract.answer.isBytes -> response(200, mapOf("type" to "string", "format" to "binary"), "The bytes", "application/octet-stream", timed)
         else -> response(200, contract.answer.type.javaType, description = "The answer", headers = timed)
     }
     // exactly the failures it may answer, by status, each with the body every failure has: what it declares (an
@@ -145,7 +145,7 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
     }
     if (contract.params.isNotEmpty() || contract.body != null) addOnce(Api.Error.INVALID_INPUT)
     if (!contract.public) addOnce(Api.Error.SESSION_EXPIRED)
-    if (contract.method.writes && contract.keepsAnswer) addOnce(Api.Error.IN_PROGRESS)
+    if (contract.method.isWrite && contract.keepsAnswer) addOnce(Api.Error.IN_PROGRESS)
     if (limited) addOnce(Api.Error.TOO_MANY_REQUESTS) // the per-minute limit
     addOnce(Api.Error.UNAVAILABLE)
     addOnce(Api.Error.INTERNAL)

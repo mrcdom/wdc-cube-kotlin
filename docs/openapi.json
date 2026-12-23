@@ -111,7 +111,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -205,7 +205,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -304,7 +304,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       },
@@ -407,7 +407,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -904,7 +904,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -1000,7 +1000,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -1126,7 +1126,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -1222,7 +1222,7 @@
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearer": []
           }
         ]
       }
@@ -1687,7 +1687,7 @@
       }
     },
     "securitySchemes": {
-      "bearerAuth": {
+      "bearer": {
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"

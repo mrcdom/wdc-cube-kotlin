@@ -11,8 +11,8 @@ class ReceiptScope : Scope() {
         const val CLASS_ID = "e8d0bd8ae3bc"
     }
 
-    var notifySuccess: Boolean by field(false)
-    var receipt: ReceiptForm? by field(null)
+    var notifySuccess: Boolean by prop(false)
+    var receipt: ReceiptForm? by prop(null)
 
     val onOpenProducts: Event = event(1)
 }

@@ -23,16 +23,16 @@ import kotlin.test.assertTrue
 class AfterCommitTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     class HomeScope : Scope() {
-        var shown: String by field("own panels")
-        var draft: String by field("milk")
+        var shown: String by prop("own panels")
+        var draft: String by prop("milk")
 
         /** Something said to the user: a failed navigation leaves it. */
-        var notice: String? by keptField(null)
-        var lines: List<String> by field(emptyList())
+        var notice: String? by keptProp(null)
+        var lines: List<String> by prop(emptyList())
     }
 
     private class App : CubeApplication(listOf(ROOT, OPEN, HOME, DETAIL)) {

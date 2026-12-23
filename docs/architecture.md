@@ -342,12 +342,12 @@ The **scope** is what a presenter shows: a simple mutable object holding the dat
 
 ```kotlin
 class LoginScope : Scope() {
-    var userName: String? by field(null)
-    var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
-    var loading: Boolean by field(false)
+    var userName: String? by prop(null)
+    var error: ScopeError<Message>? by prop(null) // the code and a key with its arguments; the view translates it
+    var loading: Boolean by prop(false)
 
     /** Signs in: a remote view sends the password ciphered with its connection's key, and the application deciphers it. */
-    val onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))
+    val onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))
 }
 ```
 

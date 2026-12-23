@@ -238,27 +238,31 @@ class DispatcherControllerTest {
         first.start()
         val session = assertNotNull(app())
         val heard = CopyOnWriteArrayList<String>()
-        registry.onCreated { heard += it }.use {
-            // the client connects again before the old socket's close reaches the host
-            val second = Client()
-            second.hello(requestId = -1)
-            assertTrue("serverKey" in assertNotNull(second.next()))
-            val attached = session.remote.wsSession
-            first.close()
-            Thread.sleep(300)
+        registry.onCreated { heard += it }.let { listening ->
+            try {
+                // the client connects again before the old socket's close reaches the host
+                val second = Client()
+                second.hello(requestId = -1)
+                assertTrue("serverKey" in assertNotNull(second.next()))
+                val attached = session.remote.wsSession
+                first.close()
+                Thread.sleep(300)
 
-            assertSame(session, app(), "the same session")
-            assertSame(attached, session.remote.wsSession, "still on the newer socket")
-            assertEquals(listOf(sessionId), heard.toList(), "its client is here again: told once")
+                assertSame(session, app(), "the same session")
+                assertSame(attached, session.remote.wsSession, "still on the newer socket")
+                assertEquals(listOf(sessionId), heard.toList(), "its client is here again: told once")
 
-            // a message of the new socket is answered on it
-            second.send("""{"requestId":0,"ping":true}""")
-            assertTrue(""""requestId":0""" in assertNotNull(second.next()))
+                // a message of the new socket is answered on it
+                second.send("""{"requestId":0,"ping":true}""")
+                assertTrue(""""requestId":0""" in assertNotNull(second.next()))
 
-            // and when that one closes, the session waits for the next, with no connection
-            second.close()
-            waitUntil("the connection is let go of") { session.remote.wsSession == null }
-            assertSame(session, app())
+                // and when that one closes, the session waits for the next, with no connection
+                second.close()
+                waitUntil("the connection is let go of") { session.remote.wsSession == null }
+                assertSame(session, app())
+                    } finally {
+                listening.remove()
+            }
         }
         assertEquals(emptyList<String>(), session.alerts.toList(), "a client that goes away is no failure")
     }
@@ -492,20 +496,24 @@ class DispatcherControllerTest {
     @Test
     fun eachMessageHandled_isToldToTheRegistry_withHowLongItTook_andThatItDidNotFail() {
         val told = CopyOnWriteArrayList<Pair<Long, Boolean>>()
-        registry.onMessage { nanos, failed -> told += nanos to failed }.use {
-            val client = Client()
-            client.hello()
-            assertNotNull(client.next())
-            client.send("""{"requestId":0,"ping":true}""")
-            assertNotNull(client.next())
-            // told after the answer went out
-            waitUntil("both messages were told") { told.size == 2 }
+        registry.onMessage { nanos, failed -> told += nanos to failed }.let { listening ->
+            try {
+                val client = Client()
+                client.hello()
+                assertNotNull(client.next())
+                client.send("""{"requestId":0,"ping":true}""")
+                assertNotNull(client.next())
+                // told after the answer went out
+                waitUntil("both messages were told") { told.size == 2 }
 
-            for ((nanos, failed) in told) {
-                assertTrue(nanos in 0..TimeUnit.SECONDS.toNanos(5), "took $nanos ns")
-                assertTrue(!failed)
+                for ((nanos, failed) in told) {
+                    assertTrue(nanos in 0..TimeUnit.SECONDS.toNanos(5), "took $nanos ns")
+                    assertTrue(!failed)
+                }
+                client.close()
+                    } finally {
+                listening.remove()
             }
-            client.close()
         }
     }
 

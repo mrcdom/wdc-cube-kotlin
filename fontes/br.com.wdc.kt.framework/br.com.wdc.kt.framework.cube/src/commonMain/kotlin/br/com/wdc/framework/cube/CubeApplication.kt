@@ -413,14 +413,6 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /** Waits for the current navigation to finish; `true` if it committed. */
     internal suspend fun awaitNavigation(): Boolean = navigationDone?.await() ?: true
 
-    private val attributes: MutableMap<String, Any?> = concurrentMutableMapOf()
-
-    open fun setAttribute(name: String, value: Any?): Any? = attributes.put(name, value)
-
-    open fun getAttribute(name: String): Any? = attributes[name]
-
-    open fun removeAttribute(name: String): Any? = attributes.remove(name)
-
     open fun updateHistory() {}
 
     private val inMemorySession by lazy { InMemoryClientStorage() }

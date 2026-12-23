@@ -71,12 +71,14 @@ const bridge = new (class {
     coordinator().submitSilent(vsid, eventId)
   }
 
-  /**
-   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
-   * session's key, ciphered when its request goes out.
-   */
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
-    coordinator().setFormField(vsid, fieldName, fieldValue, secret)
+  /** Sets a form field of a view for the next request. */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+    coordinator().setFormField(vsid, fieldName, fieldValue)
+  }
+
+  /** Sets a secret form field of a view (a password): it travels ciphered with the session's key. */
+  setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
+    coordinator().setSecretFormField(vsid, fieldName, fieldValue)
   }
 
   registerView(viewId: string, factory: IViewFactory) {

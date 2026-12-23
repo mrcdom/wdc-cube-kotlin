@@ -29,9 +29,9 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
             const val CLASS_ID = "5a5a5a5a5a5a"
         }
 
-        var loading: Boolean by field(false)
-        var done: Boolean by field(false)
-        var step: String? by field(null)
+        var loading: Boolean by prop(false)
+        var done: Boolean by prop(false)
+        var step: String? by prop(null)
         val onGo = event(1)
         val onLoad = event(2)
         val onNavigate = event(3)

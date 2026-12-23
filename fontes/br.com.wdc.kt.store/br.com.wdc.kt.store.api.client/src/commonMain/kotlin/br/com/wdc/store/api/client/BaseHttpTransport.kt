@@ -37,7 +37,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         val body = call.body?.encodeToByteArray()
         val headers = LinkedHashMap<String, String>()
         headers[Api.CLIENT_ID_HEADER] = clientId
-        if (call.method.writes) headers[Api.REQUEST_ID_HEADER] = call.requestId ?: newId()
+        if (call.method.isWrite) headers[Api.REQUEST_ID_HEADER] = call.requestId ?: newId()
         if (body != null) headers["Content-Type"] = JSON_CONTENT_TYPE
         call.accessToken?.let { headers["Authorization"] = "Bearer $it" }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE

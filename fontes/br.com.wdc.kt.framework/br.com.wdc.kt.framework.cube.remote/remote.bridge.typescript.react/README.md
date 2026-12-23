@@ -73,7 +73,7 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
     const { scope } = this
     // ... draw the scope; on submit:
     // bridge.setFormField(this.vsid, 'p.userName', userName)
-    // bridge.setFormField(this.vsid, 'p.password', password, true)   // a secret: ciphered when it goes out
+    // bridge.setSecretFormField(this.vsid, 'p.password', password)   // a secret: ciphered when it goes out
     // bridge.submit(this.vsid, ON_ENTER)
   }
 }
@@ -93,7 +93,7 @@ The default export, `bridge`:
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
 | `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, binding }` |
 | `holdView(vsid)` | Hook: keeps a view the component does not draw from being collected |
-| `setFormField(vsid, name, value, secret?)` | Queues a value for the next event of that view. A `secret` (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
+| `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event of that view. A secret one (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
 | `setStorageNamespace(namespace)` | The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default). Call it before anything else uses the bridge: the coordinator, and the page's storage, are made at the first use, and a later call throws |

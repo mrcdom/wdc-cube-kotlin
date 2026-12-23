@@ -59,9 +59,9 @@ class AnswerNotSentTest {
     fun theViewsReleased_inAnAnswerThatCouldNotBeSent_goInTheNextOne() {
         handshake(-1.0)
         // the first message after the handshake starts the session: its answer brings the screen
-        send(mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:2"), "storage" to emptyMap<String, Any?>()))
+        send(mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2"), "storage" to emptyMap<String, Any?>()))
         val counter = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["#"].asString == RemoteBrowserPresenter.VSID }["contentViewId"].asString
+            .first { it["#"].asString == RemoteBrowserPresenter.BROWSER_VSID }["contentViewId"].asString
 
         // a row is added, then removed in a request whose answer does not go out
         send(mapOf("requestId" to 1.0, "event" to listOf("$counter:2"), counter to mapOf("p.label" to "first")))
@@ -82,9 +82,9 @@ class AnswerNotSentTest {
     @Test
     fun theLiveViews_inAnAnswerToAHandshakeThatCouldNotBeSent_goInTheNextOne() {
         handshake(-1.0)
-        send(mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.VSID}:2"), "storage" to emptyMap<String, Any?>()))
+        send(mapOf("requestId" to 0.0, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2"), "storage" to emptyMap<String, Any?>()))
         val counter = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["#"].asString == RemoteBrowserPresenter.VSID }["contentViewId"].asString
+            .first { it["#"].asString == RemoteBrowserPresenter.BROWSER_VSID }["contentViewId"].asString
 
         // the page reconnects, and the answer to its handshake does not go out
         failing = true
@@ -93,7 +93,7 @@ class AnswerNotSentTest {
         // the next answer lists the live views
         failing = false
         send(mapOf("requestId" to 0.0, "ping" to true))
-        assertEquals(setOf(RemoteBrowserPresenter.VSID, counter), lastAnswer()["activeViews"].asJsonArray.map { it.asString }.toSet())
+        assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, counter), lastAnswer()["activeViews"].asJsonArray.map { it.asString }.toSet())
 
         // once, and no more
         send(mapOf("requestId" to 0.0, "ping" to true))

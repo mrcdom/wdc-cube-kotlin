@@ -18,7 +18,7 @@ enum class HttpMethod {
     ;
 
     /** Whether it changes data. */
-    val writes: Boolean get() = this != GET
+    val isWrite: Boolean get() = this != GET
 }
 
 /**
@@ -159,17 +159,19 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
 /** The answer of an action: its codec, and its type for the API's description. */
 class ActionAnswer<B>(val codec: JsonCodec<B>, val type: KType) {
     /** Bytes ([Codecs.BYTES]), not JSON. */
-    val bytes: Boolean get() = codec === Codecs.BYTES
+    val isBytes: Boolean get() = codec === Codecs.BYTES
 
     /** No body ([Codecs.VOID]): `204 No Content`. */
-    val void: Boolean get() = codec === Codecs.VOID
+    val isNone: Boolean get() = codec === Codecs.VOID
+
+    companion object {
+        /** No body: the action answers `204`. */
+        fun none(): ActionAnswer<Unit> = ActionAnswer(Codecs.VOID, typeOf<Unit>())
+    }
 }
 
 /** The answer an action's [codec] writes and reads, of type [B]. */
 inline fun <reified B> answer(codec: JsonCodec<B>): ActionAnswer<B> = ActionAnswer(codec, typeOf<B>())
-
-/** No body: the action answers `204`. */
-fun noAnswer(): ActionAnswer<Unit> = ActionAnswer(Codecs.VOID, typeOf<Unit>())
 
 /** The body of an action. */
 class ActionBody<T>(val codec: JsonCodec<T>, val type: KType, val doc: String?)

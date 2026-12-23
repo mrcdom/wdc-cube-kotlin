@@ -6,7 +6,7 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.HttpMethod
-import br.com.wdc.framework.api.noAnswer
+import br.com.wdc.framework.api.ActionAnswer
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
@@ -47,7 +47,7 @@ data class SignOut(val token: String?, val persistentToken: String? = null) : Ap
 
     companion object Contract : ActionContract<SignOut, Unit, Outcome>(
         HttpMethod.POST, "/auth/logout", "session", "Ends a session and the persistent sign-in it came from",
-        answer = noAnswer(), public = true,
+        answer = ActionAnswer.none(), public = true,
         description = "Answers the same whether or not the tokens named anything. A persistent token signed out no " +
             "longer resumes a session, even if a copy of it was kept.",
     ) {

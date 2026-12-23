@@ -13,14 +13,14 @@ class LoginScope : Scope() {
         const val CLASS_ID = "c677cda52d14"
     }
 
-    var userName: String? by field(null)
-    var error: ScopeError<Message>? by field(null)
-    var loading: Boolean by field(false)
+    var userName: String? by prop(null)
+    var error: ScopeError<Message>? by prop(null)
+    var loading: Boolean by prop(false)
 
     /**
      * Signs in with the user name and the password the user typed. A remote view sends the password ciphered with the
      * key of its connection, and the application deciphers it ([FormParam.ciphered]): it is the event's argument, and
      * is never kept in the scope.
      */
-    val onEnter: EventOf2<String?, String> = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))
+    val onEnter: EventOf2<String?, String> = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))
 }

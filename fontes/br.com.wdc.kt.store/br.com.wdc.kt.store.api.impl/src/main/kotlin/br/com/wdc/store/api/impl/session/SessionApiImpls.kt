@@ -30,12 +30,12 @@ internal object SessionApiImpls {
 
     /** Registers them, the sign-ins counted per client address in [addressLimit]. */
     fun register(registry: ApiRegistry<StoreCaller>, addressLimit: AddressRateLimit) = with(registry) {
-        on(SignInChallenge, ownTransactions = true) { action ->
+        register(SignInChallenge, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val challenge = auth().challenge(required(action.userName, "userName"))
             SignInChallenge.Challenge(challenge.nonce, challenge.salt, challenge.iterations, challenge.expiresAt.toString())
         }
-        on(SignIn, ownTransactions = true) { action ->
+        register(SignIn, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val credentials = action.credentials
             val auth = auth()
@@ -47,24 +47,24 @@ internal object SessionApiImpls {
             ) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
         }
-        on(SessionResume, ownTransactions = true) { action ->
+        register(SessionResume, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val auth = auth()
             val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             val result = auth.loginWithPersistentToken(required(action.token, "token")) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
         }
-        on(SessionRenew, ownTransactions = true) { action ->
+        register(SessionRenew, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val auth = auth()
             val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             val result = auth.refresh(required(action.token, "token")) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
         }
-        on(SignOut, ownTransactions = true) { action ->
+        register(SignOut, ownTransactions = true) { action ->
             auth().logout(action.token, action.persistentToken)
         }
-        on(SessionQuery) {
+        register(SessionQuery) {
             userOf(requireCaller().userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED)
         }
     }

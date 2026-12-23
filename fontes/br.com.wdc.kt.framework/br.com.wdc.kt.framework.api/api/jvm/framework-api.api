@@ -1,9 +1,14 @@
 public final class br/com/wdc/framework/api/ActionAnswer {
+	public static final field Companion Lbr/com/wdc/framework/api/ActionAnswer$Companion;
 	public fun <init> (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;)V
-	public final fun getBytes ()Z
 	public final fun getCodec ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun getType ()Lkotlin/reflect/KType;
-	public final fun getVoid ()Z
+	public final fun isBytes ()Z
+	public final fun isNone ()Z
+}
+
+public final class br/com/wdc/framework/api/ActionAnswer$Companion {
+	public final fun none ()Lbr/com/wdc/framework/api/ActionAnswer;
 }
 
 public final class br/com/wdc/framework/api/ActionBody {
@@ -43,10 +48,6 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 }
 
 public final class br/com/wdc/framework/api/ActionContract$Companion {
-}
-
-public final class br/com/wdc/framework/api/ActionContractKt {
-	public static final fun noAnswer ()Lbr/com/wdc/framework/api/ActionAnswer;
 }
 
 public abstract class br/com/wdc/framework/api/ActionParam {
@@ -269,7 +270,7 @@ public final class br/com/wdc/framework/api/HttpMethod : java/lang/Enum {
 	public static final field POST Lbr/com/wdc/framework/api/HttpMethod;
 	public static final field PUT Lbr/com/wdc/framework/api/HttpMethod;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getWrites ()Z
+	public final fun isWrite ()Z
 	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/api/HttpMethod;
 	public static fun values ()[Lbr/com/wdc/framework/api/HttpMethod;
 }

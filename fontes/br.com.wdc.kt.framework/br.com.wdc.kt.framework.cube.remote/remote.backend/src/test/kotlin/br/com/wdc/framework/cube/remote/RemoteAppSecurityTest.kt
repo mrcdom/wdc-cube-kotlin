@@ -26,25 +26,25 @@ class RemoteAppSecurityTest {
 
     @Test
     fun anIdWithNoRandomPart_orWithAPartTooMany_isNoSessionId_evenWithTheHostsSignature() {
-        assertFalse(security.isSessionId("." + security.sign("")))
+        assertFalse(security.isSessionId("." + security.signAddress("")))
         assertFalse(security.isSessionId(""))
 
         val id = security.newSessionId()
-        assertFalse(security.isSessionId("$id.${security.sign(id)}"))
+        assertFalse(security.isSessionId("$id.${security.signAddress(id)}"))
     }
 
     @Test
     fun theSignatureOfAnAddress_makesNoSessionId() {
         // every client is handed signed addresses: none of them, with its signature, is an id the host made
         for (address in listOf("home", "product?pr-id=3", "session-id\nhome", "address\nhome")) {
-            val signature = security.sign(address)
-            assertTrue(security.verify(address, signature))
+            val signature = security.signAddress(address)
+            assertTrue(security.verifyAddress(address, signature))
             assertFalse(security.isSessionId("$address.$signature"), address)
         }
 
         // nor is the signature of a session id that of an address
         val id = security.newSessionId()
-        assertFalse(security.verify(id.substringBefore('.'), id.substringAfter('.')))
+        assertFalse(security.verifyAddress(id.substringBefore('.'), id.substringAfter('.')))
     }
 
     @Test
@@ -58,7 +58,7 @@ class RemoteAppSecurityTest {
         // "address\n" and the address, its first 16 bytes, in Base62
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
         val expected = Base62.encodeToString(mac.doFinal("address\nhome?pr-id=1".toByteArray()).copyOf(16))
-        assertEquals(expected, one.sign("home?pr-id=1"))
+        assertEquals(expected, one.signAddress("home?pr-id=1"))
         assertTrue(other.isSessionId(one.newSessionId()), "the same key: an id of one is the other's")
     }
 
@@ -70,7 +70,7 @@ class RemoteAppSecurityTest {
         val id = one.newSessionId()
         assertTrue(one.isSessionId(id))
         assertFalse(other.isSessionId(id), "a session id opens only the host that made it")
-        assertFalse(other.verify("home", one.sign("home")), "nor does an address it signed")
+        assertFalse(other.verifyAddress("home", one.signAddress("home")), "nor does an address it signed")
     }
 
     @Test

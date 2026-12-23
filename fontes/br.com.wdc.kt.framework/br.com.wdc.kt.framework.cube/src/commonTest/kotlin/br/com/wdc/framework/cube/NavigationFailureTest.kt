@@ -20,7 +20,7 @@ class NavigationFailureTest {
 
     /** The application's own scope: where the first level shows, and how many times it was asked to repaint. */
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
         var repaints = 0
 
         init {
@@ -30,14 +30,14 @@ class NavigationFailureTest {
 
     /** A row of the guard's list, and the detail it holds. */
     class RowScope(name: String) : Scope() {
-        var name: String by field(name)
-        var detail: RowScope? by field(null)
+        var name: String by prop(name)
+        var detail: RowScope? by prop(null)
     }
 
     /** The guard's scope: what it shows changes with each navigation through it. */
     class GuardScope : Scope() {
-        var visits: Int by field(0)
-        var label: String by field("")
+        var visits: Int by prop(0)
+        var label: String by prop("")
         var rows: List<RowScope> by scopes()
         var repaints = 0
 

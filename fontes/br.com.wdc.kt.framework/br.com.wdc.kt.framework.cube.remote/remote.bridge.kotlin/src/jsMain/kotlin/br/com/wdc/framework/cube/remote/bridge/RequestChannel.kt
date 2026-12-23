@@ -22,13 +22,13 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
     private companion object {
         const val KEEP_ALIVE_INTERVAL = 15_000
-        const val SESSION_INVALID = 4001.toShort()
+        const val CLOSE_SESSION_INVALID = 4001.toShort()
 
         /** The close code of a host that does not speak this page's version: the page is out of date. */
-        const val UNSUPPORTED_PROTOCOL = 4002.toShort()
+        const val CLOSE_UNSUPPORTED_PROTOCOL = 4002.toShort()
 
         /** The close code of a socket another one took the session from: the page stops. */
-        const val SESSION_REPLACED = 4004.toShort()
+        const val CLOSE_SESSION_REPLACED = 4004.toShort()
 
         /** The longest a message is held while the loads its screen waits for are on their way. */
         const val HOLD_MS = 1_000
@@ -250,15 +250,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             if (socket == null || socket === ws) drawHeld()
             val code = (event as CloseEvent).code
             // only the current socket's: a socket this page already let go of says nothing about the session it has now
-            if (code == SESSION_INVALID && socket === ws) {
+            if (code == CLOSE_SESSION_INVALID && socket === ws) {
                 // the host does not know this session: a new page, with the session the host plants with it
                 bridge.sessionInvalid()
             } else {
                 // another connection took the session over (another tab with the same id): this page stops. A
                 // socket this page itself replaced is not told so
-                if (code == SESSION_REPLACED && socket === ws) bridge.markTakenOver()
+                if (code == CLOSE_SESSION_REPLACED && socket === ws) bridge.markTakenOver()
                 // the host does not speak this page's version: out of date, also when the answer that said so was lost
-                if (code == UNSUPPORTED_PROTOCOL && socket === ws && !bridge.outdated) bridge.markOutdated()
+                if (code == CLOSE_UNSUPPORTED_PROTOCOL && socket === ws && !bridge.outdated) bridge.markOutdated()
                 disconnected(event)
             }
         }

@@ -82,7 +82,7 @@ coordinator.onStop()
 
 // An event: queue the view's form fields, then submit.
 coordinator.setFormField(vsid, 'p.userName', userName)
-coordinator.setFormField(vsid, 'p.password', password, true) // a secret: ciphered when its request goes out
+coordinator.setSecretFormField(vsid, 'p.password', password) // a secret: ciphered when its request goes out
 coordinator.submit(vsid, ON_ENTER)
 ```
 
@@ -100,7 +100,7 @@ The view's lifecycle on the client:
 | `viewBinding(vsid)` / `findView(vsid)` | A view's binding, created if missing / a live view's binding, or `null` |
 | `viewMap` | The bindings of the live views, by vsid |
 | `viewGarbageCollector` | `mount`, `mark`, `hold`, `release`, `recover`: see the lifecycle above |
-| `setFormField(vsid, name, value, secret?)` | Queues a value for the next event. A `secret` (a password) is ciphered when its request goes out, with the key of the socket it goes on: sent again after a reconnection, it is ciphered again |
+| `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event. A secret one (a password) is ciphered when its request goes out, with the key of the socket it goes on: sent again after a reconnection, it is ciphered again |
 | `submit(vsid, eventId)` | Sends an event; raises the `submitting` flag of the browser scope if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the `submitting` flag |
 | `new ScopeCoordinator(storageNamespace?, { channelCrypto? })` | The page's coordinator; `storageNamespace` (default `''`) prefixes every key the page keeps in the browser's storage for the application; `channelCrypto` is the channel's cryptography (by default Web Crypto where the page has it, else the pure JavaScript one) |
@@ -146,6 +146,6 @@ Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxl
 ## Security
 
 1. **Handshake.** Every time the WebSocket opens, the client makes an ephemeral ECDH P-256 key pair (with Web Crypto, its private key not extractable; on a page on plain HTTP, which has no Web Crypto, with the `@noble` packages, the same parameters — see [ADR 0075](../../../../docs/adr/0075-a-page-on-plain-http-ciphers-with-pure-javascript.md) for what that does not protect) and sends its public key, Base64 SPKI, as `clientKey` in the hello. The host answers with its own public key as `serverKey`. Both sides derive the AES-256-GCM key from the ECDH shared secret with HKDF-SHA256, salt = the session id (UTF-8), info = `wdc-cube-remote/aes-256-gcm/v1`. Neither side keeps a long-lived key for this, so a recorded session cannot be deciphered later (forward secrecy). A reconnection makes a new pair and a new key; values ciphered with the old one are no longer valid.
-2. **Sensitive data.** Form values set as secret (`setFormField(vsid, name, value, true)`: the password at login, for instance) are ciphered with `dataSecurity.b64Cipher()` when their request goes out, and travel encrypted with the key of the socket they go on, each with a random 12-byte IV of its own in front of it: `Base64(IV ‖ ciphertext and tag)`. Reusing one IV with the same GCM key would let whoever sees two values learn their XOR and forge tags. The server decrypts them (`RemoteDataSecurity`). Requests wait for the answer to the socket's handshake, and a secret waits for the key that answer brings; `b64Cipher` rejects if no handshake completes in 15 s.
+2. **Sensitive data.** Form values set as secret (`setSecretFormField(vsid, name, value)`: the password at login, for instance) are ciphered with `dataSecurity.b64Cipher()` when their request goes out, and travel encrypted with the key of the socket they go on, each with a random 12-byte IV of its own in front of it: `Base64(IV ‖ ciphertext and tag)`. Reusing one IV with the same GCM key would let whoever sees two values learn their XOR and forge tags. The server decrypts them (`RemoteDataSecurity`). Requests wait for the answer to the socket's handshake, and a secret waits for the key that answer brings; `b64Cipher` rejects if no handshake completes in 15 s.
 3. **What the page keeps at rest.** `persistentStore.secure` (`EncryptedLocalStorage`) keeps each value in `localStorage` under `<namespace>sec.<key>`, as `Base64(IV ‖ ciphertext and tag)`, AES-256-GCM with a new random IV per write, under a key made with `extractable: false` and kept in the origin's IndexedDB (database `_sec`): a script that runs in the page can use the page to read the values, but cannot take the key nor read them where they are kept. Without IndexedDB or Web Crypto the values live in memory only. The format is the one `BrowserClientStorage` (`framework-commons`) writes, so the Kotlin bridge reads what this one kept under the same namespace, and back. The plain views leave the secure view's keys out of `all()`, and, in an empty namespace, the bridge's own (the tab's session id): the host neither receives them nor may change them.
 4. **Signatures.** The bridge uses no cookie. The host signs the session id and the addresses it writes to the history with HMAC-SHA256; the client only carries the signatures.

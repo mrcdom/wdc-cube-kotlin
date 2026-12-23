@@ -398,7 +398,7 @@ class RemoteApplicationSupport(
 
         val actualSignature = intent.removeParameter("sign")?.toString() ?: ""
         // compared in constant time: the time an answer takes says nothing of how much of a forged signature was right
-        if (!security.verify(intent.toString(), actualSignature)) {
+        if (!security.verifyAddress(intent.toString(), actualSignature)) {
             updateHistory()
             val current = app.newIntent()
             if (current.place == null) current.place = rootOfTheApp()
@@ -408,7 +408,7 @@ class RemoteApplicationSupport(
         }
     }
 
-    private fun sign(intent: CubeIntent): String = security.sign(intent.toString())
+    private fun sign(intent: CubeIntent): String = security.signAddress(intent.toString())
 
     // :: Protocol
 

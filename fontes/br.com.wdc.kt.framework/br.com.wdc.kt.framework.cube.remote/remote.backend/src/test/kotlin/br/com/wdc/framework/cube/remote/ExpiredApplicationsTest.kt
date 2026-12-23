@@ -65,7 +65,7 @@ class ExpiredApplicationsTest {
 
     @Test
     fun aNewSession_goesWhereTheClientIs_byTheStartEvent_orElseByTheHandshake() {
-        val start = mapOf(RemoteBrowserPresenter.VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
+        val start = mapOf(RemoteBrowserPresenter.BROWSER_VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
         assertEquals("#cart?sign=a", RemoteApplicationRegistry.initialPath(start))
         // a client reconnecting to a session this host no longer has sends only its handshake
         assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "#home?sign=b")))

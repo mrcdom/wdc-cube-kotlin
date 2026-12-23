@@ -105,7 +105,7 @@ data class OrderForget(val orderId: Long) : ApiAction<OrderForget.Outcome> {
     data class Outcome(val timing: ApiTiming)
 
     companion object Contract : ActionContract<OrderForget, Unit, Outcome>(
-        HttpMethod.DELETE, "/orders/{orderId}", "order", "Forgets one of the caller's orders", answer = noAnswer(),
+        HttpMethod.DELETE, "/orders/{orderId}", "order", "Forgets one of the caller's orders", answer = ActionAnswer.none(),
     ) {
         private val orderId = path("orderId", ParamType.LONG, "The order")
         override fun write(request: ActionRequest, action: OrderForget) { request[orderId] = action.orderId }

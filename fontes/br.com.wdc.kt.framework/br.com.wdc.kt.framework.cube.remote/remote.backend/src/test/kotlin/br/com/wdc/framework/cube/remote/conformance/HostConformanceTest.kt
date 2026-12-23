@@ -35,10 +35,10 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
             const val CLASS_ID = "c0ffee000001"
         }
 
-        var count: Int by field(0)
+        var count: Int by prop(0)
         var rows: List<RowScope> by scopes()
         val onIncrement = event(1)
-        val onAddRow = eventOf(2, FormParam.string("p.label"))
+        val onAddRow = eventOf(2, FormParam.asString("p.label"))
     }
 
     class RowScope : Scope() {
@@ -46,7 +46,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
             const val CLASS_ID = "c0ffee000002"
         }
 
-        var label: String? by field(null)
+        var label: String? by prop(null)
         val onRemove = event(1)
     }
 

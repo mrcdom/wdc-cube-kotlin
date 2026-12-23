@@ -163,7 +163,7 @@ class OpenApiGeneratorTest {
     fun security_isEachOperations_andAPublicRouteHasNone() {
         val spec = spec()
         assertFalse(spec.has("security"))
-        assertTrue(spec.getAsJsonObject("components").getAsJsonObject("securitySchemes").has("bearerAuth"))
+        assertTrue(spec.getAsJsonObject("components").getAsJsonObject("securitySchemes").has("bearer"))
         val paths = spec.getAsJsonObject("paths")
         assertFalse(paths.getAsJsonObject("/catalog/featured").getAsJsonObject("get").has("security"))
         assertEquals(1, paths.getAsJsonObject("/customer/{id}").getAsJsonObject("get").getAsJsonArray("security").size())

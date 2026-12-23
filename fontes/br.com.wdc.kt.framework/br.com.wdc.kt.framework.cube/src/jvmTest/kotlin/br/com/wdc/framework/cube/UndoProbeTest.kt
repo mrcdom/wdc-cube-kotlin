@@ -11,16 +11,16 @@ import kotlin.test.assertTrue
 class UndoProbeTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     /** A struct: plain fields, changed in place when a rule is broken. */
     class Holder(var text: String)
 
     class PageScope : Scope() {
-        var shown: String by field("")
-        var holder: Holder by field(Holder(""))
-        var notice: String? by keptField(null)
+        var shown: String by prop("")
+        var holder: Holder by prop(Holder(""))
+        var notice: String? by keptProp(null)
     }
 
     private class App : CubeApplication(listOf(ROOT, PAGE)) {
@@ -140,8 +140,8 @@ class UndoProbeTest {
     }
 
     class PageScopeWithLines : Scope() {
-        var lines: List<String> by field(emptyList())
-        var tags: Set<String> by field(setOf("x", "y"))
-        var counts: Map<String, Int> by field(mapOf("x" to 1, "y" to 2))
+        var lines: List<String> by prop(emptyList())
+        var tags: Set<String> by prop(setOf("x", "y"))
+        var counts: Map<String, Int> by prop(mapOf("x" to 1, "y" to 2))
     }
 }

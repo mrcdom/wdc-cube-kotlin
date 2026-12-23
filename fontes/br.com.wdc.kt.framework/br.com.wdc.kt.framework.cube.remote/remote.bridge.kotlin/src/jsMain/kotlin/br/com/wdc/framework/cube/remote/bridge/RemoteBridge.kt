@@ -337,13 +337,22 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     // :: Events
 
+    /** Sets what the user typed in a field of [vsid]'s form; it goes with the next event. */
+    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
+        formDataOf(vsid)[fieldName] = fieldValue
+    }
+
     /**
-     * Sets what the user typed in a field of [vsid]'s form; it goes with the next event. A [secret] value (a password)
-     * travels ciphered with the session's key: it is ciphered when its request goes out, with the key of that socket.
+     * Sets a secret field of [vsid]'s form (a password); it goes with the next event, ciphered with the session's key
+     * when its request goes out, with the key of that socket.
      */
-    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?, secret: Boolean = false) {
+    fun setSecretFormField(vsid: String, fieldName: String, fieldValue: String) {
+        formDataOf(vsid)[fieldName] = SecretValue(fieldValue)
+    }
+
+    private fun formDataOf(vsid: String): dynamic {
         if (formMap[vsid] == undefined) formMap[vsid] = js("({})")
-        formMap[vsid][fieldName] = if (secret) SecretValue(fieldValue?.toString() ?: "") else fieldValue
+        return formMap[vsid]
     }
 
     /** Sends the event [eventId] of [vsid], with the form data set since the last one; the browser's are silent. */

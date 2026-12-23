@@ -10,7 +10,7 @@ import java.lang.reflect.Type
  * verb, the path, the path parameters and the security — the document never fails to list a served route.
  *
  * Each operation's security comes from the registration: one that needs a credential lists the scheme
- * (`security: [{bearerAuth: []}]`); a public one (`permitAll` list or `public = true`) lists none.
+ * (`security: [{bearer: []}]`); a public one (`permitAll` list or `public = true`) lists none.
  */
 internal class OpenApiGenerator(private val api: RestApi, private val config: OpenApiConfig) {
 

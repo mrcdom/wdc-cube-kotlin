@@ -80,7 +80,7 @@ class LocalActionRunner<P : Any>(
     }
 
     private fun copyAnswer(contract: ActionContract<*, Any?, *>, body: Any?): Any? {
-        if (contract.answer.bytes || contract.answer.void || body == null) return body
+        if (contract.answer.isBytes || contract.answer.isNone || body == null) return body
         val out = JsonStreamWriter()
         contract.answer.codec.write(out, body)
         return contract.answer.codec.read(JsonStreamReader(out.result()))

@@ -174,7 +174,7 @@ test("a secret typed while the connection is down goes out ciphered with the nex
 
   first.hostClose(1006) // the connection drops; the user signs in meanwhile
   app.setFormField('c677cda52d14:2', 'p.userName', 'admin')
-  app.setFormField('c677cda52d14:2', 'p.password', 's3cret', true)
+  app.setSecretFormField('c677cda52d14:2', 'p.password', 's3cret')
   app.submit('c677cda52d14:2', 1)
 
   app.connect()
@@ -190,7 +190,7 @@ test("a secret typed while the connection is down goes out ciphered with the nex
 
 test('a secret never goes out as typed', () => {
   const app = newApp()
-  app.setFormField('c677cda52d14:2', 'p.password', 's3cret', true)
+  app.setSecretFormField('c677cda52d14:2', 'p.password', 's3cret')
   expect(() => JSON.stringify(app.formMap)).toThrow()
 })
 

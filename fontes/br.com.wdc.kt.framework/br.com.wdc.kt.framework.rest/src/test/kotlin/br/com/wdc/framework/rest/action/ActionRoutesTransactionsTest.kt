@@ -112,10 +112,10 @@ class ActionRoutesTransactionsTest {
     }
 
     private val registry = ApiRegistry<String>().apply {
-        on(Count) { depths += depth; ++counted }
-        on(Mint) { ++counted }
-        on(Touch) { depths += depth; ++counted }
-        on(OwnTouch, ownTransactions = true) { depths += depth; ++counted }
+        register(Count) { depths += depth; ++counted }
+        register(Mint) { ++counted }
+        register(Touch) { depths += depth; ++counted }
+        register(OwnTouch, ownTransactions = true) { depths += depth; ++counted }
         requireExactly(contracts)
     }
 

@@ -18,7 +18,7 @@ import kotlin.reflect.KProperty0
  * What a presenter shows: the values its view paints, and the actions the view calls. The framework knows nothing
  * else of views: drawing a scope, and letting go of what drew it, is up to each rendering technology.
  *
- * Declare each field with [field]: assigning it a value different from the current one (`!=`, so lists compare by
+ * Declare each field with [prop]: assigning it a value different from the current one (`!=`, so lists compare by
  * content) is a change, and a change tells the updater ([setUpdater]) — so the presenter need not ask for a repaint.
  * Several changes in a row cost one repaint: the technology collects them and paints once per cycle.
  *
@@ -26,20 +26,20 @@ import kotlin.reflect.KProperty0
  * data class Line(val name: String, val price: Double) : ScopeValue { … }
  *
  * class OrderScope : Scope() {
- *     var lines: List<Line> by field(emptyList())
- *     var total: Double by field(0.0)
+ *     var lines: List<Line> by prop(emptyList())
+ *     var total: Double by prop(0.0)
  * }
  * ```
  *
  * **A value is kept as it was given:** a list, a set or a map is copied, unchangeable, when it is assigned — changing
  * the copy fails, and changing the collection it was made from does not reach the field. A change *inside* another
  * object already assigned (a field of a nested object) is not seen: assign a new value instead, or call [touch] for
- * that field. A plain `var` (not declared with [field]) is not observed either. A struct a field holds should be equal
+ * that field. A plain `var` (not declared with [prop]) is not observed either. A struct a field holds should be equal
  * by value (a `data class`): a value `==` to the one held is no change, so a struct equal only to itself makes every
  * load of the same data a change.
  *
  * **What a navigation that fails gives back:** the fields it changed get their values back ([ScopeJournal]), except
- * a field declared with [keptField] (a notice to the user) and a value the view wrote since with [setSilently] (what
+ * a field declared with [keptProp] (a notice to the user) and a value the view wrote since with [setSilently] (what
  * the user typed meanwhile).
  *
  * Changes made in `commitComputedState()` count too: the technology runs it before it picks the views to paint, so
@@ -160,7 +160,7 @@ abstract class Scope {
     /** Declares an event with no values, with its code: `val onBuy = event(1)` ([ScopeEvent]). */
     protected fun event(code: Int): Event = declare(Event(this, code))
 
-    /** Declares an event with one value read from the form data: `val onOpen = eventOf(1, FormParam.long("p.id"))`. */
+    /** Declares an event with one value read from the form data: `val onOpen = eventOf(1, FormParam.asLong("p.id"))`. */
     protected fun <T> eventOf(code: Int, param: FormParam<T>): EventOf<T> = declare(EventOf(this, code, param))
 
     /** Declares an event with two values read from the form data. */
@@ -239,7 +239,7 @@ abstract class Scope {
      * An observed field, starting at [initial]. With [sent] `false`, the field stays out of the JSON a remote view
      * receives.
      */
-    protected fun <T> field(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
+    protected fun <T> prop(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
         PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial, sent).also { scope.fields += it } }
 
     /**
@@ -247,7 +247,7 @@ abstract class Scope {
      * something said to the user — a notice, the count of notices. A navigation that fails after emitting a notice
      * leaves it shown, next to the failure.
      */
-    protected fun <T> keptField(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
+    protected fun <T> keptProp(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
         PropertyDelegateProvider { scope, property ->
             Field(scope, property.name, initial, sent, kept = true).also { scope.fields += it }
         }
@@ -341,7 +341,7 @@ abstract class Scope {
         initial: T,
         val sent: Boolean,
         val scopes: Boolean = false,
-        /** A failed navigation leaves it as it was set ([keptField]). */
+        /** A failed navigation leaves it as it was set ([keptProp]). */
         val kept: Boolean = false,
     ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
 

@@ -16,7 +16,7 @@ class OrderScope : Scope() {
         const val CLASS_ID = "4f1c2a9b7e30"   // 12 hex digits by convention; a test that walks the scopes checks them
     }
 
-    var total by field("")
+    var total by prop("")
 }
 ```
 

@@ -10,7 +10,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The host's signatures: HMAC-SHA256 with a secret key that only the server holds. It signs what the client gets
  * back and must not forge — the session id ([newSessionId], checked by [isSessionId]) and the navigation addresses
- * ([sign], [verify]). Only the server signs and checks, so there is no key pair and nothing public.
+ * ([signAddress], [verifyAddress]). Only the server signs and checks, so there is no key pair and nothing public.
  *
  * Each of the two is signed for a purpose of its own, as in the Java framework: HMAC-SHA256 of `<purpose>\n<text>`
  * (`session-id`, `address`), its first 16 bytes, in Base62. The signature of an address — which every client is handed
@@ -57,10 +57,10 @@ class RemoteAppSecurity(secret: ByteArray) {
     }
 
     /** The signature of the address [text], in Base62. It is no signature of a session id ([isSessionId]). */
-    fun sign(text: String): String = signature(ADDRESS_PURPOSE, text)
+    fun signAddress(text: String): String = signature(ADDRESS_PURPOSE, text)
 
-    /** Whether [signature] is this host's signature of the address [text] ([sign]), compared in constant time. */
-    fun verify(text: String, signature: String): Boolean = same(sign(text), signature)
+    /** Whether [signature] is this host's signature of the address [text] ([signAddress]), compared in constant time. */
+    fun verifyAddress(text: String, signature: String): Boolean = same(signAddress(text), signature)
 
     /** A new session id: a random part and its signature, `<random>.<signature>`, both Base62. */
     fun newSessionId(): String {

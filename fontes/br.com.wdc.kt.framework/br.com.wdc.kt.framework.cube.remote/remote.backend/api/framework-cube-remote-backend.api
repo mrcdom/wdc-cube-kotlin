@@ -33,8 +33,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 	public fun <init> ([B)V
 	public final fun isSessionId (Ljava/lang/String;)Z
 	public final fun newSessionId ()Ljava/lang/String;
-	public final fun sign (Ljava/lang/String;)Ljava/lang/String;
-	public final fun verify (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun signAddress (Ljava/lang/String;)Ljava/lang/String;
+	public final fun verifyAddress (Ljava/lang/String;Ljava/lang/String;)Z
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion {
@@ -68,8 +68,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
 	public final fun isFull ()Z
 	public final fun messageHandled (JZ)V
-	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
-	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Ljava/lang/AutoCloseable;
+	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/function/Registration;
+	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/commons/function/Registration;
 	public final fun releaseIdle (Ljava/lang/String;)Z
 	public final fun releaseIfIdle (Lbr/com/wdc/framework/cube/remote/RemoteApplication;)Z
 	public final fun removeExpireds (J)V
@@ -128,8 +128,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport$Com
 
 public final class br/com/wdc/framework/cube/remote/RemoteBrowserPresenter : br/com/wdc/framework/cube/AbstractPresenter {
 	public static final field ALERT_UNEXPECTED_ERROR I
+	public static final field BROWSER_VSID Ljava/lang/String;
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteBrowserPresenter$Companion;
-	public static final field VSID Ljava/lang/String;
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport;Lbr/com/wdc/framework/cube/Scope;)V
 	public final fun alert (Lkotlin/jvm/functions/Function0;I[Ljava/lang/Object;)V
 	public final fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V

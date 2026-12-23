@@ -6,7 +6,7 @@ Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-server` (fr
 
 | Type | What it is |
 |---|---|
-| `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user): `on(contract) { action -> … }`; `on(contract, ownTransactions = true) { … }` for an implementation of a write that opens its own transactions, because some of its work must stay even when it fails (a refused sign-in still counts the failure). `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, or two take the same method and route. |
+| `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user): `register(contract) { action -> … }`; `register(contract, ownTransactions = true) { … }` for an implementation of a write that opens its own transactions, because some of its work must stay even when it fails (a refused sign-in still counts the failure). `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, or two take the same method and route. |
 | `ApiContext<P>` | What an implementation gets besides the action: the `caller` (from the session, never from the request; `null` for a public action), `requireCaller()`, the client's address (`null` in process), and `header(name, value)` for the answer. |
 | `ApiCaller`, `requireRole(roles)` | A caller that holds roles (`val roles: Set<String>`), for an application whose actions check who may run them. `ApiContext<P : ApiCaller>.requireRole(roles)` answers the caller if it holds any of `roles`: none is `api.SESSION_EXPIRED` (401), one holding none of them is `api.FORBIDDEN` (403); an empty set is held by no one. A role is only a name: what it allows is what the actions that name it do ([ADR 0048](../../../docs/adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). |
 | `ApiInvoker<P>` | Does an action: one that is not public without a caller is `api.SESSION_EXPIRED`; a write (`POST`, `PUT`, `PATCH`, `DELETE`) runs in a `required` transaction of the service it is given, unless its implementation owns its transactions; a `GET` without one of its own; every failure leaves as an `ApiException`. The domain's exceptions become the `Api.Error` they mean, with the error's own text, never the exception's (`AccessDeniedException` `FORBIDDEN`, `UnauthenticatedException` `SESSION_EXPIRED`, `TooManyRequestsException` `TOO_MANY_REQUESTS` with `seconds`, `NotFoundException` `NOT_FOUND`); `InvalidRequestException` is `INVALID_INPUT` and keeps its detail, which says what to change. The data out of reach (`DatabaseOutage`) is `api.UNAVAILABLE`, logged as a warning; anything else is `api.INTERNAL`, logged, with no message for the client. So is an `ApiException` of an error the action does not declare, logged as the server's mistake ([ADR 0054](../../../docs/adr/0054-a-failure-the-action-does-not-declare-is-api-internal.md)) — `FORBIDDEN`, `NOT_FOUND` and `TOO_MANY_REQUESTS` included, which the action declares when its implementation answers them ([ADR 0065](../../../docs/adr/0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md)). The invoker opens the only transaction of a write, and its service is required: no write runs outside a transaction because none was given. It answers the body, the headers the implementation added and the time it took. |
@@ -20,11 +20,11 @@ Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-server` (fr
 ```kotlin
 // the server: what each action does, for whom
 val registry = ApiRegistry<Long>().apply {
-    on(OrderQuery) { action ->
+    register(OrderQuery) { action ->
         orders.find(action.orderId)?.takeIf { it.customer == requireCaller() }
             ?: throw ApiException(OrderStructs.Error.NOT_FOUND)    // someone else's is one that does not exist
     }
-    on(PlaceOrder) { action -> orders.place(action.order, owner = requireCaller()) }
+    register(PlaceOrder) { action -> orders.place(action.order, owner = requireCaller()) }
     requireExactly(ORDER_CONTRACTS)
 }
 val invoker = ApiInvoker(registry) { transactions }   // a write runs in one transaction of this service
@@ -35,7 +35,7 @@ val actions: ActionRunner = LocalActionRunner(invoker, session = { session }) { 
 // an action for some roles: the caller holds them (P : ApiCaller), the implementation checks them first
 data class Clerk(val id: Long, override val roles: Set<String>) : ApiCaller
 val staff = ApiRegistry<Clerk>().apply {
-    on(OrderCancel) { action ->
+    register(OrderCancel) { action ->
         requireRole(OrderCancel.ROLES)                           // api.FORBIDDEN before any lookup
         orders.cancel(action.orderId) ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
     }

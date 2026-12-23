@@ -66,6 +66,7 @@ class StoreCluster(val mesh: ClusterMesh) {
         mesh.on(REMOTE_SESSION_MADE) { id ->
             if (registry.releaseIdle(id)) LOG.debug("Remote session {} moved to another instance: released here", RemoteAppSecurity.logName(id))
         }
-        return registry.onCreated { mesh.publish(REMOTE_SESSION_MADE, it) }
+        val listening = registry.onCreated { mesh.publish(REMOTE_SESSION_MADE, it) }
+        return AutoCloseable { listening.remove() }
     }
 }

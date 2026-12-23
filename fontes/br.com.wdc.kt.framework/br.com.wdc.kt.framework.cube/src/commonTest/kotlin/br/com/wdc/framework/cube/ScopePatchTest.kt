@@ -17,12 +17,12 @@ class ScopePatchTest {
     private class Inner : Scope()
 
     private class Page : Scope() {
-        var name: String? by field("a")
-        var count: Int by field(0)
-        var panel: Scope? by field(null)
+        var name: String? by prop("a")
+        var count: Int by prop(0)
+        var panel: Scope? by prop(null)
         var rows: List<Inner> by scopes()
-        var typed: String? by field(null)
-        var shown: Any? by field(null)
+        var typed: String? by prop(null)
+        var shown: Any? by prop(null)
     }
 
     /** Writes [scope] as a view whose client has it as it was at [since]; the tick to give the next write. */

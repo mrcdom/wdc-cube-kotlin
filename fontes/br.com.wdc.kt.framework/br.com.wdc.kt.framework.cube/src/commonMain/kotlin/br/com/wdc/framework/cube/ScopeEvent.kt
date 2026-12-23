@@ -5,7 +5,7 @@ import kotlin.concurrent.Volatile
 
 /**
  * An action of a scope, declared in its field with its event code and the values it reads from the form data a remote
- * view sends ([FormParam]): `val onOpenProduct = eventOf(1, FormParam.long("p.productId"))` ([Scope.event],
+ * view sends ([FormParam]): `val onOpenProduct = eventOf(1, FormParam.asLong("p.productId"))` ([Scope.event],
  * [Scope.eventOf], [Scope.eventOf2]). The declaration is the whole contract with the client. The presenter binds it to
  * what it does, once (`scope.onOpenProduct.bind { onOpenProduct(it) }`, in [AbstractPresenter]), which guards it; a
  * presenter that is released unbinds it. For a view it is an action like any other: `scope.onOpenProduct(id)`.
@@ -18,7 +18,7 @@ sealed class ScopeEvent(
     /** The event code, unique in the scope. */
     val code: Int,
     /** The values it reads from the form data, in the order it takes them. */
-    val params: List<FormParam<*>>,
+    val formParams: List<FormParam<*>>,
 ) {
     /** Whether a presenter bound it. */
     abstract val isBound: Boolean
@@ -76,7 +76,7 @@ class Event internal constructor(owner: Scope, code: Int) : ScopeEvent(owner, co
     }
 }
 
-/** An event with one value: `val onAddToCart = eventOf(2, FormParam.int("p.quantity"))`. */
+/** An event with one value: `val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))`. */
 class EventOf<T> internal constructor(owner: Scope, code: Int, private val param: FormParam<T>) :
     ScopeEvent(owner, code, listOf(param)), ActionOf<T> {
     @Volatile
@@ -103,7 +103,7 @@ class EventOf<T> internal constructor(owner: Scope, code: Int, private val param
     }
 }
 
-/** An event with two values: `val onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))`. */
+/** An event with two values: `val onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`. */
 class EventOf2<T, U> internal constructor(
     owner: Scope,
     code: Int,

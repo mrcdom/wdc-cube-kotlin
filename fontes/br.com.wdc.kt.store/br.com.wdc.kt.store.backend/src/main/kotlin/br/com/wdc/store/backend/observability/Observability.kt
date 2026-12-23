@@ -94,7 +94,7 @@ class Observability(
         val listening = remoteApps.onMessage { nanos, isFailure ->
             (if (isFailure) failed else ok).record(nanos, TimeUnit.NANOSECONDS)
         }
-        cleanUp.push { listening.close() }
+        cleanUp.push { listening.remove() }
     }
 
     private fun bindCluster(registry: MeterRegistry) {

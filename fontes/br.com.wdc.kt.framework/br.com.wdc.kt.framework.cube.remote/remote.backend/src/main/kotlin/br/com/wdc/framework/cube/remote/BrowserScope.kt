@@ -10,7 +10,7 @@ import br.com.wdc.framework.cube.ScopeValue
 /**
  * The browser tab of the remote client: the page frame around the root view (the alert) and the client's own events
  * (start, history, keep-alive, the alert's OK). It belongs to the remote backend: the application's presenters know
- * nothing of it. Its view is the client's top one, instance 0 ([RemoteBrowserPresenter.VSID]).
+ * nothing of it. Its view is the client's top one, instance 0 ([RemoteBrowserPresenter.BROWSER_VSID]).
  */
 class BrowserScope : Scope() {
 
@@ -20,10 +20,10 @@ class BrowserScope : Scope() {
     }
 
     /** The alert on screen, or none. */
-    var alertMessage: BrowserAlert? by field(null)
+    var alertMessage: BrowserAlert? by prop(null)
 
     /** The application's root scope: goes out as "contentViewId". */
-    var content: Scope? by field(null)
+    var content: Scope? by prop(null)
 
     /** The alert on screen was dismissed. */
     val onAlertOk: Event = event(1)
@@ -32,10 +32,10 @@ class BrowserScope : Scope() {
     val onKeepAlive: Event = event(2)
 
     /** The page started, at an address. */
-    val onStart: EventOf<String?> = eventOf(-1, FormParam.string("p.path"))
+    val onStart: EventOf<String?> = eventOf(-1, FormParam.asString("p.path"))
 
     /** The browser's address changed (back, forward, a typed address). */
-    val onHistoryChanged: EventOf<String?> = eventOf(-2, FormParam.string("p.path"))
+    val onHistoryChanged: EventOf<String?> = eventOf(-2, FormParam.asString("p.path"))
 }
 
 /** An alert of the browser tab: the client turns [id] and [args] into its text (-1 = unexpected error). */

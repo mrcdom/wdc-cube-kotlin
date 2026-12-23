@@ -90,9 +90,9 @@ class RemoteDataSecurityTest {
         assertFalse(TEST_SECURITY.isSessionId(id.substringBefore('.') + ".forged"))
         assertFalse(TEST_SECURITY.isSessionId("no-signature"))
 
-        val signature = TEST_SECURITY.sign("home?pr-id=1")
-        assertTrue(TEST_SECURITY.verify("home?pr-id=1", signature))
-        assertFalse(TEST_SECURITY.verify("home?pr-id=2", signature))
+        val signature = TEST_SECURITY.signAddress("home?pr-id=1")
+        assertTrue(TEST_SECURITY.verifyAddress("home?pr-id=1", signature))
+        assertFalse(TEST_SECURITY.verifyAddress("home?pr-id=2", signature))
     }
 
     @Test

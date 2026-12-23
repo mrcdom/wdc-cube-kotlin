@@ -18,8 +18,8 @@ class CartScope : Scope() {
     var rows: List<CartItemScope> by scopes()
 
     /** The cart's total, computed here, not by the views. */
-    var total: Double by field(0.0)
-    var error: ScopeError<Message>? by field(null)
+    var total: Double by prop(0.0)
+    var error: ScopeError<Message>? by prop(null)
 
     val onBuy: Event = event(1)
     val onOpenProducts: Event = event(3)
@@ -34,12 +34,12 @@ class CartItemScope : Scope() {
     }
 
     /** The product of the row. */
-    var id: Long by field(0L)
-    var name: String? by field(null)
-    var image: String? by field(null)
-    var price: Double by field(0.0)
-    var quantity: Int by field(0)
+    var id: Long by prop(0L)
+    var name: String? by prop(null)
+    var image: String? by prop(null)
+    var price: Double by prop(0.0)
+    var quantity: Int by prop(0)
 
     val onRemove: Event = event(1)
-    val onModifyQuantity: EventOf<Int?> = eventOf(2, FormParam.int("p.quantity"))
+    val onModifyQuantity: EventOf<Int?> = eventOf(2, FormParam.asInt("p.quantity"))
 }

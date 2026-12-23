@@ -35,9 +35,9 @@ object PurchaseApiImpls {
     private val purchases: PurchaseRepository get() = PurchaseRepository.BEAN.get()
 
     fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
-        on(PurchasesPageQuery) { action -> page(requireCaller().userId, action) }
-        on(ReceiptQuery) { action -> receipt(requireCaller().userId, action.purchaseId) }
-        on(PurchaseCreate) { action -> create(requireCaller().userId, action.checkout) }
+        register(PurchasesPageQuery) { action -> page(requireCaller().userId, action) }
+        register(ReceiptQuery) { action -> receipt(requireCaller().userId, action.purchaseId) }
+        register(PurchaseCreate) { action -> create(requireCaller().userId, action.checkout) }
     }
 
     private suspend fun page(userId: Long, action: PurchasesPageQuery): PurchasePage {

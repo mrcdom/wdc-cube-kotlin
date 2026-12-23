@@ -250,7 +250,7 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 - **`event`**: list of `vsid:eventCode` (which view and which action)
 - **`vsid`**: view instance identifier (`hexVID:instanceNumber`)
 - **`storage`**: only in the first message after a handshake — what the page keeps, by scope, each value ciphered with the connection's key (above)
-- **Form data**: indexed by `vsid`; a field the view marks as secret (`setFormField(vsid, name, value, secret = true)` in both bridges) is ciphered when its request goes out, with the key of the socket it goes on — sent again after a reconnection, it is ciphered again
+- **Form data**: indexed by `vsid`; a field the view marks as secret (`setSecretFormField(vsid, name, value)` in both bridges) is ciphered when its request goes out, with the key of the socket it goes on — sent again after a reconnection, it is ciphered again
 
 ### Server → Client (Scope Response)
 
@@ -367,14 +367,14 @@ The event codes live in the scope, which declares each event with how to read it
 ```kotlin
 // ProductScope
 val onOpenProducts = event(1)
-val onAddToCart = eventOf(2, FormParam.int("p.quantity"))
+val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))
 
 // ProductPresenter
 scope.onOpenProducts.bind { onOpenProducts() }
 scope.onAddToCart.bind { onAddToCart(it) }
 ```
 
-The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.string("p.userName"), FormParam.ciphered("p.password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. `onEnter` keeps the user name it receives in the scope, so a failed sign-in still shows what was typed.
+The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. `onEnter` keeps the user name it receives in the scope, so a failed sign-in still shows what was typed.
 
 The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose events (the alert's OK, the keep-alive, the start and the history's changes) `RemoteBrowserPresenter` binds like any presenter; the presentation knows nothing of it.
 

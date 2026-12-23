@@ -14,8 +14,8 @@ import kotlin.test.assertTrue
 class DialogsTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
-        var dialog: Scope? by keptField(null)
+        var content: Scope? by prop(null)
+        var dialog: Scope? by keptProp(null)
     }
 
     private class App : CubeApplication(listOf(ROOT, PAGE, OTHER)) {

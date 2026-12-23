@@ -29,13 +29,13 @@ class ActionTest {
     }
 
     private class ShopScope : Scope() {
-        var count: Int by field(0)
+        var count: Int by prop(0)
         val onAdd = event(1)
-        val onSet = eventOf(2, FormParam.int("p.count"))
-        val onMove = eventOf2(3, FormParam.long("p.id"), FormParam.int("p.to"))
+        val onSet = eventOf(2, FormParam.asInt("p.count"))
+        val onMove = eventOf2(3, FormParam.asLong("p.id"), FormParam.asInt("p.to"))
         val onFail = event(4)
-        val onSecret = eventOf2(5, FormParam.string("name"), FormParam.ciphered("secret"))
-        val onPlace = eventOf3(6, FormParam.long("p.id"), FormParam.int("p.row"), FormParam.string("p.note"))
+        val onSecret = eventOf2(5, FormParam.asString("name"), FormParam.ciphered("secret"))
+        val onPlace = eventOf3(6, FormParam.asLong("p.id"), FormParam.asInt("p.row"), FormParam.asString("p.note"))
     }
 
     private class ShopPresenter(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {

@@ -9,7 +9,7 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
  * `equals` of its own), since that is how the field tells a change. No error is `null`: there is no code 0.
  *
  * ```kotlin
- * var error: ScopeError<Message>? by field(null)            // in the scope
+ * var error: ScopeError<Message>? by prop(null)            // in the scope
  *
  * scope.error = ScopeError(3, Message.errorCartEmptyPurchase()) // in the presenter
  * scope.error = null

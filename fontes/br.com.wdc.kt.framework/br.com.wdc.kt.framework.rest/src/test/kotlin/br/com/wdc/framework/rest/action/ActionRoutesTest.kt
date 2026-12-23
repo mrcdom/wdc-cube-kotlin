@@ -55,7 +55,7 @@ class ActionRoutesTest {
         override suspend fun send(call: ApiCall): ApiAnswer {
             val builder = HttpRequest.newBuilder(URI(server.baseUrl + call.uri))
                 .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
-            if (call.method.writes) builder.header("X-Request-Id", requestId())
+            if (call.method.isWrite) builder.header("X-Request-Id", requestId())
             if (!call.public) token?.let { builder.header("Authorization", "Bearer $it") }
             val body = call.body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody()
             if (call.body != null) builder.header("Content-Type", "application/json")
@@ -249,7 +249,7 @@ class ActionRoutesTest {
     @Test
     fun onlyAPublicAction_isDescribedAsNeedingNoCredentials() {
         // each operation says its own: the bearer token on one that needs a session, nothing on a public one
-        assertEquals("bearerAuth", operation("/api/orders", "post")["security"].asJsonArray[0].asJsonObject.keySet().single())
+        assertEquals("bearer", operation("/api/orders", "post")["security"].asJsonArray[0].asJsonObject.keySet().single())
         assertEquals(1, operation("/api/orders/{orderId}", "get")["security"].asJsonArray.size())
         assertEquals(null, operation("/api/catalog", "get")["security"], "public")
     }

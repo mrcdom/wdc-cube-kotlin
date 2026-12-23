@@ -12,7 +12,7 @@ class ShopImpls {
     var undeclared = false
 
     val registry = ApiRegistry<String>().apply {
-        on(PlaceOrder) { action ->
+        register(PlaceOrder) { action ->
             placed++
             if (offline) throw OfflineException(null)
             if (failing) error("a bug")
@@ -24,19 +24,19 @@ class ShopImpls {
             header("X-Order", id.toString())
             id
         }
-        on(OrderQuery) { action ->
+        register(OrderQuery) { action ->
             orders[action.orderId]?.takeIf { it.customer == caller } ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
         }
-        on(OrdersQuery) { action ->
+        register(OrdersQuery) { action ->
             orders.filter { (id, order) ->
                 order.customer == caller && (action.item == null || action.item in order.items) && (action.ids.isEmpty() || id in action.ids)
             }.values.toList()
         }
-        on(OrderForget) { action ->
+        register(OrderForget) { action ->
             if (orders[action.orderId]?.customer == caller) orders.remove(action.orderId)
         }
-        on(CatalogQuery) { listOf("coffee maker", "ball") }
-        on(LogoQuery) { byteArrayOf(1, 2, 3) }
+        register(CatalogQuery) { listOf("coffee maker", "ball") }
+        register(LogoQuery) { byteArrayOf(1, 2, 3) }
         requireExactly(ORDER_CONTRACTS)
     }
 

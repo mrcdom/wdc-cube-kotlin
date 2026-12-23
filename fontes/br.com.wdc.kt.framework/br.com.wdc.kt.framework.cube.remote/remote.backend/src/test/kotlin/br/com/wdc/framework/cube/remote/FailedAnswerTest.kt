@@ -32,7 +32,7 @@ class FailedAnswerTest {
             const val CLASS_ID = "fa0000000001"
         }
 
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     private class PanelScope : Scope() {
@@ -40,7 +40,7 @@ class FailedAnswerTest {
             const val CLASS_ID = "fa0000000002"
         }
 
-        var name: String? by field(null)
+        var name: String? by prop(null)
     }
 
     /** A scope whose writing fails while [broken] is set. */

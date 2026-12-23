@@ -16,9 +16,9 @@ class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope(
         const val CLASS_ID = "5d1c8e3a9f27"
     }
 
-    var title: M? by field(title)
+    var title: M? by prop(title)
         internal set
-    var message: M by field(message)
+    var message: M by prop(message)
         internal set
 
     /** Yes: bound by [Dialogs], and by nobody else. */
@@ -41,11 +41,11 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
         const val CLASS_ID = "a84f2b6c03d9"
     }
 
-    var severity: AlertSeverity by field(severity)
+    var severity: AlertSeverity by prop(severity)
         internal set
-    var title: M? by field(title)
+    var title: M? by prop(title)
         internal set
-    var message: M by field(message)
+    var message: M by prop(message)
         internal set
 
     /** Closed: bound by [Dialogs], and by nobody else. */
@@ -58,7 +58,7 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  * through it:
  *
  * ```kotlin
- * var dialog: Scope? by keptField(null)                                // in the root scope
+ * var dialog: Scope? by keptProp(null)                                // in the root scope
  * val dialogs = Dialogs<Message>(this) { rootScope.dialog = it }       // in the application
  *
  * app.dialogs.confirm(this, Message.removeItemQuestion(name)) { yes ->  // in a presenter
@@ -66,7 +66,7 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  * }
  * ```
  *
- * The field is kept ([Scope.keptField]): the dialogs are not part of what a failed navigation gives back. A dialog asked
+ * The field is kept ([Scope.keptProp]): the dialogs are not part of what a failed navigation gives back. A dialog asked
  * inside a navigation comes once the navigation is accepted ([CubeApplication.afterCommit]); one that fails asks
  * nothing. Ask from an action or a navigation of the presenter, in the turn of the actions.
  *

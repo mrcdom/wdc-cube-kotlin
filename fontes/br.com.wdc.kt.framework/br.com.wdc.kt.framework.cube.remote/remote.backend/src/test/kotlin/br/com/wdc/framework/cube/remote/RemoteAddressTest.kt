@@ -25,10 +25,10 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
             const val CLASS_ID = "ad0123456789"
         }
 
-        var showing: String? by field(null)
+        var showing: String? by prop(null)
 
         /** Derived from [showing], once per paint cycle. */
-        var title: String? by field(null)
+        var title: String? by prop(null)
     }
 
     private class PlacePresenter(app: LibraryApplication, private val name: String) :
@@ -147,7 +147,7 @@ class RemoteAddressTest {
 
     /** The browser went back or forward to [address]: -2 on the browser's view. */
     private fun historyChangedTo(address: String) {
-        val browser = RemoteBrowserPresenter.VSID
+        val browser = RemoteBrowserPresenter.BROWSER_VSID
         send(mapOf("event" to listOf("$browser:-2"), browser to mapOf("p.path" to address)))
     }
 
@@ -178,8 +178,8 @@ class RemoteAddressTest {
 
     @Test
     fun theMessageTheSessionIsMadeFrom_goesWhereItsAddressSays_once_thoughItCarriesThePagesStart() {
-        val browser = RemoteBrowserPresenter.VSID
-        val shelf = "shelf?sign=" + TEST_SECURITY.sign("shelf")
+        val browser = RemoteBrowserPresenter.BROWSER_VSID
+        val shelf = "shelf?sign=" + TEST_SECURITY.signAddress("shelf")
 
         send(mapOf("event" to listOf("$browser:-1"), browser to mapOf("p.path" to shelf)))
 

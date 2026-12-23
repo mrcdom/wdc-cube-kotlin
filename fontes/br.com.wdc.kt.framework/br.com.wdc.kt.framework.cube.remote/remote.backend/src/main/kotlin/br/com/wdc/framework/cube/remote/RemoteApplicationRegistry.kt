@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -39,7 +40,7 @@ class RemoteApplicationRegistry(
          */
         internal fun initialPath(request: Map<String, Any?>): String? {
             @Suppress("UNCHECKED_CAST")
-            val form = request[RemoteBrowserPresenter.VSID] as? Map<String, Any?>
+            val form = request[RemoteBrowserPresenter.BROWSER_VSID] as? Map<String, Any?>
             return (form?.get("p.path") as? String)?.takeIf { it.isNotBlank() }
                 ?: (request["path"] as? String)?.takeIf { it.isNotBlank() }
         }
@@ -122,11 +123,11 @@ class RemoteApplicationRegistry(
      * Calls [listener] with the id of each session made here ([getOrCreate]), and of each one whose client connected
      * to it again ([arrived]). With several instances, a session made
      * here under an id another instance knows means the client moved here: that one can let go of its own
-     * ([releaseIdle]). Closing the result stops it.
+     * ([releaseIdle]). Removing the result ([Registration.remove]) stops it.
      */
-    fun onCreated(listener: (id: String) -> Unit): AutoCloseable {
+    fun onCreated(listener: (id: String) -> Unit): Registration {
         createdListeners += listener
-        return AutoCloseable { createdListeners -= listener }
+        return Registration { createdListeners -= listener }
     }
 
     private fun create(id: String, request: Map<String, Any?>): RemoteApplication {
@@ -183,11 +184,11 @@ class RemoteApplicationRegistry(
 
     /**
      * Calls [listener] after each client message the transport handled, with how long it took and whether it failed
-     * (unreadable, or an error while answering): for metrics. Closing the result stops it.
+     * (unreadable, or an error while answering): for metrics. Removing the result ([Registration.remove]) stops it.
      */
-    fun onMessage(listener: (nanos: Long, failed: Boolean) -> Unit): AutoCloseable {
+    fun onMessage(listener: (nanos: Long, failed: Boolean) -> Unit): Registration {
         messageListeners += listener
-        return AutoCloseable { messageListeners -= listener }
+        return Registration { messageListeners -= listener }
     }
 
     /** Told by the transport ([onMessage]): a client message took [nanos] to handle. */

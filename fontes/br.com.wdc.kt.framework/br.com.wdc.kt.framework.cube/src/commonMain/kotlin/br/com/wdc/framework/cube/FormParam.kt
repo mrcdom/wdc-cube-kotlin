@@ -4,7 +4,7 @@ import br.com.wdc.framework.commons.lang.CoerceUtils
 
 /**
  * One value an event reads from the form data a remote view sends with it: the name it goes by and how it converts.
- * The scope declares it with the event (`val onAddToCart = eventOf(2, FormParam.int("p.quantity"))`, [Scope.eventOf]).
+ * The scope declares it with the event (`val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))`, [Scope.eventOf]).
  * A [ciphered] one (a password) comes ciphered with the key of the client's connection, and the application deciphers
  * it ([CubeApplication.decipherClientValue]): it is read only as the event's argument, never kept in the scope.
  */
@@ -40,9 +40,9 @@ class FormParam<T> private constructor(
     }
 
     companion object {
-        fun long(name: String): FormParam<Long?> = of(name) { CoerceUtils.asLong(it) }
-        fun int(name: String): FormParam<Int?> = of(name) { CoerceUtils.asInteger(it) }
-        fun string(name: String): FormParam<String?> = of(name) { CoerceUtils.asString(it) }
+        fun asLong(name: String): FormParam<Long?> = of(name) { CoerceUtils.asLong(it) }
+        fun asInt(name: String): FormParam<Int?> = of(name) { CoerceUtils.asInteger(it) }
+        fun asString(name: String): FormParam<String?> = of(name) { CoerceUtils.asString(it) }
 
         /** A value with its own conversion. */
         fun <T> of(name: String, decode: (Any?) -> T): FormParam<T> = FormParam(name, false) { _, value -> decode(value) }

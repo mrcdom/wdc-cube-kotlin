@@ -54,6 +54,6 @@ class UnexpectedErrorToastTest {
     @Test
     fun theBrowsersAlert_isNotUsedForIt() {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
-        assertFalse("alertMessage" in write(app.remote.browser.scope, RemoteBrowserPresenter.VSID))
+        assertFalse("alertMessage" in write(app.remote.browser.scope, RemoteBrowserPresenter.BROWSER_VSID))
     }
 }

@@ -21,12 +21,12 @@ class HomeScope : Scope() {
     }
 
     /** The scope of the place below the home (product, cart, receipt), or none. */
-    var content: Scope? by field(null)
-    var productsPanel: ProductsPanelScope? by field(null)
-    var purchasesPanel: PurchasesPanelScope? by field(null)
-    var nickName: String? by field(null)
-    var cartItemCount: Int by field(0)
-    var error: ScopeError<Message>? by field(null)
+    var content: Scope? by prop(null)
+    var productsPanel: ProductsPanelScope? by prop(null)
+    var purchasesPanel: PurchasesPanelScope? by prop(null)
+    var nickName: String? by prop(null)
+    var cartItemCount: Int by prop(0)
+    var error: ScopeError<Message>? by prop(null)
 
     val onExit: Event = event(1)
     val onOpenCart: Event = event(2)
@@ -40,9 +40,9 @@ class ProductsPanelScope : Scope() {
         const val CLASS_ID = "a1b2c3d4e5f6"
     }
 
-    var products: List<ProductInfo>? by field(null)
+    var products: List<ProductInfo>? by prop(null)
 
-    val onOpenProduct: EventOf<Long?> = eventOf(1, FormParam.long("p.productId"))
+    val onOpenProduct: EventOf<Long?> = eventOf(1, FormParam.asLong("p.productId"))
 }
 
 /** The home's purchases panel: one page of the user's statement. */
@@ -53,12 +53,12 @@ class PurchasesPanelScope : Scope() {
         const val CLASS_ID = "b3c4d5e6f7a8"
     }
 
-    var purchases: List<PurchaseInfo> by field(emptyList())
-    var page: Int by field(0)
-    var pageSize: Int by field(-1)
-    var totalCount: Int by field(0)
+    var purchases: List<PurchaseInfo> by prop(emptyList())
+    var page: Int by prop(0)
+    var pageSize: Int by prop(-1)
+    var totalCount: Int by prop(0)
 
-    val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.long("p.purchaseId"))
-    val onPageChange: EventOf<Int?> = eventOf(2, FormParam.int("p.page"))
-    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.int("p.capacity"))
+    val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.asLong("p.purchaseId"))
+    val onPageChange: EventOf<Int?> = eventOf(2, FormParam.asInt("p.page"))
+    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.asInt("p.capacity"))
 }

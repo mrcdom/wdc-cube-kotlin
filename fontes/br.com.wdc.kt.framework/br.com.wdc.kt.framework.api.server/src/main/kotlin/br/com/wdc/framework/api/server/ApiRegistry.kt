@@ -54,7 +54,7 @@ class ApiRegistry<P : Any> {
      *   because some of its work must stay even when it fails (a refused sign-in still counts the failure and spends
      *   the nonce)
      */
-    fun <A : ApiAction<O>, B, O> on(contract: ActionContract<A, B, O>, ownTransactions: Boolean = false, impl: ApiImpl<P, A, B>) {
+    fun <A : ApiAction<O>, B, O> register(contract: ActionContract<A, B, O>, ownTransactions: Boolean = false, impl: ApiImpl<P, A, B>) {
         require(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
         impls[contract] = Entry(contract, impl as ApiImpl<P, Any?, Any?>, ownTransactions)

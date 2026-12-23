@@ -110,7 +110,7 @@ class PendingLoadsTest {
 
     /** The bridges' keep-alive: event 2 of the browser's view, nothing the user did. */
     private fun keepAlive(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(
-        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.VSID}:2")),
+        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2")),
     )
 
     /** A ping, answered with whatever is owed. */

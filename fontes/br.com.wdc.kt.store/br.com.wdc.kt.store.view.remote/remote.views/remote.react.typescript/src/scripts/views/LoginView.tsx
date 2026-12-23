@@ -167,7 +167,7 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
     const password = this.pwdInputRef.current?.value ?? ''
     bridge.setFormField(vsid, 'p.userName', userName)
     // a secret: the bridge ciphers it with the session's key when the request goes out
-    bridge.setFormField(vsid, 'p.password', password, true)
+    bridge.setSecretFormField(vsid, 'p.password', password)
     bridge.submit(vsid, ON_ENTER)
   }
 

@@ -38,7 +38,7 @@ class SessionTakenOverTest {
 
         newApp("told-once")
         newApp("told-once")
-        listening.close()
+        listening.remove()
         newApp("not-told")
 
         assertEquals(listOf("told-once"), created)
@@ -70,12 +70,16 @@ class SessionTakenOverTest {
     @Test
     fun aSessionMadeHere_isToldAsSoonAsItIsMade_andNotWhenItIsOnlyFound() {
         val created = ArrayList<String>()
-        registry.onCreated { created += it }.use {
-            newApp("told-at-once")
-            assertEquals(listOf("told-at-once"), created)
+        registry.onCreated { created += it }.let { listening ->
+            try {
+                newApp("told-at-once")
+                assertEquals(listOf("told-at-once"), created)
 
-            newApp("told-at-once")
-            assertEquals(listOf("told-at-once"), created)
+                newApp("told-at-once")
+                assertEquals(listOf("told-at-once"), created)
+                    } finally {
+                listening.remove()
+            }
         }
     }
 
@@ -102,7 +106,7 @@ class RegistryMessagesTest {
 
         registry.messageHandled(nanos = 5, failed = false)
         registry.messageHandled(nanos = 7, failed = true)
-        listening.close()
+        listening.remove()
         registry.messageHandled(nanos = 9, failed = false)
 
         assertEquals(listOf(5L to false, 7L to true), told)

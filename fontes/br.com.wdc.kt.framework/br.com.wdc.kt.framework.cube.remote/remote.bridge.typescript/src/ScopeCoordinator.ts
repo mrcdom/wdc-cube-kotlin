@@ -312,17 +312,26 @@ export class ScopeCoordinator {
     this.contextExchanger.submit(oldFormMap, vsid, eventId, true)
   }
 
+  /** Sets a form field of a view for the next request. */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+    this.formDataOf(vsid)[fieldName] = fieldValue
+  }
+
   /**
-   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
-   * session's key: it is ciphered when its request goes out, with the key of that socket.
+   * Sets a secret form field of a view (a password) for the next request: it travels ciphered with the session's key,
+   * when its request goes out, with the key of that socket.
    */
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
+  setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
+    this.formDataOf(vsid)[fieldName] = new SecretValue(fieldValue)
+  }
+
+  private formDataOf(vsid: string): Record<string, unknown> {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = secret ? new SecretValue(String(fieldValue)) : fieldValue
+    return formData
   }
 
   readonly assureContextExchangerIsConnected = () => {

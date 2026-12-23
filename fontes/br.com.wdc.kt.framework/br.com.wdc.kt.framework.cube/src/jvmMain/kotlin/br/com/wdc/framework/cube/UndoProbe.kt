@@ -22,7 +22,7 @@ import kotlin.reflect.KClass
  * tokens of the loads), the classes of the JDK, Kotlin and kotlinx other than collections, nor what [stopAt] names
  * (a service a presenter holds in a field): those it compares by identity. A lambda is compared by where it was
  * written and by the identity of what it captured, so the same method reference made again is the same. A kept field
- * ([Scope.keptField]) is left out: a failed navigation leaves it on purpose.
+ * ([Scope.keptProp]) is left out: a failed navigation leaves it on purpose.
  *
  * Each navigation runs twice, the trial included: what it does outside the scopes (a call to a server, a fault armed
  * to fire once) happens twice. Use it with services that allow it. Not for production: it reads private fields by

@@ -22,7 +22,7 @@ class ScopeErrorTest {
     }
 
     private class FormScope : Scope() {
-        var error: ScopeError<Text>? by field(null)
+        var error: ScopeError<Text>? by prop(null)
     }
 
     @Test
@@ -48,7 +48,7 @@ class ScopeErrorTest {
     }
 
     private class PlainScope : Scope() {
-        var error: ScopeError<String>? by field(null)
+        var error: ScopeError<String>? by prop(null)
     }
 
     @Test

@@ -215,7 +215,7 @@ class ApiInvokerTest {
         var required = 0
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
-        val registry = ApiRegistry<String>().apply { on(PlaceOrder, ownTransactions = true) { 7L } }
+        val registry = ApiRegistry<String>().apply { register(PlaceOrder, ownTransactions = true) { 7L } }
         val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)

@@ -24,8 +24,8 @@ final enum class br.com.wdc.framework.api/HttpMethod : kotlin/Enum<br.com.wdc.fr
 
     final val entries // br.com.wdc.framework.api/HttpMethod.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.api/HttpMethod> // br.com.wdc.framework.api/HttpMethod.entries.<get-entries>|<get-entries>#static(){}[0]
-    final val writes // br.com.wdc.framework.api/HttpMethod.writes|{}writes[0]
-        final fun <get-writes>(): kotlin/Boolean // br.com.wdc.framework.api/HttpMethod.writes.<get-writes>|<get-writes>(){}[0]
+    final val isWrite // br.com.wdc.framework.api/HttpMethod.isWrite|{}isWrite[0]
+        final fun <get-isWrite>(): kotlin/Boolean // br.com.wdc.framework.api/HttpMethod.isWrite.<get-isWrite>|<get-isWrite>(){}[0]
 
     final fun valueOf(kotlin/String): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/HttpMethod.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<br.com.wdc.framework.api/HttpMethod> // br.com.wdc.framework.api/HttpMethod.values|values#static(){}[0]
@@ -166,14 +166,18 @@ final class <#A: kotlin/Any> br.com.wdc.framework.api/ParamType { // br.com.wdc.
 final class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionAnswer { // br.com.wdc.framework.api/ActionAnswer|null[0]
     constructor <init>(br.com.wdc.framework.api/JsonCodec<#A>, kotlin.reflect/KType) // br.com.wdc.framework.api/ActionAnswer.<init>|<init>(br.com.wdc.framework.api.JsonCodec<1:0>;kotlin.reflect.KType){}[0]
 
-    final val bytes // br.com.wdc.framework.api/ActionAnswer.bytes|{}bytes[0]
-        final fun <get-bytes>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.bytes.<get-bytes>|<get-bytes>(){}[0]
     final val codec // br.com.wdc.framework.api/ActionAnswer.codec|{}codec[0]
         final fun <get-codec>(): br.com.wdc.framework.api/JsonCodec<#A> // br.com.wdc.framework.api/ActionAnswer.codec.<get-codec>|<get-codec>(){}[0]
+    final val isBytes // br.com.wdc.framework.api/ActionAnswer.isBytes|{}isBytes[0]
+        final fun <get-isBytes>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.isBytes.<get-isBytes>|<get-isBytes>(){}[0]
+    final val isNone // br.com.wdc.framework.api/ActionAnswer.isNone|{}isNone[0]
+        final fun <get-isNone>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.isNone.<get-isNone>|<get-isNone>(){}[0]
     final val type // br.com.wdc.framework.api/ActionAnswer.type|{}type[0]
         final fun <get-type>(): kotlin.reflect/KType // br.com.wdc.framework.api/ActionAnswer.type.<get-type>|<get-type>(){}[0]
-    final val void // br.com.wdc.framework.api/ActionAnswer.void|{}void[0]
-        final fun <get-void>(): kotlin/Boolean // br.com.wdc.framework.api/ActionAnswer.void.<get-void>|<get-void>(){}[0]
+
+    final object Companion { // br.com.wdc.framework.api/ActionAnswer.Companion|null[0]
+        final fun none(): br.com.wdc.framework.api/ActionAnswer<kotlin/Unit> // br.com.wdc.framework.api/ActionAnswer.Companion.none|none(){}[0]
+    }
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionBody { // br.com.wdc.framework.api/ActionBody|null[0]
@@ -487,5 +491,4 @@ final object br.com.wdc.framework.api/Codecs { // br.com.wdc.framework.api/Codec
     final fun isNull(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): kotlin/Boolean // br.com.wdc.framework.api/Codecs.isNull|isNull(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
 }
 
-final fun br.com.wdc.framework.api/noAnswer(): br.com.wdc.framework.api/ActionAnswer<kotlin/Unit> // br.com.wdc.framework.api/noAnswer|noAnswer(){}[0]
 final inline fun <#A: reified kotlin/Any?> br.com.wdc.framework.api/answer(br.com.wdc.framework.api/JsonCodec<#A>): br.com.wdc.framework.api/ActionAnswer<#A> // br.com.wdc.framework.api/answer|answer(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]
