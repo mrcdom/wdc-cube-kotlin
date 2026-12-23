@@ -134,8 +134,11 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         } else {
             // the change was taken as asked: an earlier message about the cart no longer applies
             scope.error = null
-            pendingErrorClear?.remove()
-            pendingErrorClear = null
+            // as the timer is swapped: once the navigation is accepted, if one runs, which a failure would undo
+            app.afterCommit {
+                pendingErrorClear?.remove()
+                pendingErrorClear = null
+            }
         }
     }
 

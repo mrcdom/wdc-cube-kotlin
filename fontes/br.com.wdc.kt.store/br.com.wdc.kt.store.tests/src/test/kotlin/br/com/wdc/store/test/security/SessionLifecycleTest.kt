@@ -27,7 +27,10 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -202,6 +205,31 @@ class AppSessionLifecycleTest {
         // nothing is left waiting: the user signs in again
         withTimeout(5_000) { signIn() }
         assertNotNull(app.subject)
+    }
+
+    @Test
+    fun aRefusalThatArrivesAfterTheRelease_doesNothing(): Unit = runBlocking {
+        val home = signIn()
+        val token = persistentStore.get(StoreApplication.AUTH_TOKEN_KEY)
+        val asked = CompletableDeferred<Unit>()
+        val released = CompletableDeferred<Unit>()
+        app.actions = app.runnerFor {
+            asked.complete(Unit)
+            runBlocking { released.await() }
+            throw ApiException(Api.Error.SESSION_EXPIRED)
+        }
+        val pending = launch(Dispatchers.Default) {
+            runCatching { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+        }
+        withTimeout(5_000) { asked.await() }
+        val before = app.navigationsStarted
+        app.release()
+        released.complete(Unit)
+        withTimeout(5_000) { pending.join() }
+        delay(100)
+
+        assertEquals(before, app.navigationsStarted, "no way to the login")
+        assertEquals(token, persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "the persistent sign-in stays, for the next run")
     }
 
     @Test

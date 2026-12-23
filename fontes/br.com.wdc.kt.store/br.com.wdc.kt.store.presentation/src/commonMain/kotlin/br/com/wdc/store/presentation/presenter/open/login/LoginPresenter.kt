@@ -97,6 +97,8 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
         val signedIn = try {
             app.signIn(userName = userName ?: "", password = password)
+        } catch (caught: CancellationException) {
+            throw caught
         } catch (caught: Exception) {
             scope.loading = false
             when {

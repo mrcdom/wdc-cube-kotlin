@@ -6,6 +6,7 @@ import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
 import java.math.BigDecimal
 import java.sql.Connection
@@ -74,6 +75,8 @@ object DBReset {
             }
         }
 
+        // the images this instance read are of the products just deleted
+        ProductImageCache.clear()
         StoreRepositoryBootstrap.overConnection(c, DBCreate.detectDialect(c)) { repositories -> seed(c, repositories) }
     }
 

@@ -125,8 +125,13 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         if (ids.isEmpty()) {
             return 0
         }
-        dsl.deleteFrom(EN_PURCHASEITEM).where(EN_PURCHASEITEM.PURCHASEID.`in`(ids)).execute()
-        return dsl.deleteFrom(EN_PURCHASE).where(EN_PURCHASE.ID.`in`(ids)).execute()
+        // in parts: a statement holds a bounded number of parameters (PostgreSQL's driver, 32767)
+        var deleted = 0
+        for (part in ids.chunked(DELETE_PART)) {
+            dsl.deleteFrom(EN_PURCHASEITEM).where(EN_PURCHASEITEM.PURCHASEID.`in`(part)).execute()
+            deleted += dsl.deleteFrom(EN_PURCHASE).where(EN_PURCHASE.ID.`in`(part)).execute()
+        }
+        return deleted
     }
 
     override suspend fun count(criteria: PurchaseCriteria): Int =
@@ -155,6 +160,9 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     }
 
     companion object {
+        /** How many purchases one delete names. */
+        internal const val DELETE_PART = 1000
+
         /**
          * What a query that starts from the purchases must not be asked for.
          *

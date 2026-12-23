@@ -45,10 +45,11 @@ class DBCreate {
 
         val existing = loadExistingTables(conn)
 
+        // two instances that start together on an empty database may both come here
         if ("EN_MIGRATION_LOG" !in existing) {
             conn.execute(
                 """
-                CREATE TABLE EN_MIGRATION_LOG (
+                CREATE TABLE IF NOT EXISTS EN_MIGRATION_LOG (
                     ID BIGINT NOT NULL,
                     SCRIPT_NAME VARCHAR(255) NOT NULL,
                     STEP_NAME VARCHAR(255) NOT NULL,

@@ -21,7 +21,7 @@ val onRemove = event(1)
 val onModifyQuantity = eventOf(2, FormParam.int("p.quantity"))
 
 // LoginScope
-val onEnter = eventOf2(1, FormParam.string("userName"), FormParam.ciphered("password"))
+val onEnter = eventOf2(1, FormParam.asString("userName"), FormParam.ciphered("password"))
 ```
 
 `event`, `eventOf` and `eventOf2` make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`), which are an `Action`, an `ActionOf<T>` and an `ActionOf2<T, U>`: the views call them as before (`scope.onRemove()`). A scope refuses a code declared twice.

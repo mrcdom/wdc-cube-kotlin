@@ -246,6 +246,21 @@ abstract class AbstractPurchaseRepositoryTest {
         assertEquals(1, purchaseItemRepo().count(PurchaseItemCriteria()))
     }
 
+    /** More purchases than one statement names (1000 a part): they all go, in parts. */
+    @Test
+    fun deleteOfManyPurchases_takesThemAll() = runBlocking {
+        val many = 1_005
+        repeat(many) {
+            val purchase = Purchase()
+            purchase.buyDate = Clock.System.now()
+            purchase.user = User().also { it.id = DBReset.JOHN_DOE_ID }
+            assertTrue(repo().insert(purchase))
+        }
+        assertEquals(many, repo().delete(PurchaseCriteria().withUserId(DBReset.JOHN_DOE_ID)))
+        assertEquals(0, repo().count(PurchaseCriteria().withUserId(DBReset.JOHN_DOE_ID)))
+        assertEquals(2, repo().count(PurchaseCriteria()))
+    }
+
     @Test
     fun deleteNonExistent_returnsZero() = runBlocking {
         val deleted = repo().delete(PurchaseCriteria().withPurchaseId(Long.MAX_VALUE))
