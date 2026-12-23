@@ -81,12 +81,18 @@ class RestApi private constructor(builder: Builder) {
         val protect = builder.securityConfig?.protectUnmatched == true
         UNMATCHED_METHODS.map { method ->
             RestRoute(method, prefix.trimEnd('/') + "/<rest>", null, !protect, false, { null }, true) { call ->
-                val path = call.http.path()
-                val elsewhere = routes.any { route -> route.method != method && pathPattern(route.path).matches(path) }
-                throw ApiException(if (elsewhere) Api.Error.METHOD_NOT_ALLOWED else Api.Error.NOT_FOUND)
+                val allowed = allowedMethods(call.http.path())
+                if (allowed.isEmpty()) throw ApiException(Api.Error.NOT_FOUND)
+                // the methods the path has, as HTTP asks of a 405, and as the Java framework sends them
+                call.http.header("Allow", allowed.joinToString(", "))
+                throw ApiException(Api.Error.METHOD_NOT_ALLOWED)
             }
         }
     }
+
+    /** The methods the routes have for [path], in alphabetical order: the `Allow` header of a 405. */
+    private fun allowedMethods(path: String): List<String> =
+        routes.filter { route -> pathPattern(route.path).matches(path) }.map { it.method.uppercase() }.toSortedSet().toList()
 
     private val befores = builder.befores.toList()
     private val afters = builder.afters.toList()
@@ -411,7 +417,7 @@ class RestApi private constructor(builder: Builder) {
          * `api.METHOD_NOT_ALLOWED` for a path a route has under another method —, through the exception map. Installed
          * after every route, the most specific prefix first, so no route is ever shadowed. They cover `GET`, `POST`,
          * `PUT`, `PATCH` and `DELETE` (not `HEAD`, `OPTIONS` or `TRACE`), and are public unless the security's
-         * `protectUnmatched` is on. The 405 has no `Allow` header.
+         * `protectUnmatched` is on. The 405 says, in its `Allow` header, the methods the path has.
          */
         fun answerUnmatchedUnder(path: String) {
             root.unmatchedPrefixes += join(prefix, path)

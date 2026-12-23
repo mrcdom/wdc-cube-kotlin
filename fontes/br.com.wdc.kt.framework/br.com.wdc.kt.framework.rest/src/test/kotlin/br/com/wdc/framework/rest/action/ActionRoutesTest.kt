@@ -200,6 +200,7 @@ class ActionRoutesTest {
         val wrongMethod = server.client().put("/api/orders", "{}")
         assertEquals(405, wrongMethod.status)
         assertEquals("api.METHOD_NOT_ALLOWED", wrongMethod.json().asJsonObject["code"].asString, wrongMethod.body)
+        assertEquals("POST", wrongMethod.header("Allow"), "the methods the path has")
         // an action's own route is still matched first
         assertEquals(200, server.client().get("/api/catalog").status)
     }
@@ -219,6 +220,7 @@ class ActionRoutesTest {
             // a route the server has under another method, wherever it was registered
             val wrong = two.client().delete("/api/extra")
             assertEquals("api.METHOD_NOT_ALLOWED", wrong.json().asJsonObject["code"].asString, wrong.body)
+            assertEquals("GET", wrong.header("Allow"), "the methods the path has")
         }
     }
 
