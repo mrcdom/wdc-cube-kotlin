@@ -105,5 +105,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md) | The TypeScript bridge's names are the best of Java's and Kotlin's | Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md), [0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md), [0089](0089-the-host-says-which-views-exist.md), [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md) |
 | [0098](0098-what-stays-apart-from-the-other-platform.md) | What stays apart from the other platform | Accepted |
 | [0099](0099-a-presenter-reads-an-actions-failure-by-its-code.md) | A presenter reads an action's failure by its code | Accepted; amends [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) |
+| [0100](0100-the-idempotent-writes-owner-and-digest-are-javas.md) | The idempotent writes' owner and digest are Java's | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

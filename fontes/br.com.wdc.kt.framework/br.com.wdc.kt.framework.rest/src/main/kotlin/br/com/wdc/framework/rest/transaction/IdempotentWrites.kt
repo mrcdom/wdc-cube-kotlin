@@ -5,7 +5,7 @@ import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.rest.RestResponse
 import java.io.InputStream
 import java.security.MessageDigest
-import java.util.Base64
+import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -124,7 +124,7 @@ class IdempotentWrites(
     private fun bounded(call: String): String {
         if (call.length <= MAX_CALL_LENGTH) return call
         val digest = MessageDigest.getInstance("SHA-256").digest(call.toByteArray(Charsets.UTF_8))
-        return "sha256:" + Base64.getEncoder().encodeToString(digest)
+        return "sha256:" + HexFormat.of().formatHex(digest)
     }
 
     private fun succeeded(answer: Any?): Boolean = answer !is RestResponse || answer.status / 100 == 2

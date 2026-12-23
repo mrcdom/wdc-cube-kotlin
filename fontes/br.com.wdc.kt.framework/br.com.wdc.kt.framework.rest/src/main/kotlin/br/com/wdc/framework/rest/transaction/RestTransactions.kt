@@ -47,12 +47,12 @@ class RestTransactions {
     /**
      * The opaque key of the caller whose copies [once] recognizes, in separate namespaces so an anonymous caller can't
      * pass for a user: with a principal, `user:<id>/client:<clientHeader>` (or `user:<id>`, if the header didn't
-     * come); without, `anon:<clientHeader>`, or `null` if the header didn't come.
+     * come); without, `client:<clientHeader>`, or `null` if the header didn't come.
      */
     var ownerKey: (RequestContext) -> String? = { request ->
         val client = clientOf(request)
         request.principal?.let { principal -> "user:${principal.id}" + (client?.let { "/client:$it" } ?: "") }
-            ?: client?.let { "anon:$it" }
+            ?: client?.let { "client:$it" }
     }
 
     /**
@@ -92,8 +92,9 @@ class RestTransactions {
         return client
     }
 
+    /** The SHA-256 of [bytes], in hexadecimal, as the Java framework writes it. */
     private fun digest(bytes: ByteArray): String =
-        java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+        java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
 
     /** Runs [block] in one transaction of [service], or directly without one. */
     @Suppress("UNUSED_PARAMETER")
