@@ -100,5 +100,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md) | Only the presenters' code waits for the turn when the host writes | Accepted |
 | [0093](0093-a-renewal-keeps-the-session.md) | A renewal keeps the session | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) |
 | [0094](0094-the-stores-rest-follows-javas-on-what-is-not-platform.md) | The Store's REST follows Java's on what is not the platform's | Accepted; amends [0091](0091-the-client-address-comes-from-a-trusted-proxy.md) |
+| [0095](0095-the-store-follows-javas-on-what-is-not-platform.md) | The Store follows Java's on what is not the platform's | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

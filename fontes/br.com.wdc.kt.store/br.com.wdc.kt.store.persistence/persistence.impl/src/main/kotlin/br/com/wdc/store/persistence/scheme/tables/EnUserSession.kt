@@ -67,7 +67,7 @@ open class EnUserSession(
 
     val USERID: TableField<Record, Long?> = createField(DSL.name("USERID"), SQLDataType.BIGINT.nullable(false), this, "")
 
-    val USERNAME: TableField<Record, String?> = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(100).nullable(false), this, "")
+    val USERNAME: TableField<Record, String?> = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(255).nullable(false), this, "")
 
     val REFRESH_TOKEN: TableField<Record, String?> = createField(DSL.name("REFRESH_TOKEN"), SQLDataType.VARCHAR(36).nullable(false), this, "")
 

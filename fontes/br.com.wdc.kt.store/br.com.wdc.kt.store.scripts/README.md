@@ -46,11 +46,11 @@ DBCreate()
 
 ### DBReset (Seed)
 
-Empties the tables in the right order (respecting foreign keys) and inserts sample data. What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
+Empties the tables in the right order (respecting foreign keys) and writes sample data through the repositories, over the connection `DBCreate` was given (`StoreRepositoryBootstrap.overConnection`): the rows go through the application's rules — the repository's checks of the password's verifier and of the login, and the sanitized description ([ADR 0095](../../../docs/adr/0095-the-store-follows-javas-on-what-is-not-platform.md)). What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
 
 - **Users**: `admin` (John Smith, role ADMIN), `jdoe` (John Doe) and `jroe` (Jane Roe), both CUSTOMER; each one's password is its login
 - **Products**: Italian Design Coffee Maker, Wilson Ball, Thread Seal Tape, 2GB Flash Drive — with HTML descriptions and images read from the classpath (`META-INF/images/`, in the resources of `:store-persistence`)
-- **Purchases**: 2 purchases by admin with 3 items in total
+- **Purchases**: 2 purchases by admin with 3 items in total, at the prices paid back then (the repository prices a new item at the product's price; the seed writes the old price after)
 
 Every table's ids start at 1 (the Home refuses a non-positive product id); existing databases keep their ids until a reset. The generated IDs are available as static fields (`DBReset.ADMIN_ID`, `DBReset.COFFEE_MAKER_ID`, etc.) for use in tests.
 
@@ -73,7 +73,7 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0020_AddProductCategory(private val connection: Connection) {
+class Migration_0021_AddProductCategory(private val connection: Connection) {
 
     fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
@@ -96,7 +96,9 @@ MigrationRunner(conn)
     // …the previous ones
     .run(Migration_0017_SessionWithoutKeyPair(conn))
     .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
-    .run(Migration_0020_AddProductCategory(conn))  // new
+    .run(Migration_0019_ConstraintNamesAsJava(conn))
+    .run(Migration_0020_SessionLoginAsTheUsers(conn))
+    .run(Migration_0021_AddProductCategory(conn))  // new
 ```
 
 3. Make the same change in the `DBCreate` DDL — a new database is born in the final format — and regenerate the jOOQ classes:
@@ -136,6 +138,7 @@ Rules for steps:
 | `Migration_0017_SessionWithoutKeyPair` | 1 | Drops `RSA_PUBLIC_KEY` and `RSA_PRIVATE_KEY` from `EN_USER_SESSION`: a session is its user, roles, refresh token and expiry ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)) |
 | `Migration_0018_SessionRolesAndExpiryIndexes` | 2 | Renames `EN_USER_SESSION.PERMISSIONS` to `ROLES`, the name of what it holds, and indexes the columns by which expired rows are purged: `EN_USER_SESSION.EXPIRES_AT`, `EN_PERSISTENT_LOGIN.EXPIRES_AT`, `EN_AUTH_NONCE.EXPIRES_AT` and `EN_LOGIN_FAILURE.LAST_FAILURE` ([ADR 0068](../../../docs/adr/0068-the-store-uses-the-names-of-the-java-store.md)) |
 | `Migration_0019_ConstraintNamesAsJava` | 3 | Renames the unique and foreign keys to the Java Store's names (`UK_`/`FK_` and the tables' whole names: `UK_USER_LOGIN`, `UK_PURCHASE_CHECKOUT`, `UK_USER_SESSION_REFRESH`, `FK_USER_SESSION_USER`, `FK_USER_INTENT_SECRET_USER`, `FK_PERSISTENT_LOGIN_USER`), sets `EN_USER_SESSION.ROLES` to `VARCHAR(255)`, and makes each script and step appear once in `EN_MIGRATION_LOG` (`UK_MIGRATION_LOG_STEP`) ([ADR 0081](../../../docs/adr/0081-the-stores-screens-and-schema-read-as-the-java-ones.md)) |
+| `Migration_0020_SessionLoginAsTheUsers` | 1 | Sets `EN_USER_SESSION.USERNAME` to `VARCHAR(255)`, the width of `EN_USER.USERNAME` ([ADR 0095](../../../docs/adr/0095-the-store-follows-javas-on-what-is-not-platform.md)) |
 
 ## Use in the Modules
 

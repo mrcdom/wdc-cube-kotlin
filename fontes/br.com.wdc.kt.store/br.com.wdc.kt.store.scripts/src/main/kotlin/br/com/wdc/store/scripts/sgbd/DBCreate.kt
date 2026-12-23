@@ -171,7 +171,7 @@ class DBCreate {
                 CREATE TABLE EN_USER_SESSION (
                     SESSION_ID VARCHAR(36) NOT NULL,
                     USERID BIGINT NOT NULL,
-                    USERNAME VARCHAR(100) NOT NULL,
+                    USERNAME VARCHAR(255) NOT NULL,
                     REFRESH_TOKEN VARCHAR(36) NOT NULL,
                     EXPIRES_AT TIMESTAMP NOT NULL,
                     ROLES VARCHAR(255),
@@ -237,6 +237,7 @@ class DBCreate {
             .run(Migration_0017_SessionWithoutKeyPair(conn))
             .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
             .run(Migration_0019_ConstraintNamesAsJava(conn))
+            .run(Migration_0020_SessionLoginAsTheUsers(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.
         if (mustResetDb && !skipReset) {

@@ -6,13 +6,14 @@ import org.jooq.DSLContext
 /**
  * Base of the repositories over jOOQ.
  *
- * The repositories neither demarcate transactions nor take connections: the module's [DSLContext] uses the
+ * The repositories neither demarcate transactions nor take connections: the module's [DSLContext]
+ * ([StoreDSLContext.current]) uses the
  * current transaction's connection, or a standalone one in autocommit. Nor do they wrap exceptions — the real
  * one propagates, and the REST layer translates it.
  */
 abstract class BaseRepositoryImpl {
 
-    protected fun dsl(): DSLContext = StoreDSLContext.BEAN.get()
+    protected fun dsl(): DSLContext = StoreDSLContext.current()
 
     /**
      * Tells whether a field goes into the `UPDATE`: the projection marks it (non-null value) and, when there is
@@ -28,6 +29,6 @@ abstract class BaseRepositoryImpl {
 
     companion object {
         /** The module's `DSLContext`, for the mappings (`JsonQueryBuilder.setDSLContextSupplier`). */
-        fun dsl(): DSLContext = StoreDSLContext.BEAN.get()
+        fun dsl(): DSLContext = StoreDSLContext.current()
     }
 }

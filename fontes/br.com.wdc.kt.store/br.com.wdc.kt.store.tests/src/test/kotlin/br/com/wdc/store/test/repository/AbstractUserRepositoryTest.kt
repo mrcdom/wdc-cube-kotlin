@@ -278,7 +278,7 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun aLoginTooLongToSignInWith_isRefused_whereItWouldBeWritten() = runBlocking {
-        // stored, it could never sign in: a session and a sign-in challenge keep at most 100 characters of it
+        // stored, it could never sign in: a sign-in challenge and the failed sign-ins keep at most 100 characters of it
         val tooLong = "u".repeat(101)
         assertFailsWith<InvalidRequestException> {
             repo().insert(User().apply { userName = tooLong; name = "Too long"; password = VERIFIER; roles = "CUSTOMER" })

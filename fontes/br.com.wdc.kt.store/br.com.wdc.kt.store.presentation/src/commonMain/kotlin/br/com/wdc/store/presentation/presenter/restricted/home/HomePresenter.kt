@@ -133,7 +133,6 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
         if (deepest) {
             setContent(null)
-            reloadPurchasesIfNeeded()
         } else {
             HomeKeys(app, intent).parentSlot = contentSlot
         }
@@ -160,7 +159,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     /**
      * Restores the cart the session kept: a page reload starts the application again, not the session. The products
      * are read again, so names and prices are current; a cart kept for another user is ignored. A product that
-     * cannot be read (gone, or the network with it) stays out: the home opens without it.
+     * cannot be read (gone, or the network with it) stays out: the home opens without it. An expired session is not a
+     * product that cannot be read: it goes on, and the user is signed out.
      */
     private suspend fun restoreCart() {
         val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(CART_KEY)) ?: return
@@ -170,6 +170,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
                 cart!!.addProduct(app.fetchProduct(productId), quantity)
             } catch (_: ProductNotFoundException) {
                 LOG.info("restoreCart: product {} is no longer available", productId)
+            } catch (caught: UnauthenticatedException) {
+                throw caught
             } catch (caught: CancellationException) {
                 throw caught
             } catch (caught: Exception) {
@@ -251,7 +253,6 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         cart!!.clear()
         app.endSession()
         setContent(null)
-        reloadPurchasesIfNeeded()
 
         LoginKeys(app).flip()
     }
@@ -284,11 +285,10 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     private fun setContent(content: Scope?) {
         if (scope.content !== content) {
             scope.content = content
-        }
-    }
 
-    private fun reloadPurchasesIfNeeded() {
-        loadPurchases()
+            // back to the home's own panels: reload the purchases
+            if (content == null) loadPurchases()
+        }
     }
 
     // :: Products panel

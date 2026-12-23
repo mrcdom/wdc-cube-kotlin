@@ -6,7 +6,6 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
-import br.com.wdc.store.presentation.exception.WrongParametersException
 import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
@@ -71,7 +70,6 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
     // :: Data Loaders
 
     private suspend fun loadReceipt(purchaseId: Long): ReceiptForm {
-        if (app.subject == null) throw WrongParametersException()
         return app.fetchReceipt(purchaseId) ?: throw PurchaseNotFoundException()
     }
 }

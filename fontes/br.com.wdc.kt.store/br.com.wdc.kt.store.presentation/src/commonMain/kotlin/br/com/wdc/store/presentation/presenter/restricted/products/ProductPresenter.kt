@@ -15,7 +15,6 @@ import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorCartUnavailable
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
@@ -101,16 +100,11 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             return
         }
 
-        try {
-            val kept = app.cart!!.addProduct(scope.product!!, quantity)
+        val kept = app.cart!!.addProduct(scope.product!!, quantity)
 
-            // adding leaves this screen for the cart: told here, a quantity that was limited would not be seen. The
-            // cart tells it, next to the row with what was kept
-            CartKeys(app).apply { quantityLimited = kept.limited }.flip()
-        } catch (caught: OfflineException) {
-            alertDatabaseNotAvailable()
-            LOG.error(scope.error?.message.toString(), caught)
-        }
+        // adding leaves this screen for the cart: told here, a quantity that was limited would not be seen. The cart
+        // tells it, next to the row with what was kept
+        CartKeys(app).apply { quantityLimited = kept.limited }.flip()
     }
 
     private suspend fun onChangePrice(typed: String?) {
@@ -169,10 +163,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         typed?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
     // :: Messages
-
-    private fun alertDatabaseNotAvailable() {
-        scope.error = ScopeError(1, Message.errorCartUnavailable())
-    }
 
     private fun alertCartItemWidthLessThanOneItem() {
         scope.error = ScopeError(2, Message.errorCartQuantityAtLeastOne())

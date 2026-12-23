@@ -157,7 +157,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
-        /** The width of the login in the tables a sign-in writes it to (`EN_USER_SESSION`, `EN_AUTH_NONCE`). */
+        /** The width of the login in the tables a sign-in keeps it in by its key (`EN_AUTH_NONCE`, `EN_LOGIN_FAILURE`). */
         const val MAX_LOGIN_LENGTH = 100
 
         private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()

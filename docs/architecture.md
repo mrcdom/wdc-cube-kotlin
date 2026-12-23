@@ -316,7 +316,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         // read on every call: a reused presenter goes where its parent puts it now
         ownerSlot = LoginKeys(app, intent).parentSlot
         ownerSlot?.setScope(scope) // the presenter shows its scope; it never creates a view
-        return false
+        return ownerSlot != null
     }
 
     // the password is the event's argument: no scope ever holds it
@@ -475,7 +475,6 @@ graph TB
     BE --> ICE[InvalidCartItemException<br/>Invalid cart item]
     EX --> PNF[ProductNotFoundException<br/>Product not found]
     EX --> PUNF[PurchaseNotFoundException<br/>Purchase not found]
-    EX --> WPE[WrongParametersException<br/>Invalid parameters]
 
     style OE fill:#ef5350,color:#fff
     style ICE fill:#ef5350,color:#fff

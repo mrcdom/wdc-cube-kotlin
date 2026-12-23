@@ -163,7 +163,6 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
         fun applyConditions(cq: JsonChildQueryBuilder<*, EnPurchaseitem>): Condition =
             cq.criteriaAs<PurchaseItemCriteria>()?.let { conditions(cq.childTable, it, cq.uniqueName("xp")) } ?: DSL.noCondition()
 
-        /** Writes the item row — also used by the purchase insert cascade. */
         /**
          * Inserts an item (alone or with its purchase). **Its price is the product's, read here**, whatever the
          * caller sent: the server prices every item, on every path (in process, REST, checkout). An item without a

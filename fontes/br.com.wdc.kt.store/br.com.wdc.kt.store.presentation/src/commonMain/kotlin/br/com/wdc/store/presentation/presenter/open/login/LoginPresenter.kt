@@ -42,15 +42,15 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = LoginKeys(app, intent).parentSlot
-
+        val keys = LoginKeys(app, intent)
+        ownerSlot = keys.parentSlot
         ownerSlot?.setScope(scope)
 
-        if (LoginKeys(app, intent).sessionExpired) {
+        if (keys.sessionExpired) {
             alertSessionExpired()
         }
 
-        return false
+        return ownerSlot != null
     }
 
     // :: Messages

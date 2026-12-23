@@ -4,9 +4,11 @@ import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
+import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -18,6 +20,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -144,6 +147,41 @@ class FailedNavigationsTest {
 
             assertEquals(0, home(reopened).scope.cartItemCount)
             assertNotNull(sessionStore.get(HomePresenter.CART_KEY), "the saved cart stays for when it can be read")
+        }
+    }
+
+    @Test
+    fun aSavedCartReadWithAnExpiredSession_signsTheUserOut_insteadOfOpeningTheHome() {
+        runBlocking {
+            val first = newApp()
+            enter(first)
+            home(first).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+            ProductViewMock.cast(home(first).contentView).scope.onAddToCart(2)
+
+            // the application starts again, and the session ended meanwhile: reading the cart's products says so
+            ProductRepository.BEAN.set(object : ProductRepository by products {
+                override suspend fun fetchById(id: Long, projection: Product?): Product? =
+                    throw UnauthenticatedException("the session ended")
+            })
+            val reopened = newApp()
+
+            // as the application starts its first navigation: it fails, so the Home is never shown; the sign-out goes to
+            // the sign-in in a navigation of its own
+            var failure: Throwable? = null
+            reopened.launchNavigation {
+                try {
+                    RootKeys(reopened).flip()
+                } catch (caught: Throwable) {
+                    failure = caught
+                    throw caught
+                }
+            }.join()
+            assertTrue(failure is UnauthenticatedException, "the Home's navigation fails: $failure")
+            withTimeout(5_000) { while (reopened.getRootView()?.contentView !is LoginViewMock) delay(10) }
+
+            val login = LoginViewMock.cast(reopened.getRootView()!!.contentView).scope
+            assertEquals(Message.errorSigninSessionEnded(), login.error?.message, "the sign-in, with the session's notice")
+            assertNull(reopened.subject)
         }
     }
 

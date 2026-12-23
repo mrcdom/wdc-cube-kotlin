@@ -166,6 +166,34 @@ class HomePurchasesPanelTest {
         }
     }
 
+    /** The purchases are read again when the Home's content goes back to empty, not on every navigation that ends there. */
+    @Test
+    fun thePurchasesAreReadAgain_whenTheUserComesBackToTheHome_notOnEveryNavigationToIt() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+
+            var reads = 0
+            val real = app.actions
+            app.actions = object : ActionRunner {
+                override suspend fun <O> run(action: ApiAction<O>): O {
+                    if (action is PurchasesPageQuery) reads++
+                    return real.run(action)
+                }
+            }
+
+            // the Home again, its content already empty
+            HomeKeys(app).flip()
+            assertEquals(0, reads)
+
+            // back from a product
+            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+            assertEquals(0, reads)
+            HomeKeys(app).flip()
+            assertEquals(1, reads)
+        }
+    }
+
     /** A load of the purchases that fails goes to the log: the user did nothing, so no toast, and the panel keeps what it had. */
     @Test
     fun aLoadThatFails_leavesThePanelAsItWas_withNoToast() {
