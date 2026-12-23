@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.javalin
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
@@ -17,17 +18,27 @@ import java.util.concurrent.TimeUnit
  * each close to the [RemoteDispatcher] of [registry], which holds the protocol. What is Javalin's stays here: the
  * route, the automatic pings, and one [JavalinWebSocketConnection] per socket, handed over for each of its callbacks.
  */
-class DispatcherController(registry: RemoteApplicationRegistry) {
+class DispatcherController(
+    registry: RemoteApplicationRegistry,
+    private val trustedProxies: TrustedProxies = TrustedProxies.NONE,
+) {
 
     companion object {
         private val LOG = Log.getLogger("DispatcherController")
 
         /**
          * Registers the WebSocket route on [config], for the sessions of [registry]: at the root, and under each of
-         * [contextPaths] (a client served behind a proxy that forwards only its context), as in the Java framework.
+         * [contextPaths] (a client served behind a proxy that forwards only its context), as in the Java framework. A
+         * socket's client address is its `X-Real-IP` only when it comes from one of [trustedProxies]
+         * ([JavalinWebSocketConnection.clientIp]), as the REST's (`ClientAddress`).
          */
-        fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry, vararg contextPaths: String) {
-            val controller = DispatcherController(registry)
+        fun configure(
+            config: JavalinConfig,
+            registry: RemoteApplicationRegistry,
+            vararg contextPaths: String,
+            trustedProxies: TrustedProxies = TrustedProxies.NONE,
+        ) {
+            val controller = DispatcherController(registry, trustedProxies)
             for (path in listOf("") + contextPaths.map { "/$it" }) {
                 config.routes.ws("$path/dispatcher/{id}") { ws ->
                     ws.onConnect { ctx -> controller.onConnect(ctx) }
@@ -46,7 +57,7 @@ class DispatcherController(registry: RemoteApplicationRegistry) {
 
     private fun onConnect(ctx: WsConnectContext) {
         try {
-            val connection = JavalinWebSocketConnection(ctx)
+            val connection = JavalinWebSocketConnection(ctx, trustedProxies)
             connections[ctx.sessionId()] = connection
             ctx.enableAutomaticPings(15, TimeUnit.SECONDS)
             dispatcher.connected(ctx.pathParam("id"), connection)

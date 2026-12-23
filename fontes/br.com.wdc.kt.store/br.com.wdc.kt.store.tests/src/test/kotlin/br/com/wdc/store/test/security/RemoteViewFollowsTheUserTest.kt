@@ -3,6 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
@@ -50,6 +51,14 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class RemoteViewFollowsTheUserTest {
 
     companion object {
+        private val limitBefore = StoreConfig.authRequestsPerMinute
+
+        init {
+            // without the per-address limit: the remote view's sign-ins count against its client's address, and the
+            // suites of one run all sign in from this machine's
+            StoreConfig.Internals.setAuthRequestsPerMinute(0)
+        }
+
         private val env = RestTestEnvironment("wedocode-store-remote-follows-user")
 
         @JvmField
@@ -72,6 +81,7 @@ class RemoteViewFollowsTheUserTest {
         @JvmStatic
         @AfterAll
         fun stopHost() {
+            StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             following?.close()
             REMOTE_APPS.stopFlushing()
             host.stop()

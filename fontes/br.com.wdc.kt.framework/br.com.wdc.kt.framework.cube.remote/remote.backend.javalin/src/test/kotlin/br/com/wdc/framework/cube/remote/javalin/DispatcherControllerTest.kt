@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote.javalin
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -98,7 +99,10 @@ class DispatcherControllerTest {
             startFailureCause = startFailureCause,
         )
     }
-    private val server: Javalin = Javalin.create { config -> DispatcherController.configure(config, registry, "ctx") }.start("127.0.0.1", 0)
+    // the test's own address is the proxy's: a socket that brings X-Real-IP tells the client's
+    private val server: Javalin = Javalin.create { config ->
+        DispatcherController.configure(config, registry, "ctx", trustedProxies = TrustedProxies(listOf("127.0.0.1")))
+    }.start("127.0.0.1", 0)
     private val sessionId = TEST_SECURITY.newSessionId()
 
     @AfterTest
@@ -111,6 +115,7 @@ class DispatcherControllerTest {
     private inner class Client(
         route: String = "/dispatcher",
         headers: Map<String, String> = emptyMap(),
+        port: Int = server.port(),
     ) : WebSocket.Listener {
         val received = LinkedBlockingQueue<String>()
 
@@ -119,7 +124,7 @@ class DispatcherControllerTest {
         private val text = StringBuilder()
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
             .apply { headers.forEach { (name, value) -> header(name, value) } }
-            .buildAsync(URI("ws://127.0.0.1:${server.port()}$route/$sessionId"), this).get(5, TimeUnit.SECONDS)
+            .buildAsync(URI("ws://127.0.0.1:$port$route/$sessionId"), this).get(5, TimeUnit.SECONDS)
 
         override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
             text.append(data)
@@ -190,7 +195,7 @@ class DispatcherControllerTest {
 
     @Test
     fun theClientAddress_isTheOneTheProxyTells_notTheOneTheClientChose() {
-        // with no proxy, the socket's address: X-Forwarded-For is what the client wrote, to which a proxy only appends
+        // with no X-Real-IP, the socket's address: X-Forwarded-For is what the client wrote, to which a proxy only appends
         val direct = Client(headers = mapOf("X-Forwarded-For" to "203.0.113.9"))
         direct.start()
         // the connection's own reading (the session's fallback is the same address)
@@ -204,6 +209,19 @@ class DispatcherControllerTest {
         proxied.start()
         assertEquals("198.51.100.7", app()!!.remote.clientIp)
         proxied.close()
+    }
+
+    @Test
+    fun theXRealIpOfASocketFromNoTrustedProxy_isWhatTheClientSent_andIsNotBelieved() {
+        val untrusting = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
+        try {
+            val client = Client(headers = mapOf("X-Real-IP" to "198.51.100.7"), port = untrusting.port())
+            client.start()
+            assertEquals("127.0.0.1", app()!!.remote.clientIp)
+            client.close()
+        } finally {
+            untrusting.stop()
+        }
     }
 
     @Test

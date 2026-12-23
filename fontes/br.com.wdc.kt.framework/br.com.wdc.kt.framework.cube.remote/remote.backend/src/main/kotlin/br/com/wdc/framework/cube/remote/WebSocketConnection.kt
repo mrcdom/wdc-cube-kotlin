@@ -21,9 +21,9 @@ interface WebSocketConnection {
     fun close(code: Int, reason: String)
 
     /**
-     * The client's address, as the proxy in front tells it (`X-Real-IP`, which the proxy overwrites; never the first
-     * item of `X-Forwarded-For`, which the client chooses), else the socket's; `null` when unknown. Behind no such
-     * proxy, `X-Real-IP` is whatever the client sent.
+     * The client's address, as a trusted proxy in front tells it (`X-Real-IP`, which the proxy overwrites; never the
+     * first item of `X-Forwarded-For`, which the client chooses), else the socket's; `null` when unknown. From anyone
+     * but a trusted proxy, `X-Real-IP` is whatever the client sent, and is not believed.
      */
     val clientIp: String? get() = null
 }

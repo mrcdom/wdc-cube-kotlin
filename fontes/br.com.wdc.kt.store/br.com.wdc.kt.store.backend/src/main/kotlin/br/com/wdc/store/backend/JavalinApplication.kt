@@ -3,6 +3,7 @@ package br.com.wdc.store.backend
 import br.com.wdc.framework.rest.error.ExceptionMapping
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
+import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -10,6 +11,7 @@ import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
 import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.store.backend.supports.LoggingSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
@@ -158,6 +160,12 @@ class JavalinApplication(
     private data class StaticFilesSettings(val directory: String, val location: Location)
 
     private val businessContext = BusinessContext(config)
+
+    /**
+     * The proxies in front whose `X-Real-IP` names the client (`server.trustedProxies`: addresses and CIDR ranges),
+     * for the REST and the remote view alike; none by default, and then the connection's address is the client's.
+     */
+    private val trustedProxies = TrustedProxies(config.getList("server.trustedProxies"))
     private val staticFilesSettings = resolveStaticFilesSettings()
     private val deployedContexts: List<String>
     private val app: Javalin
@@ -217,6 +225,8 @@ class JavalinApplication(
         return Javalin.create { config ->
             config.jsonMapper(gsonMapper)
             config.concurrency.useVirtualThreads = true
+            // what ctx.ip() answers, and so what the sign-in's limit counts: the client, also behind a proxy
+            ClientAddress.install(config, trustedProxies)
 
             config.jetty.modifyWebSocketServletFactory { wsFactory ->
                 wsFactory.idleTimeout = Duration.ofMinutes(2)
@@ -352,7 +362,12 @@ class JavalinApplication(
         }
 
         // the remote clients' socket and session id, at the root and under the Kotlin client's context
-        DispatcherController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
+        DispatcherController.configure(
+            config,
+            businessContext.remoteApps,
+            REMOTE_KOTLIN_CONTEXT,
+            trustedProxies = trustedProxies,
+        )
         // the other instances' connections, with cluster.peers
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context

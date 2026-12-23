@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.fault
 
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
@@ -44,6 +45,14 @@ import kotlinx.coroutines.runBlocking
 class RemoteChannelFaultProperties {
 
     companion object {
+        private val limitBefore = StoreConfig.authRequestsPerMinute
+
+        init {
+            // without the per-address limit: the remote view's sign-ins count against its client's address, and the
+            // suites of one run all sign in from this machine's
+            StoreConfig.Internals.setAuthRequestsPerMinute(0)
+        }
+
         private val env = TestEnvironment("wedocode-store-fault-remote-channel")
 
         @JvmField
@@ -65,6 +74,7 @@ class RemoteChannelFaultProperties {
         @JvmStatic
         @AfterAll
         fun stopHost() {
+            StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             errors.stop()
             REMOTE_APPS.stopFlushing()
             host.stop()

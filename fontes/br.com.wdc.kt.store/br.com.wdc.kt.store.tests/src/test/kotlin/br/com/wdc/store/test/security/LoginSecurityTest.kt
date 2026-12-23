@@ -17,6 +17,7 @@ import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.security.respond
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
@@ -426,6 +427,35 @@ class InProcessLoginThrottleTest {
             assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
             assertNotNull(e.params["seconds"])
         } finally {
+            AuthenticationService.BEAN.set(previous)
+        }
+    }
+
+    @Test
+    fun theSignIns_inTheServersProcess_countAgainstTheAddressOfTheClient(): Unit = runBlocking {
+        CryptoProvider.BEAN.set(JceCryptoProvider())
+        val previous = AuthenticationService.BEAN.getOrNull()
+        val limitBefore = StoreConfig.authRequestsPerMinute
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
+        StoreConfig.Internals.setAuthRequestsPerMinute(3)
+        try {
+            // the limit counts per clock minute: the count must not straddle one
+            val second = java.time.LocalTime.now().second
+            if (second >= 55) Thread.sleep((61L - second) * 1000)
+
+            // a remote view's actions, which give its socket's client address
+            fun from(address: String?) = LocalActionRunner(StoreApiImpls.invoker, clientAddress = { address }) { null }
+            val client = from("198.51.100.77")
+            repeat(3) { client.run(SignInChallenge("jdoe")) }
+            val e = assertFailsWith<ApiException> { client.run(SignInChallenge("jdoe")) }
+            assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
+
+            // another client is counted apart, and an application with no client elsewhere is not counted
+            from("198.51.100.78").run(SignInChallenge("jdoe"))
+            val noAddress = from(null)
+            repeat(5) { noAddress.run(SignInChallenge("jdoe")) }
+        } finally {
+            StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             AuthenticationService.BEAN.set(previous)
         }
     }

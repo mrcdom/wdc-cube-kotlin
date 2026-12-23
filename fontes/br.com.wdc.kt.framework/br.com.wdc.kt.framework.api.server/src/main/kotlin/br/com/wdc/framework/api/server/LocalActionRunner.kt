@@ -32,6 +32,12 @@ class LocalActionRunner<P : Any>(
     private val throughCodecs: Boolean = false,
     /** The application's session, asked at each call: its holder may make it after the runner. */
     private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
+    /**
+     * The address of the application's client, asked at each call, for what an action counts per address (the
+     * sign-in's limit): a remote view gives its socket's. `null`, the default, for an application with no client
+     * elsewhere.
+     */
+    private val clientAddress: () -> String? = { null },
     /** Who the token names (`null` for none, or for one that names no one): asked only for an action that is not public. */
     private val caller: (token: String?) -> P?,
 ) : ActionRunner {
@@ -44,10 +50,10 @@ class LocalActionRunner<P : Any>(
         val current = session()
         val token = if (contract.public) null else current.accessToken
         val answer = try {
-            invoker.invoke(contract, received, callerOf(contract, token), clientAddress = null)
+            invoker.invoke(contract, received, callerOf(contract, token), clientAddress())
         } catch (refused: ApiException) {
             if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
-            invoker.invoke(contract, received, callerOf(contract, current.accessToken), clientAddress = null)
+            invoker.invoke(contract, received, callerOf(contract, current.accessToken), clientAddress())
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))

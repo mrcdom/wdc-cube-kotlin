@@ -2,6 +2,7 @@ package br.com.wdc.store.test.hostile
 
 import br.com.wdc.framework.cube.remote.RemoteProtocol
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.test.util.HostErrorLog
@@ -45,6 +46,14 @@ import kotlinx.coroutines.runBlocking
 class RemoteHostileInputProperties {
 
     companion object {
+        private val limitBefore = StoreConfig.authRequestsPerMinute
+
+        init {
+            // without the per-address limit: the remote view's sign-ins count against its client's address, and the
+            // suites of one run all sign in from this machine's
+            StoreConfig.Internals.setAuthRequestsPerMinute(0)
+        }
+
         private val env = TestEnvironment("wedocode-store-hostile-remote")
 
         @JvmField
@@ -64,6 +73,7 @@ class RemoteHostileInputProperties {
         @JvmStatic
         @AfterAll
         fun stopHost() {
+            StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             errors.stop()
             host.stop()
         }

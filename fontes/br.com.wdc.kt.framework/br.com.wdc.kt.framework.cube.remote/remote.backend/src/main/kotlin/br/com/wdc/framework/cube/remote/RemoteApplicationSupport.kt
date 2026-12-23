@@ -150,11 +150,18 @@ class RemoteApplicationSupport(
     private var connection: WebSocketConnection? = null
 
     /**
-     * The address of the client attached ([WebSocketConnection.clientIp]), as in the Java framework; `127.0.0.1` with
-     * no connection, or one that does not know it. For the log and the application: an action run in this process is
-     * given no address.
+     * The address of the client ([WebSocketConnection.clientIp]) of the connection attached, or of the last one while
+     * none is: an action that ends after its socket closed still knows whom it ran for. `null` when no connection that
+     * knew it was ever attached. An action run in this process gets an address only from the application
+     * (`LocalActionRunner`'s `clientAddress`), which may give this one.
      */
-    val clientIp: String get() = connection?.clientIp ?: "127.0.0.1"
+    val clientAddress: String? get() = connection?.clientIp ?: lastClientAddress
+
+    @Volatile
+    private var lastClientAddress: String? = null
+
+    /** [clientAddress], or `127.0.0.1` when there is none, as in the Java framework: for the log. */
+    val clientIp: String get() = clientAddress ?: "127.0.0.1"
 
     /**
      * Attaches the client's connection: where the answers and the flushes go from now on. `false` when the session
@@ -164,6 +171,7 @@ class RemoteApplicationSupport(
         synchronized(connectionLock) {
             if (claimed) return false
             this.connection = connection
+            connection.clientIp?.let { lastClientAddress = it }
         }
         // what changed while there was no connection goes out at the next flush
         if (dirtyViewMap.isNotEmpty()) registry?.markDirty(this)

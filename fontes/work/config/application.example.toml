@@ -52,6 +52,12 @@
 # no limit.
 # maxSessions = 1000
 
+# The proxies in front whose X-Real-IP header names the client: addresses and CIDR ranges ("10.0.0.5",
+# "172.30.0.0/24", "fd00::/8"), never host names. The REST and the remote view take the client's address from the
+# header only on a connection from one of them; from anyone else, the header is whatever the client sent, and the
+# connection's address is the client's. None by default. The per-address limit of the sign-in counts this address.
+# trustedProxies = ["172.30.0.0/24"]
+
 [security]
 # JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote
 # view's session ids and the instances' shared key are derived from it too. Without it, the backend uses the key of

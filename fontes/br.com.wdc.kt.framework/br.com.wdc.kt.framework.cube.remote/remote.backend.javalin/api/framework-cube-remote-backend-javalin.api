@@ -1,10 +1,12 @@
 public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion;
-	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/net/TrustedProxies;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/net/TrustedProxies;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion {
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;)V
+	public static synthetic fun configure$default (Lbr/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;ILjava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/IndexHtmlController {

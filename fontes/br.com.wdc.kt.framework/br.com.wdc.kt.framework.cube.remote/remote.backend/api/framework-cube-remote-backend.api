@@ -96,6 +96,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun forgetView (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public final fun getBrowser ()Lbr/com/wdc/framework/cube/remote/RemoteBrowserPresenter;
 	public final fun getBrowserView ()Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;
+	public final fun getClientAddress ()Ljava/lang/String;
 	public final fun getClientIp ()Ljava/lang/String;
 	public final fun getClientStorage ()Lbr/com/wdc/framework/cube/remote/RemoteClientStorage;
 	public final fun getDataSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteDataSecurity;

@@ -7,8 +7,9 @@ import br.com.wdc.framework.api.ApiException
 
 /**
  * What an implementation gets besides the action: the [caller] it runs for — the signed-in user, as the application
- * models it, resolved by the server from the session and never read from the request —, the client's address (`null`
- * in the process), and the headers it adds to the answer.
+ * models it, resolved by the server from the session and never read from the request —, the client's address (over
+ * REST, the connection's or a trusted proxy's `X-Real-IP`; in the process, whatever the runner was given, `null` when
+ * none), and the headers it adds to the answer.
  */
 class ApiContext<P : Any>(val caller: P?, val clientAddress: String?) {
 
