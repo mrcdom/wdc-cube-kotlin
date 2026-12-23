@@ -136,8 +136,18 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     /** The route's variables, in order. */
     val routeVariables: List<String> get() = VARIABLE.findAll(route).map { it.groupValues[1] }.toList()
 
-    /** Fails if the contract is not sound: the server checks each at start, a client before its first call. */
+    /**
+     * Set once [validate] passed: a contract does not change, and is checked once. A plain field: a thread that does
+     * not see it yet checks the contract again, which gives the same answer.
+     */
+    private var valid = false
+
+    /**
+     * Fails if the contract is not sound: the server checks each at start, a client before each call. Once it
+     * passed, it returns at once.
+     */
     fun validate() {
+        if (valid) return
         require(ROUTE.matches(route)) { "$this: a route is /segment[/segment…], a segment of letters, digits, - and _, or {name}" }
         val pathNames = declared.filter { it.location == ParamLocation.PATH }.map { it.name }
         require(routeVariables.sorted() == pathNames.sorted()) {
@@ -146,6 +156,7 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
         require(method != HttpMethod.GET || body == null) { "$this: a GET has no body" }
         val codes = errors.map { it.code }
         require(codes.size == codes.toSet().size) { "$this declares the same error twice: $codes" }
+        valid = true
     }
 
     override fun toString(): String = "$method $route"

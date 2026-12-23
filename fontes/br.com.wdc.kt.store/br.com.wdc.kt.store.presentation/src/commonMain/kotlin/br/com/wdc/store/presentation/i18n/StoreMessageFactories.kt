@@ -43,7 +43,7 @@ fun Message.Companion.apiErrorProductInvalidPrice(): Message = Message(MessageKe
 /** This product does not exist. */
 fun Message.Companion.apiErrorProductNotFound(): Message = Message(MessageKeys.ApiErrorProductNotFound)
 
-/** A line of the purchase has no product, or a quantity under 1. */
+/** A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1. */
 fun Message.Companion.apiErrorPurchaseInvalidItem(): Message = Message(MessageKeys.ApiErrorPurchaseInvalidItem)
 
 /** This purchase was not found. */

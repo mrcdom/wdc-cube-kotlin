@@ -129,6 +129,9 @@ class AppSessionLifecycleTest {
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 
+    private fun storedRefreshToken() = StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
+        .where(EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)).fetchOne()?.value1()
+
     private fun sessionsOfJdoe() =
         StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID))
 
@@ -143,22 +146,21 @@ class AppSessionLifecycleTest {
     @Test
     fun anActionRefusedForItsToken_renewsTheSession_andGoesOn(): Unit = runBlocking {
         val home = signIn()
-        val before = app.session.accessToken
+        val before = storedRefreshToken()
         // the next action is refused as if its token had expired, the server's answer for one: the app's runner renews
-        // the session and runs it again
+        // the session and runs it again (a renewal in the same second may give the same access token: the refusal is
+        // counted, not told by the token)
         var refusals = 0
         app.actions = app.runnerFor { token ->
-            if (token == before) {
-                refusals++
-                throw ApiException(Api.Error.SESSION_EXPIRED)
-            }
+            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
             StoreCaller.of(token?.let { server.resolveToken(it) })
         }
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
-        assertEquals(1, refusals)
-        assertNotEquals(before, app.session.accessToken, "renewed")
+        assertEquals(2, refusals, "refused once, and run again")
+        assertEquals(1, sessionsOfJdoe(), "the same session")
+        assertNotEquals(before, storedRefreshToken(), "renewed")
         ProductViewMock.cast(home.contentView)
         assertNotNull(app.subject)
     }
@@ -169,9 +171,9 @@ class AppSessionLifecycleTest {
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles)
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
-        val before = app.session.accessToken
+        var refusals = 0
         app.actions = app.runnerFor { token ->
-            if (token == before) throw ApiException(Api.Error.SESSION_EXPIRED)
+            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
             StoreCaller.of(token?.let { server.resolveToken(it) })
         }
 

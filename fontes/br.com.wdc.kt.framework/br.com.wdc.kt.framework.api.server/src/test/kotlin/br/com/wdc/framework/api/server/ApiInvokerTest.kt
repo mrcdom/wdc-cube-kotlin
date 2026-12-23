@@ -28,6 +28,15 @@ class ApiInvokerTest {
     private val ball = OrderStructs.Order("someone else", listOf("ball"))
 
     @Test
+    fun aRegistry_takesNoImplementationAfterItStarted() {
+        val registry = ApiRegistry<String>()
+        registry.register(CatalogQuery.Contract) { listOf("ball") }
+        registry.requireExactly(listOf(CatalogQuery.Contract))
+        assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract) { ByteArray(0) } }
+        registry.requireExactly(listOf(CatalogQuery.Contract))
+    }
+
+    @Test
     fun anAction_runsForTheCaller_notForWhomTheRequestNames() = runTest {
         val placed = jane.run(PlaceOrder(ball))
         assertEquals(1L, placed.orderId)

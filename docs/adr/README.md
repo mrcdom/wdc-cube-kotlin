@@ -36,7 +36,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the case it left open is closed by [0032](0032-a-page-says-whether-it-is-new.md) |
 | [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted; the way back replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) |
 | [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md) and [0039](0039-a-repository-says-which-collection-needs-a-limit.md) |
-| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md) |
+| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md); amended by [0093](0093-a-renewal-keeps-the-session.md) |
 | [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0028](0028-one-page-per-remote-session.md) |
 | [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted; amends [0024](0024-a-call-is-carried-out-once.md) |
 | [0034](0034-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
@@ -96,7 +96,9 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0088](0088-a-405-says-the-methods-the-path-has.md) | A 405 says the methods the path has | Accepted |
 | [0089](0089-the-host-says-which-views-exist.md) | The host says which views exist | Accepted |
 | [0090](0090-a-places-name-is-name.md) | A place's name is `name` | Accepted |
-| [0091](0091-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted |
+| [0091](0091-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted; amended by [0094](0094-the-stores-rest-follows-javas-on-what-is-not-platform.md) |
 | [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md) | Only the presenters' code waits for the turn when the host writes | Accepted |
+| [0093](0093-a-renewal-keeps-the-session.md) | A renewal keeps the session | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) |
+| [0094](0094-the-stores-rest-follows-javas-on-what-is-not-platform.md) | The Store's REST follows Java's on what is not the platform's | Accepted; amends [0091](0091-the-client-address-comes-from-a-trusted-proxy.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

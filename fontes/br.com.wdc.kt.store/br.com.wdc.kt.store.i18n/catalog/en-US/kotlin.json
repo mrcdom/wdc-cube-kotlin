@@ -1,6 +1,5 @@
 {
   "cart.itemPriceTimesQuantity": "{price} × {quantity,number}",
-  "cart.remove": "Remove",
   "connection.uriNotReachable": "The URI {uri} is not reachable",
   "home.cart": "Cart",
   "home.greeting": "Hello, {name}",

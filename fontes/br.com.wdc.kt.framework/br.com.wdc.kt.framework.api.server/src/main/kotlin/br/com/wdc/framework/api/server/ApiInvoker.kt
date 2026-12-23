@@ -78,16 +78,19 @@ class ApiInvoker<P : Any>(
     private fun translated(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
         is ApiException -> e
         // the domain's failures go with the item's own text: the domain's may tell what the caller may not know. Only a
-        // request it refuses keeps its detail, which says what to change in it
-        is AccessDeniedException -> ApiException(Api.Error.FORBIDDEN, cause = e)
+        // request it refuses keeps its detail, which says what to change in it. The domain's text goes to the log
+        is AccessDeniedException -> refused(contract, e, ApiException(Api.Error.FORBIDDEN, cause = e))
         is UnauthenticatedException -> ApiException(Api.Error.SESSION_EXPIRED, cause = e)
-        is TooManyRequestsException -> ApiException(
-            Api.Error.TOO_MANY_REQUESTS,
-            params = e.retryAfterSeconds?.let { mapOf("seconds" to it.toString()) } ?: emptyMap(),
-            cause = e,
+        is TooManyRequestsException -> refused(
+            contract, e,
+            ApiException(
+                Api.Error.TOO_MANY_REQUESTS,
+                params = e.retryAfterSeconds?.let { mapOf("seconds" to it.toString()) } ?: emptyMap(),
+                cause = e,
+            ),
         )
-        is NotFoundException -> ApiException(Api.Error.NOT_FOUND, cause = e)
-        is InvalidRequestException -> ApiException(Api.Error.INVALID_INPUT, e.message, cause = e)
+        is NotFoundException -> refused(contract, e, ApiException(Api.Error.NOT_FOUND, cause = e))
+        is InvalidRequestException -> refused(contract, e, ApiException(Api.Error.INVALID_INPUT, e.message, cause = e))
         else -> if (DatabaseOutage.isOutage(e)) {
             LOG.warn("$contract: the data is out of reach", e)
             ApiException(Api.Error.UNAVAILABLE, cause = e)
@@ -95,6 +98,12 @@ class ApiInvoker<P : Any>(
             LOG.error("$contract failed", e)
             ApiException(Api.Error.INTERNAL, cause = e)
         }
+    }
+
+    /** A request the domain refused: a warning with its reason, without the stack, which says nothing more. */
+    private fun refused(contract: ActionContract<*, *, *>, e: Throwable, failure: ApiException): ApiException {
+        LOG.warn("$contract: ${e.message}")
+        return failure
     }
 
     private companion object {

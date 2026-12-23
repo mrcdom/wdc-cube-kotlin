@@ -13,6 +13,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
@@ -138,7 +139,8 @@ class RestTestEnvironment(
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            StoreApiRoutes.configure(config)
+            // an invoker of its own: each test server counts the sign-ins per address from zero
+            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker())
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

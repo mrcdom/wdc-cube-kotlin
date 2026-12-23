@@ -43,9 +43,15 @@
 # HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
 
-# Accepts any origin in CORS (development). Without it, only the origins listed in the code (a desktop shell's,
-# http://localhost:8080) may call the backend from another origin; its own pages pass on any host and port.
+# CORS. allowAll lets any origin read the answers ("*", development), without credentials: the two together stop the
+# start. Otherwise only the origins in allowedHosts get the CORS headers: scheme://host[:port] as the browser sends it,
+# a host without a scheme meaning https, *.example.org for its subdomains. None listed: a desktop shell's three origins,
+# http://localhost:8080 and http://store-wdc.localhost:8080. A request from another origin is served without them, and the browser hides the answer
+# from that page; the backend's own pages pass on any host and port. allowCredentials defaults to true (false with
+# allowAll). A preflight is kept by the browser for 600 seconds.
 # cors.allowAll = false
+# cors.allowedHosts = ["https://app.example.org"]
+# cors.allowCredentials = true
 
 # The most remote-view sessions this instance keeps alive at once. Past it, a page gets no session: the request for an
 # id answers 503 and a socket that would make one closes with 4003, and the page tries again later. -1, 0 or none for

@@ -26,7 +26,7 @@ internal object SecurityMeters {
     val renewed: Counter = Counter.builder("store.sessions.renewed").description("Sessions renewed")
         .register(Metrics.globalRegistry)
 
-    /** Sessions another instance said had ended. */
+    /** Sessions another instance said had ended or been renewed: the copy held here is let go of. */
     val endedElsewhere: Counter = Counter.builder("store.sessions.ended.elsewhere")
-        .description("Notices from other instances of a session that ended").register(Metrics.globalRegistry)
+        .description("Notices from other instances of a session that ended or was renewed").register(Metrics.globalRegistry)
 }

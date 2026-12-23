@@ -22,9 +22,11 @@ import kotlin.reflect.javaType
  * own presenters call —, for the caller [caller] reads from the request (its authenticated principal, as the
  * application models its user) and the client's address.
  *
- * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline, which still
- *   reads the token when there is one; the invoker answers an action that is not public without a caller with
- *   `api.SESSION_EXPIRED` (401), so every failure of an action is its body `{"code", "message", "params"}`.
+ * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline. A public
+ *   action's reads no token: it runs as anonymous, whatever the call carries, so a database out of reach while a
+ *   token would be resolved does not fail it. Another's reads the token when there is one, and the invoker answers it
+ *   without a caller with `api.SESSION_EXPIRED` (401), so every failure of an action is its body
+ *   `{"code", "message", "params"}`.
  * - **A write is carried out once per call** (`X-Request-Id`), a public one too: a copy from the same owner — the
  *   user and the client's `X-Client-Id`, or the `X-Client-Id` alone, never the address — gets the first one's answer.
  *   The route opens no transaction: the invoker opens the only one, so an implementation with `ownTransactions` runs in
@@ -67,6 +69,8 @@ fun <P : Any> RestApi.Routes.actions(
                 transactional = false,
                 doc = { describe(contract, limited = root.securityConfig?.rateLimitOptions != null) },
             ) { call -> if (contract.method.isWrite && contract.keepsAnswer) call.once { serve(contract, invoker, call, caller) } else serve(contract, invoker, call, caller) }
+                // a public action reads no token: it runs as anonymous whatever the call carries
+                .anonymous = contract.public
         }
     }
 }

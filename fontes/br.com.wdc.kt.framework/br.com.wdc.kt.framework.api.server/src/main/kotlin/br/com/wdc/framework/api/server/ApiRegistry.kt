@@ -45,17 +45,24 @@ class ApiRegistry<P : Any> {
 
     private val impls = LinkedHashMap<ActionContract<*, *, *>, Entry<P>>()
 
+    /** Set by the first [requireExactly] that passes: from then on, the actions are what they are. */
+    @Volatile
+    private var started = false
+
     /** The contracts with an implementation, in registration order. */
     val contracts: List<ActionContract<*, *, *>> get() = impls.keys.toList()
 
     /**
-     * What the action of [contract] does. One implementation per contract.
+     * What the action of [contract] does. One implementation per contract, registered before the registry starts
+     * ([requireExactly]): one that comes later is refused, so what the server does is what it checked at start.
      *
      * @param ownTransactions the implementation of a write runs in no transaction of the invoker's: it opens its own,
      *   because some of its work must stay even when it fails (a refused sign-in still counts the failure and spends
      *   the nonce)
      */
+    @Synchronized
     fun <A : ApiAction<O>, B, O> register(contract: ActionContract<A, B, O>, ownTransactions: Boolean = false, impl: ApiImpl<P, A, B>) {
+        check(!started) { "The registry has started: $contract came too late" }
         require(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
         impls[contract] = Entry(contract, impl as ApiImpl<P, Any?, Any?>, ownTransactions)
@@ -64,8 +71,10 @@ class ApiRegistry<P : Any> {
     /**
      * Fails if one of [declared] has no implementation, an implementation is for a contract not declared there, a
      * contract is not sound ([ActionContract.validate]), or two contracts take the same method and route: the server
-     * checks at start that it does every action its clients may call, and no other.
+     * checks at start that it does every action its clients may call, and no other. Once it passes, the registry has
+     * started, and takes no other implementation.
      */
+    @Synchronized
     fun requireExactly(declared: Collection<ActionContract<*, *, *>>) {
         declared.forEach { it.validate() }
         val missing = declared.filter { it !in impls }.map { it.toString() }
@@ -79,6 +88,7 @@ class ApiRegistry<P : Any> {
                 if (twice.isNotEmpty()) append(" The same method and route twice: ").append(twice.sorted())
             }
         }
+        started = true
     }
 
     internal fun entry(contract: ActionContract<*, *, *>): Entry<P> =

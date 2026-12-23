@@ -178,7 +178,7 @@ class RestApi private constructor(builder: Builder) {
                     receiveBody(ctx)
                     befores.forEach { (matcher, filter) -> if (matcher == null || matcher.matches(request.method, request.path)) filter(request) }
                     val urlPublic = route.public || security?.isPublic(request.method, request.path) == true
-                    authenticate(request, urlPublic)
+                    if (!route.anonymous) authenticate(request, urlPublic)
                     request.principal?.let { rateLimiter?.check(it) }
                     authorize(route, request, urlPublic)
                     val call = RestCall(request, this@RestApi)

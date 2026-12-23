@@ -30,5 +30,12 @@ class RestRoute internal constructor(
      */
     val doc: OperationDoc? by lazy(docOf)
 
+    /**
+     * The credential is not read: the call goes as anonymous, whatever it carries. A public action's route, so a call
+     * it never needs a user for neither depends on the token being resolved (the database, say) nor is told apart by
+     * it.
+     */
+    internal var anonymous: Boolean = false
+
     override fun toString(): String = "$method $path"
 }

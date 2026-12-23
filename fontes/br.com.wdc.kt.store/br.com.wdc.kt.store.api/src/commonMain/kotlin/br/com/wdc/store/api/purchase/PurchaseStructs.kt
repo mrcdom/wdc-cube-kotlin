@@ -8,7 +8,7 @@ object PurchaseStructs {
     /** The purchases' failures: `purchase.INVALID_ITEM`, … */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         /** An empty cart, a quantity below 1, too many lines, or a checkout id that is none. */
-        INVALID_ITEM(400, "A line of the purchase has no product, or a quantity under 1."),
+        INVALID_ITEM(400, "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1."),
 
         /** A line of the purchase is of a product that does not exist. */
         PRODUCT_NOT_FOUND(404, "A product of the purchase does not exist."),

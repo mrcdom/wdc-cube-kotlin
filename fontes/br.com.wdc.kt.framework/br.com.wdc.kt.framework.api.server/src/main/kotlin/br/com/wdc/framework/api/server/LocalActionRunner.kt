@@ -23,9 +23,11 @@ import kotlin.time.TimeSource
  * it to renew, once, and runs again for the caller of the new token, as [br.com.wdc.framework.api.HttpActionRunner]
  * does over REST.
  *
- * The action and the answer pass as they are, with no copy. With [throughCodecs], both go through the contract first,
- * as over REST — the action into its request and back, the answer through its codec —: a test runs in the process and
- * still proves them.
+ * The action goes through its contract as over REST — the contract checked, the action written into its request, so
+ * an action its contract cannot send fails here as it would in a client —, and then passes as it is, with the answer,
+ * with no copy. With
+ * [throughCodecs], both are copies made by the contract — the action read back from its request, the answer through
+ * its codec —: a test runs in the process and still proves them.
  */
 class LocalActionRunner<P : Any>(
     private val invoker: ApiInvoker<P>,
@@ -46,7 +48,10 @@ class LocalActionRunner<P : Any>(
         @Suppress("UNCHECKED_CAST")
         val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
         val start = TimeSource.Monotonic.markNow()
-        val received = if (throughCodecs) copy(contract, action) else action
+        contract.validate()
+        val request = ActionRequest()
+        contract.write(request, action)
+        val received = if (throughCodecs) received(contract, request) else action
         val current = session()
         val token = if (contract.public) null else current.accessToken
         val answer = try {
@@ -74,9 +79,7 @@ class LocalActionRunner<P : Any>(
         }
     }
 
-    private fun <O> copy(contract: ActionContract<ApiAction<O>, Any?, O>, action: ApiAction<O>): ApiAction<O> {
-        val request = ActionRequest()
-        contract.write(request, action)
+    private fun <O> received(contract: ActionContract<ApiAction<O>, Any?, O>, request: ActionRequest): ApiAction<O> {
         // as the server reads it: the values as text, the body as JSON
         val received = ActionRequest()
         request.path.forEach { (name, value) -> received.pathValue(name, value) }

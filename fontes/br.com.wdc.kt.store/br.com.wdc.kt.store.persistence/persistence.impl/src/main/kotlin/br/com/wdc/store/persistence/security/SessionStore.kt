@@ -68,14 +68,21 @@ class SessionStore {
         dsl().selectFrom(EN_USER_SESSION).where(EN_USER_SESSION.REFRESH_TOKEN.eq(refreshToken)).fetchOne()?.let(::mapRow)
 
     /**
-     * Spends a refresh token: deletes its session, if it is still there with that token. `true` for the one caller
-     * that deleted it — the database settles two refreshes with the same token, on this instance or on another.
+     * Stores the renewal of a session — its refresh token, expiry, login and roles —, only if its refresh token is
+     * still [oldRefreshToken]: of two renewals with the same token at once, here or on another instance, one wins.
+     * `true` for the one that did.
      */
-    fun consume(sessionId: String, refreshToken: String): Boolean =
-        dsl().deleteFrom(EN_USER_SESSION)
-            .where(EN_USER_SESSION.SESSION_ID.eq(sessionId))
-            .and(EN_USER_SESSION.REFRESH_TOKEN.eq(refreshToken))
+    fun renew(renewed: AccessContext, oldRefreshToken: String): Boolean {
+        val t = EN_USER_SESSION
+        return dsl().update(t)
+            .set(t.REFRESH_TOKEN, renewed.refreshToken)
+            .set(t.EXPIRES_AT, LocalDateTime.ofInstant(renewed.expiresAt, ZoneOffset.UTC))
+            .set(t.USERNAME, renewed.userName!!)
+            .set(t.ROLES, rolesToString(renewed.roles))
+            .where(t.SESSION_ID.eq(renewed.sessionId))
+            .and(t.REFRESH_TOKEN.eq(oldRefreshToken))
             .execute() == 1
+    }
 
     /** The ids of the user's sessions. */
     fun sessionIdsOf(userId: Long): List<String> =

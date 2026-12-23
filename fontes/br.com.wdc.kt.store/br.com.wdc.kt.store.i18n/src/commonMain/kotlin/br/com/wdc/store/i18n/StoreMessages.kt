@@ -189,7 +189,7 @@ fun Messages.apiErrorProductInvalidPrice(): String = text(MessageKeys.ApiErrorPr
 /** This product does not exist. */
 fun Messages.apiErrorProductNotFound(): String = text(MessageKeys.ApiErrorProductNotFound)
 
-/** A line of the purchase has no product, or a quantity under 1. */
+/** A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1. */
 fun Messages.apiErrorPurchaseInvalidItem(): String = text(MessageKeys.ApiErrorPurchaseInvalidItem)
 
 /** This purchase was not found. */
@@ -547,7 +547,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "apiError.api.unavailable" to "The service is unavailable now. Try again in a moment.",
     "apiError.product.invalidPrice" to "The price must be more than zero, at most one million dollars, in whole cents.",
     "apiError.product.notFound" to "This product does not exist.",
-    "apiError.purchase.invalidItem" to "A line of the purchase has no product, or a quantity under 1.",
+    "apiError.purchase.invalidItem" to "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.",
     "apiError.purchase.notFound" to "This purchase was not found.",
     "apiError.purchase.productNotFound" to "A product of the purchase does not exist.",
     "apiError.session.invalidCredentials" to "The user name or the password is wrong.",
@@ -676,7 +676,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "apiError.api.unavailable" to "O serviço está indisponível agora. Tente de novo em instantes.",
     "apiError.product.invalidPrice" to "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
     "apiError.product.notFound" to "Este produto não existe.",
-    "apiError.purchase.invalidItem" to "Uma linha da compra não tem produto, ou tem quantidade menor que 1.",
+    "apiError.purchase.invalidItem" to "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
     "apiError.purchase.notFound" to "Esta compra não foi encontrada.",
     "apiError.purchase.productNotFound" to "Um produto da compra não existe.",
     "apiError.session.invalidCredentials" to "O usuário ou a senha está errado.",

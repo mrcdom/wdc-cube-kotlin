@@ -1,0 +1,36 @@
+package br.com.wdc.store.backend
+
+import br.com.wdc.store.backend.JavalinApplication.CorsSettings
+import br.com.wdc.store.domain.config.AppConfig
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** The CORS policy comes from `server.cors.*`, and any origin never goes with credentials. */
+class CorsSettingsTest {
+
+    private fun config(vararg entries: Pair<String, String>) =
+        entries.fold(AppConfig.empty()) { config, (key, value) -> config.withOverride(key, value) }
+
+    @Test
+    fun withNoKey_theDefaultOriginsGetTheHeaders_withCredentials() {
+        assertEquals(CorsSettings.DEFAULT, CorsSettings.of(config()))
+    }
+
+    @Test
+    fun theListedOrigins_replaceTheDefaults() {
+        val cors = CorsSettings.of(config("server.cors.allowedHosts" to """["https://app.example.org", "*.example.com"]"""))
+        assertEquals(listOf("https://app.example.org", "*.example.com"), cors.allowedHosts)
+        assertTrue(cors.allowCredentials)
+    }
+
+    @Test
+    fun anyOrigin_goesWithoutCredentials_unlessTheyAreAskedFor_andThenTheStartStops() {
+        assertFalse(CorsSettings.of(config("server.cors.allowAll" to "true")).allowCredentials)
+        assertFailsWith<IllegalArgumentException> {
+            CorsSettings.of(config("server.cors.allowAll" to "true", "server.cors.allowCredentials" to "true"))
+        }
+    }
+}

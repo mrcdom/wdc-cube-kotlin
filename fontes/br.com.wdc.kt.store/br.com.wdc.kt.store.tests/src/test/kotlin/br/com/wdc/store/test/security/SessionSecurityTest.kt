@@ -47,6 +47,10 @@ class SessionSecurityTest {
     private fun cache(clock: Clock = Clock.systemUTC()) =
         AccessContextCache(SECRET, refreshTokenTtlDays = 7, clock = clock)
 
+    private fun storedRefreshToken(sessionId: String): String? =
+        StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
+            .where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).fetchOne()?.value1()
+
     private fun storedSession(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.SESSION_ID).from(EN_USER_SESSION)
             .where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).fetchOne()?.value1()
@@ -88,8 +92,8 @@ class SessionSecurityTest {
         val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
 
         assertEquals(1, sessions.size, "one call spends the token; the others get nothing")
-        assertNull(storedSession(first.sessionId), "the old session is gone")
-        assertNotNull(storedSession(sessions.single().sessionId), "and only the winner's new one is there")
+        assertEquals(first.sessionId, sessions.single().sessionId, "the same session, renewed")
+        assertEquals(sessions.single().refreshToken, storedRefreshToken(first.sessionId), "with the winner's refresh token")
     }
 
     @Test

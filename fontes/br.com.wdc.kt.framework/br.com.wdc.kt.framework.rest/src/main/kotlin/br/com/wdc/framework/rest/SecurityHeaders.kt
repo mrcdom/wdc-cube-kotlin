@@ -8,7 +8,7 @@ import io.javalin.http.Context
  *
  * ```kotlin
  * securityHeaders {
- *     headers -= "X-XSS-Protection"                     // obsolete in current browsers
+ *     headers["X-Frame-Options"] = "SAMEORIGIN"
  *     headers["Strict-Transport-Security"] = "max-age=31536000"
  * }
  * ```
@@ -16,9 +16,9 @@ import io.javalin.http.Context
 class SecurityHeadersOptions {
 
     /**
-     * Writes `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`, `Pragma: no-cache` and `Expires: 0` on
-     * responses whose route didn't set its own `Cache-Control`. A route that wants caching writes its own
-     * (`call.header(…)` or in the [RestResponse] headers), and the response goes out without `Pragma` or `Expires`.
+     * Writes `Cache-Control: no-store` on responses whose route didn't set its own `Cache-Control`: an answer, such as
+     * the tokens of a sign-in, is kept by no cache. A route that wants caching writes its own (`call.header(…)` or in
+     * the [RestResponse] headers).
      */
     var noCache: Boolean = true
 
@@ -30,14 +30,12 @@ class SecurityHeadersOptions {
     val headers: MutableMap<String, String> = linkedMapOf(
         "X-Content-Type-Options" to "nosniff",
         "X-Frame-Options" to "DENY",
-        "X-XSS-Protection" to "1; mode=block",
+        "Referrer-Policy" to "no-referrer",
     )
 
     internal fun writeTo(ctx: Context) {
         if (noCache && ctx.res().getHeader(CACHE_CONTROL) == null) {
-            ctx.header(CACHE_CONTROL, "no-cache, no-store, max-age=0, must-revalidate")
-            ctx.header("Pragma", "no-cache")
-            ctx.header("Expires", "0")
+            ctx.header(CACHE_CONTROL, "no-store")
         }
         headers.forEach { (name, value) -> ctx.header(name, value) }
     }

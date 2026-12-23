@@ -41,7 +41,9 @@ class TrustedProxiesTest {
     @Test
     fun aHostNameOrAMalformedEntryIsRefused() {
         for (entry in listOf("nginx", "proxy.example.com", "10.0.0.5/33", "10.0.0/8", "10.0.0.5/x", "fd00::/129", "1.2.3.4.5",
-            "cafe.babe.dead.beef", "a.b.c.d", "10.0.0.256", "10.0.0.-1", "fe80::1%eth0")) {
+            "cafe.babe.dead.beef", "a.b.c.d", "10.0.0.256", "10.0.0.-1", "fe80::1%eth0",
+            // a prefix is 1 to 3 ASCII digits: no sign, no other script's digit, no padding past three
+            "10.0.0.0/+8", "10.0.0.0/-0", "10.0.0.0/", "10.0.0.0/0008", "10.0.0.0/\u0668", "10.0.0.0/ 8")) {
             assertFailsWith<IllegalArgumentException>(entry) { TrustedProxies(listOf(entry)) }
         }
         assertFalse(TrustedProxies(listOf("10.0.0.5")).contains("nginx"), "a peer that is no address is no proxy")
@@ -71,5 +73,18 @@ class TrustedProxiesTest {
         assertEquals("2001:db8::7", proxies.clientAddress(peer = "[::1]", realIp = "[2001:db8::7]"))
         assertEquals("::1", proxies.clientAddress(peer = "[::1]", realIp = null))
         assertEquals("::1", TrustedProxies.NONE.clientAddress(peer = "[::1]", realIp = null))
+    }
+
+    @Test
+    fun aPrefixOfThreeDigits_isTheNumberTheyWrite() {
+        assertTrue(TrustedProxies(listOf("10.0.0.0/008")).contains("10.1.2.3"))
+    }
+
+    @Test
+    fun aPeerWithSpacesAround_isStillTheProxy() {
+        val proxies = TrustedProxies(listOf("10.0.0.0/8"))
+        assertEquals("198.51.100.7", proxies.clientAddress(peer = " 10.0.0.5 ", realIp = "198.51.100.7"))
+        assertEquals("10.0.0.5", TrustedProxies.NONE.clientAddress(peer = " 10.0.0.5 ", realIp = null))
+        assertTrue(proxies.contains("10.0.0.5"))
     }
 }

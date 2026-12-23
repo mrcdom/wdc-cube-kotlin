@@ -46,7 +46,7 @@ class TrustedProxies(entries: Collection<String>) {
      * (`[::1]` is `::1`), so the same client has the same address whatever transport it came by.
      */
     fun clientAddress(peer: String?, realIp: String?): String? {
-        val bare = peer?.let(::unbracketed)
+        val bare = peer?.trim()?.let(::unbracketed)
         val told = realIp?.trim()?.let(::unbracketed)?.takeIf { literalOrNull(it) != null }
         return if (told != null && contains(bare)) told else bare
     }
@@ -63,7 +63,10 @@ class TrustedProxies(entries: Collection<String>) {
             val bits = if (slash < 0) {
                 max
             } else {
-                requireNotNull(entry.substring(slash + 1).toIntOrNull()?.takeIf { it in 0..max }) {
+                // only 1 to 3 ASCII digits: no sign, no other script's digit
+                val prefix = entry.substring(slash + 1)
+                val digits = prefix.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }
+                requireNotNull(digits?.toInt()?.takeIf { it in 0..max }) {
                     "Not an address or a CIDR range: '$entry'"
                 }
             }

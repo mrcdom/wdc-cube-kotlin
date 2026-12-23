@@ -130,6 +130,30 @@ class OpenApiSpecTest {
     }
 
     @Test
+    fun underADeployedContext_everyRouteAndTheDocumentAreUnderIt() {
+        val api = StoreApiRoutes.create("native")
+        val spec = JsonParser.parseString(api.openApiJson!!).asJsonObject
+        assertEquals("/native/api", spec.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
+        val image = spec.getAsJsonObject("paths").getAsJsonObject("/native" + IMAGE.removePrefix("GET "))
+        assertEquals("/", image.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
+        // the same operations, under the context's server
+        assertEquals(paths().keySet().map { if (it.startsWith("/image")) "/native$it" else it }.toSet(), spec.getAsJsonObject("paths").keySet())
+        val server = api.createServer().start(0)
+        try {
+            fun get(path: String) = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}$path")).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, get("/native/openapi.json").statusCode())
+            val unknown = get("/native/api/nothing")
+            assertEquals(404, unknown.statusCode())
+            assertTrue("\"api.NOT_FOUND\"" in unknown.body(), unknown.body())
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
     fun eachParameterIsListedOnce() {
         for ((name, operation) in operations()) {
             val parameters = operation.getAsJsonArray("parameters") ?: continue

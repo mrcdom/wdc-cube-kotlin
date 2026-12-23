@@ -35,8 +35,38 @@ import java.time.Duration
 class JavalinApplication(
     config: AppConfig,
     private val port: Int = DEFAULT_PORT,
-    private val corsAllowAll: Boolean = false,
+    private val cors: CorsSettings = CorsSettings.DEFAULT,
 ) {
+
+    /**
+     * The CORS policy (`server.cors.*`). With [allowAll], any origin may read the answers (`*`, for development), and
+     * none with credentials: a page of any site could otherwise act as the user, so the two together stop the start.
+     * Otherwise only [allowedHosts] get the CORS headers.
+     */
+    data class CorsSettings(val allowAll: Boolean, val allowedHosts: List<String>, val allowCredentials: Boolean) {
+        init {
+            require(!(allowAll && allowCredentials)) {
+                "server.cors.allowAll does not combine with server.cors.allowCredentials: any site's page could act as the user"
+            }
+        }
+
+        companion object {
+            /** A desktop shell's three origins and the local development hosts. */
+            val DEFAULT_ALLOWED_HOSTS = listOf(
+                "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
+                "http://localhost:8080", "http://store-wdc.localhost:8080",
+            )
+
+            val DEFAULT = CorsSettings(allowAll = false, allowedHosts = DEFAULT_ALLOWED_HOSTS, allowCredentials = true)
+
+            /** Reads `server.cors.allowAll`, `allowedHosts` (the defaults when none) and `allowCredentials`. */
+            fun of(config: AppConfig): CorsSettings {
+                val allowAll = config.getBoolean("server.cors.allowAll", false)
+                val hosts = config.getList("server.cors.allowedHosts").ifEmpty { DEFAULT_ALLOWED_HOSTS }
+                return CorsSettings(allowAll, hosts, config.getBoolean("server.cors.allowCredentials", !allowAll))
+            }
+        }
+    }
 
     companion object {
         private val LOG: Log
@@ -134,12 +164,14 @@ class JavalinApplication(
 
             LOG.info("Starting the WDC Store backend on port {}", port)
 
-            val corsAllowAll = config.getBoolean("server.cors.allowAll", false)
-            if (corsAllowAll) {
-                LOG.info("CORS: allowing any origin (development mode)")
+            val cors = CorsSettings.of(config)
+            if (cors.allowAll) {
+                LOG.info("CORS: any origin, without credentials (server.cors.allowAll = true)")
+            } else {
+                LOG.info("CORS: allowed origins {}", cors.allowedHosts)
             }
 
-            val server = JavalinApplication(config, port, corsAllowAll)
+            val server = JavalinApplication(config, port, cors)
 
             Runtime.getRuntime().addShutdownHook(Thread {
                 LOG.info("Shutdown signal received")
@@ -245,15 +277,12 @@ class JavalinApplication(
             Cors.install(config) {
                 // an action's answer says what the server took: unless exposed, a page on another origin cannot read it
                 exposedHeaders += Api.SERVER_TIMING_HEADER
-                if (corsAllowAll) {
+                maxAge = 600
+                if (cors.allowAll) {
                     anyOrigin()
                 } else {
-                    allowOrigins(
-                        "tauri://localhost", "https://tauri.localhost",
-                        "http://tauri.localhost",
-                        "http://localhost:8080", "http://store-wdc.localhost:8080",
-                    )
-                    allowCredentials = true
+                    allowOrigins(*cors.allowedHosts.toTypedArray())
+                    allowCredentials = cors.allowCredentials
                 }
             }
 
@@ -294,6 +323,11 @@ class JavalinApplication(
         // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
         // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
         SessionInitController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
+
+        // the actions, the products' images and the document under each deployed context too, so its pages reach them
+        // by a relative address: after the session's id, whose route the API's own answer for an unknown path under
+        // /<context>/api would take, and before the context's files, whose route would take theirs
+        for (context in deployedContexts) StoreApiRoutes.configure(config, context)
 
         // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
         for (context in deployedContexts) {

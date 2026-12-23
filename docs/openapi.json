@@ -345,7 +345,7 @@
             }
           },
           "400": {
-            "description": "`purchase.INVALID_ITEM`: A line of the purchase has no product, or a quantity under 1.; `api.INVALID_INPUT`: The request has an invalid value.",
+            "description": "`purchase.INVALID_ITEM`: A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.; `api.INVALID_INPUT`: The request has an invalid value.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1238,7 +1238,8 @@
           "product"
         ],
         "summary": "A product's image",
-        "description": "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024). Revalidated by `ETag`: `If-None-Match` with the current one answers 304.",
+        "description": "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one answers 304. Public: an `<img>` points at it.",
+        "operationId": "productImage",
         "parameters": [
           {
             "name": "productId",
@@ -1289,7 +1290,7 @@
             "description": "The image held is the current one"
           },
           "400": {
-            "description": "The address names no product number, or `size` is no number",
+            "description": "`api.INVALID_INPUT`: the address names no product number, or `size` is no number",
             "content": {
               "application/json": {
                 "schema": {
@@ -1299,7 +1300,7 @@
             }
           },
           "404": {
-            "description": "There is no such product",
+            "description": "`api.NOT_FOUND`: no such product",
             "content": {
               "application/json": {
                 "schema": {
@@ -1309,7 +1310,7 @@
             }
           },
           "503": {
-            "description": "The database is out",
+            "description": "`api.UNAVAILABLE`: the database is out of reach",
             "content": {
               "application/json": {
                 "schema": {
@@ -1319,7 +1320,7 @@
             }
           },
           "500": {
-            "description": "Anything else went wrong",
+            "description": "`api.INTERNAL`: anything else went wrong",
             "content": {
               "application/json": {
                 "schema": {

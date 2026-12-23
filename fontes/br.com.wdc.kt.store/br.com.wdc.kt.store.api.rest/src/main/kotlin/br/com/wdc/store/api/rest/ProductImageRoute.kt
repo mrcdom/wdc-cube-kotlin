@@ -43,25 +43,27 @@ internal object ProductImageRoute {
     private fun describe(doc: OperationDoc) {
         doc.tags("product")
         doc.summary = "A product's image"
-        doc.description = "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024). " +
-            "Revalidated by `ETag`: `If-None-Match` with the current one answers 304."
+        doc.operationId = "productImage"
+        doc.description = "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a " +
+            "number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one answers " +
+            "304. Public: an `<img>` points at it."
         doc.path("productId", Long::class.java, "The product")
         doc.query("size", Int::class.java, "Pixels on the longer side, 16 to 1024; the original without it")
         doc.header("If-None-Match", description = "The `ETag` of the image already held")
         doc.response("200", mapOf("description" to "The image", "content" to mapOf("image/png" to mapOf("schema" to mapOf("type" to "string", "format" to "binary")))))
         doc.response(204, description = "The product has no image")
         doc.response(304, description = "The image held is the current one")
-        doc.failure(400, "The address names no product number, or `size` is no number")
-        doc.failure(404, "There is no such product")
-        doc.failure(503, "The database is out")
-        doc.failure(500, "Anything else went wrong")
+        doc.failure(400, "`api.INVALID_INPUT`: the address names no product number, or `size` is no number")
+        doc.failure(404, "`api.NOT_FOUND`: no such product")
+        doc.failure(503, "`api.UNAVAILABLE`: the database is out of reach")
+        doc.failure(500, "`api.INTERNAL`: anything else went wrong")
     }
 
     private suspend fun fetchImage(call: RestCall): Any? {
-        val id = call.path("productId").toLongOrNull() ?: throw InvalidRequestException("Invalid product ID")
+        val id = call.path("productId").toLongOrNull() ?: throw InvalidRequestException("The address names no product number")
         // a size that is not a number is refused (400); one outside 16..1024 is brought into it
         val size = call.query("size")?.takeIf { it.isNotBlank() }?.let {
-            (it.toIntOrNull() ?: throw RequestParameterException("size", "size is not a number: '${it.take(20)}'")).coerceIn(16, 1024)
+            (it.toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)
         }
         val cacheKey = if (size != null) "${id}_$size" else "$id"
 

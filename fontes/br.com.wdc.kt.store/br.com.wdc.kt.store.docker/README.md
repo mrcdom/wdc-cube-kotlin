@@ -6,7 +6,7 @@ Two backend instances behind nginx, as [running-several-instances.md](../../../d
 |---|---|---|
 | `postgres` | PostgreSQL 17, the shared database | — |
 | `store-a`, `store-b` | the backend, on its mesh (`cluster.peers`) | 8081, 8082 (direct, for checks) |
-| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`), the limit per address of `/api/auth`, and no way in to the instances' mesh (`/cluster` is a 404) | **8080** |
+| `nginx` | the one address: affinity (a tab's socket by session id, an API client by `X-Client-Id`), the limit per address of `/api/auth`, at the root and under each deployed context, and no way in to the instances' mesh (`/cluster` is a 404) | **8080** |
 | `prometheus` | scrapes both instances' `/metrics` with the management token | 9090 |
 
 ## Running it
@@ -29,7 +29,7 @@ Then open http://localhost:8080: the landing page, with every web client. Sign i
 - **The secrets live in `.env`,** which git ignores and `.dockerignore` keeps out of the build context. Prometheus reads the token as a compose secret.
 - **Startup order:** the first instance creates the tables and loads the demo data on an empty database, and the second waits for it to be healthy.
 - **The backends believe nginx's `X-Real-IP`, and only nginx's** (`STORE_TRUSTED_PROXIES`, written to `server.trustedProxies`; ADR 0091). nginx has a fixed address, `172.30.0.10`, on a network with a fixed range, `172.30.0.0/24`. Trusting the whole range would trust its gateway too, and the direct ports (8081, 8082) come in through it, so a client there could tell any address it likes. If that range collides with a network of your machine, change the subnet, nginx's address and `STORE_TRUSTED_PROXIES` together.
-- **The backends' own `/api/auth` limit is off** (`auth.requestsPerMinute = 0`). Each backend would count only what reaches it, so nginx limits per client address for both together.
+- **The backends' own `/api/auth` limit is off** (at the root and under each context) (`auth.requestsPerMinute = 0`). Each backend would count only what reaches it, so nginx limits per client address for both together.
 
 ## What `check.py` checks
 

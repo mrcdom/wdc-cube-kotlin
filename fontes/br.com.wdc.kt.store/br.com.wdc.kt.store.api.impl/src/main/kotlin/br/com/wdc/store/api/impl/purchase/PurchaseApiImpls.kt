@@ -86,7 +86,7 @@ object PurchaseApiImpls {
         // the id arrives from the client, the user from the session: someone else's purchase is one that does not exist
         val criteria = PurchaseCriteria().withPurchaseId(purchaseId).withUserId(userId).withProjection(projection)
         val purchase = purchases.fetch(criteria, limit = 1).firstOrNull()
-            ?: throw ApiException(PurchaseStructs.Error.NOT_FOUND, "Purchase $purchaseId does not exist")
+            ?: throw ApiException(PurchaseStructs.Error.NOT_FOUND)
         val lines = purchase.items.orEmpty()
             .map { ReceiptLine(it.id ?: 0L, it.product?.name, it.price ?: 0.0, it.amount ?: 0) }
             .sortedBy { it.id }
@@ -106,7 +106,7 @@ object PurchaseApiImpls {
         // the same checkout again (its answer was lost): the purchase it made, and nothing bought twice
         purchases.idOfCheckout(userId, checkout.checkoutId)?.let { return it }
         if (lines.isEmpty() || lines.size > PurchaseRepository.MAX_ITEMS || lines.any { it.quantity < 1 }) {
-            throw ApiException(PurchaseStructs.Error.INVALID_ITEM, "A purchase has 1 to ${PurchaseRepository.MAX_ITEMS} lines, each of at least 1 unit")
+            throw ApiException(PurchaseStructs.Error.INVALID_ITEM)
         }
         val productIds = lines.map { it.productId }.toSet()
         if (products.count(ProductCriteria().productId.isIn(productIds)) != productIds.size) {

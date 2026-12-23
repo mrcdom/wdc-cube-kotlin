@@ -146,14 +146,14 @@ class SessionCacheTest {
     }
 
     @Test
-    fun aRenewalThatFailsToStoreTheNewSession_leavesTheOldOne_toBeRenewedAgain() {
+    fun aRenewalThatFailsToStoreItself_leavesTheSessionAsItWas_toBeRenewedAgain() {
         val cache = cache()
         val first = cache.signIn()
-        // the database fails once, as the new session is stored
+        // the database fails once, as the renewal is stored
         var failed = false
         withListener(object : org.jooq.ExecuteListener {
             override fun executeStart(ctx: org.jooq.ExecuteContext) {
-                if (!failed && ctx.query() is org.jooq.Insert<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
+                if (!failed && ctx.query() is org.jooq.Update<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
                     failed = true
                     throw org.jooq.exception.DataAccessException("the database is away")
                 }
@@ -198,17 +198,18 @@ class SessionCacheTest {
     // :: Renewal
 
     @Test
-    fun afterARenewal_theOldSessionIsNoLongerAnswered_andTheNewOneIs() {
+    fun aRenewal_keepsTheSession_withANewRefreshToken_andSpendsTheOldOne() {
         val cache = cache()
         val first = cache.signIn()
 
         val second = assertNotNull(cache.refresh(first.refreshToken))
 
-        assertNotEquals(first.sessionId, second.sessionId)
+        assertEquals(first.sessionId, second.sessionId, "the same session: calls under way with its access token go on")
         assertNotEquals(first.refreshToken, second.refreshToken)
-        assertNull(cache.getBySessionId(first.sessionId), "the access token of the old session stops working at once")
-        assertEquals(second.sessionId, cache.getBySessionId(second.sessionId)?.sessionId)
-        assertNull(cache.refresh(first.refreshToken), "and its refresh token is spent")
+        assertEquals(second.refreshToken, cache.getBySessionId(second.sessionId)?.refreshToken)
+        assertEquals(second.refreshToken, dsl().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
+            .where(EN_USER_SESSION.SESSION_ID.eq(first.sessionId)).fetchOne()?.value1(), "stored, in one row")
+        assertNull(cache.refresh(first.refreshToken), "and the old refresh token is spent")
     }
 
     @Test
@@ -293,13 +294,14 @@ class SessionCacheTest {
         val here = cache()
         val there = cache()
         val first = here.signIn()
-        assertNotNull(there.refresh(first.refreshToken))
+        val renewed = assertNotNull(there.refresh(first.refreshToken))
         // nothing tells this instance (no events between them): it still answers from its copy
-        assertNotNull(here.getBySessionId(first.sessionId))
+        assertEquals(first.refreshToken, here.getBySessionId(first.sessionId)?.refreshToken)
 
         assertFalse(here.removeByRefreshToken(first.refreshToken), "the token is no session's current one")
 
-        assertNull(here.getBySessionId(first.sessionId), "the older copy held here went")
+        assertEquals(renewed.refreshToken, here.getBySessionId(first.sessionId)?.refreshToken,
+            "the older copy held here went: the session is read again, as renewed there")
     }
 
     @Test

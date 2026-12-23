@@ -68,6 +68,23 @@ class ActionRoutesTest {
     private val ball = OrderStructs.Order("john", listOf("ball"))
 
     @Test
+    fun aPublicAction_readsNoToken_soOneThatCannotBeResolvedDoesNotFailIt() {
+        // the token's resolution fails (its database out, say): a public action never asks for it
+        val api = RestApi {
+            security { authenticator = BearerAuthenticator { _ -> throw IllegalStateException("the sessions are out of reach") } }
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+        }
+        RestTestServer(api).use { server ->
+            fun get(path: String) = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI(server.baseUrl + path)).header("Authorization", "Bearer user-jane").GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, get("/api/catalog").statusCode(), "public: run as anonymous, whatever the call carries")
+            assertTrue(get("/api/orders/1").statusCode() >= 500, "not public: its token is read, and that fails")
+        }
+    }
+
+    @Test
     fun aClient_runsTheActionsOverRest_forItsUser() = runBlocking<Unit> {
         val jane = HttpActionRunner(Transport(token = "user-jane"))
         val john = HttpActionRunner(Transport(token = "user-john"))
@@ -171,8 +188,10 @@ class ActionRoutesTest {
         })
         timed.use {
             val header = it.client().get("/api/catalog").header("Server-Timing")!!
-            assertTrue(Regex("""^action;dur=[0-9.]+, total;dur=[0-9.]+$""").matches(header), header)
-            assertTrue(ApiTiming.serverOf(header) > kotlin.time.Duration.ZERO, header)
+            val measured = assertNotNull(Regex("""^action;dur=([0-9.]+), total;dur=[0-9.]+$""").matchEntire(header), header)
+            // the client reads the action's measurement (a quick one may round to 0.0 ms, to the tenth)
+            val millis = measured.groupValues[1].toDouble()
+            assertEquals(kotlin.math.round(millis * 1000).toLong(), ApiTiming.serverOf(header).inWholeMicroseconds, header)
         }
     }
 

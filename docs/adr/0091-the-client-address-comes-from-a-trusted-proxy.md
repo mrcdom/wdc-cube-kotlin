@@ -1,7 +1,7 @@
 # 0091. The client's address comes from a trusted proxy
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0094](0094-the-stores-rest-follows-javas-on-what-is-not-platform.md) (one count of sign-ins per address for the REST and the remote views)
 
 ## Context
 
