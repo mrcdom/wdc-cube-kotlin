@@ -16,8 +16,6 @@ enum class TestPlace(override val id: Int) : CubePlace {
     RECEIPT(6),
     SETTINGS(7);
 
-    override val placeName: String get() = name
-
     @Suppress("UNCHECKED_CAST")
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter = { app ->
         TestPresenter(app as TestApp, id)

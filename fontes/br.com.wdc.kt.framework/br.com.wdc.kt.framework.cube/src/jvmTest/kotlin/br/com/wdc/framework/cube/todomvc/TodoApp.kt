@@ -50,13 +50,13 @@ class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PL
      */
     suspend fun go(address: String): Boolean {
         val intent = CubeIntent.parse(address)
-        intent.setAttribute(TARGET, intent.place?.placeName ?: "")
+        intent.setAttribute(TARGET, intent.place?.name ?: "")
         return flip(intent)
     }
 
     /** The address the navigation in transit goes to: where the login sends the user back (R8). */
     fun targetAddress(intent: CubeIntent): String {
-        val target = intent.getAttribute(TARGET) as String? ?: RootKeys.PLACE.placeName
+        val target = intent.getAttribute(TARGET) as String? ?: RootKeys.PLACE.name
         val query = intent.toString().substringAfter('?', "")
         return if (query.isEmpty()) target else "$target?$query"
     }

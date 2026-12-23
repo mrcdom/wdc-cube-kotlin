@@ -26,19 +26,19 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * its ancestors: the navigation releases presenters in descending id order, leaves first. A place is an immutable
  * definition shared by every application in the process.
  *
- * [placeName] is what the address carries, given as is (it need not repeat the parent's name).
+ * [name] is what the address carries, given as is (it need not repeat the parent's name).
  */
 @OptIn(ExperimentalAtomicApi::class)
 class CubeTreePlace private constructor(
-    override val placeName: String,
+    override val name: String,
     /** The place this one is nested in; `null` for a root. */
     val parent: CubeTreePlace?,
     private val factory: (CubeApplication) -> CubePresenter,
 ) : CubePlace {
 
     init {
-        require(placeName.isNotEmpty() && placeName.none { it.isWhitespace() || it in "?&#=" }) {
-            "A place name cannot be empty or contain white space, '?', '&', '#' or '=': '$placeName'"
+        require(name.isNotEmpty() && name.none { it.isWhitespace() || it in "?&#=" }) {
+            "A place name cannot be empty or contain white space, '?', '&', '#' or '=': '$name'"
         }
     }
 
@@ -55,8 +55,8 @@ class CubeTreePlace private constructor(
     val isRoot: Boolean get() = parent == null
 
     /** A place nested in this one, whose presenter [factory] builds for an application of type [A]. */
-    fun <A : CubeApplication> child(placeName: String, factory: (A) -> CubePresenter): CubeTreePlace =
-        CubeTreePlace(placeName, this, typed(factory))
+    fun <A : CubeApplication> child(name: String, factory: (A) -> CubePresenter): CubeTreePlace =
+        CubeTreePlace(name, this, typed(factory))
 
     /** Whether [other] is this place or nested somewhere below it. */
     operator fun contains(other: CubeTreePlace): Boolean = other.path.getOrNull(path.size - 1) === this
@@ -64,7 +64,7 @@ class CubeTreePlace private constructor(
     @Suppress("UNCHECKED_CAST")
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter = factory as (A) -> CubePresenter
 
-    override fun toString(): String = placeName
+    override fun toString(): String = name
 
     companion object {
         private val lastId = AtomicInt(-1)
@@ -73,8 +73,8 @@ class CubeTreePlace private constructor(
          * The root of a place tree, whose presenter [factory] builds for an application of type [A]: the first step
          * of every navigation. An application has one ([CubeApplication.rootPlace]).
          */
-        fun <A : CubeApplication> root(placeName: String, factory: (A) -> CubePresenter): CubeTreePlace =
-            CubeTreePlace(placeName, null, typed(factory))
+        fun <A : CubeApplication> root(name: String, factory: (A) -> CubePresenter): CubeTreePlace =
+            CubeTreePlace(name, null, typed(factory))
 
         @Suppress("UNCHECKED_CAST")
         private fun <A : CubeApplication> typed(factory: (A) -> CubePresenter): (CubeApplication) -> CubePresenter =

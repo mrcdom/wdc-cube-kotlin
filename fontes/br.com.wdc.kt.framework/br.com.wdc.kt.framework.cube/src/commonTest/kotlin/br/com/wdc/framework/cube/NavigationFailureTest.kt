@@ -83,7 +83,7 @@ class NavigationFailureTest {
         /** Where the guard sends whoever it does not let through. */
         var wayOut: CubeTreePlace = OUTSIDE
 
-        val place: String? get() = newIntent().place?.placeName
+        val place: String? get() = newIntent().place?.name
     }
 
     private class Guard(app: App) : AbstractCubePresenter<App, GuardScope>(app, GuardScope()) {

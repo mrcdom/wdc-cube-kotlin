@@ -46,7 +46,7 @@ class UndoProbe private constructor(private val app: CubeApplication) {
         val before = picture(ids)
         app.tryAndUndo(steps, intent)
         navigationsProbed++
-        compare(steps.last().placeName, before, picture(ids))
+        compare(steps.last().name, before, picture(ids))
     }
 
     /** Compares the objects of these types by identity, without walking into them: services, clients, caches. */

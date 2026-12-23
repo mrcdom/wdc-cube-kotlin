@@ -129,10 +129,10 @@ class CubeIntent {
 
     /** `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]). */
     override fun toString(): String {
-        val placeName = place?.placeName ?: "unknown"
-        if (parameters.isEmpty()) return placeName
+        val name = place?.name ?: "unknown"
+        if (parameters.isEmpty()) return name
         val qs = QueryStringBuilder().apply { append(parameters) }.toString()
-        return if (qs.isEmpty()) placeName else "$placeName?$qs"
+        return if (qs.isEmpty()) name else "$name?$qs"
     }
 
     companion object {
@@ -154,7 +154,7 @@ class CubeIntent {
 
 private class GenericPlace(
     override val id: Int,
-    override val placeName: String,
+    override val name: String,
 ) : CubePlace {
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter =
         throw AssertionError("Must not be invoked")

@@ -194,7 +194,7 @@ public abstract class br/com/wdc/framework/cube/CubeKeys {
 
 public abstract interface class br/com/wdc/framework/cube/CubePlace {
 	public abstract fun getId ()I
-	public abstract fun getPlaceName ()Ljava/lang/String;
+	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun presenterFactory ()Lkotlin/jvm/functions/Function1;
 }
 
@@ -214,9 +214,9 @@ public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framewor
 	public final fun child (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun contains (Lbr/com/wdc/framework/cube/CubeTreePlace;)Z
 	public fun getId ()I
+	public fun getName ()Ljava/lang/String;
 	public final fun getParent ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun getPath ()Ljava/util/List;
-	public fun getPlaceName ()Ljava/lang/String;
 	public final fun getRoot ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun isRoot ()Z
 	public fun presenterFactory ()Lkotlin/jvm/functions/Function1;

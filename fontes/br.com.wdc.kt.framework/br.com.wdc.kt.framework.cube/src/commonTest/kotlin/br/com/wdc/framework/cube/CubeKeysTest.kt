@@ -68,7 +68,7 @@ class CubeKeysTest {
         assertTrue(LeafKeys.PLACE.id > TopKeys.PLACE.id)
         assertTrue(LeafKeys.PLACE in TopKeys.PLACE)
         assertFalse(TopKeys.PLACE in LeafKeys.PLACE)
-        assertEquals("leaf", LeafKeys.PLACE.placeName, "the name is what the address carries, as given")
+        assertEquals("leaf", LeafKeys.PLACE.name, "the name is what the address carries, as given")
     }
 
     @Test

@@ -1,7 +1,7 @@
 # 0085. One name for each public concept in both frameworks
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; the place's name is `name`, by [ADR 0090](0090-a-places-name-is-name.md)
 
 ## Context
 

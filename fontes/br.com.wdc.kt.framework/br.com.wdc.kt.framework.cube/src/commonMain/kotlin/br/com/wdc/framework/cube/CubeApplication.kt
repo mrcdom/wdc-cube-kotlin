@@ -44,7 +44,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /** The places an address can name. */
     val places: List<CubeTreePlace> = places.toList()
 
-    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.placeName }
+    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.name }
 
     private val root: CubeTreePlace?
 
@@ -398,14 +398,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         return navigation.execute(intent)
     }
 
-    /** The place named [placeName] among [places], or [rootPlace] when none has it. */
-    fun placeOf(placeName: String?): CubeTreePlace = placesByName[placeName] ?: rootPlace
+    /** The place named [name] among [places], or [rootPlace] when none has it. */
+    fun placeOf(name: String?): CubeTreePlace = placesByName[name] ?: rootPlace
 
     /** Navigates to an address (`product?pr-id=7`): the place it names, with its parameters. See [placeOf]. */
     suspend fun flip(address: String): Boolean = flip(CubeIntent.parse(address))
 
     /** Navigates to the place [intent] names, resolved by name ([placeOf]), with its parameters. */
-    suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.placeName), intent)
+    suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.name), intent)
 
     /** Navigation [nav] becomes the current one, during an idle period. */
     internal fun startNavigation(nav: CubeNavigation<*>) {

@@ -87,7 +87,7 @@ class CubeNavigationTest {
         // we use a custom place with a throwing factory.
         val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "THROWING"
+            override val name = "THROWING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.throwOnApply = ex
@@ -123,7 +123,7 @@ class CubeNavigationTest {
         // During PRODUCTS.applyParameters, redirect to ROOT, CART
         val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "REDIRECTING"
+            override val name = "REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.redirectTo = listOf(TestPlace.ROOT, TestPlace.CART)
@@ -165,14 +165,14 @@ class CubeNavigationTest {
 
         val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "REDIRECTING"
+            override val name = "REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 createdPresenters.add(p)
                 // Redirect to ROOT + throwing CART
                 p.redirectTo = listOf(TestPlace.ROOT, object : br.com.wdc.framework.cube.CubePlace {
                     override val id = TestPlace.CART.id
-                    override val placeName = "THROWING_CART"
+                    override val name = "THROWING_CART"
                     override fun <A2 : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A2) -> br.com.wdc.framework.cube.CubePresenter = { a2 ->
                         val cp = TestPresenter(a2 as TestApp, this.id)
                         createdPresenters.add(cp)
@@ -219,7 +219,7 @@ class CubeNavigationTest {
 
         val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "REDIRECTING"
+            override val name = "REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 orphanedPresenters.add(p)
@@ -259,14 +259,14 @@ class CubeNavigationTest {
 
         val productsRedirecting = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "PRODUCTS_REDIRECTING"
+            override val name = "PRODUCTS_REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 createdPresenters[id] = p
 
                 val homeRedirecting = object : br.com.wdc.framework.cube.CubePlace {
                     override val id = TestPlace.HOME.id
-                    override val placeName = "HOME_REDIRECTING"
+                    override val name = "HOME_REDIRECTING"
                     override fun <A2 : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A2) -> br.com.wdc.framework.cube.CubePresenter = { a2 ->
                         val hp = TestPresenter(a2 as TestApp, this.id)
                         createdPresenters[this.id] = hp
@@ -308,7 +308,7 @@ class CubeNavigationTest {
         // Navigate ROOT, PRODUCTS, PRODUCT_DETAIL where PRODUCTS returns goAhead=false
         val stoppingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "STOPPING"
+            override val name = "STOPPING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.goAhead = false
@@ -352,7 +352,7 @@ class CubeNavigationTest {
 
         val productsPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "PRODUCTS"
+            override val name = "PRODUCTS"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 productsCreationCount[0]++
                 TestPresenter(a as TestApp, id)
@@ -361,7 +361,7 @@ class CubeNavigationTest {
 
         val detailRedirecting = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCT_DETAIL.id
-            override val placeName = "DETAIL_REDIRECTING"
+            override val name = "DETAIL_REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.redirectTo = listOf(TestPlace.ROOT, productsPlace, TestPlace.CART)
@@ -470,7 +470,7 @@ class CubeNavigationTest {
         // Attempt navigation ROOT, THROWING — fails, rollback
         val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.PRODUCTS.id
-            override val placeName = "THROWING"
+            override val name = "THROWING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.throwOnApply = RuntimeException("fail")
@@ -498,7 +498,7 @@ class CubeNavigationTest {
         // Create a place that always redirects to itself
         val selfRedirecting: br.com.wdc.framework.cube.CubePlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.HOME.id
-            override val placeName = "SELF_REDIRECTING"
+            override val name = "SELF_REDIRECTING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.redirectTo = listOf(TestPlace.ROOT, this)
@@ -552,7 +552,7 @@ class CubeNavigationTest {
         val countBeforeRollback = app.historyUpdateCount
         val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
             override val id = TestPlace.HOME.id
-            override val placeName = "THROWING"
+            override val name = "THROWING"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
                 val p = TestPresenter(a as TestApp, id)
                 p.throwOnApply = RuntimeException("fail")
@@ -589,7 +589,7 @@ class CubeNavigationTest {
     private fun slow(place: TestPlace, gate: kotlinx.coroutines.CompletableDeferred<Unit>, fail: Boolean = false) =
         object : br.com.wdc.framework.cube.CubePlace {
             override val id = place.id
-            override val placeName = "SLOW_${place.name}"
+            override val name = "SLOW_${place.name}"
             override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter =
                 { a -> SlowPresenter(a as TestApp, gate, fail) }
         }

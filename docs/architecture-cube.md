@@ -68,20 +68,20 @@ The mechanism was designed to handle a critical scenario: **redirects during nav
 Represents a **navigation destination**. Each Place has:
 
 - **`id: Int`**: unique numeric identifier, used as the key in the presenter map
-- **`placeName: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`)
+- **`name: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`)
 - **`presenterFactory()`**: factory function that creates the associated `CubePresenter` instance
 
 ```kotlin
 interface CubePlace {
     val id: Int
-    val placeName: String
+    val name: String
     fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter
 }
 ```
 
 IDs follow a **hierarchical convention**: lower IDs represent nodes closer to the root, and higher IDs represent leaves. The release order relies on this convention (leaf-first, i.e. higher IDs first).
 
-**`CubeTreePlace`** is the implementation applications use: a place that knows its `parent`, so its `path` from the root is the navigation that reaches it. The tree hangs from a root, a place like the others with a presenter of its own — `CubeTreePlace.root(name, factory)` — and the first step of every path (`path` starts with it; `place.root` is it). `root.child(name, factory)` makes a top-level place, and `place.child(name, factory)` nests a place in another. Ids grow in creation order and a child is always created after its parent, so the convention above holds by construction. `placeName` is what the address carries, given as is. `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
+**`CubeTreePlace`** is the implementation applications use: a place that knows its `parent`, so its `path` from the root is the navigation that reaches it. The tree hangs from a root, a place like the others with a presenter of its own — `CubeTreePlace.root(name, factory)` — and the first step of every path (`path` starts with it; `place.root` is it). `root.child(name, factory)` makes a top-level place, and `place.child(name, factory)` nests a place in another. Ids grow in creation order and a child is always created after its parent, so the convention above holds by construction. `name` is what the address carries, given as is. `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
 
 ### CubePresenter
 
@@ -340,7 +340,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     suspend fun flip(address: String): Boolean
     suspend fun flip(intent: CubeIntent): Boolean
     val rootPlace: CubeTreePlace
-    fun placeOf(placeName: String?): CubeTreePlace
+    fun placeOf(name: String?): CubeTreePlace
     suspend fun <T> runAction(block: suspend () -> T): T
     suspend fun <T> await(answer: Deferred<T>): T
     fun afterCommit(effect: () -> Unit)

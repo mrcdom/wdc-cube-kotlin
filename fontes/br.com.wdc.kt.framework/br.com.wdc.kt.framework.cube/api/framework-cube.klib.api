@@ -63,8 +63,8 @@ abstract fun interface br.com.wdc.framework.cube/ScopeValue { // br.com.wdc.fram
 abstract interface br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework.cube/CubePlace|null[0]
     abstract val id // br.com.wdc.framework.cube/CubePlace.id|{}id[0]
         abstract fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubePlace.id.<get-id>|<get-id>(){}[0]
-    abstract val placeName // br.com.wdc.framework.cube/CubePlace.placeName|{}placeName[0]
-        abstract fun <get-placeName>(): kotlin/String // br.com.wdc.framework.cube/CubePlace.placeName.<get-placeName>|<get-placeName>(){}[0]
+    abstract val name // br.com.wdc.framework.cube/CubePlace.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/CubePlace.name.<get-name>|<get-name>(){}[0]
 
     abstract fun <#A1: br.com.wdc.framework.cube/CubeApplication> presenterFactory(): kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter> // br.com.wdc.framework.cube/CubePlace.presenterFactory|presenterFactory(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
 }
@@ -356,12 +356,12 @@ final class br.com.wdc.framework.cube/CubeTreePlace : br.com.wdc.framework.cube/
         final fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubeTreePlace.id.<get-id>|<get-id>(){}[0]
     final val isRoot // br.com.wdc.framework.cube/CubeTreePlace.isRoot|{}isRoot[0]
         final fun <get-isRoot>(): kotlin/Boolean // br.com.wdc.framework.cube/CubeTreePlace.isRoot.<get-isRoot>|<get-isRoot>(){}[0]
+    final val name // br.com.wdc.framework.cube/CubeTreePlace.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.name.<get-name>|<get-name>(){}[0]
     final val parent // br.com.wdc.framework.cube/CubeTreePlace.parent|{}parent[0]
         final fun <get-parent>(): br.com.wdc.framework.cube/CubeTreePlace? // br.com.wdc.framework.cube/CubeTreePlace.parent.<get-parent>|<get-parent>(){}[0]
     final val path // br.com.wdc.framework.cube/CubeTreePlace.path|{}path[0]
         final fun <get-path>(): kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> // br.com.wdc.framework.cube/CubeTreePlace.path.<get-path>|<get-path>(){}[0]
-    final val placeName // br.com.wdc.framework.cube/CubeTreePlace.placeName|{}placeName[0]
-        final fun <get-placeName>(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.placeName.<get-placeName>|<get-placeName>(){}[0]
     final val root // br.com.wdc.framework.cube/CubeTreePlace.root|{}root[0]
         final fun <get-root>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.root.<get-root>|<get-root>(){}[0]
 

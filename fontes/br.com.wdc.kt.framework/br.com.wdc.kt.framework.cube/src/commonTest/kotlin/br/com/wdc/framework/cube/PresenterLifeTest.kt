@@ -39,7 +39,7 @@ class PresenterLifeTest {
     private class Step(app: App, private val name: String) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            app.log += "$name applied: place=${intent.place?.placeName} deepest=$deepest"
+            app.log += "$name applied: place=${intent.place?.name} deepest=$deepest"
             app.gates[name]?.await()
             if (name in app.failing) throw IllegalStateException("$name failed")
             return true
@@ -53,7 +53,7 @@ class PresenterLifeTest {
 
         override fun release() {
             app.log += "$name released"
-            app.seenAtRelease[name] = listOf(OUTER, INNER, OTHER).filter { app.getPresenter(it.id) != null }.map { it.placeName }
+            app.seenAtRelease[name] = listOf(OUTER, INNER, OTHER).filter { app.getPresenter(it.id) != null }.map { it.name }
             if (app.brokenRelease == name) throw IllegalStateException("$name cannot be released")
         }
     }

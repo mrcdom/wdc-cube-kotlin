@@ -124,7 +124,7 @@ class PlaceKeysTest : BasePresentationTest() {
 
     @Test
     fun anAddress_resolvesToItsPlace_andAnUnknownOneToTheRoot() {
-        for (place in StoreApplication.PLACES) assertSame(place, app.placeOf(place.placeName))
+        for (place in StoreApplication.PLACES) assertSame(place, app.placeOf(place.name))
         assertSame(RootKeys.PLACE, app.placeOf("nowhere"))
         assertSame(RootKeys.PLACE, app.placeOf(null))
     }
