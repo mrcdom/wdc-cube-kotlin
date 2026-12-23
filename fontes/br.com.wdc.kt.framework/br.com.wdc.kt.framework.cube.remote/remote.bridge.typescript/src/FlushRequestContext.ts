@@ -270,7 +270,6 @@ export class FlushRequestContext {
         }
         socket.send(
           JSON.stringify({
-            ping: true,
             requestId: this.lastProcessedId,
             newPage: !this.pageAnswered,
             path: app.path,
@@ -351,15 +350,30 @@ export class FlushRequestContext {
         return
       }
 
+      // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+      // id) comes from no host this page can talk to, and the socket goes, as in the Java framework's bridges
+      if (
+        me.helloSent &&
+        !me.helloAnswered &&
+        (typeof response.serverKey !== 'string' ||
+          response.protocol !== PROTOCOL_VERSION ||
+          typeof response.requestId !== 'number')
+      ) {
+        console.warn('Remote bridge: an answer to the handshake was expected, not', response)
+        socket.close()
+        return
+      }
+
       // the first message on this socket answers the hello: the requests that waited can go
-      if (me.helloSent && !me.helloAnswered) {
+      const helloAnswer = me.helloSent && !me.helloAnswered
+      if (helloAnswer) {
         me.helloAnswered = true
         me.pageAnswered = true
         app.sessionAccepted()
       }
 
       // the answer to the hello says the last request the host ran: the ones after it go again
-      if (response.ping) {
+      if (helloAnswer) {
         me.lastSentRequestId = response.requestId
         // the host ran, under this session, requests this page did not make (another page's): this page numbers
         // its next one after them, or the host would take it for one already run

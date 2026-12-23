@@ -198,7 +198,7 @@ sequenceDiagram
 
     Browser->>Server: WebSocket /dispatcher/appId (the server checks the HMAC)
     Browser->>Browser: Generates an ephemeral ECDH P-256 key pair
-    Browser->>Server: ping with clientKey (its public key), protocol (its version) and newPage
+    Browser->>Server: hello with clientKey (its public key), protocol (its version) and newPage
     Server->>Server: The registry creates the application (RemoteStoreApplication, on the handshake), not started yet
     Server->>Server: Generates its own pair, derives the key:<br/>ECDH, then HKDF-SHA256 (salt = appId)
     Server-->>Browser: serverKey and protocol (no address, no scopes)

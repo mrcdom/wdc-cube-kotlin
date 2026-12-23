@@ -50,7 +50,7 @@ function newApp() {
 
 /** Answers a hello as the host does: the last request it ran (none new), and its key. */
 function answerHello(socket: FakeWebSocket, host: HostKeys, hello: Record<string, unknown>) {
-  socket.hostSend({ requestId: hello.requestId, ping: true, serverKey: host.serverKey, protocol: 2 })
+  socket.hostSend({ requestId: hello.requestId, serverKey: host.serverKey, protocol: 2 })
 }
 
 /** Opens a connection to the host and answers its handshake; returns the connection key. */
@@ -80,9 +80,9 @@ test('requests made before the handshake answer wait, and go out after it in ord
   app.submit('aaaaaaaaaaaa:1', 4)
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([
-    ['clientKey', 'newPage', 'path', 'ping', 'protocol', 'requestId'],
+    ['clientKey', 'newPage', 'path', 'protocol', 'requestId'],
   ])
-  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, ping: true, protocol: 2 })
+  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 2 })
 
   const hello = socket.sent[0]
   const host = new HostKeys()
@@ -149,7 +149,7 @@ test('a storage value that does not authenticate is refused, the others are kept
   expect(error).toHaveBeenCalled()
 })
 
-test('no ping goes out before the handshake answer', async () => {
+test('no keep-alive goes out before the handshake answer', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   try {
     const app = newApp()
@@ -464,4 +464,18 @@ test("the keep-alive is a request of its own, the browser view's event 2; the pa
   const keepAlive = await waitFor(() => socket.sent.find((message) => message.requestId === 1))
   expect(keepAlive).toEqual({ requestId: 1, event: ['7b32e816a191:0:2'] })
   expect(Object.keys(sessionStorage)).toEqual([SESSION_ID_KEY])
+})
+
+test('a first message that is no answer to the hello closes the socket, and nothing goes out', async () => {
+  const app = newApp()
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  socket.hostOpen()
+  await waitFor(() => socket.sent[0])
+
+  // no key: no host this page can talk to
+  socket.hostSend({ requestId: -1, protocol: 2 })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
+  expect(sentAfterHandshake(socket)).toEqual([])
 })

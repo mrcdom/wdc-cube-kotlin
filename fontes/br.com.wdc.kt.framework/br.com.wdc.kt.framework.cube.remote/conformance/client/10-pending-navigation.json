@@ -2,11 +2,10 @@
   "description": "A navigation whose loads are still on their way: the host says so (`pending`). The client holds that message, and the ones after it, until one does not say so, and draws them together: the user sees the screen they were on, then the new one with its data. Any message that says more is coming is held the same way, also one on the same screen: which loads the screen waits for is the presenter's to say. A message that does not say so is drawn at once, also one that changes the address's parameters (another page of a list, whose load is complementary), and so is one that says so without a `uri`: it follows no step of the user's (a keep-alive's answer).",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "ping": true, "requestId": -1, "protocol": 2 } },
+    { "expectSent": { "requestId": -1, "protocol": 2 } },
     {
       "receive": {
         "requestId": -1,
-        "ping": true,
         "serverKey": "$serverKey",
         "protocol": 2,
         "uri": "first?sign=a",

@@ -11,6 +11,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** What the host owes its client stays owed when the answer that carried it could not be sent. */
 class AnswerNotSentTest {
 
@@ -47,7 +50,6 @@ class AnswerNotSentTest {
         send(
             mapOf(
                 "requestId" to requestId,
-                "ping" to true,
                 "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
                 "protocol" to RemoteProtocol.VERSION,
                 "newPage" to (requestId < 0),
@@ -71,11 +73,11 @@ class AnswerNotSentTest {
 
         // the next answer tells the client to drop the row's view
         failing = false
-        send(mapOf("requestId" to 3.0, "ping" to true))
+        send(mapOf("requestId" to 3.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals(listOf(row), lastAnswer()["releasedViews"].asJsonArray.map { it.asString })
 
         // once, and no more
-        send(mapOf("requestId" to 4.0, "ping" to true))
+        send(mapOf("requestId" to 4.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals(false, lastAnswer().has("releasedViews"))
     }
 
@@ -92,11 +94,11 @@ class AnswerNotSentTest {
 
         // the next answer lists the live views
         failing = false
-        send(mapOf("requestId" to 0.0, "ping" to true))
+        send(mapOf("requestId" to 0.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, counter), lastAnswer()["activeViews"].asJsonArray.map { it.asString }.toSet())
 
         // once, and no more
-        send(mapOf("requestId" to 0.0, "ping" to true))
+        send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals(false, lastAnswer().has("activeViews"))
     }
 }

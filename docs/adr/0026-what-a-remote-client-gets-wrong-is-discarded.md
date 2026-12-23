@@ -1,7 +1,7 @@
 # 0026. What a remote client gets wrong is discarded, not shown to its user
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0087](0087-the-handshake-carries-no-ping.md): the protocol has no `ping`, so a `ping` that is no boolean is one more unknown field, not a malformed message.
 
 ## Context
 

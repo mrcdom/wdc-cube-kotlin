@@ -12,6 +12,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** A client message and its answer, through the session alone (no socket server). */
 class RemoteProtocolTest {
 
@@ -45,7 +48,7 @@ class RemoteProtocolTest {
      * it too, which brings what the client kept (nothing here) and starts the session: its answer brings the screen.
      */
     private fun hello(protocol: Any? = RemoteProtocol.VERSION, start: Boolean = protocol == RemoteProtocol.VERSION) {
-        val request = mutableMapOf<String, Any?>("requestId" to 0.0, "ping" to true, "clientKey" to newClientKey())
+        val request = mutableMapOf<String, Any?>("requestId" to 0.0, "clientKey" to newClientKey())
         if (protocol != null) request["protocol"] = protocol
         send(request)
         if (start) send(firstMessage())
@@ -61,6 +64,37 @@ class RemoteProtocolTest {
     private fun send(request: Map<String, Any?>) = app.remote.sendResponse(request)
 
     private fun lastAnswer() = JsonParser.parseString(sent.last()).asJsonObject
+
+    @Test
+    fun aPing_isOneMoreFieldTheHostDoesNotKnow_andTheMessageRunsAsAny() {
+        hello()
+        send(mapOf("requestId" to 1.0, "ping" to "yes", "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2")))
+        assertEquals(1, lastAnswer()["requestId"].asInt, "answered as the request it is")
+        assertTrue(!lastAnswer().has("ping"), "and the host says nothing of it")
+    }
+
+    @Test
+    fun aKeepAlive_duringAnActionOutsideARequest_isAnsweredOnlyWhenTheActionEnds() {
+        hello()
+        val answers = sent.size
+        val holding = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val going = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // an action of the application that no request of the client's started (a load's answer, say), still running
+        val action = kotlin.concurrent.thread(isDaemon = true) {
+            kotlinx.coroutines.runBlocking { app.runAction { holding.complete(Unit); going.await() } }
+        }
+        kotlinx.coroutines.runBlocking { holding.await() }
+
+        val keepAlive = kotlin.concurrent.thread(isDaemon = true) { send(firstMessage(requestId = 1.0)) }
+        keepAlive.join(300)
+        assertTrue(keepAlive.isAlive && sent.size == answers, "no answer written while the action makes its screen")
+
+        going.complete(Unit)
+        keepAlive.join(5_000)
+        action.join(5_000)
+        assertEquals(answers + 1, sent.size, "answered once the action ended")
+        assertEquals(1, lastAnswer()["requestId"].asInt)
+    }
 
     @Test
     fun theFirstMessageAfterTheHandshake_bringsTheBrowser_theRootScope_andASignedAddress() {
@@ -100,13 +134,13 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 1.0))
         app.alertUnexpectedError(Log.getLogger("test"), "Buying a product", IllegalStateException("connection refused"))
 
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals("""{"id":-1,"args":["connection refused"]}""", browserAlert().toString())
 
         // without a cause's message, there is no argument
         send(mapOf("requestId" to 3.0, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:1")))
         app.alertUnexpectedError(Log.getLogger("test"), "Buying a product", IllegalStateException())
-        send(mapOf("requestId" to 4.0, "ping" to true))
+        send(mapOf("requestId" to 4.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals("""{"id":-1,"args":[]}""", browserAlert().toString())
     }
 
@@ -120,19 +154,19 @@ class RemoteProtocolTest {
         val signed = app.remote.uri!!
 
         app.remote.safeGo("somewhere?sign=forged")
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE)))
 
         assertEquals(signed, lastAnswer()["uri"].asString)
     }
 
     @Test
     fun aClientKey_isAnsweredWithTheHostsKey_onceAndOnlyOnce() {
-        send(mapOf("requestId" to 1.0, "ping" to true, "clientKey" to newClientKey(), "protocol" to RemoteProtocol.VERSION))
+        send(mapOf("requestId" to 1.0, "clientKey" to newClientKey(), "protocol" to RemoteProtocol.VERSION))
         assertTrue(lastAnswer().has("serverKey"), "the host answers the handshake")
         assertEquals(RemoteProtocol.VERSION, lastAnswer()["protocol"].asInt, "with the version it speaks")
         assertTrue(app.remote.dataSecurity.ready)
 
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE)))
         assertTrue(!lastAnswer().has("serverKey"), "only the answer to the handshake carries it")
         assertTrue(!lastAnswer().has("protocol"))
     }
@@ -148,11 +182,11 @@ class RemoteProtocolTest {
 
         assertEquals(before + 1, sent.size, "the client waits for the answer to what its user did")
         assertEquals(1, lastAnswer()["requestId"].asInt)
-        assertTrue(!lastAnswer().has("scopes") && !lastAnswer().has("ping"), sent.last())
+        assertTrue(!lastAnswer().has("scopes"), sent.last())
 
         // sent again (after a socket dropped), it is not run again, and gets no answer of its own
         send(mapOf("requestId" to 1.0, "event" to listOf("$browser:2")))
-        // and a message with no event and no ping has nothing to be answered
+        // and a message with no event has nothing to be answered
         send(mapOf("requestId" to 2.0))
         assertEquals(before + 1, sent.size)
     }
@@ -174,13 +208,13 @@ class RemoteProtocolTest {
 
         // the next answer on that connection still owes the client the host's key and version
         failing = false
-        send(mapOf("requestId" to 1.0, "ping" to true))
+        send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE)))
         val answer = JsonParser.parseString(got.single()).asJsonObject
         assertTrue(answer.has("serverKey"), got.single())
         assertEquals(RemoteProtocol.VERSION, answer["protocol"].asInt)
 
         // and once it went out, it is owed no more
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE)))
         assertTrue(!JsonParser.parseString(got.last()).asJsonObject.has("serverKey"))
     }
 
@@ -209,7 +243,7 @@ class RemoteProtocolTest {
 
         // a refused client stays refused, even with the right version later only through a new handshake
         hello()
-        send(mapOf("requestId" to 2.0, "ping" to true))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE)))
         assertTrue(!lastAnswer().has("error"))
     }
 
@@ -219,7 +253,6 @@ class RemoteProtocolTest {
     private fun helloOfAPageWithNoAnswer(newPage: Boolean?) {
         val request = mutableMapOf<String, Any?>(
             "requestId" to -1.0,
-            "ping" to true,
             "clientKey" to newClientKey(),
             "protocol" to RemoteProtocol.VERSION,
         )
@@ -284,8 +317,8 @@ class RemoteProtocolTest {
         val key = newClientKey()
         for (fine in listOf<Map<String, Any?>>(
             mapOf("requestId" to 3.0, "event" to listOf("a:1:2")),
-            mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0),
-            mapOf("requestId" to -1.0, "ping" to true, "clientKey" to key, "protocol" to 1.0, "newPage" to false),
+            mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0),
+            mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0, "newPage" to false),
             // a version this host cannot read is answered (unsupported), not discarded
             mapOf("requestId" to 0.0, "clientKey" to key, "protocol" to "2.0"),
         )) assertNull(RemoteProtocol.malformed(fine), "$fine")
@@ -297,10 +330,9 @@ class RemoteProtocolTest {
             mapOf("requestId" to null),
             mapOf("requestId" to -1.0), // the new page's id, outside a handshake
             mapOf("requestId" to -1.0, "clientKey" to " "), // a blank key is no handshake
-            mapOf("ping" to true), // every message has its id
+            mapOf("event" to listOf(KEEP_ALIVE)), // every message has its id
             mapOf("requestId" to 1.0, "event" to "a:1:2"),
             mapOf("requestId" to 1.0, "event" to listOf("a:1:2", 7.0)),
-            mapOf("requestId" to 1.0, "ping" to "yes"),
             mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0, "newPage" to "true"),
             mapOf("requestId" to -1.0, "clientKey" to key, "protocol" to 1.0, "newPage" to null),
             mapOf("requestId" to 1.0, "clientKey" to 5.0),
@@ -343,7 +375,7 @@ class RemoteProtocolTest {
             override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
         }
         app.remote.attach(dead)
-        kotlin.test.assertFailsWith<java.io.IOException> { send(mapOf("requestId" to 2.0, "ping" to true)) }
+        kotlin.test.assertFailsWith<java.io.IOException> { send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE))) }
 
         // the client reconnects: the browser's view, which it never got, comes with the next answer
         val after = ArrayList<String>()
@@ -354,7 +386,7 @@ class RemoteProtocolTest {
                 after += text
             }
         })
-        send(mapOf("requestId" to 3.0, "ping" to true))
+        send(mapOf("requestId" to 3.0, "event" to listOf(KEEP_ALIVE)))
         val scopes = JsonParser.parseString(after.last()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject }
         assertTrue(scopes.any { it["#"].asString == RemoteBrowserPresenter.BROWSER_VSID && it.has("alertMessage") }, after.last())
     }
@@ -363,7 +395,7 @@ class RemoteProtocolTest {
     fun withNoConnection_aMessageIsRunAndNothingIsSent_andNothingFails() {
         hello()
         app.remote.wsSession = null
-        send(mapOf("requestId" to 1.0, "ping" to true)) // the client went away while its message ran
+        send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE))) // the client went away while its message ran
         assertEquals(emptyList<String>(), app.alerts)
     }
 
@@ -425,7 +457,7 @@ class RemoteProtocolTest {
 
     private fun helloOn(line: Line, requestId: Double = -1.0) = app.remote.receive(
         line,
-        mapOf("requestId" to requestId, "ping" to true, "clientKey" to newClientKey(), "protocol" to RemoteProtocol.VERSION),
+        mapOf("requestId" to requestId, "clientKey" to newClientKey(), "protocol" to RemoteProtocol.VERSION),
     )
 
     @Test
@@ -468,7 +500,7 @@ class RemoteProtocolTest {
         val idle = registry.getOrCreate("claimed-session", emptyMap())
         assertTrue(registry.releaseIfIdle(idle))
         assertNull(registry.get("claimed-session"), "it leaves the registry at once")
-        assertTrue(!idle.remote.receive(Line(), mapOf("requestId" to -1.0, "ping" to true, "clientKey" to newClientKey(), "protocol" to 1)))
+        assertTrue(!idle.remote.receive(Line(), mapOf("requestId" to -1.0, "clientKey" to newClientKey(), "protocol" to 1)))
         assertTrue(!registry.releaseIfIdle(idle), "released once")
     }
 
@@ -477,7 +509,7 @@ class RemoteProtocolTest {
         hello()
         send(mapOf("requestId" to 1.0))
         app.remote.browser.scope.onSync { error("the application's own failure") }
-        send(mapOf("requestId" to 2.0, "ping" to true, RemoteBrowserPresenter.BROWSER_VSID to mapOf("x" to 1.0)))
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE), RemoteBrowserPresenter.BROWSER_VSID to mapOf("x" to 1.0)))
         assertEquals(listOf("Unexpected error"), app.alerts)
         assertEquals(2, lastAnswer()["requestId"].asInt, "the message was answered")
     }
@@ -493,7 +525,7 @@ class RemoteProtocolTest {
         val browser = RemoteBrowserPresenter.BROWSER_VSID
         val everyView = setOf(browser, "0123456789ab:1")
         hello()
-        send(mapOf("requestId" to 1.0, "ping" to true))
+        send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE)))
         assertTrue(!lastAnswer().has("scopes"), "nothing changed since the handshake")
 
         // -1 on the browser's view: the page started (again), where its address says

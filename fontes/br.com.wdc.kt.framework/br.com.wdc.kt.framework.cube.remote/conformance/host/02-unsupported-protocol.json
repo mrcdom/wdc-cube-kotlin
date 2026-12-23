@@ -6,15 +6,15 @@
       "expect": { "requestId": 0, "error": "unsupported-protocol", "protocols": [2], "scopes": "$absent" }
     },
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 99 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 99 },
       "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [2], "serverKey": "$absent" }
     },
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey" },
+      "send": { "requestId": -1, "clientKey": "$clientKey" },
       "expect": { "requestId": -1, "error": "unsupported-protocol", "protocols": [2], "serverKey": "$absent" }
     },
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": { "requestId": -1, "protocol": 2, "serverKey": "$string", "error": "$absent" }
     }
   ]

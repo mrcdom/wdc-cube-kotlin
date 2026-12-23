@@ -42,7 +42,7 @@ class HostileClientTest {
             }
         })
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        send(mapOf("requestId" to -1.0, "ping" to true, "clientKey" to Base64.getEncoder().encodeToString(key.public.encoded), "protocol" to RemoteProtocol.VERSION))
+        send(mapOf("requestId" to -1.0, "clientKey" to Base64.getEncoder().encodeToString(key.public.encoded), "protocol" to RemoteProtocol.VERSION))
         val login = sent.flatMap { JsonParser.parseString(it).asJsonObject["scopes"]?.asJsonArray?.map { s -> s.asJsonObject["#"].asString } ?: emptyList() }
             .first { it.startsWith(LoginScope.CLASS_ID) }
 

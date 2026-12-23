@@ -143,7 +143,7 @@ class DispatcherControllerTest {
         fun hello(requestId: Int = -1) {
             val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
-            send("""{"requestId":$requestId,"ping":true,"clientKey":"$clientKey","protocol":2}""")
+            send("""{"requestId":$requestId,"clientKey":"$clientKey","protocol":2}""")
         }
 
         fun next(): String? = received.poll(5, TimeUnit.SECONDS)
@@ -219,12 +219,11 @@ class DispatcherControllerTest {
             "42",
             """{"requestId":1e20,"event":["7b32e816a191:0:2"]}""",
             """{"requestId":1,"event":"7b32e816a191:0:2"}""",
-            """{"requestId":1,"ping":"yes"}""",
             """{"requestId":"1"}""",
         )) client.send(hostile)
 
         // the next request runs, and is the first the host answers since the handshake
-        client.send("""{"requestId":0,"ping":true}""")
+        client.send("""{"requestId":0,"event":["7b32e816a191:0:2"]}""")
         val answer = assertNotNull(client.next())
         assertTrue(""""requestId":0""" in answer, answer)
         assertNull(client.received.poll(200, TimeUnit.MILLISECONDS), "nothing else was answered")
@@ -253,7 +252,7 @@ class DispatcherControllerTest {
                 assertEquals(listOf(sessionId), heard.toList(), "its client is here again: told once")
 
                 // a message of the new socket is answered on it
-                second.send("""{"requestId":0,"ping":true}""")
+                second.send("""{"requestId":0,"event":["7b32e816a191:0:2"]}""")
                 assertTrue(""""requestId":0""" in assertNotNull(second.next()))
 
                 // and when that one closes, the session waits for the next, with no connection
@@ -422,7 +421,7 @@ class DispatcherControllerTest {
     fun aHandshakeOfAVersionTheHostDoesNotSpeak_isRefused_andItsSocketClosed() {
         val client = Client()
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        client.send("""{"requestId":-1,"ping":true,"clientKey":"${Base64.getEncoder().encodeToString(key.public.encoded)}","protocol":1}""")
+        client.send("""{"requestId":-1,"clientKey":"${Base64.getEncoder().encodeToString(key.public.encoded)}","protocol":1}""")
 
         val answer = assertNotNull(client.next())
         assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
@@ -432,7 +431,7 @@ class DispatcherControllerTest {
     @Test
     fun aHandshakeWithAKeyTheHostCannotRead_closesItsSocket_asOfASessionToTakeAnew() {
         val client = Client()
-        client.send("""{"requestId":-1,"ping":true,"clientKey":"bm90IGEga2V5","protocol":2}""")
+        client.send("""{"requestId":-1,"clientKey":"bm90IGEga2V5","protocol":2}""")
 
         assertEquals(4001, client.closed.poll(5, TimeUnit.SECONDS), "the page takes a new session")
         assertTrue(client.received.none { "serverKey" in it }, "no key is agreed on: ${client.received}")
@@ -501,7 +500,7 @@ class DispatcherControllerTest {
                 val client = Client()
                 client.hello()
                 assertNotNull(client.next())
-                client.send("""{"requestId":0,"ping":true}""")
+                client.send("""{"requestId":0,"event":["7b32e816a191:0:2"]}""")
                 assertNotNull(client.next())
                 // told after the answer went out
                 waitUntil("both messages were told") { told.size == 2 }

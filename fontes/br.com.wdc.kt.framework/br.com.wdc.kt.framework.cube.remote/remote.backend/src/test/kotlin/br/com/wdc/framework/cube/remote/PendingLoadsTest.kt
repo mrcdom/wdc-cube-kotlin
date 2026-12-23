@@ -95,7 +95,7 @@ class PendingLoadsTest {
         }
 
     private fun hello(app: LoadingApplication) = app.remote.sendResponse(
-        mapOf("requestId" to 0.0, "ping" to true, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()),
+        mapOf("requestId" to 0.0, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()),
     )
 
     private fun newClientKey(): String {
@@ -113,9 +113,6 @@ class PendingLoadsTest {
         mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2")),
     )
 
-    /** A ping, answered with whatever is owed. */
-    private fun ping(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
-
     @Test
     fun aMessageSent_whileALoadIsOnItsWay_saysMoreIsComing_andTheFlushAfterItSaysNothingIs() {
         val toClient = LinkedBlockingQueue<String>()
@@ -129,7 +126,7 @@ class PendingLoadsTest {
         val first = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(true, pendingOf(first), first)
         // the message that starts the session: until it, no flush writes to the client
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         answer.complete("done")
@@ -155,7 +152,7 @@ class PendingLoadsTest {
             override fun close(code: Int, reason: String) {}
             override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
         }
-        assertFailsWith<java.io.IOException> { ping(app, 1.0) }
+        assertFailsWith<java.io.IOException> { keepAlive(app, 1.0) }
 
         app.remote.wsSession = object : WebSocketConnection {
             override fun close(code: Int, reason: String) {}
@@ -163,7 +160,7 @@ class PendingLoadsTest {
                 toClient += text
             }
         }
-        ping(app, 2.0)
+        keepAlive(app, 2.0)
         val next = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(false, pendingOf(next), next)
     }
@@ -205,7 +202,7 @@ class PendingLoadsTest {
         app.loader.extra.start { complementary.await() }
         hello(app)
         assertEquals(true, pendingOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))))
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         counted.complete("done")
@@ -223,7 +220,7 @@ class PendingLoadsTest {
         hello(app)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         // the first message after the handshake: the session goes where the client is
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         app.loader.load.start { answer.await() }
@@ -243,7 +240,7 @@ class PendingLoadsTest {
         hello(app)
         assertNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the handshake's answer: no session started yet")
         // the first message after the handshake: the session goes where the client is, and says so
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         val address = assertNotNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the first message's answer")
 
         keepAlive(app, 2.0)
@@ -251,7 +248,7 @@ class PendingLoadsTest {
         assertNull(uriOf(keepAlive), "nothing the user did: $keepAlive")
 
         app.remote.updateHistory()
-        ping(app, 3.0)
+        keepAlive(app, 3.0)
         assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "published again, the same address goes again")
 
         hello(app)

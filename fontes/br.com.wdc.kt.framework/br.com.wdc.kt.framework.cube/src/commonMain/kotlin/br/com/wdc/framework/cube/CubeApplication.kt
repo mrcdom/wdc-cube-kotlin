@@ -117,6 +117,22 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     /**
+     * Runs [block] as the application's action when no other is in progress, and tells whether it ran: for a caller
+     * that must not wait for the turn and tries again later (the remote host's flush, which writes the screen with its
+     * derived fields only between two actions). [block] runs on the calling thread and cannot suspend: it neither waits
+     * for anything inside the turn nor starts another action.
+     */
+    fun tryRunAction(block: () -> Unit): Boolean {
+        if (!actionMutex.tryLock()) return false
+        try {
+            block()
+        } finally {
+            actionMutex.unlock()
+        }
+        return true
+    }
+
+    /**
      * Waits, inside an action, for an answer another action gives — the click on an "Are you sure?" dialog — and
      * returns it. Meanwhile the action lets the others run: the click that answers, Back, a push. Once the answer is
      * given, the action waits for its turn again, behind the ones that arrived before, and goes on. What it read

@@ -505,10 +505,10 @@ class RemoteApplicationSupport(
                 } finally {
                     dispatching = false
                 }
-                respond(
-                    request = request,
-                    ranEvents = ranEvents,
-                )
+                // the answer computes the derived fields and takes the views in the turn of the actions, as the Java
+                // host does under its lock: a message that ran no action of its own (the keep-alive) does not write a
+                // screen an action outside a request (a load's answer, a navigation) is still making
+                runBlocking { app.runAction { respond(request = request, ranEvents = ranEvents) } }
             } catch (e: Exception) {
                 throw IOException("Sending response", e)
             }
@@ -525,7 +525,6 @@ class RemoteApplicationSupport(
     private fun send(
         ws: WebSocketConnection,
         requestId: Long,
-        isPing: Boolean,
         views: List<RemoteViewImpl<*>>,
         computed: Boolean = true,
     ) {
@@ -549,7 +548,6 @@ class RemoteApplicationSupport(
         try {
             val text = answer(
                 requestId = requestId,
-                isPing = isPing,
                 views = views,
                 serverKey = serverKey,
                 protocol = protocol,
@@ -587,13 +585,15 @@ class RemoteApplicationSupport(
      * Sends the views that changed outside the answer to a client message (the registry's flush), with the id of the
      * last request answered: the client never takes it for the answer to one still running. While a message's events
      * run, it sends what they changed so far — an action's progress, as in the Java version — with the address and
-     * `pending`, as any message, but without the derived fields, which the answer computes. While the session is busy
-     * otherwise (a handshake, its start, an answer being written), it waits for the next flush.
+     * `pending`, as any message, but without the derived fields, which the answer computes. Outside a message, the
+     * screen goes with its derived fields, and so in the turn of the actions, as the answers do: while an action holds
+     * it (one no message started, such as a load's answer), the flush waits for the next one. While the session is
+     * busy otherwise (a handshake, its start, an answer being written), it waits for the next flush too.
      */
     fun flushDirtyViews() {
         if (messageLock.tryLock()) {
             try {
-                writeLock.withLock { flush(progress = false) }
+                if (!app.tryRunAction { writeLock.withLock { flush(progress = false) } }) registry?.markDirty(this)
             } finally {
                 messageLock.unlock()
             }
@@ -631,7 +631,6 @@ class RemoteApplicationSupport(
         send(
             ws = ws,
             requestId = lastRequestId,
-            isPing = false,
             views = views,
             computed = !progress,
         )
@@ -778,8 +777,9 @@ class RemoteApplicationSupport(
         dispatching = true
 
         // what the user typed, before the events — as an action of the application: never in the middle of a navigation
-        // that runs as one, which a failure would undo along with what the user typed
-        app.runAction { syncForms(request) }
+        // that runs as one, which a failure would undo along with what the user typed. A message with no form data (the
+        // keep-alive) syncs nothing, and does not wait for the turn of the actions, as in the Java framework
+        if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) app.runAction { syncForms(request) }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
         if (events.isNullOrEmpty()) return false
@@ -846,26 +846,49 @@ class RemoteApplicationSupport(
      * The handshake [request] of [connection], whose key the dispatcher agreed ([key], and [serverKey] for the
      * client): the connection is the session's from now on, and the answer carries the host's key and version.
      *
-     * @return `false` when the session was let go of meanwhile ([claimIfIdle]): the dispatcher makes it anew
+     * The answer goes out later, from [HandshakeAnswer.send], once the dispatcher lets go of its connection's lock: it
+     * waits for the turn of the actions, and an action may take long. Until then the session's message lock stays
+     * held, so nothing else reaches the socket before that answer.
+     *
+     * @return the answer to send, at once and on the same thread, or `null` when the session was let go of meanwhile
+     *   ([claimIfIdle]): the dispatcher makes it anew
      */
-    @Throws(IOException::class)
     internal fun acceptHandshake(
         connection: WebSocketConnection,
         key: RemoteDataSecurity.Agreed,
         request: Map<String, Any?>,
-    ): Boolean = messageLock.withLock {
-        if (!attach(connection)) return false
-        dataSecurity.useKey(key.key)
-        protocolAccepted = true
-        pendingProtocol = true
-        pendingServerKey = key.serverKey
-        handshakeTaken(request)
+    ): HandshakeAnswer? {
+        messageLock.lock()
         try {
-            respond(request = request, ranEvents = false)
-        } catch (e: Exception) {
-            throw IOException("Sending response", e)
+            if (!attach(connection)) {
+                messageLock.unlock()
+                return null
+            }
+            dataSecurity.useKey(key.key)
+            protocolAccepted = true
+            pendingProtocol = true
+            pendingServerKey = key.serverKey
+            handshakeTaken(request)
+        } catch (e: Throwable) {
+            messageLock.unlock()
+            throw e
         }
-        true
+        return HandshakeAnswer(request)
+    }
+
+    /** The answer to a handshake [acceptHandshake] took, which holds the session's message lock until it is sent. */
+    internal inner class HandshakeAnswer(private val request: Map<String, Any?>) {
+        /** Writes the answer in the turn of the actions and lets go of the message lock. */
+        @Throws(IOException::class)
+        fun send() {
+            try {
+                runBlocking { app.runAction { respond(request = request, ranEvents = false) } }
+            } catch (e: Exception) {
+                throw IOException("Sending response", e)
+            } finally {
+                messageLock.unlock()
+            }
+        }
     }
 
     /**
@@ -910,7 +933,6 @@ class RemoteApplicationSupport(
         // up to the last request run: to a handshake, what the client may drop from its queue
         val requestId = maxOf(answeredIdOf(request), processedRequestId)
         lastRequestId = requestId
-        val isPing = request["ping"] == true
 
         // the client went away while its message ran: what changed waits for its next connection
         val ws = wsSession ?: return
@@ -918,7 +940,7 @@ class RemoteApplicationSupport(
         // a session not started yet (the handshake's answer) says only its key and version: the screen goes with the
         // message that starts it
         if (startDue) {
-            send(ws = ws, requestId = requestId, isPing = isPing, views = emptyList())
+            send(ws = ws, requestId = requestId, views = emptyList())
             return
         }
 
@@ -930,12 +952,11 @@ class RemoteApplicationSupport(
             !activeViewsDue && !clientStorage.hasChanges()
         val started = startAnswerDue
         startAnswerDue = false
-        if (!isPing && !ranEvents && !started && nothingToSay) return
+        if (!ranEvents && !started && nothingToSay) return
 
         send(
             ws = ws,
             requestId = requestId,
-            isPing = isPing,
             views = views,
         )
     }
@@ -952,7 +973,6 @@ class RemoteApplicationSupport(
 
     private fun answer(
         requestId: Long,
-        isPing: Boolean,
         views: List<RemoteViewImpl<*>>,
         serverKey: String?,
         protocol: Boolean,
@@ -968,7 +988,6 @@ class RemoteApplicationSupport(
         try {
             json.beginObject()
             json.name("requestId").value(requestId)
-            if (isPing) json.name("ping").value(true)
             serverKey?.let { json.name("serverKey").value(it) }
             if (protocol) json.name("protocol").value(RemoteProtocol.VERSION.toLong())
             if (storage != null) {

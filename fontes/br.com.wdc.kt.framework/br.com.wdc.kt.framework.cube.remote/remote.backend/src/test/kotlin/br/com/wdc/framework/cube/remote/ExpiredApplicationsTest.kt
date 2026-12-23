@@ -68,8 +68,8 @@ class ExpiredApplicationsTest {
         val start = mapOf(RemoteBrowserPresenter.BROWSER_VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
         assertEquals("#cart?sign=a", RemoteApplicationRegistry.initialPath(start))
         // a client reconnecting to a session this host no longer has sends only its handshake
-        assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "#home?sign=b")))
-        assertNull(RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "")))
+        assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("path" to "#home?sign=b")))
+        assertNull(RemoteApplicationRegistry.initialPath(mapOf("path" to "")))
         assertNull(RemoteApplicationRegistry.initialPath(emptyMap()))
     }
 
@@ -220,7 +220,6 @@ class ExpiredApplicationsTest {
         app.remote.sendResponse(
             mapOf(
                 "requestId" to 0.0,
-                "ping" to true,
                 "clientKey" to java.util.Base64.getEncoder().encodeToString(clientKey),
                 "protocol" to RemoteProtocol.VERSION,
             ),

@@ -189,6 +189,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                 return true
             }
 
+            var handshakeAnswer: RemoteApplicationSupport.HandshakeAnswer? = null
             val accepted = synchronized(this) {
                 // a connection a newer one replaced while this handshake was under way: its key and its socket stay
                 // out — the newer connection's handshake agrees on its own. In one step with the attach below, so a
@@ -201,7 +202,8 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                 val existing = registry.get(appId)
                 if (existing != null) {
                     existing.remote.extendLife()
-                    if (existing.remote.acceptHandshake(from, key, request)) {
+                    handshakeAnswer = existing.remote.acceptHandshake(from, key, request)
+                    if (handshakeAnswer != null) {
                         true
                     } else {
                         // let go of while this connection was coming: made anew from the next message
@@ -212,6 +214,9 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                     false
                 }
             }
+            // out of the connection's lock: the answer waits for the turn of the actions, and a takeover or a close of
+            // this connection need not wait for it
+            handshakeAnswer?.send()
             if (accepted) {
                 // its client is here again: with several instances, the others let go of their copy
                 registry.arrived(appId)
@@ -220,7 +225,6 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
             // no session yet: it starts with the next message, which brings what the client keeps
             val answer = LinkedHashMap<String, Any?>()
             answer["requestId"] = RemoteProtocol.answeredIdOf(request) ?: 0L
-            if (request["ping"] == true) answer["ping"] = true
             answer["serverKey"] = key.serverKey
             answer["protocol"] = RemoteProtocol.VERSION
             from.sendText(GSON.toJson(answer))

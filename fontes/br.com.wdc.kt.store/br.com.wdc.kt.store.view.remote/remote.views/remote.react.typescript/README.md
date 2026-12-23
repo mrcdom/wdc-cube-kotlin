@@ -102,7 +102,7 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 - `position: fixed` — does not affect the layout
 - 200ms delay — does not flicker on fast operations
 - 15s timeout — clears itself if the response never arrives
-- User actions only — keep-alive and ping are silent
+- User actions only — the keep-alive is silent
 
 ## Import Aliases
 

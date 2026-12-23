@@ -2,11 +2,10 @@
   "description": "An address that comes while a step of the user's runs (an action's progress, which answers an earlier request) makes the step's entry in the browser's history, and every later address of the same step, its answer's included, takes the place of that entry: one entry per step. A step after it makes a new one, and so does an address the host sends when no step runs.",
   "steps": [
     { "start": { "hash": "opened" } },
-    { "expectSent": { "ping": true, "protocol": 2 } },
+    { "expectSent": { "protocol": 2 } },
     {
       "receive": {
         "requestId": -1,
-        "ping": true,
         "serverKey": "$serverKey",
         "protocol": 2,
         "scopes": [

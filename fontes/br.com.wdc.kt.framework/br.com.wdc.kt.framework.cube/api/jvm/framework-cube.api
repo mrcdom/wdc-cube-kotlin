@@ -133,6 +133,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun setFragment (Ljava/lang/String;)V
 	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public final fun tryRunAction (Lkotlin/jvm/functions/Function0;)Z
 	public fun updateHistory ()V
 }
 

@@ -1,7 +1,7 @@
 # 0073. Events are declared by the scope, and the presenter binds them
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0004](0004-actions-are-guarded-scope-fields.md).
+- **Status:** Accepted. Amends [0004](0004-actions-are-guarded-scope-fields.md). Note ([0087](0087-the-handshake-carries-no-ping.md)): the Java framework no longer has a protocol `ping`; its keep-alive is event 2, bound unguarded, as here.
 
 ## Context
 

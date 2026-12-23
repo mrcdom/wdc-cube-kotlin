@@ -2,7 +2,7 @@
   "description": "A scope goes whole the first time a view writes it, and after that as a patch (\"~\": true) of the fields changed since the view's previous write: the other fields are not in it, and the views they hold stay. A list of scopes changed goes whole, under its name. A handshake on a session that already started carries every view whole again: what was sent to the socket before may never have arrived.",
   "steps": [
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": { "scopes": "$absent" }
     },
     {
@@ -38,7 +38,7 @@
       }
     },
     {
-      "send": { "requestId": 1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": 1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": {
         "requestId": 3,
         "scopes": [

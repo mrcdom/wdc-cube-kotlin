@@ -105,7 +105,7 @@ class SessionCapacityControllerTest {
         fun hello() {
             val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
-            socket.sendText("""{"requestId":-1,"ping":true,"clientKey":"$clientKey","protocol":2,"newPage":true}""", true)
+            socket.sendText("""{"requestId":-1,"clientKey":"$clientKey","protocol":2,"newPage":true}""", true)
                 .get(5, TimeUnit.SECONDS)
         }
 

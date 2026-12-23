@@ -163,7 +163,7 @@ class ProgressFlushTest {
                 sent += text
             }
         }
-        app.remote.sendResponse(mapOf("requestId" to 0.0, "ping" to true, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()))
+        app.remote.sendResponse(mapOf("requestId" to 0.0, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()))
         app.remote.sendResponse(mapOf("requestId" to 1.0, "storage" to emptyMap<String, Any>()))
         sent.clear()
         return sent

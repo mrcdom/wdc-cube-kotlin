@@ -16,6 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** The registry's flush: what changed outside a client message goes out, one busy session holding back no other. */
 class FlushTest {
 
@@ -44,7 +47,6 @@ class FlushTest {
     private fun hello(app: TestRemoteApplication) = app.remote.sendResponse(
         mapOf(
             "requestId" to 0.0,
-            "ping" to true,
             "protocol" to RemoteProtocol.VERSION,
             "clientKey" to newClientKey(),
         ),
@@ -92,6 +94,39 @@ class FlushTest {
         // and a change in B still goes out
         b.page.changed()
         assertNotNull(toB.poll(2, TimeUnit.SECONDS), "B's change went out while A was busy")
+    }
+
+    @Test
+    fun aChangeMadeByAnActionNoMessageStarted_goesOutOnceTheActionEnds() {
+        val toA = LinkedBlockingQueue<String>()
+        val a = newApp("flush-after-action", object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
+            override fun sendText(text: String) {
+                toA += text
+            }
+        })
+        hello(a)
+        toA.clear()
+        // an action of the application that no message started (a load's answer, say), halfway through its screen
+        val changed = CountDownLatch(1)
+        val action = thread(isDaemon = true) {
+            kotlinx.coroutines.runBlocking {
+                a.runAction {
+                    a.page.changed()
+                    changed.countDown()
+                    release.await()
+                }
+            }
+        }
+        assertTrue(changed.await(5, TimeUnit.SECONDS))
+
+        registry.startFlushing()
+        assertEquals(null, toA.poll(300, TimeUnit.MILLISECONDS), "nothing of a screen an action is still making")
+
+        release.countDown()
+        action.join(5_000)
+        val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change goes out once the action ends")
+        assertTrue("0123456789ab:1" in flushed, flushed)
     }
 
     @Test
@@ -181,9 +216,9 @@ class FlushTest {
         assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change went out in a flush")
 
         // the flush is over: a message of the client is not kept waiting for it
-        val answering = thread(isDaemon = true) { a.remote.sendResponse(mapOf("requestId" to 1.0, "ping" to true)) }
+        val answering = thread(isDaemon = true) { a.remote.sendResponse(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE))) }
         answering.join(5_000)
         val answer = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the client's message was answered")
-        assertTrue("\"ping\":true" in answer, answer)
+        assertTrue("\"requestId\":1" in answer, answer)
     }
 }

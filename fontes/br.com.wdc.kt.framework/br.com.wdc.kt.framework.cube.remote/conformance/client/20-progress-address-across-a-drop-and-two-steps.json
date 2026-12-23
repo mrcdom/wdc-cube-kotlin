@@ -2,11 +2,10 @@
   "description": "A step whose progress made its entry ends when the socket drops: its request goes again, and the next step's address is a new entry, not the place of that one. Two steps the user takes before the first is answered are two: the answer to the first ends its step, and the second makes its own entry.",
   "steps": [
     { "start": { "hash": "opened" } },
-    { "expectSent": { "ping": true, "protocol": 2 } },
+    { "expectSent": { "protocol": 2 } },
     {
       "receive": {
         "requestId": -1,
-        "ping": true,
         "serverKey": "$serverKey",
         "protocol": 2,
         "scopes": [
@@ -26,8 +25,8 @@
 
     { "closeSocket": 1006 },
     { "expectReconnect": true },
-    { "expectSent": { "ping": true, "requestId": "${start}", "newPage": false, "protocol": 2 } },
-    { "receive": { "requestId": "${start}", "ping": true, "serverKey": "$serverKey", "protocol": 2, "uri": "product?sign=p" } },
+    { "expectSent": { "requestId": "${start}", "newPage": false, "protocol": 2 } },
+    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 2, "uri": "product?sign=p" } },
     { "expectSent": { "requestId": "${product}", "event": ["c0ffee000001:1:1"] } },
     { "receive": { "requestId": "${product}", "uri": "product?sign=p" } },
     { "expectAddress": { "hash": "product?sign=p", "entries": 1 } },

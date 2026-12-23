@@ -17,6 +17,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** A remote application with two places, each showing the book its address names. */
 internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHELF, BOOK)), RemoteApplication {
 
@@ -123,7 +126,6 @@ class RemoteAddressTest {
         app.remote.sendResponse(
             mapOf(
                 "requestId" to 0.0,
-                "ping" to true,
                 "protocol" to RemoteProtocol.VERSION,
                 "clientKey" to newClientKey(),
             ),
@@ -139,10 +141,10 @@ class RemoteAddressTest {
         return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
     }
 
-    /** A message that is always answered (a ping), with [more] in it. */
+    /** A message that is always answered (a keep-alive), with [more] in it. */
     private fun send(more: Map<String, Any?> = emptyMap()) {
         requests++
-        app.remote.sendResponse(mapOf("requestId" to requests.toDouble(), "ping" to true) + more)
+        app.remote.sendResponse(mapOf("requestId" to requests.toDouble(), "event" to listOf(KEEP_ALIVE)) + more)
     }
 
     /** The browser went back or forward to [address]: -2 on the browser's view. */

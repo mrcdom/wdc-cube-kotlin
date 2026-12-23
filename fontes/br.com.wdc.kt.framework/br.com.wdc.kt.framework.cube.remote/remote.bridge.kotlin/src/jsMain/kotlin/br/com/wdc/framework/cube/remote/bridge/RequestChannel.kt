@@ -232,7 +232,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                     return@launch
                 }
                 if (socket === ws && ws.readyState == WebSocket.OPEN) {
-                    val hello: dynamic = js("({ ping: true })")
+                    val hello: dynamic = js("({})")
                     hello.requestId = lastProcessedId
                     hello.newPage = !pageAnswered
                     hello.path = bridge.path
@@ -288,6 +288,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             return
         }
 
+        // the first message on the socket answers the hello: one that is no such answer (no key, another version, no
+        // id) comes from no host this page can talk to, and the socket goes, as in the Java framework's bridges
+        if (helloSent && !helloAnswered && (jsTypeOf(response.serverKey) != "string" ||
+                response.protocol != RemoteBridge.PROTOCOL_VERSION || jsTypeOf(response.requestId) != "number")) {
+            console.warn("Remote bridge: an answer to the handshake was expected, not ${JSON.stringify(response)}")
+            socket?.close()
+            return
+        }
+
         val serverKey = response.serverKey
         if (serverKey != null && serverKey != undefined) {
             val handshake = GlobalScope.launch {
@@ -310,7 +319,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
 
         // the first message on this socket answers the hello: the requests that waited can go
-        if (helloSent && !helloAnswered) {
+        val helloAnswer = helloSent && !helloAnswered
+        if (helloAnswer) {
             helloAnswered = true
             pageAnswered = true
             bridge.sessionAccepted()
@@ -318,7 +328,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         val requestId = (response.requestId as Number).toInt()
         // the answer to the hello says the last request the host ran: the ones after it go again
-        if (response.ping == true) {
+        if (helloAnswer) {
             lastSentRequestId = requestId
             // the host ran, under this session, requests this page did not make (another page's): this page numbers
             // its next one after them, or the host would take it for one already run

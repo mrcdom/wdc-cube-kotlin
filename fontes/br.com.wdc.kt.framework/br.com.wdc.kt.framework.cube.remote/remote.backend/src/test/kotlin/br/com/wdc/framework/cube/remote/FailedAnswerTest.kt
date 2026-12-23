@@ -16,6 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /**
  * An answer that could not be built, or sent, gives the client nothing: every view it held waits for the next answer,
  * the views found while writing it included.
@@ -102,7 +105,6 @@ class FailedAnswerTest {
         app.remote.sendResponse(
             mapOf(
                 "requestId" to -1.0,
-                "ping" to true,
                 "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
                 "protocol" to RemoteProtocol.VERSION,
             ),
@@ -112,7 +114,7 @@ class FailedAnswerTest {
     @AfterTest
     fun release() = app.release()
 
-    private fun ping(requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
+    private fun keepAlive(requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "event" to listOf(KEEP_ALIVE)))
 
     /** The scopes of the last answer, by view id. */
     private fun lastScopes(): Map<String, JsonObject> = JsonParser.parseString(got.last()).asJsonObject["scopes"]
@@ -122,10 +124,10 @@ class FailedAnswerTest {
     fun aViewFound_whileWritingAnAnswerThatCouldNotBeSent_goesInTheNextOne() {
         failing = true
         app.page.content = PanelScope().apply { name = "first" }
-        assertFailsWith<IOException> { ping(0.0) }
+        assertFailsWith<IOException> { keepAlive(0.0) }
 
         failing = false
-        ping(1.0)
+        keepAlive(1.0)
         val scopes = lastScopes()
         assertTrue(scopes.keys.containsAll(setOf("fa0000000001", "fa0000000002")), got.last())
         assertEquals("first", scopes.getValue("fa0000000002")["name"]?.asString)
@@ -135,10 +137,10 @@ class FailedAnswerTest {
     fun theViewsOfAnAnswerThatCouldNotBeBuilt_goInTheNextOne() {
         val broken = BrokenScope()
         app.page.content = broken
-        assertFailsWith<IOException> { ping(0.0) }
+        assertFailsWith<IOException> { keepAlive(0.0) }
 
         broken.broken = false
-        ping(1.0)
+        keepAlive(1.0)
         assertTrue(lastScopes().keys.containsAll(setOf("fa0000000001", "fa0000000003")), got.last())
     }
 }

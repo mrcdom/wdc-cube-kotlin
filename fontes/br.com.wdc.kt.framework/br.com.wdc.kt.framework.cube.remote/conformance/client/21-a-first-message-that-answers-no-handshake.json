@@ -1,0 +1,11 @@
+{
+  "description": "The first message on a socket must answer the hello: one with no host key (or another version, or no request id) comes from no host this page can talk to. The client closes the socket, sends nothing on it, and connects again with a new hello.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 2, "clientKey": "$string" } },
+    { "receive": { "requestId": -1, "protocol": 2 } },
+    { "expectNothingSent": true },
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": -1, "protocol": 2, "clientKey": "$string" } }
+  ]
+}
