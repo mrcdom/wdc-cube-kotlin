@@ -1,7 +1,7 @@
 # 0074. What an action changes while it runs goes out before its answer
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted; amended by [0084](0084-an-actions-progress-goes-at-once-with-the-address.md): the progress goes at once, with the address and `pending`, and also while counted loads are on their way.
 
 ## Context
 

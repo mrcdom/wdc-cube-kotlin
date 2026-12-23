@@ -79,7 +79,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0071](0071-the-sign-in-s-scram-is-in-the-framework.md) | The sign-in's SCRAM is in the framework | Accepted; amends [0012](0012-scram-sign-in.md) |
 | [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) | The root of the place tree is a presenter | Accepted; amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md) |
 | [0073](0073-events-are-declared-by-the-scope.md) | Events are declared by the scope, and the presenter binds them | Accepted; amends [0004](0004-actions-are-guarded-scope-fields.md) |
-| [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) | What an action changes while it runs goes out before its answer | Accepted |
+| [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) | What an action changes while it runs goes out before its answer | Accepted; amended by [0084](0084-an-actions-progress-goes-at-once-with-the-address.md) |
 | [0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md) | A page on plain HTTP ciphers with pure JavaScript | Accepted |
 | [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md) | The UI texts are grouped by screen, and their arguments are typed | Accepted |
 | [0077](0077-each-scope-declares-the-id-of-its-client-component.md) | Each scope declares the id of its client component | Accepted |
@@ -89,5 +89,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md) | The Store's screens and schema read as the Java ones | Accepted |
 | [0082](0082-the-hosts-protocol-is-in-its-core-and-a-session-is-made-from-the-first-message.md) | The host's protocol is in its core, and a session is made from the first message | Accepted |
 | [0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md) | The remote host and clients take the Java framework's details | Accepted; amends [0011](0011-remote-channel-security.md), [0022](0022-remote-alerts-in-the-users-language.md) |
+| [0084](0084-an-actions-progress-goes-at-once-with-the-address.md) | An action's progress goes at once, with the address | Accepted; amends [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
@@ -43,8 +44,14 @@ class RemoteApplicationRegistry(
                 ?: (request["path"] as? String)?.takeIf { it.isNotBlank() }
         }
 
-        /** How often the changes made outside a client message, or while its events run, go out. */
+        /** How often the changes made outside a client message go out. */
         const val FLUSH_INTERVAL_MS = 50L
+
+        /**
+         * The least time between two flushes of a session made at once ([flushSoon]): an action that changes its scope
+         * in a loop sends one message per frame, not one per change. What comes sooner goes with the next sweep.
+         */
+        internal val FLUSH_SOON_GAP_NANOS = TimeUnit.MILLISECONDS.toNanos(16)
 
         /** No limit to the sessions alive at once ([maxSessions]). */
         const val UNLIMITED = -1
@@ -54,6 +61,7 @@ class RemoteApplicationRegistry(
 
     private val dirty = ConcurrentHashMap<String, RemoteApplicationSupport>()
 
+    @Volatile
     private var flusher: ScheduledExecutorService? = null
 
     private val createdListeners = CopyOnWriteArrayList<(id: String) -> Unit>()
@@ -279,16 +287,36 @@ class RemoteApplicationRegistry(
      * next, and none is lost.
      */
     internal fun sweep() {
-        for (session in ArrayList(dirty.values)) {
-            if (!dirty.remove(session.id, session)) continue
-            try {
-                session.flushDirtyViews()
-            } catch (e: java.io.IOException) {
-                // its client went away under the flush: routine, and the next connection gets every view
-                LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
-            } catch (e: Exception) {
-                LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
-            }
+        for (session in ArrayList(dirty.values)) flushMarked(session)
+    }
+
+    /**
+     * Flushes [session] now, off the sweep, as the Java version does while a client message's events run: what an
+     * action changes reaches the user while it is still running, not up to [FLUSH_INTERVAL_MS] later. At most one per
+     * [FLUSH_SOON_GAP_NANOS]; what comes sooner, or while the registry does not flush, goes with the sweep. The mark
+     * is taken as the sweep takes it, so one flush or the other sends what changed, and neither twice.
+     */
+    internal fun flushSoon(session: RemoteApplicationSupport) {
+        val executor = flusher ?: return
+        val now = System.nanoTime()
+        if (now - session.lastFlushSoonNanos < FLUSH_SOON_GAP_NANOS) return
+        session.lastFlushSoonNanos = now
+        try {
+            executor.execute { flushMarked(session) }
+        } catch (_: RejectedExecutionException) {
+            // the registry stopped flushing meanwhile
+        }
+    }
+
+    private fun flushMarked(session: RemoteApplicationSupport) {
+        if (!dirty.remove(session.id, session)) return
+        try {
+            session.flushDirtyViews()
+        } catch (e: java.io.IOException) {
+            // its client went away under the flush: routine, and the next connection gets every view
+            LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
+        } catch (e: Exception) {
+            LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
         }
     }
 }

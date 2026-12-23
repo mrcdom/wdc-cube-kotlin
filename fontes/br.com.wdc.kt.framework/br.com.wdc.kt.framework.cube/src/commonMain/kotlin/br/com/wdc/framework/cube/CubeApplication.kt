@@ -78,6 +78,13 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     @Volatile
     internal var navigation: CubeNavigation<*>? = null
 
+    /**
+     * A navigation is under way: from the moment it takes the slot until the effects of its commit ran, or its
+     * rollback ended. What it changes meanwhile is a screen half built, or one a failure will undo; a host that writes
+     * off the turn of the actions (an action's progress) waits for it to end.
+     */
+    val isNavigating: Boolean get() = navigation != null
+
     /** Completes when the running navigation (with its redirects) finishes: `true` if it committed. */
     private var navigationDone: CompletableDeferred<Boolean>? = null
 

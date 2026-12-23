@@ -1,7 +1,7 @@
 # 0051. A remote client holds a navigation until its loads come, for at most a second
 
 - **Date:** 2026-12-20
-- **Status:** Accepted; ports the second part of decision 0044 of the Java framework to Kotlin. Builds on [0050](0050-a-load-runs-off-the-turn-of-the-actions.md); amended by [0055](0055-a-load-the-screen-does-not-need-is-complementary.md): the host sends `uri` only after it publishes the address again (as the Java host does), the client holds a message with `pending` and a `uri`, and the presenter leaves out a load that only completes the screen. Since 2026-12-21, a message that could not be built or sent leaves what the host said as it was: the consequence on a write that fails after saying `false` no longer holds, and the next message says it
+- **Status:** Accepted; ports the second part of decision 0044 of the Java framework to Kotlin. Builds on [0050](0050-a-load-runs-off-the-turn-of-the-actions.md); amended by [0055](0055-a-load-the-screen-does-not-need-is-complementary.md): the host sends `uri` only after it publishes the address again (as the Java host does), the client holds a message with `pending` and a `uri`, and the presenter leaves out a load that only completes the screen. Amended by [0084](0084-an-actions-progress-goes-at-once-with-the-address.md): the bridges hold any message with `pending` and a `uri`, whatever place it names, an action's progress included. Since 2026-12-21, a message that could not be built or sent leaves what the host said as it was: the consequence on a write that fails after saying `false` no longer holds, and the next message says it
 
 ## Context
 

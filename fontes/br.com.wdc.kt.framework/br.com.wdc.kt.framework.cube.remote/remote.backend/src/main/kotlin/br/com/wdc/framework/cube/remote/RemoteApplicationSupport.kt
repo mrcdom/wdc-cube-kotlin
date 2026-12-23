@@ -227,6 +227,7 @@ class RemoteApplicationSupport(
      * it can drop its queue. The handshake of a new page ([isNewPage]) counts from the start again.
      */
     private var processedRequestId: Long = -1L
+    @Volatile
     private var historyDirty: Boolean = false
 
     /**
@@ -343,7 +344,13 @@ class RemoteApplicationSupport(
         if (view.released) return
         dirtyViewMap[view.instanceId] = view
         registry?.markDirty(this)
+        // while a message's events run, what they change goes at once: the user sees the action's progress
+        if (dispatching) registry?.flushSoon(this)
     }
+
+    /** When the registry last flushed this session at once ([RemoteApplicationRegistry.flushSoon]). */
+    @Volatile
+    internal var lastFlushSoonNanos: Long = System.nanoTime() - RemoteApplicationRegistry.FLUSH_SOON_GAP_NANOS
 
     /** A snapshot of the views alive, for what applies to all of them. */
     fun liveViews(): List<RemoteViewImpl<*>> = synchronized(scopeViews) { scopeViews.values.toList() }
@@ -365,11 +372,19 @@ class RemoteApplicationSupport(
 
     private fun doUpdateHistory() {
         if (!historyDirty) return
-        val intent = app.newIntent()
-        if (intent.place == null) intent.place = rootOfTheApp()
-        intent.setParameter("sign", sign(intent))
-        uri = intent.toString()
+        // taken before the address is read: a navigation accepted while it is read (an action's progress is written
+        // while the action runs) marks it again, for the next write
         historyDirty = false
+        val address = try {
+            val intent = app.newIntent()
+            if (intent.place == null) intent.place = rootOfTheApp()
+            intent.setParameter("sign", sign(intent))
+            intent.toString()
+        } catch (e: Throwable) {
+            historyDirty = true
+            throw e
+        }
+        uri = address
         uriDue = true
     }
 
@@ -413,10 +428,10 @@ class RemoteApplicationSupport(
     private val writeLock = ReentrantLock()
 
     /**
-     * The events of a client message are running: a flush may send what they changed so far, but not compute the
-     * presenters' derived fields nor publish the address, which a navigation halfway would get wrong; the answer does
-     * both once the events are done. Not during a handshake, nor while the session starts: the client gets nothing
-     * before their answers.
+     * The events of a client message are running: a flush may send what they changed so far, with the address when
+     * it changed and whether loads are on their way, but not compute the presenters' derived fields, which a
+     * navigation halfway would get wrong; the answer computes them once the events are done. Not during a handshake,
+     * nor while the session starts: the client gets nothing before their answers.
      */
     @Volatile
     private var dispatching = false
@@ -502,7 +517,7 @@ class RemoteApplicationSupport(
 
     /**
      * Sends the answer to [requestId], with [views] in it, to the client — or, with [computed] `false`, an action's
-     * progress under the id of the last request answered, without the derived fields nor the address. Nothing is taken as given before the answer
+     * progress under the id of the last request answered, without the derived fields. Nothing is taken as given before the answer
      * goes: when building it or sending it fails, the host owes the client what it owed before — its key and version
      * after a handshake, the address, the views it released, what it said about the loads on their way — and every
      * view the answer held, the ones found while writing it included, waits for the next one, whole.
@@ -516,8 +531,9 @@ class RemoteApplicationSupport(
     ) {
         val serverKey = pendingServerKey
         val protocol = pendingProtocol
-        // an action's progress never carries the address: the answer publishes it, with the screen it brings
-        val address = if (computed) uri?.takeIf { uriDue || it != lastSentUri } else null
+        // a navigation accepted (or tried) since the last message, or an address that changed: the client follows it,
+        // and holds the screen while the loads it started are on their way (`pending`)
+        val address = uri?.takeIf { uriDue || it != lastSentUri }
         val announced = pendingAnnounced
         // not in the answer to the handshake of a session not started: the views it lists are the ones the start
         // answer brings, under ids a session made anew hands out again — listed before them, the client would take
@@ -570,9 +586,9 @@ class RemoteApplicationSupport(
     /**
      * Sends the views that changed outside the answer to a client message (the registry's flush), with the id of the
      * last request answered: the client never takes it for the answer to one still running. While a message's events
-     * run, it sends what they changed so far — an action's progress, as in the Java version — without the derived
-     * fields nor the address, which the answer brings. While the session is busy otherwise (a handshake, its start, an
-     * answer being written), it waits for the next flush.
+     * run, it sends what they changed so far — an action's progress, as in the Java version — with the address and
+     * `pending`, as any message, but without the derived fields, which the answer computes. While the session is busy
+     * otherwise (a handshake, its start, an answer being written), it waits for the next flush.
      */
     fun flushDirtyViews() {
         if (messageLock.tryLock()) {
@@ -596,17 +612,22 @@ class RemoteApplicationSupport(
     private fun flush(progress: Boolean) {
         // a session not started yet has no screen to show: its first message starts it, and its answer shows it
         if (!protocolAccepted || startDue || startAnswerDue) return
-        // a navigation that started counted loads has shown a screen whose data are on their way: its answer, with the
-        // address and `pending`, makes the client hold it (ADR 0051); a progress drawn before would show it empty
-        if (progress && app.deliveriesPending > 0) return
+        // a navigation halfway shows a screen half built, or one its failure will undo — one a message runs, or one
+        // run off the turn of the messages (an action the server started): the flush waits for it to end, and then
+        // the screen goes with the address and `pending`, so the client holds it as it holds an answer
+        if (app.isNavigating) {
+            registry?.markDirty(this)
+            return
+        }
         val settle = !progress && settleDue()
         if (dirtyViewMap.isEmpty() && !settle && !clientStorage.hasChanges()) return
         val ws = wsSession ?: return
 
+        // the address first: reading it may fail, and then no view was taken yet
+        doUpdateHistory()
         val views = takeDirtyViews()
         if (views.isEmpty() && !settle && !clientStorage.hasChanges()) return
 
-        if (!progress) doUpdateHistory()
         send(
             ws = ws,
             requestId = lastRequestId,

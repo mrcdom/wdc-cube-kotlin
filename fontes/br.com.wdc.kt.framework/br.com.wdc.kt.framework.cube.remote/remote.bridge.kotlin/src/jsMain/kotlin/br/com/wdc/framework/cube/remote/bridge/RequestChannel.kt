@@ -62,6 +62,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     private val userRequestIds = HashSet<Int>()
 
     /**
+     * The step of the user's each message came in (`in`, `ends`), by message: taken as it arrives, read when it is
+     * drawn, which a hold may delay.
+     */
+    private val steps: dynamic = js("new WeakMap()")
+
+    /** The running step has made a new entry in the browser's history: its later addresses take the place of it. */
+    private var stepAddressShown = false
+
+    /**
      * Whether the hello (with the handshake's `clientKey`) went out on the current socket, and whether the host answered
      * it. Requests wait for the answer, which says up to which request the host already ran: sent before it, they
      * could reach a host that has not taken the handshake. The host runs a request once, so one sent again is harmless.
@@ -198,6 +207,8 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.isConnected = false
             stopKeepAliveChecks()
             userRequestIds.clear()
+            // the step that ran ends here: its requests go again, and their answers make no step of their own
+            stepAddressShown = false
             setSubmitting(false)
             // an out-of-date page does not come back by reconnecting
             if (!bridge.outdated) bridge.reconnect.reconnect(cause)
@@ -313,6 +324,10 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             // its next one after them, or the host would take it for one already run
             if (requestId >= requestCount) requestCount = requestId + 1
         }
+        // the step of the user's it came in: `in` while one runs (an action's progress), `ends` for the message that
+        // answers it (each request of the user's is a step); taken before its answered requests are dropped, read
+        // when it is drawn
+        if (userRequestIds.isNotEmpty()) steps.set(response, if (userRequestIds.min() <= requestId) "ends" else "in")
         for (i in lastProcessedId + 1..requestId) {
             requests.remove(i)
             userRequestIds -= i
@@ -368,12 +383,13 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
      * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place
      * of the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at,
      * which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new
-     * entry; the address the page is at already, none.
+     * entry; the address the page is at already, none. Whether the address changed.
      */
-    private fun showAddress(uri: String, replace: Boolean) {
+    private fun showAddress(uri: String, replace: Boolean): Boolean {
         val hash = "#$uri"
-        if (window.location.hash == hash) return
+        if (window.location.hash == hash) return false
         if (replace) window.history.replaceState(null, "", hash) else window.history.pushState(null, "", hash)
+        return true
     }
 
     /** Draws what is held, in the order it came. */
@@ -393,11 +409,16 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         // before that answer (the one the answer to a handshake brings) changes nothing
         if (uri != null && uri != undefined && (back == null || (answered != null && answered.toInt() >= back))) {
             bridge.path = uri as String
-            // the page's first address, and the answer to a Back, take the place of the browser's entry
-            showAddress(uri, back != null || bridge.firstAddressDue)
+            // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
+            // address of a step after the one that made its entry (an action's progress, and then its answer): one
+            // entry per step of the user's
+            val step = steps.get(response) as? String
+            val replace = back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
+            if (showAddress(uri, replace) && step != null) stepAddressShown = true
             bridge.firstAddressDue = false
             historyRequestId = null
         }
+        if (steps.get(response) == "ends") stepAddressShown = false
         if (response.scopes != undefined) bridge.applyScopes(response.scopes.unsafeCast<Array<dynamic>>())
         // after the scopes that let go of them
         if (response.releasedViews != undefined) {

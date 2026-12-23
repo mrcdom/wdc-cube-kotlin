@@ -126,6 +126,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun getPlaces ()Ljava/util/List;
 	public final fun getPresenter (I)Lbr/com/wdc/framework/cube/CubePresenter;
 	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun isNavigating ()Z
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
