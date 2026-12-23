@@ -4,11 +4,14 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.useAlertScope
+import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.useConfirmScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
 import br.com.wdc.store.view.remote.react.kotlin.theme.jsObject
-import br.com.wdc.store.view.remote.react.kotlin.util.message
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import mui.icons.material.CheckCircle
+import mui.icons.material.Error as ErrorIcon
 import mui.icons.material.Info
 import mui.icons.material.SvgIconComponent
 import mui.icons.material.Warning
@@ -31,14 +34,6 @@ import web.cssom.AlignItems
 import web.cssom.Color
 import web.cssom.px
 import web.dom.ElementId
-import mui.icons.material.Error as ErrorIcon
-
-// :: Events of the confirmation: closing it any other way (Escape, a click outside) is no
-private const val ON_YES = 1
-private const val ON_NO = 2
-
-// :: Event of the alert: closed by its button or any other way
-private const val ON_CLOSE = 1
 
 private val TITLE_ID = ElementId("store-dialog-title")
 private val MESSAGE_ID = ElementId("store-dialog-message")
@@ -75,16 +70,16 @@ private fun ChildrenBuilder.dialogMessage(text: String?) {
 
 /** The framework's `ConfirmScope`: a question over the screen, "No" and "Yes" sent as events of its view. */
 val ConfirmView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val no = { bridge.submit(props.vsid, ON_NO) }
+    val (state, send) = useConfirmScope(props)
+    // closing it any other way (Escape, a click outside) is no
+    val no = { send.onNo() }
 
     storeDialog(role = "alertdialog", close = no) {
         DialogTitle {
             id = TITLE_ID
-            +(scope.message("title") ?: messages.dialogConfirmTitle())
+            +(state.title?.text() ?: messages.dialogConfirmTitle())
         }
-        dialogMessage(scope.message("message"))
+        dialogMessage(state.message?.text())
         DialogActions {
             sx { paddingLeft = StoreTokens.Spacing.Xl.px; paddingRight = StoreTokens.Spacing.Xl.px; paddingBottom = StoreTokens.Spacing.Lg.px }
             Button {
@@ -97,7 +92,7 @@ val ConfirmView = FC<RemoteViewProps> { props ->
                 variant = ButtonVariant.contained
                 color = ButtonColor.primary
                 autoFocus = true
-                onClick = { bridge.submit(props.vsid, ON_YES) }
+                onClick = { send.onYes() }
                 +messages.dialogYes()
             }
         }
@@ -117,11 +112,11 @@ private val SEVERITIES = mapOf(
 
 /** The framework's `AlertScope`: a notice over the screen, with its severity's icon and colour, closed by "OK". */
 val AlertView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val severityName = scope.string("severity")
+    val (state, send) = useAlertScope(props)
+    val severityName = state.severity
     val severity = SEVERITIES[severityName] ?: SEVERITIES.getValue("INFO")
-    val close = { bridge.submit(props.vsid, ON_CLOSE) }
+    // closed by its button or any other way
+    val close = { send.onClose() }
     val urgent = severityName == "WARNING" || severityName == "ERROR"
 
     storeDialog(role = if (urgent) "alertdialog" else "dialog", close = close) {
@@ -132,10 +127,10 @@ val AlertView = FC<RemoteViewProps> { props ->
                 spacing = responsive(1)
                 sx { alignItems = AlignItems.center }
                 severity.icon { sx { color = severity.color.unsafeCast<Color>() } }
-                span { +(scope.message("title") ?: severity.title()) }
+                span { +(state.title?.text() ?: severity.title()) }
             }
         }
-        dialogMessage(scope.message("message"))
+        dialogMessage(state.message?.text())
         DialogActions {
             sx { paddingLeft = StoreTokens.Spacing.Xl.px; paddingRight = StoreTokens.Spacing.Xl.px; paddingBottom = StoreTokens.Spacing.Lg.px }
             Button {

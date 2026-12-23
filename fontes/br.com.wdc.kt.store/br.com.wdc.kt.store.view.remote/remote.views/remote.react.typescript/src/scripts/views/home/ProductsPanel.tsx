@@ -8,33 +8,21 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import bridge, { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import {
+  ProductsPanelEmitter,
+  type ProductsPanelState,
+} from '@root/generated/contract/presenter/restricted/home/HomeScope'
+import type { ProductInfo } from '@root/generated/contract/presenter/restricted/products/structs/ProductInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as EndpointUtils from '@root/utils/EndpointUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages } from '@root/i18n'
 
-// :: Actions
-
-const ON_OPEN_PRODUCT = 1
-
-// :: Types
-
-export type Product = {
-  id: number
-  name: string
-  description?: string
-  price: number
-}
-
-type ProductsPanelScope = {
-  products?: Product[]
-}
-
 // :: View
 
-class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
+class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
   override render({ className }: ViewProps): React.ReactNode {
     const { vsid, scope } = this
     const products = scope.products
@@ -93,18 +81,20 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelScope> {
     )
   }
 }
-export default BaseViewClass.FC(ProductPanelClass, 'a1b2c3d4e5f6')
+export default BaseViewClass.FC(ProductPanelClass, ProductsPanelEmitter.CLASS_ID)
 
 // :: Internal - CardProduto
 
 type CardProdutoProps = {
   vsid: string
-  product: Product
+  product: ProductInfo
 }
 
 class CardProdutoClass extends BasePanelClass<CardProdutoProps> {
   vsid!: string
-  product!: Product
+  product!: ProductInfo
+  /** The events of the panel's scope: each card sends them on the panel's view. */
+  readonly send = new ProductsPanelEmitter(this)
 
   override render({ vsid, product }: CardProdutoProps): React.ReactNode {
     this.vsid = vsid
@@ -155,9 +145,7 @@ class CardProdutoClass extends BasePanelClass<CardProdutoProps> {
   // :: Emissors
 
   emitOpenProduct = () => {
-    const { vsid, product } = this
-    bridge.setFormField(vsid, 'p.productId', product.id)
-    bridge.submit(vsid, ON_OPEN_PRODUCT)
+    this.send.onOpenProduct(this.product.id)
   }
 }
 

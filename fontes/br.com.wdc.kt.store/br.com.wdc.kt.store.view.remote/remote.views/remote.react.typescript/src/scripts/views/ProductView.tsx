@@ -13,29 +13,18 @@ import AddIcon from '@mui/icons-material/Add'
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import RemoveIcon from '@mui/icons-material/Remove'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { ProductEmitter, type ProductState } from '@root/generated/contract/presenter/restricted/products/ProductScope'
+import type { ProductInfo } from '@root/generated/contract/presenter/restricted/products/structs/ProductInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as EndpointUtils from '@root/utils/EndpointUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeError } from '@root/i18n'
-
-// :: Actions
-
-const ON_OPEN_PRODUCTS = 1
-const ON_ADD_TO_CART = 2
-const ON_CHANGE_PRICE = 3
+import { messages, translate } from '@root/i18n'
 
 // :: Types
 
-type Product = {
-  id: number
-  name: string
-  description: string
-  price: number
-}
-
-const DefaultProduct: Product = {
+const DefaultProduct: ProductInfo = {
   id: -1,
   name: '',
   description: '',
@@ -44,13 +33,8 @@ const DefaultProduct: Product = {
 
 // :: View
 
-export type ProductScope = {
-  product: Product
-  quantity: number
-  error?: ScopeError
-  /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
-  priceEditable?: boolean
-}
+/** The scope as the server sends it, and the quantity the user picks, kept on it by this view. */
+type ProductViewState = ProductState & { quantity?: number }
 
 function stripHtml(html: string): string {
   return html
@@ -66,7 +50,9 @@ function stripHtml(html: string): string {
     .trim()
 }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
+class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
+  readonly send = new ProductEmitter(this)
+
   /** The price being typed: client-side state, sent as `p.price` with "Change price". */
   private newPrice = ''
 
@@ -246,9 +232,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 
   readonly emitAddToCart = () => {
-    const { vsid, scope } = this
-    bridge.setFormField(vsid, 'p.quantity', scope.quantity)
-    bridge.submit(vsid, ON_ADD_TO_CART)
+    this.send.onAddToCart(this.scope.quantity ?? 1)
   }
 
   readonly emitNewPriceTyped = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -256,32 +240,27 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductScope> {
   }
 
   readonly emitChangePrice = () => {
-    const { vsid } = this
-    bridge.setFormField(vsid, 'p.price', this.newPrice)
-    bridge.submit(vsid, ON_CHANGE_PRICE)
+    this.send.onChangePrice(this.newPrice)
   }
 
   readonly emitGoHome = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 
   readonly emitIncrement = () => {
-    const { vsid, scope } = this
+    const { scope } = this
     scope.quantity = (scope.quantity ?? 1) + 1
-    bridge.setFormField(vsid, 'quantity', scope.quantity)
     this.forceUpdate()
   }
 
   readonly emitDecrement = () => {
-    const { vsid, scope } = this
+    const { scope } = this
     const cur = scope.quantity ?? 1
     if (cur > 1) {
       scope.quantity = cur - 1
-      bridge.setFormField(vsid, 'quantity', scope.quantity)
       this.forceUpdate()
     }
   }
 }
 
-export default BaseViewClass.FC(ProductViewClass, '48b693f67410')
+export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

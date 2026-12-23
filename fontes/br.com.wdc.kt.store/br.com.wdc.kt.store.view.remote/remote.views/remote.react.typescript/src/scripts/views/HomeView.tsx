@@ -7,23 +7,15 @@ import Tabs from '@mui/material/Tabs'
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { HomeEmitter, type HomeState } from '@root/generated/contract/presenter/restricted/home/HomeScope'
 import { COMPACT_BREAKPOINT, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import HeaderPanel from './home/HeaderPanel'
-import { messages, translate, type ScopeError } from '@root/i18n'
+import { messages, translate } from '@root/i18n'
 
 // :: View
 
-export type HomeScope = {
-  nickName: string
-  cartItemCount: number
-  productsPanelViewId?: string
-  purchasesPanelViewId?: string
-  contentViewId?: string
-  error?: ScopeError
-}
-
-class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
+class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
   private selectedTab = 0
   private isCompact = window.innerWidth < COMPACT_BREAKPOINT
   private resizeHandler: (() => void) | null = null
@@ -46,8 +38,8 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
         <HeaderPanel
           vsid={vsid}
-          nickName={scope.nickName}
-          cartItemCount={scope.cartItemCount}
+          nickName={scope.nickName ?? ''}
+          cartItemCount={scope.cartItemCount ?? 0}
           isCompact={this.isCompact}
         />
 
@@ -132,4 +124,4 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeScope> {
   }
 }
 
-export default BaseViewClass.FC(HomeViewClass, '473dbdd7a36a')
+export default BaseViewClass.FC(HomeViewClass, HomeEmitter.CLASS_ID)

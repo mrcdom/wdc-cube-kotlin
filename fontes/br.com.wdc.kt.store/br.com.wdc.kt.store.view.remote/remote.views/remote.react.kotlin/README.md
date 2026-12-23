@@ -19,24 +19,28 @@ session, the security handshake, the WebSocket exchange, the history and the vie
 
 ```kotlin
 val CartItemView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)          // repaints when the server sends this view's scope
-    val quantity = scope.int("quantity") ?: 0
+    val (state, send) = useCartItemScope(props)   // repaints when the server sends this view's scope
+    val quantity = state.quantity ?: 0
 
     IconButton {
-        onClick = {
-            bridge.setFormField(props.vsid, "p.quantity", quantity + 1)
-            bridge.submit(props.vsid, 2)            // the row's "modify quantity" event
-        }
+        onClick = { send.onModifyQuantity(quantity + 1) }   // the row's "modify quantity" event, with p.quantity
     }
 }
 ```
 
-A nested scope arrives as the id of its view (`"<name>ViewId"`, or `"<name>ViewIds"` for a list) and is drawn with
-`remoteView(scope.viewId("content"))`. Each view is registered by its vid in `views/StoreViews.kt`.
+`useCartItemScope`, with the `CartItemState` and the `CartItemEmitter` it returns, is the **view contract**, generated from the scopes
+([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)): one file per
+scope under `contract/` (`XState`, the scope's fields, typed, with the scope's KDoc; `XEmitter`, one function per event,
+which sets the event's form values and sends its code, `submitSilent` for an event the scope marks silent, and the
+scope's `CLASS_ID`). One file holds the scopes of one source file (`HomeScope.kt` has the Home and its two panels). No Store view writes an event code, a form field name or a scope field name by hand; the browser view (`BrowserView.kt`) is the exception, because its scope is the remote layer's, not the Store's, and the contract holds the Store's scopes, as in Java. After a scope
+changes, `./gradlew :store-scripts:generateViewContract` writes the contract again; `ViewContractTest` fails while the
+committed files differ from the scopes.
 
-A value the user typed that must not travel in the clear — the login's password — is set with
-`bridge.setSecretFormField(vsid, "p.password", value)`: the bridge ciphers it when the request goes out.
+A nested scope arrives as the id of its view (`"<name>ViewId"`, or `"<name>ViewIds"` for a list), which the state
+gives as `contentViewId` or `rowsViewIds`, and is drawn with `remoteView(state.contentViewId)`. Each view is registered in `views/StoreViews.kt` by its emitter's `CLASS_ID`.
+
+A value the user typed that must not travel in the clear — the login's password — is an argument the emitter sets with
+`setSecretFormField` (the scope says it is ciphered): the bridge ciphers it when the request goes out.
 
 The browser view shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The
 Store's unexpected error is not an alert: the root view shows the root's `errorMessage` as a toast over the screen when
@@ -94,10 +98,12 @@ remote.react.kotlin/
         ├── Main.kt           creates the bridge (with the texts it shows when it stops, from the catalog), registers
         │                     the views, renders the browser view, starts
         ├── theme/StoreTheme.kt   MUI theme from the design tokens (`StoreTokens`)
+        ├── contract/         generated from the scopes (./gradlew :store-scripts:generateViewContract):
+        │                     XState, XEmitter and useXScope per scope, and the structures they carry
         ├── util/Format.kt    prices, dates (in the page's language, UTC), product image path, HTML to text
-        ├── util/PageMessages.kt  the page's Messages (navigator.language) and RemoteScope.message(name)
+        ├── util/PageMessages.kt  the page's Messages (navigator.language), Message.text() and ScopeError.text()
         └── views/
-            ├── StoreViews.kt     the vids and their registration; useBridge()
+            ├── StoreViews.kt     the views' registration, by their emitters' CLASS_ID; useBridge()
             ├── BrowserView.kt    progress bar, "Not connected" bar, the server's alert, the content
             ├── RootView.kt
             ├── LoginView.kt

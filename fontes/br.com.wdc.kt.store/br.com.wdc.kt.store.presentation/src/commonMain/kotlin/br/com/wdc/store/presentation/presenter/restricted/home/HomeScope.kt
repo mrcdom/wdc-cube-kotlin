@@ -60,5 +60,6 @@ class PurchasesPanelScope : Scope() {
 
     val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.asLong("p.purchaseId"))
     val onPageChange: EventOf<Int?> = eventOf(2, FormParam.asInt("p.page"))
-    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.asInt("p.capacity"))
+    /** How many rows fit on the screen, as the view measured them: it fires it without the user, so it is silent. */
+    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.asInt("p.capacity"), silent = true)
 }

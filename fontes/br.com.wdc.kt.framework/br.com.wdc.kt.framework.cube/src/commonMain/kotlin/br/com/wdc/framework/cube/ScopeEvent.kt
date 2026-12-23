@@ -19,6 +19,12 @@ sealed class ScopeEvent(
     val code: Int,
     /** The values it reads from the form data, in the order it takes them. */
     val formParams: List<FormParam<*>>,
+    /**
+     * Whether a remote view fires it without the user (a size it measured, say): its request is not the user's, so the
+     * page is not busy while it runs and does not hold the user's clicks. The generated contract sends it with
+     * `submitSilent`.
+     */
+    val silent: Boolean = false,
 ) {
     /** Whether a presenter bound it. */
     abstract val isBound: Boolean
@@ -51,7 +57,8 @@ sealed class ScopeEvent(
 }
 
 /** An event with no values: `val onBuy = event(1)` in the scope, `scope.onBuy.bind { onBuy() }` in the presenter. */
-class Event internal constructor(owner: Scope, code: Int) : ScopeEvent(owner, code, emptyList()), Action {
+class Event internal constructor(owner: Scope, code: Int, silent: Boolean = false) :
+    ScopeEvent(owner, code, emptyList(), silent), Action {
     @Volatile
     private var body: (suspend () -> Unit)? = null
 
@@ -77,8 +84,8 @@ class Event internal constructor(owner: Scope, code: Int) : ScopeEvent(owner, co
 }
 
 /** An event with one value: `val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))`. */
-class EventOf<T> internal constructor(owner: Scope, code: Int, private val param: FormParam<T>) :
-    ScopeEvent(owner, code, listOf(param)), ActionOf<T> {
+class EventOf<T> internal constructor(owner: Scope, code: Int, private val param: FormParam<T>, silent: Boolean = false) :
+    ScopeEvent(owner, code, listOf(param), silent), ActionOf<T> {
     @Volatile
     private var body: (suspend (T) -> Unit)? = null
 
@@ -109,7 +116,8 @@ class EventOf2<T, U> internal constructor(
     code: Int,
     private val first: FormParam<T>,
     private val second: FormParam<U>,
-) : ScopeEvent(owner, code, listOf(first, second)), ActionOf2<T, U> {
+    silent: Boolean = false,
+) : ScopeEvent(owner, code, listOf(first, second), silent), ActionOf2<T, U> {
     @Volatile
     private var body: (suspend (T, U) -> Unit)? = null
 
@@ -141,7 +149,8 @@ class EventOf3<T, U, V> internal constructor(
     private val first: FormParam<T>,
     private val second: FormParam<U>,
     private val third: FormParam<V>,
-) : ScopeEvent(owner, code, listOf(first, second, third)), ActionOf3<T, U, V> {
+    silent: Boolean = false,
+) : ScopeEvent(owner, code, listOf(first, second, third), silent), ActionOf3<T, U, V> {
     @Volatile
     private var body: (suspend (T, U, V) -> Unit)? = null
 

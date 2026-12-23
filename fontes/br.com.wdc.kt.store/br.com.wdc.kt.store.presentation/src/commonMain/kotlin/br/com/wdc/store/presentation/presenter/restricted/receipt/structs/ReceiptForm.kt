@@ -15,6 +15,7 @@ data class ReceiptForm(
 
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
+        purchaseId?.let { json.name("purchaseId").value(it) }
         date?.let { json.name("date").value(it) }
         total?.let { json.name("total").value(it) }
         json.name("items").beginArray()

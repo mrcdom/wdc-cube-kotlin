@@ -91,5 +91,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md) | The remote host and clients take the Java framework's details | Accepted; amends [0011](0011-remote-channel-security.md), [0022](0022-remote-alerts-in-the-users-language.md) |
 | [0084](0084-an-actions-progress-goes-at-once-with-the-address.md) | An action's progress goes at once, with the address | Accepted; amends [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) |
 | [0085](0085-one-name-for-each-public-concept-in-both-frameworks.md) | One name for each public concept in both frameworks | Accepted |
+| [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) | The remote views' contract is generated from the scopes | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

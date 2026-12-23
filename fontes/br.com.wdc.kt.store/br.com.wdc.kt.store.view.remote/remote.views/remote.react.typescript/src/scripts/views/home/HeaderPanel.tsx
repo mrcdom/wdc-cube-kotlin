@@ -10,15 +10,11 @@ import Typography from '@mui/material/Typography'
 import LocalMallIcon from '@mui/icons-material/LocalMall'
 import LogoutIcon from '@mui/icons-material/Logout'
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart'
-import bridge, { BasePanelClass } from 'wdc-cube-remote-bridge-react'
+import { BasePanelClass } from 'wdc-cube-remote-bridge-react'
+import { HomeEmitter } from '@root/generated/contract/presenter/restricted/home/HomeScope'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages } from '@root/i18n'
-
-// :: Actions
-
-const ON_EXIT = 1
-const ON_OPEN_CART = 2
 
 // :: Panel
 
@@ -31,6 +27,8 @@ type HeaderPanelProps = {
 
 class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
   vsid!: string
+  /** The events of the home's scope: the header draws part of it. */
+  readonly send = new HomeEmitter(this)
 
   override render({ vsid, nickName, cartItemCount, isCompact }: HeaderPanelProps) {
     this.vsid = vsid
@@ -185,13 +183,11 @@ class HeaderPanelClass extends BasePanelClass<HeaderPanelProps> {
   // :: Emissors
 
   readonly emitOpenCart = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_CART)
+    this.send.onOpenCart()
   }
 
   readonly emitExit = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_EXIT)
+    this.send.onExit()
   }
 }
 

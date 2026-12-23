@@ -4,12 +4,13 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.products.useProductScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
-import br.com.wdc.store.view.remote.react.kotlin.util.errorText
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.util.productImagePath
 import br.com.wdc.store.view.remote.react.kotlin.util.stripHtml
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import mui.icons.material.Add
 import mui.icons.material.AddShoppingCart
 import mui.icons.material.ArrowBack
@@ -40,21 +41,16 @@ import react.useState
 import web.cssom.*
 import web.html.HTMLInputElement
 
-// :: Events of the product view
-private const val ON_OPEN_PRODUCTS = 1
-private const val ON_ADD_TO_CART = 2
-private const val ON_CHANGE_PRICE = 3
-
 /**
  * A product: name, description, price and image, with a quantity chosen here (client-side state, starting at 1) that
  * goes as `p.quantity` with "Add to Cart". A user who may change prices (`priceEditable`) also gets a price editor,
  * whose text goes as `p.price` with "Change price"; the server checks the role again.
  */
 val ProductView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val product = scope.obj("product")
-    val productId = product?.get("id")
+    val (state, send) = useProductScope(props)
+    val product = state.product
+    // as text: a Kotlin Long is a new object on each read, and the effect compares its keys by identity
+    val productId = product?.id?.toString()
 
     var quantity by useState(1)
     val newPriceRef = useRef<HTMLInputElement>(null)
@@ -76,8 +72,8 @@ val ProductView = FC<RemoteViewProps> { props ->
         return@FC
     }
 
-    val name = product.string("name") ?: ""
-    val description = product.string("description")?.let(::stripHtml) ?: ""
+    val name = product.name ?: ""
+    val description = product.description?.let(::stripHtml) ?: ""
 
     Box {
         sx {
@@ -91,7 +87,7 @@ val ProductView = FC<RemoteViewProps> { props ->
                 direction = responsive(StackDirection.column)
                 spacing = responsive(2)
 
-                val errorMessage = scope.errorText()
+                val errorMessage = state.error?.text()
                 if (!errorMessage.isNullOrEmpty()) {
                     Alert {
                         severity = "error"
@@ -154,11 +150,11 @@ val ProductView = FC<RemoteViewProps> { props ->
                                     fontWeight = integer(StoreTokens.FontWeight.Medium).unsafeCast<FontWeight>()
                                     fontSize = StoreTokens.FontSize.BodyLarge.px
                                 }
-                                +"\$${formatPrice(product.double("price"))}"
+                                +"\$${formatPrice(product.price)}"
                             }
                         }
 
-                        if (scope.boolean("priceEditable")) {
+                        if (state.priceEditable) {
                             Stack {
                                 direction = responsive(StackDirection.row)
                                 spacing = responsive(1)
@@ -173,10 +169,7 @@ val ProductView = FC<RemoteViewProps> { props ->
                                 Button {
                                     variant = ButtonVariant.outlined
                                     sx { borderRadius = StoreTokens.Radius.Md.px; textTransform = None.none }
-                                    onClick = {
-                                        bridge.setFormField(props.vsid, "p.price", newPriceRef.current?.value ?: "")
-                                        bridge.submit(props.vsid, ON_CHANGE_PRICE)
-                                    }
+                                    onClick = { send.onChangePrice(newPriceRef.current?.value ?: "") }
                                     +messages.productChangePrice()
                                 }
                             }
@@ -245,17 +238,14 @@ val ProductView = FC<RemoteViewProps> { props ->
                     Button {
                         variant = ButtonVariant.outlined
                         startIcon = ArrowBack.create()
-                        onClick = { bridge.submit(props.vsid, ON_OPEN_PRODUCTS) }
+                        onClick = { send.onOpenProducts() }
                         sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
                         +messages.productBack()
                     }
                     Button {
                         variant = ButtonVariant.contained
                         startIcon = AddShoppingCart.create()
-                        onClick = {
-                            bridge.setFormField(props.vsid, "p.quantity", quantity)
-                            bridge.submit(props.vsid, ON_ADD_TO_CART)
-                        }
+                        onClick = { send.onAddToCart(quantity) }
                         sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
                         +messages.productAddToCart()
                     }

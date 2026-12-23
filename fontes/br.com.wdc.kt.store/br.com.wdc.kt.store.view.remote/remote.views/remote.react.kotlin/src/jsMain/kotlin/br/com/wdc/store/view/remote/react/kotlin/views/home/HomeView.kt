@@ -5,10 +5,10 @@ import br.com.wdc.framework.cube.remote.bridge.react.remoteView
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.home.useHomeScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.COMPACT_BREAKPOINT
-import br.com.wdc.store.view.remote.react.kotlin.util.errorText
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import br.com.wdc.store.view.remote.react.kotlin.views.useBridge
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import kotlinx.browser.window
 import kotlinx.coroutines.awaitCancellation
 import mui.icons.material.Inventory2
@@ -33,7 +33,7 @@ import web.cssom.*
  * in tabs on a narrow window.
  */
 val HomeView = FC<RemoteViewProps> { props ->
-    val scope = useBridge().useView(props.vsid)
+    val (state, send) = useHomeScope(props)
 
     var selectedTab by useState(0)
     var isCompact by useState(window.innerWidth < COMPACT_BREAKPOINT)
@@ -48,9 +48,9 @@ val HomeView = FC<RemoteViewProps> { props ->
         }
     }
 
-    val productsPanel = scope.viewId("productsPanel")
-    val purchasesPanel = scope.viewId("purchasesPanel")
-    val contentViewId = scope.viewId("content")
+    val productsPanel = state.productsPanelViewId
+    val purchasesPanel = state.purchasesPanelViewId
+    val contentViewId = state.contentViewId
 
     Box {
         sx {
@@ -61,13 +61,13 @@ val HomeView = FC<RemoteViewProps> { props ->
         }
 
         HeaderPanel {
-            vsid = props.vsid
-            nickName = scope.string("nickName") ?: ""
-            cartItemCount = scope.int("cartItemCount") ?: 0
+            this.send = send
+            nickName = state.nickName ?: ""
+            cartItemCount = state.cartItemCount ?: 0
             this.isCompact = isCompact
         }
 
-        val errorMessage = scope.errorText()
+        val errorMessage = state.error?.text()
         if (!errorMessage.isNullOrEmpty()) {
             Alert {
                 key = Key("error")

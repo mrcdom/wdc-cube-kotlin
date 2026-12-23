@@ -157,15 +157,19 @@ abstract class Scope {
 
     // :: Remote views
 
-    /** Declares an event with no values, with its code: `val onBuy = event(1)` ([ScopeEvent]). */
-    protected fun event(code: Int): Event = declare(Event(this, code))
+    /**
+     * Declares an event with no values, with its code: `val onBuy = event(1)` ([ScopeEvent]). A [silent] one is fired
+     * by a remote view without the user ([ScopeEvent.silent]).
+     */
+    protected fun event(code: Int, silent: Boolean = false): Event = declare(Event(this, code, silent))
 
     /** Declares an event with one value read from the form data: `val onOpen = eventOf(1, FormParam.asLong("p.id"))`. */
-    protected fun <T> eventOf(code: Int, param: FormParam<T>): EventOf<T> = declare(EventOf(this, code, param))
+    protected fun <T> eventOf(code: Int, param: FormParam<T>, silent: Boolean = false): EventOf<T> =
+        declare(EventOf(this, code, param, silent))
 
     /** Declares an event with two values read from the form data. */
-    protected fun <T, U> eventOf2(code: Int, first: FormParam<T>, second: FormParam<U>): EventOf2<T, U> =
-        declare(EventOf2(this, code, first, second))
+    protected fun <T, U> eventOf2(code: Int, first: FormParam<T>, second: FormParam<U>, silent: Boolean = false): EventOf2<T, U> =
+        declare(EventOf2(this, code, first, second, silent))
 
     /** Declares an event with three values read from the form data. */
     protected fun <T, U, V> eventOf3(
@@ -173,7 +177,17 @@ abstract class Scope {
         first: FormParam<T>,
         second: FormParam<U>,
         third: FormParam<V>,
-    ): EventOf3<T, U, V> = declare(EventOf3(this, code, first, second, third))
+        silent: Boolean = false,
+    ): EventOf3<T, U, V> = declare(EventOf3(this, code, first, second, third, silent))
+
+    /** The events this scope declares, in the order they were declared: for the JVM tools that describe a scope. */
+    internal fun declaredEvents(): List<ScopeEvent> = events.values.toList()
+
+    /**
+     * The fields this scope declares, in declaration order, each with its name, whether it goes to a remote view, and
+     * whether it is a list declared with [scopes]: for the JVM tools that describe a scope.
+     */
+    internal fun declaredProps(): List<Triple<String, Boolean, Boolean>> = fields.map { Triple(it.name, it.sent, it.scopes) }
 
     private fun <E : ScopeEvent> declare(event: E): E {
         check(event.code !in events) { "${this::class.simpleName}: event code ${event.code} is declared twice" }

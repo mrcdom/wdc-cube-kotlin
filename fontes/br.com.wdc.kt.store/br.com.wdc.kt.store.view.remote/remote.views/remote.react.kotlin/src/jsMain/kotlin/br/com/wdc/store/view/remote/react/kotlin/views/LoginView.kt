@@ -4,9 +4,10 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.open.login.useLoginScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
-import br.com.wdc.store.view.remote.react.kotlin.util.errorText
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import mui.icons.material.LocalMall
 import mui.material.Alert
 import mui.material.Avatar
@@ -32,17 +33,13 @@ import web.cssom.*
 import web.html.HTMLDivElement
 import web.html.HTMLInputElement
 
-// :: Events of the login view
-private const val ON_ENTER = 1
-
 /**
  * The sign-in: the user name goes as typed and the password ciphered with the session's key, both as form fields
  * (`userName`, `password`) of the login's event, which reads them as its arguments (the server deciphers the password, and
  * no scope keeps it).
  */
 val LoginView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
+    val (state, send) = useLoginScope(props)
 
     // Uncontrolled fields: typing repaints nothing; the values are read on submit
     val userNameRef = useRef<HTMLInputElement>(null)
@@ -51,10 +48,8 @@ val LoginView = FC<RemoteViewProps> { props ->
     val emitOnEnter: () -> Unit = {
         val userName = userNameRef.current?.value ?: ""
         val password = passwordRef.current?.value ?: ""
-        bridge.setFormField(props.vsid, "p.userName", userName)
-        // a secret: the bridge ciphers it with the session's key when the request goes out
-        bridge.setSecretFormField(props.vsid, "p.password", password)
-        bridge.submit(props.vsid, ON_ENTER)
+        // the password is a secret: the bridge ciphers it with the session's key when the request goes out
+        send.onEnter(userName, password)
     }
 
     val onPasswordKeyDown: KeyboardEventHandler<HTMLDivElement> = { e ->
@@ -64,7 +59,7 @@ val LoginView = FC<RemoteViewProps> { props ->
         }
     }
 
-    val loading = scope.boolean("loading")
+    val loading = state.loading
 
     Box {
         sx {
@@ -142,7 +137,7 @@ val LoginView = FC<RemoteViewProps> { props ->
                             label = ReactNode(messages.loginUsername())
                             name = "login-usr"
                             inputRef = userNameRef
-                            defaultValue = scope.string("userName") ?: ""
+                            defaultValue = state.userName ?: ""
                             disabled = loading
                             asDynamic().type = "text"
                             asDynamic().autoComplete = "username"
@@ -162,7 +157,7 @@ val LoginView = FC<RemoteViewProps> { props ->
                         }
 
                         // Error message
-                        val errorMessage = scope.errorText()
+                        val errorMessage = state.error?.text()
                         if (!errorMessage.isNullOrBlank()) {
                             Alert {
                                 severity = "error"

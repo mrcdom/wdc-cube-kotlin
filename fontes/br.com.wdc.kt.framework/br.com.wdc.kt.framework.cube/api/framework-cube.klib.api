@@ -170,15 +170,15 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     constructor <init>() // br.com.wdc.framework.cube/Scope.<init>|<init>(){}[0]
 
     final fun <#A1: br.com.wdc.framework.cube/Scope> scopes(): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, kotlin.collections/List<#A1>>> // br.com.wdc.framework.cube/Scope.scopes|scopes(){0§<br.com.wdc.framework.cube.Scope>}[0]
-    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?, #C1: kotlin/Any?> eventOf3(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>, br.com.wdc.framework.cube/FormParam<#C1>): br.com.wdc.framework.cube/EventOf3<#A1, #B1, #C1> // br.com.wdc.framework.cube/Scope.eventOf3|eventOf3(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>;br.com.wdc.framework.cube.FormParam<0:2>){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> eventOf2(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>): br.com.wdc.framework.cube/EventOf2<#A1, #B1> // br.com.wdc.framework.cube/Scope.eventOf2|eventOf2(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> eventOf(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>): br.com.wdc.framework.cube/EventOf<#A1> // br.com.wdc.framework.cube/Scope.eventOf|eventOf(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?, #C1: kotlin/Any?> eventOf3(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>, br.com.wdc.framework.cube/FormParam<#C1>, kotlin/Boolean = ...): br.com.wdc.framework.cube/EventOf3<#A1, #B1, #C1> // br.com.wdc.framework.cube/Scope.eventOf3|eventOf3(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>;br.com.wdc.framework.cube.FormParam<0:2>;kotlin.Boolean){0§<kotlin.Any?>;1§<kotlin.Any?>;2§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> eventOf2(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, br.com.wdc.framework.cube/FormParam<#B1>, kotlin/Boolean = ...): br.com.wdc.framework.cube/EventOf2<#A1, #B1> // br.com.wdc.framework.cube/Scope.eventOf2|eventOf2(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;br.com.wdc.framework.cube.FormParam<0:1>;kotlin.Boolean){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> eventOf(kotlin/Int, br.com.wdc.framework.cube/FormParam<#A1>, kotlin/Boolean = ...): br.com.wdc.framework.cube/EventOf<#A1> // br.com.wdc.framework.cube/Scope.eventOf|eventOf(kotlin.Int;br.com.wdc.framework.cube.FormParam<0:0>;kotlin.Boolean){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> keptProp(#A1, kotlin/Boolean = ...): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, #A1>> // br.com.wdc.framework.cube/Scope.keptProp|keptProp(0:0;kotlin.Boolean){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> prop(#A1, kotlin/Boolean = ...): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, #A1>> // br.com.wdc.framework.cube/Scope.prop|prop(0:0;kotlin.Boolean){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> setSilently(kotlin.reflect/KMutableProperty0<#A1>, #A1) // br.com.wdc.framework.cube/Scope.setSilently|setSilently(kotlin.reflect.KMutableProperty0<0:0>;0:0){0§<kotlin.Any?>}[0]
     final fun changed() // br.com.wdc.framework.cube/Scope.changed|changed(){}[0]
     final fun clearUpdater(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/Scope.clearUpdater|clearUpdater(kotlin.Function0<kotlin.Unit>){}[0]
-    final fun event(kotlin/Int): br.com.wdc.framework.cube/Event // br.com.wdc.framework.cube/Scope.event|event(kotlin.Int){}[0]
+    final fun event(kotlin/Int, kotlin/Boolean = ...): br.com.wdc.framework.cube/Event // br.com.wdc.framework.cube/Scope.event|event(kotlin.Int;kotlin.Boolean){}[0]
     final fun onSync(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin/Unit>) // br.com.wdc.framework.cube/Scope.onSync|onSync(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.Any?>,kotlin.Unit>){}[0]
     final fun setUpdater(kotlin/Function0<kotlin/Unit>?) // br.com.wdc.framework.cube/Scope.setUpdater|setUpdater(kotlin.Function0<kotlin.Unit>?){}[0]
     final fun stamp(): kotlin/Long // br.com.wdc.framework.cube/Scope.stamp|stamp(){}[0]
@@ -399,6 +399,8 @@ sealed class br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube
         final fun <get-code>(): kotlin/Int // br.com.wdc.framework.cube/ScopeEvent.code.<get-code>|<get-code>(){}[0]
     final val formParams // br.com.wdc.framework.cube/ScopeEvent.formParams|{}formParams[0]
         final fun <get-formParams>(): kotlin.collections/List<br.com.wdc.framework.cube/FormParam<*>> // br.com.wdc.framework.cube/ScopeEvent.formParams.<get-formParams>|<get-formParams>(){}[0]
+    final val silent // br.com.wdc.framework.cube/ScopeEvent.silent|{}silent[0]
+        final fun <get-silent>(): kotlin/Boolean // br.com.wdc.framework.cube/ScopeEvent.silent.<get-silent>|<get-silent>(){}[0]
 }
 
 final object br.com.wdc.framework.cube.util/QueryStringParser { // br.com.wdc.framework.cube.util/QueryStringParser|null[0]

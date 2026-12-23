@@ -21,6 +21,7 @@ This module is responsible for the whole lifecycle of the database schema:
 | `GenerateJooqSchema` | Generates the jOOQ classes of `:store-persistence` from the `DBCreate` DDL |
 | `GenerateDesignTokens` | `:store-design`'s `tokens.json` → `StoreTokens.kt`, the TypeScript client's `tokens.ts` and the landing page's `tokens.css` (`./gradlew :store-scripts:generateDesignTokens`; `DesignTokensTest` fails while they are stale) |
 | `GenerateMessages` | `:store-i18n`'s `catalog/<language>/` → `StoreMessages.kt`, the presentation's `StoreMessageFactories.kt` and the TypeScript client's `messages.ts` (`./gradlew :store-scripts:generateMessages`; `MessagesCatalogTest` fails while they are stale) |
+| `GenerateViewContract` | the presentation's scopes → the remote views' contract, for the React clients in TypeScript (`remote.react.typescript/src/scripts/generated/contract/`) and Kotlin/JS (`remote.react.kotlin/…/contract/`): each scope's state typed, a sender per event, its `CLASS_ID`, and the structures it carries, with their KDoc (`./gradlew :store-scripts:generateViewContract`; `ViewContractTest` fails while they are stale) ([ADR 0086](../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) |
 
 ## How It Works
 

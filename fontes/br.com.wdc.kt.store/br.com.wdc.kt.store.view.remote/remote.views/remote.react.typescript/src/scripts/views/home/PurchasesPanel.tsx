@@ -11,7 +11,12 @@ import Typography from '@mui/material/Typography'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
-import bridge, { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import {
+  PurchasesPanelEmitter,
+  type PurchasesPanelState,
+} from '@root/generated/contract/presenter/restricted/home/HomeScope'
+import type { PurchaseInfo } from '@root/generated/contract/presenter/restricted/home/structs/PurchaseInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as DateUtils from '@root/utils/DateUtils'
 import { Colors, toPx } from '@root/theme'
@@ -20,31 +25,10 @@ import { messages } from '@root/i18n'
 
 const ITEM_HEIGHT_PX = 76
 
-// :: Actions
-
-const ON_OPEN_RECEIPT = 1
-const ON_PAGE_CHANGE = 2
-const ON_PAGE_SIZE_CHANGE = 3
-
-// :: Types
-
-export type Purchase = {
-  id: number
-  date: number
-  total: number
-  items: string[]
-}
-
-type PurchasesPanelScope = {
-  purchases?: Purchase[]
-  page: number
-  pageSize: number
-  totalCount: number
-}
-
 // :: View
 
-class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> {
+class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> {
+  readonly send = new PurchasesPanelEmitter(this)
   totalPages!: number
   private resizeHandler: (() => void) | null = null
   private resizeTimer: number | null = null
@@ -62,9 +46,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
       itemHeight = firstItem.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom)
     }
     const capacity = Math.max(1, Math.floor(containerHeight / itemHeight))
-    const { vsid } = this
-    bridge.setFormField(vsid, 'p.capacity', capacity)
-    bridge.submitSilent(vsid, ON_PAGE_SIZE_CHANGE)
+    this.send.onItemSizeCapacityChanged(capacity)
   }
 
   private onResize = () => {
@@ -74,8 +56,8 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
 
   override render({ className }: ViewProps, initial?: boolean): React.ReactNode {
     const { scope } = this
-    const pageSize = Math.max(1, scope.pageSize)
-    this.totalPages = Math.max(1, Math.ceil(scope.totalCount / pageSize))
+    const pageSize = Math.max(1, scope.pageSize ?? 0)
+    this.totalPages = Math.max(1, Math.ceil((scope.totalCount ?? 0) / pageSize))
 
     if (initial && !this.resizeHandler) {
       this.resizeHandler = this.onResize
@@ -90,7 +72,7 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
           <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
             {messages.text('home.history')}
           </Typography>
-          {scope.totalCount > 0 && (
+          {(scope.totalCount ?? 0) > 0 && (
             <Box
               sx={{ bgcolor: Colors.SecondaryContainer, borderRadius: toPx(StoreTokens.radius.sm), px: 2, py: 0.75 }}
             >
@@ -128,15 +110,15 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
         </Box>
 
         {/* Pagination */}
-        {scope.totalCount > scope.pageSize && scope.pageSize > 0 && (
+        {(scope.totalCount ?? 0) > (scope.pageSize ?? 0) && (scope.pageSize ?? 0) > 0 && (
           <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', alignItems: 'center', mt: 1 }}>
-            <IconButton disabled={scope.page <= 0} onClick={this.emitPreviousPage}>
+            <IconButton disabled={(scope.page ?? 0) <= 0} onClick={this.emitPreviousPage}>
               <ChevronLeftIcon />
             </IconButton>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-              {messages.text('home.pageOf', { page: scope.page + 1, pages: this.totalPages })}
+              {messages.text('home.pageOf', { page: (scope.page ?? 0) + 1, pages: this.totalPages })}
             </Typography>
-            <IconButton disabled={scope.page >= this.totalPages - 1} onClick={this.emitNextPage}>
+            <IconButton disabled={(scope.page ?? 0) >= this.totalPages - 1} onClick={this.emitNextPage}>
               <ChevronRightIcon />
             </IconButton>
           </Stack>
@@ -148,34 +130,32 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelScope> 
   // :: Emissors
 
   readonly emitPageChange = (page: number) => {
-    const { vsid } = this
-    bridge.setFormField(vsid, 'p.page', page)
-    bridge.submit(vsid, ON_PAGE_CHANGE)
+    this.send.onPageChange(page)
   }
 
   readonly emitNextPage = () => {
-    const { scope } = this
-    this.emitPageChange(scope.page + 1)
+    this.emitPageChange((this.scope.page ?? 0) + 1)
   }
 
   readonly emitPreviousPage = () => {
-    const { scope } = this
-    this.emitPageChange(scope.page - 1)
+    this.emitPageChange((this.scope.page ?? 0) - 1)
   }
 }
 
-export default BaseViewClass.FC(PurchasesPanelClass, 'b3c4d5e6f7a8')
+export default BaseViewClass.FC(PurchasesPanelClass, PurchasesPanelEmitter.CLASS_ID)
 
 // :: Internal - PurchaseItemRow
 
 type PurchaseItemRowProps = {
   vsid: string
-  purchase: Purchase
+  purchase: PurchaseInfo
 }
 
 class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
   vsid!: string
-  purchase!: Purchase
+  purchase!: PurchaseInfo
+  /** The events of the panel's scope: each row sends them on the panel's view. */
+  readonly send = new PurchasesPanelEmitter(this)
 
   override render({ vsid, purchase }: PurchaseItemRowProps): React.ReactNode {
     this.vsid = vsid
@@ -195,7 +175,7 @@ class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
                   {DateUtils.formatDate(purchase.date)}
                 </Typography>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 'normal' }}>
-                  {purchase.items.join(', ')}
+                  {(purchase.items ?? []).join(', ')}
                 </Typography>
               </Box>
               <Chip
@@ -217,9 +197,7 @@ class PurchaseItemRowClass extends BasePanelClass<PurchaseItemRowProps> {
   }
 
   readonly emitOpenReceipt = () => {
-    const { vsid, purchase } = this
-    bridge.setFormField(vsid, 'p.purchaseId', purchase.id)
-    bridge.submit(vsid, ON_OPEN_RECEIPT)
+    this.send.onOpenReceipt(this.purchase.id)
   }
 }
 

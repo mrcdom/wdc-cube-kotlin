@@ -21,6 +21,8 @@ dependencies {
     testImplementation(libs.okhttp)
     // generated cases: the hostile input and fault injection properties
     testImplementation(libs.kotest.property)
+    // the structures of the view contract, made and read by ViewContractTest
+    testImplementation(libs.kotlin.reflect)
 }
 
 // The same suite, on PostgreSQL. Uses an embedded PostgreSQL, which starts on its own (the first run downloads the
@@ -48,6 +50,15 @@ tasks.withType<Test>().configureEach {
     // `-PacceptOpenApi` writes it again — run it so after a change to the API, and commit what changes
     inputs.files(rootDir.resolve("../docs/openapi.json")).withPropertyName("openApiDocument")
     if (providers.gradleProperty("acceptOpenApi").isPresent) systemProperty("store.test.openapi.accept", "true")
+    // the committed view contract and the sources it takes its KDoc from: ViewContractTest compares them, so a
+    // hand edit of a generated file, or a change only to a KDoc, runs it again
+    val views = rootDir.resolve("br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views")
+    inputs.files(
+        fileTree(views.resolve("remote.react.typescript/src/scripts/generated/contract")),
+        fileTree(views.resolve("remote.react.kotlin/src/jsMain/kotlin/br/com/wdc/store/view/remote/react/kotlin/contract")),
+        fileTree(rootDir.resolve("br.com.wdc.kt.store/br.com.wdc.kt.store.presentation/src/commonMain")),
+        fileTree(rootDir.resolve("br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube/src/commonMain")),
+    ).withPropertyName("viewContract")
 }
 
 // Mutation testing (PIT), run by mutation.sh through PIT's command line: not part of the build. These two tasks only

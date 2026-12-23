@@ -1,12 +1,13 @@
 package br.com.wdc.store.view.remote.react.kotlin.views
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import br.com.wdc.store.view.remote.react.kotlin.util.message
-import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
-import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.framework.cube.remote.bridge.react.remoteView
+import br.com.wdc.framework.cube.remote.bridge.react.useView
+import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.useRootScope
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import mui.material.Alert
 import mui.material.AlertVariant
 import mui.material.Box
@@ -32,10 +33,10 @@ private class Toast(val seq: Int, val text: String)
  * same message twice is two toasts. The screen stays as it was: the action failed and nothing changed.
  */
 val RootView = FC<RemoteViewProps> { props ->
-    val scope = useBridge().useView(props.vsid)
+    val (state, _) = useRootScope(props)
 
-    val seq = scope.int("errorSeq") ?: 0
-    val errorMessage = scope.message("errorMessage")
+    val seq = state.errorSeq ?: 0
+    val errorMessage = state.errorMessage?.text()
     val seen = useRef(seq)
     var toast by useState<Toast?>(null)
     useEffect(seq) {
@@ -45,7 +46,7 @@ val RootView = FC<RemoteViewProps> { props ->
         }
     }
 
-    val contentViewId = scope.viewId("content")
+    val contentViewId = state.contentViewId
     if (contentViewId != null) {
         remoteView(contentViewId)
     } else {
@@ -59,7 +60,7 @@ val RootView = FC<RemoteViewProps> { props ->
     }
 
     // keyed by its view: a dialog that follows another is a view of its own
-    scope.viewId("dialog")?.let { dialogViewId ->
+    state.dialogViewId?.let { dialogViewId ->
         Fragment {
             key = Key(dialogViewId)
             remoteView(dialogViewId)

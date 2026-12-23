@@ -33,6 +33,8 @@ graph TD
     scripts --> messages["messages.ts<br/><small>Text catalogs, generated from :store-i18n<br/>(./gradlew :store-scripts:generateMessages)</small>"]
     scripts --> i18n["i18n.ts<br/><small>The page's Messages, from navigator.language</small>"]
 
+    scripts --> contract["generated/contract/<br/><small>XState and XEmitter per scope, generated from the scopes<br/>(./gradlew :store-scripts:generateViewContract)</small>"]
+
     scripts --> utils["utils/ — Utilities"]
     utils --> FormatUtils["DateUtils.ts, NumberUtils.ts"]
     utils --> EndpointUtils["EndpointUtils.ts<br/><small>Product image path</small>"]
@@ -60,27 +62,28 @@ graph TD
 1. **Bootstrap** (`index.tsx`): Creates the MUI theme, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends the serialized scopes (`scopes`) over the WebSocket → the bridge's `ScopeCoordinator.applyScopes()` updates the `ViewBinding`s → React re-renders; the ids in `releasedViews` (views the server let go of) go to its `ViewGarbageCollector`, which drops each at once, or when it unmounts if it is still on screen
-4. **Sending events**: User actions call `bridge.submit(vsid, eventId)` (values first with `bridge.setFormField(vsid, 'p.name', value)`), which sends the event over the WebSocket; on the backend the view's scope runs the action the presenter bound with that code
+4. **Sending events**: User actions call the view's emitter (`this.send.onEnter(userName, password)`), which sets the event's form values and sends its code over the WebSocket; on the backend the view's scope runs the action the presenter bound with that code
 
 ### View Pattern
 
 Each view is a class that extends the bridge's `BaseViewClass<Props, Scope>` and is turned into a Functional Component via `BaseViewClass.FC()`:
 
 ```typescript
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
+class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
+  readonly send = new LoginEmitter(this)
+
   override render({ className }: ViewProps): React.ReactNode {
     const { scope } = this
-    // ... rendering based on the scope received from the backend
+    // ... rendering based on the scope received from the backend; a click calls this.send.onEnter(...)
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
+export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)
 ```
 
 - The **scope** (`scope`) comes from the backend (presenter); it is not managed locally
-- **Events** are sent to the backend via `bridge.submit(vsid, eventId)`
-- **Form data** is attached via `bridge.setFormField(vsid, field, value)` before the submit; a secret (the login's password) with `bridge.setFormField(vsid, field, value, true)`, which the bridge ciphers when the request goes out
-- Each view is identified by a unique **VIEW_ID** (hash) that maps to a kind of scope on the backend (the vid each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
+- `LoginState` and `LoginEmitter` are the **view contract**, generated from the scopes ([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) into `src/scripts/generated/contract/`, one file per source file of scopes (`HomeScope.ts` holds the Home and its two panels): `XState` holds the scope's fields, typed and documented from the scope's KDoc; `XEmitter` has one method per event, which sets the event's form values (a secret, the login's password, with `setSecretFormField`, which the bridge ciphers when the request goes out) and sends its code (`submitSilent` for an event the scope marks silent: the purchases panel's capacity), and the scope's `CLASS_ID`. No Store view writes an event code or a field name by hand (the browser view is the exception: its scope is the remote layer's, and the contract holds the Store's scopes, as in Java); after a scope changes, `./gradlew :store-scripts:generateViewContract` writes the contract again, and `ViewContractTest` fails while the committed files differ from the scopes
+- Each view is identified by a unique **CLASS_ID** (hash) that maps to a kind of scope on the backend (the `CLASS_ID` each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
 
 ### WebSocket Communication
 
