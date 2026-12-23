@@ -1,7 +1,7 @@
 # 0084. An action's progress goes at once, with the address
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md).
+- **Status:** Accepted; amends [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md); amended by [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md): the address is read when the application publishes it, and a write counts the publications, in place of `doUpdateHistory` and `historyDirty`.
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0088. A 405 says the methods the path has
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amends [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md)
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0095. The Store follows Java's on what is not the platform's
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md)
+- **Status:** Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md); amends [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md), [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md)
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0002. The Cube knows only scopes; each rendering technology owns its views
 
 - **Date:** 2026-11-24
-- **Status:** Accepted
+- **Status:** Accepted; the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md))
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0048. An action for some roles declares them and checks them in its implementation
 
 - **Date:** 2026-12-19
-- **Status:** Accepted; ports decision 0050 of the Java framework to Kotlin. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller)
+- **Status:** Accepted; ports decision 0050 of the Java framework to Kotlin. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller). Amended by [0068](0068-the-store-uses-the-names-of-the-java-store.md): the demo customers are `jdoe` and `jroe`, no longer `fulano` and `beotrano`
 
 ## Context
 

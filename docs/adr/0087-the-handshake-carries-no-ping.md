@@ -1,7 +1,7 @@
 # 0087. The handshake carries no `ping`
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amended by [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md): only the derived fields wait for the turn of the actions, and the answers and the flush write at once
+- **Status:** Accepted; amended by [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md): only the derived fields wait for the turn of the actions, and the answers and the flush write at once. Note (2026-12-23): Java's React bridge now also asks for a numeric `requestId` in the first message, and has `client/21`
 
 ## Context
 

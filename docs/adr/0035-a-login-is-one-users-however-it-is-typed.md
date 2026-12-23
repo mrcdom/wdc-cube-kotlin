@@ -1,7 +1,7 @@
 # 0035. A login is one user's, however it is typed
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md)); what one of its consequences left to do — the remote views — is done by [0036](0036-a-remote-view-follows-its-user.md); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the user repository ends the sessions on a new password, whoever writes it
+- **Status:** Accepted (amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md)); what one of its consequences left to do — the remote views — is done by [0036](0036-a-remote-view-follows-its-user.md); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the user repository ends the sessions on a new password, whoever writes it; amended by [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md): the login key's unique constraint is `UK_USER_LOGIN`
 
 ## Context
 

@@ -1,7 +1,7 @@
 # 0078. The core reads as the Java one in five small points
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted. Note (2026-12-23): Java's `FormParam.read` now lets the `UnsupportedOperationException` through too, as here; amends [0073](0073-events-are-declared-by-the-scope.md)
 
 ## Context
 

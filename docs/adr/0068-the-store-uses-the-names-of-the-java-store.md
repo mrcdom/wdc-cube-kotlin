@@ -1,7 +1,7 @@
 # 0068. The Store uses the names of the Java Store
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md)
 
 ## Context
 

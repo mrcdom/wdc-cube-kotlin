@@ -1,7 +1,7 @@
 # 0049. The error a scope shows is one field: its code and its message together
 
 - **Date:** 2026-12-20
-- **Status:** Accepted; ports decision 0047 of the Java framework to Kotlin. Amends [0021](0021-ui-texts-in-one-catalog.md) (the message a presenter gives now travels inside the error)
+- **Status:** Accepted; ports decision 0047 of the Java framework to Kotlin. Amends [0021](0021-ui-texts-in-one-catalog.md) (the message a presenter gives now travels inside the error); the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md))
 
 ## Context
 

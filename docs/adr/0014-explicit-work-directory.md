@@ -1,7 +1,7 @@
 # 0014. The backend runs from an explicit work directory
 
 - **Date:** 2026-10-06
-- **Status:** Accepted. Since [0044](0044-the-store-calls-actions.md), a fresh clone needs `security.jwt.secret`, or `security.insecure = true` for a local run with a key made at startup: the backend no longer runs without security
+- **Status:** Accepted. Since [0044](0044-the-store-calls-actions.md), a fresh clone needs `security.jwt.secret`, or `security.insecure = true` for a local run with a key made at startup: the backend no longer runs without security. Amended by [0067](0067-a-work-directory-keeps-its-own-key.md): `security.insecure` is gone, and without `security.jwt.secret` the backend makes a key once and keeps it in `config/jwt.secret`
 
 ## Context
 

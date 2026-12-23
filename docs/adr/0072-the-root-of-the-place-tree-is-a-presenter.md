@@ -1,7 +1,7 @@
 # 0072. The root of the place tree is a presenter
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md).
+- **Status:** Accepted. Amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md). Note (2026-12-23): the Java Store now does the same, its application keeping the root scope and the dialogs, and a released Java presenter lets its events go.
 
 ## Context
 

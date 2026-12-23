@@ -1,7 +1,7 @@
 # 0092. Only the presenters' code waits for the turn when the host writes
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amends [0084](0084-an-actions-progress-goes-at-once-with-the-address.md)
 
 ## Context
 

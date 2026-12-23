@@ -1,7 +1,7 @@
 # 0067. A work directory keeps its own key
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0044](0044-the-store-calls-actions.md) (what the backend does without `security.jwt.secret`).
+- **Status:** Accepted. Amends [0044](0044-the-store-calls-actions.md) (what the backend does without `security.jwt.secret`); amends [0014](0014-explicit-work-directory.md)
 
 ## Context
 

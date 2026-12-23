@@ -1,7 +1,7 @@
 # 0086. The remote views' contract is generated from the scopes
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted. Note (2026-12-23): Java now declares the silent event too (`Event.silent()`), and its generated sender calls `submitSilent`; amends [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md), [0073](0073-events-are-declared-by-the-scope.md)
 
 ## Context
 

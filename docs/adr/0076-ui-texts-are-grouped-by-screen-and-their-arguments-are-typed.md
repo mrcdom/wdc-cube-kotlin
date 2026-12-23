@@ -1,7 +1,7 @@
 # 0076. The UI texts are grouped by screen, and their arguments are typed
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0021](0021-ui-texts-in-one-catalog.md).
+- **Status:** Accepted. Amends [0021](0021-ui-texts-in-one-catalog.md). Note ([0095](0095-the-store-follows-javas-on-what-is-not-platform.md)): the Java Store took the Kotlin text of `apiError.api.tooManyRequests`, so `common.json` is now the same file on both sides.
 
 ## Context
 

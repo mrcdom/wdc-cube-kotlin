@@ -1,7 +1,7 @@
 # 0079. Every failure of the API has a code, and its document reads as the Java one
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) on the pipeline's error body.
+- **Status:** Accepted. Amends [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) on the pipeline's error body. Amended by [0085](0085-one-name-for-each-public-concept-in-both-frameworks.md): the security scheme is `bearer`, Java's name; amended by [0088](0088-a-405-says-the-methods-the-path-has.md): a 405 says the path's methods in `Allow`. Note (2026-12-23): Java's bounds now refuse a request out of them too.
 
 ## Context
 

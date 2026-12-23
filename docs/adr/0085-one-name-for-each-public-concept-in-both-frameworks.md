@@ -1,7 +1,7 @@
 # 0085. One name for each public concept in both frameworks
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; the place's name is `name`, by [ADR 0090](0090-a-places-name-is-name.md)
+- **Status:** Accepted; the place's name is `name`, by [ADR 0090](0090-a-places-name-is-name.md); amends [0002](0002-the-cube-knows-only-scopes.md), [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md), [0049](0049-the-error-a-scope-shows-is-one-field.md), [0073](0073-events-are-declared-by-the-scope.md), [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md), [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md)
 
 ## Context
 

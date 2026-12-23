@@ -1,7 +1,7 @@
 # 0081. The Store's screens and schema read as the Java ones
 
 - **Date:** 2026-12-22
-- **Status:** Accepted.
+- **Status:** Accepted. Amends [0035](0035-a-login-is-one-users-however-it-is-typed.md) (the name of the login key's unique constraint). The event's text parameter is now `FormParam.asString` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md)). Note ([0095](0095-the-store-follows-javas-on-what-is-not-platform.md)): the Java Store took the Kotlin text of `apiError.api.tooManyRequests`, so `common.json` is now the same file on both sides; amends [0073](0073-events-are-declared-by-the-scope.md)
 
 ## Context
 
