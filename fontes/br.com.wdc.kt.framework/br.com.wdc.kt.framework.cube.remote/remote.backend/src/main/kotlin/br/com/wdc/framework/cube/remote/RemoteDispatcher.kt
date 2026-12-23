@@ -313,7 +313,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                     // in one step with a takeover: a connection that took the session over meanwhile goes through its
                     // own handshake, and the session made waits for it as one whose socket closed
                     if (!isCurrent(from)) {
-                        if (!app.keepsSessionWithoutConnection()) app.remote.shortenLife()
+                        if (!registry.keepsWithoutConnection(app)) app.remote.shortenLife()
                         return null
                     }
                     if (app.remote.begin(from, key, handshakeMessage, bootstrap)) return app
@@ -358,7 +358,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
             // one, even when that was not the one attached: the session may have been left on a socket that closed
             // before (its handshake was still running when this one took its place), or never have had one. The
             // cleanup releases it then, only if no open connection holds it, in one step with one attaching
-            if (!app.keepsSessionWithoutConnection()) {
+            if (!registry.keepsWithoutConnection(app)) {
                 app.remote.shortenLife()
                 LOG.debug("Session {} without a connection: released unless its client comes back", RemoteAppSecurity.logName(appId))
             }

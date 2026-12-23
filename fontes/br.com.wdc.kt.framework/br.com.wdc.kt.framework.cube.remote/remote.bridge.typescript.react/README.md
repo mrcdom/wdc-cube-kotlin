@@ -21,6 +21,9 @@ src/
   ReactViews.ts    # The view factories by view id, and the hook behind bindView
   ViewClasses.tsx  # BaseViewClass and BasePanelClass: views and panels written as classes
   types.ts         # ViewProps, ViewComponent, IViewFactory
+test/
+  reactViews.test.ts  # bindView and the collector, with React's hooks stood in for
+vitest.config.ts   # jsdom, as the client's
 ```
 
 ## Integrating it in a React shell
@@ -107,4 +110,4 @@ The three texts of `configure` are the ones the bridge shows when it stops — n
 
 ## Commands
 
-`npm ci`, then `npm run build` (compiles the client, then `src/` to `lib/`), `npm run lint` (Oxlint, with the rules of React hooks) and `npm run format:check` (Prettier). The package has no tests of its own: the protocol is tested in the client (`npm test` there), and the bindings in the browser tests of the WDC Store (`br.com.wdc.kt.store.e2e`).
+`npm ci`, then `npm run build` (compiles the client, then `src/` to `lib/`), `npm run lint` (Oxlint, with the rules of React hooks) and `npm run format:check` (Prettier). `npm test` (Vitest, in jsdom, after building the client) binds views with React's hooks stood in for: a view the host released can't be bound again, and a view released while on screen goes when it leaves it (`test/reactViews.test.ts`). The protocol is tested in the client (`npm test` there), and the bindings in a real browser by the browser tests of the WDC Store (`br.com.wdc.kt.store.e2e`).

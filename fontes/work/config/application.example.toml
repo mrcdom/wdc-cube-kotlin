@@ -58,6 +58,11 @@
 # no limit.
 # maxSessions = 1000
 
+# How long a remote-view session of a signed-in user waits for its page once its socket closed: a page that comes back
+# within it finds its screen as it was. 0 releases every session as its socket closes, after the 30 seconds' grace for a
+# network that drops for a moment. None, or a negative number: 180 seconds.
+# sessionTtlSeconds = 180
+
 # The proxies in front whose X-Real-IP header names the client: addresses and CIDR ranges ("10.0.0.5",
 # "172.30.0.0/24", "fd00::/8"), never host names. The REST and the remote view take the client's address from the
 # header only on a connection from one of them; from anyone else, the header is whatever the client sent, and the

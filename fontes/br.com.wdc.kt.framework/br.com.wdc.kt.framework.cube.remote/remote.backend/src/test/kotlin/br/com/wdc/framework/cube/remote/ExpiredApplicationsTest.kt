@@ -8,6 +8,9 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
 import java.util.concurrent.Executors
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -153,6 +156,58 @@ class ExpiredApplicationsTest {
 
         assertNull(registry.get("expired-on-a-closed-socket"))
         assertNull(app.remote.wsSession)
+    }
+
+    /** A session that outlives its connection, as a signed-in user's. */
+    private class KeptApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+        override val remote = RemoteApplicationSupport(id, this, content = TestRemoteApplication.PageScope(), security = TEST_SECURITY)
+        override fun keepsSessionWithoutConnection() = true
+        override fun updateHistory() = remote.updateHistory()
+        override fun release() {
+            remote.release()
+            super.release()
+        }
+    }
+
+    @Test
+    fun theRegistrysLifeSpan_isTheLifeOfTheSessionsItMakes() {
+        for (lifeSpan in listOf(20.seconds, 10.minutes)) {
+            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val before = System.currentTimeMillis()
+            val app = registry.getOrCreate("lives-$lifeSpan", emptyMap())
+            try {
+                // from the moment it is made, and again from each message
+                fun assertLeft() {
+                    val left = app.remote.expireMoment - before
+                    assertTrue(left in lifeSpan.inWholeMilliseconds..lifeSpan.inWholeMilliseconds + 1_000, "$lifeSpan: $left ms")
+                }
+                assertLeft()
+                app.remote.extendLife()
+                assertLeft()
+            } finally {
+                app.release()
+            }
+        }
+        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).sessionLifeSpan)
+    }
+
+    @Test
+    fun aLifeSpanOfZero_keepsNoSessionWithoutItsConnection_evenOneTheApplicationWouldKeep() {
+        for ((lifeSpan, kept) in listOf(RemoteApplicationSupport.DEFAULT_LIFE_SPAN to true, Duration.ZERO to false)) {
+            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val app = registry.getOrCreate("kept-$kept", emptyMap())
+            try {
+                assertEquals(kept, registry.keepsWithoutConnection(app), "life span $lifeSpan")
+                // its socket closed: past the wait for its client, it is released unless it outlives its connection
+                app.remote.shortenLife()
+                app.remote.expireMoment = System.currentTimeMillis() - 1
+                registry.removeExpireds()
+                assertEquals(kept, registry.get("kept-$kept") != null, "life span $lifeSpan")
+            } finally {
+                registry.get("kept-$kept")?.release()
+            }
+        }
+        assertFailsWith<IllegalArgumentException> { registry.sessionLifeSpan = (-1).seconds }
     }
 
     @Test

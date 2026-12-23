@@ -285,13 +285,25 @@ export class FlushRequestContext {
         this.helloSent = true
       }
 
-      app.dataSecurity.startHandshake().then(sendHello, (error) => {
-        // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain HTTP has a
-        // key pair too, from the pure JavaScript cryptography): stop, and tell the user why
-        console.warn('Remote bridge: the key pair of the handshake could not be made', error)
-        app.stop('insecure')
-        socket.close()
-      })
+      app.dataSecurity.startHandshake().then(
+        (clientKey) => {
+          try {
+            sendHello(clientKey)
+          } catch (error) {
+            // the hello could not be sent (the socket closed meanwhile): not the page's fault, the next connection
+            // tries again
+            console.warn('Remote bridge: the hello could not be sent', error)
+            socket.close()
+          }
+        },
+        (error) => {
+          // no key pair, so no handshake a host takes, and trying again fails the same way (a page on plain HTTP has a
+          // key pair too, from the pure JavaScript cryptography): stop, and tell the user why
+          console.warn('Remote bridge: the key pair of the handshake could not be made', error)
+          app.stop('insecure')
+          socket.close()
+        },
+      )
     }
 
     socket.onerror = (error) => {

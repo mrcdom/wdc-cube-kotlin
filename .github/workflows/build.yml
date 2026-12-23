@@ -120,7 +120,7 @@ jobs:
       - name: npm packages (packed and installed elsewhere)
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote
         run: |
-          (cd remote.bridge.typescript.react && npm ci && npm run lint)
+          (cd remote.bridge.typescript.react && npm ci && npm run lint && npm test)
           node scripts/verify-npm.mjs
 
   starter:

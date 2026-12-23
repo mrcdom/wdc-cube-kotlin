@@ -24,6 +24,8 @@ import br.com.wdc.store.view.remote.RemoteUserSessions
 import br.com.wdc.store.view.remote.VirtualThreadFactory
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * @param config the service configuration, already loaded from the work directory
@@ -87,6 +89,14 @@ class BusinessContext(private val config: AppConfig) {
             val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
             if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
             remoteApps = RemoteStoreApplication.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
+            val sessionTtlSeconds = config.getInt("server.sessionTtlSeconds", -1)
+            if (sessionTtlSeconds == 0) {
+                remoteApps.sessionLifeSpan = Duration.ZERO
+                LOG.info("Remote sessions released as their socket closes")
+            } else if (sessionTtlSeconds > 0) {
+                remoteApps.sessionLifeSpan = sessionTtlSeconds.seconds
+                LOG.info("Remote sessions kept {} s without their socket", sessionTtlSeconds)
+            }
 
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(

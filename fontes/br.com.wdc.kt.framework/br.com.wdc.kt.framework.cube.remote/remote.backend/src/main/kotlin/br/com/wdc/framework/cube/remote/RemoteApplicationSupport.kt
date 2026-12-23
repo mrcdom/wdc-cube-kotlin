@@ -41,8 +41,9 @@ import kotlin.time.Duration.Companion.seconds
  * - **The connection.** The transport hands each message over with the connection it came on ([receive]); the
  *   connection becomes the session's with its handshake, and stops being it when it closes ([detach]) or another one
  *   takes its place. A new connection gets every view again.
- * - **Life.** [lifeSpan] without a message and without an open socket, and the registry releases it; a session that
- *   does not outlive its connection, [GRACE_AFTER_DROP] once its socket closed ([shortenLife]).
+ * - **Life.** [lifeSpan] (its registry's [RemoteApplicationRegistry.sessionLifeSpan]) without a message and without an
+ *   open socket, and the registry releases it; a session that does not outlive its connection, [GRACE_AFTER_DROP]
+ *   once its socket closed ([shortenLife]).
  *
  * @param app the application whose presenters it draws
  * @param content the application's root scope: what the browser tab shows
@@ -54,7 +55,6 @@ class RemoteApplicationSupport(
     content: Scope,
     /** The host's signatures, the registry's: a session signed with another key would refuse its own addresses. */
     val security: RemoteAppSecurity,
-    private val lifeSpan: Duration = DEFAULT_LIFE_SPAN,
 ) : RemoteViewHost {
 
     companion object {
@@ -90,6 +90,13 @@ class RemoteApplicationSupport(
 
     /** The scope class each `CLASS_ID` was first drawn under, the browser's included; under [scopeViews]' lock. */
     private val classOfId = hashMapOf(BrowserScope.CLASS_ID to BrowserScope::class.java.name)
+
+    /**
+     * How long the session lives without a message and without an open socket: its registry's
+     * ([RemoteApplicationRegistry.sessionLifeSpan]), given as it takes the session.
+     */
+    @Volatile
+    internal var lifeSpan: Duration = DEFAULT_LIFE_SPAN
 
     /** The registry that holds this session; it flushes the changes made outside a client message. */
     @Volatile

@@ -169,5 +169,6 @@ Who runs them:
 | End | Runner |
 |---|---|
 | Host (`remote.backend`, the `RemoteDispatcher` — the protocol with no web server — on a connection the test holds) | `HostConformanceTest` in `remote.backend` |
+| Host over the WebSocket route (`remote.backend.javalin`, a real server and a real socket; a step after the host closed the socket goes on a new one) | `HostConformanceOverWebSocketTest` in `remote.backend` |
 | Kotlin/JS bridge (`remote.bridge.kotlin`) | `ClientConformanceTest` in `remote.bridge.kotlin` (14 and 15 run over the test browser's history) |
 | TypeScript bridge (`remote.bridge.typescript`, which the React bridge builds on) | `conformance.test.ts` (Vitest), each fixture with the Web Crypto channel and with the pure JavaScript one (05 runs only with the pure JavaScript one) |

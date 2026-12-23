@@ -66,7 +66,9 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun getMaxSessions ()I
 	public final fun getOrCreate (Ljava/lang/String;Ljava/util/Map;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
+	public final fun getSessionLifeSpan-UwyO8pc ()J
 	public final fun isFull ()Z
+	public final fun isImmediateRelease ()Z
 	public final fun messageHandled (JZ)V
 	public final fun onCreated (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/function/Registration;
 	public final fun onMessage (Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/commons/function/Registration;
@@ -74,6 +76,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun releaseIfIdle (Lbr/com/wdc/framework/cube/remote/RemoteApplication;)Z
 	public final fun removeExpireds (J)V
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
+	public final fun setSessionLifeSpan-LRDsOJo (J)V
 	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;J)Ljava/lang/AutoCloseable;
 	public static synthetic fun startCleanup$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Ljava/util/concurrent/ScheduledExecutorService;JILjava/lang/Object;)Ljava/lang/AutoCloseable;
 	public final fun startFlushing ()V
@@ -85,8 +88,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Co
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : br/com/wdc/framework/cube/remote/RemoteViewHost {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport$Companion;
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun claimIfIdle ()Z
 	public final fun deliveriesSettled ()V

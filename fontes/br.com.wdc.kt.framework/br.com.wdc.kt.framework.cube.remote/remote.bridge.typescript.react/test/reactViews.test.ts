@@ -1,0 +1,55 @@
+/**
+ * The binding of a function component to its view's scope, with React's hooks stood in for: the component's effect
+ * runs at once, and its cleanup when the test unmounts it.
+ */
+import { beforeEach, expect, test, vi } from 'vitest'
+
+const cleanups: (() => void)[] = []
+
+vi.mock('react', () => ({
+  default: {
+    useState: (initial: unknown) => [initial, () => undefined],
+    useEffect: (effect: () => (() => void) | void) => {
+      const cleanup = effect()
+      if (cleanup) cleanups.push(cleanup)
+    },
+  },
+}))
+
+import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-remote-bridge'
+import { ReactViews } from '../src/ReactViews.js'
+
+const unmountAll = () => cleanups.splice(0).forEach((cleanup) => cleanup())
+
+beforeEach(() => {
+  cleanups.length = 0
+  sessionStorage.clear()
+})
+
+test("a view the host released can't be bound: its scope is not made again", () => {
+  const app = new ScopeCoordinator()
+  const views = new ReactViews(app)
+  app.applyScopes([{ '#': 'aaaaaaaaaaaa:1', name: 'A' }])
+  expect(views.bindView<{ name: string }>('aaaaaaaaaaaa:1').scope.name).toBe('A')
+  unmountAll()
+
+  app.viewGarbageCollector.released(['aaaaaaaaaaaa:1'])
+
+  expect(() => views.bindView('aaaaaaaaaaaa:1')).toThrow()
+  expect(app.findView('aaaaaaaaaaaa:1')).toBeNull()
+})
+
+test("a view released while on screen goes when it leaves the screen; the browser's view stays", () => {
+  const app = new ScopeCoordinator()
+  const views = new ReactViews(app)
+  app.applyScopes([{ '#': 'aaaaaaaaaaaa:1', name: 'A' }])
+  views.bindView(BROWSER_VSID)
+  views.bindView('aaaaaaaaaaaa:1')
+
+  app.viewGarbageCollector.released(['aaaaaaaaaaaa:1', BROWSER_VSID])
+  expect(app.findView('aaaaaaaaaaaa:1')).not.toBeNull()
+
+  unmountAll()
+  expect(app.findView('aaaaaaaaaaaa:1')).toBeNull()
+  expect(app.findView(BROWSER_VSID)).not.toBeNull()
+})

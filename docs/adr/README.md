@@ -109,5 +109,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0101](0101-a-dialogs-answer-is-guarded-and-the-journal-ends-at-the-commit.md) | A dialog's answer is guarded, and the journal ends at the commit | Accepted; amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md), [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md) |
 | [0102](0102-a-token-expires-with-its-session-and-the-api-says-its-bounds.md) | A token expires with its session, and the API says its bounds | Accepted |
 | [0103](0103-the-stores-data-and-screens-hold-at-their-edges.md) | The Store's data and screens hold at their edges | Accepted |
+| [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) | A session's life is the registry's, and the host fixtures run over the socket | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

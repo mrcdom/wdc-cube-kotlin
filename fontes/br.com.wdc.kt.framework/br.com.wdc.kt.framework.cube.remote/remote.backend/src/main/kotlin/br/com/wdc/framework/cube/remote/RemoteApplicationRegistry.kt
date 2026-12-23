@@ -8,6 +8,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 
 /**
  * The remote sessions alive, by id: creates each one with [factory] on the client's first message, releases the ones
@@ -57,6 +58,27 @@ class RemoteApplicationRegistry(
         /** No limit to the sessions alive at once ([maxSessions]). */
         const val UNLIMITED = -1
     }
+
+    /**
+     * How long a session whose application outlives its connection ([RemoteApplication.keepsSessionWithoutConnection])
+     * lives without a message and without an open socket; [RemoteApplicationSupport.DEFAULT_LIFE_SPAN] unless set.
+     * Zero: no session outlives its connection, and each waits for its client only
+     * [RemoteApplicationSupport.GRACE_AFTER_DROP] once its socket closed. Set it before the host takes sessions: a
+     * session keeps the life span it was made with.
+     */
+    @Volatile
+    var sessionLifeSpan: Duration = RemoteApplicationSupport.DEFAULT_LIFE_SPAN
+        set(value) {
+            require(!value.isNegative()) { "A session's life span is zero or more: $value" }
+            field = value
+        }
+
+    /** Whether no session outlives its connection ([sessionLifeSpan] zero). */
+    val isImmediateRelease: Boolean get() = sessionLifeSpan == Duration.ZERO
+
+    /** Whether [app]'s session outlives its connection: the application's say, unless no session does here. */
+    internal fun keepsWithoutConnection(app: RemoteApplication): Boolean =
+        !isImmediateRelease && app.keepsSessionWithoutConnection()
 
     private val apps = ConcurrentHashMap<String, RemoteApplication>()
 
@@ -136,6 +158,11 @@ class RemoteApplicationRegistry(
         check(session.id == id) { "The application of session $id says it is ${session.id}" }
         // the id is checked with the registry's key, the session's addresses with its own: they are one
         check(session.security === security) { "The application of session $id signs with another key than its registry" }
+        if (!isImmediateRelease) {
+            session.lifeSpan = sessionLifeSpan
+            // its first life too: the one it was made with is the default's
+            session.extendLife()
+        }
         session.startAt(initialPath(request))
         // from now on, changes outside a message are flushed
         session.registry = this
@@ -172,7 +199,7 @@ class RemoteApplicationRegistry(
             if (!session.isExpired(now)) continue
             // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
             // ended after the drop): it gets the whole life of one that does
-            if (session.waitsAfterDrop && app.keepsSessionWithoutConnection()) {
+            if (session.waitsAfterDrop && keepsWithoutConnection(app)) {
                 session.extendLife()
                 continue
             }

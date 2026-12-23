@@ -1,7 +1,7 @@
 # 0097. The TypeScript bridge's names are the best of Java's and Kotlin's
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) (how a page gives the bridge its texts), [0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md) and [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md) (how the page stops), and [0089](0089-the-host-says-which-views-exist.md) (what the collector hears)
+- **Status:** Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) (how a page gives the bridge its texts), [0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md) and [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md) (how the page stops), and [0089](0089-the-host-says-which-views-exist.md) (what the collector hears); amended by [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) (`PATCH` is a constant of the package, no longer `ViewBinding.PATCH`)
 
 ## Context
 

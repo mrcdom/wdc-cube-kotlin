@@ -45,7 +45,8 @@
     "prepack": "npm run build && node ../scripts/copy-license.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "oxlint --deny-warnings"
+    "lint": "oxlint --deny-warnings",
+    "test": "npm --prefix ../remote.bridge.typescript run build && vitest run"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -53,10 +54,12 @@
   },
   "devDependencies": {
     "@types/react": "19.3.3",
+    "jsdom": "31.0.1",
     "oxlint": "1.96.0",
     "prettier": "^3.8.2",
     "react": "19.3.1",
     "typescript": "7.0.2",
+    "vitest": "5.1.2",
     "wdc-cube-remote-bridge": "file:../remote.bridge.typescript"
   }
 }
