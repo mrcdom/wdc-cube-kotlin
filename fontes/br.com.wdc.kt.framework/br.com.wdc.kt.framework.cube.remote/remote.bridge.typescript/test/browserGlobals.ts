@@ -1,0 +1,136 @@
+/**
+ * The few browser globals the bridge reads, for running it in Node: Web Storage, the document, the location, the
+ * window's listeners and the history. The WebSocket is installed by each test (FakeWebSocket); Web Crypto is Node's
+ * own; there is no IndexedDB, so the encrypted storage works in memory.
+ */
+
+class MemoryStorage implements Storage {
+  private readonly items = new Map<string, string>()
+
+  get length() {
+    return this.items.size
+  }
+
+  clear() {
+    this.items.clear()
+  }
+
+  getItem(key: string) {
+    return this.items.get(key) ?? null
+  }
+
+  key(index: number) {
+    return [...this.items.keys()][index] ?? null
+  }
+
+  removeItem(key: string) {
+    this.items.delete(key)
+  }
+
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value))
+  }
+}
+
+const g = globalThis as Record<string, unknown>
+
+Object.defineProperty(g, 'sessionStorage', { value: new MemoryStorage(), configurable: true, writable: true })
+Object.defineProperty(g, 'localStorage', { value: new MemoryStorage(), configurable: true, writable: true })
+
+const fakeLocation = {
+  protocol: 'http:',
+  host: 'localhost:8080',
+  pathname: '/store/index.html',
+  hash: '',
+  reloads: 0,
+  reload() {
+    fakeLocation.reloads++
+  },
+}
+
+Object.defineProperty(g, 'location', { value: fakeLocation, configurable: true, writable: true })
+g.document = {
+  cookie: '',
+  hidden: false,
+  location: fakeLocation,
+  addEventListener() {},
+  removeEventListener() {},
+}
+
+/** The window's listeners: the bridge listens to `popstate`. */
+const listeners = new Map<string, Set<(event: unknown) => void>>()
+g.addEventListener = (type: string, listener: (event: unknown) => void) => {
+  let ofType = listeners.get(type)
+  if (!ofType) {
+    ofType = new Set()
+    listeners.set(type, ofType)
+  }
+  ofType.add(listener)
+}
+g.removeEventListener = (type: string, listener: (event: unknown) => void) => {
+  listeners.get(type)?.delete(listener)
+}
+
+/** The hash of an address given to `pushState`/`replaceState` (`#…`, or empty). */
+function hashOf(url: string | URL | null | undefined) {
+  const text = String(url ?? '')
+  const at = text.indexOf('#')
+  return at < 0 || at === text.length - 1 ? '' : text.substring(at)
+}
+
+/** The tab's history: its entries are hashes, the location shows the current one, and Back tells `popstate`. */
+export class FakeHistory {
+  private entries = ['']
+  private index = 0
+
+  get length() {
+    return this.entries.length
+  }
+
+  /** A new page, opened at that hash: one entry. */
+  reset(hash: string) {
+    this.entries = [hash ? `#${hash}` : '']
+    this.index = 0
+    this.show()
+  }
+
+  pushState(_state: unknown, _unused: string, url?: string | URL | null) {
+    this.entries.splice(this.index + 1)
+    this.entries.push(hashOf(url))
+    this.index++
+    this.show()
+  }
+
+  replaceState(_state: unknown, _unused: string, url?: string | URL | null) {
+    this.entries[this.index] = hashOf(url)
+    this.show()
+  }
+
+  back() {
+    if (this.index === 0) {
+      return
+    }
+    this.index--
+    this.show()
+    setTimeout(() => {
+      for (const listener of [...(listeners.get('popstate') ?? [])]) {
+        listener({ type: 'popstate', state: null })
+      }
+    }, 0)
+  }
+
+  private show() {
+    ;(globalThis.location as { hash: string }).hash = this.entries[this.index]
+  }
+}
+
+g.history = new FakeHistory()
+
+/** The host's session init: each call another signed id, as the host's own (`/api/session/init`). */
+let sessionIds = 0
+g.fetch = async (url: string) => {
+  if (String(url).endsWith('/api/session/init')) {
+    return new Response(JSON.stringify({ appId: `session-${++sessionIds}` }), { status: 200 })
+  }
+  return new Response('', { status: 404 })
+}

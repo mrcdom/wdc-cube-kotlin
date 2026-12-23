@@ -1,7 +1,6 @@
 /**
  * The host's end of a fake connection, for driving the bridge in tests: a WebSocket the test controls, and the host's
- * half of the protocol's cryptography done with Node's own crypto (independent of the bridge's). It follows the Java
- * framework's test helper `remote-host.ts`.
+ * half of the protocol's cryptography done with Node's own crypto (independent of the bridge's).
  */
 import * as nodeCrypto from 'node:crypto'
 

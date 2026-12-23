@@ -42,8 +42,13 @@ export class DataSecurity {
     return agreement.publicKey
   }
 
-  /** Completes the current handshake with the host's public key (Base64 SPKI) and the session id. */
-  async completeHandshake(serverKeyB64: string, sessionId: string): Promise<void> {
+  /**
+   * Completes the current handshake with the host's public key (Base64 SPKI) and the session id. When a newer
+   * handshake began while the key was being derived, the key is for no connection: it is dropped.
+   *
+   * @returns whether the key was installed
+   */
+  async completeHandshake(serverKeyB64: string, sessionId: string): Promise<boolean> {
     const agreement = this.__agreement
     if (!agreement) {
       throw new Error('No handshake in progress')
@@ -52,11 +57,12 @@ export class DataSecurity {
 
     // A newer handshake started meanwhile: this key belongs to a socket that is gone.
     if (this.__agreement !== agreement) {
-      return
+      return false
     }
     this.__agreement = null
     this.__key = key
     this.__pending.resolve(key)
+    return true
   }
 
   /** The current key, waiting for the handshake in progress (or the next one) up to {@link KEY_TIMEOUT_MS}. */
@@ -66,7 +72,7 @@ export class DataSecurity {
     }
     let timer = 0
     const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(
+      timer = globalThis.setTimeout(
         () => reject(new Error('No secure session with the server: the key handshake did not complete')),
         KEY_TIMEOUT_MS,
       )
@@ -74,7 +80,7 @@ export class DataSecurity {
     try {
       return await Promise.race([this.__pending.promise, timeout])
     } finally {
-      window.clearTimeout(timer)
+      globalThis.clearTimeout(timer)
     }
   }
 

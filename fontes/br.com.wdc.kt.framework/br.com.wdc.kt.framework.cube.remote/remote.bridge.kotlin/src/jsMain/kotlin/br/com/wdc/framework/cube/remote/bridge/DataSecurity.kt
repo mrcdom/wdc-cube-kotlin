@@ -41,16 +41,20 @@ class DataSecurity internal constructor(private val crypto: ChannelCrypto) {
         return started.publicKey
     }
 
-    /** Ends the handshake with the host's public key ([serverKey]) for the session [sessionId]. */
-    suspend fun completeHandshake(serverKey: String, sessionId: String) {
+    /**
+     * Ends the handshake with the host's public key ([serverKey]) for the session [sessionId]. When a newer handshake
+     * began while the key was being derived, the key is for no connection: it is dropped. Whether it was installed.
+     */
+    suspend fun completeHandshake(serverKey: String, sessionId: String): Boolean {
         // the handshake this answer is of: a newer one may start (a reconnection) while its key is derived
         val mine = agreement ?: error("No handshake started")
         val derived = mine.deriveKey(serverKey, sessionId)
         // a newer handshake started meanwhile: this key is of a socket that is gone
-        if (agreement !== mine) return
+        if (agreement !== mine) return false
         agreement = null
         if (key.isCompleted) key = CompletableDeferred()
         key.complete(derived)
+        return true
     }
 
     /** Ciphers [text] with a new random IV, in front of the result; Base64. Waits for the handshake if one is running. */

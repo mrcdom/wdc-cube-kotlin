@@ -23,7 +23,7 @@ src/
   types.ts         # ViewProps, ViewComponent, IViewFactory
 test/
   reactViews.test.ts  # bindView and the collector, with React's hooks stood in for
-vitest.config.ts   # jsdom, as the client's
+vitest.config.ts   # jsdom
 ```
 
 ## Integrating it in a React shell

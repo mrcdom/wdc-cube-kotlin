@@ -18,8 +18,9 @@ It ships as ES modules with their types (`lib/`, built from `src/` by `npm run b
 src/
   index.ts                # Public entry
   ScopeCoordinator.ts     # Session id, handshake, history, view bindings, form fields, events
-  FlushRequestContext.ts  # The WebSocket: batches events and form fields, applies scopes and releasedViews,
-                          # holds a pending navigation, keep-alive, the "submitting" flag
+  FlushRequestContext.ts  # The WebSocket, with two queues: the incoming messages, handled one at a time, and the
+                          # outgoing flushes, sent one at a time; batches events and form fields, applies scopes and
+                          # releasedViews, holds a pending navigation, keep-alive, the "submitting" flag
   ReconnectController.ts  # Reconnection with linear backoff: min(2000·n, 120000) ms
   DataSecurity.ts         # Key agreement (ECDH P-256 + HKDF) and AES-GCM for sensitive fields
   ClientStorage.ts        # What the page keeps for the application: sessionStorage and localStorage, under a namespace
@@ -34,6 +35,11 @@ src/
     Base64.ts             # Standard Base64 through btoa/atob; invalid input throws
     UTF8.ts               # TextEncoder/TextDecoder helpers
     LangUtils.ts          # Small helpers (clearing an object)
+test/
+  browserGlobals.ts       # The few browser globals the bridge reads, for running it in Node
+  remoteHost.ts           # The host's end of a fake connection, and its half of the cryptography
+  conformance.test.ts     # The shared client fixtures, with each channel cryptography
+  coreWithoutReact.test.ts # The entry and what it imports import no React
 ```
 
 ## Integrating it
@@ -136,7 +142,7 @@ The full specification, and the shared fixtures, are in [conformance/](../confor
 
 ## Tests
 
-`npm ci && npm test` runs the shared client fixtures of [conformance/client](../conformance/client/) against this client (Vitest, jsdom, a fake WebSocket), once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only), the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), and the Java framework's tests of its bridge, ported: the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`) and the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
+`npm ci && npm test` runs, in Node (Vitest, with the few browser globals the bridge reads, `browserGlobals.ts`, and a fake WebSocket), the shared client fixtures of [conformance/client](../conformance/client/) against this client, once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only). It also runs the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`), the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`), and a check that the entry and what it imports import no React (`coreWithoutReact`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
 
 Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxlint), `npm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and the React bindings, installs them in a folder outside the repository, type-checks a consumer against the published types and imports both in Node.
 

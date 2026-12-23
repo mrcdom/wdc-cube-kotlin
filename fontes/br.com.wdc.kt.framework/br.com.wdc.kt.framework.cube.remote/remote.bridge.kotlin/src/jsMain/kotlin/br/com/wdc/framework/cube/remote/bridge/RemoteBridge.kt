@@ -5,6 +5,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -218,8 +219,8 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
 
     /**
      * Starts deciphering what the host changed in the page's storage ([delta]), with the key of the connection it came
-     * on: each entry with its value being deciphered, or `null` for a removal. The key is read as each value starts,
-     * before the next handshake can finish.
+     * on: each entry with its value being deciphered, or `null` for a removal. Each value starts at once, in the
+     * caller's turn, so the key it takes is the current connection's, not one a later handshake installs.
      */
     @OptIn(DelicateCoroutinesApi::class)
     internal fun decipherStorage(delta: dynamic): List<StorageEntry> {
@@ -234,7 +235,7 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
                 }
                 val ciphered = values[key]
                 val value = if (jsTypeOf(ciphered) == "string" && (ciphered as String).isNotEmpty()) {
-                    GlobalScope.async { runCatching { dataSecurity.b64Decipher(ciphered) } }
+                    GlobalScope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { dataSecurity.b64Decipher(ciphered) } }
                 } else {
                     null
                 }

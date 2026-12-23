@@ -357,7 +357,7 @@ function heldSessionIds() {
 test('a page stopped while its session id is on its way neither connects nor listens to the history when it comes', async () => {
   const host = heldSessionIds()
   const app = newApp()
-  const listen = vi.spyOn(window, 'addEventListener')
+  const listen = vi.spyOn(globalThis, 'addEventListener')
   app.onStart()
   await waitFor(() => host.asked() === 1 || null)
 
@@ -463,7 +463,7 @@ test("the keep-alive is a request of its own, the browser view's event 2; the pa
   app.onKeepAlive()
   const keepAlive = await waitFor(() => socket.sent.find((message) => message.requestId === 1))
   expect(keepAlive).toEqual({ requestId: 1, event: ['7b32e816a191:0:2'] })
-  expect(Object.keys(sessionStorage)).toEqual([SESSION_ID_KEY])
+  expect(Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i))).toEqual([SESSION_ID_KEY])
 })
 
 test('a first message that is no answer to the hello closes the socket, and nothing goes out', async () => {

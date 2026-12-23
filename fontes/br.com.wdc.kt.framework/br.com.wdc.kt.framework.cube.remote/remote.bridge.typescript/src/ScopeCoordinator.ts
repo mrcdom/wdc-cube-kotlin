@@ -217,17 +217,17 @@ export class ScopeCoordinator {
       // the browser's Back and Forward (pushState and replaceState fire no popstate: no loop)
       this.unlistenHistory()
       const handler = () => {
-        const hash = window.location.hash
+        const hash = globalThis.location.hash
         const path = hash && hash.length > 1 ? hash.substring(1) : '/'
         if (this.path !== path) {
           this.onHistoryChange(path)
         }
       }
-      window.addEventListener('popstate', handler)
+      globalThis.addEventListener('popstate', handler)
       this.popStateHandler = handler
 
       // the page's address goes in its start (`p.path`); the request waits for the socket's handshake
-      const hash = window.location.hash
+      const hash = globalThis.location.hash
       this.path = hash && hash.length > 1 ? hash.substring(1) : '/'
       this.firstAddressDue = true
 
@@ -247,7 +247,7 @@ export class ScopeCoordinator {
 
   private unlistenHistory() {
     if (this.popStateHandler) {
-      window.removeEventListener('popstate', this.popStateHandler)
+      globalThis.removeEventListener('popstate', this.popStateHandler)
       this.popStateHandler = null
     }
   }
@@ -302,7 +302,7 @@ export class ScopeCoordinator {
   }
 
   /** Reloads the page (the conformance runner stands in for it). */
-  reloadPage: () => void = () => window.location.reload()
+  reloadPage: () => void = () => globalThis.location.reload()
 
   /**
    * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The

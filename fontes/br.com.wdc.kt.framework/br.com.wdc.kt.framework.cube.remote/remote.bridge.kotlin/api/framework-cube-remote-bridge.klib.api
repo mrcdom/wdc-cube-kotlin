@@ -11,7 +11,7 @@ final class br.com.wdc.framework.cube.remote.bridge/DataSecurity { // br.com.wdc
 
     final suspend fun b64Cipher(kotlin/String): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.b64Cipher|b64Cipher(kotlin.String){}[0]
     final suspend fun b64Decipher(kotlin/String): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.b64Decipher|b64Decipher(kotlin.String){}[0]
-    final suspend fun completeHandshake(kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/DataSecurity.completeHandshake|completeHandshake(kotlin.String;kotlin.String){}[0]
+    final suspend fun completeHandshake(kotlin/String, kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/DataSecurity.completeHandshake|completeHandshake(kotlin.String;kotlin.String){}[0]
     final suspend fun startHandshake(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.startHandshake|startHandshake(){}[0]
 
     final object Companion { // br.com.wdc.framework.cube.remote.bridge/DataSecurity.Companion|null[0]
