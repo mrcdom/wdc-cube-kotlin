@@ -1,12 +1,12 @@
 package br.com.wdc.store.presentation
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.Dialogs
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
@@ -15,6 +15,7 @@ import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
@@ -111,7 +112,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
      * ([sessionLost]).
      */
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
-        if (e is UnauthenticatedException && subject == null) {
+        if (e.hasApiError(Api.Error.SESSION_EXPIRED) && subject == null) {
             logger.info("{}: the session was lost", message)
             return
         }

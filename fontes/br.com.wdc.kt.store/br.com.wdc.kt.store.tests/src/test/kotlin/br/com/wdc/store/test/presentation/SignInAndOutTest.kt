@@ -1,20 +1,20 @@
 package br.com.wdc.store.test.presentation
 
-import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
+import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.store.presentation.StoreApplication
+import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnection
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
-import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
-import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
-import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
@@ -188,12 +188,13 @@ class SignInAndOutTest {
             LoginKeys(app).flip()
 
             // nobody signed in anymore: the user is already on the way to the login
-            app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
+            val expired = ApiException(Api.Error.SESSION_EXPIRED)
+            app.alertUnexpectedError(log, "Unexpected error", expired)
             assertNull(app.rootScope.errorMessage)
 
             enter(app, "admin", "admin")
-            app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
-            assertEquals(Message.errorUnexpectedWithCause(cause = "HTTP 401"), app.rootScope.errorMessage)
+            app.alertUnexpectedError(log, "Unexpected error", expired)
+            assertEquals(ApiErrorMessages.of(expired), app.rootScope.errorMessage)
         }
     }
 

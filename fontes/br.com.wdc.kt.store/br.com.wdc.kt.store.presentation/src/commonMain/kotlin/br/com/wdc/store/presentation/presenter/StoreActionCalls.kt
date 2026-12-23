@@ -2,11 +2,9 @@ package br.com.wdc.store.presentation.presenter
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.domain.exception.OfflineException
-import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPriceUpdate
@@ -19,7 +17,6 @@ import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.api.session.SessionQuery
 import br.com.wdc.store.api.session.SessionStructs.SignedIn
-import br.com.wdc.store.domain.exception.InvalidCartItemException
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
@@ -31,8 +28,9 @@ import kotlinx.coroutines.CancellationException
 /*
  * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
  * ([br.com.wdc.store.api.StoreApi]) on the app's runner ([StoreApplication.actions]) and turns what it answers into the
- * scopes' values, and an error it declares into the presentation's exception for it. None names the user: the action
- * is for the session's.
+ * scopes' values. A failure is the [ApiException] the action answered, and the presenters read its code
+ * ([hasApiError]), as the Java framework's do; only a product or a purchase that does not exist is the presentation's
+ * own exception, as a navigation fails with it. None names the user: the action is for the session's.
  */
 
 /** One product, with its description; [ProductNotFoundException] if it does not exist. */
@@ -86,29 +84,20 @@ suspend fun StoreApplication.fetchReceipt(purchaseId: Long): ReceiptForm? = try 
 /**
  * The user buys [items], at what each product costs when it is recorded; answers the purchase id. The same
  * [checkoutId] again answers the purchase it already made: that is how a checkout whose answer was lost is retried.
- * [InvalidCartItemException] for a cart the server refuses (empty, a quantity below 1); [ProductNotFoundException]
- * for a product gone.
+ * A cart the server refuses (empty, a quantity below 1) is an [ApiException] `purchase.INVALID_ITEM`, a product gone
+ * `purchase.PRODUCT_NOT_FOUND`.
  */
 suspend fun StoreApplication.checkout(checkoutId: String, items: List<CartItem>): Long {
     val checkout = PurchaseCreate.Checkout(checkoutId, items.map { PurchaseCreate.PurchaseLine(it.id, it.quantity) })
-    return try {
-        call(PurchaseCreate(checkout)).purchaseId
-    } catch (caught: ApiException) {
-        when (caught.error) {
-            PurchaseStructs.Error.INVALID_ITEM -> throw InvalidCartItemException()
-            PurchaseStructs.Error.PRODUCT_NOT_FOUND -> throw ProductNotFoundException()
-            else -> throw caught
-        }
-    }
+    return call(PurchaseCreate(checkout)).purchaseId
 }
 
 /**
  * Signs [userName] in ([StoreSession.signIn]); `null` when the user or the password is wrong. A server that cannot reach
- * its data is an [OfflineException], too many attempts a [TooManyRequestsException] with the seconds to wait.
+ * its data is an [ApiException] `api.UNAVAILABLE`; too many attempts `api.TOO_MANY_REQUESTS`, with the seconds to
+ * wait in its `seconds` parameter.
  */
-suspend fun StoreApplication.signIn(userName: String, password: String): SignedIn? = presentationErrors {
-    session.signIn(userName, password)
-}
+suspend fun StoreApplication.signIn(userName: String, password: String): SignedIn? = session.signIn(userName, password)
 
 /**
  * Signs the user out unless the session still stands: for when the user's sessions were ended — the password, the
@@ -120,8 +109,9 @@ suspend fun StoreApplication.signOutIfChanged() {
     if (subject == null) return
     try {
         call(SessionQuery())
-    } catch (_: UnauthenticatedException) {
+    } catch (e: ApiException) {
         // the session ended: already forgotten, on the way to the login
+        if (!e.hasApiError(Api.Error.SESSION_EXPIRED)) LOG.warn("The signed-in user could not be checked: {}", e.message)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -133,34 +123,17 @@ suspend fun StoreApplication.signOutIfChanged() {
  * Runs [action] for the session. The runner renews a token refused as expired once, and goes again
  * ([br.com.wdc.framework.api.ApiSession.renew], [StoreSession.renew]); an action still refused for its session — the
  * server would not renew it, or ended it meanwhile — takes the user to the login ([StoreApplication.sessionLost]), and
- * fails with [UnauthenticatedException].
+ * fails with the [ApiException] `api.SESSION_EXPIRED`.
  */
-private suspend fun <O> StoreApplication.call(action: ApiAction<O>): O = presentationErrors {
-    try {
-        actions.run(action)
-    } catch (refused: ApiException) {
-        // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
-        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
-        throw refused
-    }
+private suspend fun <O> StoreApplication.call(action: ApiAction<O>): O = try {
+    actions.run(action)
+} catch (refused: ApiException) {
+    // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
+    if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
+    throw refused
 }
 
-/**
- * Turns three errors every action may answer into the exceptions the presentation already treats on its own: a lost
- * session ([UnauthenticatedException], which takes the user to the login), a server that cannot reach its data
- * ([OfflineException]) and too many calls ([TooManyRequestsException], with the seconds to wait). Any other error stays
- * an [ApiException], for the caller or the error message.
- */
-private suspend fun <T> presentationErrors(block: suspend () -> T): T = try {
-    block()
-} catch (caught: ApiException) {
-    throw when (caught.error) {
-        Api.Error.SESSION_EXPIRED -> UnauthenticatedException(caught.message ?: caught.error.message, caught)
-        Api.Error.UNAVAILABLE -> OfflineException(caught)
-        Api.Error.TOO_MANY_REQUESTS ->
-            TooManyRequestsException(caught.message ?: caught.error.message, caught.params["seconds"]?.toLongOrNull(), caught)
-        else -> caught
-    }
-}
+/** Whether this failure is the action's answer [error]: what a presenter asks of a failure, as Java's `is`. */
+fun Throwable.hasApiError(error: ApiError): Boolean = this is ApiException && this.error == error
 
 private val LOG = Log.getLogger("StoreActionCalls")

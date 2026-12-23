@@ -1,5 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
@@ -8,20 +10,19 @@ import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.store.domain.exception.InvalidCartItemException
-import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.StoreApplication
-import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
-import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
-import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
-import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
 import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
 import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.presenter.fetchPrices
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
@@ -184,7 +185,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val shown = cents(scope.total)
         val prices = try {
             app.fetchPrices(cart.getCartItems().map { it.id })
-        } catch (caught: OfflineException) {
+        } catch (caught: ApiException) {
+            if (!caught.hasApiError(Api.Error.UNAVAILABLE)) throw caught
             alertDatabaseOffline()
             LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
             return
@@ -204,18 +206,23 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
         val purchaseId = try {
             cart.commit(app)
-        } catch (caught: InvalidCartItemException) {
-            alertThereIsItemWhichValueIsLessThanOne()
-            LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.error?.message, caught)
-            return
-        } catch (caught: ProductNotFoundException) {
-            // removed after the prices were read: the next attempt reads them again, and the cart loses the product
-            alertProductNotFound()
-            LOG.warn("onBuy.alertProductNotFound: {}", scope.error?.message, caught)
-            return
-        } catch (caught: OfflineException) {
-            alertDatabaseOffline()
-            LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
+        } catch (caught: ApiException) {
+            when (caught.error) {
+                PurchaseStructs.Error.INVALID_ITEM -> {
+                    alertThereIsItemWhichValueIsLessThanOne()
+                    LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.error?.message, caught)
+                }
+                PurchaseStructs.Error.PRODUCT_NOT_FOUND -> {
+                    // removed after the prices were read: the next attempt reads them again, and the cart loses it
+                    alertProductNotFound()
+                    LOG.warn("onBuy.alertProductNotFound: {}", scope.error?.message, caught)
+                }
+                Api.Error.UNAVAILABLE -> {
+                    alertDatabaseOffline()
+                    LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
+                }
+                else -> throw caught
+            }
             return
         }
 

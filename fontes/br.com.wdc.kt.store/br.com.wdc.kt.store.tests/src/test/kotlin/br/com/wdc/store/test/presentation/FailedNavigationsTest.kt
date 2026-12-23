@@ -1,16 +1,18 @@
 package br.com.wdc.store.test.presentation
 
-import br.com.wdc.store.presentation.StoreApplication
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductRepository
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -176,7 +178,7 @@ class FailedNavigationsTest {
                     throw caught
                 }
             }.join()
-            assertTrue(failure is UnauthenticatedException, "the Home's navigation fails: $failure")
+            assertTrue(failure?.hasApiError(Api.Error.SESSION_EXPIRED) == true, "the Home's navigation fails: $failure")
             withTimeout(5_000) { while (reopened.getRootView()?.contentView !is LoginViewMock) delay(10) }
 
             val login = LoginViewMock.cast(reopened.getRootView()!!.contentView).scope

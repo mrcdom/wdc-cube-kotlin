@@ -470,19 +470,18 @@ See [architecture-cube-compose.md](architecture-cube-compose.md) for full detail
 ```mermaid
 graph TB
     EX[RuntimeException]
-    EX --> BE[BusinessException<br/>Business rule violated]
-    BE --> OE[OfflineException<br/>Server unavailable]
-    BE --> ICE[InvalidCartItemException<br/>Invalid cart item]
+    EX --> AE[ApiException<br/>An action's failure, by its code]
+    AE --> C1[api.SESSION_EXPIRED · api.UNAVAILABLE<br/>api.TOO_MANY_REQUESTS · purchase.INVALID_ITEM …]
     EX --> PNF[ProductNotFoundException<br/>Product not found]
     EX --> PUNF[PurchaseNotFoundException<br/>Purchase not found]
 
-    style OE fill:#ef5350,color:#fff
-    style ICE fill:#ef5350,color:#fff
-    style BE fill:#ffa726,color:#000
+    style AE fill:#ef5350,color:#fff
+    style C1 fill:#ffa726,color:#000
     style PNF fill:#ffa726,color:#000
     style PUNF fill:#ffa726,color:#000
-    style WPE fill:#78909c,color:#fff
 ```
+
+A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)`, as the Java framework's do ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `UnauthenticatedException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes.
 
 ### Handling Strategy
 
@@ -500,10 +499,12 @@ private suspend fun onBuy() {
     try {
         val purchaseId = cart.commit(app.subject!!)
         ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
-    } catch (caught: InvalidCartItemException) {
-        scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
-    } catch (caught: OfflineException) {
-        scope.error = ScopeError(4, Message.errorDatabaseOffline())
+    } catch (caught: ApiException) {
+        when (caught.error) {
+            PurchaseStructs.Error.INVALID_ITEM -> scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
+            Api.Error.UNAVAILABLE -> scope.error = ScopeError(4, Message.errorDatabaseOffline())
+            else -> throw caught
+        }
     }
 }
 

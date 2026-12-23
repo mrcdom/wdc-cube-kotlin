@@ -1,12 +1,12 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnection
@@ -15,6 +15,7 @@ import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.i18n.errorSigninTooMany
 import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
 import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
@@ -98,9 +99,10 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             app.signIn(userName = userName ?: "", password = password)
         } catch (caught: Exception) {
             scope.loading = false
-            when (caught) {
-                is OfflineException -> alertDatabaseIsOffline()
-                is TooManyRequestsException -> alertTooManyAttempts(caught.retryAfterSeconds)
+            when {
+                caught.hasApiError(Api.Error.UNAVAILABLE) -> alertDatabaseIsOffline()
+                caught.hasApiError(Api.Error.TOO_MANY_REQUESTS) ->
+                    alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
                 else -> {
                     LOG.error("onEnter", caught)
                     alertConnectionError(caught)

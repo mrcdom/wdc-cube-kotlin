@@ -10,14 +10,13 @@ import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductStructs
-import br.com.wdc.store.domain.exception.OfflineException
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
-import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productPriceChanged
 import br.com.wdc.store.presentation.presenter.changePrice
@@ -145,6 +144,11 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
                     errorPriceRefused(ApiErrorMessages.of(caught))
                 }
                 ProductStructs.Error.INVALID_PRICE -> errorPriceRefused(ApiErrorMessages.of(caught))
+                Api.Error.UNAVAILABLE -> {
+                    errorPriceRefused(ApiErrorMessages.of(caught))
+                    LOG.error("onChangePrice.errorPriceRefused: the database is offline", caught)
+                    return
+                }
                 else -> throw caught
             }
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.error.code)
@@ -152,9 +156,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             // every refusal is said by the text of its code, as the toast says it
             errorPriceRefused(ApiErrorMessages.of(ApiException(ProductStructs.Error.NOT_FOUND)))
             LOG.warn("onChangePrice.errorPriceRefused: product {} not found", scope.product?.id)
-        } catch (caught: OfflineException) {
-            errorPriceRefused(ApiErrorMessages.of(ApiException(Api.Error.UNAVAILABLE)))
-            LOG.error("onChangePrice.errorPriceRefused: the database is offline", caught)
         }
     }
 

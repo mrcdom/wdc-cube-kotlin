@@ -1,7 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -22,6 +22,7 @@ import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
 import br.com.wdc.store.presentation.presenter.fetchPurchases
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -170,11 +171,10 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
                 cart!!.addProduct(app.fetchProduct(productId), quantity)
             } catch (_: ProductNotFoundException) {
                 LOG.info("restoreCart: product {} is no longer available", productId)
-            } catch (caught: UnauthenticatedException) {
-                throw caught
             } catch (caught: CancellationException) {
                 throw caught
             } catch (caught: Exception) {
+                if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
                 LOG.warn("restoreCart: product {} could not be read: {}", productId, caught.message)
             }
         }
@@ -302,7 +302,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
      * still signs the user out.
      */
     private fun loadFailed(what: String, caught: Exception) {
-        if (caught is UnauthenticatedException) throw caught
+        if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
         LOG.error("Failed to load {}", what, caught)
     }
 
