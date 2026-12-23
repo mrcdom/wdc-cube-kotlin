@@ -74,7 +74,7 @@ class RemoteProtocolTest {
     }
 
     @Test
-    fun aKeepAlive_duringAnActionOutsideARequest_isAnsweredOnlyWhenTheActionEnds() {
+    fun aKeepAlive_duringAnActionOutsideARequest_isAnsweredAtOnce() {
         hello()
         val answers = sent.size
         val holding = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -86,14 +86,13 @@ class RemoteProtocolTest {
         kotlinx.coroutines.runBlocking { holding.await() }
 
         val keepAlive = kotlin.concurrent.thread(isDaemon = true) { send(firstMessage(requestId = 1.0)) }
-        keepAlive.join(300)
-        assertTrue(keepAlive.isAlive && sent.size == answers, "no answer written while the action makes its screen")
+        keepAlive.join(5_000)
+        assertTrue(!keepAlive.isAlive, "answered while the action runs")
+        assertEquals(answers + 1, sent.size)
+        assertEquals(1, lastAnswer()["requestId"].asInt)
 
         going.complete(Unit)
-        keepAlive.join(5_000)
         action.join(5_000)
-        assertEquals(answers + 1, sent.size, "answered once the action ended")
-        assertEquals(1, lastAnswer()["requestId"].asInt)
     }
 
     @Test

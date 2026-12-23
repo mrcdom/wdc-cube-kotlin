@@ -122,6 +122,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun getDeliveriesPending ()I
 	public final fun getFragment ()Ljava/lang/String;
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun getNavigationsStarted ()J
 	public final fun getPlaces ()Ljava/util/List;
 	public final fun getPresenter (I)Lbr/com/wdc/framework/cube/CubePresenter;
 	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;

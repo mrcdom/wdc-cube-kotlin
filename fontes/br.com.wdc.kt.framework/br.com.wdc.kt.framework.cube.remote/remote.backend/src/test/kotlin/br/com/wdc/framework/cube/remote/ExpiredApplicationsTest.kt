@@ -40,6 +40,15 @@ internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_R
 
     override fun updateHistory() = remote.updateHistory()
 
+    /** Runs each time the presenters' derived fields are computed, before them: for the tests. */
+    @Volatile
+    var onCommitComputedState: () -> Unit = {}
+
+    override fun commitComputedState() {
+        onCommitComputedState()
+        super.commitComputedState()
+    }
+
     override fun release() {
         remote.release()
         super.release()

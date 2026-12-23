@@ -137,6 +137,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final var fragment // br.com.wdc.framework.cube/CubeApplication.fragment|{}fragment[0]
         final fun <get-fragment>(): kotlin/String? // br.com.wdc.framework.cube/CubeApplication.fragment.<get-fragment>|<get-fragment>(){}[0]
         final fun <set-fragment>(kotlin/String?) // br.com.wdc.framework.cube/CubeApplication.fragment.<set-fragment>|<set-fragment>(kotlin.String?){}[0]
+    final var navigationsStarted // br.com.wdc.framework.cube/CubeApplication.navigationsStarted|{}navigationsStarted[0]
+        final fun <get-navigationsStarted>(): kotlin/Long // br.com.wdc.framework.cube/CubeApplication.navigationsStarted.<get-navigationsStarted>|<get-navigationsStarted>(){}[0]
 
     final fun afterCommit(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.afterCommit|afterCommit(kotlin.Function0<kotlin.Unit>){}[0]
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]

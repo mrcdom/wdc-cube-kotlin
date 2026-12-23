@@ -214,8 +214,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                     false
                 }
             }
-            // out of the connection's lock: the answer waits for the turn of the actions, and a takeover or a close of
-            // this connection need not wait for it
+            // out of the connection's lock: a takeover or a close of this connection does not wait for the answer
             handshakeAnswer?.send()
             if (accepted) {
                 // its client is here again: with several instances, the others let go of their copy

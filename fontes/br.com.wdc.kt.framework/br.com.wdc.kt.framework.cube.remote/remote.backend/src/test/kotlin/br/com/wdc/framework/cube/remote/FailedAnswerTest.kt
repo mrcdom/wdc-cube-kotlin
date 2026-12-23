@@ -13,7 +13,9 @@ import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The browser view's keep-alive (its event 2): a request, answered like any other. */
@@ -142,5 +144,23 @@ class FailedAnswerTest {
         broken.broken = false
         keepAlive(1.0)
         assertTrue(lastScopes().keys.containsAll(setOf("fa0000000001", "fa0000000003")), got.last())
+    }
+
+    @Test
+    fun aMessageBuiltWhileANavigationStarted_doesNotGo_andItsViewsGoAgainWhole() {
+        app.page.content = PanelScope().apply { name = "first" }
+        keepAlive(0.0)
+        val sent = got.size
+
+        (app.page.content as PanelScope).name = "second"
+        // the count read when the screen was checked: a navigation started since
+        val ws = assertNotNull(app.remote.wsSession)
+        assertFalse(app.remote.send(ws, 0L, app.remote.liveViews(), navigations = app.navigationsStarted - 1))
+        assertEquals(sent, got.size, "the message did not go")
+
+        keepAlive(1.0)
+        val panel = lastScopes().getValue("fa0000000002")
+        assertFalse(panel.has("~"), "whole, not a patch: ${got.last()}")
+        assertEquals("second", panel["name"]?.asString)
     }
 }

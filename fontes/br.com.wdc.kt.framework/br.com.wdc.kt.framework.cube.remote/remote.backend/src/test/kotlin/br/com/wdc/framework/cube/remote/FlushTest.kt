@@ -97,7 +97,7 @@ class FlushTest {
     }
 
     @Test
-    fun aChangeMadeByAnActionNoMessageStarted_goesOutOnceTheActionEnds() {
+    fun aChangeMadeByAnActionNoMessageStarted_goesAtOnce_andThePresentersCodeWaitsForTheAction() {
         val toA = LinkedBlockingQueue<String>()
         val a = newApp("flush-after-action", object : WebSocketConnection {
             override fun close(code: Int, reason: String) {}
@@ -107,26 +107,45 @@ class FlushTest {
         })
         hello(a)
         toA.clear()
-        // an action of the application that no message started (a load's answer, say), halfway through its screen
+        val running = AtomicBoolean(false)
+        val besideAnAction = AtomicBoolean(false)
+        val computedAfter = CountDownLatch(1)
+        a.onCommitComputedState = {
+            if (running.get()) {
+                besideAnAction.set(true)
+            } else if (computedAfter.count > 0) {
+                // a derived field that changes: it goes in the write that computed it
+                a.page.changed()
+                computedAfter.countDown()
+            }
+        }
+        // an action of the application that no message started (a load's answer, say), that tells its status
         val changed = CountDownLatch(1)
         val action = thread(isDaemon = true) {
             kotlinx.coroutines.runBlocking {
                 a.runAction {
+                    running.set(true)
                     a.page.changed()
                     changed.countDown()
                     release.await()
+                    running.set(false)
                 }
             }
         }
         assertTrue(changed.await(5, TimeUnit.SECONDS))
 
         registry.startFlushing()
-        assertEquals(null, toA.poll(300, TimeUnit.MILLISECONDS), "nothing of a screen an action is still making")
+        val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change goes while the action still runs")
+        assertTrue("0123456789ab:1" in flushed, flushed)
+        assertTrue(running.get())
+        toA.clear()
 
         release.countDown()
         action.join(5_000)
-        val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change goes out once the action ends")
-        assertTrue("0123456789ab:1" in flushed, flushed)
+        assertTrue(computedAfter.await(5, TimeUnit.SECONDS), "the derived fields are computed once the action ended")
+        val computed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "what they changed goes to the client")
+        assertTrue("0123456789ab:1" in computed, computed)
+        assertTrue(!besideAnAction.get(), "the presenters' code never ran beside the action")
     }
 
     @Test

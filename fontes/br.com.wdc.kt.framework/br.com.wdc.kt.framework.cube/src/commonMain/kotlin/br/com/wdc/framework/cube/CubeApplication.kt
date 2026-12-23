@@ -85,6 +85,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     val isNavigating: Boolean get() = navigation != null
 
+    /**
+     * How many navigations have started: a host that writes off the turn reads it before and after it builds a
+     * message, and does not send a screen a navigation started on meanwhile, even one that already ended.
+     */
+    @Volatile
+    var navigationsStarted: Long = 0L
+        private set
+
     /** Completes when the running navigation (with its redirects) finishes: `true` if it committed. */
     private var navigationDone: CompletableDeferred<Boolean>? = null
 
@@ -118,9 +126,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Runs [block] as the application's action when no other is in progress, and tells whether it ran: for a caller
-     * that must not wait for the turn and tries again later (the remote host's flush, which writes the screen with its
-     * derived fields only between two actions). [block] runs on the calling thread and cannot suspend: it neither waits
-     * for anything inside the turn nor starts another action.
+     * that must not wait for the turn and tries again later (the remote host, which computes the presenters' derived
+     * fields before a write only between two actions, and otherwise writes without them). [block] runs on the calling
+     * thread and cannot suspend: it neither waits for anything inside the turn nor starts another action.
      */
     fun tryRunAction(block: () -> Unit): Boolean {
         if (!actionMutex.tryLock()) return false
@@ -409,6 +417,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /** Navigation [nav] becomes the current one, during an idle period. */
     internal fun startNavigation(nav: CubeNavigation<*>) {
+        navigationsStarted++
         navigation = nav
         navigationDone = CompletableDeferred()
     }

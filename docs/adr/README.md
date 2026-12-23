@@ -92,10 +92,11 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0084](0084-an-actions-progress-goes-at-once-with-the-address.md) | An action's progress goes at once, with the address | Accepted; amends [0074](0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md) |
 | [0085](0085-one-name-for-each-public-concept-in-both-frameworks.md) | One name for each public concept in both frameworks | Accepted |
 | [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) | The remote views' contract is generated from the scopes | Accepted |
-| [0087](0087-the-handshake-carries-no-ping.md) | The handshake carries no `ping` | Accepted |
+| [0087](0087-the-handshake-carries-no-ping.md) | The handshake carries no `ping` | Accepted; amended by [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md) |
 | [0088](0088-a-405-says-the-methods-the-path-has.md) | A 405 says the methods the path has | Accepted |
 | [0089](0089-the-host-says-which-views-exist.md) | The host says which views exist | Accepted |
 | [0090](0090-a-places-name-is-name.md) | A place's name is `name` | Accepted |
 | [0091](0091-the-client-address-comes-from-a-trusted-proxy.md) | The client's address comes from a trusted proxy | Accepted |
+| [0092](0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md) | Only the presenters' code waits for the turn when the host writes | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

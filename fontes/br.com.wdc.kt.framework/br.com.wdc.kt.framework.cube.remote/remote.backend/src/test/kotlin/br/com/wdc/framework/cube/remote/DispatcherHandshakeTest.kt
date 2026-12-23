@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The dispatcher's handshake of a session that already started: its answer waits for the turn of the actions. */
+/** The dispatcher's handshake of a session that already started: answered at once, also while an action runs. */
 class DispatcherHandshakeTest {
 
     init {
@@ -55,7 +55,7 @@ class DispatcherHandshakeTest {
     }
 
     @Test
-    fun aHandshakeWaitingForAnAction_holdsBackNoOtherConnectionOfItsSession() {
+    fun aReconnectionDuringAnActionOutsideAMessage_isAnsweredAtOnce_andHoldsBackNoTakeover() {
         val first = Connection()
         dispatcher.connected(appId, first)
         hello(first, 0.0)
@@ -75,12 +75,13 @@ class DispatcherHandshakeTest {
         }
         assertTrue(holding.await(5, TimeUnit.SECONDS))
 
-        // a reconnection: its handshake's answer waits for the action
+        // a reconnection: its handshake is answered while the action runs
         val second = Connection()
         dispatcher.connected(appId, second)
         val handshake = thread(isDaemon = true) { hello(second, 1.0) }
-        handshake.join(300)
-        assertTrue(handshake.isAlive && second.sent.isEmpty(), "the answer waits for the action")
+        handshake.join(5_000)
+        assertFalse(handshake.isAlive, "the handshake ended while the action runs")
+        assertTrue(second.sent.any { "serverKey" in it }, "its answer went")
 
         // another connection of the session takes it over, and a close comes: neither waits for that answer
         val third = Connection()
@@ -92,8 +93,6 @@ class DispatcherHandshakeTest {
         assertFalse(takeover.isAlive, "the takeover and the close did not wait for the action")
 
         release.countDown()
-        handshake.join(5_000)
         action.join(5_000)
-        assertFalse(handshake.isAlive, "the handshake ended once the action did")
     }
 }
