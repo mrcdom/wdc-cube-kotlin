@@ -7,10 +7,16 @@
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-api>
 open annotation class br.com.wdc.framework.api.doc/ApiDoc : kotlin/Annotation { // br.com.wdc.framework.api.doc/ApiDoc|null[0]
-    constructor <init>(kotlin/String, kotlin/String = ...) // br.com.wdc.framework.api.doc/ApiDoc.<init>|<init>(kotlin.String;kotlin.String){}[0]
+    constructor <init>(kotlin/String, kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...) // br.com.wdc.framework.api.doc/ApiDoc.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
 
     final val example // br.com.wdc.framework.api.doc/ApiDoc.example|{}example[0]
         final fun <get-example>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.example.<get-example>|<get-example>(){}[0]
+    final val maximum // br.com.wdc.framework.api.doc/ApiDoc.maximum|{}maximum[0]
+        final fun <get-maximum>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.maximum.<get-maximum>|<get-maximum>(){}[0]
+    final val minimum // br.com.wdc.framework.api.doc/ApiDoc.minimum|{}minimum[0]
+        final fun <get-minimum>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.minimum.<get-minimum>|<get-minimum>(){}[0]
+    final val pattern // br.com.wdc.framework.api.doc/ApiDoc.pattern|{}pattern[0]
+        final fun <get-pattern>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.pattern.<get-pattern>|<get-pattern>(){}[0]
     final val value // br.com.wdc.framework.api.doc/ApiDoc.value|{}value[0]
         final fun <get-value>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.value.<get-value>|<get-value>(){}[0]
 }

@@ -37,6 +37,9 @@ class LoginThrottle(
     private companion object {
         /** The width of `USERNAME`: a longer name is kept by its hash. */
         const val MAX_KEY = 100
+
+        /** How many times an attempt reads the row again when others keep changing it: then it is told to wait. */
+        const val MAX_ROUNDS = 8
     }
 
     private fun dsl(): DSLContext = StoreDSLContext.BEAN.get()
@@ -63,12 +66,13 @@ class LoginThrottle(
      * Counts an attempt that is about to be judged, or refuses it while [userName] must wait — in one step, so that
      * attempts sent together cannot all be let through before any of them is counted: each one that passes has
      * changed the row the next one reads (the change is made only on the count and time it read; another attempt
-     * that got there first makes it read again). A sign-in that succeeds clears the count ([succeeded]); one that
-     * fails has nothing left to do.
+     * that got there first makes it read again, up to [MAX_ROUNDS] times: past them, so many attempts for the name
+     * at once are refused as too many, for a second). A sign-in that succeeds clears the count ([succeeded]); one
+     * that fails has nothing left to do.
      */
     fun attempt(userName: String) {
         val key = key(userName)
-        while (true) {
+        repeat(MAX_ROUNDS) {
             val now = Instant.now(clock)
             val row = dsl().select(EN_LOGIN_FAILURE.FAILURES, EN_LOGIN_FAILURE.LAST_FAILURE)
                 .from(EN_LOGIN_FAILURE)
@@ -83,7 +87,7 @@ class LoginThrottle(
                         .execute()
                     return
                 } catch (_: ConstraintViolationException) {
-                    continue // another attempt inserted it first: read it
+                    return@repeat // another attempt inserted it first: read it
                 }
             }
             val failures = row.value1()!!
@@ -108,6 +112,7 @@ class LoginThrottle(
             if (counted == 1) return
             // the row changed since it was read (another attempt, a success, the clean-up): read it again
         }
+        throw TooManyRequestsException("Too many sign-ins at once: try again", 1)
     }
 
     /** Counts a failure, without judging an attempt: for what fails outside [attempt]. */

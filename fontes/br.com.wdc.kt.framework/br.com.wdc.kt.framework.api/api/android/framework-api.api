@@ -305,6 +305,9 @@ public final class br/com/wdc/framework/api/ParamType$Companion {
 
 public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc : java/lang/annotation/Annotation {
 	public abstract fun example ()Ljava/lang/String;
+	public abstract fun maximum ()Ljava/lang/String;
+	public abstract fun minimum ()Ljava/lang/String;
+	public abstract fun pattern ()Ljava/lang/String;
 	public abstract fun value ()Ljava/lang/String;
 }
 

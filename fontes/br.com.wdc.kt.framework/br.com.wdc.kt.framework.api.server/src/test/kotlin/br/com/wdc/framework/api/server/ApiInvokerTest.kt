@@ -101,6 +101,8 @@ class ApiInvokerTest {
         }
         assertEquals(mapOf("seconds" to "30"), failure(TooManyRequestsException(secret, retryAfterSeconds = 30)).params)
         assertEquals("quantity must be at least 1", failure(InvalidRequestException("quantity must be at least 1")).message)
+        for (blank in listOf("", "   "))
+            assertEquals(Api.Error.INVALID_INPUT.message, failure(InvalidRequestException(blank)).message, "a blank detail: '$blank'")
     }
 
     /** What comes from an implementation is answered only when its action declares it: else it is the server's mistake. */
@@ -228,6 +230,17 @@ class ApiInvokerTest {
         val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)
+    }
+
+    /** Erased, so a test can make an implementation answer nothing where the contract promises an answer. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> nothing(): T = null as T
+
+    @Test
+    fun anAnswerMissing_whereTheActionPromisesOne_isRefused_asOverRest() = runTest {
+        val registry = ApiRegistry<String>().apply { register(PlaceOrder) { nothing() } }
+        val e = assertFailsWith<IllegalStateException> { LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { "jane" }.run(PlaceOrder(ball)) }
+        assertTrue(e.message!!.contains("answered nothing"), e.message)
     }
 
     @Test

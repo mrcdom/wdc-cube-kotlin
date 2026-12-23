@@ -26,4 +26,4 @@ src/main/kotlin/br/com/wdc/store/api/impl/
     └── AddressRateLimit.kt
 ```
 
-The tests are in `:store-tests`: `StoreActionsTest` (in process, through the codecs), `ProductPriceUpdateTest` (the price change, by role, in process) and `StoreActionsRestTest` (over HTTP).
+The tests are in `:store-tests`: `StoreActionsTest` (in process, through the codecs), `ProductPriceUpdateTest` (the price change, by role, in process) and `StoreActionsRestTest` (over HTTP). The module's own `src/test` has `AddressRateLimitTest` (the per-address limit's window and wait, on a clock of its own; the class is internal).

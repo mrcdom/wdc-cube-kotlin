@@ -90,7 +90,9 @@ class ApiInvoker<P : Any>(
             ),
         )
         is NotFoundException -> refused(contract, e, ApiException(Api.Error.NOT_FOUND, cause = e))
-        is InvalidRequestException -> refused(contract, e, ApiException(Api.Error.INVALID_INPUT, e.message, cause = e))
+        // the domain's detail says what to correct; with none, the code's own text
+        is InvalidRequestException ->
+            refused(contract, e, ApiException(Api.Error.INVALID_INPUT, e.message?.takeIf { it.isNotBlank() }, cause = e))
         else -> if (DatabaseOutage.isOutage(e)) {
             LOG.warn("$contract: the data is out of reach", e)
             ApiException(Api.Error.UNAVAILABLE, cause = e)

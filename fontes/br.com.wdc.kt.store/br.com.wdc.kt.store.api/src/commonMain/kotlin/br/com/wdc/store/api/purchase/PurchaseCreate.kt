@@ -29,7 +29,10 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
     /** A checkout: what to buy, under an id the client chose for this attempt. */
     @ApiDoc("A checkout: the lines to buy, under an id the client chose for this attempt")
     data class Checkout(
-        @ApiDoc("The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase")
+        @ApiDoc(
+            "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase",
+            pattern = "^[A-Za-z0-9_-]{1,64}$",
+        )
         val checkoutId: String,
         @ApiDoc("What to buy") val lines: List<PurchaseLine>,
     ) {
@@ -58,7 +61,7 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
     @ApiDoc("A line of a purchase: a product and how many of it; the price is what the product costs when it is recorded")
     data class PurchaseLine(
         @ApiDoc("The product") val productId: Long,
-        @ApiDoc("How many, at least 1") val quantity: Int,
+        @ApiDoc("How many, at least 1", minimum = "1") val quantity: Int,
     ) {
         companion object Codec : JsonCodec<PurchaseLine> {
             override fun write(out: ExtensibleObjectOutput, value: PurchaseLine) {

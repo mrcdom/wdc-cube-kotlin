@@ -118,8 +118,7 @@ class SessionCacheTest {
         val session = cache.signIn()
         assertNotNull(cache.getBySessionId(session.sessionId!!))
 
-        // the token is accepted through the whole second it expires in, and the session expires inside that second:
-        // a call that came just then ended the session, refresh token and all
+        // past the access token's time the session answers for nothing, and stays: its refresh token still renews it
         clock.now = clock.now.plus(Duration.ofMinutes(31))
         assertNull(cache.getBySessionId(session.sessionId!!))
         assertTrue(isStored(session.sessionId!!))
@@ -130,6 +129,22 @@ class SessionCacheTest {
         val renewed = cache.refresh(session.refreshToken!!)
         assertNotNull(renewed)
         assertNotNull(cache.getBySessionId(renewed.sessionId!!))
+    }
+
+    @Test
+    fun aCopyPastItsTime_readsTheSessionAgain_whichAnotherInstanceMayHaveRenewed() {
+        val clock = TestClock()
+        val here = cache(clock = clock)
+        val there = cache(clock = clock)
+        val session = here.signIn()
+        assertNotNull(there.getBySessionId(session.sessionId!!))
+
+        clock.now = clock.now.plus(Duration.ofMinutes(31))
+        val renewed = assertNotNull(here.refresh(session.refreshToken!!))
+
+        // the copy the other instance held is past its time; the database has the renewed session
+        val read = assertNotNull(there.getBySessionId(session.sessionId!!))
+        assertEquals(renewed.refreshToken, read.refreshToken)
     }
 
     // :: A session is made with what the user is

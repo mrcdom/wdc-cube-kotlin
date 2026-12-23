@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductQuery
@@ -131,6 +132,31 @@ class StoreActionsRestTest {
             assertTrue(refused.body().contains("\"code\":\"api.INVALID_INPUT\""), refused.body())
             assertTrue(refused.body().contains("limit is at"), refused.body())
         }
+    }
+
+    /**
+     * The purchases' page and page size past their bounds are refused too, not brought into them; at the server's cap
+     * ([RowCap.MAX_ROWS]) a list and a page are answered.
+     */
+    @Test
+    fun aPagePastItsBound_isRefused_andTheServersCapIsTheContracts() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        val refused = mapOf(
+            "/api/purchases?page=-1" to "page is at least 0",
+            "/api/purchases?pageSize=0" to "pageSize is at least 1",
+            "/api/purchases?pageSize=${RowCap.MAX_ROWS + 1}" to "pageSize is at most ${RowCap.MAX_ROWS}",
+        ).mapValues { (path, detail) -> get(path, token) to detail }
+        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=0&pageSize=${RowCap.MAX_ROWS}")
+            .associateWith { get(it, token) }
+        env.logout()
+        for ((path, answer) in refused) {
+            val (response, detail) = answer
+            assertEquals(400, response.statusCode(), "$path: ${response.body()}")
+            assertTrue(response.body().contains("\"code\":\"api.INVALID_INPUT\""), response.body())
+            assertTrue(response.body().contains(detail), "$path: ${response.body()}")
+        }
+        for ((path, response) in atTheCap) assertEquals(200, response.statusCode(), "$path: ${response.body()}")
     }
 
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */

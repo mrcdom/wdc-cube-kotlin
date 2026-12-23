@@ -61,6 +61,11 @@ class LocalActionRunner<P : Any>(
             invoker.invoke(contract, received, callerOf(contract, current.accessToken), clientAddress())
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
+        // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's
+        // mistake, said here rather than as a null the caller's type does not admit
+        check(body != null || contract.answer.isNone || contract.answer.type.isMarkedNullable) {
+            "$contract answered nothing, and its answer is not optional"
+        }
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))
     }
 

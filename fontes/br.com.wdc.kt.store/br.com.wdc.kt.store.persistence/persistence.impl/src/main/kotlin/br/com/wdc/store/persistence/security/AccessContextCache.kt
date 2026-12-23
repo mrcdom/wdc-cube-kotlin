@@ -43,8 +43,6 @@ class AccessContextCache(
     /** How many times a copy was let go of: a read from the database holds its result only if this did not change. */
     private val dropped = AtomicLong()
 
-    val accessTokenTtl: Duration get() = ACCESS_TOKEN_TTL
-
     init {
         // a session ended on another instance stops being accepted here at once; after missed notices, nothing kept
         // in memory is trusted, and the sessions are read from the database again
@@ -188,17 +186,21 @@ class AccessContextCache(
         return ctx
     }
 
-    private fun accessExpired(ctx: AccessContext): Boolean = clock.instant().isAfter(ctx.expiresAt)
+    /** Expired from its instant on, as the token from its second on: the token never ends later than the session. */
+    private fun accessExpired(ctx: AccessContext): Boolean = !clock.instant().isBefore(ctx.expiresAt)
 
     fun getBySessionId(sessionId: String): AccessContext? {
         // Try in-memory cache first
         // An access token past its time answers for nothing, but the session stays: its refresh token is still good
-        // for its own window. (The token itself is accepted through the whole second it expires in, and the session
-        // expires at an instant inside that second: ending the session here signed out a user who called just then.)
+        // for its own window. (The token expires at the session's second, cut down, so it never outlives it.)
         var ctx = bySessionId[sessionId]
-        if (ctx != null) return ctx.takeUnless(::accessExpired)
+        if (ctx != null) {
+            if (!accessExpired(ctx)) return ctx
+            // another instance may have renewed it: this copy goes, and the database says what the session is now
+            release(ctx)
+        }
 
-        // Fall back to DB (e.g. after server restart, or a session made on another instance)
+        // Fall back to DB (e.g. after server restart, a session made on another instance, or one renewed there)
         val droppedBefore = dropped.get()
         ctx = sessionStore.findBySessionId(sessionId) ?: return null
         if (accessExpired(ctx)) return null

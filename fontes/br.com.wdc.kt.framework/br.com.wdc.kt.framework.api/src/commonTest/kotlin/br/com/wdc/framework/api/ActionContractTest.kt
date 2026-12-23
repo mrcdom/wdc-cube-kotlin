@@ -123,6 +123,16 @@ class ActionContractTest {
     }
 
     @Test
+    fun aRetryAfterThatIsNotANumberOfSeconds_namesNoWait() = runTest {
+        for (header in listOf("Wed, 21 Oct 2099 07:28:00 GMT", "1.5", "-3", "1234567890")) {
+            val runner = HttpActionRunner(FakeTransport { json(429, """{"error":"Too many"}""", mapOf("Retry-After" to header)) })
+            val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
+            assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error, header)
+            assertEquals(emptyMap(), e.params, header)
+        }
+    }
+
+    @Test
     fun aFailureWithoutACode_ofNoApiErrorStatus_isAGatewaysOrTheServersMistake() = runTest {
         for (status in listOf(502, 504)) {
             val gateway = HttpActionRunner(FakeTransport { json(status, "<html>Bad Gateway</html>") })

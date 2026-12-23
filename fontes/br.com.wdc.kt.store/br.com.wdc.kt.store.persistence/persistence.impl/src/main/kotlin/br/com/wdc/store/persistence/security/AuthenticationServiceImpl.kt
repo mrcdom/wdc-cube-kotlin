@@ -130,7 +130,7 @@ class AuthenticationServiceImpl(
             return null
         }
         SecurityMeters.signedIn.increment()
-        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
+        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, session.expiresAt, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
         // for the user as the proof was checked against — the row read above, not the one there is now: a password
         // changed since must not get a persistent sign-in proved with the old one
@@ -148,7 +148,7 @@ class AuthenticationServiceImpl(
         SecurityMeters.renewed.increment()
 
         val accessToken = JwtUtil.create(session.sessionId, session.userId!!, session.userName!!,
-            cache.accessTokenTtl, cache.jwtSecret)
+            session.expiresAt, cache.jwtSecret)
 
         // a refresh proves nothing about the password: no server signature
         return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
@@ -171,7 +171,7 @@ class AuthenticationServiceImpl(
             return null
         }
         SecurityMeters.signedIn.increment()
-        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
+        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, session.expiresAt, cache.jwtSecret)
         // nothing about the password was proved: no server signature
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),

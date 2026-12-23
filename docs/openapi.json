@@ -1437,7 +1437,8 @@
         "properties": {
           "checkoutId": {
             "type": "string",
-            "description": "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase"
+            "description": "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
           "lines": {
             "type": "array",
@@ -1460,7 +1461,8 @@
           "quantity": {
             "type": "integer",
             "format": "int32",
-            "description": "How many, at least 1"
+            "description": "How many, at least 1",
+            "minimum": 1
           }
         }
       },
@@ -1606,7 +1608,9 @@
           "price": {
             "type": "number",
             "format": "double",
-            "description": "In dollars: more than zero, at most 1000000, in whole cents"
+            "description": "In dollars: more than zero, at most 1000000, in whole cents",
+            "minimum": 0.01,
+            "maximum": 1000000
           }
         }
       },

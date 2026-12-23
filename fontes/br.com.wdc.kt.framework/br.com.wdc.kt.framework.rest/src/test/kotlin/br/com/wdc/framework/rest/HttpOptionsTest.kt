@@ -199,4 +199,15 @@ class HttpOptionsTest {
             assertEquals(413, server.client().post("/upload", "y".repeat(5000)).status)
         }
     }
+
+    @Test
+    fun maxRequestSize_staysA413_besideAServerThatAnswersEveryOtherFailureWith500() {
+        // a backend that answers what nothing else took with a 500 of its own, as an application's server does
+        val server = RestTestServer(api { maxRequestSize = 1000 }) { config ->
+            config.routes.exception(Exception::class.java) { _, ctx -> ctx.status(500).result("server failed") }
+        }
+        server.use {
+            assertEquals(413, it.client().post("/upload", "y".repeat(5000)).status)
+        }
+    }
 }

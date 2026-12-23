@@ -107,5 +107,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0099](0099-a-presenter-reads-an-actions-failure-by-its-code.md) | A presenter reads an action's failure by its code | Accepted; amends [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) |
 | [0100](0100-the-idempotent-writes-owner-and-digest-are-javas.md) | The idempotent writes' owner and digest are Java's | Accepted |
 | [0101](0101-a-dialogs-answer-is-guarded-and-the-journal-ends-at-the-commit.md) | A dialog's answer is guarded, and the journal ends at the commit | Accepted; amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md), [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md) |
+| [0102](0102-a-token-expires-with-its-session-and-the-api-says-its-bounds.md) | A token expires with its session, and the API says its bounds | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

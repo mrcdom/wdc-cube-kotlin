@@ -135,8 +135,15 @@ class SchemaGenerator(private val naming: FieldNamingStrategy) {
         val base = if (schema.containsKey("\$ref")) linkedMapOf<String, Any?>("allOf" to listOf(schema)) else LinkedHashMap(schema)
         base["description"] = doc.value
         if (doc.example.isNotEmpty()) base["example"] = typedExample(doc.example, schema["type"])
+        if (doc.pattern.isNotEmpty()) base["pattern"] = doc.pattern
+        if (doc.minimum.isNotEmpty()) base["minimum"] = bound(doc.minimum)
+        if (doc.maximum.isNotEmpty()) base["maximum"] = bound(doc.maximum)
         return base
     }
+
+    /** A bound as the number it is: `1` an integer, `0.01` a decimal. */
+    private fun bound(text: String): Number =
+        text.toLongOrNull() ?: requireNotNull(text.toBigDecimalOrNull()) { "@ApiDoc bound '$text' is not a number" }
 
     /** The example in the schema's type: `4021` is a number in an integer field, not the text "4021". */
     private fun typedExample(example: String, type: Any?): Any = when (type) {

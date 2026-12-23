@@ -130,8 +130,9 @@ class HttpActionRunner(
         } catch (e: RuntimeException) {
             null
         }
-        val retryAfter = answer.header("Retry-After")
-        // the wait a 429 names in its header, when its body does not (the pipeline's per-minute limit)
+        // the wait a 429 names in its header, when its body does not (the pipeline's per-minute limit): a number of
+        // seconds only; a date, or anything else, says nothing the presentation reads as a wait
+        val retryAfter = answer.header("Retry-After")?.trim()?.takeIf { RETRY_AFTER_SECONDS.matches(it) }
         fun paramsOf(error: ApiError, params: Map<String, String>) =
             if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null && "seconds" !in params) params + ("seconds" to retryAfter) else params
         if (body != null) {
@@ -150,6 +151,9 @@ class HttpActionRunner(
     companion object {
         /** A gateway's answers when the server is out of reach, but for 503, which is already [Api.Error.UNAVAILABLE]. */
         private val GATEWAY_FAILURES = setOf(502, 504)
+
+        /** A `Retry-After` the client reads: a whole number of seconds, of at most nine digits. */
+        private val RETRY_AFTER_SECONDS = Regex("[0-9]{1,9}")
 
         /** Where the server's actions are, unless said otherwise. */
         const val DEFAULT_BASE_PATH = "/api"
