@@ -25,6 +25,5 @@ final class br.com.wdc.framework.cube.remote.bridge.react/RemoteViews { // br.co
 final val br.com.wdc.framework.cube.remote.bridge.react/RemoteViewsContext // br.com.wdc.framework.cube.remote.bridge.react/RemoteViewsContext|{}RemoteViewsContext[0]
     final fun <get-RemoteViewsContext>(): react/RequiredContext<br.com.wdc.framework.cube.remote.bridge.react/RemoteViews> // br.com.wdc.framework.cube.remote.bridge.react/RemoteViewsContext.<get-RemoteViewsContext>|<get-RemoteViewsContext>(){}[0]
 
-final fun (br.com.wdc.framework.cube.remote.bridge/RemoteBridge).br.com.wdc.framework.cube.remote.bridge.react/useHold(kotlin/String?) // br.com.wdc.framework.cube.remote.bridge.react/useHold|useHold@br.com.wdc.framework.cube.remote.bridge.RemoteBridge(kotlin.String?){}[0]
 final fun (br.com.wdc.framework.cube.remote.bridge/RemoteBridge).br.com.wdc.framework.cube.remote.bridge.react/useView(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope // br.com.wdc.framework.cube.remote.bridge.react/useView|useView@br.com.wdc.framework.cube.remote.bridge.RemoteBridge(kotlin.String){}[0]
 final fun (react/ChildrenBuilder).br.com.wdc.framework.cube.remote.bridge.react/remoteView(kotlin/String?) // br.com.wdc.framework.cube.remote.bridge.react/remoteView|remoteView@react.ChildrenBuilder(kotlin.String?){}[0]

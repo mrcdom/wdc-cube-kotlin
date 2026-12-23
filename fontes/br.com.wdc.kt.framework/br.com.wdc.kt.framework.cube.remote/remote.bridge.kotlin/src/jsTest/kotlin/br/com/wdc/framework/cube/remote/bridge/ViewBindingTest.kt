@@ -39,11 +39,4 @@ class ViewBindingTest {
         assertNull(binding.scope.string("errorMessage"), "a field left out is gone")
         assertEquals(2, repaints)
     }
-
-    @Test
-    fun theViewsAScopeRefersTo_areItsNestedViews() {
-        val binding = ViewBinding("v:1")
-        binding.setScope(scopeFromHost("""{"#":"v:1","contentViewId":"c:2","rowsViewIds":["r:3"],"emptyViewIds":[],"name":"x"}"""))
-        assertEquals(setOf("c:2", "r:3"), binding.referencedViewIds)
-    }
 }

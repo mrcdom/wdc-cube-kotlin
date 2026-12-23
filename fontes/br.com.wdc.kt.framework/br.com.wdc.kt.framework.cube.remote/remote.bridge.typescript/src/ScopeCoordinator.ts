@@ -31,8 +31,7 @@ const SESSION_ID_TIMEOUT_MS = 10_000
  *
  * It knows no UI technology. A technology binding (such as `wdc-cube-remote-bridge-react`) creates one coordinator, draws
  * each view from its binding (`viewBinding`, `findView`), sets `ViewBinding.forceUpdate` to repaint it, and tells the
- * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`mark`) and which views it keeps
- * alive without drawing them (`hold`/`release`).
+ * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`mark`).
  */
 export class ScopeCoordinator {
   /** The session id: the tab's, kept in its `sessionStorage`; empty until the host gives a tab with none its own. */
@@ -66,7 +65,7 @@ export class ScopeCoordinator {
   readonly dataSecurity: DataSecurity
   readonly contextExchanger: FlushRequestContext
   readonly reconnectController: ReconnectController
-  /** Public: the technology binding reports views entering and leaving the screen, and holds views. */
+  /** Public: the technology binding reports views entering and leaving the screen. */
   readonly viewGarbageCollector: ViewGarbageCollector
 
   /** What the page keeps for the application while the tab lives (`sessionStorage`). */
@@ -163,9 +162,9 @@ export class ScopeCoordinator {
     return binding
   }
 
-  /** The binding of a live view, recovered from the collector if it was about to be dropped; `null` if gone. */
+  /** The binding of a live view; `null` if the server released it. */
   findView(vsid: string) {
-    return this.viewMap.get(vsid) ?? this.viewGarbageCollector.recover(vsid)
+    return this.viewMap.get(vsid) ?? null
   }
 
   connect() {
@@ -225,11 +224,7 @@ export class ScopeCoordinator {
       }
       const vsid = scope['#']
       this.viewGarbageCollector.sent(vsid)
-      this.viewGarbageCollector.recover(vsid)
-
-      const binding = this.viewBinding(vsid)
-      binding.setScope(scope)
-      this.viewGarbageCollector.updateAutoHolds(binding)
+      this.viewBinding(vsid).setScope(scope)
     }
   }
 

@@ -33,4 +33,3 @@ val LoginView = FC<RemoteViewProps> { props ->
 | `RemoteViewsContext` | The catalog the views draw with, provided around the root. |
 | `remoteView(vsid)` | Draws the view of a nested scope in its parent's. |
 | `useView(vsid)` | Ties the component to the view: it repaints each time the host sends the scope, and the collector knows when it is on screen. |
-| `useHold(vsid)` | Keeps a view while the component is on screen, even if nothing shows it yet. |

@@ -89,9 +89,8 @@ coordinator.submit(vsid, ON_ENTER)
 The view's lifecycle on the client:
 
 - A scope field ending in `ViewId` holds the vsid of a child view (`"<viewId>:<instance>"`); a field ending in `ViewIds` holds a list of them. The binding picks how to draw each view id.
-- `viewBinding(vsid)` gets or creates a view's binding; `findView(vsid)` gets a live one, taking it back from the collector if it was about to be dropped (`null` if it is gone).
-- When a view enters the screen, call `viewGarbageCollector.mount(vsid)`; when it leaves, `viewGarbageCollector.mark(binding)`. A view the server released (`releasedViews`) is dropped at once, or when it leaves the screen if it is still on it; any other view that left it is dropped about 4 seconds later, unless it came back or is held.
-- `viewGarbageCollector.hold(vsid)` / `release(vsid)` keep a view the binding does not draw from being collected. Children referenced by a `ViewId` field, or listed in a `ViewIds` field, are held automatically while referenced.
+- `viewBinding(vsid)` gets or creates a view's binding; `findView(vsid)` gets a live one (`null` if the server released it).
+- When a view enters the screen, call `viewGarbageCollector.mount(vsid)`; when it leaves, `viewGarbageCollector.mark(binding)`. A view the server released (`releasedViews`, or left out of `activeViews` after a reconnection) is dropped at once, or when it leaves the screen if it is still on it. A view that leaves the screen without being released stays: the server is the one authority on which views exist ([ADR 0089](../../../../docs/adr/0089-the-host-says-which-views-exist.md)).
 
 ## API
 
@@ -99,7 +98,7 @@ The view's lifecycle on the client:
 |---|---|
 | `viewBinding(vsid)` / `findView(vsid)` | A view's binding, created if missing / a live view's binding, or `null` |
 | `viewMap` | The bindings of the live views, by vsid |
-| `viewGarbageCollector` | `mount`, `mark`, `hold`, `release`, `recover`: see the lifecycle above |
+| `viewGarbageCollector` | `mount`, `mark`: see the lifecycle above |
 | `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event. A secret one (a password) is ciphered when its request goes out, with the key of the socket it goes on: sent again after a reconnection, it is ciphered again |
 | `submit(vsid, eventId)` | Sends an event; raises the `submitting` flag of the browser scope if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the `submitting` flag |
@@ -123,7 +122,7 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `forceUpdate`), `DataSecu
 - Each response carries the last processed `requestId` and, once the host has an address, the current `uri` (written to the hash), the `scopes` (one per view, by id) and the `releasedViews` (views the server let go of, applied after the scopes).
 - A response with `pending: true` (a load the screen waits for is still on its way) and a `uri` (it follows a step of the user's) is held, with the ones after it, and the page stays busy (`submitting`); they are drawn together, in order, when one without `pending: true` comes, after `PENDING_HOLD_MS` (1 s), or when the socket fails or closes. A load that only completes the screen is complementary and makes the host say nothing, so its response is drawn at once (ADR 0055). The request ids, the queue and the handshake are dealt with as each response arrives, held or not.
 - **What the page keeps** goes to the host in the first message after each handshake — the requests that waited, or a keep-alive when none did, so that it always goes — as `storage`: `{"session": {…}, "persistent": {…}, "persistent-secure": {…}}`, the entries of `sessionStore`, `persistentStore` and `persistentStore.secure`, each value ciphered with the key of the socket it goes on; a scope with nothing kept is left out, and the field too when nothing is kept. Never in the hello. The host starts the session with that message: the answer to a session's first hello brings only its key and version, and the answer to the first message brings the address and the screen. A response may carry a `storage` of the same shape, what the host changed: each value is deciphered with the key of the socket it came on and kept, in order; `null` removes the key, and a value that does not decipher is refused (with a warning in the console).
-- A scope field ending in `ViewId` references a child view, and one ending in `ViewIds` a list of them; each is held while referenced. A view is collected only after it leaves the screen.
+- A scope field ending in `ViewId` references a child view, and one ending in `ViewIds` a list of them. A view goes only when the server releases it, and, if it is on screen, once it leaves the screen.
 - Browser view events: `-1` start (with `p.path`), `-2` history change, `2` keep-alive (every 15 s, and when the page becomes visible again). The other events of the browser view (such as dismissing the alert) are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
 - Close code `4001` means the host does not accept the session id: the client forgets the id it kept and reloads the page, which asks the host for another. Refused again before the host answered a handshake, it stops and shows that the page is out of date, instead of reloading forever.

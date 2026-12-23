@@ -109,6 +109,7 @@ The host answers a handshake with a version it does not speak â€” or with none â
 | `client/20-progress-address-across-a-drop-and-two-steps.json` | A socket that drops ends the step that ran: the next step's address is a new entry; two clicks before an answer are two steps, two entries |
 | `client/21-a-first-message-that-answers-no-handshake.json` | A first message on the socket with no host key: the client closes the socket, sends nothing on it, and connects again |
 | `client/22-a-released-view-on-screen.json` | `releasedViews` for a view on screen: it stays until it leaves the screen, and is dropped then, at once |
+| `client/23-a-view-off-screen-the-host-keeps.json` | A view that leaves the screen without being released stays, and a later patch to it finds it |
 
 ### Host steps
 

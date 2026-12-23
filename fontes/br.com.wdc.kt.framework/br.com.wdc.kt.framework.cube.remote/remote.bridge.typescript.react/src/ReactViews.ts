@@ -56,22 +56,4 @@ export class ReactViews {
 
     return { scope: binding.getScope() as T, binding }
   }
-
-  /** Hook: keeps a view the component does not draw from being collected. */
-  useHold(vsid: string | undefined) {
-    const collector = this.coordinator.viewGarbageCollector
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a hook as a method, as above
-    React.useEffect(() => {
-      if (vsid) {
-        collector.hold(vsid)
-      }
-      return () => {
-        if (vsid) {
-          collector.release(vsid)
-        }
-      }
-      // the collector is the coordinator's, the same for the component's whole life
-      // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [vsid])
-  }
 }

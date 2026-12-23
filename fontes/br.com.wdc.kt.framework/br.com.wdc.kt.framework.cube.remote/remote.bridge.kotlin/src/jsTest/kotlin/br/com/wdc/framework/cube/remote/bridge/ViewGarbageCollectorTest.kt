@@ -37,4 +37,13 @@ class ViewGarbageCollectorTest {
         bridge.collector.mark(bridge.viewMap.getValue("c0ffee000002:2"))
         assertTrue("c0ffee000002:2" in bridge.viewMap)
     }
+
+    @Test
+    fun aViewThatLeavesTheScreenWithoutBeingReleased_isKept_theHostMayShowItAgain() {
+        val bridge = RemoteBridge()
+        bridge.applyScopes(arrayOf(scope("c0ffee000002:2", "tab")))
+        bridge.collector.mount("c0ffee000002:2")
+        bridge.collector.mark(bridge.viewMap.getValue("c0ffee000002:2"))
+        assertTrue("c0ffee000002:2" in bridge.viewMap)
+    }
 }

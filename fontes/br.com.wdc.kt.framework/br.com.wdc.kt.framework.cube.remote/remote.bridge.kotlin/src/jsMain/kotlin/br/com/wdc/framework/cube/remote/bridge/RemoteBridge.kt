@@ -309,29 +309,21 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     /** The binding of [vsid] (made if missing): the values of its scope, and who repaints when they change. */
     fun bindingOf(vsid: String): ViewBinding =
-        viewMap[vsid] ?: collector.recover(vsid) ?: ViewBinding(vsid).also { viewMap[vsid] = it }
+        viewMap.getOrPut(vsid) { ViewBinding(vsid) }
 
     /** The scope of [vsid] as it is now (empty if the host has not sent it yet). */
     fun scopeOf(vsid: String): RemoteScope = bindingOf(vsid).scope
 
-    /** The view of [vsid] is on screen / left the screen: the collector keeps it, or lets it go later. */
+    /** The view of [vsid] is on screen / left the screen: a view the host released goes when it leaves the screen. */
     fun mounted(vsid: String) = collector.mount(vsid)
 
     fun unmounted(binding: ViewBinding) = collector.mark(binding)
-
-    /** Keeps [vsid] while held (a view that will show it later). */
-    fun hold(vsid: String) = collector.hold(vsid)
-
-    fun release(vsid: String) = collector.release(vsid)
 
     internal fun applyScopes(scopes: Array<dynamic>) {
         for (scope in scopes) {
             val vsid = (if (scope == null) null else scope["#"]) as? String ?: continue
             collector.sent(vsid)
-            collector.recover(vsid)
-            val binding = viewMap.getOrPut(vsid) { ViewBinding(vsid) }
-            binding.setScope(scope)
-            collector.updateAutoHolds(binding)
+            viewMap.getOrPut(vsid) { ViewBinding(vsid) }.setScope(scope)
         }
     }
 

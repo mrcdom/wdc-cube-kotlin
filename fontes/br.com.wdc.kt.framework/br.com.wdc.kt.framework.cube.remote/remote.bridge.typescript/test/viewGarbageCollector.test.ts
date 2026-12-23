@@ -24,4 +24,12 @@ describe('ViewGarbageCollector', () => {
     client.viewGarbageCollector.mark(client.viewMap.get('c0ffee000002:2')!)
     expect(client.viewMap.has('c0ffee000002:2')).toBe(true)
   })
+
+  it('keeps a view that leaves the screen without the host releasing it: the host may show it again', () => {
+    const client = new ScopeCoordinator()
+    client.applyScopes([{ '#': 'c0ffee000002:2', label: 'tab' }])
+    client.viewGarbageCollector.mount('c0ffee000002:2')
+    client.viewGarbageCollector.mark(client.viewMap.get('c0ffee000002:2')!)
+    expect(client.viewMap.get('c0ffee000002:2')?.getScope()).toEqual({ '#': 'c0ffee000002:2', label: 'tab' })
+  })
 })

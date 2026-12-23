@@ -105,15 +105,3 @@ fun RemoteBridge.useView(vsid: String): RemoteScope {
     }
     return binding.scope
 }
-
-/** Keeps the view [vsid] while the calling component is on screen, even if nothing shows it yet. */
-fun RemoteBridge.useHold(vsid: String?) {
-    useEffect(vsid) {
-        if (vsid != null) hold(vsid)
-        try {
-            awaitCancellation()
-        } finally {
-            if (vsid != null) release(vsid)
-        }
-    }
-}

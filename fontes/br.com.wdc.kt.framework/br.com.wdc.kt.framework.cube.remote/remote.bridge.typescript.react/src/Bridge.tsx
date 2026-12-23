@@ -113,10 +113,6 @@ const bridge = new (class {
     return views().useBinding<T>(vsid)
   }
 
-  holdView(vsid: string | undefined) {
-    views().useHold(vsid)
-  }
-
   onStart() {
     coordinator().onStart()
   }

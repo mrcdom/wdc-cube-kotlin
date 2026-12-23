@@ -41,9 +41,7 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
 
     final fun bindingOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/ViewBinding // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.bindingOf|bindingOf(kotlin.String){}[0]
     final fun connect() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.connect|connect(){}[0]
-    final fun hold(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.hold|hold(kotlin.String){}[0]
     final fun mounted(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.mounted|mounted(kotlin.String){}[0]
-    final fun release(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.release|release(kotlin.String){}[0]
     final fun scopeOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.scopeOf|scopeOf(kotlin.String){}[0]
     final fun setFormField(kotlin/String, kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setFormField|setFormField(kotlin.String;kotlin.String;kotlin.Any?){}[0]
     final fun setSecretFormField(kotlin/String, kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setSecretFormField|setSecretFormField(kotlin.String;kotlin.String;kotlin.String){}[0]

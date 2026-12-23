@@ -18,7 +18,7 @@ It ships as ES modules with their types; its peers are `react` and `wdc-cube-rem
 src/
   index.tsx        # Public entry: the bridge object, the classes and types, and what a shell needs from the client
   Bridge.tsx       # The bridge object (default export): the API views and shells call; makes the coordinator on first use
-  ReactViews.ts    # The view factories by view id, and the hooks behind bindView and holdView
+  ReactViews.ts    # The view factories by view id, and the hook behind bindView
   ViewClasses.tsx  # BaseViewClass and BasePanelClass: views and panels written as classes
   types.ts         # ViewProps, ViewComponent, IViewFactory
 ```
@@ -92,7 +92,6 @@ The default export, `bridge`:
 | `createBrowserView()` | The root element: the browser view, instance 0 |
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
 | `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, binding }` |
-| `holdView(vsid)` | Hook: keeps a view the component does not draw from being collected |
 | `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event of that view. A secret one (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
@@ -108,7 +107,7 @@ Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `Vie
 
 The three texts are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
 
-`bindView` sets the binding's `forceUpdate` to repaint the component and tells the client's collector when the view enters and leaves the screen; `holdView` holds and releases a view through the same collector. Everything else delegates to the client's `ScopeCoordinator`, of which the bridge creates one per page.
+`bindView` sets the binding's `forceUpdate` to repaint the component and tells the client's collector when the view enters and leaves the screen. Everything else delegates to the client's `ScopeCoordinator`, of which the bridge creates one per page.
 
 ## Commands
 

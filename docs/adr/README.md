@@ -94,5 +94,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) | The remote views' contract is generated from the scopes | Accepted |
 | [0087](0087-the-handshake-carries-no-ping.md) | The handshake carries no `ping` | Accepted |
 | [0088](0088-a-405-says-the-methods-the-path-has.md) | A 405 says the methods the path has | Accepted |
+| [0089](0089-the-host-says-which-views-exist.md) | The host says which views exist | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
