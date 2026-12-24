@@ -1,7 +1,7 @@
 # 0072. The root of the place tree is a presenter
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md). Note (2026-12-23): the Java Store now does the same, its application keeping the root scope and the dialogs, and a released Java presenter lets its events go.
+- **Status:** Accepted. Amends [0003](0003-places-declared-by-keys-classes.md), [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md).
 
 ## Context
 
@@ -13,8 +13,6 @@ That made the root a special case everywhere:
 - The navigation had to bind the application's scope by hand when it started, so that a failure would undo what the root changed. It also had to remember whether the application had had its first `applyParameters` (`appliedBefore`), so that a first navigation that failed left the next one as the first ([0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 - The remote host had to tell the root apart from every other place, and could not name it in an address.
 
-In Java, the root is a presenter like the others. `CubePlace.root("public", RootPresenter::new)` declares it, it is the first step of every path, and `StoreApplication` is the application.
-
 ## Decision
 
 - **The root is a place like the others, with a presenter of its own.**
@@ -23,16 +21,15 @@ In Java, the root is a presenter like the others. `CubePlace.root("public", Root
   - Every path starts with the root (`path`), and `place.root` is the root of its tree.
 - **The root is the first step of every navigation.** The navigation creates its presenter, reuses it, and releases it on a failed first navigation, as it does for any other step. `CubeApplication.applyParameters` is gone, and so are the hand-made binding of the application's scope and `appliedBefore`. A first navigation that fails releases the root presenter it made, and the next one makes another, with `initialization` again.
 - **The application lists exactly one root.** `CubeApplication(places)` refuses a list with no root or with two (unless the list is empty), a repeated name, and a place of another tree. `rootPlace` is the root, and `placeOf` falls back to it for a name it does not know. `flip(place)` refuses a place of another tree.
-- **The Store, as in Java:**
+- **The Store:**
   - `StoreApplication` (package `br.com.wdc.store.presentation`) is the application. It holds the session, the user, the cart, the dialogs and the page frame's state (`rootScope`).
   - `RootPresenter` is the root's presenter, at `RootKeys.PLACE = CubeTreePlace.root("public") { app: StoreApplication -> RootPresenter(app) }`. It resumes the session on the first navigation. When the root itself is the target, it goes on to the restricted area. Otherwise, it offers the first level its content slot.
   - `StoreApplication.PLACES` lists the root too.
   - The platform applications follow the name: `RemoteStoreApplication`, `IosNativeStoreApplication`, `AndroidNativeStoreApplication`, the private `*StoreApplication` of the Compose and native web entry points (`JsStoreApplication` among them), and `StoreApplicationMock` in the tests.
-- **The root's scope is the application's (`StoreApplication.rootScope`).** In Java, `RootPresenter` makes its own `RootScope`, and the dialogs are its own too. Here the application keeps both, and the root presenter presents the application's scope:
+- **The root's scope is the application's (`StoreApplication.rootScope`).** The application keeps the root scope and the dialogs, and the root presenter presents the application's scope:
   - A view layer binds the root view before the first navigation: `RenderSlot(app.rootScope)` in Compose, `RenderSlot { scope = app.rootScope }` in the native web, `viewOf(app.rootScope)` on Android and iOS, and the remote host's content.
-  - The unexpected-error alert reaches the screen while no navigation has been accepted yet, which also happens after a first one that failed. In Java it is dropped then, because there is no root presenter.
+  - The unexpected-error alert reaches the screen while no navigation has been accepted yet, which also happens after a first one that failed. Were the scope the root presenter's, the alert would be dropped then, because there is no root presenter.
   - `app.dialogs` always exists, one per application. A dialog still needs a live presenter that asks for it and an accepted navigation, as before.
-  - Java is asked to do the same (relato 8.33).
 - **A released presenter unbinds the event codes it bound.** The root's scope outlives its presenter: a failed first navigation releases the root presenter, and the next one makes another on the same scope. A scope refuses an event code bound twice, so the released presenter's codes go with it (each `bind` of `AbstractPresenter` takes its body back when the presenter is marked released: `unbindOnRelease`, `unbindBody`), and an event never reaches a released presenter. `RootOnTheAppsScopeTest` covers it.
 
 ## Consequences

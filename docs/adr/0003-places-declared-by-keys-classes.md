@@ -5,7 +5,7 @@
 
 ## Context
 
-Navigation in the Cube goes to a *place*: a path of presenters from the root to a screen, with parameters carried in an intent and published in the address (`product?pr-id=4`). The place list used to live in a separate routes table and an enum, the parameter names were string literals spread over presenters, and a typo in a name compiled and failed at run time. The C# port of the architecture found the same weakness and solved it with keys classes (its ADR 0017); the maintainer asked for the same in all three versions.
+Navigation in the Cube goes to a *place*: a path of presenters from the root to a screen, with parameters carried in an intent and published in the address (`product?pr-id=4`). The place list used to live in a separate routes table and an enum, the parameter names were string literals spread over presenters, and a typo in a name compiled and failed at run time. Keys classes solve that weakness, and the maintainer asked for them.
 
 ## Decision
 

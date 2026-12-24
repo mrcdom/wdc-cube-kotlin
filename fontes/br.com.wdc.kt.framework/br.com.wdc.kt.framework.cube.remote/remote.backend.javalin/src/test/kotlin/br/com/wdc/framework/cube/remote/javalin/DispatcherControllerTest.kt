@@ -184,7 +184,7 @@ class DispatcherControllerTest {
 
     @Test
     fun aClientUnderAContext_isServedAsOneAtTheRoot() {
-        // as in the Java framework: the socket also answers under each context it is given
+        // the socket also answers under each context it is given
         val client = Client(route = "/ctx/dispatcher")
         assertTrue(""""requestId":0""" in client.start())
         assertNotNull(app(), "the session is made")

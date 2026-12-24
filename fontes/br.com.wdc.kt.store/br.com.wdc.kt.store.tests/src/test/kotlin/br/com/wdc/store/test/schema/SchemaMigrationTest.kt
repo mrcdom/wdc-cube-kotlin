@@ -94,9 +94,9 @@ class SchemaMigrationTest {
         }
     }
 
-    /** The unique and foreign keys are named as in the Java Store: `UK_`/`FK_` and the tables' whole names. */
+    /** The unique and foreign keys are named `UK_`/`FK_` and the tables' whole names. */
     @Test
-    fun theKeys_areNamedAsInTheJavaStore() {
+    fun theKeys_areNamedByKindAndWholeTable() {
         newDatabase().use { fresh ->
             DBCreate().withConnection(fresh).withSkipReset().run()
             val keys = fresh.rows(

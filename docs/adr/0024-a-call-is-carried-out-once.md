@@ -5,7 +5,7 @@
 
 ## Context
 
-Between an HTTP client and the REST API a request or its response may be lost. Two ways a call could then be carried out other than once (found in the Java version by injecting such losses, and present here):
+Between an HTTP client and the REST API a request or its response may be lost. Two ways a call could then be carried out other than once (found by injecting such losses; both are present here):
 
 - **A write made twice.** An HTTP client may send a call again on its own when the connection it reused drops before the response: OkHttp did, by default, and a browser does too. The server may have carried the first copy out. An insert was then made twice — in a transaction that committed — and the client was told it succeeded.
 - **A transaction nobody can finish.** The server named a remote transaction in the answer to `POST /api/tx/begin`. When that answer was lost, the transaction stayed open with an id the client never learned: it held a pooled connection until the sweep rolled it back, and every write of that client outside a transaction got the lost-header guard's 409 meanwhile.

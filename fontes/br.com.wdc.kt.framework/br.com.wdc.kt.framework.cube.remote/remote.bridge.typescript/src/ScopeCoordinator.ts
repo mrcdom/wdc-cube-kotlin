@@ -40,8 +40,8 @@ export type BridgeOptions = {
   /** The alert shown when the browser cannot make the key pair of the connection ({@link INSECURE_MESSAGE} by default). */
   insecureMessage?: string
   /**
-   * The channel's cryptography: by default Web Crypto where the page has it, else the pure JavaScript one (as in the
-   * Java framework; the conformance runs each fixture with both).
+   * The channel's cryptography: by default Web Crypto where the page has it, else the pure JavaScript one (the
+   * conformance runs each fixture with both).
    */
   channelCrypto?: ChannelCrypto
 }
@@ -123,7 +123,7 @@ export class ScopeCoordinator {
     this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
-    // each storage's secure view ciphers its values where it keeps them, as the Kotlin and the Java ones do
+    // each storage's secure view ciphers its values where it keeps them
     const secure = new EncryptedLocalStorage(storageNamespace)
     const sessionSecure = new EncryptedLocalStorage(storageNamespace, sessionStorage)
     this.sessionStore = new SessionStorageClientStorage(storageNamespace, () => sessionSecure)

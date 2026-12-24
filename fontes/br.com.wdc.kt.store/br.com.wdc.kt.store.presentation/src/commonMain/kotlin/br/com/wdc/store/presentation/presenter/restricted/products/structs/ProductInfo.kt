@@ -16,7 +16,7 @@ data class ProductInfo(
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
         json.name("id").value(id)
-        // a null is left out, as in Java: a structure arrives whole, so absent and null read the same
+        // a null is left out: a structure arrives whole, so absent and null read the same
         image?.let { json.name("image").value(it) }
         name?.let { json.name("name").value(it) }
         description?.let { json.name("description").value(it) }

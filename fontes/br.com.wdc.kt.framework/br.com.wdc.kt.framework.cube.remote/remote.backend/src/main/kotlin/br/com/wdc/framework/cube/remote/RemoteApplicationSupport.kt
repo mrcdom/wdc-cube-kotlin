@@ -83,7 +83,7 @@ class RemoteApplicationSupport(
 
         /**
          * The id of the client component that draws a scope of [type]: the `CLASS_ID` it declares, a `const val` of its
-         * companion, as in the Java framework.
+         * companion.
          */
         fun classIdOf(type: Class<*>): String = CLASS_IDS.get(type)
     }
@@ -167,7 +167,7 @@ class RemoteApplicationSupport(
     @Volatile
     private var lastClientAddress: String? = null
 
-    /** [clientAddress], or `127.0.0.1` when there is none, as in the Java framework: for the log. */
+    /** [clientAddress], or `127.0.0.1` when there is none: for the log. */
     val clientIp: String get() = clientAddress ?: "127.0.0.1"
 
     /**
@@ -629,7 +629,7 @@ class RemoteApplicationSupport(
     /**
      * Sends the views that changed outside the answer to a client message (the registry's flush), with the id of the
      * last request answered: the client never takes it for the answer to one still running. While a message's events
-     * run, it sends what they changed so far — an action's progress, as in the Java version — with the address and
+     * run, it sends what they changed so far — an action's progress — with the address and
      * `pending`, as any message, but without the derived fields, which the answer computes. Outside a message, what
      * changed goes at once too, also while an action no message started holds the turn (a load's answer): the business
      * tells its status as it happens. Only the derived fields, the presenters' code, wait for the turn
@@ -830,7 +830,7 @@ class RemoteApplicationSupport(
 
         // what the user typed, before the events — as an action of the application: never in the middle of a navigation
         // that runs as one, which a failure would undo along with what the user typed. A message with no form data (the
-        // keep-alive) syncs nothing, and does not wait for the turn of the actions, as in the Java framework
+        // keep-alive) syncs nothing, and does not wait for the turn of the actions
         if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) app.runAction { syncForms(request) }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()

@@ -353,7 +353,7 @@ class LoginScope : Scope() {
 
 The view calls the event with what the user typed, inside its own launch: `safeCall { scope.onEnter(userName, password) }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
 
-Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`RootKeys.PLACE`, the place `public`) is a presenter like the others, `RootPresenter`, and the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**, as in the Java version: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
+Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`RootKeys.PLACE`, the place `public`) is a presenter like the others, `RootPresenter`, and the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
 
 | Route                     | Steps                            |
 |---------------------------|----------------------------------|
@@ -481,7 +481,7 @@ graph TB
     style PUNF fill:#ffa726,color:#000
 ```
 
-A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)`, as the Java framework's do ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `UnauthenticatedException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes.
+A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)` ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `UnauthenticatedException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes.
 
 ### Handling Strategy
 

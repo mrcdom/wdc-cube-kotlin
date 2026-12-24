@@ -1,17 +1,15 @@
 # 0088. A 405 says the methods the path has
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-reads-as-the-java-one.md)
+- **Status:** Accepted; amends [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md)
 
 ## Context
 
-Under the prefix of `actions(…)`, a path that a route has under another method gets `405 api.METHOD_NOT_ALLOWED`. HTTP asks a 405 to carry an `Allow` header with the methods the resource has. Kotlin's 405 had none, and the KDoc of `answerUnmatchedUnder` said so.
-
-In the 8.39 round, the two frameworks agreed to send it together (item 2.9). Java sends the methods its action routes have for the path, sorted (`TreeSet`): `Allow: GET, POST`.
+Under the prefix of `actions(…)`, a path that a route has under another method gets `405 api.METHOD_NOT_ALLOWED`. HTTP asks a 405 to carry an `Allow` header with the methods the resource has. The library's 405 had none, and the KDoc of `answerUnmatchedUnder` said so.
 
 ## Decision
 
-**The 405 that the library answers carries `Allow`, with the methods its routes have for the path, in uppercase, in alphabetical order, separated by `, `,** as in Java. `RestApi.allowedMethods(path)` computes them from the API's routes, and the route that answers the unmatched paths under a prefix sets the header before it throws `api.METHOD_NOT_ALLOWED`. When no route has the path, the answer stays `404 api.NOT_FOUND`, without the header.
+**The 405 that the library answers carries `Allow`, with the methods its routes have for the path, in uppercase, in alphabetical order, separated by `, `** (`Allow: GET, POST`). `RestApi.allowedMethods(path)` computes them from the API's routes, and the route that answers the unmatched paths under a prefix sets the header before it throws `api.METHOD_NOT_ALLOWED`. When no route has the path, the answer stays `404 api.NOT_FOUND`, without the header.
 
 ## Consequences
 

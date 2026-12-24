@@ -1,7 +1,7 @@
 # 0073. Events are declared by the scope, and the presenter binds them
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0004](0004-actions-are-guarded-scope-fields.md). Note ([0087](0087-the-handshake-carries-no-ping.md)): the Java framework no longer has a protocol `ping`; its keep-alive is event 2, bound unguarded, as here. Note (2026-12-23): Java's events now go through the presenter's `onActionFailure`, and a released Java presenter unbinds them and runs nothing. Since [0078](0078-the-core-reads-as-the-java-one-in-five-small-points.md), Kotlin has `EventOf3`; since [0081](0081-the-stores-screens-and-schema-read-as-the-java-ones.md), the login's form names are `p.userName` and `p.password`; since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), the Kotlin clients' event codes are generated. The delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md)).
+- **Status:** Accepted. Amends [0004](0004-actions-are-guarded-scope-fields.md). Since [0078](0078-five-small-points-of-the-core.md), there is `EventOf3`; since [0081](0081-the-stores-screens-and-schema-take-clearer-names.md), the login's form names are `p.userName` and `p.password`; since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), the clients' event codes are generated. The delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept.md)).
 
 ## Context
 
@@ -9,7 +9,6 @@ Since [0004](0004-actions-are-guarded-scope-fields.md), an action was a plain `v
 
 - The contract of a scope with its remote client (which codes it takes, and the values each carries) was written in the presenter, away from the scope it belongs to, and a segment's needed a `target`.
 - A value the event could not carry in its form data came by sync into a field of the scope, and the action read it from there. The login's password was such a field (`var password by field(null, sent = false)`): deciphered on sync, it stayed in the scope after the sign-in, for as long as the login lived.
-- The Java framework already declares the events in the scope (its ADR 0045): the two frameworks are to be the same architecture.
 
 ## Decision
 
@@ -36,23 +35,19 @@ val onEnter = eventOf2(1, FormParam.asString("userName"), FormParam.ciphered("pa
 
 ## Consequences
 
-- On the server, the scope is the one place where an event's code and the names of its values are written, next to the field the view calls; the presenter binds what it does and reads the same for every technology. The clients still write the codes by hand (`const ON_ENTER = 1`): Kotlin has no generator of the clients' contract, as Java's `GenerateViewContract` is.
+- On the server, the scope is the one place where an event's code and the names of its values are written, next to the field the view calls; the presenter binds what it does and reads the same for every technology. The clients still write the codes by hand (`const ON_ENTER = 1`): there is no generator of the clients' contract.
 - The password the user types lives only as long as the sign-in call: no scope, journal, JSON write or log line sees it.
 - A released presenter's events do nothing: a view still on screen after its presenter went (a stale click) runs nothing. A remote client that fires an event of the presenter's own scope makes a `ClientInputException`; one of a segment runs nothing.
 - An event's field cannot be reassigned (`val`), and an event cannot be bound twice.
 - The views changed only where they wrote the password into the scope: the four local login views now pass it to `onEnter`. The wire did not change: the remote client still sends the user name and the ciphered password as form fields of the view.
 
-### Where Kotlin differs from Java
+### Notes on the design
 
-- **The guard is the presenter's.** In Java the event runs the application's guard (`alertUnexpectedError`), found up the scope's owners when it runs, so a presenter cannot handle its events' failures; here `bind` is a member of the presenter, and a failure goes through its `onActionFailure`, as an action's always did. This is the solution both should have (reported to Java).
-- **Unbinding on release** exists only here; in Java, outside an accepted navigation only the application's release lets presenters go, and a root scope kept by the application is reported as a case to look at.
-- **`bindUnguarded`**: Java's keep-alive is a protocol `ping`, handled before any event (its `BrowserScope` declares an event 2, bound guarded, that its clients do not send); here the keep-alive is event 2, bound unguarded.
-- **The login's form names** are `userName` and `password` here, `p.userName` and `p.password` in Java's Store: a difference of the two Stores' view contracts, left for the final comparison of the two frameworks.
-- **A released presenter runs nothing** here; in Java an event's guard does not look at the presenter.
-- Java generates its clients' event codes from the declared events (`GenerateViewContract`, `DeclaredEvents`); Kotlin's clients write them by hand.
-- Java also has `EventOf3`; no Kotlin scope needs three values.
+- **The guard is the presenter's.** `bind` is a member of the presenter, and a failure goes through its `onActionFailure`, as an action's always did. A guard of the application, found up the scope's owners when the event runs, would leave a presenter unable to handle its events' failures.
+- **`bindUnguarded`**: the keep-alive is event 2, bound unguarded, not a protocol message handled apart.
+- There was no `EventOf3` here: no scope needed three values (it came with [0078](0078-five-small-points-of-the-core.md)).
 
 ## Alternatives considered
 
-- **Keep the actions as `var`s bound with their codes in the presenter**, and only clear the password after the sign-in: smaller, but the contract stays in the presenter, the password still passes through the scope (and its journal), and the two frameworks keep two designs.
-- **The event guards itself with the application's guard**, as in Java: no member extension needed, but a presenter could not handle the failures of its own events.
+- **Keep the actions as `var`s bound with their codes in the presenter**, and only clear the password after the sign-in: smaller, but the contract stays in the presenter, and the password still passes through the scope (and its journal).
+- **The event guards itself with the application's guard**: no member extension needed, but a presenter could not handle the failures of its own events.

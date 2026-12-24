@@ -82,7 +82,7 @@ class HttpActionRunnerRenewalTest {
 
     @Test
     fun a401WithoutTheCode_isNotRenewed() = runTest {
-        // a proxy's or the pipeline's 401: no code says the token expired, so nothing is renewed (as in Java)
+        // a proxy's or the pipeline's 401: no code says the token expired, so nothing is renewed
         val session = FakeSession("old", renewsTo = listOf("new"))
         val runner = HttpActionRunner(object : ActionTransport {
             override suspend fun send(call: ApiCall) = ApiAnswer(401, "<html>Unauthorized</html>".encodeToByteArray())

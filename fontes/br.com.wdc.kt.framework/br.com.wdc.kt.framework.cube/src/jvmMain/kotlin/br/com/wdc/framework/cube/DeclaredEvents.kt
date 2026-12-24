@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The events a scope class declares, each with the property that holds it, for whoever generates the clients' side of
  * the contract. The scope is made once per class, with no arguments, and each of its properties that holds an event it
  * declared is read. The framework's dialogs ([ConfirmScope], [AlertScope]) take their values in the constructor, so
- * they are made with placeholders. This is a JVM tool, as in the Java framework: a running application never needs it,
+ * they are made with placeholders. This is a JVM tool: a running application never needs it,
  * since the scope keeps its own events.
  */
 object DeclaredEvents {
@@ -79,8 +79,7 @@ object DeclaredEvents {
 /**
  * The fields a scope class declares with `prop`, `keptProp` or `scopes`, for whoever generates the clients' side of
  * the contract: their names in declaration order, whether each goes to a remote view, and whether it is a list of
- * scopes. In Kotlin a scope's field is private to the framework, so this takes the place of reading Java's public
- * `Prop` fields. A JVM tool, as [DeclaredEvents].
+ * scopes. A scope's field is private to the framework, so this is how a tool reads them. A JVM tool, as [DeclaredEvents].
  */
 object DeclaredProps {
 

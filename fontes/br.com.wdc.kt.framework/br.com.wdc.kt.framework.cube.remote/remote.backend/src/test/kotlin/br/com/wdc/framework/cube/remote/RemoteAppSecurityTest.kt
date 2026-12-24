@@ -54,7 +54,7 @@ class RemoteAppSecurityTest {
         val secret = ByteArray(32) { it.toByte() }
         val one = RemoteAppSecurity(secret)
         val other = RemoteAppSecurity(secret.copyOf())
-        // what another instance — or the Java framework — given the same secret, computes: HMAC-SHA256 of
+        // what another instance given the same secret computes: HMAC-SHA256 of
         // "address\n" and the address, its first 16 bytes, in Base62
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
         val expected = Base62.encodeToString(mac.doFinal("address\nhome?pr-id=1".toByteArray()).copyOf(16))

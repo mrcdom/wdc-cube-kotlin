@@ -47,7 +47,7 @@ object QueryStringParser {
     }
 
     /**
-     * Reads `name=value` pairs joined by `&` into [url]'s parameters, as the Java framework does: on the UTF-8 bytes of
+     * Reads `name=value` pairs joined by `&` into [url]'s parameters: on the UTF-8 bytes of
      * [data], `+` is a space and `%` with two hex digits is a byte; a `%` not followed by two hex digits, as in an
      * address typed by hand or cut short, stands for itself. Each name and value is read as UTF-8 once decoded.
      */

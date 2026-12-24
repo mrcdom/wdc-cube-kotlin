@@ -1,7 +1,7 @@
 # 0089. The host says which views exist
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amended by [0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md): the TypeScript collector hears `unmount(vsid)`, and neither collector drops the browser's view
+- **Status:** Accepted; amended by [0097](0097-the-typescript-bridges-names-are-the-clearest.md): the TypeScript collector hears `unmount(vsid)`, and neither collector drops the browser's view
 
 ## Context
 
@@ -12,11 +12,11 @@ The client keeps a binding (scope and listeners) for each view the host sends. T
 
 These are two criteria for the same question. The collection by time could drop a view the host still had and could send again, with only a patch (ADR 0083). The client then had no base to apply it to. The holds existed only to stop that, and each technology had to remember to call them.
 
-In the 8.39 round, Java ported the client collector without the timed collection (its item 4.1). The server is the authority on which views exist, and the client drops only what the server told it to drop. Kotlin agrees.
+The server is the authority on which views exist, so the client should drop only what the server told it to drop.
 
 ## Decision
 
-**The client drops a view's binding only when the host releases it.** A released view goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves the screen without being released stays: the host may still send it, and show it again. This is the same in the TypeScript bridge and the Kotlin bridge, and the same as in Java's clients.
+**The client drops a view's binding only when the host releases it.** A released view goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves the screen without being released stays: the host may still send it, and show it again. This is the same in the TypeScript bridge and the Kotlin bridge.
 
 What goes away:
 

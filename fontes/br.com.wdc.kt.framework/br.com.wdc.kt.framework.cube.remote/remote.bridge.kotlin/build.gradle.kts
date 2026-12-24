@@ -19,7 +19,7 @@ kotlin {
             // the pure JavaScript cryptography of a page on plain HTTP, which has no Web Crypto: the same packages and
             // versions as the TypeScript bridge's
             implementation(npm("@noble/curves", "1.9.7"))
-            // 1.8.0, the one @noble/curves 1.9.7 pins: a single copy in the bundle, the version Java resolves
+            // 1.8.0, the one @noble/curves 1.9.7 pins: a single copy in the bundle
             implementation(npm("@noble/hashes", "1.8.0"))
             implementation(npm("@noble/ciphers", "^1.2.0"))
         }

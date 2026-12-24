@@ -1,6 +1,5 @@
 /**
- * The key of the secure storage, shared by the pages of one origin. Follows the Java framework's test of the same
- * name.
+ * The key of the secure storage, shared by the pages of one origin.
  */
 import { IDBFactory } from 'fake-indexeddb'
 import 'fake-indexeddb/auto'

@@ -5,13 +5,13 @@
 
 ## Context
 
-This project is a reference architecture: people read it to build their own applications. The architecture documents in [docs/](../README.md) describe how the code works today, but not why it is that way, nor what was weighed and turned down. Several decisions were deliberate departures from the Java version of the same architecture, or from common practice, and were at risk of being "fixed" back by someone who did not know the reason.
+This project is a reference architecture: people read it to build their own applications. The architecture documents in [docs/](../README.md) describe how the code works today, but not why it is that way, nor what was weighed and turned down. Several decisions were deliberate departures from common practice, and were at risk of being "fixed" back by someone who did not know the reason.
 
 ## Decision
 
 Significant decisions are recorded here, one per file, numbered, in the shape of Michael Nygard's architecture decision records: context, decision, consequences, and the alternatives that were considered. The records are in US English, like the rest of the repository. They link to the architecture documents for details instead of repeating them.
 
-A decision is significant when it shapes the code that adopters write, when it costs something that has to be accepted knowingly, or when it departs from the Java version or from what a reader would expect.
+A decision is significant when it shapes the code that adopters write, when it costs something that has to be accepted knowingly, or when it departs from what a reader would expect.
 
 ## Consequences
 

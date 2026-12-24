@@ -128,7 +128,7 @@ class RemoteProtocolTest {
 
     @Test
     fun theAlert_carriesOnlyTheCause_andWhatFailedStaysInTheLog() {
-        // as in the Java framework: the client words the alert; its only argument is the cause's message
+        // the client words the alert; its only argument is the cause's message
         hello()
         send(mapOf("requestId" to 1.0))
         app.alertUnexpectedError(Log.getLogger("test"), "Buying a product", IllegalStateException("connection refused"))

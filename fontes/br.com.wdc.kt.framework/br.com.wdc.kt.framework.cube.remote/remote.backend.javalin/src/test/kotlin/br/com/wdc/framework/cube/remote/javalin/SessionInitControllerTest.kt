@@ -49,7 +49,7 @@ class SessionInitControllerTest {
 
     @Test
     fun aPageUnderAContext_asksThere_asAtTheRoot() {
-        // as in the Java framework: the route also answers under each context it is given
+        // the route also answers under each context it is given
         idOf(http.send(request("/ctx/api/session/init"), HttpResponse.BodyHandlers.ofString()))
     }
 }

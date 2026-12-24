@@ -7,12 +7,12 @@
 
 The Store's presenters call the server's actions through the helpers of `StoreActionCalls.kt`, and an action that fails answers an `ApiException` with a code. The helpers then turned some codes into exceptions of the domain before a presenter saw them: `api.SESSION_EXPIRED` became an `UnauthenticatedException`, `api.UNAVAILABLE` an `OfflineException`, `api.TOO_MANY_REQUESTS` a `TooManyRequestsException`, and the checkout's `purchase.INVALID_ITEM` an `InvalidCartItemException`. So a presenter caught two kinds of failure, and the same condition had two forms: the code on the wire, and an exception made only to be caught.
 
-The Java framework's presenters read the code: `caught.is(Api.Error.UNAVAILABLE)`. The comparison of 2026-12-23 found the difference, and that it is not the platform's. The project owner chose Java's form for both.
+A presenter can read the code instead, which gives one form for each condition. The project owner chose that form.
 
 ## Decision
 
-- **A presenter reads an action's failure by its code.** The helpers let the action's `ApiException` through, and a presenter asks it `caught.hasApiError(Api.Error.UNAVAILABLE)` (an extension of `Throwable` that also checks the type; Java's `is` is a method of `ApiException`) or reads `caught.error` in a `when`. The seconds to wait of `api.TOO_MANY_REQUESTS` are its `seconds` parameter.
-- **What stays the presentation's own:** `ProductNotFoundException` and `PurchaseNotFoundException`, for a product or a purchase that does not exist (a navigation fails with them, and the price change and the cart's restore catch the first), as in Java.
+- **A presenter reads an action's failure by its code.** The helpers let the action's `ApiException` through, and a presenter asks it `caught.hasApiError(Api.Error.UNAVAILABLE)` (an extension of `Throwable` that also checks the type) or reads `caught.error` in a `when`. The seconds to wait of `api.TOO_MANY_REQUESTS` are its `seconds` parameter.
+- **What stays the presentation's own:** `ProductNotFoundException` and `PurchaseNotFoundException`, for a product or a purchase that does not exist (a navigation fails with them, and the price change and the cart's restore catch the first).
 - **The domain's exceptions stay the server's.** `UnauthenticatedException`, `OfflineException` and `TooManyRequestsException` are what a domain implementation throws, and the server's invoker turns them into these codes; the presentation no longer makes them. `InvalidCartItemException`, a class of the Store's domain that only the presentation made, is gone.
 - `StoreApplication.alertUnexpectedError` passes over an `api.SESSION_EXPIRED` once the user is signed out, as it did for the exception.
 

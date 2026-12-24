@@ -8,10 +8,10 @@ One folder per language under [`catalog/`](catalog/), each with flat JSON object
 
 | File | What |
 |---|---|
-| `catalog/<language>/common.json` | the texts every technology shows: the same keys and texts as the Java Store's `common.json`, so the two can be compared file against file |
+| `catalog/<language>/common.json` | the texts every technology shows |
 | `catalog/<language>/kotlin.json` | the texts only the Kotlin views show |
 
-The languages are `en-US`, the default, and `pt-BR`. A key in two files of a language is refused. Keys are grouped by screen or area, as in the Java Store: `app.*`, `login.*`, `home.*`, `product.*`, `cart.*`, `receipt.*`, `quantity.*`, `dialog.*`, `alert.*` and `connection.*` (the remote clients' shell), `error.<screen>.*` (what the presenters report), `apiError.*` (an action's failure, by its code: `apiError.<subject>.<name>`, [ADR 0053](../../../docs/adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), `format.*` (the language's formats). Prices stay in dollars in every language.
+The languages are `en-US`, the default, and `pt-BR`. A key in two files of a language is refused. Keys are grouped by screen or area: `app.*`, `login.*`, `home.*`, `product.*`, `cart.*`, `receipt.*`, `quantity.*`, `dialog.*`, `alert.*` and `connection.*` (the remote clients' shell), `error.<screen>.*` (what the presenters report), `apiError.*` (an action's failure, by its code: `apiError.<subject>.<name>`, [ADR 0053](../../../docs/adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), `format.*` (the language's formats). Prices stay in dollars in every language.
 
 A placeholder is `{name}`, shown as it is, or `{name,type}`, formatted by the view in the user's language ([ADR 0076](../../../docs/adr/0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md)):
 
@@ -39,7 +39,7 @@ A value that does not read as its type shows as it is.
 
 ## Adding a text or a language
 
-- **A text:** add the key to the same file of every language (`common.json` if the Java Store shows it too, and then to the Java Store's as well; `kotlin.json` if not), run the task, commit the catalog and the generated files.
+- **A text:** add the key to the same file of every language (`common.json` if every technology shows it, `kotlin.json` if only the Kotlin views do), run the task, commit the catalog and the generated files.
 - **A language:** add `catalog/<tag>/` with every key (the test says which are missing), run the task. `Language.of` picks it for the platforms' tags of that language (`pt-BR`, `pt_BR`, `pt`).
 
 ## Who translates

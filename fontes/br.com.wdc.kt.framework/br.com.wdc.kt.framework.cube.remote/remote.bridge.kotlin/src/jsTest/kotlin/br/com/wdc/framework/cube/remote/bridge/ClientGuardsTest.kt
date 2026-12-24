@@ -7,7 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** What the client takes and refuses, as the TypeScript bridge and the Java framework's do (ADR 0083). */
+/** What the client takes and refuses, as the TypeScript bridge does (ADR 0083). */
 class ClientGuardsTest {
 
     /** A session scope in memory that gives its entries to the host, as the browser's does. */

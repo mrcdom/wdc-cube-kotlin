@@ -1,7 +1,7 @@
 # 0062. A value set again equal is no change, and a field is drawn again alone
 
 - **Date:** 2026-12-22
-- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md). Follows the Java framework's ADR 0056 ("A value set again equal is no change, and a prop is drawn again alone"). Since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), Kotlin generates a view contract too; the structure test still finds the scopes in the presentation's sources. Since [0096](0096-the-core-and-the-remote-view-follow-javas-on-what-is-not-platform.md), `touch` and `setSilently` refuse a field of another scope; since [0101](0101-a-dialogs-answer-is-guarded-and-the-journal-ends-at-the-commit.md), `touch` marks the field as being stamped first and `setSilently` refuses a field that ever held a scope
+- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md). Since [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), a view contract is generated; the structure test still finds the scopes in the presentation's sources. Since [0096](0096-the-core-and-the-remote-view-take-the-better-form.md), `touch` and `setSilently` refuse a field of another scope; since [0101](0101-a-dialogs-answer-is-guarded-and-the-journal-ends-at-the-commit.md), `touch` marks the field as being stamped first and `setSilently` refuses a field that ever held a scope
 
 ## Context
 
@@ -20,17 +20,17 @@ Since [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md), a scope goes as a
 
 - A load that brings back what the screen shows changes no field: the scope has nothing to patch.
 - A value shown again costs its field, not the scope.
-- The Store has no use for `touch` today: it calls `changed()` nowhere, and the toast shown again with the same message is told apart by `RootScope.errorSeq` ([0041](0041-an-unexpected-error-is-a-counted-toast.md)). The Java Store touches its session-ended message; the Kotlin Store shows none. `touch` is the framework's answer for an application without such a counter.
+- The Store has no use for `touch` today: it calls `changed()` nowhere, and the toast shown again with the same message is told apart by `RootScope.errorSeq` ([0041](0041-an-unexpected-error-is-a-counted-toast.md)). `touch` is the framework's answer for an application without such a counter.
 - Tests:
   - `ScopePatchTest.aTouchedField_goesAlone_withTheValueItHolds`;
   - `ScopeStructEqualityTest`: every structure a scope carries is equal by value; a list of equal products loaded again is no change; a product whose price changed is one;
   - `StoreWorkflowTest.aPurchase_loadsTheProductsAgain_andTheSameProductsAreNoChange`.
   - Without the `data` of `ProductInfo`, the structure test and the workflow test fail; that is also what shows the workflow test's reload happens (an equal list kept is not told apart from no reload).
 
-## Differences from the Java framework
+## Notes on the design
 
-- Java's `Prop.touch()` is a method of the prop. A Kotlin field is a property delegate with no handle of its own, so `touch` is a method of the scope that takes the property, as `setSilently` does.
-- The Java test finds the structures through its generated view contract; Kotlin has none, so the test reads the scopes' getters.
+- A field is a property delegate with no handle of its own, so `touch` is a method of the scope that takes the property, as `setSilently` does.
+- The structure test finds the structures through the scopes' getters, not through a generated view contract.
 
 ## Alternatives considered
 

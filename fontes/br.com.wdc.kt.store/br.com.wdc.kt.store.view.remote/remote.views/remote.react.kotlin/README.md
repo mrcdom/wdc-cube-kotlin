@@ -8,8 +8,8 @@ scopes over a WebSocket; this client only paints them and sends back what the us
 (events). It knows the protocol — vids, field names, event codes — and nothing else: no presenters, no domain, no
 persistence.
 
-It is the Kotlin counterpart of the TypeScript client ([`remote.react.typescript`](../remote.react.typescript/)) and of the
-Java version's TeaVM client: same screens, the same text catalog (`:store-i18n`), in en-US or pt-BR, same protocol, so the same server drives any of them.
+It is the Kotlin counterpart of the TypeScript client ([`remote.react.typescript`](../remote.react.typescript/)):
+same screens, the same text catalog (`:store-i18n`), in en-US or pt-BR, same protocol, so the same server drives either of them.
 
 It builds on the framework modules [`:framework-cube-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.kotlin/) and [`:framework-cube-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.kotlin.react/)
 (`RemoteBridge`, `RemoteScope`, and the React bindings `RemoteViews`, `useView`, `remoteView`), which do the
@@ -32,7 +32,7 @@ val CartItemView = FC<RemoteViewProps> { props ->
 ([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)): one file per
 scope under `contract/` (`XState`, the scope's fields, typed, with the scope's KDoc; `XEmitter`, one function per event,
 which sets the event's form values and sends its code, `submitSilent` for an event the scope marks silent, and the
-scope's `CLASS_ID`). One file holds the scopes of one source file (`HomeScope.kt` has the Home and its two panels). No Store view writes an event code, a form field name or a scope field name by hand; the browser view (`BrowserView.kt`) is the exception, because its scope is the remote layer's, not the Store's, and the contract holds the Store's scopes, as in Java. After a scope
+scope's `CLASS_ID`). One file holds the scopes of one source file (`HomeScope.kt` has the Home and its two panels). No Store view writes an event code, a form field name or a scope field name by hand; the browser view (`BrowserView.kt`) is the exception, because its scope is the remote layer's, not the Store's, and the contract holds the Store's scopes. After a scope
 changes, `./gradlew :store-scripts:generateViewContract` writes the contract again; `ViewContractTest` fails while the
 committed files differ from the scopes.
 

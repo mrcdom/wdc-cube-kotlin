@@ -1,11 +1,11 @@
 # 0011. The remote channel: a key agreed per connection, signatures by HMAC
 
 - **Date:** 2026-11-25
-- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md)). The key is no longer random per process: each host is given its own ([0069](0069-a-remote-host-signs-with-the-key-it-is-given.md)). A page without Web Crypto (plain HTTP) makes the same key with a pure JavaScript cryptography, instead of being refused ([0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)). Signatures are of `<purpose>\n<text>`, cut to 16 bytes, as in the Java framework ([0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)).
+- **Status:** Accepted. The page no longer gets its session id in a cookie: each tab asks for its own ([0058](0058-each-tab-asks-for-its-own-session-id.md)). The key is no longer random per process: each host is given its own ([0069](0069-a-remote-host-signs-with-the-key-it-is-given.md)). A page without Web Crypto (plain HTTP) makes the same key with a pure JavaScript cryptography, instead of being refused ([0075](0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)). Signatures are of `<purpose>\n<text>`, cut to 16 bytes ([0083](0083-details-of-the-remote-host-and-clients.md)).
 
 ## Context
 
-The remote view sends some values ciphered on top of TLS, such as the password typed in the login form, and the server signs session ids and the addresses it returns for the history. The original scheme, inherited from the Java version, was weak on every count:
+The remote view sends some values ciphered on top of TLS, such as the password typed in the login form, and the server signs session ids and the addresses it returns for the history. The original scheme was weak on every count:
 
 - the key exchange was textbook RSA (no padding) with a key of about 250 bits from a cookie;
 - signatures used RSA-512 and MD5;
@@ -26,7 +26,6 @@ The three ends change together: the backend, both bridges (Web Crypto in the bro
 - Forward secrecy: a recorded session cannot be opened later, even with the server's secrets.
 - Requests queued before the handshake answer wait for it.
 - A breaking change of the wire for any other client of the protocol.
-- The Java version still has the old scheme.
 
 ## Alternatives considered
 

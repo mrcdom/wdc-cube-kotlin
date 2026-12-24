@@ -28,8 +28,7 @@ import kotlin.streams.toList
 
 /**
  * Generates the remote views' contract for both React clients from the presentation's scopes: what each scope sends
- * to the client, typed, and how a view sends each of its events. It is the port of the Java framework's
- * `GenerateViewContract`.
+ * to the client, typed, and how a view sends each of its events.
  *
  * For each scope with a `CLASS_ID` it writes:
  * - the scope's state as the wire carries it ([Scope.write]): each field with its type and its KDoc, a scope it holds

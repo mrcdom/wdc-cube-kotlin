@@ -15,7 +15,7 @@ data class ReceiptItem(
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
         json.name("id").value(id)
-        description?.let { json.name("description").value(it) } // a null is left out, as in Java
+        description?.let { json.name("description").value(it) } // a null is left out
         json.name("value").value(value)
         json.name("quantity").value(quantity.toLong())
         json.endObject()

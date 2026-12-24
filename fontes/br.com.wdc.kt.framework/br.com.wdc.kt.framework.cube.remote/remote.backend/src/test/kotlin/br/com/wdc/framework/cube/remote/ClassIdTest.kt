@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * Each scope declares the id of the client component that draws it (`CLASS_ID`), as in the Java framework. Two classes
+ * Each scope declares the id of the client component that draws it (`CLASS_ID`). Two classes
  * with one id would be drawn by the same component, and nothing would tell until the screen showed: the session refuses
  * the second class when it is drawn, naming both. A scope that declares no id is refused the same way.
  */

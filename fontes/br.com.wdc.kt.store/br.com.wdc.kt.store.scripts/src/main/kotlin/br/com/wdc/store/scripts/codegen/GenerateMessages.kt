@@ -15,7 +15,7 @@ import java.nio.file.Path
  * - `messages.ts`, in the TypeScript remote client: the same, for TypeScript.
  *
  * A language is a folder: `en-US`, the default, and the others. Its files are flat objects, key → text, merged into one
- * catalog: `common.json`, the texts every technology shows, the same keys and texts as the Java Store's, and
+ * catalog: `common.json`, the texts every technology shows, and
  * `kotlin.json`, those only the Kotlin views show; a key in two files of a language is refused. A placeholder is
  * `{name}` or `{name,type}`, the type one of [TYPES]; the accessors and the factories take a parameter of its type
  * (`Number`, `LocalDate`, `Instant`, a message). Every language must have the same keys, and each key the same
@@ -133,7 +133,7 @@ object GenerateMessages {
         "date" -> "LocalDate" to "MessageArgs.date($name)"
         "datetime" -> "Instant" to "MessageArgs.dateTime($name)"
         "message" -> "Message" to name
-        // a message given for a text travels nested, as in the Java Store; anything else as its text
+        // a message given for a text travels nested; anything else as its text
         else -> "Any" to "($name as? Message ?: $name.toString())"
     }
 
@@ -380,7 +380,7 @@ object GenerateMessages {
         appendLine()
         appendLine("/**")
         appendLine(" * A number as a plain decimal, without exponent or trailing zeros (`12345678.5`, `0.0001`), as `MessageArgs.number`")
-        appendLine(" * and the Java Store write it: the digits of its shortest text, its exponent moved into the point.")
+        appendLine(" * writes it: the digits of its shortest text, its exponent moved into the point.")
         appendLine(" */")
         appendLine("function plainNumber(value: number): string {")
         appendLine("  const text = String(value)")

@@ -64,7 +64,7 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
         handler = 0
     }
 
-    /** Takes the attempt off the browser view, and draws it again only when one was shown (as in the Java framework). */
+    /** Takes the attempt off the browser view, and draws it again only when one was shown. */
     private fun clearAttempt() {
         bridge.viewMap[RemoteBridge.BROWSER_VSID]?.remove("error")
     }

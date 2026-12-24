@@ -5,7 +5,7 @@
 
 ## Context
 
-`RemoteAppSecurity` signs what a remote host hands its clients and must not have forged: the session ids and the navigation addresses. In Kotlin it was a global `object`:
+`RemoteAppSecurity` signs what a remote host hands its clients and must not have forged: the session ids and the navigation addresses. It was a global `object`:
 
 - its key was random, made when the process started, unless something called `useKey`;
 - every remote host in the process signed with that one key;
@@ -13,7 +13,7 @@
 
 The WDC Store's backend gave it a key derived from the JWT secret (`RemoteSigningKey`), so that the instances of one configuration accept each other's ids. Its registry of remote sessions was a global too (`RemoteRootPresenter.REGISTRY`).
 
-In Java, `RemoteAppSecurity` is an instance with a required key (`RemoteAppSecurity.withKey`). The `RemoteApplicationSupport` of each session takes one, and so do the routes (`DispatcherController`, `SessionInitController`), bundled with the registry by `RemoteHostModule`. But Java's Store still keeps global state around it: the security and the registry in static fields of `StoreApplicationImpl` (`initialize`), and the key handed over through a system property (`RemoteHostBootstrap` sets it, then reads it with `RemoteAppSecurity.fromSystemProperty`). Nothing forced the difference: a key that changes for the whole process is the same design as an instance, only with the state shared by everything in it.
+Nothing forced a global: a key that changes for the whole process is the same design as an instance, only with the state shared by everything in it.
 
 ## Decision
 
@@ -32,7 +32,3 @@ In Java, `RemoteAppSecurity` is an instance with a required key (`RemoteAppSecur
 - An application that used the framework's remote host makes its `RemoteAppSecurity` and gives it to its registry, its sessions and `SessionInitController`. A call to `useKey` becomes the key given to the constructor. The 0.6.0 release notes list this as a breaking change.
 - The tests make the key they need. Each test module has one random key for its run (`TEST_SECURITY`), and the tests of the key itself make their own instances. No test changes a key for the others.
 - `RemoteUserSessions` has no default registry: it is given the one it follows.
-- **Java is asked to follow** (report section 8.30), where it differs without a reason of the platform:
-  - its registry takes the security, as Kotlin's, and refuses a session that signs with another;
-  - its Store keeps the security and the registry in the instance that starts the host, not in static fields;
-  - the key goes to the constructor, not through a system property (`fromSystemProperty` goes).

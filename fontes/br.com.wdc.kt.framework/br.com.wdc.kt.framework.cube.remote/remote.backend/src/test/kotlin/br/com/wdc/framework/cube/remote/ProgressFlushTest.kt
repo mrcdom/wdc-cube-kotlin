@@ -124,7 +124,7 @@ private val SLOW_ROOT = CubeTreePlace.root("slow") { app: SlowApplication -> Slo
 private val SLOW_NEXT = SLOW_ROOT.child("next") { app: SlowApplication -> SlowApplication.NextPresenter(app) }
 
 /**
- * What an action changes while it runs goes to the client before its answer, as in the Java version: the user sees the
+ * What an action changes while it runs goes to the client before its answer: the user sees the
  * progress of a slow action (a sign-in's "loading").
  */
 class ProgressFlushTest {

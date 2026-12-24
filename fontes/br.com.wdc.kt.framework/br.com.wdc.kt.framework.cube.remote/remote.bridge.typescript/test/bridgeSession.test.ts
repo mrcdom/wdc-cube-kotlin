@@ -1,6 +1,5 @@
 /**
- * The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host. Follows the
- * Java framework's test of the same name.
+ * The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -410,7 +409,7 @@ test("the session scope keeps the bridge's own keys to itself, whatever its name
   started.push(app)
 
   expect(app.sessionStore.all()).toEqual({ cart: '[]' })
-  // the storage itself refuses them, as the Java one does
+  // the storage itself refuses them
   app.sessionStore.set(SESSION_ID_KEY, 'the-app-says')
   app.sessionStore.remove(RELOADED_KEY)
   expect(sessionStorage.getItem(SESSION_ID_KEY)).toBe('the-tab')

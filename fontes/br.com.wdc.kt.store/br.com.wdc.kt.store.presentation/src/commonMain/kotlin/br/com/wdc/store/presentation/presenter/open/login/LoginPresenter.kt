@@ -55,7 +55,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     }
 
     // :: Messages
-    // The codes are the Java Store's: 1 unrecognized, 4 database offline, 5 connection, 7 too many, 8 the Home failed,
+    // The codes: 1 unrecognized, 4 database offline, 5 connection, 7 too many, 8 the Home failed,
     // 9 session ended. 6 (access denied) is not used: the sign-in declares no `api.FORBIDDEN`.
 
     private fun alertUserOrPasswordNotRecognize() {

@@ -6,7 +6,7 @@ import java.sql.SQLException
 
 /**
  * `EN_USER_SESSION.USERNAME` is the login of the session's user, as `EN_USER.USERNAME` is, and takes as many
- * characters (255, as in the Java Store). At 100, a session of a user with a longer login could not be written.
+ * characters (255). At 100, a session of a user with a longer login could not be written.
  */
 class Migration_0020_SessionLoginAsTheUsers(private val connection: Connection) {
 

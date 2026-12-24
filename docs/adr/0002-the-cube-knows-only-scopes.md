@@ -1,7 +1,7 @@
 # 0002. The Cube knows only scopes; each rendering technology owns its views
 
 - **Date:** 2026-11-24
-- **Status:** Accepted; the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md))
+- **Status:** Accepted; the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept.md))
 
 ## Context
 
@@ -21,7 +21,6 @@ A smaller part of a screen (a panel, a row of a list) is a **segment**: a scope 
 - Adding a scope means registering its view in each technology's catalog; a missing one fails at once, naming the scope.
 - Every drawing must ask for all the child views it holds, not only the ones that changed, or the children not asked for are released.
 - A view must not change the scope while it draws it: with the updater installed, that schedules another drawing.
-- The Java version took the same decision (its commit "the cube knows only scopes; each rendering technology releases its views").
 
 ## Alternatives considered
 

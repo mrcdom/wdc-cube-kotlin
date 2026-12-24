@@ -28,7 +28,7 @@ class DispatcherController(
 
         /**
          * Registers the WebSocket route on [config], for the sessions of [registry]: at the root, and under each of
-         * [contextPaths] (a client served behind a proxy that forwards only its context), as in the Java framework. A
+         * [contextPaths] (a client served behind a proxy that forwards only its context). A
          * socket's client address is its `X-Real-IP` only when it comes from one of [trustedProxies]
          * ([JavalinWebSocketConnection.clientIp]), as the REST's (`ClientAddress`).
          */

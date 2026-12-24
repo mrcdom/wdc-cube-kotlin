@@ -84,7 +84,7 @@ class RestApi private constructor(builder: Builder) {
             RestRoute(method, prefix.trimEnd('/') + "/<rest>", null, !protect, false, { null }, true) { call ->
                 val allowed = allowedMethods(call.http.path())
                 if (allowed.isEmpty()) throw ApiException(Api.Error.NOT_FOUND)
-                // the methods the path has, as HTTP asks of a 405, and as the Java framework sends them
+                // the methods the path has, as HTTP asks of a 405
                 call.http.header("Allow", allowed.joinToString(", "))
                 throw ApiException(Api.Error.METHOD_NOT_ALLOWED)
             }

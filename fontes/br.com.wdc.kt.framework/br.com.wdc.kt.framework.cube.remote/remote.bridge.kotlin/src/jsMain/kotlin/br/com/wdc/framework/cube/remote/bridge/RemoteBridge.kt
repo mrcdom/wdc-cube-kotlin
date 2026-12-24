@@ -441,7 +441,7 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
 internal class StorageEntry(val scope: String, val key: String, val value: Deferred<Result<String>>?)
 
 /**
- * The session scope, with the bridge's own keys kept to the bridge, as in the Java framework: hidden from [all], and
+ * The session scope, with the bridge's own keys kept to the bridge: hidden from [all], and
  * refused, with a warning, to [set] and [remove] (they matter only in an empty namespace, where the application's keys
  * and the bridge's share the tab's storage).
  */

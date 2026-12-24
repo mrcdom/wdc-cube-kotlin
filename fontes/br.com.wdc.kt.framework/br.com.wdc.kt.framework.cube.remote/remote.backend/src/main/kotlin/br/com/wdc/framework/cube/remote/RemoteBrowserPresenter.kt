@@ -44,7 +44,7 @@ class RemoteBrowserPresenter(
     }
 
     /**
-     * Shows the client an unexpected error, as in the Java framework: alert `-1`, with the cause's message as its only
+     * Shows the client an unexpected error: alert `-1`, with the cause's message as its only
      * argument when there is one. The client words the alert in its user's language; what failed ([message]) and the
      * stack trace stay in the server's log.
      */

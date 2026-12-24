@@ -5,11 +5,11 @@ import java.sql.Connection
 import java.sql.SQLException
 
 /**
- * The constraints are named as in the Java Store: `UK_<table>_<what>` for a unique key and `FK_<table>_<table>` for a
+ * The constraints are named by kind and whole table: `UK_<table>_<what>` for a unique key and `FK_<table>_<table>` for a
  * foreign key, with the table's whole name. `EN_USER_SESSION.ROLES` holds role names, as `EN_USER.ROLES` does, and
  * takes as many (255). And the migration log refuses the same step twice (`UK_MIGRATION_LOG_STEP`).
  */
-class Migration_0019_ConstraintNamesAsJava(private val connection: Connection) {
+class Migration_0019_ConstraintNames(private val connection: Connection) {
 
     private val postgres = DBCreate.detectDialect(connection) == SQLDialect.POSTGRES
 

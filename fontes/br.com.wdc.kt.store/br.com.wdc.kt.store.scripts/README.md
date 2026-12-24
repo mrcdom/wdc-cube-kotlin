@@ -46,7 +46,7 @@ DBCreate()
 
 ### DBReset (Seed)
 
-Empties the tables in the right order (respecting foreign keys) and writes sample data through the repositories, over the connection `DBCreate` was given (`StoreRepositoryBootstrap.overConnection`): the rows go through the application's rules — the repository's checks of the password's verifier and of the login, and the sanitized description ([ADR 0095](../../../docs/adr/0095-the-store-follows-javas-on-what-is-not-platform.md)). What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
+Empties the tables in the right order (respecting foreign keys) and writes sample data through the repositories, over the connection `DBCreate` was given (`StoreRepositoryBootstrap.overConnection`): the rows go through the application's rules — the repository's checks of the password's verifier and of the login, and the sanitized description ([ADR 0095](../../../docs/adr/0095-the-store-takes-the-better-form.md)). What signing in leaves behind goes with the data — sessions, intent signing secrets, failed sign-ins and login challenges (`DBReset.CLEARED_TABLES`) —, so nobody waits after wrong passwords for a user that was just made anew; the migration log stays (`DBReset.KEPT_TABLES`): it says what was done to the schema, not to the data.
 
 - **Users**: `admin` (John Smith, role ADMIN), `jdoe` (John Doe) and `jroe` (Jane Roe), both CUSTOMER; each one's password is its login
 - **Products**: Italian Design Coffee Maker, Wilson Ball, Thread Seal Tape, 2GB Flash Drive — with HTML descriptions and images read from the classpath (`META-INF/images/`, in the resources of `:store-persistence`)
@@ -96,7 +96,7 @@ MigrationRunner(conn)
     // …the previous ones
     .run(Migration_0017_SessionWithoutKeyPair(conn))
     .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
-    .run(Migration_0019_ConstraintNamesAsJava(conn))
+    .run(Migration_0019_ConstraintNames(conn))
     .run(Migration_0020_SessionLoginAsTheUsers(conn))
     .run(Migration_0021_AddProductCategory(conn))  // new
 ```
@@ -136,9 +136,9 @@ Rules for steps:
 | `Migration_0015_PurchaseCheckoutId` | 1 | Adds `EN_PURCHASE.CHECKOUT_ID`, the client's id of the checkout that made the purchase, unique per user (`UQ_PURCHASE_CHECKOUT`, renamed `UK_PURCHASE_CHECKOUT` by 0019): a checkout sent again answers the purchase it made. Null in the purchases made before it |
 | `Migration_0016_PersistentLoginTable` | 1 | Creates `EN_PERSISTENT_LOGIN`: the persistent sign-ins, each kept only as the SHA-256 of its token (`TOKEN_HASH`), with whose it is, the user's stamp (`STAMP`, never sent to anyone) and its expiry (`EXPIRES_AT`, UTC); indexed by user |
 | `Migration_0017_SessionWithoutKeyPair` | 1 | Drops `RSA_PUBLIC_KEY` and `RSA_PRIVATE_KEY` from `EN_USER_SESSION`: a session is its user, roles, refresh token and expiry ([ADR 0047](../../../docs/adr/0047-the-repositories-are-not-served-over-http.md)) |
-| `Migration_0018_SessionRolesAndExpiryIndexes` | 2 | Renames `EN_USER_SESSION.PERMISSIONS` to `ROLES`, the name of what it holds, and indexes the columns by which expired rows are purged: `EN_USER_SESSION.EXPIRES_AT`, `EN_PERSISTENT_LOGIN.EXPIRES_AT`, `EN_AUTH_NONCE.EXPIRES_AT` and `EN_LOGIN_FAILURE.LAST_FAILURE` ([ADR 0068](../../../docs/adr/0068-the-store-uses-the-names-of-the-java-store.md)) |
-| `Migration_0019_ConstraintNamesAsJava` | 3 | Renames the unique and foreign keys to the Java Store's names (`UK_`/`FK_` and the tables' whole names: `UK_USER_LOGIN`, `UK_PURCHASE_CHECKOUT`, `UK_USER_SESSION_REFRESH`, `FK_USER_SESSION_USER`, `FK_USER_INTENT_SECRET_USER`, `FK_PERSISTENT_LOGIN_USER`), sets `EN_USER_SESSION.ROLES` to `VARCHAR(255)`, and makes each script and step appear once in `EN_MIGRATION_LOG` (`UK_MIGRATION_LOG_STEP`) ([ADR 0081](../../../docs/adr/0081-the-stores-screens-and-schema-read-as-the-java-ones.md)) |
-| `Migration_0020_SessionLoginAsTheUsers` | 1 | Sets `EN_USER_SESSION.USERNAME` to `VARCHAR(255)`, the width of `EN_USER.USERNAME` ([ADR 0095](../../../docs/adr/0095-the-store-follows-javas-on-what-is-not-platform.md)) |
+| `Migration_0018_SessionRolesAndExpiryIndexes` | 2 | Renames `EN_USER_SESSION.PERMISSIONS` to `ROLES`, the name of what it holds, and indexes the columns by which expired rows are purged: `EN_USER_SESSION.EXPIRES_AT`, `EN_PERSISTENT_LOGIN.EXPIRES_AT`, `EN_AUTH_NONCE.EXPIRES_AT` and `EN_LOGIN_FAILURE.LAST_FAILURE` ([ADR 0068](../../../docs/adr/0068-the-store-takes-clearer-names.md)) |
+| `Migration_0019_ConstraintNames` | 3 | Renames the unique and foreign keys to one pattern (`UK_`/`FK_` and the tables' whole names: `UK_USER_LOGIN`, `UK_PURCHASE_CHECKOUT`, `UK_USER_SESSION_REFRESH`, `FK_USER_SESSION_USER`, `FK_USER_INTENT_SECRET_USER`, `FK_PERSISTENT_LOGIN_USER`), sets `EN_USER_SESSION.ROLES` to `VARCHAR(255)`, and makes each script and step appear once in `EN_MIGRATION_LOG` (`UK_MIGRATION_LOG_STEP`) ([ADR 0081](../../../docs/adr/0081-the-stores-screens-and-schema-take-clearer-names.md)) |
+| `Migration_0020_SessionLoginAsTheUsers` | 1 | Sets `EN_USER_SESSION.USERNAME` to `VARCHAR(255)`, the width of `EN_USER.USERNAME` ([ADR 0095](../../../docs/adr/0095-the-store-takes-the-better-form.md)) |
 
 ## Use in the Modules
 

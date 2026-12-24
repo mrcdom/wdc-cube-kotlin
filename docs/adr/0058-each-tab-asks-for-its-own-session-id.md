@@ -1,7 +1,7 @@
 # 0058. Each tab asks for its own session id
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the page gets its session id, and the cookie it no longer has); follows the Java framework (commit `217ce8f7`), with the differences named below. The taken-over code it names, `4002`, is `4004` since [0063](0063-one-wire-with-the-java-framework.md).
+- **Status:** Accepted. Amends [0011](0011-remote-channel-security.md) (how the page gets its session id, and the cookie it no longer has). The taken-over code it names, `4002`, is `4004` since [0063](0063-one-wire-for-every-host-and-client.md).
 
 ## Context
 
@@ -10,8 +10,6 @@ A remote client's session id is `<random>.<signature>`, signed by the host ([001
 The page got its id with the page itself. `IndexHtmlController` planted an `app_id` cookie on every `index.html` it served: a new id, with `path=/` and a life of ten seconds. Both bridges read the cookie once, removed it and kept the id in the tab. A cookie is one per origin, though, not one per tab. When two tabs load at the same instant, the second answer can overwrite the cookie before the first page reads it, so both pages read the same id. Both then open the same session: the second connection takes it over from the first ([0011](0011-remote-channel-security.md), close code `4002`), and the first tab stops with "This page was opened in another tab".
 
 A tab that found no cookie at all made up an id of its own (`<random>.fake`). The host refuses an id it did not sign (`4001`), so that page reloaded once to fetch a new cookie.
-
-The Java framework found the race and removed the cookie: each tab with no id asks the host for one.
 
 ## Decision
 
@@ -52,12 +50,10 @@ The WDC Store's two clients give a namespace (`store.react:`, `store.react-kt:`)
   - both bridges: the host can neither receive nor change the bridge's own keys in an empty namespace (`bridgeKeys.test.ts`, `ClientConformanceTest`);
   - the browser checks (`remote-two-tabs.spec.ts`): for each remote client, two tabs of one browser that load at once sign in, each with an id of its own.
 
-### Differences from the Java framework
+### What the route does not do
 
-- **Capacity.** The Java route answers `503` when its registry is full (`maxInstances`); the bridge then asks again. The Kotlin registry has no limit on its sessions, so the route has none either.
-- **Contexts.** The Java host serves the route at the root and under each client's context. The Kotlin bridges ask at the root, as their socket connects there, so the route is at the root only.
-- **The bridge's own keys.** The Java bridge still takes them for the application's session storage in an empty namespace; this record keeps them out.
-- **A session that could not be made.** The same Java commit closes with `1011` the socket of a session whose first navigation failed, and the client reconnects. That is another subject, not part of this decision.
+- **Capacity.** The registry has no limit on its sessions, so the route has none either.
+- **Contexts.** The bridges ask at the root, as their socket connects there, so the route is at the root only.
 
 ## Alternatives considered
 

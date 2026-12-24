@@ -1,7 +1,7 @@
 # 0048. An action for some roles declares them and checks them in its implementation
 
 - **Date:** 2026-12-19
-- **Status:** Accepted; ports decision 0050 of the Java framework to Kotlin. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller). Amended by [0068](0068-the-store-uses-the-names-of-the-java-store.md): the demo customers are `jdoe` and `jroe`, no longer `fulano` and `beotrano`
+- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller). Amended by [0068](0068-the-store-takes-clearer-names.md): the demo customers are `jdoe` and `jroe`, no longer `fulano` and `beotrano`
 
 ## Context
 
@@ -22,6 +22,6 @@ Every action of the WDC Store was either public or for any signed-in user. The r
 - Who may run an action is stated in one place, the action's contract. The server checks it and the screen reads it.
 - A role is still only a name: what it allows is what the actions that name it do.
 - A user whose roles change through the repository loses the session: the next action is refused for it, the renewal fails, and the user goes to the login, whatever the screen still offered. Roles changed behind the repository's back are read at the next renewal; until then the server and the screen go by the session's. On another instance, an ended session holds until the notice arrives over the mesh ([0017](0017-mesh-between-instances.md)).
-- As in the Java port, the roles come with the action's context. There, the context holds the `SecurityContext` the invoker resolves from the token; here, it holds a caller of the application's own type (`P : ApiCaller`), resolved by the route or the in-process runner. There is no global state, as [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) decided.
+- The roles come with the action's context, which holds a caller of the application's own type (`P : ApiCaller`), resolved by the route or the in-process runner. There is no global state, as [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) decided.
 - The roles are names: `ProductPriceUpdate.ROLES` repeats those of the domain's `Role`, since the contract module does not depend on the domain. Renaming a role means renaming it in the contracts that name it.
 - Tested in the process (`ProductPriceUpdateTest`), over REST (`StoreActionsRestTest`: 200 for the admin, 403 with `api.FORBIDDEN` for a customer, 401 without a token), on the screen (`ProductPriceEditTest`: offered to the admin, not to a customer, who is refused when sending the event anyway), in the framework (`ApiCallerTest`), in the client's session (`SessionFollowsTheUserTest`: a renewal brings the roles), in the compose setup (`check.py`: 403 for a customer, and a change made on one instance read on the other) and in the browser (`remote-price.spec.ts`, both remote clients).

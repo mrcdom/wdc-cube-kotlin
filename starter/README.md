@@ -26,7 +26,7 @@ The tasks live in an H2 database in memory: each run starts with the three sampl
 ```bash
 ./gradlew :backend:run                         # the application on http://localhost:8090/ (PORT changes it)
 TASKS_DB_URL=jdbc:h2:file:./data/tasks ./gradlew :backend:run   # the same, with the tasks kept in a file
-./gradlew build                                # everything: the tests, both sides, the bundle inside the backend
+./gradlew build                                # everything: the tests, the backend and the frontend, the bundle inside the backend
 ```
 
 After changing an npm dependency or the Kotlin version, `./gradlew kotlinUpgradeYarnLock` updates `src/frontend/yarn.lock`; the build fails while it is out of date.

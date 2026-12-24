@@ -5,10 +5,7 @@
 
 ## Context
 
-`security.jwt.secret` signs the access tokens; the remote view's session ids and the key the instances of a cluster prove to each other are derived from it. The two frameworks' Stores did different things without it:
-
-- **Kotlin** did not start, unless `security.insecure = true` said the run was a local one. Then it made a key at startup, in memory: a restart signed everyone out, the landing page warned of it, and `cluster.peers` was refused. That made two ways to run, one of them named "insecure" although the API was as protected as with a secret.
-- **Java** always needs the key: its start script writes a random one, once, as `jwt.secret` in a local configuration file the git ignores (`work/config/application.local.toml`). A start that does not go through the script, with no secret set otherwise, fails.
+`security.jwt.secret` signs the access tokens; the remote view's session ids and the key the instances of a cluster prove to each other are derived from it. Without it, the backend did not start, unless `security.insecure = true` said the run was a local one. Then it made a key at startup, in memory: a restart signed everyone out, the landing page warned of it, and `cluster.peers` was refused. That made two ways to run, one of them named "insecure" although the API was as protected as with a secret.
 
 A random key the backend keeps for itself is as good as one set by hand, for one instance. What it must not be is lost at each restart, or shared by accident.
 
@@ -20,7 +17,6 @@ A random key the backend keeps for itself is as good as one set by hand, for one
 - **`security.insecure` is gone**, and with it the landing page's warning. There is one way to run, always secure.
 - **A cluster needs the secret set.** A work directory's key is no other instance's, so `cluster.peers` without `security.jwt.secret` is refused before any key is made.
 - **The file is local.** `.gitignore` leaves out `**/work/config/jwt.secret*` (the temporary file too, should a start die while writing it), as it does `application.toml`.
-- **Java is asked to do the same in the backend** (in the report to the Java framework), instead of in its start script.
 
 ## Consequences
 

@@ -1,5 +1,5 @@
 // prepack of the TypeScript bridge: the canonical conformance fixtures go into the package, under conformance/, so
-// that another implementation of the protocol (the Java framework) checks its copy against the ones published.
+// that another implementation of the protocol can check its copy against the ones published.
 import { cpSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 

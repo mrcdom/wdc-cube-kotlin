@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 /**
  * Every scope the Store can show declares the id of the client component that draws it (`CLASS_ID`), and no two share
  * one, nor the browser's. The remote host would refuse the second class only when it is drawn; this test finds it at
- * build time, as the Java framework's `ViewContractTest` does. It walks the presentation's classes, so a new scope is
+ * build time. It walks the presentation's classes, so a new scope is
  * checked without being listed here.
  */
 class ScopeClassIdTest {

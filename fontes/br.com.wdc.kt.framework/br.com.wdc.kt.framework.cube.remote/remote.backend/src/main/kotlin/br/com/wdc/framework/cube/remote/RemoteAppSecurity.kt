@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec
  * back and must not forge — the session id ([newSessionId], checked by [isSessionId]) and the navigation addresses
  * ([signAddress], [verifyAddress]). Only the server signs and checks, so there is no key pair and nothing public.
  *
- * Each of the two is signed for a purpose of its own, as in the Java framework: HMAC-SHA256 of `<purpose>\n<text>`
+ * Each of the two is signed for a purpose of its own: HMAC-SHA256 of `<purpose>\n<text>`
  * (`session-id`, `address`), its first 16 bytes, in Base62. The signature of an address — which every client is handed
  * — is never the signature of a session id, so no address makes an id the host accepts.
  *
@@ -31,7 +31,7 @@ class RemoteAppSecurity(secret: ByteArray) {
         private const val SESSION_ID_PURPOSE = "session-id"
         private const val ADDRESS_PURPOSE = "address"
 
-        /** The bytes of the HMAC a signature keeps: 128 bits, as in the Java framework. */
+        /** The bytes of the HMAC a signature keeps: 128 bits, as many as a forgery would have to guess. */
         private const val SIGNATURE_BYTES = 16
 
         /** The least a key holds, in bytes. */

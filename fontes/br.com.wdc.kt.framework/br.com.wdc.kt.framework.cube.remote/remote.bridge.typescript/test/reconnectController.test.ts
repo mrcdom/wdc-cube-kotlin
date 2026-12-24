@@ -1,4 +1,4 @@
-/** What the reconnection does to the browser view's scope. Follows the Java framework's test of the same name. */
+/** What the reconnection does to the browser view's scope. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { SESSION_ID_KEY } from '../src/ClientStorage'

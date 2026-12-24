@@ -237,7 +237,7 @@ class DBCreate {
             .run(Migration_0016_PersistentLoginTable(conn))
             .run(Migration_0017_SessionWithoutKeyPair(conn))
             .run(Migration_0018_SessionRolesAndExpiryIndexes(conn))
-            .run(Migration_0019_ConstraintNamesAsJava(conn))
+            .run(Migration_0019_ConstraintNames(conn))
             .run(Migration_0020_SessionLoginAsTheUsers(conn))
 
         // The seed comes after the migrations: it already writes in the current format, and must not be migrated.

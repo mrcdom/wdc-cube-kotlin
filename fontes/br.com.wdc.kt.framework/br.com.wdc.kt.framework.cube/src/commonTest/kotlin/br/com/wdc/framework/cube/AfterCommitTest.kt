@@ -208,7 +208,7 @@ class AfterCommitTest {
 
         val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
 
-        // as in Java: told in order, each whatever failed before it, the first failure carrying the others
+        // told in order, each whatever failed before it, the first failure carrying the others
         assertEquals("first listener failed", caught.message)
         assertEquals(listOf("third listener failed"), caught.suppressedExceptions.map { it.message })
         assertTrue("second listener" in app.log)

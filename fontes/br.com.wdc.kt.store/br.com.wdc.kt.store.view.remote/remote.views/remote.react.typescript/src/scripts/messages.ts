@@ -518,7 +518,7 @@ export class Messages {
 
 /**
  * A number as a plain decimal, without exponent or trailing zeros (`12345678.5`, `0.0001`), as `MessageArgs.number`
- * and the Java Store write it: the digits of its shortest text, its exponent moved into the point.
+ * writes it: the digits of its shortest text, its exponent moved into the point.
  */
 function plainNumber(value: number): string {
   const text = String(value)

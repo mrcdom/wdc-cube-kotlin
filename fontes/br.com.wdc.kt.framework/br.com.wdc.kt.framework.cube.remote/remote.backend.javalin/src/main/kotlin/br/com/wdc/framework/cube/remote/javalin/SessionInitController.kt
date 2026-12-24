@@ -19,7 +19,7 @@ object SessionInitController {
     /**
      * Registers the route on [config] for the sessions of [registry]: the ids are signed by its key, and none is handed
      * out while it has its most sessions alive ([RemoteApplicationRegistry.isFull]): `503 {"error":"capacity_exceeded"}`,
-     * and the page asks again later. It answers at the root and under each of [contextPaths], as in the Java framework.
+     * and the page asks again later. It answers at the root and under each of [contextPaths].
      */
     fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry, vararg contextPaths: String) {
         config.routes.get(PATH) { ctx -> handle(ctx, registry) }

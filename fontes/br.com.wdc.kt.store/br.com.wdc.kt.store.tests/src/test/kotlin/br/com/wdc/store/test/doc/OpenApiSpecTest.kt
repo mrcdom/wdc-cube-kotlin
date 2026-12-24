@@ -114,7 +114,7 @@ class OpenApiSpecTest {
     @Test
     fun aPublicOperation_needsNoToken_andEveryOtherOne_does() {
         val public = StoreApi.ALL.filter { it.public }.map { nameOf(it.method, it.route) }.toSet() + IMAGE
-        assertTrue(spec().get("security") == null, "the security is each operation's, as in the Java document")
+        assertTrue(spec().get("security") == null, "the security is each operation's")
         for ((name, operation) in operations()) {
             val security = operation.get("security")
             val needsToken = security != null && security.isJsonArray && !security.asJsonArray.isEmpty

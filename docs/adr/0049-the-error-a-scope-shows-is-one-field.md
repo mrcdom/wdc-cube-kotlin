@@ -1,7 +1,7 @@
 # 0049. The error a scope shows is one field: its code and its message together
 
 - **Date:** 2026-12-20
-- **Status:** Accepted; ports decision 0047 of the Java framework to Kotlin. Amends [0021](0021-ui-texts-in-one-catalog.md) (the message a presenter gives now travels inside the error); the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept-in-both-frameworks.md))
+- **Status:** Accepted. Amends [0021](0021-ui-texts-in-one-catalog.md) (the message a presenter gives now travels inside the error); the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept.md))
 
 ## Context
 
@@ -22,7 +22,7 @@ scope.error = null
 - **It is a field like any other.** Assigning an equal error is no change, and an error with another code is a change. A failed navigation gives the field back. A view that consumes it while painting may clear it with `Scope.setSilently`; no Store view does, since each shows the error until the presenter clears it.
 - **It goes to a remote view as itself:** `"error": {"code": 1, "message": {"key": …, "args": {…}}}`, because `ScopeError` is a `ScopeValue` and writes its message the way a scope writes any value (a `ScopeValue` by itself, a string as a string). With no error, the field is left out, as every `null` field is. The React Kotlin views read it with `RemoteScope.errorText()`, and the TypeScript views with the `ScopeError` type of `i18n.ts`.
 
-**Unlike the Java framework**, there is no `ErrorProp` and no `errorProp()`. The Java framework needs a `Prop` subclass for `set(code, message)`, `clear()`, `code()` and `message()`. In Kotlin, a nullable field and a data class already give those: `scope.error = ScopeError(…)`, `scope.error = null`, `scope.error?.code`, `scope.error?.message`. Being a data class, it also brings `copy` and the component functions into the public API, so adding a field to it later is a breaking change.
+**There is no `ErrorProp` and no `errorProp()`.** A nullable field and a data class already set, clear and read the error, with no `Prop` subclass: `scope.error = ScopeError(…)`, `scope.error = null`, `scope.error?.code`, `scope.error?.message`. Being a data class, it also brings `copy` and the component functions into the public API, so adding a field to it later is a breaking change.
 
 **The root's unexpected-error toast is a notice of another kind** and keeps its fields, `RootScope.errorMessage` and the counter `errorSeq` ([0041](0041-an-unexpected-error-is-a-counted-toast.md)).
 

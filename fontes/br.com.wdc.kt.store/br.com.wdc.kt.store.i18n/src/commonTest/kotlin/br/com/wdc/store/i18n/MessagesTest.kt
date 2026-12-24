@@ -41,7 +41,7 @@ class MessagesTest {
         // a double travels as a plain decimal, a whole one without ".0"
         assertEquals("1,234.5", en.text("connection.reconnectingInSeconds", "seconds" to 1234.5).removePrefix("Reconnecting in ").removeSuffix("s..."))
         assertEquals("3", MessageArgs.number(3.0))
-        // as the Java Store writes it, on every target: no exponent, no trailing zeros
+        // the same on every target: no exponent, no trailing zeros
         assertEquals("12345678.5", MessageArgs.number(12345678.5))
         assertEquals("12,345,678.5", en.numberText(MessageArgs.number(12345678.5)))
         assertEquals("0.0001", MessageArgs.number(0.0001))

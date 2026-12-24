@@ -11,7 +11,7 @@ import kotlin.concurrent.Volatile
  * presenter that is released unbinds it. For a view it is an action like any other: `scope.onOpenProduct(id)`.
  *
  * An event nobody bound does nothing when a view calls it, and is the client's mistake when a remote view fires it
- * ([ClientInputException]). As in the Java version. What it carries is never logged: it may be a password.
+ * ([ClientInputException]). What it carries is never logged: it may be a password.
  */
 sealed class ScopeEvent(
     internal val owner: Scope,

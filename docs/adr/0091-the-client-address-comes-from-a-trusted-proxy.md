@@ -1,7 +1,7 @@
 # 0091. The client's address comes from a trusted proxy
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amended by [0094](0094-the-stores-rest-follows-javas-on-what-is-not-platform.md) (one count of sign-ins per address for the REST and the remote views)
+- **Status:** Accepted; amended by [0094](0094-the-stores-rest-takes-the-better-form.md) (one count of sign-ins per address for the REST and the remote views)
 
 ## Context
 
@@ -11,7 +11,7 @@ Behind a proxy, every connection comes from the proxy's address. The proxy tells
 - **The REST** never read the header: `ctx.ip()` was the connection's address. Behind the Docker setup's nginx, every client counted as the proxy in the sign-in's per-address limit (`AddressRateLimit`), and the setup turned that limit off.
 - **The sign-in of a remote view** was not counted per address at all: an action run inside the server got no address (ADR 0046).
 
-Java has the same gaps. In its answer to the 8.39 report (item 2.14), it proposed believing the header only when a setting says that a proxy is in front, and counting the remote sign-ins by the session's client address. The project owner decided for both frameworks: the setting is a list of the proxies' addresses, with CIDR ranges, and it applies to the whole server, the REST included.
+One way out is to believe the header only when a setting says that a proxy is in front, and to count the remote sign-ins by the session's client address. The project owner decided that the setting is a list of the proxies' addresses, with CIDR ranges, and that it applies to the whole server, the REST included.
 
 ## Decision
 
@@ -30,7 +30,6 @@ Java has the same gaps. In its answer to the 8.39 report (item 2.14), it propose
 - Only nginx may tell an address on the Docker setup. A fixed range can collide with a network of the machine that runs it; the setup's README says what to change together.
 - The remote view's sign-ins now meet the per-address limit, its resume and renewal too: many pages behind one NAT, signing in within the same minute, share one count and may get a 429. The REST already had this.
 - A link-local IPv6 address with a zone (`fe80::1%eth0`) cannot be listed, nor told in the header: a proxy is listed by an address without one.
-- For Java: the same list (`server.trustedProxies`, addresses and CIDR ranges), believed by the REST and the remote host alike, and the remote sign-in counted by the session's client address.
 
 ## Status notes
 

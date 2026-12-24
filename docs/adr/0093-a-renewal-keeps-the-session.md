@@ -7,7 +7,7 @@
 
 A renewal (`SessionRenew`, `POST /api/auth/refresh`) took a refresh token and gave a new access token. The Store made a new session for it: a new session id and refresh token, stored first, and then the old session's row deleted on the condition that it still had the old token (ADR 0031). It took two writes, and the access token of the old session stopped working at once. A call already on its way with that token failed and had to renew too.
 
-Java keeps the session: the same id, with a new refresh token and expiry, stored by one `UPDATE` on the condition that the row still has the old token. The calls under way go on. The comparison of the two frameworks of 2026-12-23 found the difference, and the project owner decided for Java's form, in both frameworks.
+A renewal can keep the session instead: the same id, with a new refresh token and expiry, stored by one `UPDATE` on the condition that the row still has the old token. The calls under way go on. The project owner decided for that form.
 
 ## Decision
 
@@ -24,7 +24,6 @@ Java keeps the session: the same id, with a new refresh token and expiry, stored
 - A stolen access token is not cut short by a renewal: it lasts until it expires. The window was already the access token's life for a thief who never renews. Signing out, a change of the user's password, roles or login, and the user's deletion still end the session at once.
 - A copy held on another instance whose notice was missed keeps the old expiry: past it, that instance answers the new access token as expired until the client renews again, one more round trip. A new session id used to miss its memory and read the database. The notices missed are already handled by dropping every copy when the listening connection comes back.
 - A renewal in the same second as the access token it replaces gives the same token: its claims (session, user, issue and expiry to the second) are the same. Nothing tells a token apart by its text.
-- For Java: its `renew` writes only the refresh token and the expiry. An instance that reads the session from the database after a renewal gets the roles the user signed in with, not the ones the renewal read. The row should take the login and roles too.
 
 ## Status notes
 

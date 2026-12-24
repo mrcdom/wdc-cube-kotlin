@@ -17,5 +17,4 @@ Listeners of the presenter's own sources follow the same reading (`onCartChanged
 
 - The constructor is a table of the screen's entry points, each with its method one search away.
 - Views, tests and the remote protocol do not change: they call the scope's actions, not the methods.
-- The Java version names them without the prefix; the two differ here on purpose.
 - The starter project follows it from the beginning.

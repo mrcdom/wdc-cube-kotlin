@@ -1,7 +1,7 @@
 # 0054. A failure the action does not declare is `api.INTERNAL`
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Amends [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (how the server and the client treat a code the action does not declare, and a failure without a code) and [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what the toast shows for it); follows the Java framework, which made the same change; amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` from an implementation are declared by its action, or answered as `api.INTERNAL`
+- **Status:** Accepted. Amends [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (how the server and the client treat a code the action does not declare, and a failure without a code) and [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what the toast shows for it); amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` from an implementation are declared by its action, or answered as `api.INTERNAL`
 
 ## Context
 
@@ -28,7 +28,7 @@ A success whose body is not what the action declares is still an `IllegalStateEx
 - A gateway between the client and the server that answers 502 or 504 is shown as the server being away (`api.UNAVAILABLE`), like a 503.
 - The REST pipeline's 409 (a copy of a write still running) and 413 (a body too large) carry no code, and are shown as `api.INTERNAL`'s text, though neither is a mistake of the server. They were the same "Unexpected error" before; giving them codes of their own is a change of the pipeline, not of this decision.
 - The server's log has the undeclared code as an error, not a warning: it is a bug of the implementation.
-- The Kotlin client keeps reading a failure without a code of an `Api.Error` status as that error, so a proxy's 401 or 429 is still what it is; the Java client reads every bodyless failure as `api.UNAVAILABLE` (502, 503, 504) or `api.INTERNAL`.
+- The client keeps reading a failure without a code of an `Api.Error` status as that error, so a proxy's 401 or 429 is still what it is.
 
 ## Alternatives considered
 

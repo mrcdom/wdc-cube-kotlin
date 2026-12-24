@@ -7,7 +7,7 @@
 
 A remote session answers one client message at a time: it runs what the user typed and the events, then writes the answer with the scopes that changed. Its lock (`messageLock`) was held for the whole message, and the registry's flush, which sends what changed outside a message every 50 ms, only tried it: while a message ran, the flush waited for the next sweep. So the client saw nothing of an action until it ended. A sign-in that waits on the server sets the login's `loading` first and clears it at the end: both changes reached the client in the same answer, and the user never saw that the page was working.
 
-The Java framework's host sends during the action: its request does not hold the host's lock while the events run, a background flush writes what they changed so far, and a separate write lock keeps one write at a time. It does not compute the presenters' derived state while the events run, because a navigation halfway would get it wrong. The two frameworks are to be the same architecture, and the user chose to send during the action, as in Java.
+The user chose to send during the action: a background flush writes what the events changed so far, and a separate write lock keeps one write at a time. The presenters' derived state is not computed while the events run, because a navigation halfway would get it wrong.
 
 ## Decision
 
@@ -31,20 +31,20 @@ A session is `dispatching` from the moment its message passes the handshake, the
 
 ## Consequences
 
-- The user sees the progress of a slow action: the login's "loading" while the sign-in waits on the server, as in Java.
+- The user sees the progress of a slow action: the login's "loading" while the sign-in waits on the server.
 - Writes are still one at a time, so a view born while a scope is written goes in the write that refers to it. Reads of the scopes while the events change them were already the case: the answers of loads off the turn ([0050](0050-a-load-runs-off-the-turn-of-the-actions.md)) change them while a flush writes, and a field changed during a write is not lost (the scope's stamp, [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md)). What is new is the view's own state, which only the events and the answer touched before, one after the other; it now has the `resend` flag above, and a refusal of the protocol writes under the write lock too.
 - A navigation's intermediate states can reach the client: the scope of the place it is leaving, changed by its last steps, before the answer brings the new one. The answer corrects whatever a navigation that failed had changed and undid.
 - The wire does not change: the bridges already took a message under an older request id, from a flush between requests, as a write that is not the answer.
 - `ProgressFlushTest` covers it: a flush while an event waits sends `loading: true` under the last request answered, without the derived fields and without the address, which a navigation published before it; the answer brings the rest, the address included. While a navigation's counted load is on its way, a flush sends nothing.
 
-### Where Kotlin differs from Java
+### Notes on the design
 
-- Java's request marks a dispatch on its host lock and releases it while the events run; Kotlin keeps its message lock for the whole message and lets only the flush through, so a handshake, a start, or a second message never interleave with one that runs.
-- Java's host flushes at once when a scope changes during a request (`triggerImmediateFlush`, 16 ms apart); Kotlin's progress goes with the registry's sweep, every 50 ms.
-- Java's flush writes no `requestId` at all; Kotlin's carries the last one answered, as its flushes always did.
-- Java's progress carries the address when it changed, so the client still holds a navigation with counted loads under way. Kotlin's never carries it, because a navigation publishes its address only at the end of its action; instead, no progress goes while counted loads are on their way.
+- The message lock is held for the whole message, and only the flush gets through, so a handshake, a start, or a second message never interleave with one that runs.
+- The progress goes with the registry's sweep, every 50 ms.
+- A flush carries the last `requestId` answered, as flushes always did.
+- The progress never carries the address, because a navigation publishes its address only at the end of its action; instead, no progress goes while counted loads are on their way.
 
 ## Alternatives considered
 
-- **Keep the answer whole**: simpler, and each message shows a finished state, but the user sees nothing of a slow action, and the two frameworks behave differently.
-- **Release the message lock while the events run**, as in Java: a second message could start before the first is answered, which the one-message-at-a-time rule of the protocol forbids here.
+- **Keep the answer whole**: simpler, and each message shows a finished state, but the user sees nothing of a slow action.
+- **Release the message lock while the events run**: a second message could start before the first is answered, which the one-message-at-a-time rule of the protocol forbids here.

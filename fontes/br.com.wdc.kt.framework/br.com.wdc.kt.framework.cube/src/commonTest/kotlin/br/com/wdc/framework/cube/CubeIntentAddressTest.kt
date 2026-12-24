@@ -94,7 +94,7 @@ class CubeIntentAddressTest {
 
     @Test
     fun aPercentNotFollowedByTwoHexDigits_standsForItself() {
-        // as in an address typed by hand or cut short, and as the Java framework reads it
+        // as in an address typed by hand or cut short
         val atTheEnd = CubeIntent.parse("place?x=1&q=100%")
         assertEquals("1", atTheEnd.getParameterValue("x"))
         assertEquals("100%", atTheEnd.getParameterValue("q"))

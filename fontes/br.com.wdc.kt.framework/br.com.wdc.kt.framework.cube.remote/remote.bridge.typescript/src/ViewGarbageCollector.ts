@@ -2,7 +2,7 @@ import type { ScopeCoordinator } from './ScopeCoordinator.js'
 import { BROWSER_VSID } from './constants.js'
 
 /**
- * Drops the bindings of the views the server released, as the Java framework's bridges do: the server is the one
+ * Drops the bindings of the views the server released: the server is the one
  * authority on which views exist. The technology binding reports a view entering the screen (`mount`) and leaving it
  * (`unmount`). A released view goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves
  * the screen without being released stays: the server may still send it, and show it again.

@@ -29,7 +29,7 @@ import kotlinx.coroutines.CancellationException
  * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
  * ([br.com.wdc.store.api.StoreApi]) on the app's runner ([StoreApplication.actions]) and turns what it answers into the
  * scopes' values. A failure is the [ApiException] the action answered, and the presenters read its code
- * ([hasApiError]), as the Java framework's do; only a product or a purchase that does not exist is the presentation's
+ * ([hasApiError]); only a product or a purchase that does not exist is the presentation's
  * own exception, as a navigation fails with it. None names the user: the action is for the session's.
  */
 
@@ -135,7 +135,7 @@ private suspend fun <O> StoreApplication.call(action: ApiAction<O>): O = try {
     throw refused
 }
 
-/** Whether this failure is the action's answer [error]: what a presenter asks of a failure, as Java's `is`. */
+/** Whether this failure is the action's answer [error]: what a presenter asks of a failure. */
 fun Throwable.hasApiError(error: ApiError): Boolean = this is ApiException && this.error == error
 
 private val LOG = Log.getLogger("StoreActionCalls")

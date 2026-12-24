@@ -15,7 +15,7 @@ import Base64 from './utils/Base64.js'
  *   {@link KEY_INFO} as info, 32 bytes: an AES-256 key.
  * - **A ciphered value**: AES-256-GCM, 128-bit tag, a random 12-byte IV of its own: `Base64(IV ‖ ciphertext ‖ tag)`.
  *
- * Two implementations with the same parameters, as in the Java version: Web Crypto ({@link WebChannelCrypto}), which
+ * Two implementations with the same parameters: Web Crypto ({@link WebChannelCrypto}), which
  * browsers give only to secure contexts (HTTPS or localhost), and a pure JavaScript one ({@link NobleChannelCrypto},
  * `@noble/*`) for a page on plain HTTP. Over plain HTTP the cipher keeps the values from whoever only listens on the
  * network; it does not keep them from whoever can change the traffic, who can change the page's script itself, nor

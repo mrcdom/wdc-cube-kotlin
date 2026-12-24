@@ -39,7 +39,10 @@ class LoginThrottleRoundsTest {
         // after each read of the row, another attempt changes it: the count the attempt read is never the row's
         val changer = object : ExecuteListener {
             override fun executeEnd(ctx: ExecuteContext) {
-                if (ctx.query() !is Select<*> || !ctx.sql().orEmpty().contains("EN_LOGIN_FAILURE", ignoreCase = true)) return
+                // only this test's reads: the configuration is shared with the tests running beside it
+                val query = ctx.query()
+                if (query !is Select<*> || !ctx.sql().orEmpty().contains("EN_LOGIN_FAILURE", ignoreCase = true)) return
+                if (name !in query.bindValues) return
                 reads++
                 ctx.configuration().dsl().update(EN_LOGIN_FAILURE)
                     .set(EN_LOGIN_FAILURE.LAST_FAILURE, LocalDateTime.now(ZoneOffset.UTC).withNano(0).minusSeconds(reads.toLong()))

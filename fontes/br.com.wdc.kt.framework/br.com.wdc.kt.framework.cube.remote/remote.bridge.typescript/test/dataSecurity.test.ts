@@ -1,4 +1,4 @@
-/** The channel key of the newest handshake. Follows the Java framework's test of the same name. */
+/** The channel key of the newest handshake. */
 import { describe, expect, test } from 'vitest'
 
 import type { ChannelCrypto, ChannelKey, KeyAgreement } from '../src/ChannelCrypto'

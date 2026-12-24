@@ -13,8 +13,7 @@ enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
 class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope() {
     companion object {
         /**
-         * The id of the client component that draws a confirmation: the framework's own, the same in every application and in
-         * the Java framework.
+         * The id of the client component that draws a confirmation: the framework's own, the same in every application.
          */
         const val CLASS_ID = "5d1c8e3a9f27"
     }
@@ -38,8 +37,7 @@ class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope(
 class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message: M, title: M?) : Scope() {
     companion object {
         /**
-         * The id of the client component that draws an alert: the framework's own, the same in every application and in
-         * the Java framework.
+         * The id of the client component that draws an alert: the framework's own, the same in every application.
          */
         const val CLASS_ID = "a84f2b6c03d9"
     }

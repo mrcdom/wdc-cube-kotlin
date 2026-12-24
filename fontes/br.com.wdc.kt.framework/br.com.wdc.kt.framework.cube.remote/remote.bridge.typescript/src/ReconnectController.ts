@@ -112,7 +112,7 @@ export class ReconnectController {
     this.check()
   }
 
-  /** Takes the attempt off the browser view, and draws it again only when one was shown (as in the Java framework). */
+  /** Takes the attempt off the browser view, and draws it again only when one was shown. */
   private clearAttempt() {
     const browserView = this.app.viewMap.get(BROWSER_VSID)
     if (!browserView) return

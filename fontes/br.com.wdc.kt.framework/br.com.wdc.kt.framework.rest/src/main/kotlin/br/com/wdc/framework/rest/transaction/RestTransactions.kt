@@ -28,7 +28,7 @@ class RestTransactions {
 
     /**
      * Identifies the client instance when there is no authenticated user. On a write [once] keeps the answer of,
-     * one longer than [Api.CLIENT_ID_MAX_LENGTH] is refused (400), as in the Java framework.
+     * one longer than [Api.CLIENT_ID_MAX_LENGTH] is refused (400).
      */
     var clientHeader: String = Api.CLIENT_ID_HEADER
 
@@ -72,7 +72,7 @@ class RestTransactions {
      */
     suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
         val writes = idempotentWrites ?: return write()
-        // a call that names no id runs as it comes, and its client id is not read (as in the Java framework)
+        // a call that names no id runs as it comes, and its client id is not read
         if (request.header(requestHeader).isNullOrBlank()) return write()
         val query = request.http.queryString()?.takeIf { it.isNotEmpty() }
         val body = if (request.principal == null) "\nbody:" + digest(request.http.bodyAsBytes()) else ""
@@ -92,7 +92,7 @@ class RestTransactions {
         return client
     }
 
-    /** The SHA-256 of [bytes], in hexadecimal, as the Java framework writes it. */
+    /** The SHA-256 of [bytes], in hexadecimal. */
     private fun digest(bytes: ByteArray): String =
         java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
 

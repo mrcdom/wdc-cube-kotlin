@@ -319,7 +319,7 @@ class RemoteApplicationRegistry(
     }
 
     /**
-     * Flushes [session] now, off the sweep, as the Java version does while a client message's events run: what an
+     * Flushes [session] now, off the sweep, while a client message's events run: what an
      * action changes reaches the user while it is still running, not up to [FLUSH_INTERVAL_MS] later. At most one per
      * [FLUSH_SOON_GAP_NANOS]; what comes sooner, or while the registry does not flush, goes with the sweep. The mark
      * is taken as the sweep takes it, so one flush or the other sends what changed, and neither twice.

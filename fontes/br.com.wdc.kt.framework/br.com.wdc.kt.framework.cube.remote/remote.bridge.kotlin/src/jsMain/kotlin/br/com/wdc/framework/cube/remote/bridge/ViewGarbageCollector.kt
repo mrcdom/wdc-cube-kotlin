@@ -1,7 +1,7 @@
 package br.com.wdc.framework.cube.remote.bridge
 
 /**
- * Lets go of the bindings of the views the host released, as the Java framework's bridges do: the host is the one
+ * Lets go of the bindings of the views the host released: the host is the one
  * authority on which views exist. A view it released (`releasedViews`, or left out of the `activeViews` after a
  * reconnect) goes at once, or, if it is on screen, as soon as it leaves the screen. A view that leaves the screen
  * without being released stays: the host may still send it, and show it again.

@@ -1,7 +1,7 @@
 # 0022. The remote views' alerts in the user's language too
 
 - **Date:** 2026-11-26
-- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English; what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error no longer goes to the alert (code `-3` is gone): it is the root's toast, [0041](0041-an-unexpected-error-is-a-counted-toast.md); the host's alert `-1` carries only the cause's message, which the client words ([0083](0083-the-remote-host-and-clients-take-the-java-frameworks-details.md)); how a page gives the TypeScript bridge its texts is `bridge.configure(…, options)` ([0097](0097-the-typescript-bridges-names-are-javas-and-kotlins-best.md))
+- **Status:** Accepted; amends [0021](0021-ui-texts-in-one-catalog.md), which left these texts in English; what causes the alert changed with [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the unexpected error no longer goes to the alert (code `-3` is gone): it is the root's toast, [0041](0041-an-unexpected-error-is-a-counted-toast.md); the host's alert `-1` carries only the cause's message, which the client words ([0083](0083-details-of-the-remote-host-and-clients.md)); how a page gives the TypeScript bridge its texts is `bridge.configure(…, options)` ([0097](0097-the-typescript-bridges-names-are-the-clearest.md))
 
 ## Context
 
@@ -27,5 +27,5 @@ After [0021](0021-ui-texts-in-one-catalog.md), the remote views still showed two
 
 ## Alternatives considered
 
-- **A "message" alert in the framework's protocol**, specified with conformance fixtures: reusable as it stands, but it changes protocol 1's specification and every implementation (Java and C# too), for something the application can already express with its own alert code.
+- **A "message" alert in the framework's protocol**, specified with conformance fixtures: reusable as it stands, but it changes protocol 1's specification and every implementation, for something the application can already express with its own alert code.
 - **Leaving the outdated-page alert in English:** it is rare (an old page cached in the browser), but it would be the one text a Portuguese user could not read.

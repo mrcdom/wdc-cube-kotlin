@@ -22,8 +22,8 @@ interface CatalogMessage {
 object MessageArgs {
 
     /**
-     * A plain decimal, without exponent or trailing zeros (`1234.5`, `-3`, `12345678.5`, `0.0001`), as the Java Store
-     * writes it (`BigDecimal(value.toString()).stripTrailingZeros().toPlainString()`): the digits of the platform's
+     * A plain decimal, without exponent or trailing zeros (`1234.5`, `-3`, `12345678.5`, `0.0001`), as
+     * `BigDecimal(value.toString()).stripTrailingZeros().toPlainString()` writes it: the digits of the platform's
      * shortest text of the number, its exponent moved into the point. A number that is not finite goes as its text and
      * shows as it is.
      */
