@@ -6,7 +6,6 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
-import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorConnection
@@ -33,8 +32,6 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     // :: Internal Instance Fields
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
         scope.onEnter.bind { userName, password -> onEnter(userName, password) }
     }
@@ -44,14 +41,13 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         val keys = LoginKeys(app, intent)
-        ownerSlot = keys.parentSlot
-        ownerSlot?.setScope(scope)
+        keys.parentSlot.setScope(scope)
 
         if (keys.sessionExpired) {
             alertSessionExpired()
         }
 
-        return ownerSlot != null
+        return true
     }
 
     // :: Messages

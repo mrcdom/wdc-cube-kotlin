@@ -3,7 +3,6 @@ package br.com.wdc.store.presentation.presenter.restricted.receipt
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.presenter.fetchReceipt
@@ -20,8 +19,6 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
 
     // :: Internal Instance Fields
-
-    private var ownerSlot: ScopeSlot? = null
 
     init {
         scope.onOpenProducts.bind { onOpenProducts() }
@@ -43,8 +40,6 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             scope.receipt = loadReceipt(pPurchaseId)
         }
 
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = keys.parentSlot
         if (initialization) {
             if (scope.receipt == null) {
                 throw AssertionError("Missing receipt")
@@ -52,7 +47,8 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
         }
 
-        ownerSlot?.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot.setScope(scope)
 
         return true
     }

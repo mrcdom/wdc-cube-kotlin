@@ -103,7 +103,7 @@ interface CubePresenter : PresenterBase {
 
 | Method | When it is called | Responsibility |
 |--------|-----------------|------------------|
-| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`parentSlot?.setScope(scope)`). Returns `true` to continue, `false` to stop. |
+| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`parentSlot.setScope(scope)`). Returns `true` to continue, `false` to stop. |
 | `publishParameters` | During `newIntent()` | Export the presenter's current state to the intent (for deep-linking and history). |
 | `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. The remote host calls it in a turn of the actions only: a write made while an action holds the turn goes without it, and a later write computes it ([ADR 0092](adr/0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md)). |
 | `release` | When the presenter is discarded | Free resources (listeners, connections); empty by default. It releases no view: the scopes it showed leave the screen when they leave their parent's field, and the rendering technology lets go of their views. **Called exactly once.** |
@@ -139,9 +139,10 @@ private val contentSlot = ScopeSlot { setContent(it) }   // scope.content = it
 HomeKeys(app, intent).parentSlot = contentSlot           // offered to the level below
 
 // child (CartPresenter.applyParameters)
-ownerSlot = CartKeys(app, intent).parentSlot             // read on every call
-ownerSlot?.setScope(scope)
+CartKeys(app, intent).parentSlot.setScope(scope)         // read on every call
 ```
+
+The slot never comes from the address: the parent puts it in the intent in the same navigation, before the child's `applyParameters` runs. So the keys' `parentSlot` is not nullable, and reading one that no parent offered fails with an error that names the place (`cart: no slot was offered by its parent`): a missing slot is a mistake in the parent, and the navigation fails and is undone instead of being refused without a word (ADR 0108).
 
 ### Scope
 
@@ -269,7 +270,7 @@ The names a place reads from and writes to the `CubeIntent` live in **one keys c
 - **A two-letter prefix per class, unique in the application.** Every name the class declares starts with it (`pr-id`), in a private table: `P` for parameters, which go in the address, and `A` for attributes, which don't. To create a name, look only at your own file. `PlaceKeysTest` checks that the prefixes are unique, that no name repeats among a class's parameters or among its attributes (a parameter and an attribute may share one: the intent keeps them apart), and that only the keys read or write the intent by name, always by a name of their tables, never a literal.
 - **Inheritance is the place tree:** `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys` (and `CartKeys`, `ReceiptKeys`). A name is declared once, in the keys of whoever publishes it, and the places below inherit it to read.
 - **Guard places.** `OpenKeys` (`op`, place `open`) and `RestrictedKeys` (`rs`, place `restricted`) are the two areas of the WDC Store. Their presenters (`OpenPresenter`, `RestrictedPresenter`) have no scope and no view: they only decide, on every navigation that goes through them, whether the composition goes on, and the slot of the root passes through them untouched. `RestrictedPresenter` sends a user without a subject to the open area; `OpenPresenter` sends a signed-in user to the restricted area. Each, when it is the deepest step (a guard has no screen of its own), goes on to its area's screen: `HomeKeys` and `LoginKeys`. This is the only access control of the presentation: every restricted screen is below `restricted`. The screens' addresses did not change (`login`, `home`, …).
-- **The one name reused on purpose is the composition slot, `parentSlot`.** Each level reads the slot it got and republishes, under the same name, the slot of its content for the level below. A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot.
+- **The one name reused on purpose is the composition slot, `parentSlot`.** Each level reads the slot it got and republishes, under the same name, the slot of its content for the level below. A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot. It is the one getter that throws: it never comes from the address, so a missing one is a mistake in the code (ADR 0108).
 - **Validation is in the getter, which never throws.** The address is input from outside, so a getter returns a usable value or `null`: an id must be positive. A setter given the default or `null` removes the name from the address.
 - **The address follows the state through `publishParameters`.** Each presenter publishes what it shows — the product publishes `pr-id`, the home publishes the purchases page (`hm-page`, left out when it is the first page) — and the address is rebuilt from them at the end of every navigation. A change that is not a navigation, such as turning a page, calls `app.updateHistory()` so the address follows it; `applyParameters` reads the value back from the address.
 - **Navigating starts from the state.** Without an intent, the keys start from `app.newIntent()`, which asks every live presenter what it shows: `ProductKeys(app).apply { productId = id }.flip()`.
@@ -1045,8 +1046,7 @@ override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean
     // (2) Hand the scope to the parent — SYNC. The slot is read on every call: a reused presenter goes where its
     // parent puts it now, which may differ from where it was first put. No view here: the parent's view draws
     // the scope, with the view its layer has for it.
-    ownerSlot = keys.parentSlot
-    ownerSlot?.setScope(scope)
+    keys.parentSlot.setScope(scope)
     return true
 }
 ```

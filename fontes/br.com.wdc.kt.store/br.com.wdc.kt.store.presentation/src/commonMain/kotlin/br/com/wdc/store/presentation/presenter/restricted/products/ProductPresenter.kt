@@ -7,7 +7,6 @@ import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
-import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.presentation.StoreApplication
@@ -36,8 +35,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     // :: Internal Instance Fields
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
         scope.onOpenProducts.bind { onOpenProducts() }
         scope.onAddToCart.bind { onAddToCart(it) }
@@ -60,8 +57,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             scope.product = app.fetchProduct(newProductId)
         }
 
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = keys.parentSlot
         if (initialization) {
             scope.error = null
             if (scope.product == null) {
@@ -71,7 +66,8 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         // read on every call too: what the user may do is what the session says now
         scope.priceEditable = app.subject?.holdsAny(ProductPriceUpdate.ROLES) == true
 
-        ownerSlot?.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot.setScope(scope)
 
         return true
     }

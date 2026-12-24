@@ -304,8 +304,6 @@ See [architecture-react.md](architecture-react.md) for full details of this moda
 // the scope is given when the presenter is made; a field change repaints the view: no update() calls
 class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, LoginScope>(app, LoginScope()) {
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
         // the init only binds: the event is declared by the scope, and bound once and guarded (an unhandled failure
         // goes to onActionFailure, by default the application's unexpected-error alert)
@@ -314,9 +312,8 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now
-        ownerSlot = LoginKeys(app, intent).parentSlot
-        ownerSlot?.setScope(scope) // the presenter shows its scope; it never creates a view
-        return ownerSlot != null
+        LoginKeys(app, intent).parentSlot.setScope(scope) // the presenter shows its scope; it never creates a view
+        return true
     }
 
     // the password is the event's argument: no scope ever holds it

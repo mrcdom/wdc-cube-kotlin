@@ -11,9 +11,9 @@ open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, pla
 
     constructor(app: TodoApp, intent: CubeIntent? = null) : this(app, intent, PLACE)
 
-    /** Where the level below shows its scope. */
-    var parentSlot: ScopeSlot?
-        get() = intent.getScopeSlot(PARENT_SLOT)
+    /** Where the level below shows its scope; the parent always offers it, so reading a missing one fails. */
+    var parentSlot: ScopeSlot
+        get() = intent.getScopeSlot(PARENT_SLOT) ?: error("${place.name}: no slot was offered by its parent")
         set(value) = intent.setScopeSlot(PARENT_SLOT, value)
 
     companion object {

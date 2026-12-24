@@ -45,6 +45,19 @@ class OwnerSlotTest : BasePresentationTest() {
         return placed
     }
 
+    /** Re-applies the presenter of [scope] as a reused one, offering it no slot: the error it fails with. */
+    private suspend fun reapplyWithoutASlot(scope: Scope, configure: (CubeIntent) -> Unit = {}): String {
+        val intent = app.newIntent()
+        configure(intent)
+        try {
+            presenterOf(scope).applyParameters(intent, false, true)
+        } catch (e: IllegalStateException) {
+            return e.message ?: ""
+        }
+        fail<Unit>("${scope::class.simpleName}: accepted a navigation that offered no slot")
+        return ""
+    }
+
     private suspend fun gotoRestricted(): RestrictedViewMock {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
@@ -90,5 +103,28 @@ class OwnerSlotTest : BasePresentationTest() {
         val receiptView = ReceiptViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
         val placed = reapplyWithANewSlot(receiptView.scope) { ReceiptKeys(app, it).purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID }
         assertSame(receiptView.scope, placed)
+    }
+
+    @Test
+    fun aNavigationThatOffersNoSlot_failsNamingThePlace() = runBlocking {
+        LoginKeys(app).flip()
+        val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
+        assertEquals("login: no slot was offered by its parent", reapplyWithoutASlot(loginView.scope))
+
+        val home = gotoRestricted()
+        assertEquals("home: no slot was offered by its parent", reapplyWithoutASlot(home.scope))
+
+        home.getProductsPanelScope().onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
+        val productView = ProductViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
+        assertEquals("product: no slot was offered by its parent", reapplyWithoutASlot(productView.scope) { ProductKeys(app, it).productId = DBReset.FLASH_DRIVE_2GB_ID })
+
+        CartKeys(app).flip()
+        val cartView = CartViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
+        assertEquals("cart: no slot was offered by its parent", reapplyWithoutASlot(cartView.scope))
+
+        RestrictedViewMock.cast(app.getRootView()!!.contentView).getPurchasesPanelScope()
+            .onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
+        val receiptView = ReceiptViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
+        assertEquals("receipt: no slot was offered by its parent", reapplyWithoutASlot(receiptView.scope) { ReceiptKeys(app, it).purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID })
     }
 }

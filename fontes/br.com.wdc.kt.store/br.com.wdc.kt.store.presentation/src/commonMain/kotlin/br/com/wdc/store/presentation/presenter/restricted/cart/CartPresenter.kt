@@ -9,7 +9,6 @@ import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
-import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
@@ -40,7 +39,6 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     // :: Internal Instance Fields
 
     private val cart: CartManager = app.cart!!
-    private var ownerSlot: ScopeSlot? = null
     private var pendingErrorClear: Registration? = null
 
     /** The rows alive, by product: a row that stays is reused, so only what changed in it repaints. */
@@ -56,9 +54,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         syncRows()
 
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         val keys = CartKeys(app, intent)
-        ownerSlot = keys.parentSlot
 
         // an attribute in transit: it comes with the navigation that added too much, and with no other
         if (keys.quantityLimited) {
@@ -66,7 +62,8 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
             LOG.info("applyParameters.alertQuantityLimited: {}", scope.error?.message)
         }
 
-        ownerSlot?.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.parentSlot.setScope(scope)
 
         return true
     }

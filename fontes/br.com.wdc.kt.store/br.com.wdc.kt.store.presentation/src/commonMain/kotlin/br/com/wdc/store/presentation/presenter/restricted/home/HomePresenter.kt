@@ -54,7 +54,6 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     private val contentSlot = ScopeSlot { setContent(it) }
 
-    private var ownerSlot: ScopeSlot? = null
     private var cart: CartManager? = null
 
     // the two panels: segments of the home scope, without presenters of their own
@@ -105,8 +104,6 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = HomeKeys(app, intent).parentSlot
         if (initialization) {
             scope.nickName = app.subject?.nickName
 
@@ -123,11 +120,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
             scope.cartItemCount = cart!!.getItemCount()
         }
 
-        if (ownerSlot == null) {
-            return false
-        }
-
-        ownerSlot!!.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        HomeKeys(app, intent).parentSlot.setScope(scope)
 
         // the page the address asks for; the panel loads it now, or once its view tells its capacity
         restorePage(HomeKeys(app, intent).purchasesPage)

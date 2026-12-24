@@ -25,7 +25,8 @@ import br.com.wdc.store.presentation.StoreApplication
  * - **The one name reused on purpose is the composition slot** ([parentSlot]): each level reads the slot it got and
  *   republishes, under the same name, the slot of its content for the level below.
  * - **Validation is in the getter, which never throws**: the address is input from outside. A getter returns a usable
- *   value or `null`. A setter given the default (or `null`) removes the name from the address.
+ *   value or `null`. A setter given the default (or `null`) removes the name from the address. The slot is the one
+ *   exception: it never comes from the address, so reading a missing one fails.
  * - **Navigating starts from the state:** without an intent, the keys start from [StoreApplication.newIntent],
  *   which asks every live presenter what it shows — `ProductKeys(app).apply { productId = id }.flip()`.
  * - **Redirecting from inside `applyParameters` uses the intent in transit** (`HomeKeys(app, intent).flip()`), not a new
@@ -48,8 +49,12 @@ open class RootKeys protected constructor(app: StoreApplication, intent: CubeInt
         const val PARENT_SLOT = "$PREFIX-parent-slot"
     }
 
-    /** The slot where this level shows its view; a level with content republishes it for the level below. */
-    var parentSlot: ScopeSlot?
-        get() = intent.getScopeSlot(A.PARENT_SLOT)
+    /**
+     * The slot where this level shows its view; a level with content republishes it for the level below. It never
+     * comes from the address: the parent puts it in the same navigation, so a missing one is a mistake in the parent,
+     * and reading it fails, naming the place.
+     */
+    var parentSlot: ScopeSlot
+        get() = intent.getScopeSlot(A.PARENT_SLOT) ?: error("${place.name}: no slot was offered by its parent")
         set(value) = intent.setScopeSlot(A.PARENT_SLOT, value)
 }
