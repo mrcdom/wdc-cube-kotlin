@@ -285,12 +285,17 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                     if (bridge.outdated) {
                         disconnected(event)
                     } else {
+                        // ends as any other connection does, but the page reloads instead of reconnecting
                         ended = true
                         socket = null
                         handshaking = false
+                        firstMessageDue = false
                         bridge.isConnected = false
                         releaseHeldLater(held)
                         stopKeepAliveChecks()
+                        stepAddressShown = false
+                        stopSubmitting()
+                        userRequestIds.clear()
                     }
                 }
                 CLOSE_UNSUPPORTED_PROTOCOL -> {

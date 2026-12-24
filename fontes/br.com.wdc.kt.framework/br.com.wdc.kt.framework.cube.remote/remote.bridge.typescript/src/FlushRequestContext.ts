@@ -315,12 +315,17 @@ export class FlushRequestContext {
           handleDisconnect(event)
           return
         }
+        // ends as any other connection does, but the page reloads instead of reconnecting
         ended = true
         this.socket = null
         this.handshaking = false
+        this.firstMessageDue = false
         app.isConnected = false
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
+        this.stepAddressShown = false
+        this.stopSubmitting()
+        this.userRequestIds.clear()
         return
       }
       if (event.code === CLOSE_UNSUPPORTED_PROTOCOL) {

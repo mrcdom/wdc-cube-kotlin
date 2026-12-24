@@ -126,5 +126,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0118](0118-the-catalog-and-the-api-document-say-more.md) | The message catalog and the API document say more | Accepted |
 | [0119](0119-a-presenter-shows-its-scope-in-its-parent-in-one-call.md) | A presenter shows its scope in its parent in one call | Accepted |
 | [0120](0120-the-navigation-slot-is-taken-under-a-lock.md) | The navigation slot is taken under a lock | Accepted |
+| [0121](0121-a-refused-session-ends-its-connection-whole.md) | A refused session ends its connection whole | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

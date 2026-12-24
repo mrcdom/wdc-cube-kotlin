@@ -79,7 +79,11 @@ export class ScopeCoordinator {
    * date), another connection took the session over, or the browser cannot make the key pair of the connection.
    * Nothing more is sent; the browser's alert says why, and its OK reloads the page.
    */
-  outdated = false
+  get outdated(): boolean {
+    return this.stopped
+  }
+
+  private stopped = false
 
   path = ''
 
@@ -282,8 +286,8 @@ export class ScopeCoordinator {
    */
   stop(reason: StopReason) {
     // the first reason stays: a page stops once
-    if (this.outdated) return
-    this.outdated = true
+    if (this.stopped) return
+    this.stopped = true
     // no keep-alive, no activity indicator, and no reconnection (with its `error`) any more
     this.contextExchanger.halt()
     this.reconnectController.reset()

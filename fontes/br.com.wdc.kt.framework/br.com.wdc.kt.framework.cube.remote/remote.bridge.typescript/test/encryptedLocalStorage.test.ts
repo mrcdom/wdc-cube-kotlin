@@ -125,4 +125,22 @@ describe('EncryptedLocalStorage', () => {
     await later.initialize()
     expect(later.get('a')).toBe('kept')
   })
+
+  test('without IndexedDB, the values stay in memory and nothing reaches the Web Storage', async () => {
+    // a browser in a private mode: no IndexedDB, so no key
+    ;(globalThis as { indexedDB?: unknown }).indexedDB = undefined
+    const storage = new MemoryStorage()
+    storage.setItem('kept', 'what another page left')
+    const page = await newPage(storage)
+    await page.initialize()
+
+    page.set('token', 'abc')
+    expect(page.get('token')).toBe('abc')
+    page.remove('token')
+    expect(page.get('token')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(storage.length).toBe(1)
+    expect(storage.getItem('kept')).toBe('what another page left')
+  })
 })
