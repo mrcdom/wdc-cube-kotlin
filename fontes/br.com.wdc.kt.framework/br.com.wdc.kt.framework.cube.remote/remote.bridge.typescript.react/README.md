@@ -102,7 +102,7 @@ The default export, `bridge`:
 | `onStart()` / `onStop()` | Opens the session and listens to the browser's Back and Forward (`popstate`) / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 
-Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.
+Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `OUTDATED_MESSAGE`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.
 
 The three texts of `configure` are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
 

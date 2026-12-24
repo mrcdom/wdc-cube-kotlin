@@ -117,4 +117,22 @@ class DispatcherHandshakeTest {
             listening.remove()
         }
     }
+
+    @Test
+    fun theAnswerToANewSessionsHandshake_startsANewPagesCountAgain_andEchoesAnotherPagesId() {
+        val connection = Connection()
+        dispatcher.connected(appId, connection)
+        dispatcher.received(
+            appId,
+            connection,
+            Gson().toJson(mapOf("requestId" to 7.0, "newPage" to true, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey())),
+        )
+        val other = Connection()
+        dispatcher.connected(appId, other)
+        hello(other, 7.0)
+
+        fun idOf(text: String) = (Gson().fromJson(text, Map::class.java)["requestId"] as Number).toLong()
+        kotlin.test.assertEquals(RemoteProtocol.NEW_PAGE, idOf(connection.sent.last()))
+        kotlin.test.assertEquals(7L, idOf(other.sent.last()))
+    }
 }

@@ -177,6 +177,37 @@ class RemoteClientStorageTest {
     }
 
     @Test
+    fun aClientThatComesBackHoldingNothing_getsWhatTheSessionKeeps() {
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+        app.clientPersistentStore().secure().set("auth.token", "a token")
+        keepAlive() // written, and lost with the socket
+
+        handshake()
+        send() // the page kept nothing
+        assertEquals(mapOf("session" to mapOf("cart" to "1:2"), "persistent-secure" to mapOf("auth.token" to "a token")), lastStorage())
+    }
+
+    @Test
+    fun aValueTheClientHoldsUnreadable_isReplaced_orRemovedWhenTheSessionHasNone() {
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "odd" to 3))))
+        assertEquals(mapOf("session" to mapOf("cart" to "1:2", "odd" to null)), lastStorage())
+    }
+
+    @Test
+    fun aChangeNotSentYet_isNotUndoneByWhatTheClientKept() {
+        handshake()
+        app.clientSessionStore().remove("cart") // before the session read what the client kept
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+
+        assertNull(app.clientSessionStore().get("cart"))
+    }
+
+    @Test
     fun aValueMovingToTheSecureView_leavesThePlainOne() {
         handshake()
         send()

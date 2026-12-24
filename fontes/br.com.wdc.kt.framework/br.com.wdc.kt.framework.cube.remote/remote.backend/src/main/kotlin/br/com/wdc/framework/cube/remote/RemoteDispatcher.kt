@@ -226,7 +226,8 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
             }
             // no session yet: it starts with the next message, which brings what the client keeps
             val answer = LinkedHashMap<String, Any?>()
-            answer["requestId"] = RemoteProtocol.answeredIdOf(request) ?: 0L
+            // a new page starts its count again, whatever it sent; another, the last request it saw answered
+            answer["requestId"] = if (RemoteProtocol.isNewPage(request)) RemoteProtocol.NEW_PAGE else RemoteProtocol.answeredIdOf(request) ?: 0L
             answer["serverKey"] = key.serverKey
             answer["protocol"] = RemoteProtocol.VERSION
             from.sendText(GSON.toJson(answer))

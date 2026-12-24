@@ -18,14 +18,17 @@ const IV_SIZE = 12
  *
  * {@link initialize} opens the key and deciphers what is kept into memory; after it, `get`, `set` and `remove` work on
  * that copy at once, and each write reaches the Web Storage in order, as soon as it is ciphered. A value that does not
- * decipher (another key, or tampered with) is dropped. Without IndexedDB or Web Crypto (a page on plain HTTP, some
- * private modes), the values live in memory only.
+ * decipher (another key, or tampered with) is dropped, unless it changed meanwhile. A `set` or a `remove` made while it
+ * reads wins over what was kept, and a value set before the key was open is stored once it is. Without IndexedDB or Web
+ * Crypto (a page on plain HTTP, some private modes), the values live in memory only.
  */
 export class EncryptedLocalStorage implements ClientStorage {
   private readonly cache = new Map<string, string>()
   private cryptoKey: CryptoKey | null = null
   private readonly prefix: string
   private writes: Promise<void> = Promise.resolve()
+  /** The keys set or removed while [initialize] reads what is kept: what was read does not undo them. */
+  private touched: Set<string> | null = new Set()
 
   constructor(
     namespace = '',
@@ -44,6 +47,7 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   set(key: string, value: string): void {
     this.cache.set(key, value)
+    this.touched?.add(key)
     const cryptoKey = this.cryptoKey
     if (!cryptoKey) return
     this.writes = this.writes
@@ -57,6 +61,7 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   remove(key: string): void {
     this.cache.delete(key)
+    this.touched?.add(key)
     this.writes = this.writes.then(() => this.storage.removeItem(this.prefix + key)).catch(CAUTHED)
   }
 
@@ -66,13 +71,20 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   /** Opens the key and deciphers what is kept. Awaited before the values are read. */
   async initialize(): Promise<void> {
+    if (this.touched === null) return // read once
     let key: CryptoKey
     try {
       key = await sharedKey()
     } catch {
+      this.touched = null
       return // no IndexedDB or no Web Crypto: in memory only
     }
     this.cryptoKey = key
+    // a value set before the key was open is kept now
+    for (const short of this.touched ?? []) {
+      const value = this.cache.get(short)
+      if (value !== undefined) this.set(short, value)
+    }
 
     const entries: { key: string; stored: string }[] = []
     for (let i = 0; i < this.storage.length; i++) {
@@ -84,13 +96,16 @@ export class EncryptedLocalStorage implements ClientStorage {
     await Promise.all(
       entries.map(async ({ key: short, stored }) => {
         const text = await decryptValue(key, stored)
+        if (this.touched?.has(short)) return // set or removed meanwhile: that wins
         if (text === null) {
-          this.storage.removeItem(this.prefix + short)
-        } else if (!this.cache.has(short)) {
+          // only if it still holds what was read: another tab's write meanwhile is kept
+          if (this.storage.getItem(this.prefix + short) === stored) this.storage.removeItem(this.prefix + short)
+        } else {
           this.cache.set(short, text)
         }
       }),
     )
+    this.touched = null
   }
 }
 

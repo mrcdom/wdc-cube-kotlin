@@ -14,7 +14,7 @@ import kotlin.js.Promise
  * IndexedDB as a key the page cannot export: a script that runs in the page can still read the values through it, but
  * cannot take the key, nor read them where they are kept. Without Web Crypto or IndexedDB (a page over plain HTTP, some
  * private modes), the secure view keeps its values in memory only. A value that does not decipher reads as absent and
- * is dropped. The view is read when the storage is made, so the factories suspend until it is.
+ * is dropped, unless another tab changed it meanwhile. The view is read when the storage is made, so the factories suspend until it is.
  */
 class BrowserClientStorage private constructor(
     private val backing: Storage,
@@ -75,7 +75,11 @@ private class SecureBrowserStorage(private val backing: Storage, private val pre
         for (name in names) {
             val stored = backing.getItem(name) ?: continue
             val plain = (WEB_SECURITY.decrypt(key, stored) as Promise<String?>).await()
-            if (plain == null) backing.removeItem(name) else values[name.substring(prefix.length)] = plain
+            if (plain != null) {
+                values[name.substring(prefix.length)] = plain
+            } else if (backing.getItem(name) == stored) {
+                backing.removeItem(name) // only if it still holds what was read: another tab's write meanwhile is kept
+            }
         }
     }
 
@@ -110,28 +114,36 @@ private val WEB_SECURITY: dynamic = js(
       function key() {
         if (keyPromise) return keyPromise;
         keyPromise = new Promise(function (resolve) {
+          var db = null;
+          var timer = null;
+          // once: the timer stops and the database closes, whatever the outcome
+          function done(value) { if (timer !== null) { clearTimeout(timer); timer = null; } if (db) { db.close(); db = null; } resolve(value); }
           // a database that does not answer (another tab holding an old version, a stalled store) does not hold the page: memory only
-          setTimeout(function () { resolve(null); }, 3000);
-          if (!(globalThis.crypto && globalThis.crypto.subtle && globalThis.indexedDB)) { resolve(null); return; }
+          timer = setTimeout(function () { timer = null; done(null); }, 3000);
+          if (!(globalThis.crypto && globalThis.crypto.subtle && globalThis.indexedDB)) { done(null); return; }
           var open;
-          try { open = indexedDB.open('_sec', 1); } catch (e) { resolve(null); return; }
+          try { open = indexedDB.open('_sec', 1); } catch (e) { done(null); return; }
           open.onupgradeneeded = function () { open.result.createObjectStore('k'); };
-          open.onerror = function () { resolve(null); };
-          open.onblocked = function () { resolve(null); };
+          open.onerror = function () { done(null); };
+          open.onblocked = function () { done(null); };
           open.onsuccess = function () {
-            var db = open.result;
+            db = open.result;
             function read(then) {
-              var get = db.transaction('k', 'readonly').objectStore('k').get(0);
-              get.onerror = function () { resolve(null); };
-              get.onsuccess = function () { then(get.result || null); };
+              try {
+                var get = db.transaction('k', 'readonly').objectStore('k').get(0);
+                get.onerror = function () { done(null); };
+                get.onsuccess = function () { then(get.result || null); };
+              } catch (e) { done(null); }
             }
             read(function (found) {
-              if (found) { resolve(found); return; }
+              if (found) { done(found); return; }
               crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']).then(function (made) {
-                var add = db.transaction('k', 'readwrite').objectStore('k').add(made, 0);
-                add.onsuccess = function () { resolve(made); };
-                add.onerror = function (event) { event.preventDefault(); read(resolve); };
-              }, function () { resolve(null); });
+                try {
+                  var add = db.transaction('k', 'readwrite').objectStore('k').add(made, 0);
+                  add.onsuccess = function () { done(made); };
+                  add.onerror = function (event) { event.preventDefault(); read(done); };
+                } catch (e) { done(null); }
+              }, function () { done(null); });
             });
           };
         });

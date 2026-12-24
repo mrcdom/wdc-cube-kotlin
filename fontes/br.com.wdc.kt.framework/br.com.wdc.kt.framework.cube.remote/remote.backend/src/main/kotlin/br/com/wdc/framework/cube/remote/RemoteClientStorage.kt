@@ -57,7 +57,7 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
     internal fun loadFromClient(raw: Any?) {
         val scopes = raw as? Map<*, *>
         if (loaded) {
-            if (scopes != null) reconcile(scopes)
+            reconcile(scopes ?: emptyMap<String, Any?>()) // a storage that is no object holds nothing
             return
         }
         loaded = true
@@ -67,15 +67,22 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         load(scopes[PERSISTENT_SECURE], persistentData, PERSISTENT_SECURE)
     }
 
-    /** No storage is coming from the client any more: the session's first message after its handshake came without one. */
+    /**
+     * The session's first message after its handshake came without a storage: the client keeps nothing. It is
+     * reconciled as a client that holds nothing, so what the session keeps goes to it (a value written on a socket that
+     * dropped before it went); a session being made keeps nothing yet, and sends nothing.
+     */
     @Synchronized
     internal fun noneFromClient() {
         loaded = true
+        reconcile(emptyMap<String, Any?>())
     }
 
     private fun load(raw: Any?, into: MutableMap<String, String>, scope: String) {
         for ((key, plain) in deciphered(raw, scope)) {
             if (plain == null) continue
+            // a change the application made and not sent yet, a removal too, already says it
+            if (pendingFor(into, key)) continue
             // a change the application made already wins over what the client kept
             if (into.putIfAbsent(key, plain) == null && into === persistentData) persistentScopes.putIfAbsent(key, scope)
         }
@@ -91,7 +98,8 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         for ((scope, entries) in client) {
             for ((key, plain) in entries) {
                 val own = if (scope == SESSION) sessionData[key] else persistentData[key]?.takeIf { persistentScopes[key] == scope }
-                if (own != plain) due(scope, key, own)
+                // one the client holds unreadable is replaced, or removed when the session has none
+                if (own != plain || plain == null) due(scope, key, own)
             }
         }
         for ((key, value) in sessionData) if (key !in client.getValue(SESSION)) due(SESSION, key, value)
@@ -110,8 +118,13 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         val entries = raw as? Map<*, *> ?: return emptyMap()
         val out = LinkedHashMap<String, String?>()
         for ((key, value) in entries) {
-            if (key !is String || value !is String || value.isBlank()) continue
+            if (key !is String) continue
             if (scope != PERSISTENT_SECURE && key.startsWith(SECURE_KEY_PREFIX)) continue
+            // a value the client cannot have written is kept as one it does not hold: the session's own goes to it
+            if (value !is String || value.isBlank()) {
+                out[key] = null
+                continue
+            }
             out[key] = try {
                 security.b64Decipher(value)
             } catch (_: Exception) {
@@ -120,6 +133,13 @@ class RemoteClientStorage internal constructor(private val security: RemoteDataS
         }
         return out
     }
+
+    private fun pendingFor(into: MutableMap<String, String>, key: String): Boolean =
+        if (into === sessionData) {
+            changes.getValue(SESSION).containsKey(key)
+        } else {
+            changes.getValue(PERSISTENT).containsKey(key) || changes.getValue(PERSISTENT_SECURE).containsKey(key)
+        }
 
     internal fun hasChanges(): Boolean = changes.values.any { it.isNotEmpty() }
 

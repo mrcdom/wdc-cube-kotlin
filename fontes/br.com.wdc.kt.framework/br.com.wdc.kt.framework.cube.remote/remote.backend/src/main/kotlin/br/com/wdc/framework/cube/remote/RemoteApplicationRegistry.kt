@@ -305,7 +305,7 @@ class RemoteApplicationRegistry(
         dirty.clear()
     }
 
-    internal fun markDirty(session: RemoteApplicationSupport) {
+    internal fun enqueueDirty(session: RemoteApplicationSupport) {
         dirty[session.id] = session
     }
 

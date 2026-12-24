@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractPresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
+import kotlinx.coroutines.CancellationException
 
 /**
  * Binds the browser tab's actions ([BrowserScope]) with their event codes, as a presenter binds its scope's: the
@@ -82,6 +83,8 @@ class RemoteBrowserPresenter(
     private suspend fun start(path: String?) {
         try {
             session.safeGo(path)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             app.alertUnexpectedError(LOG, "The page's start failed", e)
         } finally {

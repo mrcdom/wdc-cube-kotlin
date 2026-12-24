@@ -113,7 +113,7 @@ class RemoteApplicationSupport(
      * What the session keeps in the user's browser: changed here, it goes to the client in the next message; the
      * client gives it back in its first message after a handshake, to a session being made.
      */
-    val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { registry?.markDirty(this) } }
+    val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { registry?.enqueueDirty(this) } }
 
     /** The next client message is the first after a handshake: the one that brings what the client kept. */
     private var storageDue = false
@@ -181,7 +181,7 @@ class RemoteApplicationSupport(
             connection.clientIp?.let { lastClientAddress = it }
         }
         // what changed while there was no connection goes out at the next flush
-        if (dirtyViewMap.isNotEmpty()) registry?.markDirty(this)
+        if (dirtyViewMap.isNotEmpty()) registry?.enqueueDirty(this)
         return true
     }
 
@@ -364,7 +364,7 @@ class RemoteApplicationSupport(
     override fun markDirty(view: RemoteViewImpl<*>) {
         if (view.released) return
         dirtyViewMap[view.instanceId] = view
-        registry?.markDirty(this)
+        registry?.enqueueDirty(this)
         // while a message's events run, what they change goes at once: the user sees the action's progress
         if (dispatching) registry?.flushSoon(this)
     }
@@ -589,7 +589,7 @@ class RemoteApplicationSupport(
             )
             if (screen && (app.isNavigating || app.navigationsStarted != navigations)) {
                 putBack(taken, released, active, storage, announced)
-                registry?.markDirty(this)
+                registry?.enqueueDirty(this)
                 return false
             }
             ws.sendText(text)
@@ -651,7 +651,7 @@ class RemoteApplicationSupport(
                 writeLock.unlock()
             }
         } else {
-            registry?.markDirty(this)
+            registry?.enqueueDirty(this)
         }
     }
 
@@ -665,7 +665,7 @@ class RemoteApplicationSupport(
         // run off the turn of the messages (an action the server started): the flush waits for it to end, and then
         // the screen goes with the address and `pending`, so the client holds it as it holds an answer
         if (app.isNavigating) {
-            registry?.markDirty(this)
+            registry?.enqueueDirty(this)
             return false
         }
         val settle = !progress && settleDue()
@@ -700,7 +700,7 @@ class RemoteApplicationSupport(
      * application calls it from its `deliveriesSettled()`.
      */
     fun deliveriesSettled() {
-        if (pendingAnnounced) registry?.markDirty(this)
+        if (pendingAnnounced) registry?.enqueueDirty(this)
     }
 
     /** The client was told more is coming, and nothing is any more. */
@@ -1001,7 +1001,7 @@ class RemoteApplicationSupport(
         // after it — the views, the ones it released, the live ones and the address. The answer goes without them
         val navigations = app.navigationsStarted
         val screen = !app.isNavigating
-        if (!screen) registry?.markDirty(this)
+        if (!screen) registry?.enqueueDirty(this)
         if (screen && computed) commitComputedState()
         val views = if (screen) takeDirtyViews() else emptyList()
 
@@ -1030,7 +1030,7 @@ class RemoteApplicationSupport(
         // the write tells whether it computed them: one that wrote no screen (a navigation under way) leaves them owed
         if (app.tryRunAction { if (write(true)) computedDue = false }) return
         computedDue = true
-        registry?.markDirty(this)
+        registry?.enqueueDirty(this)
         write(false)
     }
 
@@ -1094,7 +1094,7 @@ class RemoteApplicationSupport(
                 json.name("pending").value(true)
                 pendingAnnounced = true
                 // the last one answered between the count read and the mark: nobody else will ask for the flush
-                if (app.deliveriesPending == 0) registry?.markDirty(this)
+                if (app.deliveriesPending == 0) registry?.enqueueDirty(this)
             } else if (pendingAnnounced) {
                 json.name("pending").value(false)
                 pendingAnnounced = false

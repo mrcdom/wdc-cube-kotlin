@@ -435,7 +435,7 @@ When a view is marked dirty outside the request/response cycle (for example, by 
 override fun markDirty(view: RemoteViewImpl<*>) {
     if (view.released) return
     dirtyViewMap[view.instanceId] = view
-    registry?.markDirty(this)                     // pushed at the registry's next tick
+    registry?.enqueueDirty(this)                  // pushed at the registry's next tick
     if (dispatching) registry?.flushSoon(this)    // or at once, while a request's events run
 }
 ```

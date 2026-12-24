@@ -157,7 +157,7 @@ Every socket — the first one and each reconnection — starts with a handshake
    { "requestId": -1, "serverKey": "<Base64 SubjectPublicKeyInfo of the host's ephemeral P-256 public key>", "protocol": 2 }
    ```
 
-   - `requestId`: for a session the host has, the higher of the handshake's own id and the last request it ran; to a new page, `-1` (its count starts again, §15.3). For a session the host does not have yet, the handshake's own `requestId` is echoed.
+   - `requestId`: for a session the host has, the higher of the handshake's own id and the last request it ran; to a new page, `-1` (its count starts again, §15.3). For a session the host does not have yet, `-1` to a new page and the handshake's own `requestId` to any other.
    - To a session the host does not have yet, the answer carries only `requestId`, `serverKey` and `protocol`: the session is made from the next message (§7.2) ([ADR 0082](adr/0082-the-hosts-protocol-is-in-its-core-and-a-session-is-made-from-the-first-message.md)).
    - To a session that already started (a reconnection, a reload), the answer also carries the address (`uri`), every view whole (`scopes`) and `activeViews` (§15.3).
    - It never carries `storage`: the host's changes go in the next message (§14).
@@ -555,8 +555,8 @@ A scope with nothing kept is left out, and so is the field when nothing is kept.
 
 **What the host does with it:**
 
-- **A session being made** takes it as its own, before its first navigation, which may read it (the WDC Store resumes a persistent sign-in this way). A change the application already made wins. A value that does not decipher is left out.
-- **A session the host still has** keeps its own copy and compares, scope by scope: a value the client lacks or holds otherwise goes to the client again, a key the client holds and the host does not is removed (`null`). A change already waiting to be sent stays as it is. A change written to a socket that was going away is not lost this way. A first message with no `storage` field leaves the host's copy as it is.
+- **A session being made** takes it as its own, before its first navigation, which may read it (the WDC Store resumes a persistent sign-in this way). A change the application already made and has not sent, a removal too, wins. A value that does not decipher is left out.
+- **A session the host still has** keeps its own copy and compares, scope by scope: a value the client lacks or holds otherwise goes to the client again, a key the client holds and the host does not is removed (`null`). A change already waiting to be sent stays as it is. A change written to a socket that was going away is not lost this way. A value the client holds that does not decipher, is no text or is blank is replaced by the host's, or removed when the host has none. A first message with no `storage` field, or with one that is no object, is a client that holds nothing: everything the host keeps goes to it again; this holds for the session of the next bullet too.
 - **A session made from a message that was not its socket's first after the handshake** (its making failed on that one) does not know what the client holds: the next handshake's first message gives it the client's values for the keys it has not written, and removes nothing.
 
 **Host → client: a delta**, in any message but the answer to a handshake:

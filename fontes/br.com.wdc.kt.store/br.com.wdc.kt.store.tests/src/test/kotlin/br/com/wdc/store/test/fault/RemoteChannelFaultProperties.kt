@@ -122,7 +122,10 @@ class RemoteChannelFaultProperties {
             // a request that runs is always answered: sent again, this one is not (the password, ciphered for the
             // socket that dropped, would not even decipher on this one)
             client.send(signIn)
-            client.answerTo(requestId = 1, seconds = 1)?.let { fail("the request ran again: $it") }
+            // what the page keeps comes again, as to a page that kept nothing (ADR 0114): that is no answer to it
+            generateSequence { client.answerTo(requestId = 1, seconds = 1) }
+                .firstOrNull { message -> message.keySet().any { it != "requestId" && it != "storage" } }
+                ?.let { fail("the request ran again: $it") }
             val logged = errors.take()
             if (logged.isNotEmpty()) fail("the host logged errors: $logged")
         } finally {
