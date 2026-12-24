@@ -28,7 +28,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
     override suspend fun insert(bean: PurchaseItem, projection: PurchaseItem?): Boolean = insertRow(bean)
 
     override suspend fun update(newBean: PurchaseItem, oldBean: PurchaseItem?, projection: PurchaseItem?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("purchase item update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of PurchaseItem without the key (id)")
         val prj = projection ?: ownFieldsProjection()
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) PurchaseItem() else null
@@ -67,7 +67,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
 
     override suspend fun delete(criteria: PurchaseItemCriteria): Int {
         if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("purchase item delete requires at least one criteria field set")
+            throw InvalidRequestException("delete of PurchaseItem without any criterion")
         }
         return dsl().deleteFrom(EN_PURCHASEITEM).where(conditions(EN_PURCHASEITEM, criteria, "xp0")).execute()
     }

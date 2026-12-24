@@ -1,7 +1,7 @@
 # 0113. Small choices settled by the better form
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; its forms of the platform extended by [ADR 0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md)
 
 ## Context
 

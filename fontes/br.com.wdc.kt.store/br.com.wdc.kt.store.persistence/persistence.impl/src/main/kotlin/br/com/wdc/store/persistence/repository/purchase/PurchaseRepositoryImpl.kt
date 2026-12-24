@@ -22,6 +22,7 @@ import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -65,11 +66,13 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         val userId = purchase.user?.id ?: throw InvalidRequestException("a purchase for a checkout without its user")
         val dsl = dsl()
         val id = purchase.id ?: dsl.nextval(SQ_PURCHASE).also { purchase.id = it }
-        val buyDate = purchase.buyDate ?: Clock.System.now().also { purchase.buyDate = it }
+        val buyDate = toColumn(purchase.buyDate ?: Clock.System.now())
+        // the bean carries the instant as the column keeps it (to the microsecond), as a read of the row would give it
+        purchase.buyDate = fromColumn(buyDate)
         val insert = dsl.insertInto(EN_PURCHASE)
             .set(EN_PURCHASE.ID, id)
             .set(EN_PURCHASE.USERID, userId)
-            .set(EN_PURCHASE.BUYDATE, toColumn(buyDate))
+            .set(EN_PURCHASE.BUYDATE, buyDate)
             .set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
             .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID).doNothing()
         val inserted = try {
@@ -92,7 +95,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
     /** Updates the purchase; the items are not touched — they have their own repository. */
     override suspend fun update(newBean: Purchase, oldBean: Purchase?, projection: Purchase?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("purchase update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of Purchase without the key (id)")
         val prj = projection ?: ownFieldsProjection()
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Purchase() else null
@@ -116,7 +119,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     /** Removes the purchases matching the criteria and, before them, their items. */
     override suspend fun delete(criteria: PurchaseCriteria): Int {
         if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("purchase delete requires at least one criteria field set")
+            throw InvalidRequestException("delete of Purchase without any criterion")
         }
         val dsl = dsl()
         // The keys are resolved first: the criteria may depend on the items (productId), which go first.
@@ -231,6 +234,9 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
         /** The column is TIMESTAMP without time zone; the convention is to store the instant in UTC. */
         private fun toColumn(instant: PlatformDateTime): LocalDateTime = DataGuard.timestamp(instant)
+
+        private fun fromColumn(value: LocalDateTime): PlatformDateTime =
+            PlatformDateTime.fromEpochSeconds(value.toEpochSecond(ZoneOffset.UTC), value.nano)
 
         private fun conditions(t: EnPurchase, criteria: PurchaseCriteria, itemAlias: String): Condition = CriterionTranslator.and(
             listOf(

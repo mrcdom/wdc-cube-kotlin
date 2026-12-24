@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria

@@ -67,6 +67,28 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
+    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runBlocking {
+        LoginKeys(app).flip()
+
+        val rootView = app.getRootView()!!
+        val loginView = LoginViewMock.cast(rootView.contentView)
+        val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
+        // U+00A0, as a page pasted from elsewhere may carry: trimmed like any space
+        loginView.scope.dispatch(1, mapOf("p.userName" to "\u00A0Admin\u00A0", "p.password" to ciphered))
+        assertEquals("John Smith", RestrictedViewMock.cast(rootView.contentView).scope.nickName)
+    }
+
+    @Test
+    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runBlocking {
+        LoginKeys(app).flip()
+
+        val rootView = app.getRootView()!!
+        val loginView = LoginViewMock.cast(rootView.contentView)
+        loginView.scope.onEnter("\u00A0\u00A0", "admin")
+        assertEquals(1, LoginViewMock.cast(rootView.contentView).scope.error?.code, "refused before the call, as blank")
+    }
+
+    @Test
     fun testLoginSystemAccess() = runBlocking {
         LoginKeys(app).flip()
 

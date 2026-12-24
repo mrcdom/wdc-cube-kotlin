@@ -50,7 +50,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("user update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of User without the key (id)")
         // without a projection, the password too: a field with a value is written, as through the API (the default
         // projection of a read leaves the password out, but an update that carries one means to write it)
         val prj = projection ?: ownFieldsProjection().apply { password = ProjectionValues.str }
@@ -118,7 +118,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
 
     override suspend fun delete(criteria: UserCriteria): Int {
         // a user is deleted by its key: a delete by a name or a role would take whoever matched it
-        if (!criteria.userId.isSet()) throw InvalidRequestException("user delete requires the key (userId)")
+        if (!criteria.userId.isSet()) throw InvalidRequestException("a user is deleted by its key (userId)")
         // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
         // refer to its row. The sessions are ended first, as on a change ([endSessionsOf]): the copies held in memory
         // and the remote views signed in as the user go too, not only the rows

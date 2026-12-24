@@ -3,7 +3,7 @@ package br.com.wdc.store.test.repository
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy

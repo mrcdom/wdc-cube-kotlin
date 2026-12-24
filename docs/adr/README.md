@@ -122,5 +122,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0114](0114-what-the-client-keeps-is-not-lost-on-the-way.md) | What the client keeps is not lost on the way | Accepted |
 | [0115](0115-release-stops-every-call-off-the-turn.md) | Release stops every call off the turn | Accepted |
 | [0116](0116-the-api-refuses-what-it-cannot-take-at-its-door.md) | The API refuses what it cannot take, at its door | Accepted |
+| [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) | The Store's small forms, and what stays as it is | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -33,7 +33,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
     }
 
     override suspend fun update(newBean: Product, oldBean: Product?, projection: Product?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("product update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of Product without the key (id)")
         // without a projection, the image too: a field with a value is written, as through the API (the default
         // projection of a read leaves the image out, but an update that carries one means to write it)
         val prj = projection ?: ownFieldsProjection().also { it.image = ProjectionValues.bin }

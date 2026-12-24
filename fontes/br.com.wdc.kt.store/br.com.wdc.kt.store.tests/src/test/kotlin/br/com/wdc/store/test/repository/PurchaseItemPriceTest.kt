@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.repository
 
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem

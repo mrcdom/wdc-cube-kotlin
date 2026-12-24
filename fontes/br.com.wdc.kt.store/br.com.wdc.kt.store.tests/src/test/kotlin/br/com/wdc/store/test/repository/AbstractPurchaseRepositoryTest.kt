@@ -16,7 +16,7 @@ import kotlin.test.assertFailsWith
 import br.com.wdc.store.scripts.sgbd.DBReset
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -163,6 +163,30 @@ abstract class AbstractPurchaseRepositoryTest {
         val fetched = repo().fetchById(purchase.id!!, purchaseProjectionWithUser())
         assertNotNull(fetched)
         assertEquals(DBReset.JOHN_DOE_ID, fetched!!.user!!.id)
+    }
+
+    @Test
+    fun insertForCheckout_withoutADate_givesBackTheInstantTheColumnKeeps() = runBlocking {
+        val purchase = Purchase()
+        purchase.user = User()
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
+
+        repo().insertForCheckout(purchase, "checkout-date")
+        val fetched = repo().fetchById(purchase.id!!, purchaseProjectionWithUser())
+        assertEquals(fetched!!.buyDate, purchase.buyDate, "to the microsecond, as the row is read back")
+        assertEquals(0, purchase.buyDate!!.nanosecondsOfSecond % 1000)
+    }
+
+    @Test
+    fun insertForCheckout_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runBlocking {
+        val purchase = Purchase()
+        purchase.user = User()
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
+        purchase.buyDate = Instant.parse("2026-12-24T10:15:30.123456789Z")
+
+        repo().insertForCheckout(purchase, "checkout-fine-date")
+        assertEquals(Instant.parse("2026-12-24T10:15:30.123456Z"), purchase.buyDate)
+        assertEquals(purchase.buyDate, repo().fetchById(purchase.id!!, purchaseProjectionWithUser())!!.buyDate)
     }
 
     // :: update

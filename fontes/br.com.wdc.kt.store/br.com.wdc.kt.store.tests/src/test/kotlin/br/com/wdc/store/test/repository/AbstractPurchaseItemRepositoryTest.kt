@@ -8,7 +8,7 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 

@@ -36,6 +36,9 @@ class LoginThrottleRoundsTest {
         val name = "rounds-${System.nanoTime()}"
         LoginThrottle().attempt(name)
         var reads = 0
+        // one instant for all the changes: each read moves the row a second further back from it, so no two changes
+        // write the same value (one taken from the clock could, when a second ticks between two reads)
+        val base = LocalDateTime.now(ZoneOffset.UTC).withNano(0)
         // after each read of the row, another attempt changes it: the count the attempt read is never the row's
         val changer = object : ExecuteListener {
             override fun executeEnd(ctx: ExecuteContext) {
@@ -45,7 +48,7 @@ class LoginThrottleRoundsTest {
                 if (name !in query.bindValues) return
                 reads++
                 ctx.configuration().dsl().update(EN_LOGIN_FAILURE)
-                    .set(EN_LOGIN_FAILURE.LAST_FAILURE, LocalDateTime.now(ZoneOffset.UTC).withNano(0).minusSeconds(reads.toLong()))
+                    .set(EN_LOGIN_FAILURE.LAST_FAILURE, base.minusSeconds(reads.toLong()))
                     .where(EN_LOGIN_FAILURE.USERNAME.eq(name))
                     .execute()
             }
