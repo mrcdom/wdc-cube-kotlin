@@ -54,15 +54,19 @@ class CubeIntent {
         else parameters[name] = value
     }
 
+    /** The parameter as kept: a name repeated in the query keeps every value, in a list. */
     fun getParameterValue(name: String): Any? = parameters[name]
 
+    // The getParameterAs* read one value: of a name repeated in the query, the first.
+    internal fun firstValue(name: String): Any? = parameters[name].let { if (it is List<*>) it.firstOrNull() else it }
+
     fun getParameterAsString(name: String, defaultValue: String? = null): String? {
-        val value = parameters[name] ?: return defaultValue
+        val value = firstValue(name) ?: return defaultValue
         return value.toString()
     }
 
     fun getParameterAsDouble(name: String, defaultValue: Double? = null): Double? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Double) return value
         if (value != null) {
             try { return value.toString().toDouble() }
@@ -72,7 +76,7 @@ class CubeIntent {
     }
 
     fun getParameterAsFloat(name: String, defaultValue: Float? = null): Float? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Float) return value
         if (value != null) {
             try { return value.toString().toFloat() }
@@ -82,7 +86,7 @@ class CubeIntent {
     }
 
     fun getParameterAsLong(name: String, defaultValue: Long? = null): Long? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Long) return value
         if (value != null) {
             try { return value.toString().toLong() }
@@ -92,7 +96,7 @@ class CubeIntent {
     }
 
     fun getParameterAsInteger(name: String, defaultValue: Int? = null): Int? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Int) return value
         if (value != null) {
             try { return value.toString().toInt() }
@@ -102,7 +106,7 @@ class CubeIntent {
     }
 
     fun getParameterAsShort(name: String, defaultValue: Short? = null): Short? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Short) return value
         if (value != null) {
             try { return value.toString().toShort() }
@@ -112,7 +116,7 @@ class CubeIntent {
     }
 
     fun getParameterAsByte(name: String, defaultValue: Byte? = null): Byte? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Byte) return value
         if (value != null) {
             try { return value.toString().toByte() }
@@ -122,7 +126,7 @@ class CubeIntent {
     }
 
     fun getParameterAsCharacter(name: String, defaultValue: Char? = null): Char? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Char) return value
         if (value != null) {
             val svalue = value.toString()

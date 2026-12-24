@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube
 
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.ionspin.kotlin.bignum.integer.BigInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -140,5 +142,18 @@ class CubeIntentAddressTest {
         assertEquals("abc", intent.removeParameter("sign"))
         assertNull(intent.removeParameter("sign"))
         assertEquals("place?x=1", intent.toString())
+    }
+
+    @Test
+    fun aRepeatedName_keepsEveryValue_andTheGettersReadTheFirst() {
+        val intent = CubeIntent.parse("place?id=7&id=9&name=a&name=b")
+        assertEquals(listOf("7", "9"), intent.getParameterValue("id"))
+        assertEquals(7L, intent.getParameterAsLong("id"))
+        assertEquals(7, intent.getParameterAsInteger("id"))
+        assertEquals(7.0, intent.getParameterAsDouble("id"))
+        assertEquals("a", intent.getParameterAsString("name"))
+        assertEquals('a', intent.getParameterAsCharacter("name"))
+        assertEquals(BigInteger.fromInt(7), intent.getParameterAsBigInteger("id"))
+        assertEquals(BigDecimal.fromInt(7), intent.getParameterAsBigDecimal("id"))
     }
 }

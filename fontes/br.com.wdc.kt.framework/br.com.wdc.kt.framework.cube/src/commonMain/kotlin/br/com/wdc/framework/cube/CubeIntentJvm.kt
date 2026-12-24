@@ -7,7 +7,7 @@ import com.ionspin.kotlin.bignum.integer.BigInteger
 private val logger = Log.getLogger("CubeIntent")
 
 fun CubeIntent.getParameterAsBigDecimal(name: String, defaultValue: BigDecimal? = null): BigDecimal? {
-    val value = getParameterValue(name)
+    val value = firstValue(name)
     if (value is BigDecimal) return value
     if (value != null) {
         try { return BigDecimal.parseString(value.toString()) }
@@ -17,7 +17,7 @@ fun CubeIntent.getParameterAsBigDecimal(name: String, defaultValue: BigDecimal? 
 }
 
 fun CubeIntent.getParameterAsBigInteger(name: String, defaultValue: BigInteger? = null): BigInteger? {
-    val value = getParameterValue(name)
+    val value = firstValue(name)
     if (value is BigInteger) return value
     if (value != null) {
         try { return BigInteger.parseString(value.toString()) }

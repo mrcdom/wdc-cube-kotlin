@@ -112,5 +112,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) | A session's life is the registry's, and the host fixtures run over the socket | Accepted |
 | [0105](0105-the-bridges-take-and-send-messages-through-two-queues.md) | The bridges take and send messages through two queues | Accepted |
 | [0106](0106-small-forms-take-the-clearest-shape.md) | Small forms take the clearest shape | Accepted |
+| [0107](0107-a-repeated-name-is-read-by-its-first-value.md) | A repeated name is read by its first value | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
