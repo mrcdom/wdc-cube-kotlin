@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.util.QueryStringBuilder
 import br.com.wdc.framework.cube.util.QueryStringParser
+import br.com.wdc.framework.cube.util.elementsOf
 
 /** A parameter that is not a number gives the default, and the log says so. */
 private val logger = Log.getLogger("CubeIntent")
@@ -57,8 +58,11 @@ class CubeIntent {
     /** The parameter as kept: a name repeated in the query keeps every value, in a list. */
     fun getParameterValue(name: String): Any? = parameters[name]
 
-    // The getParameterAs* read one value: of a name repeated in the query, the first.
-    internal fun firstValue(name: String): Any? = parameters[name].let { if (it is List<*>) it.firstOrNull() else it }
+    // The getParameterAs* read one value: of a name repeated in the query, or set as a list or an array, the first.
+    internal fun firstValue(name: String): Any? = parameters[name].let { value ->
+        val elements = elementsOf(value)
+        if (elements == null) value else elements.firstOrNull()
+    }
 
     fun getParameterAsString(name: String, defaultValue: String? = null): String? {
         val value = firstValue(name) ?: return defaultValue

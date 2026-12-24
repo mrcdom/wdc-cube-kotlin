@@ -35,4 +35,12 @@ class QueryStringBuilderTest {
             assertEquals(value, intent.getParameterValue("k y"), value)
         }
     }
+
+    @Test
+    fun aPrimitiveArray_repeatsTheName_likeAList() {
+        assertEquals("n=1&n=2", write(mapOf("n" to intArrayOf(1, 2))))
+        assertEquals("n=1&n=2", write(mapOf("n" to longArrayOf(1L, 2L))))
+        assertEquals("b=true", write(mapOf("b" to booleanArrayOf(true))))
+        assertEquals("n=1&n=2", write(mapOf("n" to linkedSetOf(1, 2))))
+    }
 }

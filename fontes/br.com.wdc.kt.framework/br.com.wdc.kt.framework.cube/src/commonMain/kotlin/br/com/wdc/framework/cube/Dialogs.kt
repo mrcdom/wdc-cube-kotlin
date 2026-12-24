@@ -153,7 +153,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
             try {
                 show(null)
             } catch (cleared: Exception) {
-                if (cleared !== e) e.addSuppressed(cleared)
+                joined(e, cleared)
             }
         }
         if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)

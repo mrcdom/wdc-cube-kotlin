@@ -41,4 +41,40 @@ class FormParamTest {
         }
         assertFailsWith<ClientInputException> { FormParam.ciphered("p.secret").read(mapOf("p.secret" to "x"), early) }
     }
+
+    @Test
+    fun aWholeNumberSentAsADouble_reads() {
+        assertEquals(42L, FormParam.asLong("p.id").read(mapOf("p.id" to 42.0)))
+        assertEquals(3, FormParam.asInt("p.page").read(mapOf("p.page" to 3.0)))
+    }
+
+    @Test
+    fun aNumberThatIsNotTheWholeOneAsked_isTheClients() {
+        for (value in listOf(2.9, 1e30, Double.NaN)) {
+            assertFailsWith<ClientInputException>("$value") { FormParam.asLong("p.id").read(mapOf("p.id" to value)) }
+        }
+        assertFailsWith<ClientInputException> { FormParam.asInt("p.page").read(mapOf("p.page" to 4294967297.0)) }
+    }
+
+    @Test
+    fun aCipheredValueReadWithNoApplication_isTheServers() {
+        assertFailsWith<IllegalStateException> { FormParam.ciphered("p.secret").read(mapOf("p.secret" to "c2VjcmV0")) }
+    }
+
+    @Test
+    fun aCipheredValueSentBeforeTheKey_isTheClients() {
+        // the remote host before its connection agreed a key
+        val keyless = object : CubeApplication() {
+            override fun updateHistory() {}
+            override fun decipherClientValue(text: String): String = throw IllegalStateException("no key agreed")
+        }
+        assertFailsWith<ClientInputException> { FormParam.ciphered("p.secret").read(mapOf("p.secret" to "c2VjcmV0"), keyless) }
+    }
+
+    @Test
+    fun aCipheredValueInAnApplicationWithNoRemoteClient_isTheServers() {
+        assertFailsWith<UnsupportedOperationException> {
+            FormParam.ciphered("p.secret").read(mapOf("p.secret" to "c2VjcmV0"), plain)
+        }
+    }
 }

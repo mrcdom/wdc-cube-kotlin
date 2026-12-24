@@ -6,6 +6,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
+import br.com.wdc.framework.cube.CubePresenter
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
@@ -64,6 +65,13 @@ class StoreApplicationMock(
         ConfirmScope::class to { ConfirmViewMock(this, it as ConfirmScope<*>) },
         AlertScope::class to { AlertViewMock(this, it as AlertScope<*>) },
     )
+
+    /** The live presenter whose scope is [scope], or `null`. */
+    fun presenterOf(scope: Scope): CubePresenter? {
+        var found: CubePresenter? = null
+        forEachPresenter { if (it.scope === scope) found = it }
+        return found
+    }
 
     /** The views made so far; weak on the scope, so a scope that went away takes its view with it. */
     private val views: MutableMap<Scope, AbstractViewMock<*>> = Collections.synchronizedMap(WeakHashMap())

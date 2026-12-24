@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ActionTest {
@@ -260,5 +261,31 @@ class ActionTest {
         val presenter = SlowPresenter(App())
         presenter.scope.onMove(1L, 2)
         assertEquals(listOf("move", "set:1"), presenter.log)
+    }
+
+    @Test
+    fun tryRunAction_runsWhenNoActionHoldsTheTurn_andTellsItDidNotWhenOneDoes() = runTest {
+        val app = App()
+        val calls = mutableListOf<String>()
+        assertTrue(app.tryRunAction { calls += "free" })
+
+        val release = CompletableDeferred<Unit>()
+        val holding = launch { app.runAction { release.await() } }
+        runCurrent()
+        assertFalse(app.tryRunAction { calls += "busy" }, "an action holds the turn")
+
+        release.complete(Unit)
+        holding.join()
+        assertTrue(app.tryRunAction { calls += "free again" })
+        assertEquals(listOf("free", "free again"), calls)
+    }
+
+    @Test
+    fun tryRunAction_insideAnAction_isRefused() = runTest {
+        // the turn is held by the action that asks: it does not run its block inside its own turn (ADR 0098)
+        val app = App()
+        var ran = true
+        app.runAction { ran = app.tryRunAction {} }
+        assertFalse(ran)
     }
 }

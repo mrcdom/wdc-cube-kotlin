@@ -3,7 +3,7 @@ package br.com.wdc.framework.cube.util
 /**
  * Writes parameters as a query string (`a=1&b=x%20y`), each name and value percent-encoded from its UTF-8 bytes, all
  * but the unreserved characters of RFC 3986 (letters, digits, `-`, `.`, `_`, `~`) — what [QueryStringParser] reads back
- * the same. A list or an array repeats the name, once per element; a `null` is left out, and an empty value is written
+ * the same. A list, any other iterable or an array (a primitive one too) repeats the name, once per element; a `null` is left out, and an empty value is written
  * (`a=`), so that it reads back empty, not absent.
  */
 class QueryStringBuilder {
@@ -12,11 +12,12 @@ class QueryStringBuilder {
 
     fun append(parameters: Map<String, Any?>) {
         for ((key, value) in parameters) {
-            when (value) {
-                null -> {}
-                is Array<*> -> value.forEach { element -> element?.let { appendPair(key, it.toString()) } }
-                is Iterable<*> -> value.forEach { element -> element?.let { appendPair(key, it.toString()) } }
-                else -> appendPair(key, value.toString())
+            if (value == null) continue
+            val elements = elementsOf(value)
+            if (elements == null) {
+                appendPair(key, value.toString())
+            } else {
+                elements.forEach { element -> element?.let { appendPair(key, it.toString()) } }
             }
         }
     }

@@ -114,5 +114,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0106](0106-small-forms-take-the-clearest-shape.md) | Small forms take the clearest shape | Accepted |
 | [0107](0107-a-repeated-name-is-read-by-its-first-value.md) | A repeated name is read by its first value | Accepted |
 | [0108](0108-a-presenters-slot-is-required.md) | A presenter's slot is required | Accepted |
+| [0109](0109-the-core-holds-at-its-edges.md) | The core holds at its edges | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

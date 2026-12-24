@@ -13,6 +13,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -233,6 +234,26 @@ class AfterCommitTest {
         assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
         app.onApply = {}
         assertTrue(app.flip(DETAIL), "the next navigation runs")
+    }
+
+    @Test
+    fun twoEffectsThatThrowTheSameFailure_reachTheCallerOnce_andTheOthersRun() = runTest {
+        val app = appAt(OPEN)
+        val failure = IllegalStateException("shared failure")
+        app.onApply = { name ->
+            if (name == "home") {
+                app.afterCommit { throw failure }
+                app.afterCommit { throw failure }
+                app.afterCommit { app.log += "third effect" }
+            }
+        }
+
+        val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
+
+        assertSame(failure, caught)
+        assertTrue(caught.suppressedExceptions.isEmpty())
+        assertTrue("third effect" in app.log)
+        assertNull(app.navigation)
     }
 
     @Test

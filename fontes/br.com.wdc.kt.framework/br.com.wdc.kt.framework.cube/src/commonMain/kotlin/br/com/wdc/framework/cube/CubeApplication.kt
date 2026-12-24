@@ -99,7 +99,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /** The outside request waiting for the running navigation. Only the last one waits; the earlier ones give up. */
     internal var waitingNavigation: CubeNavigation<*>? = null
 
-    fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
+    internal fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
     /** One action at a time ([runAction]). */
     private val actionMutex = Mutex()
@@ -312,7 +312,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             try {
                 listener()
             } catch (listenerFailed: Throwable) {
-                failure = failure?.also { it.addSuppressed(listenerFailed) } ?: listenerFailed
+                failure = joined(failure, listenerFailed)
             }
         }
         return failure
@@ -473,7 +473,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         // an application with no remote client never gets a ciphered value: one that does is the server's mistake
         throw UnsupportedOperationException("This application takes no ciphered values")
 
-    fun forEachPresenter(action: (CubePresenter) -> Unit) {
+    /** Each live presenter; for the application and its tests, not for a screen. */
+    protected fun forEachPresenter(action: (CubePresenter) -> Unit) {
         presenterMap.values.forEach(action)
     }
 

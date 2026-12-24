@@ -29,11 +29,8 @@ import org.junit.jupiter.api.Test
 class OwnerSlotTest : BasePresentationTest() {
 
     /** The live presenter whose bound scope is [scope]. */
-    private fun presenterOf(scope: Scope): CubePresenter {
-        var found: CubePresenter? = null
-        app.forEachPresenter { if (it.scope === scope) found = it }
-        return found ?: error("no presenter for ${scope::class.simpleName}")
-    }
+    private fun presenterOf(scope: Scope): CubePresenter =
+        app.presenterOf(scope) ?: error("no presenter for ${scope::class.simpleName}")
 
     /** Re-applies the presenter of [scope] as a reused one (`initialization = false`) with a new owner slot. */
     private suspend fun reapplyWithANewSlot(scope: Scope, configure: (CubeIntent) -> Unit = {}): Scope? {

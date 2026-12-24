@@ -156,4 +156,17 @@ class CubeIntentAddressTest {
         assertEquals(BigInteger.fromInt(7), intent.getParameterAsBigInteger("id"))
         assertEquals(BigDecimal.fromInt(7), intent.getParameterAsBigDecimal("id"))
     }
+
+    @Test
+    fun aNameSetAsAnArray_readsItsFirstValue_andAnEmptyOneTheDefault() {
+        val intent = CubeIntent()
+        intent.setParameter("name", arrayOf("a", "b"))
+        intent.setParameter("id", longArrayOf(7L, 9L))
+        intent.setParameter("flags", intArrayOf())
+        intent.setParameter("set", linkedSetOf(3, 4))
+        assertEquals("a", intent.getParameterAsString("name"))
+        assertEquals(7L, intent.getParameterAsLong("id"))
+        assertEquals(-1, intent.getParameterAsInteger("flags", -1))
+        assertEquals(3, intent.getParameterAsInteger("set"))
+    }
 }

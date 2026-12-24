@@ -68,7 +68,7 @@ internal class ScopeJournal {
             try {
                 if (entry.field.current == entry.written) entry.field.restore(entry.before)
             } catch (e: Throwable) {
-                if (failure == null) failure = e else failure.addSuppressed(e)
+                failure = joined(failure, e)
             }
         }
         failure?.let { throw it }

@@ -234,18 +234,18 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                     releasePresenters(app, newPresenterMap)
                 }
             } catch (releaseFailed: Throwable) {
-                if (releaseFailed !== caught) caught.addSuppressed(releaseFailed)
+                joined(caught, releaseFailed)
             }
             try {
                 journal.undo()
             } catch (undoFailed: Throwable) {
-                if (undoFailed !== caught) caught.addSuppressed(undoFailed)
+                joined(caught, undoFailed)
             }
         } finally {
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {
-                if (historyFailed !== caught) caught.addSuppressed(historyFailed)
+                joined(caught, historyFailed)
             } finally {
                 app.endNavigation(success = false)
             }
@@ -281,13 +281,13 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
         }
         app.lastPlace = acceptedPlace
         app.navigationAccepted()?.let { listenersFailed ->
-            failure = failure?.also { if (it !== listenersFailed) it.addSuppressed(listenersFailed) } ?: listenersFailed
+            failure = joined(failure, listenersFailed)
         }
         try {
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {
-                failure = failure?.also { it.addSuppressed(historyFailed) } ?: historyFailed
+                failure = joined(failure, historyFailed)
             }
             effectsDone = true
             val toRun = effects.toList()
@@ -296,7 +296,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                 try {
                     effect()
                 } catch (effectFailed: Throwable) {
-                    failure = failure?.also { it.addSuppressed(effectFailed) } ?: effectFailed
+                    failure = joined(failure, effectFailed)
                 }
             }
         } finally {

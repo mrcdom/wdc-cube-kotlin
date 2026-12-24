@@ -104,6 +104,7 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.fr
     final fun <#A1: kotlin/Any?, #B1: kotlin/Any?> actionOf2(kotlin.coroutines/SuspendFunction2<#A1, #B1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf2<#A1, #B1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf2|actionOf2(kotlin.coroutines.SuspendFunction2<0:0,0:1,kotlin.Unit>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> (br.com.wdc.framework.cube/EventOf<#A1>).bind(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>) // br.com.wdc.framework.cube/AbstractPresenter.bind|bind@br.com.wdc.framework.cube.EventOf<0:0>(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> actionOf(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf<#A1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf|actionOf(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> delivery(kotlin.coroutines/SuspendFunction1<kotlin/Exception, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/Delivery<#A1> // br.com.wdc.framework.cube/AbstractPresenter.delivery|delivery(kotlin.coroutines.SuspendFunction1<kotlin.Exception,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     final fun action(kotlin.coroutines/SuspendFunction0<kotlin/Unit>): br.com.wdc.framework.cube/Action // br.com.wdc.framework.cube/AbstractPresenter.action|action(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     open fun onActionFailure(kotlin/Exception) // br.com.wdc.framework.cube/AbstractPresenter.onActionFailure|onActionFailure(kotlin.Exception){}[0]
     open fun release() // br.com.wdc.framework.cube/AbstractPresenter.release|release(){}[0]
@@ -143,7 +144,6 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final fun afterCommit(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.afterCommit|afterCommit(kotlin.Function0<kotlin.Unit>){}[0]
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
-    final fun getPresenter(kotlin/Int): br.com.wdc.framework.cube/CubePresenter? // br.com.wdc.framework.cube/CubeApplication.getPresenter|getPresenter(kotlin.Int){}[0]
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
     final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
@@ -394,7 +394,6 @@ final class br.com.wdc.framework.cube/Event : br.com.wdc.framework.cube/Action, 
 open class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.framework.cube/Scope> br.com.wdc.framework.cube/AbstractCubePresenter : br.com.wdc.framework.cube/AbstractPresenter<#A, #B>, br.com.wdc.framework.cube/CubePresenter { // br.com.wdc.framework.cube/AbstractCubePresenter|null[0]
     constructor <init>(#A, #B) // br.com.wdc.framework.cube/AbstractCubePresenter.<init>|<init>(1:0;1:1){}[0]
 
-    final fun <#A1: kotlin/Any?> delivery(kotlin.coroutines/SuspendFunction1<kotlin/Exception, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/Delivery<#A1> // br.com.wdc.framework.cube/AbstractCubePresenter.delivery|delivery(kotlin.coroutines.SuspendFunction1<kotlin.Exception,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     open suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/AbstractCubePresenter.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
 }
 
@@ -412,12 +411,6 @@ sealed class br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube
 final object br.com.wdc.framework.cube.util/QueryStringParser { // br.com.wdc.framework.cube.util/QueryStringParser|null[0]
     final fun parse(br.com.wdc.framework.cube/CubeIntent, kotlin/String?) // br.com.wdc.framework.cube.util/QueryStringParser.parse|parse(br.com.wdc.framework.cube.CubeIntent;kotlin.String?){}[0]
     final fun parseParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/String) // br.com.wdc.framework.cube.util/QueryStringParser.parseParameters|parseParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.String){}[0]
-}
-
-final object br.com.wdc.framework.cube.util/ReflectArrayCompat { // br.com.wdc.framework.cube.util/ReflectArrayCompat|null[0]
-    final fun get(kotlin/Any, kotlin/Int): kotlin/Any? // br.com.wdc.framework.cube.util/ReflectArrayCompat.get|get(kotlin.Any;kotlin.Int){}[0]
-    final fun getLength(kotlin/Any): kotlin/Int // br.com.wdc.framework.cube.util/ReflectArrayCompat.getLength|getLength(kotlin.Any){}[0]
-    final fun set(kotlin/Any, kotlin/Int, kotlin/Any?) // br.com.wdc.framework.cube.util/ReflectArrayCompat.set|set(kotlin.Any;kotlin.Int;kotlin.Any?){}[0]
 }
 
 final fun (br.com.wdc.framework.cube/CubeIntent).br.com.wdc.framework.cube/getParameterAsBigDecimal(kotlin/String, com.ionspin.kotlin.bignum.decimal/BigDecimal? = ...): com.ionspin.kotlin.bignum.decimal/BigDecimal? // br.com.wdc.framework.cube/getParameterAsBigDecimal|getParameterAsBigDecimal@br.com.wdc.framework.cube.CubeIntent(kotlin.String;com.ionspin.kotlin.bignum.decimal.BigDecimal?){}[0]
