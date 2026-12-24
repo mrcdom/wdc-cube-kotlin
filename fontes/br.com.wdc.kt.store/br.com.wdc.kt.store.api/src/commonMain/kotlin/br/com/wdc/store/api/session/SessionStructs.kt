@@ -26,11 +26,13 @@ object SessionStructs {
         companion object Codec : JsonCodec<SessionToken> {
             override fun write(out: ExtensibleObjectOutput, value: SessionToken) {
                 out.beginObject()
-                out.name("token").value(value.token)
+                out.name("token").value(Codecs.required(value.token, "token", WHAT))
                 out.endObject()
             }
 
-            override fun read(input: ExtensibleObjectInput) = SessionToken(CodecFields(input, "a session token").string("token"))
+            override fun read(input: ExtensibleObjectInput) = SessionToken(CodecFields(input, WHAT).requiredString("token"))
+
+            private const val WHAT = "the token"
         }
     }
 

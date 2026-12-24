@@ -495,6 +495,7 @@ final object br.com.wdc.framework.api/Codecs { // br.com.wdc.framework.api/Codec
     final fun <#A1: kotlin/Any?> listOf(br.com.wdc.framework.api/JsonCodec<#A1>): br.com.wdc.framework.api/JsonCodec<kotlin.collections/List<#A1>> // br.com.wdc.framework.api/Codecs.listOf|listOf(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Enum<#A1>> enumOf(kotlin/Function1<kotlin/String, #A1>): br.com.wdc.framework.api/JsonCodec<#A1> // br.com.wdc.framework.api/Codecs.enumOf|enumOf(kotlin.Function1<kotlin.String,0:0>){0§<kotlin.Enum<0:0>>}[0]
     final fun isNull(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput): kotlin/Boolean // br.com.wdc.framework.api/Codecs.isNull|isNull(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput){}[0]
+    final fun required(kotlin/String?, kotlin/String, kotlin/String): kotlin/String // br.com.wdc.framework.api/Codecs.required|required(kotlin.String?;kotlin.String;kotlin.String){}[0]
 }
 
 final inline fun <#A: reified kotlin/Any?> br.com.wdc.framework.api/answer(br.com.wdc.framework.api/JsonCodec<#A>): br.com.wdc.framework.api/ActionAnswer<#A> // br.com.wdc.framework.api/answer|answer(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]

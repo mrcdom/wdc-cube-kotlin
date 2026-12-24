@@ -250,6 +250,7 @@ public final class br/com/wdc/framework/api/Codecs {
 	public final fun isNull (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun nullable (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
+	public final fun required (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framework/api/ActionRunner {

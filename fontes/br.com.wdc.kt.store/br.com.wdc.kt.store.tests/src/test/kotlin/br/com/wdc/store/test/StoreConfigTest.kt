@@ -65,8 +65,8 @@ class StoreConfigTest {
         val work = Files.createTempDirectory("store-work")
         StoreConfig.Internals.useWorkDir(work)
 
-        // without the file, the default applies
-        assertNull(StoreConfig.Internals.loadConfig().get("server.port"))
+        // without the file, the backend does not start
+        kotlin.test.assertFailsWith<IllegalStateException> { StoreConfig.Internals.loadConfig() }
         assertNull(StoreConfig.jwtSecret)
 
         Files.writeString(work.resolve("config/application.toml"), "[server]\nport = 9123\n\n[security]\njwt.secret = \"abc\"\n")

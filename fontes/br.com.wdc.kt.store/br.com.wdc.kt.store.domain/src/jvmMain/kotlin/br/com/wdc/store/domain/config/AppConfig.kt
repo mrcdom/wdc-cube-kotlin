@@ -43,22 +43,19 @@ class AppConfig private constructor(
         private val LOG = Log.getLogger("AppConfig")
 
         /**
-         * Reads the given configuration file; if it does not exist, everything takes its default. One that exists but
-         * cannot be read fails: its keys would silently take their defaults — a cluster's instance would start alone,
-         * with a key of its own.
+         * Reads the given configuration file. One that is not there fails: a backend started without it would run on
+         * defaults nobody chose — a cluster's instance alone, with a key of its own. One that exists but cannot be
+         * read fails too, for the same reason.
          */
         fun load(configFile: Path): AppConfig {
-            if (Files.exists(configFile)) {
-                LOG.info("Loading configuration from {}", configFile.toAbsolutePath())
-                try {
-                    return AppConfig(parseToml(Files.readString(configFile)))
-                } catch (e: java.io.IOException) {
-                    throw java.io.UncheckedIOException("The configuration file $configFile cannot be read", e)
-                }
-            } else {
-                LOG.info("No config file found at {}, using defaults", configFile.toAbsolutePath())
+            val path = configFile.toAbsolutePath().normalize()
+            check(Files.exists(path)) { "Configuration file not found: $path" }
+            LOG.info("Loading configuration from {}", path)
+            try {
+                return AppConfig(parseToml(Files.readString(path)))
+            } catch (e: java.io.IOException) {
+                throw java.io.UncheckedIOException("The configuration file $path cannot be read", e)
             }
-            return AppConfig(emptyMap())
         }
 
         /** A configuration without a file: everything at its default. */
@@ -67,14 +64,15 @@ class AppConfig private constructor(
         internal fun parseList(value: String?): List<String> {
             val text = value?.trim() ?: return emptyList()
             val inside = if (text.startsWith("[") && text.endsWith("]")) text.substring(1, text.length - 1) else text
-            return inside.split(",").map { unquoted(it.trim()) }.filter { it.isNotEmpty() }
+            return inside.split(",").map { unquoted(it.trim()).trim() }.filter { it.isNotEmpty() }
         }
 
-        private fun unquoted(item: String): String =
-            if (item.length >= 2 && (item[0] == '"' || item[0] == '\'') && item.last() == item[0]) {
-                item.substring(1, item.length - 1)
+        /** [value] without the double or single quotes around it, when it has a pair of them. */
+        private fun unquoted(value: String): String =
+            if (value.length >= 2 && (value[0] == '"' || value[0] == '\'') && value.last() == value[0]) {
+                value.substring(1, value.length - 1)
             } else {
-                item
+                value
             }
 
         internal fun parseToml(content: String): Map<String, String> {
@@ -97,11 +95,7 @@ class AppConfig private constructor(
                 if (eqIdx <= 0) continue
 
                 val key = line.substring(0, eqIdx).trim()
-                var value = line.substring(eqIdx + 1).trim()
-
-                if (value.length >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-                    value = value.substring(1, value.length - 1)
-                }
+                val value = unquoted(line.substring(eqIdx + 1).trim())
 
                 val fullKey = if (currentSection.isEmpty()) key else "$currentSection.$key"
                 result[fullKey] = value

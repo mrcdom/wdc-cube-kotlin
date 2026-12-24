@@ -30,8 +30,10 @@ class ScramVerifier(val iterations: Int, val salt: ByteArray, val storedKey: Byt
             if (parts.size != 3 || parts[0] != MECHANISM) return null
             val (iterations, salt) = parts[1].split(':').takeIf { it.size == 2 } ?: return null
             val (storedKey, serverKey) = parts[2].split(':').takeIf { it.size == 2 } ?: return null
+            // a verifier made with no iterations, or a number that does not read, is no verifier
+            val rounds = iterations.toIntOrNull()?.takeIf { it > 0 } ?: return null
             return try {
-                ScramVerifier(iterations.toInt(), Base64.decode(salt), Base64.decode(storedKey), Base64.decode(serverKey))
+                ScramVerifier(rounds, Base64.decode(salt), Base64.decode(storedKey), Base64.decode(serverKey))
             } catch (_: IllegalArgumentException) {
                 null
             }

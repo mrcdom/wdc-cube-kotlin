@@ -72,6 +72,23 @@ class AppConfigTest {
     }
 
     @Test
+    fun singleQuotes_areTakenOffAValue_asDoubleOnesAre() {
+        val config = configOf(
+            """
+            [security]
+            jwt.secret = 'a-long-secret'
+            mixed = 'open"
+            [cluster]
+            peers = [' a:1 ', "b:2"]
+            """.trimIndent(),
+        )
+
+        assertEquals("a-long-secret", config.get("security.jwt.secret"), "the quotes are no part of the secret")
+        assertEquals("'open\"", config.get("security.mixed"), "two different quotes enclose nothing")
+        assertEquals(listOf("a:1", "b:2"), config.getList("cluster.peers"), "an item is trimmed inside its quotes too")
+    }
+
+    @Test
     fun aLineThatIsNoAssignment_isSkipped() {
         val config = configOf("[server]\n= 5\njust words\nport = 1\n")
 
@@ -149,14 +166,13 @@ class AppConfigTest {
     }
 
     @Test
-    fun withoutAFile_everythingTakesItsDefault() {
+    fun withoutAFile_theConfigurationIsRefused_namingIt() {
         val missing = Files.createTempDirectory("no-config").resolve("application.toml")
 
-        val config = AppConfig.load(missing)
+        val refused = kotlin.test.assertFailsWith<IllegalStateException> { AppConfig.load(missing) }
 
-        assertEquals(8080, config.getInt("server.port", 8080))
-        assertEquals(emptyList(), config.getList("cluster.peers"))
-        assertNull(AppConfig.empty().get("server.port"))
+        assertEquals("Configuration file not found: ${missing.toAbsolutePath().normalize()}", refused.message)
+        assertNull(AppConfig.empty().get("server.port"), "a configuration made in the code still takes the defaults")
     }
 
     @Test

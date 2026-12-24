@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.api.answer
@@ -30,11 +31,13 @@ data class SignInChallenge(val userName: String) : ApiAction<SignInChallenge.Out
         companion object Codec : JsonCodec<UserName> {
             override fun write(out: ExtensibleObjectOutput, value: UserName) {
                 out.beginObject()
-                out.name("userName").value(value.userName)
+                out.name("userName").value(Codecs.required(value.userName, "userName", WHAT))
                 out.endObject()
             }
 
-            override fun read(input: ExtensibleObjectInput) = UserName(CodecFields(input, "a user name").string("userName"))
+            override fun read(input: ExtensibleObjectInput) = UserName(CodecFields(input, WHAT).requiredString("userName"))
+
+            private const val WHAT = "who signs in"
         }
     }
 

@@ -40,6 +40,20 @@ class Cors private constructor(private val options: CorsOptions, private val exp
             Cors(options, (options.exposedHeaders + extraExposedHeaders).distinct()).register(config)
         }
 
+        /**
+         * Adds [name] to the response's `Vary`, after what is already there and once only, whatever its case: CORS
+         * writes `Origin` there, and a route that varies by another header (`Accept-Encoding`, say) must not take it
+         * away, or a shared cache serves one origin's copy to another.
+         */
+        fun addVary(ctx: Context, name: String) {
+            ctx.header("Vary", varyWith(ctx.res().getHeader("Vary"), name))
+        }
+
+        internal fun varyWith(vary: String?, name: String): String =
+            if (vary.isNullOrBlank()) name
+            else if (vary.split(',').any { it.trim().equals(name, ignoreCase = true) }) vary
+            else "$vary, $name"
+
         private val DEFAULT_PORTS = mapOf("http" to 80, "https" to 443)
 
         /**
@@ -119,7 +133,7 @@ class Cors private constructor(private val options: CorsOptions, private val exp
     private fun handle(ctx: Context) {
         // the answer depends on the Origin, unless any origin may read it: a shared cache keeps one copy per Origin,
         // the copy for a request without one included, which another page's request must not be served
-        if (!options.anyOrigin) ctx.header("Vary", "Origin")
+        if (!options.anyOrigin) addVary(ctx, "Origin")
         val originHeader = ctx.header("Origin") ?: return
         val origin = parse(originHeader) ?: return
         if (isSameOrigin(ctx, origin)) return

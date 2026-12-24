@@ -279,9 +279,10 @@ class ParamType<T : Any>(
 
     companion object {
         val STRING = ParamType<String>("string", null, { it }, { it })
-        val LONG = ParamType("integer", "int64", Long::toString, String::toLongOrNull)
-        val INT = ParamType("integer", "int32", Int::toString, String::toIntOrNull)
-        val DOUBLE = ParamType("number", "double", Double::toString, String::toDoubleOrNull)
+        // a number is read without the spaces around it (`?limit=%205`): they say nothing about the number
+        val LONG = ParamType("integer", "int64", Long::toString) { it.trim().toLongOrNull() }
+        val INT = ParamType("integer", "int32", Int::toString) { it.trim().toIntOrNull() }
+        val DOUBLE = ParamType("number", "double", Double::toString) { it.trim().toDoubleOrNull() }
         val BOOLEAN = ParamType("boolean", null, Boolean::toString) { it.toBooleanStrictOrNull() }
     }
 }

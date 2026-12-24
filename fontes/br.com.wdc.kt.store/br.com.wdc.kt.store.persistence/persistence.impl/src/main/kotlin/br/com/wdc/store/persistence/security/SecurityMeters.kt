@@ -16,7 +16,7 @@ internal object SecurityMeters {
     /** Signed in. */
     val signedIn: Counter = signIns("ok")
 
-    /** Wrong password, unknown user, or a bad nonce. */
+    /** Wrong password, unknown user, a bad nonce, or a user changed while the session was being made. */
     val refused: Counter = signIns("refused")
 
     /** Refused before checking, while the user must wait after too many failures. */

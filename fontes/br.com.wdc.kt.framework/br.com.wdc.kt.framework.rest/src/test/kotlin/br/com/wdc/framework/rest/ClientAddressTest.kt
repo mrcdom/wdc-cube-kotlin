@@ -15,7 +15,7 @@ class ClientAddressTest {
         val server = Javalin.create { config ->
             ClientAddress.install(config, proxies)
             config.routes.get("/ip") { ctx -> ctx.result(ctx.ip()) }
-        }.start(0)
+        }.start("127.0.0.1", 0) // the address it is called on: a port taken there by another program is not given
         try {
             val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}/ip"))
                 .apply { if (realIp != null) header(ClientAddress.HEADER, realIp) }

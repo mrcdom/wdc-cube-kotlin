@@ -373,7 +373,7 @@ class JavalinApplication(
                     val gzFile = File(contextBaseDir, "$requestedPath.gz")
                     if (gzFile.isFile) {
                         ctx.header("Content-Encoding", "gzip")
-                        ctx.header("Vary", varyAlso(ctx.res().getHeader("Vary"), "Accept-Encoding"))
+                        Cors.addVary(ctx, "Accept-Encoding")
                         ctx.result(gzFile.inputStream())
                         LOG.debug("Serving pre-compressed: /{}/{}", context, requestedPath)
                         return@get
@@ -461,10 +461,6 @@ class JavalinApplication(
         )
     }
 }
-
-/** [vary] with [name] added, not put in its place: CORS writes `Origin` there first, and a cache needs both. */
-internal fun varyAlso(vary: String?, name: String): String =
-    if (vary.isNullOrBlank()) name else if (vary.split(',').any { it.trim().equals(name, ignoreCase = true) }) vary else "$vary, $name"
 
 /**
  * The file a request for [requestedPath] under a deployed context names, or `null` when there is none: no such file,

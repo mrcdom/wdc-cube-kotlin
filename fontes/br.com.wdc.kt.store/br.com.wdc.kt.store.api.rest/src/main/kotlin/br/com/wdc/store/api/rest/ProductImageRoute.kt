@@ -63,7 +63,7 @@ internal object ProductImageRoute {
         val id = call.path("productId").toLongOrNull() ?: throw InvalidRequestException("The address names no product number")
         // a size that is not a number is refused (400); one outside 16..1024 is brought into it
         val size = call.query("size")?.takeIf { it.isNotBlank() }?.let {
-            (it.toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)
+            (it.trim().toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)
         }
         val cacheKey = if (size != null) "${id}_$size" else "$id"
 

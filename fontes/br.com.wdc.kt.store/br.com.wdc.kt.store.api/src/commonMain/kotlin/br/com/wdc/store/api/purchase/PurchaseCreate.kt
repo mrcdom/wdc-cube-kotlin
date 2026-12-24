@@ -44,16 +44,18 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
 
             override fun write(out: ExtensibleObjectOutput, value: Checkout) {
                 out.beginObject()
-                out.name("checkoutId").value(value.checkoutId)
+                out.name("checkoutId").value(Codecs.required(value.checkoutId, "checkoutId", WHAT))
                 out.name("lines")
                 lineList.write(out, value.lines)
                 out.endObject()
             }
 
             override fun read(input: ExtensibleObjectInput): Checkout {
-                val fields = CodecFields(input, "a checkout", mapOf("lines" to lineList))
-                return Checkout(fields.string("checkoutId"), fields.nested("lines"))
+                val fields = CodecFields(input, WHAT, mapOf("lines" to lineList))
+                return Checkout(fields.requiredString("checkoutId"), fields.nested("lines"))
             }
+
+            private const val WHAT = "the checkout"
         }
     }
 

@@ -9,6 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 class ActionContractTest {
 
@@ -165,6 +166,14 @@ class ActionContractTest {
     }
 
     @Test
+    fun aNumber_isReadWithoutTheSpacesAroundIt() {
+        val spaced = ActionRequest().apply { queryValue("id", " 1"); queryValue("id", "2 ") }
+        assertEquals(listOf(1L, 2L), OrdersQuery.read(spaced).ids)
+        val inPath = ActionRequest().apply { pathValue("orderId", " 42 ") }
+        assertEquals(42L, OrderQuery.read(inPath).orderId)
+    }
+
+    @Test
     fun aRequestTheContractCannotRead_isInvalidInput() {
         val request = ActionRequest().apply { pathValue("orderId", "forty-two") }
         assertEquals(Api.Error.INVALID_INPUT, assertFailsWith<ApiException> { OrderQuery.read(request) }.error)
@@ -177,6 +186,8 @@ class ActionContractTest {
     @Test
     fun theServerTiming_roundTrips() {
         assertEquals("action;dur=1.005", ApiTiming.serverTimingOf(1005.microseconds))
+        assertEquals("action;dur=2.000", ApiTiming.serverTimingOf(1_999_500.nanoseconds), "rounded to the microsecond")
+        assertEquals("action;dur=1.999", ApiTiming.serverTimingOf(1_999_499.nanoseconds))
         assertEquals(1005.microseconds, ApiTiming.serverOf("action;dur=1.005"))
         assertEquals(kotlin.time.Duration.ZERO, ApiTiming.serverOf("db;dur=3"))
     }

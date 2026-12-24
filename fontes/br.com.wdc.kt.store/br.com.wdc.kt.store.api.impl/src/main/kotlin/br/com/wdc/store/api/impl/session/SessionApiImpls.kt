@@ -3,6 +3,7 @@ package br.com.wdc.store.api.impl.session
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.store.api.session.SessionQuery
 import br.com.wdc.store.api.session.SessionRenew
@@ -105,9 +106,8 @@ internal object SessionApiImpls {
 
     private fun invalidCredentials() = ApiException(SessionStructs.Error.INVALID_CREDENTIALS)
 
-    /** [value], which the request must have: blank, it is refused naming the field and [what] it belongs to. */
-    private fun required(value: String, name: String, what: String): String =
-        value.ifBlank { throw ApiException(Api.Error.INVALID_INPUT, "The field '$name' of $what is required") }
+    /** [value], which the request must have, for a caller in the same process that no codec read. */
+    private fun required(value: String, name: String, what: String): String = Codecs.required(value, name, what)
 
     private const val CREDENTIALS = "the credentials"
 }

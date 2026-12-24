@@ -104,8 +104,9 @@ class ProductPriceUpdateTest {
 
     @Test
     fun theValidPrices_areMoreThanZero_atMostAMillion_inWholeCents() {
-        for (price in listOf(0.01, 19.99, 45.3, 100.0, 1_000_000.0)) assertTrue(ProductPriceUpdate.isValid(price), "$price")
-        for (price in listOf(0.0, 0.001, 19.995, 1_000_000.01, Double.NaN, Double.NEGATIVE_INFINITY)) {
+        for (price in listOf(0.01, 0.29, 19.99, 45.3, 100.0, 999_999.99, 1_000_000.0)) assertTrue(ProductPriceUpdate.isValid(price), "$price")
+        // a fraction of a cent, however small, is refused: no tolerance lets it through
+        for (price in listOf(0.0, 0.001, 19.995, 1.0000001, 19.990000001, 1_000_000.01, Double.NaN, Double.NEGATIVE_INFINITY)) {
             assertFalse(ProductPriceUpdate.isValid(price), "$price")
         }
     }

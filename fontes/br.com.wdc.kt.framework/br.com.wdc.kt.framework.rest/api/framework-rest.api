@@ -23,6 +23,7 @@ public final class br/com/wdc/framework/rest/Cors {
 }
 
 public final class br/com/wdc/framework/rest/Cors$Companion {
+	public final fun addVary (Lio/javalin/http/Context;Ljava/lang/String;)V
 	public final fun install (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;)V
 	public final fun install (Lio/javalin/config/JavalinConfig;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun install$default (Lbr/com/wdc/framework/rest/Cors$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;ILjava/lang/Object;)V

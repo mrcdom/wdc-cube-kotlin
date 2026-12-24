@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.api.answer
@@ -37,16 +38,18 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
         companion object Codec : JsonCodec<Credentials> {
             override fun write(out: ExtensibleObjectOutput, value: Credentials) {
                 out.beginObject()
-                out.name("userName").value(value.userName)
-                out.name("proof").value(value.proof)
-                out.name("nonce").value(value.nonce)
+                out.name("userName").value(Codecs.required(value.userName, "userName", WHAT))
+                out.name("proof").value(Codecs.required(value.proof, "proof", WHAT))
+                out.name("nonce").value(Codecs.required(value.nonce, "nonce", WHAT))
                 out.endObject()
             }
 
             override fun read(input: ExtensibleObjectInput): Credentials {
-                val fields = CodecFields(input, "the credentials")
-                return Credentials(fields.string("userName"), fields.string("proof"), fields.string("nonce"))
+                val fields = CodecFields(input, WHAT)
+                return Credentials(fields.requiredString("userName"), fields.requiredString("proof"), fields.requiredString("nonce"))
             }
+
+            private const val WHAT = "the credentials"
         }
     }
 

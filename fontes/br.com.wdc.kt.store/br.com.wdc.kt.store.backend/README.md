@@ -27,7 +27,7 @@ The folder layout is described in [`fontes/work/README.md`](../../work/README.md
 
 ## Configuration
 
-The backend reads `config/application.toml` in the work directory. Every key has a default — `security.jwt.secret` too: without it, the key is the work directory's own, `config/jwt.secret` (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
+The backend reads `config/application.toml` in the work directory, and does not start without it. Every key has a default — `security.jwt.secret` too: without it, the key is the work directory's own, `config/jwt.secret` (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
 
 - **Database** — H2 (default) or PostgreSQL, chosen by the `url`; connection pool.
 - **Security** — with `security.jwt.secret`, the API requires authentication. The secret must be a random value of at least 32 bytes (`openssl rand -hex 32`): the backend refuses to start with a shorter one, or with the text the example shows (`JwtSecretRule`; the error names the key and the rule, not the value). Without it, the backend uses the key of its work directory, `config/jwt.secret` (`JwtSecretRule.ofWorkDirectory`): made at random on the first start without one (with a warning in the log), written readable by its owner only, and read on every start after, so the sessions outlive a restart; a file whose key breaks the rule is refused the same way. That key is no other instance's, so `cluster.peers` needs the secret ([ADR 0067](../../../docs/adr/0067-a-work-directory-keeps-its-own-key.md)). Security is always on.

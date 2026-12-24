@@ -116,13 +116,19 @@ class AuthenticationServiceImpl(
         throttle.succeeded(userName)
 
         // null: the user's roles or login changed while the session was being made — signed in with what the user
-        // no longer is, so not signed in
-        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles))) ?: return null
+        // no longer is, so not signed in. A sign-in that ends so is refused, and counted and logged as one.
+        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles)))
+        if (session == null) {
+            SecurityMeters.refused.increment()
+            LOG.warn("Login refused: user ({}) changed while the session was being made", user.id)
+            return null
+        }
         // and so with the password: a change of it that came while the session was being made ended the sessions it
         // found, and this one — proved with the old password — was not there to be found. It ends here.
         if (UserRepositoryImpl.verifierOf(user.id!!) != user.password) {
             cache.removeBySessionId(session.sessionId)
-            LOG.info("Session of user ({}) ended as it was made: the password changed meanwhile", user.id)
+            SecurityMeters.refused.increment()
+            LOG.warn("Login refused: the password of user ({}) changed while the session was being made", user.id)
             return null
         }
         SecurityMeters.signedIn.increment()

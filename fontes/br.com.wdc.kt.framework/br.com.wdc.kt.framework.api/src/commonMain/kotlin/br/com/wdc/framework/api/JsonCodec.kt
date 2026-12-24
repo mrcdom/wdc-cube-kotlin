@@ -109,6 +109,14 @@ object Codecs {
         override fun read(input: ExtensibleObjectInput): E = valueOf(input.nextString())
     }
 
+    /**
+     * [value], which a request must have: a field missing, `null` or a blank text is [Api.Error.INVALID_INPUT],
+     * "The field '[name]' of [what] is required". A codec checks it both when it writes and when it reads.
+     */
+    fun required(value: String?, name: String, what: String): String =
+        value?.takeIf { it.isNotBlank() }
+            ?: throw ApiException(Api.Error.INVALID_INPUT, "The field '$name' of $what is required")
+
     /** Whether the next value is `null`, consuming it if it is. */
     fun isNull(input: ExtensibleObjectInput): Boolean {
         if (input.peek() != SerializationToken.NULL) return false

@@ -149,10 +149,14 @@ class RestApi private constructor(builder: Builder) {
                 securityHeaders?.writeTo(ctx)
             }
         }
-        // the CORS preflight is answered by Cors, without going through a route or unmatched
-        val corsPath = cors?.path
-        if (securityHeaders != null && corsPath != null) {
-            config.routes.after(corsPath) { ctx -> if (isPreflight(ctx)) securityHeaders.writeTo(ctx) }
+        // the CORS preflight is answered by Cors, without going through a route or unmatched: by this API's own, under
+        // its path, or by one the host installed for the whole server, on the paths of this API's routes
+        if (securityHeaders != null) {
+            val corsPath = cors?.path
+            val paths = if (corsPath != null) listOf(corsPath) else (routes + unmatchedRoutes).map { it.path }.distinct()
+            for (path in paths) {
+                config.routes.after(path) { ctx -> if (isPreflightShaped(ctx)) securityHeaders.writeTo(ctx) }
+            }
         }
         if (handleUnmatched || security?.protectUnmatched == true) {
             config.routes.exception(EndpointNotFound::class.java) { e, ctx -> unmatched(e, ctx) }
@@ -267,8 +271,11 @@ class RestApi private constructor(builder: Builder) {
         ctx.bodyAsBytes()
     }
 
-    private fun isPreflight(ctx: Context): Boolean =
-        cors != null && ctx.method() == HandlerType.OPTIONS && ctx.header("Access-Control-Request-Method") != null
+    /** A CORS preflight this API answers itself: with no CORS of its own, a request of that shape is an unknown one. */
+    private fun isPreflight(ctx: Context): Boolean = cors != null && isPreflightShaped(ctx)
+
+    private fun isPreflightShaped(ctx: Context): Boolean =
+        ctx.method() == HandlerType.OPTIONS && ctx.header("Access-Control-Request-Method") != null
 
     private fun writeSecurityHeaders(ctx: Context, request: RequestContext) {
         val options = securityHeaders ?: return

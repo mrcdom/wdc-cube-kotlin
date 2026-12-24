@@ -101,6 +101,30 @@ class SecurityHeadersTest {
     }
 
     @Test
+    fun preflight_answeredByACorsTheHostInstalled_carriesTheSix_onTheRoutesOfTheApi() {
+        // the host answers CORS for the whole server, as a backend that serves pages and an API does
+        RestTestServer(api { securityHeaders() }) { config -> Cors.install(config) { anyOrigin() } }.use { server ->
+            val preflight = server.client().send(
+                "OPTIONS", "/plain",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
+            assertAll(preflight, noCache + security)
+        }
+    }
+
+    @Test
+    fun withNoCorsAnywhere_aPreflightShapedRequestToAnUnknownPath_isAnUnknownRequest() {
+        RestTestServer(api { handleUnmatched = true; securityHeaders() }).use { server ->
+            val answer = server.client().send(
+                "OPTIONS", "/nowhere",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals(404, answer.status)
+        }
+    }
+
+    @Test
     fun protectUnmatched_refusal_carriesTheSix() {
         val api = api {
             security {

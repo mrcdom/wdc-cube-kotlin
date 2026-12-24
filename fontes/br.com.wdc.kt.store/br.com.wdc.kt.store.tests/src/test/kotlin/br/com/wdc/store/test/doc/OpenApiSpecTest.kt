@@ -138,7 +138,7 @@ class OpenApiSpecTest {
         assertEquals("/", image.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
         // the same operations, under the context's server
         assertEquals(paths().keySet().map { if (it.startsWith("/image")) "/native$it" else it }.toSet(), spec.getAsJsonObject("paths").keySet())
-        val server = api.createServer().start(0)
+        val server = api.createServer().start("127.0.0.1", 0)
         try {
             fun get(path: String) = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}$path")).GET().build(),

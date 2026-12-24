@@ -69,4 +69,13 @@ class ScramTest {
         assertNull(ScramVerifier.parse("5f4dcc3b5aa765d61d8327deb882cf99"), "an old digest is not a verifier")
         assertNull(ScramVerifier.parse(null))
     }
+
+    @Test
+    fun aVerifierWithNoIterations_isNoVerifier() {
+        val text = scram.verifier("digest", ByteArray(ScramVerifier.SALT_SIZE) { 1 }, 4096).encode()
+
+        for (count in listOf("0", "-1", "many", "")) {
+            assertNull(ScramVerifier.parse(text.replace("\$4096:", "\$$count:")), "iterations '$count'")
+        }
+    }
 }

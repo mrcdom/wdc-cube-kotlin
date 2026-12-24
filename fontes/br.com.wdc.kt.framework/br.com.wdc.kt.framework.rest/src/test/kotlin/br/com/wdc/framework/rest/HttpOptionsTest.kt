@@ -260,4 +260,21 @@ class HttpOptionsTest {
             assertEquals(413, it.client().post("/upload", "y".repeat(5000)).status)
         }
     }
+
+    @Test
+    fun aNameAddedToVary_goesAfterWhatIsThere_once_whateverItsCase() {
+        assertEquals("Origin, Accept-Encoding", Cors.varyWith("Origin", "Accept-Encoding"))
+        assertEquals("Accept-Encoding", Cors.varyWith(null, "Accept-Encoding"))
+        assertEquals("Origin, accept-encoding", Cors.varyWith("Origin, accept-encoding", "Accept-Encoding"))
+    }
+
+    @Test
+    fun aPageWithNoOrigin_getsNoCorsAnswer_evenWhenAnyOriginMayRead() {
+        val api = RestApi { cors { anyOrigin() }; get("/plain", public = true) { _ -> "ok" } }
+        RestTestServer(api).use { server ->
+            val answer = server.client().header("Origin", "null").get("/plain")
+            assertEquals(200, answer.status)
+            assertNull(answer.header("Access-Control-Allow-Origin"))
+        }
+    }
 }

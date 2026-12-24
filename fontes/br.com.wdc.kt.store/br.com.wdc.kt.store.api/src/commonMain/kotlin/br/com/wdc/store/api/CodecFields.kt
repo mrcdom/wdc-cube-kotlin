@@ -2,6 +2,7 @@ package br.com.wdc.store.api
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.SerializationToken
@@ -56,6 +57,9 @@ internal class CodecFields(
     fun double(name: String): Double = (values[name] as? Number)?.toDouble() ?: throw missing(name, "a number")
 
     fun string(name: String): String = values[name] as? String ?: throw missing(name, "a text")
+
+    /** The text of [name], which must be there and not blank ([Codecs.required]); of another kind, it is refused so. */
+    fun requiredString(name: String): String = Codecs.required(stringOrNull(name), name, what)
 
     fun stringOrNull(name: String): String? {
         val value = values[name] ?: return null
