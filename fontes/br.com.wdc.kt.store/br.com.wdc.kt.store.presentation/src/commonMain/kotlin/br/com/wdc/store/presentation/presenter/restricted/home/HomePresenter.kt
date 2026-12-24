@@ -10,6 +10,7 @@ import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
@@ -40,8 +41,6 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         private val LOG = Log.getLogger("HomePresenter")
         private val NOOP: () -> Unit = {}
 
-        /** The session entry that keeps the cart across page reloads. */
-        const val CART_KEY = "cart"
 
         /** The most purchases a page of the panel asks for, whatever capacity its view tells. */
         const val MAX_PAGE_SIZE = 1_000
@@ -158,7 +157,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
      * product that cannot be read: it goes on, and the user is signed out.
      */
     private suspend fun restoreCart() {
-        val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(CART_KEY)) ?: return
+        val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(StorageKeys.CART)) ?: return
         if (snapshot.userId != app.subject?.id) return
         for ((productId, quantity) in snapshot.quantities) {
             try {
@@ -178,9 +177,9 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val cart = cart ?: return
         val userId = app.subject?.id ?: return
         if (cart.getSize() == 0) {
-            app.clientSessionStore().remove(CART_KEY)
+            app.clientSessionStore().remove(StorageKeys.CART)
         } else {
-            app.clientSessionStore().set(CART_KEY, cart.snapshot(userId).format())
+            app.clientSessionStore().set(StorageKeys.CART, cart.snapshot(userId).format())
         }
     }
 

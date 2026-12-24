@@ -163,6 +163,7 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public static synthetic fun getParameterAsString$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun getParameterValue (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun getQueryString ()Ljava/lang/String;
 	public final fun getScopeSlot (Ljava/lang/String;)Lbr/com/wdc/framework/cube/ScopeSlot;
 	public final fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun removeParameter (Ljava/lang/String;)Ljava/lang/Object;

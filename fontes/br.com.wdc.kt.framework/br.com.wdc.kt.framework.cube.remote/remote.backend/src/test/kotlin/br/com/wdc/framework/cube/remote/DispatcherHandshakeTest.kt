@@ -95,4 +95,26 @@ class DispatcherHandshakeTest {
         release.countDown()
         action.join(5_000)
     }
+
+    @Test
+    fun aMessageThatIsNotCarriedOut_countsAsFailed_andOneThatIs_doesNot() {
+        val outcomes = CopyOnWriteArrayList<Boolean>()
+        val listening = registry.onMessage { _, failed -> outcomes += failed }
+        try {
+            val connection = Connection()
+            dispatcher.connected(appId, connection)
+            // before the handshake: refused
+            dispatcher.received(appId, connection, Gson().toJson(mapOf("requestId" to 1.0)))
+            // unreadable
+            dispatcher.received(appId, connection, "not json")
+            // a protocol the host does not speak: refused
+            dispatcher.received(appId, connection, Gson().toJson(mapOf("requestId" to 0.0, "protocol" to 999.0, "clientKey" to newClientKey())))
+            // carried out
+            hello(connection, 0.0)
+
+            kotlin.test.assertEquals(listOf(true, true, true, false), outcomes.toList())
+        } finally {
+            listening.remove()
+        }
+    }
 }

@@ -8,12 +8,18 @@ import org.jooq.SQLDialect
  * Brings the databases created before jOOQ was adopted to the current schema of [DBCreate]:
  * the product image stops being a fixed-size `BINARY`, and the ordering indexes are added.
  */
-class Migration_0004_ImageVarbinaryAndOrderingIndexes(private val connection: Connection) {
+class Migration_0004_ImageVarbinaryAndOrderingIndexes(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_imageToVarbinary") { step01_imageToVarbinary() },
+        Migration.step("step02_trimPaddedImages") { step02_trimPaddedImages() },
+        Migration.step("step03_createOrderingIndexes") { step03_createOrderingIndexes() },
+    )
 
     private val h2 = DBCreate.detectDialect(connection) == SQLDialect.H2
 
     @Throws(SQLException::class)
-    fun step01_imageToVarbinary() {
+    private fun step01_imageToVarbinary() {
         // only H2 had the column as BINARY; in PostgreSQL it is born BYTEA
         if (!h2) return
         connection.createStatement().use { stmt ->
@@ -26,7 +32,7 @@ class Migration_0004_ImageVarbinaryAndOrderingIndexes(private val connection: Co
      * Removes that padding from the rows that have it (recognized by having exactly the column size).
      */
     @Throws(SQLException::class)
-    fun step02_trimPaddedImages() {
+    private fun step02_trimPaddedImages() {
         if (!h2) return
         val padded = HashMap<Long, ByteArray>()
         connection.prepareStatement("SELECT ID, IMAGE FROM EN_PRODUCT WHERE OCTET_LENGTH(IMAGE) = ?").use { ps ->
@@ -49,7 +55,7 @@ class Migration_0004_ImageVarbinaryAndOrderingIndexes(private val connection: Co
     }
 
     @Throws(SQLException::class)
-    fun step03_createOrderingIndexes() {
+    private fun step03_createOrderingIndexes() {
         connection.createStatement().use { stmt ->
             for (index in ORDERING_INDEXES) {
                 stmt.execute("CREATE INDEX IF NOT EXISTS $index")

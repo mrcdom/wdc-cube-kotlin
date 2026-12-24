@@ -27,7 +27,8 @@ import org.junit.jupiter.api.Test
  */
 class PlaceKeysTest : BasePresentationTest() {
 
-    private val presentationSources = File("../br.com.wdc.kt.store.presentation/src")
+    /** The places' keys classes live with their presenters; other `…Keys` objects (`StorageKeys`) are not places. */
+    private val presentationSources = File("../br.com.wdc.kt.store.presentation/src/commonMain/kotlin/br/com/wdc/store/presentation/presenter")
 
     @Test
     fun prefixes_areTwoLetters_uniqueAcrossTheApplication_andEveryNameStartsWithItsOwn() {

@@ -2,7 +2,6 @@ package br.com.wdc.store.persistence.repository.purchaseitem
 
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
@@ -26,7 +25,7 @@ import org.jooq.impl.DSL
 
 class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository {
 
-    override suspend fun insert(bean: PurchaseItem, projection: PurchaseItem?): Boolean = insertRow(bean, projection)
+    override suspend fun insert(bean: PurchaseItem, projection: PurchaseItem?): Boolean = insertRow(bean)
 
     override suspend fun update(newBean: PurchaseItem, oldBean: PurchaseItem?, projection: PurchaseItem?): Boolean {
         val id = newBean.id ?: throw InvalidRequestException("purchase item update requires the id")
@@ -164,26 +163,35 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
             cq.criteriaAs<PurchaseItemCriteria>()?.let { conditions(cq.childTable, it, cq.uniqueName("xp")) } ?: DSL.noCondition()
 
         /**
-         * Inserts an item (alone or with its purchase). **Its price is the product's, read here**, whatever the
-         * caller sent: the server prices every item, on every path (in process, REST, checkout). An item without a
-         * product, or of one that does not exist, is refused.
+         * Inserts an item (alone or with its purchase). **Its price is the product's, read by a subquery in the same
+         * `INSERT`**, so it is the price at the moment the row is written; the price the item carries is not used,
+         * whoever sent it (in process, REST, checkout). The price recorded comes back through `RETURNING` and is put on
+         * the item. An item without a product is refused; for one of a product that does not exist the subquery finds no
+         * price, and the required column refuses the row (the checkout refuses it before, with `PRODUCT_NOT_FOUND`).
+         *
+         * Like every write, it belongs in a transaction: H2 renders `RETURNING` as `SELECT … FROM FINAL TABLE
+         * (INSERT …)`, which, failing a constraint in autocommit, throws and still keeps the row. In a transaction
+         * the failure rolls it back.
          */
-        internal fun insertRow(bean: PurchaseItem, projection: PurchaseItem?): Boolean {
+        internal fun insertRow(bean: PurchaseItem): Boolean {
             bean.amount?.let(::checkAmount)
-            // the price given is replaced by the product's, but it is still read: one no number holds is a malformed
-            // request here as it is on the wire, where JSON cannot carry it
+            // the price given is not used, but it is still read: one no number holds is a malformed request here as
+            // it is on the wire, where JSON cannot carry it
             bean.price?.let(DataGuard::decimal)
-            bean.price = productPrice(bean.productId)
-            projection?.let { if (it.price == null) it.price = ProjectionValues.f64 }
-            if (bean.id == null) bean.id = BaseRepositoryImpl.dsl().nextval(SQ_PURCHASEITEM)
-            return QUERY.insert(bean, projection)
-        }
+            val productId = bean.productId ?: throw InvalidRequestException("purchase item without the product")
+            val dsl = BaseRepositoryImpl.dsl()
+            if (bean.id == null) bean.id = dsl.nextval(SQ_PURCHASEITEM)
 
-        private fun productPrice(productId: Long?): Double {
-            val id = productId ?: throw InvalidRequestException("purchase item without the product")
-            val row = BaseRepositoryImpl.dsl().select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(id))
-                .fetchOne() ?: throw InvalidRequestException("unknown product: $id")
-            return row.value1()?.toDouble() ?: throw InvalidRequestException("product $id has no price")
+            val step = dsl.insertInto(EN_PURCHASEITEM)
+                .set(EN_PURCHASEITEM.ID, bean.id)
+                .set(EN_PURCHASEITEM.PRODUCTID, productId)
+                .set(EN_PURCHASEITEM.PRICE, DSL.field(DSL.select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(productId))))
+            bean.purchaseId?.let { step.set(EN_PURCHASEITEM.PURCHASEID, it) }
+            bean.amount?.let { step.set(EN_PURCHASEITEM.AMOUNT, it) }
+
+            val inserted = step.returning(EN_PURCHASEITEM.PRICE).fetchOne() ?: return false
+            bean.price = inserted.get(EN_PURCHASEITEM.PRICE)?.toDouble()
+            return true
         }
 
         private fun checkAmount(amount: Int) {

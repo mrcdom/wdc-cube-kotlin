@@ -13,12 +13,16 @@ import org.jooq.SQLDialect
  *
  * Nothing to do on PostgreSQL, nor on an H2 database whose column already is a `VARCHAR`.
  */
-class Migration_0013_ProductNameCaseSensitive(private val connection: Connection) {
+class Migration_0013_ProductNameCaseSensitive(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_nameToVarchar") { step01_nameToVarchar() },
+    )
 
     private val h2 = DBCreate.detectDialect(connection) == SQLDialect.H2
 
     @Throws(SQLException::class)
-    fun step01_nameToVarchar() {
+    private fun step01_nameToVarchar() {
         if (!h2 || !nameIgnoresCase()) return
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_PRODUCT ALTER COLUMN NAME SET DATA TYPE VARCHAR($NAME_SIZE)")

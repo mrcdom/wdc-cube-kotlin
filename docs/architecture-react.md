@@ -22,6 +22,8 @@
 
 The React architecture implements a **remote view** in which the presentation layer (presenters) runs entirely on the server. The React client is responsible only for **rendering the interface**, with no business or presentation logic. All user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON.
 
+The wire between the host and its clients, message by message, is specified in [remote-protocol.md](remote-protocol.md).
+
 ```mermaid
 graph LR
     subgraph "Browser (Client)"

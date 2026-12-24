@@ -45,7 +45,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         if (inserted) {
             bean.items?.forEach { item ->
                 item.purchase = bean
-                PurchaseItemRepositoryImpl.insertRow(item, null)
+                PurchaseItemRepositoryImpl.insertRow(item)
             }
         }
         return inserted
@@ -85,7 +85,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         }
         purchase.items?.forEach { item ->
             item.purchase = purchase
-            PurchaseItemRepositoryImpl.insertRow(item, null)
+            PurchaseItemRepositoryImpl.insertRow(item)
         }
         return id
     }

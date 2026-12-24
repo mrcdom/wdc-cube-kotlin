@@ -8,6 +8,7 @@ import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
@@ -94,7 +95,7 @@ class SignInAndOutTest {
                 assertEquals(Message.errorSigninUnrecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
-                assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
+                assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
             }
         }
     }
@@ -158,7 +159,7 @@ class SignInAndOutTest {
             home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
             ProductViewMock.cast(home(app).contentView).scope.onAddToCart(2)
             assertEquals(2, home(app).scope.cartItemCount)
-            assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
+            assertNotNull(sessionStore.get(StorageKeys.CART))
 
             home(app).scope.onExit()
             app.answer(true)
@@ -166,8 +167,8 @@ class SignInAndOutTest {
             assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
-            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
-            assertNull(sessionStore.get(HomePresenter.CART_KEY))
+            assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
+            assertNull(sessionStore.get(StorageKeys.CART))
 
             enter(app, "jdoe", "jdoe")
 
@@ -201,13 +202,13 @@ class SignInAndOutTest {
     @Test
     fun aKeptTokenThatIsNoLongerGood_startsAtTheLogin_andIsForgotten() {
         runBlocking {
-            persistentStore.set(StoreApplication.AUTH_TOKEN_KEY, "not.a.token")
+            persistentStore.set(StorageKeys.AUTH_TOKEN, "not.a.token")
             val app = newApp()
             HomeKeys(app).flip()
 
             login(app)
             assertNull(app.subject)
-            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
+            assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
         }
     }
 
@@ -217,7 +218,7 @@ class SignInAndOutTest {
             val first = newApp()
             LoginKeys(first).flip()
             enter(first, "jdoe", "jdoe")
-            assertNotNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
+            assertNotNull(persistentStore.get(StorageKeys.AUTH_TOKEN), "the sign-in leaves a token for the next run")
 
             // the next run: nothing asked, a new session for the same user
             val second = newApp()

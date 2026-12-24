@@ -62,7 +62,7 @@ What the meters count, where it is not obvious:
 
 - **Sign-ins** are counted on every run: the remote view signs in through the same actions, in process. `ok` counts the sessions opened with a persistent token too (`SessionResume`). `refused`: wrong password, unknown user, or a bad, expired or foreign nonce; `throttled`: the per-user wait only (the per-address 429 of the session's actions, `AddressRateLimit`, never reaches the sign-in). A refused renewal is not counted.
 - `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included), whether or not this one held the session. On PostgreSQL without the mesh, an instance hears its own notices too, and counts them.
-- `store_remote_messages_seconds{outcome="failed"}`: a message that could not be read, or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
+- `store_remote_messages_seconds{outcome="failed"}`: a message that was not carried out — one that could not be read, one refused (before the handshake, or a handshake of a protocol or key the host does not take), one that found no room for its session (`server.maxSessions`), or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
 - `store_cluster_messages_sent_total` counts each publish once, whatever the number of peers, even with none connected; `store_cluster_connections_total`, this instance's connections to others becoming ready, reconnections included.
 - `store_cluster_peers` and `store_cluster_links_ready` split like the readiness check: connections from others, and to others.
 

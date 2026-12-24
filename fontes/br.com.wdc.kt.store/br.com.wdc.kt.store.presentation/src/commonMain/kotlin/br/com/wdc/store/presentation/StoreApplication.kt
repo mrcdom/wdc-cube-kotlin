@@ -214,12 +214,6 @@ abstract class StoreApplication : CubeApplication(PLACES) {
         /** Where the sign-outs of released applications run: they outlive the application's own scope. */
         private val RELEASE_SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-        /**
-         * The key of the persistent token of the last sign-in, in the persistent store's secure view
-         * ([clientPersistentStore]): it opens a new session on the next run ([StoreSession.resume]). Nothing else of
-         * the session is kept: its tokens live as long as the app.
-         */
-        const val AUTH_TOKEN_KEY = "auth.token"
 
         /**
          * Every place an address can name, given to [CubeApplication], which resolves addresses among them. Listed
@@ -243,7 +237,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
 
     /**
      * The user signed in ([StoreSession.signIn], or a resume): keeps who it is, and the persistent token for the next
-     * runs ([AUTH_TOKEN_KEY]). After the release, it keeps nothing ([signOutLate]).
+     * runs ([StorageKeys.AUTH_TOKEN]). After the release, it keeps nothing ([signOutLate]).
      */
     open fun startSession(signedIn: SignedIn) {
         if (released) return signOutLate(signedIn)
@@ -252,11 +246,11 @@ abstract class StoreApplication : CubeApplication(PLACES) {
             it.nickName = signedIn.user.name
             it.roles = signedIn.user.roles.toSet()
         }
-        signedIn.persistentToken?.let { tokenStore.set(AUTH_TOKEN_KEY, it) }
+        signedIn.persistentToken?.let { tokenStore.set(StorageKeys.AUTH_TOKEN, it) }
         // released meanwhile, on the host's thread, before this was kept: no one is left to keep it either
         if (released) {
             subject = null
-            tokenStore.remove(AUTH_TOKEN_KEY)
+            tokenStore.remove(StorageKeys.AUTH_TOKEN)
             signOutLate(signedIn)
         }
     }
@@ -279,7 +273,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
         // released meanwhile: only its session ends, and the persistent sign-in stays, for the next run
         if (released) return session.signOut()
         try {
-            session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
+            session.signOut(tokenStore.get(StorageKeys.AUTH_TOKEN))
         } finally {
             forgetSubject()
         }
@@ -290,10 +284,10 @@ abstract class StoreApplication : CubeApplication(PLACES) {
      * even the saved cart.
      */
     suspend fun endSession() {
-        session.signOut(tokenStore.get(AUTH_TOKEN_KEY))
+        session.signOut(tokenStore.get(StorageKeys.AUTH_TOKEN))
         subject = null
-        tokenStore.remove(AUTH_TOKEN_KEY)
-        clientSessionStore().remove(HomePresenter.CART_KEY)
+        tokenStore.remove(StorageKeys.AUTH_TOKEN)
+        clientSessionStore().remove(StorageKeys.CART)
     }
 
     /**
@@ -306,7 +300,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
         if (subject == null || released) return
         LOG.info("The session of user {} was lost", subject?.id)
         // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
-        val persistentToken = tokenStore.get(AUTH_TOKEN_KEY)
+        val persistentToken = tokenStore.get(StorageKeys.AUTH_TOKEN)
         forgetSubject()
         launchNavigation {
             if (persistentToken != null) session.signOut(persistentToken)
@@ -318,7 +312,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
     private fun forgetSubject() {
         subject = null
         session.clear()
-        tokenStore.remove(AUTH_TOKEN_KEY)
+        tokenStore.remove(StorageKeys.AUTH_TOKEN)
     }
 
     private suspend fun goToLoginExpired() {
@@ -337,7 +331,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
     suspend fun resumeSession() {
         if (resumeTried || subject != null) return
         resumeTried = true
-        val token = tokenStore.get(AUTH_TOKEN_KEY) ?: return
+        val token = tokenStore.get(StorageKeys.AUTH_TOKEN) ?: return
         val signedIn = try {
             session.resume(token)
         } catch (e: CancellationException) {
@@ -348,7 +342,7 @@ abstract class StoreApplication : CubeApplication(PLACES) {
         }
         if (signedIn == null) {
             LOG.info("The persistent token is no longer good")
-            tokenStore.remove(AUTH_TOKEN_KEY)
+            tokenStore.remove(StorageKeys.AUTH_TOKEN)
             return
         }
         startSession(signedIn)

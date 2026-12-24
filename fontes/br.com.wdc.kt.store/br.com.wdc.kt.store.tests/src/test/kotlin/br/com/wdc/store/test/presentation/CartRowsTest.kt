@@ -11,6 +11,7 @@ import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
@@ -296,7 +297,7 @@ class CartRowsTest {
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
             val total = cart().total
             val purchasesBefore = env.purchaseRepo.fetch(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)).map { it.id }
-            assertNotNull(app.clientSessionStore().get(HomePresenter.CART_KEY))
+            assertNotNull(app.clientSessionStore().get(StorageKeys.CART))
 
             cart().onBuy()
 
@@ -315,7 +316,7 @@ class CartRowsTest {
 
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
-            assertNull(app.clientSessionStore().get(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
+            assertNull(app.clientSessionStore().get(StorageKeys.CART), "the cart kept for a reload went with it")
         }
     }
 
@@ -418,7 +419,7 @@ class CartRowsTest {
                     userId = DBReset.ADMIN_ID,
                     quantities = mapOf(DBReset.WILSON_BALL_ID to 2),
                 ),
-                CartManager.Snapshot.parse(app.clientSessionStore().get(HomePresenter.CART_KEY)),
+                CartManager.Snapshot.parse(app.clientSessionStore().get(StorageKeys.CART)),
                 "nor in the cart kept for a reload",
             )
 
@@ -603,7 +604,7 @@ class CartRowsTest {
                 userId = DBReset.ADMIN_ID,
                 quantities = mapOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY + 1, DBReset.FLASH_DRIVE_2GB_ID to 3),
             )
-            session.set(HomePresenter.CART_KEY, saved.format())
+            session.set(StorageKeys.CART, saved.format())
             val reloaded = StoreApplicationMock(session)
             try {
                 LoginKeys(reloaded).flip()

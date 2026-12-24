@@ -10,7 +10,7 @@ import kotlin.concurrent.withLock
 import org.jooq.SQLDialect
 
 /**
- * Runs the steps of a migration script the database has not run yet, in order, each one once.
+ * Runs the steps of each migration ([Migration]) the database has not run yet, in the order listed, each one once.
  *
  * **A step and its record are one transaction.** A step that fails halfway leaves nothing behind — neither part of its
  * changes nor its record —, so the next run starts it over from the state it expects; and a step is never left done but
@@ -33,19 +33,18 @@ class MigrationRunner(private val connection: Connection) {
         else "SELECT NEXT VALUE FOR SQ_MIGRATION_LOG"
 
 
+    /** Runs [migrations] in the order given. */
     @Throws(SQLException::class)
-    fun run(migrationScript: Any): MigrationRunner {
-        val scriptName = migrationScript::class.java.simpleName
+    fun run(migrations: List<Migration>): MigrationRunner = apply { migrations.forEach { run(it) } }
+
+    /** Runs the steps of [migration] the log does not hold yet, in the order listed. */
+    @Throws(SQLException::class)
+    fun run(migration: Migration): MigrationRunner {
+        val scriptName = migration.name
         val executedSteps = loadExecutedSteps(scriptName)
 
-        val stepMethods = migrationScript::class.java.declaredMethods
-            .filter { java.lang.reflect.Modifier.isPublic(it.modifiers) }
-            .filter { it.parameterCount == 0 }
-            .filter { it.name.lowercase().startsWith(STEP_PREFIX) }
-            .sortedBy { extractStepNumber(it) }
-
-        for (method in stepMethods) {
-            val stepName = method.name
+        for (step in migration.steps()) {
+            val stepName = step.name
 
             if (stepName in executedSteps) {
                 LOG.debug("Skipping already executed step: {}.{}", scriptName, stepName)
@@ -61,7 +60,7 @@ class MigrationRunner(private val connection: Connection) {
                             false
                         } else {
                             LOG.info("Executing migration step: {}.{}", scriptName, stepName)
-                            method.invoke(migrationScript)
+                            step.work()
                             recordStep(scriptName, stepName)
                             true
                         }
@@ -144,20 +143,8 @@ class MigrationRunner(private val connection: Connection) {
 
     companion object {
         private val LOG = Log.getLogger("MigrationRunner")
-        private const val STEP_PREFIX = "step"
 
         /** One step at a time in this JVM, whatever the connection. */
         private val STEP_LOCK = ReentrantLock()
-
-        private fun extractStepNumber(method: java.lang.reflect.Method): Int {
-            val name = method.name
-            val afterPrefix = name.substring(STEP_PREFIX.length)
-            val digits = buildString {
-                for (ch in afterPrefix) {
-                    if (ch.isDigit()) append(ch) else break
-                }
-            }
-            return if (digits.isEmpty()) Int.MAX_VALUE else digits.toInt()
-        }
     }
 }

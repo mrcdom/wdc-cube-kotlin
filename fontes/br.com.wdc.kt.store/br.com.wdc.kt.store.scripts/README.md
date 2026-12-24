@@ -58,13 +58,11 @@ Passwords are stored as SCRAM-SHA-256 verifiers with a random salt per user (`Pa
 
 ### MigrationRunner
 
-Migration system based on **reflection**:
+Each migration lists its steps (`Migration.steps()`):
 
-1. Receives an instance of a migration script (e.g. `Migration_0001_AddUserRoles`)
-2. Discovers, via reflection, the public methods whose name starts with `step`
-3. Sorts them by step number (`step01_...`, `step02_...`)
-4. For each step, checks in the control table `EN_MIGRATION_LOG` whether it was already executed
-5. If not, runs the method and records the step with a timestamp
+1. Receives a migration (e.g. `Migration_0001_AddUserRoles`), which lists its steps, each with the name the log records
+2. For each step, in the order listed, checks in the control table `EN_MIGRATION_LOG` whether it was already executed
+3. If not, runs it and records the step with its time (UTC), in one transaction
 
 This guarantees **idempotency** — running `DBCreate` multiple times is safe. Steps already executed are skipped.
 
@@ -73,15 +71,20 @@ This guarantees **idempotency** — running `DBCreate` multiple times is safe. S
 1. Create a `Migration_NNNN_DescriptiveName` class in the `sgbd` package:
 
 ```kotlin
-class Migration_0021_AddProductCategory(private val connection: Connection) {
+class Migration_0021_AddProductCategory(private val connection: Connection) : Migration {
 
-    fun step01_addCategoryColumn() {
+    override fun steps() = listOf(
+        Migration.step("step01_addCategoryColumn") { step01_addCategoryColumn() },
+        Migration.step("step02_setCategoryForExisting") { step02_setCategoryForExisting() },
+    )
+
+    private fun step01_addCategoryColumn() {
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_PRODUCT ADD COLUMN IF NOT EXISTS CATEGORY VARCHAR(100) DEFAULT 'GENERAL'")
         }
     }
 
-    fun step02_setCategoryForExisting() {
+    private fun step02_setCategoryForExisting() {
         connection.createStatement().use { stmt ->
             stmt.execute("UPDATE EN_PRODUCT SET CATEGORY = 'ELECTRONICS' WHERE NAME LIKE '%Flash Drive%'")
         }
@@ -108,9 +111,7 @@ cd fontes && ./gradlew :store-scripts:generateJooqSchema
 ```
 
 Rules for steps:
-- Methods must be **public** and **parameterless**
-- The name must start with `step` followed by a number (`step01_`, `step02_`)
-- Steps run in numeric order
+- Each step is listed in `steps()`, in the order it runs; its name (`step01_…`, by convention the method's) is what the log keeps, so a released step's name never changes
 - Each step must be **self-contained** — if it fails, the previous ones are already recorded
 - The SQL must work on H2 and on PostgreSQL; when the change only makes sense on one of them, check the database with `DBCreate.detectDialect(connection)`
 - A step that cannot go on with the data it finds (two logins that would become the same one, for example) checks **before** it changes anything and throws with a message that says what to fix: on H2 a statement that changes the schema commits by itself, and cannot be taken back

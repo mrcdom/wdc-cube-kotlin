@@ -139,11 +139,17 @@ class CubeIntent {
         return defaultValue
     }
 
-    /** `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]). */
+    /** The parameters as the address writes them, after its `?` (`name=value&…`, [QueryStringBuilder]): empty with none. */
+    val queryString: String
+        get() = if (parameters.isEmpty()) "" else QueryStringBuilder().apply { append(parameters) }.toString()
+
+    /**
+     * `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]); the
+     * place's name alone (`unknown` with none) when there are no parameters.
+     */
     override fun toString(): String {
         val name = place?.name ?: "unknown"
-        if (parameters.isEmpty()) return name
-        val qs = QueryStringBuilder().apply { append(parameters) }.toString()
+        val qs = queryString
         return if (qs.isEmpty()) name else "$name?$qs"
     }
 

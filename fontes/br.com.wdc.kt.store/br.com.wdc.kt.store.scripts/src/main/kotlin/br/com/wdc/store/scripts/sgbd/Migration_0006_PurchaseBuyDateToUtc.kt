@@ -18,10 +18,14 @@ import java.time.ZoneOffset
 class Migration_0006_PurchaseBuyDateToUtc(
     private val connection: Connection,
     private val writtenIn: ZoneId = ZoneId.systemDefault(),
-) {
+) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_localWallTimeToUtc") { step01_localWallTimeToUtc() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_localWallTimeToUtc() {
+    private fun step01_localWallTimeToUtc() {
         val dates = HashMap<Long, LocalDateTime>()
         connection.createStatement().use { stmt ->
             stmt.executeQuery("SELECT ID, BUYDATE FROM EN_PURCHASE").use { rs ->

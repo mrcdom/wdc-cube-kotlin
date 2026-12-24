@@ -160,7 +160,7 @@ Host fixtures run against the **conformance application**, which each host imple
 
 ## This repository
 
-The full description of the protocol, with the reasons behind it, is in [docs/architecture-react.md](../../../../docs/architecture-react.md).
+The specification of the protocol is [docs/remote-protocol.md](../../../../docs/remote-protocol.md); the reasons behind it are in [docs/architecture-react.md](../../../../docs/architecture-react.md) and the ADRs.
 
 These files are the reference set: a new fixture is written here first. The TypeScript bridge's package carries them in its `conformance/` folder (`scripts/copy-conformance.mjs`, when the package is packed), and an implementation kept in another repository checks its copy against that folder.
 

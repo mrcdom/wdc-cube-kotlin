@@ -169,4 +169,12 @@ class CubeIntentAddressTest {
         assertEquals(-1, intent.getParameterAsInteger("flags", -1))
         assertEquals(3, intent.getParameterAsInteger("set"))
     }
+
+    @Test
+    fun theQueryString_isWhatTheAddressWritesAfterItsQuestionMark() {
+        val intent = CubeIntent.parse("book?bk-id=7&q=a%20b")
+        assertEquals("bk-id=7&q=a%20b", intent.queryString)
+        assertEquals("book?" + intent.queryString, intent.toString())
+        assertEquals("", CubeIntent.parse("book").queryString)
+    }
 }

@@ -8,10 +8,14 @@ import java.sql.SQLException
  * and that the client sends again finds the purchase it already made, instead of making a second one. The purchases
  * made before have none: the column takes `NULL`, which the constraint does not compare.
  */
-class Migration_0015_PurchaseCheckoutId(private val connection: Connection) {
+class Migration_0015_PurchaseCheckoutId(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_addTheCheckoutId") { step01_addTheCheckoutId() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_addTheCheckoutId() {
+    private fun step01_addTheCheckoutId() {
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_PURCHASE ADD COLUMN IF NOT EXISTS CHECKOUT_ID VARCHAR(64)")
             if (!hasTheUniqueConstraint() && !Migration_0019_ConstraintNames.hasConstraint(connection, "EN_PURCHASE", "UK_PURCHASE_CHECKOUT")) {

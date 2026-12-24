@@ -4,6 +4,7 @@
 - [architecture-cube.md](architecture-cube.md) — Cube framework — transactional navigation mechanism and presenter lifecycle
 - [architecture-cube-compose.md](architecture-cube-compose.md) — Cube + Compose Multiplatform integration (bridge, revision counter, safeCall, slots, the view catalog)
 - [architecture-react.md](architecture-react.md) — React architecture with a remote view (presenters on the server)
+- [remote-protocol.md](remote-protocol.md) — The remote view's protocol between host and client over WebSocket: identifiers, handshake and cipher, messages, codes, storage, reconnection, constants
 - [architecture-persistence.md](architecture-persistence.md) — Persistence architecture: repositories, criteria, projection, transactions, and the HTTP API of the presentation's actions
 - [security-architecture.md](security-architecture.md) — Security architecture: trust boundaries, authentication (challenge, JWT, sessions), authorization of the actions, limitations
 - [running-several-instances.md](running-several-instances.md) — Several backend instances behind one address: what they share, what each keeps in memory, how to route

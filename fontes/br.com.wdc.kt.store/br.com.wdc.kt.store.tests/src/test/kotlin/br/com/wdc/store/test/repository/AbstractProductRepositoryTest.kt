@@ -229,7 +229,7 @@ abstract class AbstractProductRepositoryTest {
 
             assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
             assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().also { it.name.eq("WILSON BALL") }))
-            assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("WILSON BALL") }), "a delete by name takes that name only")
+            assertEquals(1, repo().delete(ProductCriteria().withProductId(shouting.id).also { it.name.eq("WILSON BALL") }), "the name narrows the key")
             assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
         }
     }
@@ -514,7 +514,11 @@ abstract class AbstractProductRepositoryTest {
         repo().insert(mouse)
 
         assertEquals(1, repo().delete(ProductCriteria().withProductId(keyboard.id)))
-        assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("Mouse") }))
+        // by the key only: a name, a price or a description picks no product to delete
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(ProductCriteria().also { it.name.eq("Mouse") }) }
+        }
+        assertEquals(1, repo().delete(ProductCriteria().withProductId(mouse.id).also { it.name.eq("Mouse") }))
         assertEquals(4, repo().count(ProductCriteria()))
     }
 

@@ -9,12 +9,18 @@ import java.sql.SQLException
  * foreign key, with the table's whole name. `EN_USER_SESSION.ROLES` holds role names, as `EN_USER.ROLES` does, and
  * takes as many (255). And the migration log refuses the same step twice (`UK_MIGRATION_LOG_STEP`).
  */
-class Migration_0019_ConstraintNames(private val connection: Connection) {
+class Migration_0019_ConstraintNames(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_renameTheConstraints") { step01_renameTheConstraints() },
+        Migration.step("step02_sessionRolesAsTheUsers") { step02_sessionRolesAsTheUsers() },
+        Migration.step("step03_oneLogLinePerStep") { step03_oneLogLinePerStep() },
+    )
 
     private val postgres = DBCreate.detectDialect(connection) == SQLDialect.POSTGRES
 
     @Throws(SQLException::class)
-    fun step01_renameTheConstraints() {
+    private fun step01_renameTheConstraints() {
         connection.createStatement().use { stmt ->
             for ((table, old, new) in RENAMES) {
                 if (hasConstraint(table, old) && !hasConstraint(table, new)) {
@@ -25,7 +31,7 @@ class Migration_0019_ConstraintNames(private val connection: Connection) {
     }
 
     @Throws(SQLException::class)
-    fun step02_sessionRolesAsTheUsers() {
+    private fun step02_sessionRolesAsTheUsers() {
         val type = if (postgres) "TYPE" else "SET DATA TYPE"
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_USER_SESSION ALTER COLUMN ROLES $type VARCHAR(255)")
@@ -33,7 +39,7 @@ class Migration_0019_ConstraintNames(private val connection: Connection) {
     }
 
     @Throws(SQLException::class)
-    fun step03_oneLogLinePerStep() {
+    private fun step03_oneLogLinePerStep() {
         if (hasConstraint("EN_MIGRATION_LOG", "UK_MIGRATION_LOG_STEP")) return
         connection.createStatement().use { stmt ->
             // a step logged twice (two runners at once, before the log was locked) keeps its first line

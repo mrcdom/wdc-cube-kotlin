@@ -17,7 +17,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * The price of a purchase item is the server's on every path: in process too (the checkout of the remote React
- * view and the desktop), the repository reads it from the product right before the INSERT, whatever the caller sent.
+ * view and the desktop), the repository takes it from the product in the INSERT itself, whatever the caller sent.
  */
 class PurchaseItemPriceTest {
 
@@ -57,7 +57,9 @@ class PurchaseItemPriceTest {
             user = User().apply { id = DBReset.JOHN_DOE_ID }
             items = mutableListOf(item(987_654L, 1.0))
         }
-        val e = assertThrows(BusinessException::class.java) { runBlocking { env.purchaseRepo.insert(purchase) } }
-        assertTrue("987654" in e.message!!, e.message)
+        // the price's subquery finds no product, and the row is refused as a required field with no value (the
+        // actions refuse such an item before, with PRODUCT_NOT_FOUND)
+        assertThrows(BusinessException::class.java) { runBlocking { env.purchaseRepo.insert(purchase) } }
+        Unit
     }
 }

@@ -1,5 +1,6 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -86,7 +87,7 @@ class CartReloadTest {
         val cartView = CartViewMock.cast(RestrictedViewMock.cast(first.getRootView()!!.contentView).contentView)
         cartView.scope.rows.single { it.id == DBReset.WILSON_BALL_ID }.onRemove()
         first.answer(true)
-        assertNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(StorageKeys.CART))
 
         assertTrue(cartAfterReload().scope.rows.isEmpty())
     }
@@ -96,16 +97,16 @@ class CartReloadTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
-        assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNotNull(sessionStore.get(StorageKeys.CART))
         RestrictedViewMock.cast(first.getRootView()!!.contentView).scope.onExit()
         first.answer(true)
-        assertNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(StorageKeys.CART))
     }
 
     @Test
     fun anotherUsersCart_isIgnored() = runBlocking {
         // the session kept a cart that belongs to someone else
-        sessionStore.set(HomePresenter.CART_KEY, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
+        sessionStore.set(StorageKeys.CART, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
         val app = newApp()
         signIn(app, "admin", "admin")
         HomeKeys(app).flip()

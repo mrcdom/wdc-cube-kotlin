@@ -7,6 +7,7 @@ import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductRepository
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
@@ -52,7 +53,7 @@ class FailedNavigationsTest {
     /** A session whose saved cart cannot be read the next [failures] times. */
     private class FlakyCart(private val real: ClientStorage, var failures: Int) : ClientStorage by real {
         override fun get(key: String): String? {
-            if (key == HomePresenter.CART_KEY && failures > 0) {
+            if (key == StorageKeys.CART && failures > 0) {
                 failures--
                 throw IllegalStateException("the saved cart cannot be read")
             }
@@ -99,7 +100,7 @@ class FailedNavigationsTest {
             assertEquals(8, login.error?.code)
             assertEquals(false, login.loading)
             assertNull(app.subject, "nobody is left signed in on the login")
-            assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "nor kept for the next run")
+            assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN), "nor kept for the next run")
 
             // nothing is left waiting: entering again gets to the home
             withTimeout(5_000) { login.onEnter(login.userName, "admin") }
@@ -137,7 +138,7 @@ class FailedNavigationsTest {
             enter(first)
             home(first).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
             ProductViewMock.cast(home(first).contentView).scope.onAddToCart(2)
-            assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
+            assertNotNull(sessionStore.get(StorageKeys.CART))
 
             // the application starts again (a page reload, the app reopened) with the database out of reach
             ProductRepository.BEAN.set(object : ProductRepository by products {
@@ -148,7 +149,7 @@ class FailedNavigationsTest {
             RootKeys(reopened).flip()
 
             assertEquals(0, home(reopened).scope.cartItemCount)
-            assertNotNull(sessionStore.get(HomePresenter.CART_KEY), "the saved cart stays for when it can be read")
+            assertNotNull(sessionStore.get(StorageKeys.CART), "the saved cart stays for when it can be read")
         }
     }
 

@@ -328,6 +328,9 @@ final class br.com.wdc.framework.cube/ClientInputException : kotlin/IllegalArgum
 final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/CubeIntent|null[0]
     constructor <init>() // br.com.wdc.framework.cube/CubeIntent.<init>|<init>(){}[0]
 
+    final val queryString // br.com.wdc.framework.cube/CubeIntent.queryString|{}queryString[0]
+        final fun <get-queryString>(): kotlin/String // br.com.wdc.framework.cube/CubeIntent.queryString.<get-queryString>|<get-queryString>(){}[0]
+
     final var place // br.com.wdc.framework.cube/CubeIntent.place|{}place[0]
         final fun <get-place>(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeIntent.place.<get-place>|<get-place>(){}[0]
         final fun <set-place>(br.com.wdc.framework.cube/CubePlace?) // br.com.wdc.framework.cube/CubeIntent.place.<set-place>|<set-place>(br.com.wdc.framework.cube.CubePlace?){}[0]

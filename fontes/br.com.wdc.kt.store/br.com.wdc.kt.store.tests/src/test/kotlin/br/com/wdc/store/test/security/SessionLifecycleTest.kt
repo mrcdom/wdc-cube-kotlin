@@ -8,6 +8,7 @@ import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.StoreApplication
@@ -142,7 +143,7 @@ class AppSessionLifecycleTest {
     fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
         signIn()
         assertTrue(app.session.isOpen)
-        assertNotNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
+        assertNotNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
         assertEquals(1, sessionsOfJdoe())
     }
 
@@ -188,7 +189,7 @@ class AppSessionLifecycleTest {
     @Test
     fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart_andTheApplicationGoesOnWorking(): Unit = runBlocking {
         val home = signIn()
-        sessionStore.set(HomePresenter.CART_KEY, "the saved cart")
+        sessionStore.set(StorageKeys.CART, "the saved cart")
         // the user's sessions are ended (a new password, say): the next action is refused, and so is the renewal
         server.endSessionsOf(DBReset.JOHN_DOE_ID)
 
@@ -198,8 +199,8 @@ class AppSessionLifecycleTest {
         withTimeout(5_000) { while (login.scope.error?.message != Message.errorSigninSessionEnded()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
-        assertEquals("the saved cart", sessionStore.get(HomePresenter.CART_KEY))
+        assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
+        assertEquals("the saved cart", sessionStore.get(StorageKeys.CART))
         assertNull(app.rootScope.errorMessage, "no unexpected-error alert")
 
         // nothing is left waiting: the user signs in again
@@ -210,7 +211,7 @@ class AppSessionLifecycleTest {
     @Test
     fun aRefusalThatArrivesAfterTheRelease_doesNothing(): Unit = runBlocking {
         val home = signIn()
-        val token = persistentStore.get(StoreApplication.AUTH_TOKEN_KEY)
+        val token = persistentStore.get(StorageKeys.AUTH_TOKEN)
         val asked = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()
         app.actions = app.runnerFor {
@@ -229,7 +230,7 @@ class AppSessionLifecycleTest {
         delay(100)
 
         assertEquals(before, app.navigationsStarted, "no way to the login")
-        assertEquals(token, persistentStore.get(StoreApplication.AUTH_TOKEN_KEY), "the persistent sign-in stays, for the next run")
+        assertEquals(token, persistentStore.get(StorageKeys.AUTH_TOKEN), "the persistent sign-in stays, for the next run")
     }
 
     @Test
@@ -242,7 +243,7 @@ class AppSessionLifecycleTest {
         assertEquals(0, sessionsOfJdoe())
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
-        assertNull(persistentStore.get(StoreApplication.AUTH_TOKEN_KEY))
+        assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
 }

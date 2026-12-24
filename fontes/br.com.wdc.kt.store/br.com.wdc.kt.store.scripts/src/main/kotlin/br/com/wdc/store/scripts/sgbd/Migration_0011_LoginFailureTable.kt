@@ -7,10 +7,14 @@ import java.sql.SQLException
  * The failed sign-ins per user, in the database instead of one instance's memory: with several instances, a guesser
  * spreading attempts over them is slowed down as if there were one. `LAST_FAILURE` in UTC, like the other timestamps.
  */
-class Migration_0011_LoginFailureTable(private val connection: Connection) {
+class Migration_0011_LoginFailureTable(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_createLoginFailureTable") { step01_createLoginFailureTable() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_createLoginFailureTable() {
+    private fun step01_createLoginFailureTable() {
         connection.createStatement().use { stmt ->
             stmt.execute(
                 """

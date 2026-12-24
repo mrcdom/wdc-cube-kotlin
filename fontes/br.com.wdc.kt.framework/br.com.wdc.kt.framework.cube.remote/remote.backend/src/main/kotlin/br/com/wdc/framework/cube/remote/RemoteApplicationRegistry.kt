@@ -211,7 +211,7 @@ class RemoteApplicationRegistry(
 
     /**
      * Calls [listener] after each client message the transport handled, with how long it took and whether it failed
-     * (unreadable, or an error while answering): for metrics. Removing the result ([Registration.remove]) stops it.
+     * (not carried out: unreadable, refused, no room for its session, or an error while answering): for metrics. Removing the result ([Registration.remove]) stops it.
      */
     fun onMessage(listener: (nanos: Long, failed: Boolean) -> Unit): Registration {
         messageListeners += listener

@@ -88,7 +88,7 @@ back to the current place, or to the root when there is none yet.
 | Secret generation | `IntentSecretStore.kt` | `getOrCreate(userId)` — persists in `EN_USER_INTENT_SECRET` |
 | Transport in auth | `SignedIn.intentSignKey` (`:store-api`, `session`) | field in the login/resume/refresh JSON |
 | Client storage | `StoreSession.kt` (`:store-presentation`) | `intentSignKey`, in memory |
-| F5 persistence | `StoreApplication.kt` | the persistent token only (`AUTH_TOKEN_KEY`, in `clientPersistentStore().secure()`) |
+| F5 persistence | `StoreApplication.kt` | the persistent token only (`StorageKeys.AUTH_TOKEN`, in `clientPersistentStore().secure()`) |
 | Restore before go | `Main.kt` | `app.resumeSession()` in `main()`, before the first address |
 | Local signing | `Main.kt` | `signIntent()` → `CryptoProvider.hmacSha256()` + `Base62` |
 | Local verification | `Main.kt` | `verifyIntent()` — tries the user's secret, anonymous fallback |

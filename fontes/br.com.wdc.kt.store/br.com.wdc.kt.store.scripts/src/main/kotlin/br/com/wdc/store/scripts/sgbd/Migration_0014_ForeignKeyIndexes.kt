@@ -10,10 +10,14 @@ import java.sql.SQLException
  * the whole table of items, and ending a user's sessions scanned all the sessions. The user's intent secret needs none:
  * its key is the user.
  */
-class Migration_0014_ForeignKeyIndexes(private val connection: Connection) {
+class Migration_0014_ForeignKeyIndexes(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_indexForeignKeys") { step01_indexForeignKeys() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_indexForeignKeys() {
+    private fun step01_indexForeignKeys() {
         connection.createStatement().use { stmt ->
             for (index in FOREIGN_KEY_INDEXES) {
                 stmt.execute("CREATE INDEX IF NOT EXISTS $index")

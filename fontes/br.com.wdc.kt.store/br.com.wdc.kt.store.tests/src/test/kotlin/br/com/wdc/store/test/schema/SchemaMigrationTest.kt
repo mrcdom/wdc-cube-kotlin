@@ -224,7 +224,7 @@ class SchemaMigrationTest {
                 stmt.execute("INSERT INTO EN_PURCHASE (ID, USERID, BUYDATE) VALUES (0, 0, TIMESTAMP '2024-01-15 10:30:00')")
                 stmt.execute("INSERT INTO EN_PURCHASE (ID, USERID, BUYDATE) VALUES (1, 0, TIMESTAMP '2024-07-15 10:30:00')")
             }
-            Migration_0006_PurchaseBuyDateToUtc(legacy, ZoneId.of("Europe/Paris")).step01_localWallTimeToUtc()
+            Migration_0006_PurchaseBuyDateToUtc(legacy, ZoneId.of("Europe/Paris")).steps().single().work()
 
             // winter: UTC+1; summer: UTC+2
             assertEquals(

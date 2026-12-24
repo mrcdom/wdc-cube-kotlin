@@ -136,12 +136,17 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
             closeQuietly(replaced, RemoteProtocol.CLOSE_SESSION_REPLACED, "session_replaced")
         }
 
+        /**
+         * Handles one message of [from], and counts it ([RemoteApplicationRegistry.messageHandled]): failed when it was
+         * not carried out — unreadable, refused (no handshake, a protocol or key the host does not take), no room for
+         * its session, or an error while answering it. A connection that dropped or was replaced meanwhile is routine.
+         */
         fun onMessage(from: WebSocketConnection, text: String) {
             if (!isCurrent(from)) return // a connection a newer one replaced
-            val request = parseRequest(text) ?: return
             val started = System.nanoTime()
             var failed = true
             try {
+                val request = parseRequest(text) ?: return
                 failed = !if (RemoteProtocol.isHandshake(request)) handshake(from, request) else deliver(from, request)
             } catch (e: Exception) {
                 if (isDisconnection(e)) {
@@ -171,7 +176,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                     RemoteAppSecurity.logName(appId), version, RemoteProtocol.SUPPORTED,
                 )
                 refuse(from, request)
-                return true
+                return false
             }
 
             val key = try {
@@ -184,7 +189,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                     if (isCurrent(from)) registry.get(appId)?.remote?.dataSecurity?.useKey(null)
                 }
                 closeQuietly(from, RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
-                return true
+                return false
             }
 
             var handshakeAnswer: RemoteApplicationSupport.HandshakeAnswer? = null
@@ -246,7 +251,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
             if (!hasHandshake(from)) {
                 // a connection that has not said who it is: it makes no session, and goes nowhere
                 refuse(from, request)
-                return true
+                return false
             }
             val bootstrap = takeBootstrap()
             val existing = registry.get(appId)
@@ -258,7 +263,7 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                 // the host has its most sessions alive: the client connects again later
                 LOG.warn("Session {} not made: {}", RemoteAppSecurity.logName(appId), full.message)
                 closeQuietly(from, RemoteProtocol.CLOSE_CAPACITY_EXCEEDED, "capacity_exceeded")
-                return true
+                return false
             } catch (notMade: RuntimeException) {
                 // the application itself could not be made: its page connects again to make it
                 LOG.error("Making session {}", RemoteAppSecurity.logName(appId), notMade)

@@ -9,10 +9,15 @@ import java.sql.SQLException
  * each expiry the purges delete by — the sessions', the persistent sign-ins', the sign-in challenges' and the failed
  * sign-ins' — so a purge reads only what it deletes.
  */
-class Migration_0018_SessionRolesAndExpiryIndexes(private val connection: Connection) {
+class Migration_0018_SessionRolesAndExpiryIndexes(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_renameTheSessionPermissionsToRoles") { step01_renameTheSessionPermissionsToRoles() },
+        Migration.step("step02_indexTheExpiries") { step02_indexTheExpiries() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_renameTheSessionPermissionsToRoles() {
+    private fun step01_renameTheSessionPermissionsToRoles() {
         if (!hasColumn("EN_USER_SESSION", "PERMISSIONS")) return
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_USER_SESSION RENAME COLUMN PERMISSIONS TO ROLES")
@@ -20,7 +25,7 @@ class Migration_0018_SessionRolesAndExpiryIndexes(private val connection: Connec
     }
 
     @Throws(SQLException::class)
-    fun step02_indexTheExpiries() {
+    private fun step02_indexTheExpiries() {
         connection.createStatement().use { stmt ->
             for (index in EXPIRY_INDEXES) {
                 stmt.execute("CREATE INDEX IF NOT EXISTS $index")

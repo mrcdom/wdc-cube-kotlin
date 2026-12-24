@@ -11,10 +11,14 @@ import java.sql.SQLException
  * (`PasswordUtil.hashPassword`) computes it **unsigned**. Both match when the first bit of the MD5 is 0;
  * when it is 1, the seed stored a negative number and the user could never authenticate.
  */
-class Migration_0005_UnsignedPasswordDigest(private val connection: Connection) {
+class Migration_0005_UnsignedPasswordDigest(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_rewriteSignedDigests") { step01_rewriteSignedDigests() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_rewriteSignedDigests() {
+    private fun step01_rewriteSignedDigests() {
         val signed = HashMap<Long, String>()
         connection.createStatement().use { stmt ->
             stmt.executeQuery("SELECT ID, PASSWORD FROM EN_USER").use { rs ->

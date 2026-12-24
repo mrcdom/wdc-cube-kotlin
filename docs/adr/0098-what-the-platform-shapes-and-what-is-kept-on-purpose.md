@@ -1,7 +1,7 @@
 # 0098. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) adds the forms of the address, a navigation asked after a commit, the work off the turn, the fields not sent and how a scope writes itself
 
 ## Context
 
