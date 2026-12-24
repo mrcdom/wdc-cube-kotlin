@@ -211,7 +211,7 @@ graph TD
         LV["@Composable LoginView(scope)"]
     end
 
-    LP -->|"parentSlot.setScope(scope)"| RS
+    LP -->|"showInParent(scope)"| RS
     RS -->|"LocalScopeComposables"| CAT
     CAT --> LV
     LV -->|"reads scope, calls scope.onEnter"| LP
@@ -322,12 +322,12 @@ sequenceDiagram
     participant RootView as RootView Compose
 
     Note over Root: applyParameters deepest=false
-    Root->>Intent: parentSlot = contentSlot (RootKeys)
+    Root->>Intent: withParentSlot(contentSlot) (RootKeys)
     Note over Root: contentSlot callback:<br/>s -> scope.content = s
 
     Note over Intent: RestrictedPresenter (the guard) passes the slot through untouched
     Note over Home: applyParameters deepest=true, init=true
-    Home->>Intent: parentSlot (HomeKeys)
+    Home->>Intent: showInParent(scope) (HomeKeys)
     Intent-->>Home: contentSlot
     Home->>Root: contentSlot.setScope(homeScope)
     Root->>RootScope: scope.content = homeScope
@@ -351,7 +351,7 @@ class RootPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
             return false
         }
         // Publishes the slot in the intent so the next step can use it
-        RootKeys(app, intent).parentSlot = contentSlot
+        RootKeys(app, intent).withParentSlot(contentSlot)
         return true
     }
 }

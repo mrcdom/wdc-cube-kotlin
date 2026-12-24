@@ -103,7 +103,7 @@ interface CubePresenter : PresenterBase {
 
 | Method | When it is called | Responsibility |
 |--------|-----------------|------------------|
-| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`parentSlot.setScope(scope)`). Returns `true` to continue, `false` to stop. |
+| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`keys.showInParent(scope)`). Returns `true` to continue, `false` to stop. |
 | `publishParameters` | During `newIntent()` | Export the presenter's current state to the intent (for deep-linking and history). |
 | `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. The remote host calls it in a turn of the actions only: a write made while an action holds the turn goes without it, and a later write computes it ([ADR 0092](adr/0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md)). |
 | `release` | When the presenter is discarded | Free resources (listeners, connections); empty by default. It releases no view: the scopes it showed leave the screen when they leave their parent's field, and the rendering technology lets go of their views. **Called exactly once.** |
@@ -127,7 +127,7 @@ class CubeIntent {
 
 ### ScopeSlot
 
-Composition mechanism. A presenter shows its **scope**, not a view: the parent creates a slot, publishes it in the intent (the keys' `parentSlot`), and keeps what it receives in a field of its own scope. The parent's view draws that scope in a slot of its own. `null` empties the slot. There is no direct coupling between parent and child, and neither knows a view.
+Composition mechanism. A presenter shows its **scope**, not a view: the parent creates a slot, offers it in the intent (the keys' `withParentSlot`), and keeps what it receives in a field of its own scope. The parent's view draws that scope in a slot of its own. `null` empties the slot. There is no direct coupling between parent and child, and neither knows a view.
 
 ```kotlin
 fun interface ScopeSlot {
@@ -136,13 +136,13 @@ fun interface ScopeSlot {
 
 // parent (HomePresenter)
 private val contentSlot = ScopeSlot { setContent(it) }   // scope.content = it
-HomeKeys(app, intent).parentSlot = contentSlot           // offered to the level below
+HomeKeys(app, intent).withParentSlot(contentSlot)        // offered to the level below
 
 // child (CartPresenter.applyParameters)
-CartKeys(app, intent).parentSlot.setScope(scope)         // read on every call
+CartKeys(app, intent).showInParent(scope)                // read on every call
 ```
 
-The slot never comes from the address: the parent puts it in the intent in the same navigation, before the child's `applyParameters` runs. So the keys' `parentSlot` is not nullable, and reading one that no parent offered fails with an error that names the place (`cart: no slot was offered by its parent`): a missing slot is a mistake in the parent, and the navigation fails and is undone instead of being refused without a word (ADR 0108).
+The slot never comes from the address: the parent puts it in the intent in the same navigation, before the child's `applyParameters` runs. So showing a scope where no parent offered a slot (`showInParent`, over `CubeIntent.showScope`) fails with an error that names the place (`cart: no slot was offered by its parent`): a missing slot is a mistake in the parent, and the navigation fails and is undone instead of being refused without a word (ADR 0108).
 
 ### Scope
 
@@ -270,7 +270,7 @@ The names a place reads from and writes to the `CubeIntent` live in **one keys c
 - **A two-letter prefix per class, unique in the application.** Every name the class declares starts with it (`pr-id`), in a private table: `P` for parameters, which go in the address, and `A` for attributes, which don't. To create a name, look only at your own file. `PlaceKeysTest` checks that the prefixes are unique, that no name repeats among a class's parameters or among its attributes (a parameter and an attribute may share one: the intent keeps them apart), and that only the keys read or write the intent by name, always by a name of their tables, never a literal.
 - **Inheritance is the place tree:** `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys` (and `CartKeys`, `ReceiptKeys`). A name is declared once, in the keys of whoever publishes it, and the places below inherit it to read.
 - **Guard places.** `OpenKeys` (`op`, place `open`) and `RestrictedKeys` (`rs`, place `restricted`) are the two areas of the WDC Store. Their presenters (`OpenPresenter`, `RestrictedPresenter`) have no scope and no view: they only decide, on every navigation that goes through them, whether the composition goes on, and the slot of the root passes through them untouched. `RestrictedPresenter` sends a user without a subject to the open area; `OpenPresenter` sends a signed-in user to the restricted area. Each, when it is the deepest step (a guard has no screen of its own), goes on to its area's screen: `HomeKeys` and `LoginKeys`. This is the only access control of the presentation: every restricted screen is below `restricted`. The screens' addresses did not change (`login`, `home`, …).
-- **The one name reused on purpose is the composition slot, `parentSlot`.** Each level reads the slot it got and republishes, under the same name, the slot of its content for the level below. A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot. It is the one getter that throws: it never comes from the address, so a missing one is a mistake in the code (ADR 0108).
+- **The one name reused on purpose is the composition slot.** Each level shows its scope in the slot it got (`showInParent`) and offers, under the same name, the slot of its content to the level below (`withParentSlot`). A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot. It is the one read that throws: it never comes from the address, so a missing one is a mistake in the code (ADR 0108).
 - **Validation is in the getter, which never throws.** The address is input from outside, so a getter returns a usable value or `null`: an id must be positive. A setter given the default or `null` removes the name from the address.
 - **The address follows the state through `publishParameters`.** Each presenter publishes what it shows — the product publishes `pr-id`, the home publishes the purchases page (`hm-page`, left out when it is the first page) — and the address is rebuilt from them at the end of every navigation. A change that is not a navigation, such as turning a page, calls `app.updateHistory()` so the address follows it; `applyParameters` reads the value back from the address.
 - **Navigating starts from the state.** Without an intent, the keys start from `app.newIntent()`, which asks every live presenter what it shows: `ProductKeys(app).apply { productId = id }.flip()`.
@@ -359,7 +359,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 }
 ```
 
-**The root of the place tree is a presenter like the others** (`CubeTreePlace.root(name, factory)`) and the first step of every navigation: its `applyParameters` runs first, in the same redirect-marked context as any other (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when the root is the target (`app.flip(app.rootPlace)`); `false` stops the navigation at the root. Being a presenter, the root has what every presenter has: a `Delivery`, a dialog it asks for, `isReleased`, and its place in the address. The WDC Store's root (`RootPresenter`, at `RootKeys.PLACE`) owns the page frame: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(app, intent).parentSlot`). Its scope is the application's `rootScope`, which a view layer binds before the first navigation ([ADR 0072](adr/0072-the-root-of-the-place-tree-is-a-presenter.md)).
+**The root of the place tree is a presenter like the others** (`CubeTreePlace.root(name, factory)`) and the first step of every navigation: its `applyParameters` runs first, in the same redirect-marked context as any other (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when the root is the target (`app.flip(app.rootPlace)`); `false` stops the navigation at the root. Being a presenter, the root has what every presenter has: a `Delivery`, a dialog it asks for, `isReleased`, and its place in the address. The WDC Store's root (`RootPresenter`, at `RootKeys.PLACE`) owns the page frame: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(app, intent).withParentSlot(contentSlot)`). Its scope is the application's `rootScope`, which a view layer binds before the first navigation ([ADR 0072](adr/0072-the-root-of-the-place-tree-is-a-presenter.md)).
 
 ### CubeNavigation
 
@@ -1046,7 +1046,7 @@ override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean
     // (2) Hand the scope to the parent — SYNC. The slot is read on every call: a reused presenter goes where its
     // parent puts it now, which may differ from where it was first put. No view here: the parent's view draws
     // the scope, with the view its layer has for it.
-    keys.parentSlot.setScope(scope)
+    keys.showInParent(scope)
     return true
 }
 ```

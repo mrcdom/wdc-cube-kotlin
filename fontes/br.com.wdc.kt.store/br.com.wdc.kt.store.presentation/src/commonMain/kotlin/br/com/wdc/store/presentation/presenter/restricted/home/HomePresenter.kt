@@ -120,7 +120,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        HomeKeys(app, intent).parentSlot.setScope(scope)
+        HomeKeys(app, intent).showInParent(scope)
 
         // the page the address asks for; the panel loads it now, or once its view tells its capacity
         restorePage(HomeKeys(app, intent).purchasesPage)
@@ -128,7 +128,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         if (deepest) {
             setContent(null)
         } else {
-            HomeKeys(app, intent).parentSlot = contentSlot
+            HomeKeys(app, intent).withParentSlot(contentSlot)
         }
 
         return true

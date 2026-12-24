@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
 
@@ -22,8 +23,8 @@ import br.com.wdc.store.presentation.StoreApplication
  *   `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys`. The open
  *   and restricted places are guards: no scope, no view, only the rule of their area (a user, or none). A name is declared once, in the keys of whoever publishes it; the places
  *   below inherit it to read. [StoreApplication.PLACES] lists them all; `PlaceKeysTest` checks the tree.
- * - **The one name reused on purpose is the composition slot** ([parentSlot]): each level reads the slot it got and
- *   republishes, under the same name, the slot of its content for the level below.
+ * - **The one name reused on purpose is the composition slot** ([showInParent] reads it, [withParentSlot] offers it): each
+ *   level shows its scope in the slot it got and offers, under the same name, the slot of its content to the level below.
  * - **Validation is in the getter, which never throws**: the address is input from outside. A getter returns a usable
  *   value or `null`. A setter given the default (or `null`) removes the name from the address. The slot is the one
  *   exception: it never comes from the address, so reading a missing one fails.
@@ -50,11 +51,12 @@ open class RootKeys protected constructor(app: StoreApplication, intent: CubeInt
     }
 
     /**
-     * The slot where this level shows its view; a level with content republishes it for the level below. It never
-     * comes from the address: the parent puts it in the same navigation, so a missing one is a mistake in the parent,
-     * and reading it fails, naming the place.
+     * Shows [scope] in the slot the parent offered; a level with content offers a slot of its own for the level below
+     * ([withParentSlot]). The slot never comes from the address: the parent puts it in the same navigation, so a
+     * missing one is a mistake in the parent, and this fails, naming the place.
      */
-    var parentSlot: ScopeSlot
-        get() = intent.getScopeSlot(A.PARENT_SLOT) ?: error("${place.name}: no slot was offered by its parent")
-        set(value) = intent.setScopeSlot(A.PARENT_SLOT, value)
+    fun showInParent(scope: Scope) = intent.showScope(A.PARENT_SLOT, scope, place)
+
+    /** Offers [slot] to the level below, where it shows its scope. */
+    fun withParentSlot(slot: ScopeSlot) = apply { intent.setScopeSlot(A.PARENT_SLOT, slot) }
 }

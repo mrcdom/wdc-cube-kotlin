@@ -26,7 +26,7 @@ class RootPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
             RestrictedKeys(app, intent).flip()
             return false
         }
-        RootKeys(app, intent).parentSlot = contentSlot
+        RootKeys(app, intent).withParentSlot(contentSlot)
         return true
     }
 }

@@ -14,7 +14,7 @@ class LoginPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, LoginScope>(
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         val keys = LoginKeys(app, intent)
         scope.next = keys.next
-        keys.parentSlot.setScope(scope)
+        keys.showInParent(scope)
         app.faults.checkApply("login")
         return true
     }
@@ -53,11 +53,11 @@ class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(
         if (initialization) {
             scope.lists = app.server.lists().map { "${it.id}:${it.name}" }
         }
-        keys.parentSlot.setScope(scope)
+        keys.showInParent(scope)
         if (deepest) {
             scope.content = null
         } else {
-            keys.parentSlot = contentSlot
+            keys.withParentSlot(contentSlot)
         }
         app.faults.checkApply("lists")
         return true
@@ -87,7 +87,7 @@ class TodoPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, TodoScope>(ap
         val todo = app.server.fetchTodo(keys.listId!!, keys.todoId!!)
         scope.todoId = todo.id
         scope.title = todo.title
-        keys.parentSlot.setScope(scope)
+        keys.showInParent(scope)
         app.faults.checkApply("todo")
         return true
     }

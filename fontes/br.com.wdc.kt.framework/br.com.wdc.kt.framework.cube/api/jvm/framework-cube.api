@@ -171,6 +171,8 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun setParameter (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun setPlace (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun setScopeSlot (Ljava/lang/String;Lbr/com/wdc/framework/cube/ScopeSlot;)V
+	public final fun showScope (Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;)V
+	public static synthetic fun showScope$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;ILjava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
 }
 

@@ -117,7 +117,7 @@ class TodoRoot(app: TodoApp) : AbstractCubePresenter<TodoApp, AppScope>(app, app
             }
             return false
         }
-        RootKeys(app, intent).parentSlot = contentSlot
+        RootKeys(app, intent).withParentSlot(contentSlot)
         app.faults.checkApply("app")
         return true
     }

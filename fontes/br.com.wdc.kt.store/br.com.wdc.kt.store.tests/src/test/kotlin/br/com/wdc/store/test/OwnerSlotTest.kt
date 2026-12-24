@@ -37,7 +37,7 @@ class OwnerSlotTest : BasePresentationTest() {
         var placed: Scope? = null
         val intent = app.newIntent()
         configure(intent)
-        RootKeys(app, intent).parentSlot = ScopeSlot { placed = it }
+        RootKeys(app, intent).withParentSlot(ScopeSlot { placed = it })
         presenterOf(scope).applyParameters(intent, false, true)
         return placed
     }

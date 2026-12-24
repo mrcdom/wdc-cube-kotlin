@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.todomvc
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 
 /** The root ([TodoRoot]): goes on to the lists, or to the login with no session. */
@@ -11,10 +12,15 @@ open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, pla
 
     constructor(app: TodoApp, intent: CubeIntent? = null) : this(app, intent, PLACE)
 
-    /** Where the level below shows its scope; the parent always offers it, so reading a missing one fails. */
-    var parentSlot: ScopeSlot
-        get() = intent.getScopeSlot(PARENT_SLOT) ?: error("${place.name}: no slot was offered by its parent")
-        set(value) = intent.setScopeSlot(PARENT_SLOT, value)
+    /**
+     * Shows [scope] in the slot the parent offered; a level with content offers a slot of its own for the level below
+     * ([withParentSlot]). The slot never comes from the address: the parent puts it in the same navigation, so a
+     * missing one is a mistake in the parent, and this fails, naming the place.
+     */
+    fun showInParent(scope: Scope) = intent.showScope(PARENT_SLOT, scope, place)
+
+    /** Offers [slot] to the level below, where it shows its scope. */
+    fun withParentSlot(slot: ScopeSlot) = apply { intent.setScopeSlot(PARENT_SLOT, slot) }
 
     companion object {
         val PLACE: CubeTreePlace = CubeTreePlace.root("start") { app: TodoApp -> TodoRoot(app) }

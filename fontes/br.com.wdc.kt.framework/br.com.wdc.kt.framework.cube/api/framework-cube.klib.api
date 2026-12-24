@@ -351,6 +351,7 @@ final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/
     final fun setAttribute(kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube/CubeIntent.setAttribute|setAttribute(kotlin.String;kotlin.Any?){}[0]
     final fun setParameter(kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube/CubeIntent.setParameter|setParameter(kotlin.String;kotlin.Any?){}[0]
     final fun setScopeSlot(kotlin/String, br.com.wdc.framework.cube/ScopeSlot?) // br.com.wdc.framework.cube/CubeIntent.setScopeSlot|setScopeSlot(kotlin.String;br.com.wdc.framework.cube.ScopeSlot?){}[0]
+    final fun showScope(kotlin/String, br.com.wdc.framework.cube/Scope, br.com.wdc.framework.cube/CubePlace? = ...) // br.com.wdc.framework.cube/CubeIntent.showScope|showScope(kotlin.String;br.com.wdc.framework.cube.Scope;br.com.wdc.framework.cube.CubePlace?){}[0]
     final fun toString(): kotlin/String // br.com.wdc.framework.cube/CubeIntent.toString|toString(){}[0]
 
     final object Companion { // br.com.wdc.framework.cube/CubeIntent.Companion|null[0]

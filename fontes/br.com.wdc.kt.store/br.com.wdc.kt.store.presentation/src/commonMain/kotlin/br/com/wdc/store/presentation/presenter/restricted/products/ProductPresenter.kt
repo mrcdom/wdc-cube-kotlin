@@ -67,7 +67,7 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         scope.priceEditable = app.subject?.holdsAny(ProductPriceUpdate.ROLES) == true
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        keys.parentSlot.setScope(scope)
+        keys.showInParent(scope)
 
         return true
     }

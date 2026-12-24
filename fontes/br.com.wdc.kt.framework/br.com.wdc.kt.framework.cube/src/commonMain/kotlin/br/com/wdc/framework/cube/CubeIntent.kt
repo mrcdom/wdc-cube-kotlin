@@ -42,6 +42,16 @@ class CubeIntent {
 
     fun getScopeSlot(name: String): ScopeSlot? = getAttribute(name) as? ScopeSlot
 
+    /**
+     * Shows [scope] in the slot offered under [slotName]. A slot never comes from the address: the parent offers it in
+     * the same navigation, so a missing one is a mistake in the parent, and this fails naming [place] (by default the
+     * place of this intent; keys pass their own).
+     */
+    fun showScope(slotName: String, scope: Scope, place: CubePlace? = this.place) {
+        val slot = getScopeSlot(slotName) ?: error("${place?.name ?: "?"}: no slot was offered by its parent")
+        slot.setScope(scope)
+    }
+
     // :: Parameters
 
     fun clearParameters() {

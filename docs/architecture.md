@@ -312,7 +312,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now
-        LoginKeys(app, intent).parentSlot.setScope(scope) // the presenter shows its scope; it never creates a view
+        LoginKeys(app, intent).showInParent(scope) // the presenter shows its scope; it never creates a view
         return true
     }
 
@@ -390,11 +390,11 @@ sequenceDiagram
     participant RootView as RootView
 
     Note over Root: applyParameters(deepest=false)
-    Root->>Intent: parentSlot = contentSlot (RootKeys)
+    Root->>Intent: withParentSlot(contentSlot) (RootKeys)
 
     Note over Intent: RestrictedPresenter (the guard) passes the slot through untouched
     Note over Home: applyParameters(deepest=true)
-    Home->>Intent: parentSlot (HomeKeys)
+    Home->>Intent: showInParent(scope) (HomeKeys)
     Intent-->>Home: contentSlot
     Home->>Root: contentSlot.setScope(homeScope)
     Root->>Root: scope.content = homeScope (the application's rootScope)

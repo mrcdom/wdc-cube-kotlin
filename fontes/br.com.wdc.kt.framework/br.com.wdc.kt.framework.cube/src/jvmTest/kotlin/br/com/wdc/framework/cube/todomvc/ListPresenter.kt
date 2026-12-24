@@ -67,11 +67,11 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
         }
         scope.filter = keys.filter
 
-        keys.parentSlot.setScope(scope)
+        keys.showInParent(scope)
         if (deepest) {
             scope.detail = null
         } else {
-            keys.parentSlot = detailSlot
+            keys.withParentSlot(detailSlot)
         }
         app.faults.checkApply("list")
         return true
