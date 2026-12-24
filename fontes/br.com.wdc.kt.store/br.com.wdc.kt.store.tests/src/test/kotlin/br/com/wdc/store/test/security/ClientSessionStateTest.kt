@@ -86,7 +86,7 @@ class ClientSessionStateTest {
         assertFailsWith<IllegalStateException> { session.signIn("jdoe", "the-word-only-jdoe-knows") }
 
         assertEquals(listOf("SignInChallenge", "SignIn", "SignOut"), server.calls.map { it::class.simpleName })
-        assertEquals("refresh-1", (server.calls.last() as SignOut).token, "the impostor's session is ended")
+        assertEquals("refresh-1", (server.calls.last() as SignOut).refreshToken, "the impostor's session is ended")
         assertFalse(session.isOpen, "its tokens are not kept")
         assertNull(session.accessToken)
         assertNull(session.intentSignKey)
@@ -140,7 +140,7 @@ class ClientSessionStateTest {
         server.answer = { throw ApiException(Api.Error.UNAVAILABLE) }
         session.signOut()
 
-        assertEquals("refresh-1", (server.calls.last() as SignOut).token)
+        assertEquals("refresh-1", (server.calls.last() as SignOut).refreshToken)
         assertFalse(session.isOpen)
         assertNull(session.accessToken)
         assertNull(session.intentSignKey)

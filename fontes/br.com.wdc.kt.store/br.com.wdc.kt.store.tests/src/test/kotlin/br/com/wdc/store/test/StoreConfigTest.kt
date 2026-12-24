@@ -89,4 +89,13 @@ class StoreConfigTest {
         assertEquals(emptyList(), config.getList("cluster.none"))
         assertEquals(emptyList(), config.getList("cluster.missing"))
     }
+
+    /** A refresh token lives at least a day: one that does not outlive its access token renews nothing. */
+    @Test
+    fun theRefreshTokensLife_isADayAtLeast() = preservingTheConfiguration {
+        assertFailsWith<IllegalStateException> { StoreConfig.Internals.setRefreshTokenTtlDays(0) }
+        assertFailsWith<IllegalStateException> { StoreConfig.Internals.setRefreshTokenTtlDays(-3) }
+        StoreConfig.Internals.setRefreshTokenTtlDays(30)
+        assertEquals(30, StoreConfig.refreshTokenTtlDays)
+    }
 }

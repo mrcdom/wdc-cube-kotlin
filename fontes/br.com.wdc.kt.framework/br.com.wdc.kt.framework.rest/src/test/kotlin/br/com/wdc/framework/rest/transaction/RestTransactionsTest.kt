@@ -119,6 +119,28 @@ class RestTransactionsTest {
     }
 
     @Test
+    fun theSameQueryInAnotherOrder_isTheSameCall() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-order")
+        assertEquals("""{"ok":true}""", client.post("/rows/5?a=1&b=2&a=3").body)
+
+        // the names in another order, each name's values in the same order: the first answer, row 5 not written again
+        assertEquals("""{"ok":true}""", client.post("/rows/5?b=2&a=1&a=3").body)
+        // a name's values in another order are another call: carried out, it fails on the key of the row already there
+        assertEquals(500, client.post("/rows/5?a=3&b=2&a=1").status)
+        assertEquals(listOf(5, 1005), ids())
+    }
+
+    @Test
+    fun anEncodedSeparator_isNotTheSeparator() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-encoded")
+        assertEquals("""{"ok":true}""", client.post("/rows/6?a=1%26b=2").body)
+
+        // one name whose value holds `&` is not two names: carried out, it fails on the key of the row already there
+        assertEquals(500, client.post("/rows/6?a=1&b=2").status)
+        assertEquals(listOf(6, 1006), ids())
+    }
+
+    @Test
     fun aWriteThatFailed_leftNothingBehind_andTheSameCallAgainIsCarriedOut() {
         val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-2")
         assertEquals(500, client.post("/rows/3?fail=1").status)

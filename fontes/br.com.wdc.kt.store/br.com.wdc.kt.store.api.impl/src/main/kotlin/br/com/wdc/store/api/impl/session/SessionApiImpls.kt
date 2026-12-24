@@ -62,7 +62,7 @@ internal object SessionApiImpls {
             signedIn(auth, keys, result)
         }
         register(SignOut, ownTransactions = true) { action ->
-            auth().logout(action.token, action.persistentToken)
+            auth().logout(action.refreshToken, action.persistentToken)
         }
         register(SessionQuery) {
             userOf(requireCaller().userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED)

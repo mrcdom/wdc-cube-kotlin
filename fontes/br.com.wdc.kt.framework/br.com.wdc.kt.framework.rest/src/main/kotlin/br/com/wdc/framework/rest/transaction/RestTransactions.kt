@@ -62,7 +62,8 @@ class RestTransactions {
      * it comes.
      *
      * The address is the one the client sent — the path of the request, not the pattern of the route, and the query
-     * string with it: `/orders/1` and `/orders/2` are two writes, and so are `/orders/1?force=true` and `/orders/1`.
+     * with it, its names in order: `/orders/1` and `/orders/2` are two writes, and so are `/orders/1?force=true` and
+     * `/orders/1`; `?a=1&b=2` and `?b=2&a=1` are one.
      * A copy an HTTP client sends by itself is the same request to the letter; anything else with the same id is
      * another call, and is carried out.
      *
@@ -74,15 +75,28 @@ class RestTransactions {
         val writes = idempotentWrites ?: return write()
         // a call that names no id runs as it comes, and its client id is not read
         if (request.header(requestHeader).isNullOrBlank()) return write()
-        val query = request.http.queryString()?.takeIf { it.isNotEmpty() }
+        val query = queryText(request.http.queryParamMap())
         val body = if (request.principal == null) "\nbody:" + digest(request.http.bodyAsBytes()) else ""
         return writes.once(
             ownerKey = ownerKey(request),
             requestId = request.header(requestHeader),
-            call = request.method + " " + request.path + (query?.let { "?$it" } ?: "") + body,
+            call = request.method + " " + request.path + query + body,
             write = write,
         )
     }
+
+    /**
+     * The query as one call names it: its names sorted, each name's values in the order they came, so that a client
+     * that writes `?a=1&b=2` and one that writes `?b=2&a=1` make the same call. Each name and value is encoded again
+     * from its decoded text, so `?a=%41` and `?a=A` are one call, and `?a=1%26b=2` (one name) is not `?a=1&b=2` (two).
+     */
+    private fun queryText(query: Map<String, List<String>>): String =
+        query.entries.sortedBy { it.key }
+            .flatMap { (name, values) -> values.map { encoded(name) + "=" + encoded(it) } }
+            .joinToString("&", prefix = "?")
+            .takeIf { it.length > 1 } ?: ""
+
+    private fun encoded(text: String): String = java.net.URLEncoder.encode(text, Charsets.UTF_8)
 
     private fun clientOf(request: RequestContext): String? {
         val client = request.header(clientHeader)?.trim()?.takeIf { it.isNotEmpty() } ?: return null

@@ -181,6 +181,7 @@ private const val ERROR_BODY = "ApiErrorBody"
 
 private val ERROR_SCHEMA: Map<String, Any?> = mapOf(
     "type" to "object",
+    "description" to "A failure: its code (`subject.NAME`), a message, and the values the message speaks of",
     "required" to listOf("code"),
     "properties" to mapOf(
         "code" to mapOf("type" to "string", "description" to "The failure: its subject and its name, `purchase.INVALID_ITEM`"),

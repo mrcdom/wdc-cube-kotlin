@@ -61,7 +61,11 @@ object StoreConfig {
         fun setTmpDir(path: Path) { StoreConfig.tmpDir = path }
         fun setDeploymentDir(path: Path) { StoreConfig.deploymentDir = path }
         fun setJwtSecret(secret: String?) { StoreConfig.jwtSecret = secret }
-        fun setRefreshTokenTtlDays(days: Int) { StoreConfig.refreshTokenTtlDays = days }
+        /** Refuses a life of less than a day: a refresh token that does not outlive its access token renews nothing. */
+        fun setRefreshTokenTtlDays(days: Int) {
+            check(days >= 1) { "security.refresh.token.ttl.days must be at least 1, not $days" }
+            StoreConfig.refreshTokenTtlDays = days
+        }
         fun setAuthRequestsPerMinute(limit: Int) { StoreConfig.authRequestsPerMinute = limit }
 
         /**

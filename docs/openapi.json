@@ -1592,7 +1592,7 @@
         "type": "object",
         "description": "The tokens a sign-out ends",
         "properties": {
-          "token": {
+          "refreshToken": {
             "type": "string",
             "description": "The session's refresh token"
           },
@@ -1670,6 +1670,7 @@
       },
       "ApiErrorBody": {
         "type": "object",
+        "description": "A failure: its code (`subject.NAME`), a message, and the values the message speaks of",
         "required": [
           "code"
         ],
@@ -1695,6 +1696,7 @@
     "securitySchemes": {
       "bearer": {
         "type": "http",
+        "description": "The access token of a sign-in",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

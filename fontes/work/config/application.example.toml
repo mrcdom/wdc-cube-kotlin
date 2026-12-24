@@ -77,7 +77,7 @@
 # `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
-# Refresh token validity, in days, counted from the end of the access token it came with.
+# Refresh token validity, in days, counted from the end of the access token it came with. At least 1.
 # refresh.token.ttl.days = 7
 
 # Requests to /api/auth (challenge, login, resume, refresh) per client address and minute; above it, 429. 0 = no limit.

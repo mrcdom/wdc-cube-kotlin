@@ -73,8 +73,8 @@ class IdempotentWrites(
      * Runs [write] for the request [requestId] of [ownerKey], unless the same request already ran or is running: then
      * its answer is returned.
      *
-     * @param call what the request asks for, as the client sent it: the method and the address, query string
-     *   included. Two requests with the same id are the same call only when this is the same too. `null` = the id
+     * @param call what the request asks for: the method and the address, query string included (`RestTransactions`
+     *   writes it with the names sorted). Two requests with the same id are the same call only when this is the same too. `null` = the id
      *   alone tells (a caller that has only one kind of write).
      */
     @Suppress("UNCHECKED_CAST")
