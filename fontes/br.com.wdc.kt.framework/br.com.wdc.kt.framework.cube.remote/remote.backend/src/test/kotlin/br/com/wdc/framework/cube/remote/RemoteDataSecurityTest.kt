@@ -16,11 +16,21 @@ class RemoteDataSecurityTest {
 
     private val random = SecureRandom()
 
+    /**
+     * The handshake of [client] with the session of [host], as the dispatcher runs it: the key agreed for the session
+     * [sessionId], then handed to the session's cipher.
+     */
+    private fun handshake(host: RemoteDataSecurity, client: ChannelClient, sessionId: String = "session-1") {
+        val agreed = RemoteDataSecurity.agree(sessionId, client.publicKey)
+        host.useKey(agreed.key)
+        client.agree(agreed.serverKey)
+    }
+
     /** A session and a client that ran the handshake. */
     private fun pair(sessionId: String = "session-1"): Pair<RemoteDataSecurity, ChannelClient> {
         val host = RemoteDataSecurity(sessionId)
         val client = ChannelClient(sessionId)
-        client.agree(host.handshake(client.publicKey))
+        handshake(host, client, sessionId)
         return host to client
     }
 
@@ -49,7 +59,7 @@ class RemoteDataSecurityTest {
         val old = client.cipher("jdoe", ByteArray(RemoteDataSecurity.IV_SIZE).also(random::nextBytes))
 
         val reconnected = ChannelClient("session-1")
-        reconnected.agree(host.handshake(reconnected.publicKey))
+        handshake(host, reconnected)
 
         assertFails { host.b64Decipher(old) }
     }
@@ -58,7 +68,7 @@ class RemoteDataSecurityTest {
     fun theSessionId_isPartOfTheKey() {
         val host = RemoteDataSecurity("session-1")
         val client = ChannelClient("session-2")
-        client.agree(host.handshake(client.publicKey))
+        handshake(host, client)
         assertFails { host.b64Decipher(client.cipher("jdoe", ByteArray(12).also(random::nextBytes))) }
     }
 
@@ -74,8 +84,23 @@ class RemoteDataSecurityTest {
     fun aKeyOnAnotherCurve_isRefused() {
         val p384 = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp384r1")) }.generateKeyPair()
         val host = RemoteDataSecurity("session-1")
+        assertFails { RemoteDataSecurity.agree("session-1", Base64.getEncoder().encodeToString(p384.public.encoded)) }
         assertFails { host.handshake(Base64.getEncoder().encodeToString(p384.public.encoded)) }
         assertFalse(host.ready)
+    }
+
+    @Test
+    fun theSessionsOwnHandshake_agreesAsTheDispatcherDoes() {
+        val host = RemoteDataSecurity("session-1")
+        val client = ChannelClient("session-1")
+        client.agree(host.handshake(client.publicKey))
+        assertTrue(host.ready)
+        assertEquals("jdoe", host.b64Decipher(client.cipher("jdoe")))
+        assertEquals("jdoe", client.decipher(host.b64Cipher("jdoe")))
+
+        // a key it cannot read leaves the one before in place
+        assertFails { host.handshake("bm90IGEga2V5") }
+        assertEquals("jdoe", host.b64Decipher(client.cipher("jdoe")))
     }
 
     @Test

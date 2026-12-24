@@ -112,39 +112,22 @@ class RemoteAddressTest {
     }
 
     private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LibraryApplication)
-    private val sent = ArrayList<String>()
-    private val app = registry.getOrCreate("address-test", emptyMap()) as LibraryApplication
+    private val client = TestClient(registry)
+    private val app = client.makeSession() as LibraryApplication
+    private val sent = client.open().sent
     private var requests = 0
 
     init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to 0.0,
-                "protocol" to RemoteProtocol.VERSION,
-                "clientKey" to newClientKey(),
-            ),
-        )
+        client.hello()
     }
 
     @AfterTest
     fun release() = app.release()
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
-    }
-
     /** A message that is always answered (a keep-alive), with [more] in it. */
     private fun send(more: Map<String, Any?> = emptyMap()) {
         requests++
-        app.remote.sendResponse(mapOf("requestId" to requests.toDouble(), "event" to listOf(KEEP_ALIVE)) + more)
+        client.send(mapOf("requestId" to requests.toDouble(), "event" to listOf(KEEP_ALIVE)) + more)
     }
 
     /** The browser went back or forward to [address]: -2 on the browser's view. */

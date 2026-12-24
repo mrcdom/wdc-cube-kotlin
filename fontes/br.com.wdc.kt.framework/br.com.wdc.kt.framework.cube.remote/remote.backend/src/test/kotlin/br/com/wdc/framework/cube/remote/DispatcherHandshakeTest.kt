@@ -32,31 +32,15 @@ class DispatcherHandshakeTest {
         registry.get(appId)?.release()
     }
 
-    private class Connection : WebSocketConnection {
-        val sent = CopyOnWriteArrayList<String>()
-
-        override fun sendText(text: String) {
-            sent += text
-        }
-
-        override fun close(code: Int, reason: String) {}
-    }
-
-    private fun hello(connection: Connection, requestId: Double) = dispatcher.received(
+    private fun hello(connection: TestConnection, requestId: Double) = dispatcher.received(
         appId,
         connection,
         Gson().toJson(mapOf("requestId" to requestId, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey())),
     )
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
-    }
-
     @Test
     fun aReconnectionDuringAnActionOutsideAMessage_isAnsweredAtOnce_andHoldsBackNoTakeover() {
-        val first = Connection()
+        val first = TestConnection()
         dispatcher.connected(appId, first)
         hello(first, 0.0)
         // the message after the handshake makes the session
@@ -76,7 +60,7 @@ class DispatcherHandshakeTest {
         assertTrue(holding.await(5, TimeUnit.SECONDS))
 
         // a reconnection: its handshake is answered while the action runs
-        val second = Connection()
+        val second = TestConnection()
         dispatcher.connected(appId, second)
         val handshake = thread(isDaemon = true) { hello(second, 1.0) }
         handshake.join(5_000)
@@ -84,7 +68,7 @@ class DispatcherHandshakeTest {
         assertTrue(second.sent.any { "serverKey" in it }, "its answer went")
 
         // another connection of the session takes it over, and a close comes: neither waits for that answer
-        val third = Connection()
+        val third = TestConnection()
         val takeover = thread(isDaemon = true) {
             dispatcher.connected(appId, third)
             dispatcher.closed(appId, second)
@@ -101,7 +85,7 @@ class DispatcherHandshakeTest {
         val outcomes = CopyOnWriteArrayList<Boolean>()
         val listening = registry.onMessage { _, failed -> outcomes += failed }
         try {
-            val connection = Connection()
+            val connection = TestConnection()
             dispatcher.connected(appId, connection)
             // before the handshake: refused
             dispatcher.received(appId, connection, Gson().toJson(mapOf("requestId" to 1.0)))
@@ -120,14 +104,14 @@ class DispatcherHandshakeTest {
 
     @Test
     fun theAnswerToANewSessionsHandshake_startsANewPagesCountAgain_andEchoesAnotherPagesId() {
-        val connection = Connection()
+        val connection = TestConnection()
         dispatcher.connected(appId, connection)
         dispatcher.received(
             appId,
             connection,
             Gson().toJson(mapOf("requestId" to 7.0, "newPage" to true, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey())),
         )
-        val other = Connection()
+        val other = TestConnection()
         dispatcher.connected(appId, other)
         hello(other, 7.0)
 

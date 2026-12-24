@@ -8,7 +8,6 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,42 +51,31 @@ class RemoteClientStorageTest {
     }
 
     private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::StoringApplication)
-    private val app = registry.getOrCreate("client-storage", emptyMap()) as StoringApplication
-    private val got = ArrayList<String>()
-    private var failing = false
-    private var client = ChannelClient("client-storage")
-    private var requestId = 0.0
 
-    init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) {
-                if (failing) throw IOException("Broken pipe")
-                got += text
-            }
-        }
-    }
+    /** The page, through the host's dispatcher: each handshake on a socket of its own. */
+    private val page = TestClient(registry)
+    private val app = page.makeSession() as StoringApplication
+    private val got = ArrayList<String>()
+    private var line: TestConnection? = null
+    private var client = ChannelClient(page.appId)
+    private var requestId = 0.0
 
     @AfterTest
     fun release() = app.release()
 
     /** A handshake of a new connection: the client agrees on the key the host answers with. */
     private fun handshake() {
-        client = ChannelClient("client-storage")
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to requestId++,
-                "clientKey" to client.publicKey,
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
+        line?.let { page.close(it) }
+        line = page.open(also = got)
+        client = ChannelClient(page.appId)
+        page.hello(requestId = requestId++, clientKey = client.publicKey)
         client.agree(last()["serverKey"].asString)
     }
 
     private fun send(extra: Map<String, Any?> = emptyMap()) =
-        app.remote.sendResponse(mapOf("requestId" to requestId++, "event" to emptyList<String>()) + extra)
+        page.send(mapOf("requestId" to requestId++, "event" to emptyList<String>()) + extra)
 
-    private fun keepAlive() = app.remote.sendResponse(mapOf("requestId" to requestId++, "event" to listOf(KEEP_ALIVE)))
+    private fun keepAlive() = page.send(mapOf("requestId" to requestId++, "event" to listOf(KEEP_ALIVE)))
 
     private fun last(): JsonObject = JsonParser.parseString(got.last()).asJsonObject
 
@@ -300,10 +288,12 @@ class RemoteClientStorageTest {
         send()
         app.clientSessionStore().set("a", "1")
         app.clientSessionStore().set("b", "1")
-        failing = true
-        assertFailsWith<IOException> { keepAlive() }
+        val socket = line!!
+        socket.failing = true
+        keepAlive()
+        assertEquals(1, socket.failedSends.get(), "the answer did not go")
 
-        failing = false
+        socket.failing = false
         app.clientSessionStore().set("b", "2")
         keepAlive()
         assertEquals(mapOf("session" to mapOf("a" to "1", "b" to "2")), lastStorage())

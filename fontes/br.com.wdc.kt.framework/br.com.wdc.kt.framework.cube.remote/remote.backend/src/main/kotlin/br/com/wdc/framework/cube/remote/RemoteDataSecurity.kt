@@ -51,11 +51,6 @@ class RemoteDataSecurity(private val sessionId: String) {
     /** Whether a handshake ran: values can be ciphered. */
     val ready: Boolean get() = secret != null
 
-    /** Forgets the key: nothing is ciphered until the next handshake. */
-    internal fun forget() {
-        secret = null
-    }
-
     /**
      * Uses [key], agreed by the dispatcher in a connection's handshake ([agree]), from now on; `null` forgets the one
      * before, and nothing is ciphered until the next handshake.
@@ -67,6 +62,11 @@ class RemoteDataSecurity(private val sessionId: String) {
     /**
      * Agrees on the session's key with the client's public key ([clientKey], Base64 SPKI of a P-256 key) and returns
      * the host's public key for the client, in the same form. A later handshake (a reconnection) replaces the key.
+     *
+     * The [RemoteDispatcher] does not call it: it agrees each connection's key before it knows whether the session
+     * exists, and hands it over. This is the same agreement ([agree]) and the same [useKey], in one call.
+     *
+     * @throws IllegalArgumentException if [clientKey] is not a P-256 public key in Base64 SPKI; the key before stays
      */
     fun handshake(clientKey: String): String {
         val agreed = agree(sessionId, clientKey)

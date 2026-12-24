@@ -148,25 +148,17 @@ class ProgressFlushTest {
         }
     }
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
-    }
+    private lateinit var client: TestClient
 
+    /** The client connects through the host's dispatcher, and its first message starts the session. */
     private fun connect(): LinkedBlockingQueue<String> {
-        val sent = LinkedBlockingQueue<String>()
-        app = registry.getOrCreate("progress", emptyMap()) as SlowApplication
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
-        app.remote.sendResponse(mapOf("requestId" to 0.0, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()))
-        app.remote.sendResponse(mapOf("requestId" to 1.0, "storage" to emptyMap<String, Any>()))
-        sent.clear()
-        return sent
+        client = TestClient(registry)
+        app = client.makeSession() as SlowApplication
+        val line = client.open()
+        client.hello()
+        client.send(mapOf("requestId" to 1.0, "storage" to emptyMap<String, Any>()))
+        line.queue.clear()
+        return line.queue
     }
 
     private fun scopeOf(message: String) = JsonParser.parseString(message).asJsonObject["scopes"]?.asJsonArray
@@ -180,7 +172,7 @@ class ProgressFlushTest {
         registry.startFlushing()
 
         val running = thread(isDaemon = true) {
-            app.remote.sendResponse(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
         }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!app.page.loading) {
@@ -212,7 +204,7 @@ class ProgressFlushTest {
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
 
         val running = thread(isDaemon = true) {
-            app.remote.sendResponse(mapOf("requestId" to 2.0, "event" to listOf("$view:2")))
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:2")))
         }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!app.page.loading) {
@@ -251,7 +243,7 @@ class ProgressFlushTest {
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
 
         val running = thread(isDaemon = true) {
-            app.remote.sendResponse(mapOf("requestId" to 2.0, "event" to listOf("$view:3")))
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:3")))
         }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!app.page.loading) {
@@ -276,7 +268,7 @@ class ProgressFlushTest {
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
 
         val running = thread(isDaemon = true) {
-            app.remote.sendResponse(mapOf("requestId" to 2.0, "event" to listOf("$view:4")))
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:4")))
         }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (app.page.step == null) {
@@ -338,7 +330,7 @@ class ProgressFlushTest {
         val before = app.remote.lastFlushSoonNanos
 
         val running = thread(isDaemon = true) {
-            app.remote.sendResponse(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
         }
         assertNotNull(sent.poll(2, TimeUnit.SECONDS), "the progress")
         assertTrue(app.remote.lastFlushSoonNanos != before, "the change asked for a flush at once, not only the sweep")

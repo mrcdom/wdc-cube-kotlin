@@ -257,9 +257,14 @@ class ExpiredApplicationsTest {
         security = TEST_SECURITY,
     )
 
+        /** What the host told of: the failure it met. */
+        var failure: Throwable? = null
+
         override suspend fun atTheRoot(initialization: Boolean): Unit = throw IllegalStateException("nowhere to go")
 
-        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) = Unit
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            failure = e
+        }
 
         override fun release() {
             released = true
@@ -274,25 +279,16 @@ class ExpiredApplicationsTest {
         val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
 
         // made for the handshake, it starts with the first message after it
-        val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) = Unit
-        }
-        val clientKey = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair().public.encoded
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to 0.0,
-                "clientKey" to java.util.Base64.getEncoder().encodeToString(clientKey),
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
-        val failure = assertFailsWith<java.io.IOException> { app.remote.sendResponse(mapOf("requestId" to 1.0, "event" to emptyList<String>())) }
+        val client = TestClient(stuck)
+        val app = client.makeSession() as StuckApplication
+        val line = client.open()
+        assertTrue(client.hello())
+        assertTrue(!client.send(mapOf("requestId" to 1.0, "event" to emptyList<String>())), "the message was not carried out")
 
-        assertEquals("nowhere to go", failure.cause?.message)
+        assertEquals("nowhere to go", assertNotNull(app.failure).cause?.message)
+        assertEquals(listOf(RemoteProtocol.CLOSE_SESSION_NOT_MADE), line.closes.toList(), "its page connects again to make it")
         assertTrue(made.single().released)
-        assertNull(stuck.get("fails-to-start"))
+        assertNull(stuck.get(client.appId))
         assertEquals(0, stuck.activeSessionCount)
     }
 }

@@ -29,18 +29,19 @@ import kotlin.time.Duration.Companion.seconds
  *   component that paints it is the one its class declares (`CLASS_ID`, [classIdOf]); a class that declares the id of
  *   another one, or the browser's, is refused when drawn ([viewOf]). A view no longer referred to
  *   is released, and its id goes to the client in `releasedViews`.
- * - **The protocol** ([RemoteProtocol]). Each client message ([sendResponse]): the handshake when it carries a
- *   `clientKey` ([RemoteDataSecurity]) and the client's `protocol` version, what the user typed (`Scope.sync`), the
- *   events (`Scope.dispatch`), then the answer — the scopes of the dirty views, the signed address when it was published again or changed, and the host's
- *   `serverKey` and version after a handshake. Nothing is read before a handshake with a version the host speaks. Changes made outside a
- *   message, and what a message's events change while they run (ADR 0074), go out at the registry's next flush
- *   ([flushDirtyViews]).
+ * - **The protocol** ([RemoteProtocol]). The [RemoteDispatcher] runs each connection's handshake — it checks the
+ *   client's `protocol` version and agrees the connection's key ([RemoteDataSecurity]) — and hands the session the
+ *   connection and its key ([acceptHandshake], [begin]). Each client message after it ([sendResponse]): what the user
+ *   typed (`Scope.sync`), the events (`Scope.dispatch`), then the answer — the scopes of the dirty views, the signed
+ *   address when it was published again or changed, and the host's `serverKey` and version after a handshake.
+ *   Nothing is read before a handshake the dispatcher accepted. Changes made outside a message, and what a message's
+ *   events change while they run (ADR 0074), go out at the registry's next flush ([flushDirtyViews]).
  * - **The history.** The address the client shows carries a signature ([RemoteAppSecurity.sign]); an address
  *   with a wrong one is not followed ([safeGo]).
  * - **The browser tab** ([browser], [RemoteBrowserPresenter]), the top view, around the application's root scope.
- * - **The connection.** The transport hands each message over with the connection it came on ([receive]); the
- *   connection becomes the session's with its handshake, and stops being it when it closes ([detach]) or another one
- *   takes its place. A new connection gets every view again.
+ * - **The connection.** The dispatcher hands each message after the handshake over with the connection it came on
+ *   ([receive]); the connection becomes the session's with its handshake, and stops being it when it closes
+ *   ([detach]) or another one takes its place. A new connection gets every view again.
  * - **Life.** [lifeSpan] (its registry's [RemoteApplicationRegistry.sessionLifeSpan]) without a message and without an
  *   open socket, and the registry releases it; a session that does not outlive its connection, [GRACE_AFTER_DROP]
  *   once its socket closed ([shortenLife]).
@@ -459,23 +460,18 @@ class RemoteApplicationSupport(
     private var computedDue = false
 
     /**
-     * A message that came on [connection], as [RemoteDispatcher] hands it over: read only if that connection is the
-     * session's — a message of a connection another one replaced is not read. A handshake handed here (as a test that
-     * drives a session without a socket does) makes the connection the session's, in one step with the message, so a
-     * flush never reaches a connection before the answer to its handshake; the dispatcher attaches it itself
-     * ([acceptHandshake], [begin]). Before its handshake, a connection is answered that the host cannot talk to it.
+     * A message after the handshake that came on [connection], as [RemoteDispatcher] hands it over: read only if that
+     * connection is the session's — a message of a connection another one replaced, or of one that closed meanwhile,
+     * is not read. A connection becomes the session's only in its handshake, which the dispatcher runs
+     * ([acceptHandshake], [begin]): a handshake is never handed here.
      *
      * @return `false` when the session was let go of meanwhile ([claimIfIdle]): the caller makes it anew
+     * @throws IllegalArgumentException if [request] is a handshake ([RemoteProtocol.isHandshake])
      */
     @Throws(IOException::class)
     fun receive(connection: WebSocketConnection, request: Map<String, Any?>): Boolean = messageLock.withLock {
-        if ((request["clientKey"] as? String)?.isNotBlank() == true) {
-            if (!attach(connection)) return false
-        } else if (this.connection !== connection) {
-            // no handshake on this connection yet; with another one attached, it is a connection that one replaced
-            if (this.connection == null && !isClaimed()) refuse(request, connection)
-            return true
-        }
+        require(!RemoteProtocol.isHandshake(request)) { "A handshake goes through the RemoteDispatcher" }
+        if (this.connection !== connection) return !isClaimed()
         sendResponse(request)
         true
     }
@@ -506,24 +502,20 @@ class RemoteApplicationSupport(
     }
 
     /**
-     * Runs a client message of the connection attached ([receive] decides which connection that is) — the handshake,
-     * or what the user typed and then the events — and answers it.
+     * Runs a client message after the handshake, of the connection attached ([receive] decides which connection that
+     * is) — what the user typed and then the events — and answers it.
+     *
+     * @throws IllegalArgumentException if [request] is a handshake, which the [RemoteDispatcher] runs
+     * @throws IllegalStateException if no handshake was accepted: nothing is read before one
      */
     @Throws(IOException::class)
     fun sendResponse(request: Map<String, Any?>) {
+        require(!RemoteProtocol.isHandshake(request)) { "A handshake goes through the RemoteDispatcher" }
         messageLock.withLock {
+            check(protocolAccepted) { "No handshake was accepted: nothing is read before one" }
             try {
-                if (!acceptProtocol(request)) {
-                    wsSession?.let { refuse(request, it) }
-                    return
-                }
                 val ranEvents = try {
                     runBlocking { dispatch(request) }
-                } catch (_: InvalidClientKey) {
-                    // a key the host cannot read: the page takes a new session, instead of one ciphered with the key of
-                    // the connection before
-                    wsSession?.close(RemoteProtocol.CLOSE_SESSION_INVALID, "reload_required")
-                    return
                 } finally {
                     dispatching = false
                 }
@@ -706,7 +698,7 @@ class RemoteApplicationSupport(
     /** The client was told more is coming, and nothing is any more. */
     private fun settleDue(): Boolean = pendingAnnounced && app.deliveriesPending == 0
 
-    /** Whether a handshake with a version this host speaks was accepted: before it, nothing is read. */
+    /** Whether the dispatcher accepted a handshake ([acceptHandshake], [begin]): before it, nothing is read. */
     @Volatile
     private var protocolAccepted = false
 
@@ -714,82 +706,13 @@ class RemoteApplicationSupport(
     private var pendingProtocol = false
 
     /**
-     * Whether [request] can be read: a handshake (with a `clientKey`) decides by its `protocol`; any other message,
-     * by the last handshake.
-     */
-    private fun acceptProtocol(request: Map<String, Any?>): Boolean {
-        val isHandshake = (request["clientKey"] as? String)?.isNotBlank() == true
-        if (!isHandshake) return protocolAccepted
-
-        val version = RemoteProtocol.versionOf(request["protocol"])
-        protocolAccepted = version != null && version in RemoteProtocol.SUPPORTED
-        if (!protocolAccepted) LOG.warn("Session {}: a client of protocol {} (this host speaks {})", RemoteAppSecurity.logName(id), version, RemoteProtocol.SUPPORTED)
-        pendingProtocol = protocolAccepted
-        return protocolAccepted
-    }
-
-    /** A handshake whose `clientKey` the host cannot read. */
-    private class InvalidClientKey : Exception()
-
-    /**
-     * The failure of a handshake whose `clientKey` the host cannot read (not Base64, not a P-256 key): nothing more is
-     * ciphered with the key of the connection before. A failure of the host's own goes on as one.
-     */
-    private fun invalidClientKey(e: Exception): InvalidClientKey {
-        LOG.warn("Session {}: the handshake brought a key the host cannot read ({})", RemoteAppSecurity.logName(id), e.message)
-        dataSecurity.forget()
-        pendingServerKey = null
-        return InvalidClientKey()
-    }
-
-    /** The answer to a client this host cannot talk to: the versions it speaks; then its socket is closed. */
-    private fun refuse(request: Map<String, Any?>, ws: WebSocketConnection) {
-        val requestId = answeredIdOf(request)
-        val out = StringWriter()
-        val json = JsonExtensibleObjectOutput(JsonWriter(out))
-        try {
-            json.beginObject()
-            json.name("requestId").value(requestId)
-            json.name("error").value(RemoteProtocol.UNSUPPORTED)
-            json.name("protocols")
-            json.beginArray()
-            RemoteProtocol.SUPPORTED.forEach { json.value(it.toLong()) }
-            json.endArray()
-            json.endObject()
-        } finally {
-            json.flush()
-        }
-        // under the write lock: an action's progress of the message before may still be going out on this socket
-        writeLock.withLock {
-            try {
-                ws.sendText(out.toString())
-            } finally {
-                ws.close(RemoteProtocol.CLOSE_UNSUPPORTED_PROTOCOL, "unsupported_protocol")
-            }
-        }
-    }
-
-    /**
-     * Reads [request]: the handshake, or what the user typed and then the events.
+     * Reads [request], a message after the handshake: what the client kept, when it is the first; the session's start,
+     * when it is the one the session is made from; otherwise what the user typed and then the events.
      *
      * @return whether it brought events under an id not run before: such a request is answered even if nothing changed
      */
     private suspend fun dispatch(request: Map<String, Any?>): Boolean {
         val requestId = RemoteProtocol.requestIdOf(request["requestId"])
-        val clientKey = (request["clientKey"] as? String)?.takeIf { it.isNotBlank() }
-        if (clientKey != null) {
-            pendingServerKey = try {
-                dataSecurity.handshake(clientKey)
-            } catch (e: IllegalArgumentException) {
-                throw invalidClientKey(e)
-            } catch (e: java.security.spec.InvalidKeySpecException) {
-                throw invalidClientKey(e)
-            } catch (e: java.security.InvalidKeyException) {
-                throw invalidClientKey(e)
-            }
-            handshakeTaken(request)
-            return false
-        }
 
         // what the client kept, in its first message after a handshake: before what the user typed and the events,
         // which may read it (a sign-in kept from an earlier visit)

@@ -51,26 +51,13 @@ class FailedBrowserNavigationTest {
     }
 
     private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::PageApplication)
-    private val app = registry.getOrCreate("failed-browser-navigation", emptyMap()) as PageApplication
-    private val sent = ArrayList<String>()
+    private val client = TestClient(registry)
+    private val app = client.makeSession() as PageApplication
+    private val sent = client.open().sent
     private var requests = 0
 
     init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun close(code: Int, reason: String) {}
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
-        val key = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to -1.0,
-                "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
+        client.hello(requestId = -1.0)
     }
 
     @AfterTest
@@ -80,9 +67,7 @@ class FailedBrowserNavigationTest {
     private fun browserEvent(code: Int, path: String) {
         val browser = RemoteBrowserPresenter.BROWSER_VSID
         requests++
-        app.remote.sendResponse(
-            mapOf("requestId" to requests.toDouble(), "event" to listOf("$browser:$code"), browser to mapOf("p.path" to path)),
-        )
+        client.send(mapOf("requestId" to requests.toDouble(), "event" to listOf("$browser:$code"), browser to mapOf("p.path" to path)))
     }
 
     private val rootAddress = "page?sign=" + TEST_SECURITY.signAddress("page")

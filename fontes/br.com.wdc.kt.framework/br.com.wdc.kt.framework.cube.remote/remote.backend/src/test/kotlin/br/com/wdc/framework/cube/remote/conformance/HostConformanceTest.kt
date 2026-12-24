@@ -13,14 +13,12 @@ import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
-import br.com.wdc.framework.cube.remote.WebSocketConnection
+import br.com.wdc.framework.cube.remote.TestConnection
+import br.com.wdc.framework.cube.remote.newClientKey
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
-import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -106,28 +104,12 @@ class HostConformanceTest {
         return files.map { file -> DynamicTest.dynamicTest(file.name) { run(JsonParser.parseString(file.readText()).asJsonObject) } }
     }
 
-    /** The socket of the session: what the host sends is recorded, and so is how it closed it. */
-    private class FakeConnection : WebSocketConnection {
-        val sent = ArrayList<String>()
-        val closes = ArrayList<Int>()
-
-        @Synchronized
-        override fun sendText(text: String) {
-            sent += text
-        }
-
-        @Synchronized
-        override fun close(code: Int, reason: String) {
-            closes += code
-        }
-    }
-
     /** Through the host's [RemoteDispatcher], on a connection the test holds, as a WebSocket route hands it over. */
     private fun run(fixture: JsonObject) {
         val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
         val dispatcher = RemoteDispatcher(registry)
         val appId = TEST_SECURITY.newSessionId()
-        val connection = FakeConnection()
+        val connection = TestConnection()
         dispatcher.connected(appId, connection)
         val matcher = FixtureMatcher()
         try {
@@ -160,10 +142,7 @@ class HostConformanceTest {
     /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
     private fun withClientKey(message: JsonElement): JsonElement {
         val obj = message.asJsonObject
-        if (obj["clientKey"]?.asString == "\$clientKey") {
-            val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-            obj.addProperty("clientKey", Base64.getEncoder().encodeToString(pair.public.encoded))
-        }
+        if (obj["clientKey"]?.asString == "\$clientKey") obj.addProperty("clientKey", newClientKey())
         return obj
     }
 }
