@@ -94,10 +94,10 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         if (parameters.isNotEmpty()) op["parameters"] = parameters
 
         doc.requestBody?.let { body ->
-            op["requestBody"] = mapOf(
-                "required" to doc.requestBodyRequired,
-                "content" to mapOf(doc.requestContentType to mapOf("schema" to schema(body))),
-            )
+            op["requestBody"] = linkedMapOf<String, Any?>("required" to doc.requestBodyRequired).apply {
+                doc.requestBodyDescription?.let { put("description", it) }
+                put("content", mapOf(doc.requestContentType to mapOf("schema" to schema(body))))
+            }
         }
 
         val responses = LinkedHashMap<String, Any?>()

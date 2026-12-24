@@ -163,7 +163,7 @@ class RemoteApplicationRegistry(
             // its first life too: the one it was made with is the default's
             session.extendLife()
         }
-        session.startAt(initialPath(request))
+        session.startFrom(initialPath(request))
         // from now on, changes outside a message are flushed
         session.registry = this
         return app

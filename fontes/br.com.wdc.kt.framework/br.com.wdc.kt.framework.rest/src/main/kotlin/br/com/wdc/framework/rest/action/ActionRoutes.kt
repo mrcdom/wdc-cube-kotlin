@@ -122,17 +122,20 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
             (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap()) +
             (param.minimum?.let { mapOf("minimum" to it) } ?: emptyMap()) +
             (param.maximum?.let { mapOf("maximum" to it) } ?: emptyMap())
+        // a query parameter is optional unless it says otherwise, and a list is `form`, exploded (`?id=1&id=2`), unless
+        // it says otherwise: the document says neither
         parameter(
-            mapOf(
+            linkedMapOf<String, Any?>(
                 "name" to param.name,
                 "in" to if (param.location == ParamLocation.PATH) "path" else "query",
-                "required" to param.required,
-                "description" to param.doc,
-                "schema" to if (param.many) mapOf("type" to "array", "items" to schema) else schema,
-            ) + (if (param.many) mapOf("style" to "form", "explode" to true) else emptyMap()),
+            ).apply {
+                if (param.required) put("required", true)
+                put("description", param.doc)
+                put("schema", if (param.many) mapOf("type" to "array", "items" to schema) else schema)
+            },
         )
     }
-    contract.body?.let { body(it.type.javaType) }
+    contract.body?.let { body(it.type.javaType, description = it.doc) }
     val timed = mapOf(Api.SERVER_TIMING_HEADER to SERVER_TIMING)
     when {
         contract.answer.isNone -> response(204, null, description = "Done; no answer", headers = timed)
@@ -154,7 +157,7 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Bo
     addOnce(Api.Error.UNAVAILABLE)
     addOnce(Api.Error.INTERNAL)
     for ((status, errors) in failures.groupBy { it.status }.toSortedMap()) {
-        failure(status, errors.joinToString("; ") { "`${it.code}`: ${it.message}" })
+        failure(status, errors.joinToString("\n\n") { "`${it.code}`: ${it.message}" })
     }
 }
 

@@ -14,8 +14,17 @@ class CorsOptions {
     /** Returns the request's origin as allowed — "any origin" with credentials. */
     var reflectClientOrigin: Boolean = false
 
-    /** `Access-Control-Max-Age`, in seconds; negative = not sent. */
-    var maxAge: Int = -1
+    /**
+     * `Access-Control-Max-Age`, in seconds: how long the browser keeps a preflight's answer, 10 minutes unless set.
+     * Negative = not sent (the browser's own default, 5 seconds in most).
+     */
+    var maxAge: Int = 600
+
+    /**
+     * `Access-Control-Allow-Methods`: the methods a preflight says the server takes, whatever the browser asked for. The
+     * routes still answer 405 to a method they do not take.
+     */
+    val allowMethods = arrayListOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
     /** Paths the rule applies to, in Javalin's format. */
     var path: String = "*"

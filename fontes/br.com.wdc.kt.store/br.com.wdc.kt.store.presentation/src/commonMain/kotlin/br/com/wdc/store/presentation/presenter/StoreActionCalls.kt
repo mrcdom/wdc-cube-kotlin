@@ -100,15 +100,17 @@ suspend fun StoreApplication.checkout(checkoutId: String, items: List<CartItem>)
 suspend fun StoreApplication.signIn(userName: String, password: String): SignedIn? = session.signIn(userName, password)
 
 /**
- * Signs the user out unless the session still stands: for when the user's sessions were ended — the password, the
+ * Signs the user out unless the session still stands, as the same user: for when the user's sessions were ended — the password, the
  * roles or the login changed, or the user was deleted — or such a notice may have been missed. The session is asked
  * for ([SessionQuery]); one the server ended takes the user to the login, as any action refused for it does ([call]).
  * A server that cannot answer leaves the user signed in: the next action tells.
  */
 suspend fun StoreApplication.signOutIfChanged() {
-    if (subject == null) return
+    val signedIn = subject ?: return
     try {
-        call(SessionQuery())
+        val now = call(SessionQuery()).user
+        // the session stands, but for another user: this one's is gone all the same
+        if (now.id != signedIn.id) runAction { sessionLost() }
     } catch (e: ApiException) {
         // the session ended: already forgotten, on the way to the login
         if (!e.hasApiError(Api.Error.SESSION_EXPIRED)) LOG.warn("The signed-in user could not be checked: {}", e.message)

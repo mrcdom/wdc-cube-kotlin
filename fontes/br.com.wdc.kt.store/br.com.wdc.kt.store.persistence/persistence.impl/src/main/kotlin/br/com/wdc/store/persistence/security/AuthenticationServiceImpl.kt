@@ -311,10 +311,11 @@ class AuthenticationServiceImpl(
     }
 
     /**
-     * Runs [evictExpired] every [intervalSeconds] on [executor]: without it, the sessions and challenges that were
-     * never used again would only pile up. Closing the result stops it.
+     * Runs [evictExpired] on [executor], first after [firstAfterSeconds] (10 minutes) and then every [intervalSeconds]
+     * (an hour): without it, the sessions and challenges that were never used again would only pile up. Closing the
+     * result stops it.
      */
-    fun startCleanup(executor: ScheduledExecutorService, intervalSeconds: Long = 60): AutoCloseable {
+    fun startCleanup(executor: ScheduledExecutorService, firstAfterSeconds: Long = 600, intervalSeconds: Long = 3600): AutoCloseable {
         val task = executor.scheduleWithFixedDelay(
             {
                 try {
@@ -323,7 +324,7 @@ class AuthenticationServiceImpl(
                     LOG.error("Evicting expired sessions", e)
                 }
             },
-            intervalSeconds, intervalSeconds, TimeUnit.SECONDS,
+            firstAfterSeconds, intervalSeconds, TimeUnit.SECONDS,
         )
         return AutoCloseable { task.cancel(false) }
     }

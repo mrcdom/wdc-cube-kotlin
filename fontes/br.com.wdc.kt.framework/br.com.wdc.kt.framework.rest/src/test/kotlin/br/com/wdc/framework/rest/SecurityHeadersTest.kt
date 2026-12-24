@@ -82,7 +82,7 @@ class SecurityHeadersTest {
                 "OPTIONS", "/plain",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
             assertAll(preflight, all)
         }
@@ -95,7 +95,7 @@ class SecurityHeadersTest {
                 "OPTIONS", "/plain",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertAll(preflight, noCache + security)
         }
     }

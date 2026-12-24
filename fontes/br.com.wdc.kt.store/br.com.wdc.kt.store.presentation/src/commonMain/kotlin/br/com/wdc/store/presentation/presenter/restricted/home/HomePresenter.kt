@@ -107,7 +107,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         ownerSlot = HomeKeys(app, intent).parentSlot
-        if (initialization || scope.productsPanel == null) {
+        if (initialization) {
             scope.nickName = app.subject?.nickName
 
             loadProducts()

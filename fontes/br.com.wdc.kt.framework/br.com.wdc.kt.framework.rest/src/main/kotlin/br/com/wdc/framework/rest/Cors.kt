@@ -18,8 +18,9 @@ import java.net.URI
  *   the browser hides the answer from the page. The plugin answered 400, which hid the request from the server's
  *   logic too, and from same-origin callers that happened to send `Origin`.
  *
- * The preflight (`OPTIONS`) is answered before the routes and security: the methods and headers the browser asks for
- * are accepted, and an `OPTIONS` without a route answers 200.
+ * The preflight (`OPTIONS`) is answered before the routes and security: it names the methods the server takes
+ * ([CorsOptions.allowMethods]) and accepts the headers the browser asks for, and an `OPTIONS` without a route answers
+ * 204.
  *
  * ```kotlin
  * Javalin.create { config ->
@@ -53,7 +54,10 @@ class Cors private constructor(private val options: CorsOptions, private val exp
 
     private val allowed: List<Origin> = options.origins.map { entry ->
         val withScheme = if ("://" in entry) entry else "https://$entry"
-        parse(withScheme) ?: throw IllegalArgumentException("Not a valid origin: '$entry'")
+        parse(withScheme) ?: throw IllegalArgumentException(
+            if ("://*." in withScheme) "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
+            else "Not a valid origin: '$entry'",
+        )
     }
 
     init {
@@ -72,7 +76,7 @@ class Cors private constructor(private val options: CorsOptions, private val exp
             if (ctx.method() == HandlerType.OPTIONS &&
                 (ctx.status() == HttpStatus.NOT_FOUND || ctx.status() == HttpStatus.METHOD_NOT_ALLOWED)
             ) {
-                ctx.result("").status(HttpStatus.OK)
+                ctx.result("").status(HttpStatus.NO_CONTENT)
             }
         }
     }
@@ -93,7 +97,10 @@ class Cors private constructor(private val options: CorsOptions, private val exp
         if (ctx.method() == HandlerType.OPTIONS) {
             var requested = false
             ctx.header("Access-Control-Request-Headers")?.let { ctx.header("Access-Control-Allow-Headers", it); requested = true }
-            ctx.header("Access-Control-Request-Method")?.let { ctx.header("Access-Control-Allow-Methods", it); requested = true }
+            if (ctx.header("Access-Control-Request-Method") != null) {
+                ctx.header("Access-Control-Allow-Methods", options.allowMethods.joinToString(", "))
+                requested = true
+            }
             if (requested && options.maxAge >= 0) ctx.header("Access-Control-Max-Age", options.maxAge.toString())
         }
         ctx.header("Access-Control-Allow-Origin", allowOrigin)
@@ -127,6 +134,9 @@ class Cors private constructor(private val options: CorsOptions, private val exp
         val host = uri.host?.lowercase() ?: return null
         // a scheme with no default port (an app's own, like tauri://) and no port written: -1, compared as is
         val port = if (uri.port >= 0) uri.port else DEFAULT_PORTS[scheme] ?: -1
+        // a wildcard stands for subdomains on https, at its default port: "http://*.x" would let anyone on the network
+        // answer as one of them, and a port pins what the wildcard leaves open
+        if (wildcard && (scheme != "https" || uri.port >= 0)) return null
         return Origin(scheme, if (wildcard) "*." + host.removePrefix("wildcard.") else host, port)
     }
 }

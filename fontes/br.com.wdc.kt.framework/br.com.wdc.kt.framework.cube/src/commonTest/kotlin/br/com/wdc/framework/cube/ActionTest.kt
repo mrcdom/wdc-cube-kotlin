@@ -80,7 +80,7 @@ class ActionTest {
         val app = App()
         val presenter = ShopPresenter(app)
         presenter.scope.onFail()
-        assertEquals(listOf("Unexpected error: boom"), app.alerts)
+        assertEquals(listOf("During an action of ShopPresenter: boom"), app.alerts)
         assertEquals(1, app.histories)
     }
 

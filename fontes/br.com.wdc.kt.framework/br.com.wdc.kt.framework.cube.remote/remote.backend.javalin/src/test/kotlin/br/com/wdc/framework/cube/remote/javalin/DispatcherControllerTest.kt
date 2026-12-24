@@ -8,7 +8,6 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
@@ -17,7 +16,6 @@ import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.WebSocket
-import java.nio.channels.ClosedChannelException
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
@@ -532,18 +530,5 @@ class DispatcherControllerTest {
                 listening.remove()
             }
         }
-    }
-
-    @Test
-    fun aFailureOfTheSocketItself_isToldApartFromOneOfTheSession() {
-        // the client went away: routine, and its user gets no alert once back
-        assertTrue(RemoteDispatcher.isDisconnection(IOException("Broken pipe")))
-        assertTrue(RemoteDispatcher.isDisconnection(RuntimeException("writing", ClosedChannelException())))
-        assertTrue(RemoteDispatcher.isDisconnection(IOException("Sending response", IOException("Connection reset"))))
-
-        // what failed while the session answered comes wrapped in an IOException that is not the socket's
-        assertTrue(!RemoteDispatcher.isDisconnection(IOException("Sending response", IllegalStateException("the application's own"))))
-        assertTrue(!RemoteDispatcher.isDisconnection(IllegalStateException("the application's own")))
-        assertTrue(!RemoteDispatcher.isDisconnection(null))
     }
 }

@@ -26,6 +26,7 @@ import io.javalin.compression.Gzip
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
 import io.javalin.http.HandlerType
+import io.javalin.http.HttpStatus
 import io.javalin.http.MethodNotAllowedResponse
 import io.javalin.router.EndpointNotFound
 import java.io.InputStream
@@ -225,7 +226,7 @@ class RestApi private constructor(builder: Builder) {
         // The CORS preflight has no route (the plugin only sets the headers) and comes without a credential: treated as
         // a nonexistent route, protectUnmatched would refuse it and the browser would block every cross-origin request.
         if (isPreflight(ctx)) {
-            ctx.status(200)
+            ctx.status(HttpStatus.NO_CONTENT)
             return
         }
         val request = RequestContext.of(ctx)

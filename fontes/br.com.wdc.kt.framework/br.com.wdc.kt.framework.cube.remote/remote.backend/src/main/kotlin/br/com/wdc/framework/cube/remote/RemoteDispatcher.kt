@@ -34,19 +34,17 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
 
         private val REQUEST_TYPE = object : TypeToken<Map<String, Any?>>() {}
 
-        /** The wrapper `RemoteApplicationSupport.sendResponse` puts around whatever failed: not the socket's own. */
-        private const val SENDING_RESPONSE = "Sending response"
-
         /**
          * Whether the error is the connection's: the socket's input or output failing (`IOException` — a closed
          * channel, a broken pipe, a reset), alone or as the cause of another. The client went away, or the network
-         * dropped it: routine, and nothing failed in the session.
+         * dropped it: routine, and nothing failed in the session. The host's own wrapper ([ResponseNotSent]) is not one;
+         * its cause may be.
          */
         fun isDisconnection(error: Throwable?): Boolean {
             var e = error
             var depth = 0
             while (e != null && depth++ < 16) {
-                if (e is IOException && e.message != SENDING_RESPONSE) return true
+                if (e is IOException && e !is ResponseNotSent) return true
                 e = e.cause
             }
             return false

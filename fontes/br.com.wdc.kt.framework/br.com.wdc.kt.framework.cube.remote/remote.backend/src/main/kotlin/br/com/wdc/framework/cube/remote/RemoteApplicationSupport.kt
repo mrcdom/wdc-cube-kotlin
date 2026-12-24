@@ -123,14 +123,14 @@ class RemoteApplicationSupport(
     private var startDue = false
 
     /** The message that started the session is answered, even when nothing changed: the client learns where it is. */
-    private var startAnswerDue = false
+    private var creationAnswerDue = false
 
     /**
      * The session goes where the client is ([path], the handshake's) with the first message after the handshake: that
      * one brings what the client kept in its storage, which the first navigation may read (a sign-in kept from an
      * earlier visit), and may say a newer place (the browser's start event).
      */
-    internal fun startAt(path: String?) {
+    internal fun startFrom(path: String?) {
         startPath = path
         startDue = true
     }
@@ -309,7 +309,7 @@ class RemoteApplicationSupport(
             browser.release()
         } finally {
             registry?.forget(this)
-            LOG.info("Session released: {}", RemoteAppSecurity.logName(id))
+            LOG.debug("Session released: {}", RemoteAppSecurity.logName(id))
         }
     }
 
@@ -499,7 +499,7 @@ class RemoteApplicationSupport(
                 view.redraw()
             } catch (e: Throwable) {
                 // the application's own failure: told as one of an event is, and the message goes on
-                app.alertUnexpectedError(LOG, "Unexpected error", e)
+                app.alertUnexpectedError(LOG, "During the form data of $key", e)
                 view.redraw()
             }
         }
@@ -531,7 +531,7 @@ class RemoteApplicationSupport(
                 // fields alone wait for it ([inTheTurnIfFree])
                 respond(request = request, ranEvents = ranEvents)
             } catch (e: Exception) {
-                throw IOException("Sending response", e)
+                throw ResponseNotSent(e)
             }
         }
     }
@@ -658,7 +658,7 @@ class RemoteApplicationSupport(
     /** @return whether no derived field is owed after it: it computed them, or none were owed */
     private fun flush(computed: Boolean, progress: Boolean = false): Boolean {
         // a session not started yet has no screen to show: its first message starts it, and its answer shows it
-        if (!protocolAccepted || startDue || startAnswerDue) return true
+        if (!protocolAccepted || startDue || creationAnswerDue) return true
         // read before the check: a navigation that starts after it is seen by [send], even one that already ended
         val navigations = app.navigationsStarted
         // a navigation halfway shows a screen half built, or one its failure will undo — one a message runs, or one
@@ -800,7 +800,7 @@ class RemoteApplicationSupport(
         }
         if (startDue) {
             startDue = false
-            startAnswerDue = true
+            creationAnswerDue = true
             try {
                 // in the turn, as every navigation: the address it reads is the presenters' code
                 app.runAction { safeGo(RemoteApplicationRegistry.initialPath(request) ?: startPath) }
@@ -866,7 +866,7 @@ class RemoteApplicationSupport(
                 discarded("event $rawEvent", e)
                 view.redraw()
             } catch (e: Throwable) {
-                app.alertUnexpectedError(LOG, "Unexpected error", e)
+                app.alertUnexpectedError(LOG, "During the event $rawEvent", e)
                 view.redraw()
             }
         }
@@ -936,7 +936,7 @@ class RemoteApplicationSupport(
             try {
                 respond(request = request, ranEvents = false)
             } catch (e: Exception) {
-                throw IOException("Sending response", e)
+                throw ResponseNotSent(e)
             } finally {
                 messageLock.unlock()
             }
@@ -1008,8 +1008,8 @@ class RemoteApplicationSupport(
         // outside a request of the client's, a new address alone waits for the next answer
         val nothingToSay = views.isEmpty() && (!screen || releasedViews.isEmpty() && !activeViewsDue) &&
             pendingServerKey == null && !pendingProtocol && !clientStorage.hasChanges()
-        val started = startAnswerDue
-        startAnswerDue = false
+        val started = creationAnswerDue
+        creationAnswerDue = false
         if (!ranEvents && !started && nothingToSay) return screen
 
         // a navigation that started while the answer was built: the answer goes without the screen
@@ -1154,3 +1154,9 @@ class RemoteApplicationSupport(
         }
     }
 }
+
+/**
+ * What [RemoteApplicationSupport] throws when an answer could not be written: whatever failed is its cause. It is no
+ * failure of the socket by itself ([RemoteDispatcher.isDisconnection] tells it apart by its type, and looks at its cause).
+ */
+internal class ResponseNotSent(cause: Throwable) : IOException("Sending response", cause)

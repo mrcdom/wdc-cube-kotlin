@@ -111,5 +111,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0103](0103-the-stores-data-and-screens-hold-at-their-edges.md) | The Store's data and screens hold at their edges | Accepted |
 | [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) | A session's life is the registry's, and the host fixtures run over the socket | Accepted |
 | [0105](0105-the-bridges-take-and-send-messages-through-two-queues.md) | The bridges take and send messages through two queues | Accepted |
+| [0106](0106-small-forms-take-the-clearest-shape.md) | Small forms take the clearest shape | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

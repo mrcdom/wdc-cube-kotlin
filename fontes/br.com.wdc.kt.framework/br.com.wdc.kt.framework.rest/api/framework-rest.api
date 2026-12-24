@@ -33,6 +33,7 @@ public final class br/com/wdc/framework/rest/CorsOptions {
 	public final fun allowOrigins ([Ljava/lang/String;)V
 	public final fun anyOrigin ()V
 	public final fun getAllowCredentials ()Z
+	public final fun getAllowMethods ()Ljava/util/ArrayList;
 	public final fun getExposedHeaders ()Ljava/util/ArrayList;
 	public final fun getMaxAge ()I
 	public final fun getPath ()Ljava/lang/String;
@@ -395,8 +396,8 @@ public final class br/com/wdc/framework/rest/openapi/OpenApiConfig {
 public final class br/com/wdc/framework/rest/openapi/OperationDoc {
 	public static final field Companion Lbr/com/wdc/framework/rest/openapi/OperationDoc$Companion;
 	public fun <init> ()V
-	public final fun body (Ljava/lang/Object;ZLjava/lang/String;)V
-	public static synthetic fun body$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;Ljava/lang/Object;ZLjava/lang/String;ILjava/lang/Object;)V
+	public final fun body (Ljava/lang/Object;ZLjava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun body$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;Ljava/lang/Object;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun describedBy (Ljava/lang/Class;)V
 	public final fun failure (ILjava/lang/String;)V
 	public final fun getDeprecated ()Z

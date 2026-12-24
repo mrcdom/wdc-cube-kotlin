@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HttpOptionsTest {
 
@@ -28,7 +29,7 @@ class HttpOptionsTest {
                 "OPTIONS", "/small",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
             assertEquals("3600", preflight.header("Access-Control-Max-Age"))
         }
@@ -50,7 +51,7 @@ class HttpOptionsTest {
                 "OPTIONS", "/small",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET", "Access-Control-Request-Headers" to "Authorization"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
 
             // An OPTIONS that doesn't look like a preflight stays protected, and the route still requires a credential.
@@ -123,6 +124,27 @@ class HttpOptionsTest {
     }
 
     @Test
+    fun cors_aWildcardIsOnlyForHttps_atItsDefaultPort() {
+        for (origin in listOf("http://*.apps.example", "https://*.apps.example:8443", "https://*.apps.example:443")) {
+            val refused = assertFailsWith<IllegalArgumentException>(origin) {
+                RestTestServer(api { cors { allowOrigins(origin) } }).close()
+            }
+            assertTrue("only for https" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
+        }
+    }
+
+    @Test
+    fun cors_aPreflightIsKeptTenMinutes_unlessSaidOtherwise() {
+        RestTestServer(api { cors { anyOrigin() } }).use { server ->
+            val preflight = server.client().send(
+                "OPTIONS", "/small",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals("600", preflight.header("Access-Control-Max-Age"))
+        }
+    }
+
+    @Test
     fun cors_aWildcardReachesSubdomainsOnly_andTheDefaultPortMayBeWritten() {
         RestTestServer(api { cors { allowOrigins("https://*.apps.example", "https://ok.example") } }).use { server ->
             fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
@@ -145,13 +167,13 @@ class HttpOptionsTest {
 
         RestTestServer(api { cors { allowOrigins("https://ok.example"); allowCredentials = true; maxAge = 0 } }).use { server ->
             val both = preflight(server, "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone")
-            assertEquals("DELETE", both.header("Access-Control-Allow-Methods"))
+            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", both.header("Access-Control-Allow-Methods"), "the methods the server takes, not the one asked")
             assertEquals("X-Timezone", both.header("Access-Control-Allow-Headers"))
             assertEquals("0", both.header("Access-Control-Max-Age"), "zero is an age too: do not cache")
             assertEquals("true", both.header("Access-Control-Allow-Credentials"))
 
             val methodOnly = preflight(server, "Access-Control-Request-Method" to "PUT")
-            assertEquals("PUT", methodOnly.header("Access-Control-Allow-Methods"))
+            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", methodOnly.header("Access-Control-Allow-Methods"))
             assertNull(methodOnly.header("Access-Control-Allow-Headers"))
             assertEquals("0", methodOnly.header("Access-Control-Max-Age"))
 
@@ -160,7 +182,7 @@ class HttpOptionsTest {
         RestTestServer(api { cors { allowOrigins("https://ok.example") } }).use { server ->
             val answer = preflight(server, "Access-Control-Request-Method" to "PUT")
             assertEquals("https://ok.example", answer.header("Access-Control-Allow-Origin"))
-            assertNull(answer.header("Access-Control-Max-Age"), "no age unless one is configured")
+            assertEquals("600", answer.header("Access-Control-Max-Age"), "ten minutes unless one is configured")
             assertNull(answer.header("Access-Control-Allow-Credentials"))
         }
         // reflecting the caller's origin is how "any origin" goes with credentials

@@ -197,7 +197,7 @@ abstract class Scope {
      */
     suspend fun dispatch(eventCode: Int, formData: Map<String, Any?>) {
         val event = events[eventCode]
-            ?: throw ClientInputException("${this::class.simpleName}: no action for event code $eventCode")
+            ?: throw ClientInputException("${this::class.simpleName}: event code $eventCode is not declared")
         event.dispatch(formData)
     }
 

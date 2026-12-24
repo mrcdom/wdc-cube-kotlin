@@ -48,10 +48,12 @@ class SignInCleanupTest {
     private class KeepingExecutor : ScheduledThreadPoolExecutor(1) {
         val tasks = mutableListOf<Runnable>()
         val futures = mutableListOf<ScheduledFuture<*>>()
+        var firstAfterSeconds = -1L
         var everySeconds = -1L
 
         override fun scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture<*> {
             tasks += command
+            firstAfterSeconds = unit.toSeconds(initialDelay)
             everySeconds = unit.toSeconds(delay)
             return super.scheduleWithFixedDelay(command, initialDelay, delay, unit).also { futures += it }
         }
@@ -145,12 +147,10 @@ class SignInCleanupTest {
         try {
             val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
 
-            val cleanup = service().startCleanup(
-                executor = executor,
-                intervalSeconds = 3600,
-            )
+            val cleanup = service().startCleanup(executor)
 
-            assertEquals(3600L, executor.everySeconds)
+            assertEquals(600L, executor.firstAfterSeconds, "the first run waits 10 minutes")
+            assertEquals(3600L, executor.everySeconds, "then it runs every hour")
             assertTrue(isStored(oldSession.sessionId), "nothing runs before its time")
             executor.tasks.single().run()
             assertFalse(isStored(oldSession.sessionId))

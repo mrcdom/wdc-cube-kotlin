@@ -277,6 +277,14 @@ abstract class AbstractUserRepositoryTest {
     }
 
     @Test
+    fun delete_byAnythingButTheKey_isRefused_andDeletesNothing() = runBlocking {
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(UserCriteria().withUserName("jroe")) }
+        }
+        assertEquals(3, repo().count(UserCriteria()))
+    }
+
+    @Test
     fun aLoginTooLongToSignInWith_isRefused_whereItWouldBeWritten() = runBlocking {
         // stored, it could never sign in: a sign-in challenge and the failed sign-ins keep at most 100 characters of it
         val tooLong = "u".repeat(101)

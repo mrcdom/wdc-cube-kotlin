@@ -516,7 +516,7 @@ class RemoteProtocolTest {
         send(mapOf("requestId" to 1.0))
         app.remote.browser.scope.onSync { error("the application's own failure") }
         send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE), RemoteBrowserPresenter.BROWSER_VSID to mapOf("x" to 1.0)))
-        assertEquals(listOf("Unexpected error"), app.alerts)
+        assertEquals(listOf("During the form data of ${RemoteBrowserPresenter.BROWSER_VSID}"), app.alerts)
         assertEquals(2, lastAnswer()["requestId"].asInt, "the message was answered")
     }
 
@@ -562,7 +562,7 @@ class RemoteProtocolTest {
         app.page.onSync { error("the application's own failure") }
         send(mapOf("requestId" to 2.0, page to mapOf("x" to 1.0)))
         assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, page), scopesOfTheLastAnswer().toSet())
-        assertEquals(listOf("Unexpected error"), app.alerts)
+        assertEquals(listOf("During the form data of $page"), app.alerts)
     }
 
     @Test

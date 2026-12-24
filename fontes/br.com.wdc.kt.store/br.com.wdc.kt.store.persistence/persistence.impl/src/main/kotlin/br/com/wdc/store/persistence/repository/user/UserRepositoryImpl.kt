@@ -117,9 +117,8 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun delete(criteria: UserCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("user delete requires at least one criteria field set")
-        }
+        // a user is deleted by its key: a delete by a name or a role would take whoever matched it
+        if (!criteria.userId.isSet()) throw InvalidRequestException("user delete requires the key (userId)")
         // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
         // refer to its row. The sessions are ended first, as on a change ([endSessionsOf]): the copies held in memory
         // and the remote views signed in as the user go too, not only the rows

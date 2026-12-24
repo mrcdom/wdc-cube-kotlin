@@ -30,6 +30,7 @@ class OperationDoc {
     internal val parameters = ArrayList<Any>()
     internal var requestBody: Any? = null
     internal var requestBodyRequired: Boolean = true
+    internal var requestBodyDescription: String? = null
     internal var requestContentType: String = "application/json"
     internal val responses = LinkedHashMap<String, Any>()
     internal val raw = LinkedHashMap<String, Any?>()
@@ -96,9 +97,10 @@ class OperationDoc {
         parameters += raw
     }
 
-    fun body(schema: Any?, required: Boolean = true, contentType: String = "application/json") {
+    fun body(schema: Any?, required: Boolean = true, contentType: String = "application/json", description: String? = null) {
         requestBody = schema
         requestBodyRequired = required
+        requestBodyDescription = description?.takeIf { it.isNotBlank() }
         requestContentType = contentType
     }
 

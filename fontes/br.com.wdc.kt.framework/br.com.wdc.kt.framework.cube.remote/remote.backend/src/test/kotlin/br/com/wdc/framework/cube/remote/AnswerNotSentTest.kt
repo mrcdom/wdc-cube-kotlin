@@ -6,10 +6,12 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.remote.conformance.ConformanceApplication
 import com.google.gson.JsonParser
 import java.io.IOException
+import java.nio.channels.ClosedChannelException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** The browser view's keep-alive (its event 2): a request, answered like any other. */
 private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
@@ -100,5 +102,18 @@ class AnswerNotSentTest {
         // once, and no more
         send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE)))
         assertEquals(false, lastAnswer().has("activeViews"))
+    }
+
+    @Test
+    fun aFailureOfTheSocketItself_isToldApartFromOneOfTheSession() {
+        // the client went away: routine, and its user gets no alert once back
+        assertTrue(RemoteDispatcher.isDisconnection(IOException("Broken pipe")))
+        assertTrue(RemoteDispatcher.isDisconnection(RuntimeException("writing", ClosedChannelException())))
+        assertTrue(RemoteDispatcher.isDisconnection(ResponseNotSent(IOException("Connection reset"))))
+
+        // what failed while the session answered comes in the host's own wrapper, which is not the socket's
+        assertTrue(!RemoteDispatcher.isDisconnection(ResponseNotSent(IllegalStateException("the application's own"))))
+        assertTrue(!RemoteDispatcher.isDisconnection(IllegalStateException("the application's own")))
+        assertTrue(!RemoteDispatcher.isDisconnection(null))
     }
 }

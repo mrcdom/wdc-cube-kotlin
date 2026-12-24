@@ -118,7 +118,7 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
      * decides what the user sees of it — by default it is only logged.
      */
     protected open fun onActionFailure(caught: Exception) {
-        app.alertUnexpectedError(log, "Unexpected error", caught)
+        app.alertUnexpectedError(log, "During an action of ${this::class.simpleName}", caught)
     }
 
     /**
