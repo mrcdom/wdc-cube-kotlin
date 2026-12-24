@@ -21,7 +21,7 @@ object SessionStructs {
     }
 
     /** A token of the session: the refresh token, or the persistent one. */
-    @ApiDoc("A token of the session")
+    @ApiDoc("A token of a session, in a request body: the refresh token or the persistent one")
     data class SessionToken(@ApiDoc("The token") val token: String) {
         companion object Codec : JsonCodec<SessionToken> {
             override fun write(out: ExtensibleObjectOutput, value: SessionToken) {
@@ -39,7 +39,10 @@ object SessionStructs {
     data class SessionUser(
         @ApiDoc("The user's id") val id: Long,
         @ApiDoc("The name the user goes by") val name: String,
-        @ApiDoc("The names of the user's roles") val roles: List<String>,
+        @ApiDoc(
+            "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action " +
+                "that asks for a role checks it again on the server",
+        ) val roles: List<String>,
     ) {
         companion object Codec : JsonCodec<SessionUser> {
             private val names = Codecs.listOf(Codecs.STRING)

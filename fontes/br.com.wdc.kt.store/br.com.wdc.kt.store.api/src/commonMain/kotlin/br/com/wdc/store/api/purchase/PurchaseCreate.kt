@@ -58,7 +58,10 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
     }
 
     /** A line of a purchase: a product and how many of it. The price is not sent: it is what the product costs then. */
-    @ApiDoc("A line of a purchase: a product and how many of it; the price is what the product costs when it is recorded")
+    @ApiDoc(
+        "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it " +
+            "costs when the purchase is recorded.",
+    )
     data class PurchaseLine(
         @ApiDoc("The product") val productId: Long,
         @ApiDoc("How many, at least 1", minimum = "1") val quantity: Int,

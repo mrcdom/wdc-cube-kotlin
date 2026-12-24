@@ -185,7 +185,7 @@ private val ERROR_SCHEMA: Map<String, Any?> = mapOf(
     "required" to listOf("code"),
     "properties" to mapOf(
         "code" to mapOf("type" to "string", "description" to "The failure: its subject and its name, `purchase.INVALID_ITEM`"),
-        "message" to mapOf("type" to "string", "description" to "What went wrong, for a log: the failure's own text, or the detail of a refused request"),
+        "message" to mapOf("type" to "string", "description" to "What went wrong: the failure's own text, or the detail of a refused request"),
         "params" to mapOf(
             "type" to "object",
             "additionalProperties" to mapOf("type" to "string"),

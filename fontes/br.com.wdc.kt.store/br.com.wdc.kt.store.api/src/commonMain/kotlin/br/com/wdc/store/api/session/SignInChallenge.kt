@@ -25,7 +25,7 @@ data class SignInChallenge(val userName: String) : ApiAction<SignInChallenge.Out
     data class Outcome(val challenge: Challenge, val timing: ApiTiming)
 
     /** Who signs in. */
-    @ApiDoc("Who signs in")
+    @ApiDoc("Who a sign-in is for, in a request body")
     data class UserName(@ApiDoc("The user's login") val userName: String) {
         companion object Codec : JsonCodec<UserName> {
             override fun write(out: ExtensibleObjectOutput, value: UserName) {
@@ -39,7 +39,10 @@ data class SignInChallenge(val userName: String) : ApiAction<SignInChallenge.Out
     }
 
     /** The challenge: a nonce for one attempt, and how the password is salted and stretched. */
-    @ApiDoc("A sign-in challenge")
+    @ApiDoc(
+        "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's " +
+            "verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time.",
+    )
     data class Challenge(
         @ApiDoc("The nonce of this attempt, good once and for a minute") val nonce: String,
         @ApiDoc("The salt of the user's verifier (Base64)") val salt: String,

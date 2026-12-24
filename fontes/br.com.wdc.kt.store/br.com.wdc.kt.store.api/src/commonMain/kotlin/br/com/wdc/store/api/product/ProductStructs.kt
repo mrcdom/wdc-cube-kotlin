@@ -26,7 +26,7 @@ object ProductStructs {
     data class ProductItem(
         @ApiDoc("The product's id") val id: Long,
         @ApiDoc("The product's name") val name: String,
-        @ApiDoc("What one unit costs now, in dollars") val price: Double,
+        @ApiDoc("What one unit costs now, in US dollars") val price: Double,
         @ApiDoc("The product's description; absent in a list, and when it has none") val description: String? = null,
     ) {
         companion object Codec : JsonCodec<ProductItem> {

@@ -29,7 +29,7 @@ data class ProductPricesQuery(val productIds: List<Long>) : ApiAction<ProductPri
     @ApiDoc("What one product costs now")
     data class ProductPrice(
         @ApiDoc("The product") val productId: Long,
-        @ApiDoc("What one unit costs now, in dollars") val price: Double,
+        @ApiDoc("What one unit costs now, in US dollars") val price: Double,
     ) {
         companion object Codec : JsonCodec<ProductPrice> {
             override fun write(out: ExtensibleObjectOutput, value: ProductPrice) {

@@ -32,6 +32,9 @@ object GenerateMessages {
     // the type is whatever follows the comma, so one written wrong (`{at,dateTime}`, `{max, number}`, `{x,}`) is refused
     private val PLACEHOLDER = Regex("\\{([A-Za-z][A-Za-z0-9]*)(,[^{}]*)?\\}")
 
+    /** A key: dotted camelCase words (`cart.title`, `error.home.loadFailed`). */
+    private val KEY = Regex("[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*")
+
     private const val HEADER = "Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit."
 
     @JvmStatic
@@ -74,9 +77,15 @@ object GenerateMessages {
         val problems = ArrayList<String>()
         for ((tag, catalog) in catalogs) {
             for ((key, text) in catalog) {
+                val typeOf = HashMap<String, String>()
                 for (match in PLACEHOLDER.findAll(text)) {
-                    val type = match.groups[2]?.value ?: continue
-                    if (type.removePrefix(",") !in TYPES - "") problems += "$tag: $key has ${match.value}, a type not known"
+                    val type = match.groupValues[2].removePrefix(",")
+                    if (match.groups[2] != null && type !in TYPES - "") problems += "$tag: $key has ${match.value}, a type not known"
+                    // one name, one type: the accessor takes one parameter for it
+                    val before = typeOf.put(match.groupValues[1], type)
+                    if (before != null && before != type) {
+                        problems += "$tag: $key has {${match.groupValues[1]}} as ${before.ifEmpty { "a text" }} and as ${type.ifEmpty { "a text" }}"
+                    }
                 }
             }
             if (tag == DEFAULT) continue
@@ -87,6 +96,8 @@ object GenerateMessages {
                 if (placeholders(text) != expected) problems += "$tag: $key has ${placeholders(text)}, $DEFAULT has $expected"
             }
         }
+        // a key is dotted camelCase words: each word is a part of the accessor's name
+        reference.keys.filterNot { KEY.matches(it) }.forEach { problems += "$it is not dotted camelCase words" }
         // `a.bC` and `aB.c` would make the same accessor
         reference.keys.groupBy(::accessor).filterValues { it.size > 1 }.forEach { (name, keys) ->
             problems += "${keys.joinToString(" and ")} both make $name"

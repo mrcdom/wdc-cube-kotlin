@@ -25,10 +25,10 @@ data class SignOut(val refreshToken: String?, val persistentToken: String? = nul
     data class Outcome(val timing: ApiTiming)
 
     /** What a sign-out ends. */
-    @ApiDoc("The tokens a sign-out ends")
+    @ApiDoc("What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token")
     data class Tokens(
-        @ApiDoc("The session's refresh token") val refreshToken: String?,
-        @ApiDoc("The persistent token of the sign-in") val persistentToken: String?,
+        @ApiDoc("The refresh token of the session") val refreshToken: String?,
+        @ApiDoc("The persistent token of the sign-in, when the client kept one") val persistentToken: String?,
     ) {
         companion object Codec : JsonCodec<Tokens> {
             override fun write(out: ExtensibleObjectOutput, value: Tokens) {

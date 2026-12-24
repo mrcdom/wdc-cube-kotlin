@@ -27,6 +27,21 @@ class MessagesCatalogTest {
     }
 
     @Test
+    fun aKeyThatIsNotDottedCamelCaseWords_isRefused() {
+        val catalogs = mapOf(GenerateMessages.DEFAULT to mapOf("cart.title" to "Cart", "Cart.Title" to "x", "cart..x" to "y", "cart-x" to "z"))
+        assertEquals(
+            listOf("Cart.Title is not dotted camelCase words", "cart-x is not dotted camelCase words", "cart..x is not dotted camelCase words").sorted(),
+            GenerateMessages.check(catalogs).sorted(),
+        )
+    }
+
+    @Test
+    fun aPlaceholderOfTwoTypesInOneText_isRefused() {
+        val catalogs = mapOf(GenerateMessages.DEFAULT to mapOf("cart.total" to "{n,number} items, {n} left"))
+        assertEquals(listOf("en-US: cart.total has {n} as number and as a text"), GenerateMessages.check(catalogs))
+    }
+
+    @Test
     fun aPlaceholder_ofATypeNotKnown_orOfAnotherTypeInALanguage_isRefused() {
         val catalogs = mapOf(
             GenerateMessages.DEFAULT to mapOf(

@@ -54,7 +54,7 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
     data class PurchaseSummary(
         @ApiDoc("The purchase's id") val id: Long,
         @ApiDoc("When it was made, in milliseconds since the epoch (UTC)") val purchasedAt: Long,
-        @ApiDoc("What it cost, in dollars") val total: Double,
+        @ApiDoc("What it cost, in US dollars") val total: Double,
         @ApiDoc("The names of its products") val productNames: List<String>,
     ) {
         companion object Codec : JsonCodec<PurchaseSummary> {

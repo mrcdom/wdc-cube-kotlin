@@ -1352,7 +1352,7 @@
           "price": {
             "type": "number",
             "format": "double",
-            "description": "What one unit costs now, in dollars"
+            "description": "What one unit costs now, in US dollars"
           },
           "description": {
             "type": "string",
@@ -1372,7 +1372,7 @@
           "price": {
             "type": "number",
             "format": "double",
-            "description": "What one unit costs now, in dollars"
+            "description": "What one unit costs now, in US dollars"
           }
         }
       },
@@ -1421,7 +1421,7 @@
           "total": {
             "type": "number",
             "format": "double",
-            "description": "What it cost, in dollars"
+            "description": "What it cost, in US dollars"
           },
           "productNames": {
             "type": "array",
@@ -1452,7 +1452,7 @@
       },
       "PurchaseLine": {
         "type": "object",
-        "description": "A line of a purchase: a product and how many of it; the price is what the product costs when it is recorded",
+        "description": "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded.",
         "properties": {
           "productId": {
             "type": "integer",
@@ -1469,7 +1469,7 @@
       },
       "UserName": {
         "type": "object",
-        "description": "Who signs in",
+        "description": "Who a sign-in is for, in a request body",
         "properties": {
           "userName": {
             "type": "string",
@@ -1479,7 +1479,7 @@
       },
       "Challenge": {
         "type": "object",
-        "description": "A sign-in challenge",
+        "description": "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time.",
         "properties": {
           "nonce": {
             "type": "string",
@@ -1502,7 +1502,7 @@
       },
       "Credentials": {
         "type": "object",
-        "description": "The proof of a sign-in",
+        "description": "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client",
         "properties": {
           "userName": {
             "type": "string",
@@ -1514,7 +1514,7 @@
           },
           "nonce": {
             "type": "string",
-            "description": "The nonce of the challenge"
+            "description": "The nonce of the challenge made for `userName`"
           }
         }
       },
@@ -1574,13 +1574,13 @@
             "items": {
               "type": "string"
             },
-            "description": "The names of the user's roles"
+            "description": "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action that asks for a role checks it again on the server"
           }
         }
       },
       "SessionToken": {
         "type": "object",
-        "description": "A token of the session",
+        "description": "A token of a session, in a request body: the refresh token or the persistent one",
         "properties": {
           "token": {
             "type": "string",
@@ -1590,15 +1590,15 @@
       },
       "Tokens": {
         "type": "object",
-        "description": "The tokens a sign-out ends",
+        "description": "What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token",
         "properties": {
           "refreshToken": {
             "type": "string",
-            "description": "The session's refresh token"
+            "description": "The refresh token of the session"
           },
           "persistentToken": {
             "type": "string",
-            "description": "The persistent token of the sign-in"
+            "description": "The persistent token of the sign-in, when the client kept one"
           }
         }
       },
@@ -1609,7 +1609,7 @@
           "price": {
             "type": "number",
             "format": "double",
-            "description": "In dollars: more than zero, at most 1000000, in whole cents",
+            "description": "In US dollars: more than zero, at most 1000000, in whole cents",
             "minimum": 0.01,
             "maximum": 1000000
           }
@@ -1617,7 +1617,7 @@
       },
       "Receipt": {
         "type": "object",
-        "description": "The receipt of a purchase",
+        "description": "The receipt of a purchase of the signed-in user",
         "properties": {
           "purchaseId": {
             "type": "integer",
@@ -1632,14 +1632,14 @@
           "total": {
             "type": "number",
             "format": "double",
-            "description": "What it cost, in dollars"
+            "description": "What it cost, in US dollars: the sum over its lines of price times quantity"
           },
           "lines": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ReceiptLine"
             },
-            "description": "Its lines, as recorded"
+            "description": "Its lines, in the order they were recorded"
           }
         }
       },
@@ -1659,7 +1659,7 @@
           "price": {
             "type": "number",
             "format": "double",
-            "description": "What one unit cost, in dollars"
+            "description": "What one unit cost, in US dollars"
           },
           "quantity": {
             "type": "integer",
@@ -1681,7 +1681,7 @@
           },
           "message": {
             "type": "string",
-            "description": "What went wrong, for a log: the failure's own text, or the detail of a refused request"
+            "description": "What went wrong: the failure's own text, or the detail of a refused request"
           },
           "params": {
             "type": "object",

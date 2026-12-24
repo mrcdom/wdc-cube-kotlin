@@ -30,7 +30,7 @@ data class ProductPriceUpdate(val productId: Long, val price: Double) : ApiActio
     /** A product's new price. */
     @ApiDoc("A product's new price")
     data class NewPrice(
-        @ApiDoc("In dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01", maximum = "1000000")
+        @ApiDoc("In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01", maximum = "1000000")
         val price: Double,
     ) {
         companion object Codec : JsonCodec<NewPrice> {

@@ -28,11 +28,11 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
     data class Outcome(val signedIn: SignedIn, val timing: ApiTiming)
 
     /** The proof of a sign-in. */
-    @ApiDoc("The proof of a sign-in")
+    @ApiDoc("A user's answer to the challenge: the proof that they know the password, which itself never leaves the client")
     data class Credentials(
         @ApiDoc("The user's login, as sent to the challenge") val userName: String,
         @ApiDoc("The SCRAM client proof (Base64)") val proof: String,
-        @ApiDoc("The nonce of the challenge") val nonce: String,
+        @ApiDoc("The nonce of the challenge made for `userName`") val nonce: String,
     ) {
         companion object Codec : JsonCodec<Credentials> {
             override fun write(out: ExtensibleObjectOutput, value: Credentials) {
