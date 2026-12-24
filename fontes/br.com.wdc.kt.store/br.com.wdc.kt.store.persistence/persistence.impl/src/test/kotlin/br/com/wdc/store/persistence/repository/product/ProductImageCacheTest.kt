@@ -66,4 +66,17 @@ class ProductImageCacheTest {
         for (size in 1..200) ProductImageCache.put("8_$size", new, after)
         assertContentEquals(new, ProductImageCache["8_1"])
     }
+
+    @Test
+    fun aChangeOfAll_dropsEveryImage_andTellsTheListenersWithNoProduct_evenPastOneThatFails() {
+        ProductImageCache.put("7", old, ProductImageCache.generation())
+        val heard = ArrayList<Long?>()
+        ProductImageCache.onChanged { error("a listener that fails") }.use {
+            ProductImageCache.onChanged { heard += it }.use {
+                ProductImageCache.changedAll()
+            }
+        }
+        assertNull(ProductImageCache["7"])
+        assertEquals(listOf<Long?>(null), heard)
+    }
 }

@@ -3,8 +3,8 @@ package br.com.wdc.store.scripts.sgbd
 import br.com.wdc.framework.commons.log.Log
 import java.sql.Connection
 import java.sql.SQLException
-import java.sql.Timestamp
-import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import org.jooq.SQLDialect
@@ -136,7 +136,8 @@ class MigrationRunner(private val connection: Connection) {
             ps.setLong(1, nextId)
             ps.setString(2, scriptName)
             ps.setString(3, stepName)
-            ps.setTimestamp(4, Timestamp.from(Instant.now()))
+            // in UTC, as every instant of the schema: the column stores no time zone
+            ps.setObject(4, LocalDateTime.now(ZoneOffset.UTC))
             ps.executeUpdate()
         }
     }

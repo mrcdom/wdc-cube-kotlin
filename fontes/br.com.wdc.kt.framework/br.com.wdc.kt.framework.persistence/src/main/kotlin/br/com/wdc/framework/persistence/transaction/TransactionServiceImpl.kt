@@ -153,7 +153,7 @@ class TransactionServiceImpl(private val dataSource: () -> DataSource?) : Transa
             try {
                 scope.close()
             } catch (suppressed: Exception) {
-                e.addSuppressed(suppressed)
+                if (suppressed !== e) e.addSuppressed(suppressed)
             }
             throw e
         }

@@ -117,5 +117,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0109](0109-the-core-holds-at-its-edges.md) | The core holds at its edges | Accepted |
 | [0110](0110-the-api-names-its-tokens-and-its-calls-alike.md) | The API names its tokens and its calls alike | Accepted |
 | [0111](0111-a-failed-browser-navigation-is-shown.md) | A failed browser navigation is shown | Accepted |
+| [0112](0112-the-stores-reset-tells-every-instance-it-can.md) | The Store's reset tells every instance it can | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

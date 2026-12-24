@@ -129,7 +129,7 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
                 try {
                     app.undoSignIn()
                 } catch (undoFailed: Exception) {
-                    caught.addSuppressed(undoFailed)
+                    if (undoFailed !== caught) caught.addSuppressed(undoFailed)
                 }
             }
             scope.loading = false

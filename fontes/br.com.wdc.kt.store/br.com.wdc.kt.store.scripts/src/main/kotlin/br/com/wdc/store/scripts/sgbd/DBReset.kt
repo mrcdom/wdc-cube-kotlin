@@ -75,8 +75,8 @@ object DBReset {
             }
         }
 
-        // the images this instance read are of the products just deleted
-        ProductImageCache.clear()
+        // the images this instance and the others read are of the products just deleted
+        ProductImageCache.changedAll()
         StoreRepositoryBootstrap.overConnection(c, DBCreate.detectDialect(c)) { repositories -> seed(c, repositories) }
     }
 
@@ -202,10 +202,11 @@ object DBReset {
         // the seed's purchases are history, paid at prices the catalog no longer has. The repository prices an item
         // at the product's current price, as for any new one; the price paid back then is written here, as data
         for ((index, item) in items.withIndex()) {
-            repositories.dsl.update(EN_PURCHASEITEM)
+            val updated = repositories.dsl.update(EN_PURCHASEITEM)
                 .set(EN_PURCHASEITEM.PRICE, BigDecimal.valueOf(paid[index]))
                 .where(EN_PURCHASEITEM.ID.eq(item.id))
                 .execute()
+            check(updated == 1) { "the seed's item ${item.id} did not take the price paid" }
         }
     }
 }

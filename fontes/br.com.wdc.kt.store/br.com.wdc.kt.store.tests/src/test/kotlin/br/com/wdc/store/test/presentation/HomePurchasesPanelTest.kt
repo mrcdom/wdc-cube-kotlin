@@ -294,4 +294,35 @@ class HomePurchasesPanelTest {
             assertEquals(null, app.rootScope.errorMessage)
         }
     }
+
+    /** Signing out from a screen inside the Home ends the session first: no page of purchases loads on the way out. */
+    @Test
+    fun signingOut_loadsNoPurchasesOnTheWayOut() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(5)
+            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+
+            var reads = 0
+            val real = app.actions
+            app.actions = object : ActionRunner {
+                override suspend fun <O> run(action: ApiAction<O>): O {
+                    if (action is PurchasesPageQuery) reads++
+                    return real.run(action)
+                }
+            }
+            home().scope.onExit()
+            app.answer(true)
+
+            assertEquals(0, reads)
+            assertNull(app.subject)
+        }
+    }
+
+    @Test
+    fun aPageAskedPastTheMost_isWrittenAsTheMost() {
+        val keys = HomeKeys(app).apply { purchasesPage = Int.MAX_VALUE }
+        val address = keys.intent.toString()
+        assertTrue(address.contains("-page=" + HomeKeys.MAX_PURCHASES_PAGE), address)
+    }
 }

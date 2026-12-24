@@ -1,7 +1,7 @@
 # 0103. The Store's data and screens hold at their edges
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; the reset tells the other instances it can reach since [0112](0112-the-stores-reset-tells-every-instance-it-can.md)
 
 ## Context
 

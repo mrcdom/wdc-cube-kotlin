@@ -33,5 +33,5 @@ open class HomeKeys protected constructor(app: StoreApplication, intent: CubeInt
      */
     var purchasesPage: Int
         get() = intent.getParameterAsInteger(P.PURCHASES_PAGE)?.takeIf { it > 0 }?.coerceAtMost(MAX_PURCHASES_PAGE) ?: 0
-        set(value) = intent.setParameter(P.PURCHASES_PAGE, value.takeIf { it > 0 })
+        set(value) = intent.setParameter(P.PURCHASES_PAGE, value.takeIf { it > 0 }?.coerceAtMost(MAX_PURCHASES_PAGE))
 }

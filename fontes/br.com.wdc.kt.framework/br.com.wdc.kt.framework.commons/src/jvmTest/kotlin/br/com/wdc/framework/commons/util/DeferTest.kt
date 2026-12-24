@@ -60,4 +60,19 @@ class DeferTest {
         defer.run()
         assertEquals(listOf("pool"), done)
     }
+
+    @Test
+    fun theSameFailureFromTwoActions_isThrownOnce_andTheOthersRun() {
+        val defer = Defer()
+        val shared = IllegalStateException("the same failure")
+        defer.push { done += "pool" }
+        defer.push { throw shared }
+        defer.push { throw shared }
+
+        val failure = assertFailsWith<IllegalStateException> { defer.run() }
+
+        kotlin.test.assertSame(shared, failure)
+        assertEquals(0, failure.suppressed.size)
+        assertEquals(listOf("pool"), done)
+    }
 }

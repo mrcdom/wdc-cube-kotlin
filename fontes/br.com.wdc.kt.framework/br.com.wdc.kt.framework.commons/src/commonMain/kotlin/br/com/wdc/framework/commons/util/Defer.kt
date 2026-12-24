@@ -26,7 +26,8 @@ class Defer : AutoCloseable {
             try {
                 toRun[i]()
             } catch (e: Throwable) {
-                if (failure == null) failure = e else failure.addSuppressed(e)
+                // the same failure from two actions is told once: a throwable cannot suppress itself
+                if (failure == null) failure = e else if (failure !== e) failure.addSuppressed(e)
             }
         }
         failure?.let { throw it }
