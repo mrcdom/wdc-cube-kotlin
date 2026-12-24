@@ -75,4 +75,17 @@ class DeferTest {
         assertEquals(0, failure.suppressed.size)
         assertEquals(listOf("pool"), done)
     }
+
+    @Test
+    fun actionsPushedFromManyThreads_allRun() {
+        val defer = Defer()
+        val ran = java.util.concurrent.atomic.AtomicInteger()
+        val threads = (1..8).map {
+            Thread { repeat(1000) { defer.push { ran.incrementAndGet() } } }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        defer.run()
+        assertEquals(8000, ran.get())
+    }
 }

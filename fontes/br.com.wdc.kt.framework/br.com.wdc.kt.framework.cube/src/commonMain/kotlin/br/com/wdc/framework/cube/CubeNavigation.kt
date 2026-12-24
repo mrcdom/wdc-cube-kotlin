@@ -137,13 +137,10 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
      * @return `false` when it gave up and must not navigate
      */
     private suspend fun join(targetIntent: CubeIntent): Boolean {
+        if (app.takeSlotIfFree(this)) return true
         val current = app.navigation
-        if (current == null) {
-            start()
-            return true
-        }
         val context = currentCoroutineContext()
-        if (context[Marker]?.navigation === current) {
+        if (current != null && context[Marker]?.navigation === current) {
             // checked before interrupting: the current one, still whole, rolls back and gives the slot back
             if (current.reflowCount > 10) {
                 throw IllegalStateException("Navigation recursion detected")
@@ -159,25 +156,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             app.replaceNavigation(this)
             return true
         }
-        app.waitingNavigation = this
-        while (app.navigation != null) {
-            val committed = app.awaitNavigation()
-            if (app.waitingNavigation !== this) {
-                return false // a newer request took the slot
-            }
-            if (!committed) {
-                app.waitingNavigation = null
-                return false // the navigation this request depended on failed
-            }
-        }
-        app.waitingNavigation = null
-        start()
-        return true
-    }
-
-    /** Takes the slot: from now on, what changes in the application's scopes goes to this navigation's journal. */
-    private fun start() {
-        app.startNavigation(this)
+        return app.waitForSlot(this)
     }
 
     /**
@@ -247,7 +226,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             } catch (historyFailed: Throwable) {
                 joined(caught, historyFailed)
             } finally {
-                app.endNavigation(success = false)
+                // a probe's trial undone on purpose is no failure for whoever waits
+                app.endNavigation(success = caught is TrialEnd)
             }
         }
     }

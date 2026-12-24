@@ -30,19 +30,18 @@ object QueryStringParser {
         else -> -1
     }
 
-    private fun putMapEntry(url: CubeIntent, name: String, value: String) {
-        val oldValue = url.getParameterValue(name)
-
-        if (oldValue == null) {
-            url.setParameter(name, value)
-        } else if (oldValue is List<*>) {
-            @Suppress("UNCHECKED_CAST")
-            val list = oldValue as MutableList<String>
-            list.add(value)
-        } else {
-            // oldValue is a single String — promote to list
-            val list = mutableListOf(oldValue.toString(), value)
-            url.setParameter(name, list)
+    /**
+     * Puts the values read for each name into [url], once per name: after the value or values it already held (a
+     * single one, a list, any other [Iterable] or an array), in the order read.
+     */
+    private fun putAll(url: CubeIntent, read: Map<String, List<String>>) {
+        for ((name, values) in read) {
+            val old = url.getParameterValue(name)
+            val all = when (old) {
+                null -> values
+                else -> (elementsOf(old)?.map { it.toString() } ?: listOf(old.toString())) + values
+            }
+            url.setParameter(name, if (all.size == 1) all[0] else all)
         }
     }
 
@@ -54,6 +53,7 @@ object QueryStringParser {
     fun parseParameters(url: CubeIntent, data: String) {
         if (data.isEmpty()) return
 
+        val read = LinkedHashMap<String, MutableList<String>>()
         val bytes = data.encodeToByteArray()
         val out = ByteArray(bytes.size)
         var ox = 0
@@ -65,7 +65,7 @@ object QueryStringParser {
             when (c.toInt().toChar()) {
                 '&' -> {
                     if (key != null) {
-                        putMapEntry(url, key, out.decodeToString(0, ox))
+                        read.getOrPut(key) { ArrayList() } += out.decodeToString(0, ox)
                         key = null
                     }
                     ox = 0
@@ -94,7 +94,8 @@ object QueryStringParser {
 
         // The last value does not end in '&'. So save it now.
         if (key != null) {
-            putMapEntry(url, key, out.decodeToString(0, ox))
+            read.getOrPut(key) { ArrayList() } += out.decodeToString(0, ox)
         }
+        putAll(url, read)
     }
 }

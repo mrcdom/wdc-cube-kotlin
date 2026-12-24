@@ -125,5 +125,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) | The Store's small forms, and what stays as it is | Accepted |
 | [0118](0118-the-catalog-and-the-api-document-say-more.md) | The message catalog and the API document say more | Accepted |
 | [0119](0119-a-presenter-shows-its-scope-in-its-parent-in-one-call.md) | A presenter shows its scope in its parent in one call | Accepted |
+| [0120](0120-the-navigation-slot-is-taken-under-a-lock.md) | The navigation slot is taken under a lock | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -97,7 +97,25 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private var navigationDone: CompletableDeferred<Boolean>? = null
 
     /** The outside request waiting for the running navigation. Only the last one waits; the earlier ones give up. */
-    internal var waitingNavigation: CubeNavigation<*>? = null
+    private var waitingNavigation: CubeNavigation<*>? = null
+
+    /**
+     * Guards the slot ([navigation], [navigationDone], [waitingNavigation]) and the listener lists: navigations may be
+     * asked for from any thread, and two must not both see the slot free. Each section is a few assignments and never
+     * suspends, so a spin is enough. A section never calls out of this class: the lock is not reentrant.
+     */
+    private val slotLock = AtomicBoolean(false)
+
+    private inline fun <T> withSlot(block: () -> T): T {
+        while (!slotLock.compareAndSet(false, true)) {
+            // another thread is in a section of a few assignments
+        }
+        try {
+            return block()
+        } finally {
+            slotLock.store(false)
+        }
+    }
 
     internal fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
@@ -202,7 +220,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Where [startOffTurn] runs a call by default; cancelled by [release], which also cancels a call an override
-     * launched elsewhere, and after which a call starts nothing. A failure that gets past the answer's guard (an
+     * launched elsewhere, and after which a call starts nothing. An answer already being applied is not cancelled. A failure that gets past the answer's guard (an
      * [Error]) is logged.
      */
     private val offTurnScope = CoroutineScope(
@@ -241,16 +259,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
                 if (job != null) callsRunning[job] = Unit
                 try {
                     if (deliveriesStopped) return@startOffTurn
-                    val value: T
+                    var value: T? = null
+                    var failure: Exception? = null
                     try {
                         value = deliverySlots.withPermit { call() }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        answer(null, e)
-                        return@startOffTurn
+                        failure = e
+                    } finally {
+                        // release stops the call, not an answer already being applied
+                        if (job != null) callsRunning.remove(job)
                     }
-                    answer(value, null)
+                    if (deliveriesStopped) return@startOffTurn // released meanwhile: the answer is dropped
+                    // a release from here on does not cancel the answer: its guard drops it for a released owner
+                    withContext(NonCancellable) { answer(value, failure) }
                 } finally {
                     if (job != null) callsRunning.remove(job)
                     settle()
@@ -299,7 +322,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
      *
-     * An override must run [call] in a coroutine of its own (a `launch`), which [release] cancels, and to its end
+     * An override must run [call] in a coroutine of its own (a `launch`), whose call [release] cancels (not an answer
+     * already being applied), and to its end
      * unless the application is being released: until then the call counts in [deliveriesPending], and a remote host
      * tells its client that more is coming.
      */
@@ -307,11 +331,12 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         offTurnScope.launch { call() }
     }
 
-    private val releaseListeners = ArrayList<(CubePresenter) -> Unit>()
+    @Volatile
+    private var releaseListeners: List<(CubePresenter) -> Unit> = emptyList()
 
     /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
     internal fun whenPresenterReleased(listener: (CubePresenter) -> Unit) {
-        releaseListeners += listener
+        withSlot { releaseListeners = releaseListeners + listener }
     }
 
     internal fun presenterReleased(presenter: CubePresenter) {
@@ -324,14 +349,15 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    private val acceptedListeners = ArrayList<() -> Unit>()
+    @Volatile
+    private var acceptedListeners: List<() -> Unit> = emptyList()
 
     /**
      * [listener] is told of each navigation accepted, once its composition took the place of the old one and before
      * its effects ([afterCommit]) run.
      */
     internal fun whenNavigationAccepted(listener: () -> Unit) {
-        acceptedListeners += listener
+        withSlot { acceptedListeners = acceptedListeners + listener }
     }
 
     /**
@@ -340,7 +366,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     internal fun navigationAccepted(): Throwable? {
         var failure: Throwable? = null
-        for (listener in acceptedListeners.toList()) {
+        for (listener in acceptedListeners) {
             try {
                 listener()
             } catch (listenerFailed: Throwable) {
@@ -451,29 +477,67 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /** Navigates to the place [intent] names, resolved by name ([placeOf]), with its parameters. */
     suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.name), intent)
 
-    /** Navigation [nav] becomes the current one, during an idle period. */
-    internal fun startNavigation(nav: CubeNavigation<*>) {
+    /** Takes the slot for [nav] if no navigation holds it: `true` when [nav] holds it now. */
+    internal fun takeSlotIfFree(nav: CubeNavigation<*>): Boolean = withSlot {
+        if (navigation != null) return@withSlot false
+        startLocked(nav)
+        true
+    }
+
+    private fun startLocked(nav: CubeNavigation<*>) {
         navigationsStarted++
         navigation = nav
         navigationDone = CompletableDeferred()
     }
 
     /** A redirect takes the place of the current navigation, in the same period. */
-    internal fun replaceNavigation(nav: CubeNavigation<*>) {
+    internal fun replaceNavigation(nav: CubeNavigation<*>) = withSlot {
         navigationsStarted++
         navigation = nav
     }
 
-    /** The current navigation finished (committed, or rolled back with [success] `false`): wakes whoever was waiting. */
-    internal fun endNavigation(success: Boolean) {
-        navigation = null
-        val done = navigationDone
-        navigationDone = null
-        done?.complete(success)
+    /**
+     * [nav], asked for from outside while another navigation runs, waits for the slot: only the last one asked waits,
+     * the earlier ones give up. Returns `true` once [nav] holds the slot; `false` when a newer request took its place
+     * or the navigation it waited for failed.
+     */
+    internal suspend fun waitForSlot(nav: CubeNavigation<*>): Boolean {
+        withSlot { waitingNavigation = nav }
+        while (true) {
+            var done: CompletableDeferred<Boolean>? = null
+            val taken = withSlot {
+                when {
+                    waitingNavigation !== nav -> false
+                    navigation == null -> {
+                        waitingNavigation = null
+                        startLocked(nav)
+                        true
+                    }
+                    else -> {
+                        done = navigationDone
+                        null
+                    }
+                }
+            }
+            if (taken != null) return taken
+            if (done?.await() == false) {
+                withSlot { if (waitingNavigation === nav) waitingNavigation = null }
+                return false
+            }
+        }
     }
 
-    /** Waits for the current navigation to finish; `true` if it committed. */
-    internal suspend fun awaitNavigation(): Boolean = navigationDone?.await() ?: true
+    /**
+     * The current navigation finished: committed ([success]), rolled back as a failure, or a probe's trial undone on
+     * purpose, which also counts as [success] for whoever waits. Wakes whoever was waiting.
+     */
+    internal fun endNavigation(success: Boolean) {
+        val done = withSlot {
+            navigation = null
+            navigationDone.also { navigationDone = null }
+        }
+        done?.complete(success)
+    }
 
     open fun updateHistory() {}
 

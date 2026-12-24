@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +32,9 @@ class UndoProbeTest {
         var inPlace = false
         var swapsCallback = false
         var navigations = 0
+
+        /** When set, the page waits for it in applyParameters. */
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     }
 
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
@@ -41,6 +45,7 @@ class UndoProbeTest {
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             app.navigations++
+            app.gate?.await()
             val page = intent.getParameterAsString("p", "")!!
             scope.shown = page
             scope.notice = "about $page"
@@ -70,6 +75,29 @@ class UndoProbeTest {
     private suspend fun App.go(page: String): Boolean = flip(PAGE, CubeIntent().apply { setParameter("p", page) })
 
     private val App.page: Page get() = getPresenter(PAGE.id) as Page
+
+    @Test
+    fun aRequestThatWaitsWhileATrialRuns_goesOnOnceTheTrialIsUndone() = runTest {
+        val app = App()
+        UndoProbe.install(app)
+        assertTrue(app.go("a"))
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        app.gate = gate
+        var first: Boolean? = null
+        var second: Boolean? = null
+        launch { first = app.go("b") } // its trial holds the slot, waiting at the gate
+        testScheduler.runCurrent()
+        launch { second = app.go("c") } // asked from outside: waits for the slot
+        testScheduler.runCurrent()
+        app.gate = null
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(true, first)
+        assertEquals(true, second, "an undone trial is no failure: the waiting request goes on")
+        assertEquals("c", app.page.scope.shown)
+    }
 
     @Test
     fun aPresenterThatKeepsItsStateInFields_isUndoneExactly_andTheNavigationStillRuns() = runTest {
