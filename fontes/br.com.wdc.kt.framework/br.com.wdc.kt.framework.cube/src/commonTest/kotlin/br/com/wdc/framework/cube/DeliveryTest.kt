@@ -3,6 +3,8 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -272,5 +274,52 @@ class DeliveryTest {
         runCurrent()
 
         assertEquals(emptyList(), list.scope.rows)
+    }
+
+    @Test
+    fun releasingTheApplication_stopsTheCallsItLaunchedElsewhere_andStartsNoneAfter() = runTest {
+        // the calls run in the test's scope, not the application's own, as an application that launches them on its
+        // presenters' scope does
+        val app = appAtTheList()
+        val list = app.list
+        var stopped = false
+        var calls = 0
+        list.load.start {
+            try {
+                CompletableDeferred<List<String>>().await()
+            } finally {
+                stopped = true
+            }
+        }
+        runCurrent()
+        assertEquals(1, app.deliveriesPending)
+
+        app.release()
+        runCurrent()
+        assertTrue(stopped, "the call running was cancelled")
+        assertEquals(0, app.deliveriesPending)
+
+        list.load.start { calls++; listOf("late") }
+        runCurrent()
+        assertEquals(0, calls, "nothing starts after the release")
+        assertEquals(0, app.deliveriesPending)
+    }
+
+    @Test
+    fun aCallCancelledBeforeItStarts_isSettledByTheRelease() = runTest {
+        val app = appAtTheList()
+        // the application launches the calls on a scope of its own, which its host cancels before the call runs
+        val hostScope = CoroutineScope(coroutineContext + Job())
+        app.offTurn = hostScope
+        var calls = 0
+        app.list.load.start { calls++; listOf("never") }
+        assertEquals(1, app.deliveriesPending)
+
+        hostScope.cancel()
+        runCurrent()
+        assertEquals(0, calls, "the call never ran, nor its own finally")
+
+        app.release()
+        assertEquals(0, app.deliveriesPending)
     }
 }

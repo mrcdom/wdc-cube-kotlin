@@ -25,5 +25,6 @@ interface PresenterBase {
      */
     fun commitComputedState() {}
 
-    fun release()
+    /** Lets go of what the presenter holds, once it leaves the composition. Nothing by default. */
+    fun release() {}
 }

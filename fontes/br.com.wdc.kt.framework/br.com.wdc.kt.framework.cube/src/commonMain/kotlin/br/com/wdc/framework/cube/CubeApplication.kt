@@ -201,8 +201,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private val deliverySlots = Semaphore(MAX_DELIVERIES_RUNNING)
 
     /**
-     * Where [startOffTurn] runs a call by default; cancelled by [release], after which a start runs nothing. A failure
-     * that gets past the answer's guard (an [Error]) is logged.
+     * Where [startOffTurn] runs a call by default; cancelled by [release], which also cancels a call an override
+     * launched elsewhere, and after which a call starts nothing. A failure that gets past the answer's guard (an
+     * [Error]) is logged.
      */
     private val offTurnScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
@@ -215,12 +216,31 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * the [pending][deliveriesPending] until then.
      */
     internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit, counted: Boolean = true) {
-        if (counted) deliveriesPendingCount.incrementAndFetch()
+        if (deliveriesStopped) return // released: nothing starts
         val settled = AtomicBoolean(!counted)
-        val settle = { if (settled.compareAndSet(false, true)) deliverySettled() }
+        val token = Any()
+        val settle = {
+            if (settled.compareAndSet(false, true)) {
+                settlesDue.remove(token)
+                deliverySettled()
+            }
+        }
+        if (counted) {
+            deliveriesPendingCount.incrementAndFetch()
+            // a call cancelled before it starts never runs its own finally: the release settles it
+            settlesDue[token] = settle
+            if (deliveriesStopped) {
+                settle()
+                return
+            }
+        }
         try {
             startOffTurn {
+                // wherever the application launched it, release stops it
+                val job = currentCoroutineContext()[Job]
+                if (job != null) callsRunning[job] = Unit
                 try {
+                    if (deliveriesStopped) return@startOffTurn
                     val value: T
                     try {
                         value = deliverySlots.withPermit { call() }
@@ -232,6 +252,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
                     }
                     answer(value, null)
                 } finally {
+                    if (job != null) callsRunning.remove(job)
                     settle()
                 }
             }
@@ -240,6 +261,16 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             throw e
         }
     }
+
+    /** Set by [release]: no call starts, and the ones started are cancelled. */
+    @Volatile
+    private var deliveriesStopped = false
+
+    /** The calls off the turn running now, in whatever scope [startOffTurn] launched them: [release] cancels them. */
+    private val callsRunning = concurrentMutableMapOf<Job, Unit>()
+
+    /** How each counted call not settled yet settles: [release] runs the ones left, for calls that never started. */
+    private val settlesDue = concurrentMutableMapOf<Any, () -> Unit>()
 
     /** How many counted calls started off the turn ([Delivery]) have not had their answer applied (nor dropped) yet. */
     private val deliveriesPendingCount = AtomicInt(0)
@@ -268,8 +299,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
      *
-     * An override must run [call] to its end, unless the application is being released: until then the call counts
-     * in [deliveriesPending], and a remote host tells its client that more is coming.
+     * An override must run [call] in a coroutine of its own (a `launch`), which [release] cancels, and to its end
+     * unless the application is being released: until then the call counts in [deliveriesPending], and a remote host
+     * tells its client that more is coming.
      */
     protected open fun startOffTurn(call: suspend () -> Unit) {
         offTurnScope.launch { call() }
@@ -367,7 +399,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
 
+        // the calls off the turn stop, wherever they were launched, and none starts after
+        deliveriesStopped = true
+        for (job in callsRunning.keys.toList()) job.cancel()
         offTurnScope.cancel()
+        for (settle in settlesDue.values.toList()) settle()
     }
 
     fun publishParameters(intent: CubeIntent) {

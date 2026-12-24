@@ -70,7 +70,6 @@ abstract interface br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework
 }
 
 abstract interface br.com.wdc.framework.cube/CubePresenter : br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.framework.cube/CubePresenter|null[0]
-    abstract fun release() // br.com.wdc.framework.cube/CubePresenter.release|release(){}[0]
     abstract suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/CubePresenter.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
     open fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubePresenter.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
 }
@@ -81,8 +80,8 @@ abstract interface br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.frame
     abstract val scope // br.com.wdc.framework.cube/PresenterBase.scope|{}scope[0]
         abstract fun <get-scope>(): br.com.wdc.framework.cube/Scope // br.com.wdc.framework.cube/PresenterBase.scope.<get-scope>|<get-scope>(){}[0]
 
-    abstract fun release() // br.com.wdc.framework.cube/PresenterBase.release|release(){}[0]
     open fun commitComputedState() // br.com.wdc.framework.cube/PresenterBase.commitComputedState|commitComputedState(){}[0]
+    open fun release() // br.com.wdc.framework.cube/PresenterBase.release|release(){}[0]
 }
 
 abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.framework.cube/Scope> br.com.wdc.framework.cube/AbstractPresenter : br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.framework.cube/AbstractPresenter|null[0]

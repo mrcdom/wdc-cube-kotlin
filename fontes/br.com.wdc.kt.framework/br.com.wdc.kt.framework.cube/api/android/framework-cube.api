@@ -202,12 +202,12 @@ public abstract interface class br/com/wdc/framework/cube/CubePlace {
 public abstract interface class br/com/wdc/framework/cube/CubePresenter : br/com/wdc/framework/cube/PresenterBase {
 	public abstract fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
-	public abstract fun release ()V
 }
 
 public final class br/com/wdc/framework/cube/CubePresenter$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/CubePresenter;)V
 	public static fun publishParameters (Lbr/com/wdc/framework/cube/CubePresenter;Lbr/com/wdc/framework/cube/CubeIntent;)V
+	public static fun release (Lbr/com/wdc/framework/cube/CubePresenter;)V
 }
 
 public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framework/cube/CubePlace {
@@ -288,11 +288,12 @@ public abstract interface class br/com/wdc/framework/cube/PresenterBase {
 	public fun commitComputedState ()V
 	public abstract fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public abstract fun getScope ()Lbr/com/wdc/framework/cube/Scope;
-	public abstract fun release ()V
+	public fun release ()V
 }
 
 public final class br/com/wdc/framework/cube/PresenterBase$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/PresenterBase;)V
+	public static fun release (Lbr/com/wdc/framework/cube/PresenterBase;)V
 }
 
 public abstract class br/com/wdc/framework/cube/Scope {

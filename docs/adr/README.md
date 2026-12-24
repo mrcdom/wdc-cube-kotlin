@@ -120,5 +120,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0112](0112-the-stores-reset-tells-every-instance-it-can.md) | The Store's reset tells every instance it can | Accepted |
 | [0113](0113-small-choices-settled-by-the-better-form.md) | Small choices settled by the better form | Accepted |
 | [0114](0114-what-the-client-keeps-is-not-lost-on-the-way.md) | What the client keeps is not lost on the way | Accepted |
+| [0115](0115-release-stops-every-call-off-the-turn.md) | Release stops every call off the turn | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
