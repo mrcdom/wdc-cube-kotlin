@@ -98,9 +98,9 @@ class SignInCleanupTest {
     fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
         val session = sessions().signIn()
         val nonce = NonceStore().generate("jdoe")
-        repeat(6) { LoginThrottle().failed("jdoe") }
-        assertFailsWith<TooManyRequestsException>("six failures in a row make the user wait") {
-            LoginThrottle().check("jdoe")
+        repeat(6) { LoginThrottle().attempt("jdoe") }
+        assertFailsWith<TooManyRequestsException>("six attempts in a row make the next one wait") {
+            LoginThrottle().attempt("jdoe")
         }
 
         env.resetDatabase()
@@ -111,7 +111,7 @@ class SignInCleanupTest {
         assertFalse(isStored(session.sessionId))
         assertNull(NonceStore().expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
         // the demo user is new again: nobody waits for what was typed wrong before the reset
-        LoginThrottle().check("jdoe")
+        LoginThrottle().attempt("jdoe")
     }
 
     @Test
@@ -128,8 +128,8 @@ class SignInCleanupTest {
         val session = sessions().signIn()
         val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("jdoe")
         val nonce = NonceStore().generate("jdoe")
-        LoginThrottle(clock = ago(Duration.ofHours(2))).failed("jdoe")
-        LoginThrottle().failed("jroe")
+        LoginThrottle(clock = ago(Duration.ofHours(2))).attempt("jdoe")
+        LoginThrottle().attempt("jroe")
 
         service().evictExpired()
 

@@ -189,7 +189,7 @@ class ActionRoutesTest {
         timed.use {
             val header = it.client().get("/api/catalog").header("Server-Timing")!!
             val measured = assertNotNull(Regex("""^action;dur=([0-9.]+), total;dur=[0-9.]+$""").matchEntire(header), header)
-            // the client reads the action's measurement (a quick one may round to 0.0 ms, to the tenth)
+            // the client reads the action's measurement (written to the microsecond, a quick one still reads as a time)
             val millis = measured.groupValues[1].toDouble()
             assertEquals(kotlin.math.round(millis * 1000).toLong(), ApiTiming.serverOf(header).inWholeMicroseconds, header)
         }

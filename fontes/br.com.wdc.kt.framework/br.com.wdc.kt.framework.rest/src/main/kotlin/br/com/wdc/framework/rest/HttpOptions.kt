@@ -1,8 +1,11 @@
 package br.com.wdc.framework.rest
 
 /**
- * CORS, through Javalin's plugin. The preflight (`OPTIONS`) is answered by the plugin, before the routes and
- * security. The methods and headers requested by the browser are accepted (Spring's `allowedMethods("*")`).
+ * The CORS policy that [Cors] applies: which origins may read the answers, with or without credentials. A request
+ * from the server's own origin passes untouched, and one from an origin not allowed is answered without the CORS
+ * headers. The preflight (`OPTIONS`) is answered before the routes and security, naming [allowMethods] and accepting
+ * the headers the browser asks for; an `OPTIONS` without a route answers 204. Each entry of [allowOrigins] is an
+ * origin ([Cors.refusalOf]).
  */
 class CorsOptions {
     internal val origins = ArrayList<String>()

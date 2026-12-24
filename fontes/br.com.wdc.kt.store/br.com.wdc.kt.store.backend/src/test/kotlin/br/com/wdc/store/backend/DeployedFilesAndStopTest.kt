@@ -69,4 +69,11 @@ class DeployedFilesAndStopTest {
 
         assertEquals(listOf("first", "second", "third"), stopped)
     }
+
+    @Test
+    fun aPrecompressedFile_addsAcceptEncodingToVary_keepingOrigin() {
+        assertEquals("Origin, Accept-Encoding", varyAlso("Origin", "Accept-Encoding"))
+        assertEquals("Accept-Encoding", varyAlso(null, "Accept-Encoding"))
+        assertEquals("Origin, accept-encoding", varyAlso("Origin, accept-encoding", "Accept-Encoding"))
+    }
 }

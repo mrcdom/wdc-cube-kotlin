@@ -33,4 +33,12 @@ class CorsSettingsTest {
             CorsSettings.of(config("server.cors.allowAll" to "true", "server.cors.allowCredentials" to "true"))
         }
     }
+
+    @Test
+    fun anEntryThatIsNoOrigin_stopsTheStart_namingTheKey() {
+        val refused = assertFailsWith<IllegalArgumentException> {
+            CorsSettings.of(config("server.cors.allowedHosts" to """["https://app.example.org/admin"]"""))
+        }
+        assertTrue(refused.message.orEmpty().startsWith("server.cors.allowedHosts: Not a valid origin"), "${refused.message}")
+    }
 }

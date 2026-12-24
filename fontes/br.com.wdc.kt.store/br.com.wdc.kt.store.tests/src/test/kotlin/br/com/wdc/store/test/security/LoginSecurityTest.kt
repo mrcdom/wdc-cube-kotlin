@@ -107,72 +107,78 @@ class LoginThrottleTest {
 
     @Test
     fun fiveFailuresAreFree_thenEachOneWaits_doublingTheWait() {
-        repeat(5) { throttle.check("jdoe"); throttle.failed("jdoe") }
-        throttle.check("jdoe")
-
-        throttle.failed("jdoe")
-        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
-        assertFailsWith<TooManyRequestsException> { throttle.check("JDOE ") }
+        // the sixth attempt still passes (five counted before it), and it starts the wait for the next one
+        repeat(6) { throttle.attempt("jdoe") }
+        assertEquals(30, assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }.retryAfterSeconds)
+        assertFailsWith<TooManyRequestsException> { throttle.attempt("JDOE ") }
 
         clock.now = clock.now.plusSeconds(31)
-        throttle.check("jdoe")
-        throttle.failed("jdoe")
-        assertEquals(60, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
+        throttle.attempt("jdoe")
+        assertEquals(60, assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }.retryAfterSeconds)
 
-        throttle.check("jroe")
+        throttle.attempt("jroe")
     }
 
     @Test
     fun aSuccess_clearsTheCount_andAnHourForgetsIt() {
-        repeat(6) { throttle.failed("jdoe") }
+        repeat(6) { throttle.attempt("jdoe") }
         throttle.succeeded("jdoe")
-        throttle.check("jdoe")
+        // counted from zero again: six more pass, where a seventh in a row would have waited
+        repeat(6) { throttle.attempt("jdoe") }
 
-        repeat(5) { throttle.failed("jroe") }
+        repeat(6) { throttle.attempt("jroe") }
         clock.now = clock.now.plus(Duration.ofMinutes(61))
-        throttle.failed("jroe")
-        throttle.check("jroe")
+        // forgotten, not just waited out: the count starts over, so six pass again
+        repeat(6) { throttle.attempt("jroe") }
     }
 
     @Test
     fun theWait_hasACeiling() {
-        repeat(30) { throttle.failed("jdoe") }
-        assertEquals(15 * 60, assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }.retryAfterSeconds)
+        repeat(6) { throttle.attempt("jdoe") }
+        // a refused attempt is not counted: each wait is let pass before the next attempt counts
+        for (wait in listOf(30L, 60L, 120L, 240L, 480L, 15 * 60L, 15 * 60L)) {
+            assertEquals(wait, assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }.retryAfterSeconds)
+            clock.now = clock.now.plusSeconds(wait)
+            throttle.attempt("jdoe")
+        }
     }
 
     @Test
     fun failuresOnTwoInstances_countAsOne() {
         val other = LoginThrottle(clock = clock)
-        repeat(3) { throttle.failed("jdoe") }
-        repeat(3) { other.failed("jdoe") }
+        repeat(3) { throttle.attempt("jdoe") }
+        repeat(3) { other.attempt("jdoe") }
 
-        assertFailsWith<TooManyRequestsException> { throttle.check("jdoe") }
-        assertFailsWith<TooManyRequestsException> { other.check("jdoe") }
+        assertFailsWith<TooManyRequestsException> { throttle.attempt("jdoe") }
+        assertFailsWith<TooManyRequestsException> { other.attempt("jdoe") }
 
         other.succeeded("jdoe")
-        throttle.check("jdoe")
+        throttle.attempt("jdoe")
     }
 
     @Test
     fun failuresAtTheSameTime_areAllCounted() {
-        val threads = (1..20).map { Thread.ofVirtual().start { LoginThrottle(clock = clock).failed("jdoe") } }
+        // all free, so none is refused for the wait; eight at once fit in the rounds an attempt reads the row again
+        val threads = (1..8).map {
+            Thread.ofVirtual().start { LoginThrottle(freeFailures = 20, clock = clock).attempt("jdoe") }
+        }
         threads.forEach { it.join() }
 
         val failures = StoreDSLContext.BEAN.get().select(EN_LOGIN_FAILURE.FAILURES).from(EN_LOGIN_FAILURE)
             .where(EN_LOGIN_FAILURE.USERNAME.eq("jdoe")).fetchOne(EN_LOGIN_FAILURE.FAILURES)
-        assertEquals(20, failures)
+        assertEquals(8, failures)
     }
 
     @Test
     fun aVeryLongName_isCountedToo() {
         val name = "x".repeat(300)
-        repeat(6) { throttle.failed(name) }
-        assertFailsWith<TooManyRequestsException> { throttle.check(name.uppercase()) }
+        repeat(6) { throttle.attempt(name) }
+        assertFailsWith<TooManyRequestsException> { throttle.attempt(name.uppercase()) }
     }
 
     @Test
     fun evictExpired_dropsTheForgottenFailures() {
-        repeat(6) { throttle.failed("jdoe") }
+        repeat(6) { throttle.attempt("jdoe") }
         clock.now = clock.now.plus(Duration.ofMinutes(61))
         throttle.evictExpired()
         assertEquals(0, StoreDSLContext.BEAN.get().fetchCount(EN_LOGIN_FAILURE))

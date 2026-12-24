@@ -32,7 +32,7 @@ internal object SessionApiImpls {
     fun register(registry: ApiRegistry<StoreCaller>, addressLimit: AddressRateLimit) = with(registry) {
         register(SignInChallenge, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
-            val challenge = auth().challenge(required(action.userName, "userName"))
+            val challenge = auth().challenge(required(action.userName, "userName", "who signs in"))
             SignInChallenge.Challenge(challenge.nonce, challenge.salt, challenge.iterations, challenge.expiresAt.toString())
         }
         register(SignIn, ownTransactions = true) { action ->
@@ -42,7 +42,8 @@ internal object SessionApiImpls {
             val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
             // too many failures for the account: TooManyRequestsException, which the invoker answers with the seconds
             val result = auth.login(
-                required(credentials.userName, "userName"), required(credentials.proof, "proof"), required(credentials.nonce, "nonce"),
+                required(credentials.userName, "userName", CREDENTIALS), required(credentials.proof, "proof", CREDENTIALS),
+                required(credentials.nonce, "nonce", CREDENTIALS),
                 persistent = true,
             ) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
@@ -51,14 +52,14 @@ internal object SessionApiImpls {
             addressLimit.check(clientAddress)
             val auth = auth()
             val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
-            val result = auth.loginWithPersistentToken(required(action.token, "token")) ?: throw invalidCredentials()
+            val result = auth.loginWithPersistentToken(required(action.token, "token", "the token")) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
         }
         register(SessionRenew, ownTransactions = true) { action ->
             addressLimit.check(clientAddress)
             val auth = auth()
             val keys = signKeysOf(auth) // before a session is opened: one opened and not handed out would stay
-            val result = auth.refresh(required(action.token, "token")) ?: throw invalidCredentials()
+            val result = auth.refresh(required(action.token, "token", "the token")) ?: throw invalidCredentials()
             signedIn(auth, keys, result)
         }
         register(SignOut, ownTransactions = true) { action ->
@@ -104,6 +105,9 @@ internal object SessionApiImpls {
 
     private fun invalidCredentials() = ApiException(SessionStructs.Error.INVALID_CREDENTIALS)
 
-    private fun required(value: String, name: String): String =
-        value.ifBlank { throw ApiException(Api.Error.INVALID_INPUT, "$name is required") }
+    /** [value], which the request must have: blank, it is refused naming the field and [what] it belongs to. */
+    private fun required(value: String, name: String, what: String): String =
+        value.ifBlank { throw ApiException(Api.Error.INVALID_INPUT, "The field '$name' of $what is required") }
+
+    private const val CREDENTIALS = "the credentials"
 }

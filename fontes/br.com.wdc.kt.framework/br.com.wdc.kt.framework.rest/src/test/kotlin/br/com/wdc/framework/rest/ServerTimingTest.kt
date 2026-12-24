@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class ServerTimingTest {
 
-    private val total = Regex("""total;dur=\d+\.\d""")
+    private val total = Regex("""total;dur=\d+\.\d{3}""")
 
     private fun api(block: RestApi.Builder.() -> Unit) = RestApi {
         block()
@@ -36,7 +36,7 @@ class ServerTimingTest {
     fun on_totalOnSuccess() {
         RestTestServer(api { serverTiming() }).use { server ->
             val header = server.client().get("/plain").header("Server-Timing")!!
-            assertTrue(Regex("""^total;dur=\d+\.\d$""").matches(header), header)
+            assertTrue(Regex("""^total;dur=\d+\.\d{3}$""").matches(header), header)
         }
     }
 
@@ -44,7 +44,7 @@ class ServerTimingTest {
     fun routeMeasures_comeBeforeTotal_inRegistrationOrder_withoutNamesByDefault() {
         RestTestServer(api { serverTiming() }).use { server ->
             val header = server.client().get("/measured").header("Server-Timing")!!
-            assertTrue(Regex("""^db;dur=2\.5, action;dur=\d+\.\d, total;dur=\d+\.\d$""").matches(header), header)
+            assertTrue(Regex("""^db;dur=2\.500, action;dur=\d+\.\d{3}, total;dur=\d+\.\d{3}$""").matches(header), header)
         }
     }
 
@@ -53,7 +53,7 @@ class ServerTimingTest {
         RestTestServer(api { serverTiming { names = true } }).use { server ->
             val header = server.client().get("/measured").header("Server-Timing")!!
             assertTrue(
-                Regex("""^db;desc="OrderQuery";dur=2\.5, action;desc="CreateOrderAction";dur=\d+\.\d, total;dur=\d+\.\d$""").matches(header),
+                Regex("""^db;desc="OrderQuery";dur=2\.500, action;desc="CreateOrderAction";dur=\d+\.\d{3}, total;dur=\d+\.\d{3}$""").matches(header),
                 header,
             )
         }
@@ -65,7 +65,7 @@ class ServerTimingTest {
             val response = server.client().get("/fails")
             assertEquals(500, response.status)
             val header = response.header("Server-Timing")!!
-            assertTrue(Regex("""^action;dur=1\.0, total;dur=\d+\.\d$""").matches(header), header)
+            assertTrue(Regex("""^action;dur=1\.000, total;dur=\d+\.\d{3}$""").matches(header), header)
         }
     }
 

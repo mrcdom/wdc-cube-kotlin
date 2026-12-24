@@ -16,7 +16,6 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 import br.com.wdc.store.domain.security.IntentSignKeys
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ScheduledExecutorService
@@ -44,9 +43,6 @@ class AuthenticationServiceImpl(
     companion object {
         private val LOG = Log.getLogger("AuthenticationServiceImpl")
         private const val HMAC_ALGORITHM = "HmacSHA256"
-
-        /** The width of `EN_AUTH_NONCE.USERNAME`. */
-        private const val MAX_NONCE_USER = 100
     }
 
     // before the cache: it starts hearing the other instances as it is made, and what it hears goes to these lists
@@ -286,12 +282,7 @@ class AuthenticationServiceImpl(
      * Whom a nonce is made for: the login's key, or its digest when the key is longer than the nonce's column — a name
      * no user can have (a login that long is refused where it is written), which still gets a challenge like any other.
      */
-    private fun nonceUser(userName: String): String {
-        val key = LoginKey.of(userName)
-        if (key.length <= MAX_NONCE_USER) return key
-        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(StandardCharsets.UTF_8))
-        return "#" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-    }
+    private fun nonceUser(userName: String): String = LoginThrottle.storedName(userName)
 
     /** A made-up salt for a user that does not exist: the same for the same name, unrelated to any real one. */
     private fun decoySalt(userName: String): ByteArray =

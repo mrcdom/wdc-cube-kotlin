@@ -41,6 +41,44 @@ class Cors private constructor(private val options: CorsOptions, private val exp
         }
 
         private val DEFAULT_PORTS = mapOf("http" to 80, "https" to 443)
+
+        /**
+         * Why [entry] cannot be an allowed origin, or null when it can. An entry is an origin, `scheme://host[:port]`,
+         * or a host alone, taken as https; `*.` before the host stands for its subdomains, on https at its default
+         * port. A path, a query, a fragment or a user is refused: the browser's `Origin` never has them, so such an
+         * entry would match nothing, and `https://x/admin` would read as narrower than the whole origin it allows.
+         */
+        fun refusalOf(entry: String): String? {
+            val withScheme = if ("://" in entry) entry else "https://$entry"
+            if (parse(withScheme, asEntry = true) != null) return null
+            // read leniently, it is an origin with something after it: that is what is wrong, wildcard or not
+            return if ("://*." in withScheme && parse(withScheme) == null) {
+                "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
+            } else {
+                "Not a valid origin: '$entry' (an origin is scheme://host[:port], with no path, query, fragment or user)"
+            }
+        }
+
+        private fun parse(text: String, asEntry: Boolean = false): Origin? {
+            if (text == "null") return null
+            // "*." is not a valid host for URI: parse a stand-in and put the wildcard back
+            val wildcard = "://*." in text
+            val uri = runCatching { URI(if (wildcard) text.replace("://*.", "://wildcard.") else text) }.getOrNull()
+                ?: return null
+            val scheme = uri.scheme?.lowercase() ?: return null
+            val host = uri.host?.lowercase() ?: return null
+            if (asEntry && (!uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null ||
+                    uri.rawUserInfo != null)
+            ) {
+                return null
+            }
+            // a scheme with no default port (an app's own, like tauri://) and no port written: -1, compared as is
+            val port = if (uri.port >= 0) uri.port else DEFAULT_PORTS[scheme] ?: -1
+            // a wildcard stands for subdomains on https, at its default port: "http://*.x" would let anyone on the
+            // network answer as one of them, and a port pins what the wildcard leaves open
+            if (wildcard && (scheme != "https" || uri.port >= 0)) return null
+            return Origin(scheme, if (wildcard) "*." + host.removePrefix("wildcard.") else host, port)
+        }
     }
 
     /** An origin as its parts; [host] may start with `*.` (any subdomain) in an allowed origin. */
@@ -53,11 +91,8 @@ class Cors private constructor(private val options: CorsOptions, private val exp
     }
 
     private val allowed: List<Origin> = options.origins.map { entry ->
-        val withScheme = if ("://" in entry) entry else "https://$entry"
-        parse(withScheme) ?: throw IllegalArgumentException(
-            if ("://*." in withScheme) "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
-            else "Not a valid origin: '$entry'",
-        )
+        refusalOf(entry)?.let { throw IllegalArgumentException(it) }
+        parse(if ("://" in entry) entry else "https://$entry", asEntry = true)!!
     }
 
     init {
@@ -82,6 +117,9 @@ class Cors private constructor(private val options: CorsOptions, private val exp
     }
 
     private fun handle(ctx: Context) {
+        // the answer depends on the Origin, unless any origin may read it: a shared cache keeps one copy per Origin,
+        // the copy for a request without one included, which another page's request must not be served
+        if (!options.anyOrigin) ctx.header("Vary", "Origin")
         val originHeader = ctx.header("Origin") ?: return
         val origin = parse(originHeader) ?: return
         if (isSameOrigin(ctx, origin)) return
@@ -104,7 +142,6 @@ class Cors private constructor(private val options: CorsOptions, private val exp
             if (requested && options.maxAge >= 0) ctx.header("Access-Control-Max-Age", options.maxAge.toString())
         }
         ctx.header("Access-Control-Allow-Origin", allowOrigin)
-        ctx.header("Vary", "Origin")
         if (options.allowCredentials) ctx.header("Access-Control-Allow-Credentials", "true")
         if (exposedHeaders.isNotEmpty()) ctx.header("Access-Control-Expose-Headers", exposedHeaders.joinToString(","))
     }
@@ -123,20 +160,5 @@ class Cors private constructor(private val options: CorsOptions, private val exp
         } else {
             authority to null
         }
-    }
-
-    private fun parse(text: String): Origin? {
-        if (text == "null") return null
-        // "*." is not a valid host for URI: parse a stand-in and put the wildcard back
-        val wildcard = "://*." in text
-        val uri = runCatching { URI(if (wildcard) text.replace("://*.", "://wildcard.") else text) }.getOrNull() ?: return null
-        val scheme = uri.scheme?.lowercase() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        // a scheme with no default port (an app's own, like tauri://) and no port written: -1, compared as is
-        val port = if (uri.port >= 0) uri.port else DEFAULT_PORTS[scheme] ?: -1
-        // a wildcard stands for subdomains on https, at its default port: "http://*.x" would let anyone on the network
-        // answer as one of them, and a port pins what the wildcard leaves open
-        if (wildcard && (scheme != "https" || uri.port >= 0)) return null
-        return Origin(scheme, if (wildcard) "*." + host.removePrefix("wildcard.") else host, port)
     }
 }

@@ -174,7 +174,7 @@ To carry the context into a coroutine launched outside the pipeline, use `reques
 
 ## CORS, compression and body limit
 
-- `cors { anyOrigin() | allowOrigins(…); allowCredentials; reflectClientOrigin; maxAge; allowMethods; exposedHeaders }` answers the preflight before the routes and security, with 204 and the methods the server takes (`allowMethods`, by default `GET, POST, PUT, PATCH, DELETE, OPTIONS`), not the one the browser asked for. A preflight carries `Access-Control-Max-Age`: `maxAge` seconds, 600 unless set (negative: not sent). An origin without a scheme means `https://`; `*.example.com` allows the subdomains, on `https` with no port written only (any other wildcard is refused when CORS is installed); the port is part of the origin. A request from the server's own origin (the `Origin` matches the `Host`) is not a CORS request and passes untouched; one from an origin not allowed is answered without the CORS headers (the browser hides the answer from the page), not refused. `anyOrigin()` with `allowCredentials` is a configuration error: use `reflectClientOrigin`.
+- `cors { anyOrigin() | allowOrigins(…); allowCredentials; reflectClientOrigin; maxAge; allowMethods; exposedHeaders }` answers the preflight before the routes and security, with 204 and the methods the server takes (`allowMethods`, by default `GET, POST, PUT, PATCH, DELETE, OPTIONS`), not the one the browser asked for. A preflight carries `Access-Control-Max-Age`: `maxAge` seconds, 600 unless set (negative: not sent). An origin without a scheme means `https://`; `*.example.com` allows the subdomains, on `https` with no port written only; the port is part of the origin. An entry is an origin, `scheme://host[:port]`: one with a path, a query, a fragment or a user, or a wildcard otherwise, is refused when CORS is installed, saying why (`Cors.refusalOf`, which a configuration can call as it reads its entries). Every answer carries `Vary: Origin`, unless `anyOrigin()`: a shared cache keeps one copy per origin, the one asked without `Origin` included. A request from the server's own origin (the `Origin` matches the `Host`) is not a CORS request and passes untouched; one from an origin not allowed is answered without the CORS headers (the browser hides the answer from the page), not refused. `anyOrigin()` with `allowCredentials` is a configuration error: use `reflectClientOrigin`.
 - `Cors.install(config) { … }` does the same on a Javalin server without a `RestApi` (pages, WebSocket hosts).
 - `compression { gzipLevel; minSize; mimeTypes }` uses gzip. The default `minSize` is 2 KB, as in Spring Boot.
 - `maxRequestSize = bytes`: a larger body gets 413.
@@ -186,7 +186,7 @@ To carry the context into a coroutine launched outside the pipeline, use `reques
 ```kotlin
 serverTiming { names = false }   // names = true adds desc="…"; in production, don't expose internal names
 post("/order") { call -> call.timed("action", "CreateOrderAction") { createOrder(call.body()) } }
-// Server-Timing: action;dur=12.3, total;dur=15.8
+// Server-Timing: action;dur=12.345, total;dur=15.802
 ```
 
 `call.timing(name, nanos, desc)` records an already measured duration; it is a plain function, which the route can pass along (`call::timing`). With `cors { … }`, `Server-Timing` enters the `exposedHeaders` on its own.

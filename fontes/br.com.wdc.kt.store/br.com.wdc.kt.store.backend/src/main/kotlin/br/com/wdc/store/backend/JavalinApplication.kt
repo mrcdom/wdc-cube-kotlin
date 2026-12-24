@@ -48,6 +48,10 @@ class JavalinApplication(
             require(!(allowAll && allowCredentials)) {
                 "server.cors.allowAll does not combine with server.cors.allowCredentials: any site's page could act as the user"
             }
+            // refused here, naming the key, before the server says which origins it allows
+            for (host in allowedHosts) {
+                Cors.refusalOf(host)?.let { throw IllegalArgumentException("server.cors.allowedHosts: $it") }
+            }
         }
 
         companion object {
@@ -369,7 +373,7 @@ class JavalinApplication(
                     val gzFile = File(contextBaseDir, "$requestedPath.gz")
                     if (gzFile.isFile) {
                         ctx.header("Content-Encoding", "gzip")
-                        ctx.header("Vary", "Accept-Encoding")
+                        ctx.header("Vary", varyAlso(ctx.res().getHeader("Vary"), "Accept-Encoding"))
                         ctx.result(gzFile.inputStream())
                         LOG.debug("Serving pre-compressed: /{}/{}", context, requestedPath)
                         return@get
@@ -457,6 +461,10 @@ class JavalinApplication(
         )
     }
 }
+
+/** [vary] with [name] added, not put in its place: CORS writes `Origin` there first, and a cache needs both. */
+internal fun varyAlso(vary: String?, name: String): String =
+    if (vary.isNullOrBlank()) name else if (vary.split(',').any { it.trim().equals(name, ignoreCase = true) }) vary else "$vary, $name"
 
 /**
  * The file a request for [requestedPath] under a deployed context names, or `null` when there is none: no such file,

@@ -28,8 +28,8 @@ class AppConfig private constructor(
     }
 
     /**
-     * A list of strings: `["a", "b"]` on one line (a value that is not between brackets is a list of one). Empty when
-     * the key is missing.
+     * A list of strings: `["a", "b"]` on one line, or `a, b` without the brackets; each item may be in double or single
+     * quotes. Empty when the key is missing.
      */
     fun getList(key: String): List<String> = parseList(properties[key])
 
@@ -66,9 +66,16 @@ class AppConfig private constructor(
 
         internal fun parseList(value: String?): List<String> {
             val text = value?.trim() ?: return emptyList()
-            val items = if (text.startsWith("[") && text.endsWith("]")) text.substring(1, text.length - 1).split(",") else listOf(text)
-            return items.map { it.trim().removeSurrounding("\"") }.filter { it.isNotEmpty() }
+            val inside = if (text.startsWith("[") && text.endsWith("]")) text.substring(1, text.length - 1) else text
+            return inside.split(",").map { unquoted(it.trim()) }.filter { it.isNotEmpty() }
         }
+
+        private fun unquoted(item: String): String =
+            if (item.length >= 2 && (item[0] == '"' || item[0] == '\'') && item.last() == item[0]) {
+                item.substring(1, item.length - 1)
+            } else {
+                item
+            }
 
         internal fun parseToml(content: String): Map<String, String> {
             val result = LinkedHashMap<String, String>()

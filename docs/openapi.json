@@ -50,7 +50,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -141,7 +141,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -241,7 +241,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -324,7 +324,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -431,7 +431,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -522,7 +522,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -613,7 +613,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -704,7 +704,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -795,7 +795,7 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -857,7 +857,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -933,7 +933,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1040,7 +1040,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1156,7 +1156,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }

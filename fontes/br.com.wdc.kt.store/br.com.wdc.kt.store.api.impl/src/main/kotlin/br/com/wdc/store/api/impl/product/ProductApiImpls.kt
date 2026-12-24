@@ -29,7 +29,7 @@ object ProductApiImpls {
     fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
         register(ProductListQuery) { action ->
             val limit = action.limit ?: RowCap.MAX_ROWS
-            if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit is 1 to ${RowCap.MAX_ROWS}")
+            if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit from 1 to ${RowCap.MAX_ROWS}")
             val projection = Product().apply {
                 id = ProjectionValues.i64
                 name = ProjectionValues.str
@@ -55,7 +55,7 @@ object ProductApiImpls {
         }
         register(ProductPricesQuery) { action ->
             val ids = action.productIds.toSet()
-            if (ids.size > RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "At most ${RowCap.MAX_ROWS} products at once")
+            if (ids.size > RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "At most ${RowCap.MAX_ROWS} products")
             if (ids.isEmpty()) return@register emptyList()
             val projection = Product().apply {
                 id = ProjectionValues.i64

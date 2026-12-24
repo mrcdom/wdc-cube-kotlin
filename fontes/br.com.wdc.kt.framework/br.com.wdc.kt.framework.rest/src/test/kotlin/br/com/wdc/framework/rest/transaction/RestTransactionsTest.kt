@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.h2.jdbcx.JdbcDataSource
 
 class RestTransactionsTest {
@@ -96,6 +97,11 @@ class RestTransactionsTest {
         assertEquals(500, server.client().header("X-Client-Id", "c1").post("/rows/1").status)
         assertEquals(500, server.client().header("X-Request-Id", "call-1").post("/rows/1").status)
         assertEquals(400, client.header("X-Request-Id", "x".repeat(65)).post("/rows/3").status)
+        // and so does a caller with no owner, who is not deduplicated but is told the id is not one
+        val ownerless = server.client().header("X-Request-Id", "x".repeat(65)).post("/rows/3")
+        assertEquals(400, ownerless.status)
+        assertTrue("X-Request-Id is longer than 64" in ownerless.body, ownerless.body)
+        assertEquals(listOf(1, 2, 1001, 1002), ids(), "neither was carried out")
     }
 
     @Test

@@ -74,12 +74,17 @@ class RestTransactions {
     suspend fun <T> once(request: RequestContext, write: suspend () -> T): T {
         val writes = idempotentWrites ?: return write()
         // a call that names no id runs as it comes, and its client id is not read
-        if (request.header(requestHeader).isNullOrBlank()) return write()
+        val requestId = request.header(requestHeader)?.trim()
+        if (requestId.isNullOrEmpty()) return write()
+        // refused before the owner is read, whoever sends it, naming the header
+        if (requestId.length > IdempotentWrites.MAX_ID_LENGTH) {
+            throw RequestParameterException(requestHeader, "$requestHeader is longer than ${IdempotentWrites.MAX_ID_LENGTH}")
+        }
         val query = queryText(request.http.queryParamMap())
         val body = if (request.principal == null) "\nbody:" + digest(request.http.bodyAsBytes()) else ""
         return writes.once(
             ownerKey = ownerKey(request),
-            requestId = request.header(requestHeader),
+            requestId = requestId,
             call = request.method + " " + request.path + query + body,
             write = write,
         )

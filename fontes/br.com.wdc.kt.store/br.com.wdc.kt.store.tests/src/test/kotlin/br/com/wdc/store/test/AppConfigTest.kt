@@ -106,13 +106,15 @@ class AppConfigTest {
     }
 
     @Test
-    fun aList_isReadFromOneLine_andAValueOutsideBracketsIsAListOfOne() {
+    fun aList_isReadFromOneLine_withOrWithoutBrackets_inEitherQuotes() {
         val config = configOf(
             """
             [cluster]
             peers = [ "ws://a:1/cluster", "ws://b:2/cluster" ,, "" ]
             one = "ws://only:1/cluster"
             bare = [a, b]
+            commas = "https://a.example, https://b.example"
+            single = ['x', "y"]
             none = []
             """.trimIndent(),
         )
@@ -120,6 +122,8 @@ class AppConfigTest {
         assertEquals(listOf("ws://a:1/cluster", "ws://b:2/cluster"), config.getList("cluster.peers"), "empty items are left out")
         assertEquals(listOf("ws://only:1/cluster"), config.getList("cluster.one"))
         assertEquals(listOf("a", "b"), config.getList("cluster.bare"))
+        assertEquals(listOf("https://a.example", "https://b.example"), config.getList("cluster.commas"))
+        assertEquals(listOf("x", "y"), config.getList("cluster.single"))
         assertEquals(emptyList(), config.getList("cluster.none"))
         assertEquals(emptyList(), config.getList("cluster.missing"))
     }

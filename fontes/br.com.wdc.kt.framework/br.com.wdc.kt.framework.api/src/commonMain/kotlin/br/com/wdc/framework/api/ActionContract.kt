@@ -340,8 +340,15 @@ class ActionRequest {
         if (param.location == ParamLocation.PATH) pathValues[param.name] = value else queryValues += param.name to value
     }
 
-    internal fun single(param: ActionParam<*>): String? =
-        if (param.location == ParamLocation.PATH) pathValues[param.name] else queryValues.lastOrNull { it.first == param.name }?.second
+    /** The one value of [param]; a query parameter of one value given more than once is refused, not guessed at. */
+    internal fun single(param: ActionParam<*>): String? {
+        if (param.location == ParamLocation.PATH) return pathValues[param.name]
+        val values = all(param)
+        if (values.size > 1) {
+            throw ApiException(Api.Error.INVALID_INPUT, "${param.name} takes one value, and got ${values.size}")
+        }
+        return values.firstOrNull()
+    }
 
     internal fun all(param: ActionParam<*>): List<String> = queryValues.filter { it.first == param.name }.map { it.second }
 

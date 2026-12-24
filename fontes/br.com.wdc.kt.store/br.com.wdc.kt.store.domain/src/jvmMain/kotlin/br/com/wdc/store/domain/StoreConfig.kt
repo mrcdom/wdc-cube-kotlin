@@ -93,7 +93,8 @@ object StoreConfig {
         fun loadConfig(): AppConfig {
             val configDir = StoreConfig.configDir ?: throw IllegalStateException("Work directory not given")
             val config = AppConfig.load(configDir.resolve(CONFIG_FILE_NAME))
-            setJwtSecret(config.get("security.jwt.secret"))
+            // trimmed, as the generated key file is read: spaces around it are not part of the secret
+            setJwtSecret(config.get("security.jwt.secret")?.trim())
             setRefreshTokenTtlDays(config.getInt("security.refresh.token.ttl.days", 7))
             setAuthRequestsPerMinute(config.getInt("security.auth.requestsPerMinute", 60))
             return config

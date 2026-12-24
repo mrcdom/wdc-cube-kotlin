@@ -134,6 +134,34 @@ class HttpOptionsTest {
     }
 
     @Test
+    fun cors_anEntryThatIsNoOrigin_isRefusedAtTheStart_sayingWhy() {
+        for (entry in listOf("https://x/", "https://x/admin", "https://u@x", "https://x?a=1", "https://x#f", "x y", "://")) {
+            val refused = assertFailsWith<IllegalArgumentException>(entry) {
+                RestTestServer(api { cors { allowOrigins(entry) } }).close()
+            }
+            assertTrue("Not a valid origin" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
+        }
+        // a wildcard with a path is told about the path, not about the wildcard
+        assertTrue("no path" in Cors.refusalOf("*.example.com/app").orEmpty(), Cors.refusalOf("*.example.com/app"))
+        assertNull(Cors.refusalOf("https://x:8443"))
+        assertNull(Cors.refusalOf("x.example"))
+    }
+
+    @Test
+    fun cors_everyAnswerVariesByOrigin_unlessAnyOriginMayReadIt() {
+        RestTestServer(api { cors { allowOrigins("https://ok.example") } }).use { server ->
+            // a shared cache keeps the copy asked without Origin apart from the one an allowed page asks for
+            assertEquals("Origin", server.client().get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", "https://evil.example").get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", "https://ok.example").get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", server.baseUrl).get("/small").header("Vary"))
+        }
+        RestTestServer(api { cors { anyOrigin() } }).use { server ->
+            assertNull(server.client().header("Origin", "https://a.example").get("/small").header("Vary"))
+        }
+    }
+
+    @Test
     fun cors_aPreflightIsKeptTenMinutes_unlessSaidOtherwise() {
         RestTestServer(api { cors { anyOrigin() } }).use { server ->
             val preflight = server.client().send(

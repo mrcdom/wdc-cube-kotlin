@@ -80,8 +80,10 @@ class IdempotentWrites(
     @Suppress("UNCHECKED_CAST")
     suspend fun <T> once(ownerKey: String?, requestId: String?, call: String? = null, write: suspend () -> T): T {
         val id = requestId?.trim()
-        if (id.isNullOrEmpty() || ownerKey == null) return write()
+        if (id.isNullOrEmpty()) return write()
+        // refused whoever sends it: a caller with no owner is not deduplicated, but is told its id is not one
         if (id.length > MAX_ID_LENGTH) throw InvalidRequestException("The request id is longer than $MAX_ID_LENGTH characters")
+        if (ownerKey == null) return write()
         sweep()
         val key = "$ownerKey\n$id" + (call?.let { "\n" + bounded(it) } ?: "")
         while (true) {

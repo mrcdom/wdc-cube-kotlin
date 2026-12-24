@@ -166,6 +166,6 @@ private fun operationIdOf(contract: ActionContract<*, *, *>): String =
     contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
 
 private val SERVER_TIMING: Map<String, Any?> = mapOf(
-    "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.5`",
+    "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
     "schema" to mapOf("type" to "string"),
 )

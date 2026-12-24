@@ -155,6 +155,16 @@ class ActionContractTest {
     }
 
     @Test
+    fun aQueryParameterOfOneValue_givenTwice_isRefused_notGuessedAt() {
+        val twice = ActionRequest().apply { queryValue("item", "pen"); queryValue("item", "ink") }
+        val refused = assertFailsWith<ApiException> { OrdersQuery.read(twice) }
+        assertEquals(Api.Error.INVALID_INPUT, refused.error)
+        assertEquals("item takes one value, and got 2", refused.message)
+        val list = ActionRequest().apply { queryValue("id", "1"); queryValue("id", "2") }
+        assertEquals(listOf(1L, 2L), OrdersQuery.read(list).ids, "a list parameter takes them all")
+    }
+
+    @Test
     fun aRequestTheContractCannotRead_isInvalidInput() {
         val request = ActionRequest().apply { pathValue("orderId", "forty-two") }
         assertEquals(Api.Error.INVALID_INPUT, assertFailsWith<ApiException> { OrderQuery.read(request) }.error)

@@ -41,7 +41,9 @@ object PurchaseApiImpls {
     }
 
     private suspend fun page(userId: Long, action: PurchasesPageQuery): PurchasePage {
-        RowCap.checkPage(action.page, action.pageSize)
+        if (action.page < 0 || action.pageSize !in 1..RowCap.MAX_ROWS) {
+            throw ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to ${RowCap.MAX_ROWS}")
+        }
         val product = Product().apply { name = ProjectionValues.str }
         val item = PurchaseItem().apply {
             price = ProjectionValues.f64

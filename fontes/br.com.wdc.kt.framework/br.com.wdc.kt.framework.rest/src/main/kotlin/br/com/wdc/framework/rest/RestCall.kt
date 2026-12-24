@@ -129,9 +129,14 @@ class RestCall internal constructor(
 
     fun pathUuid(name: String): UUID = convert(name, path(name), "UUID") { UUID.fromString(it) }
 
-    // :: Query — `query*` returns `null` if absent or empty; `required*` requires it.
+    // :: Query — `query*` returns `null` if absent or empty; `required*` requires it. A name of one value given more
+    // than once is refused (400), not guessed at: [queries] takes them all.
 
-    fun query(name: String): String? = request.queryParam(name)?.takeIf { it.isNotEmpty() }
+    fun query(name: String): String? {
+        val values = http.queryParams(name)
+        if (values.size > 1) throw RequestParameterException(name, "$name takes one value, and got ${values.size}")
+        return values.firstOrNull()?.takeIf { it.isNotEmpty() }
+    }
 
     fun queries(name: String): List<String> = http.queryParams(name)
 
