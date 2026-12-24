@@ -1,8 +1,8 @@
 /** The channel key of the newest handshake. */
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import type { ChannelCrypto, ChannelKey, KeyAgreement } from '../src/ChannelCrypto'
-import { DataSecurity } from '../src/DataSecurity'
+import { DataSecurity, KEY_TIMEOUT_MS } from '../src/DataSecurity'
 
 /** Key agreements whose derivation waits to be released, each giving a key named after it. */
 function slowCrypto() {
@@ -37,11 +37,27 @@ describe('data security', () => {
     const current = security.completeHandshake('server2', 'app')
 
     pending[1].release()
-    await current
+    expect(await current).toBe(true)
     pending[0].release()
-    // the late one just returns: its socket is gone
-    await late
+    // the late one installs nothing: its socket is gone
+    expect(await late).toBe(false)
 
     expect(await security.b64Cipher('x')).toBe('key2:x')
+  })
+
+  test('a value waits for the key up to its limit, then fails', async () => {
+    vi.useFakeTimers()
+    try {
+      const { crypto } = slowCrypto()
+      const security = new DataSecurity(crypto)
+      await security.startHandshake()
+
+      const ciphered = security.b64Cipher('x')
+      const failed = expect(ciphered).rejects.toThrow('the key handshake did not complete')
+      await vi.advanceTimersByTimeAsync(KEY_TIMEOUT_MS)
+      await failed
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

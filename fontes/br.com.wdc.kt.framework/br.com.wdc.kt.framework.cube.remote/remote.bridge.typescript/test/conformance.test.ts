@@ -182,13 +182,7 @@ class ClientRunner {
       if (!made) throw new Error('no channel cryptography for this page')
       // a browser that cannot make the connection's key pair, whatever the cryptography
       const channelCrypto: ChannelCrypto =
-        keyPairFails === true
-          ? {
-              newKeyAgreement: () => Promise.reject(new Error('no key pair')),
-              hkdfSha256: (ikm, salt, info, length) => made.hkdfSha256(ikm, salt, info, length),
-              importKey: (raw) => made.importKey(raw),
-            }
-          : made
+        keyPairFails === true ? { newKeyAgreement: () => Promise.reject(new Error('no key pair')) } : made
       const app = (this.app = new ScopeCoordinator('~cf:', { channelCrypto }))
       started.push(app)
       for (const [scope, entries] of Object.entries(kept ?? {})) {

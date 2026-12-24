@@ -177,7 +177,7 @@ export class ScopeCoordinator {
           console.warn('Remote bridge: the host answered no session id')
         }
       } catch (error) {
-        CAUTHED(error)
+        console.warn('Remote bridge: could not get a session id', error)
       }
       await new Promise((resolve) => setTimeout(resolve, wait))
     }

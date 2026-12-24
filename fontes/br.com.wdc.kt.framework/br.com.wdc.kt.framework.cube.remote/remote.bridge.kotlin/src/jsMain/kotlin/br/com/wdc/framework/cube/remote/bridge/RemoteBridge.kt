@@ -449,7 +449,7 @@ internal class BridgeKeysGuard(private val store: ClientStorage, private val nam
 
     private fun isBridgeKey(key: String): Boolean {
         if (namespace + key !in RemoteBridge.BRIDGE_KEYS) return false
-        console.warn("[storage] the session scope may not write the bridge's own key: $key")
+        console.warn("Remote bridge: the session scope may not write the bridge's own key: $key")
         return true
     }
 

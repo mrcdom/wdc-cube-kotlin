@@ -98,7 +98,7 @@ export abstract class WebClientStorage implements ClientStorage {
   /** The bridge's own keys are not the application's to write: refused, with a warning. */
   private isBridgeKey(key: string): boolean {
     if (!this.bridgeKeys.has(this.namespace + key)) return false
-    console.warn(`[storage] the session scope may not write the bridge's own key: ${key}`)
+    console.warn(`Remote bridge: the session scope may not write the bridge's own key: ${key}`)
     return true
   }
 

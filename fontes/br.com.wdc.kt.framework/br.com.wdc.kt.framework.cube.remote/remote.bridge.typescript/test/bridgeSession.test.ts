@@ -494,3 +494,81 @@ test('a page stops once: the first reason stays, and the activity indicator and 
   expect(scope.submitting).toBe(false)
   expect(scope.error).toBeUndefined()
 })
+
+test('a tab with no session id asks the host for its own: two pages that start at once get two', async () => {
+  const first = newApp()
+  sessionStorage.clear() // the other tab's session storage
+  const second = newApp()
+  first.onStart()
+  second.onStart()
+  await waitFor(() => FakeWebSocket.instances.length >= 2 || null)
+
+  expect(first.id).not.toBe('')
+  expect(second.id).not.toBe('')
+  expect(first.id).not.toBe(second.id)
+  expect(FakeWebSocket.instances.map((socket) => socket.url)).toEqual([
+    expect.stringContaining(`/dispatcher/${first.id}`),
+    expect.stringContaining(`/dispatcher/${second.id}`),
+  ])
+})
+
+test('a handshake that could not be sent does not stop the page: the connection is tried again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  first.send = () => {
+    throw new Error('the socket refused the message')
+  }
+  first.hostOpen()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(app.outdated).toBe(false)
+
+  first.hostClose(1006)
+  const second = await waitFor(() => FakeWebSocket.latest() !== first && FakeWebSocket.latest(), 5000)
+  await connect(app, second)
+  expect(app.outdated).toBe(false)
+})
+
+test('a page that stops in the middle of a reconnection alerts why, without the attempt; a later reason changes nothing', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+
+  first.hostClose(1006)
+  expect(browserScope(app)).toHaveProperty('error')
+
+  // the reconnection's socket: another tab took the session over before it opened
+  const second = await waitFor(() => FakeWebSocket.latest() !== first && FakeWebSocket.latest(), 5000)
+  expect(browserScope(app)).toHaveProperty('error')
+  second.hostClose(4004)
+
+  const takenOver = { id: CLIENT_ALERT_ID, args: [TAKEN_OVER_MESSAGE] }
+  expect(app.outdated).toBe(true)
+  expect(browserScope(app)).not.toHaveProperty('error')
+  expect(browserScope(app).alertMessage).toEqual(takenOver)
+  expect(app.reconnectController.reconnectHandler).toBe(0)
+
+  app.stop('outdated')
+  expect(browserScope(app).alertMessage).toEqual(takenOver)
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  expect(FakeWebSocket.instances).toHaveLength(2)
+  expect(browserScope(app)).not.toHaveProperty('error')
+})
+
+test("a view the host released is found no more; the browser's view is never dropped", () => {
+  const app = newApp()
+  app.applyScopes([{ '#': 'aaaaaaaaaaaa:1', name: 'A' } as { '#': string }])
+  expect(app.findView('aaaaaaaaaaaa:1')?.getScope()).toEqual({ '#': 'aaaaaaaaaaaa:1', name: 'A' })
+
+  app.viewGarbageCollector.released(['aaaaaaaaaaaa:1', BROWSER_VSID])
+  expect(app.findView('aaaaaaaaaaaa:1')).toBeNull()
+  expect(app.findView(BROWSER_VSID)).not.toBeNull()
+
+  app.viewGarbageCollector.mount(BROWSER_VSID)
+  app.viewGarbageCollector.released([BROWSER_VSID])
+  app.viewGarbageCollector.unmount(BROWSER_VSID)
+  expect(app.findView(BROWSER_VSID)).not.toBeNull()
+})

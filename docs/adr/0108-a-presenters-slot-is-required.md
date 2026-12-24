@@ -21,7 +21,7 @@ The keys still declared it as `ScopeSlot?`, and each presenter of the Store hand
   - an event of a presenter: `onActionFailure`, by default the unexpected-error alert, which the Store logs and shows;
   - a host's `launchNavigation` (the first navigation, an address the browser changes): the same alert, through `launchAction`;
   - the start of a remote session: the error log, and the session is not made (the socket closes with 1011);
-  - a remote browser's start or history event: a warning in the log, and no alert.
+  - a remote browser's start or history event: a warning in the log, and no alert (since [0111](0111-a-failed-browser-navigation-is-shown.md), the alert).
 - `OwnerSlotTest.aNavigationThatOffersNoSlot_failsNamingThePlace` checks the error and its text for the sign-in, the Home, the product, the cart and the receipt, by applying each presenter without a slot.
 - A test that runs `applyParameters` on its own offers a slot, as a parent would.
 - The point of [0095](0095-the-store-takes-the-better-form.md) that the sign-in returns whether it has a slot no longer holds.

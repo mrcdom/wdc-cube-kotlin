@@ -76,7 +76,7 @@ class DispatcherController(
             // a message of a socket already closed finds no connection
             val connection = connections[ctx.sessionId()] ?: return
             dispatcher.received(ctx.pathParam("id"), connection, ctx.message())
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             LOG.error("Error during WebSocket message", e)
         }
     }

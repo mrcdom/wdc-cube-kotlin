@@ -1,7 +1,7 @@
 import { type ChannelCrypto, type ChannelKey, type KeyAgreement, defaultChannelCrypto } from './ChannelCrypto.js'
 
 /** How long a value waits for a handshake to complete before ciphering fails. */
-const KEY_TIMEOUT_MS = 15_000
+export const KEY_TIMEOUT_MS = 15_000
 
 type Deferred = {
   promise: Promise<ChannelKey>

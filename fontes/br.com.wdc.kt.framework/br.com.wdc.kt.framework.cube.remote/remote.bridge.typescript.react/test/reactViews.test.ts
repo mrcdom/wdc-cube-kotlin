@@ -35,7 +35,7 @@ test("a view the host released can't be bound: its scope is not made again", () 
 
   app.viewGarbageCollector.released(['aaaaaaaaaaaa:1'])
 
-  expect(() => views.bindView('aaaaaaaaaaaa:1')).toThrow()
+  expect(() => views.bindView('aaaaaaaaaaaa:1')).toThrow(/released/)
   expect(app.findView('aaaaaaaaaaaa:1')).toBeNull()
 })
 

@@ -75,21 +75,20 @@ class RemoteBrowserPresenter(
         }
     }
 
+    /**
+     * A start that fails shows the alert of an unexpected error, as a failed event does: the navigation was already
+     * undone, and the page still draws what it has, the root and the alert.
+     */
     private suspend fun start(path: String?) {
         try {
             session.safeGo(path)
         } catch (e: Exception) {
-            LOG.warn("onStart", e)
+            app.alertUnexpectedError(LOG, "The page's start failed", e)
+        } finally {
+            session.updateAllViews()
         }
-        // a start that failed still draws what the page has: the root and an alert of the failure, if one came
-        session.updateAllViews()
     }
 
-    private suspend fun goTo(path: String?) {
-        try {
-            session.safeGo(path)
-        } catch (e: Exception) {
-            LOG.warn("onHistoryChanged", e)
-        }
-    }
+    /** A move of the browser's history: a failure reaches the event's guard, which shows the alert. */
+    private suspend fun goTo(path: String?) = session.safeGo(path)
 }

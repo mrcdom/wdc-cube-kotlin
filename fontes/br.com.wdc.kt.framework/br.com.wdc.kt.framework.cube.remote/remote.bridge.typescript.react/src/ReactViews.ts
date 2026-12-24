@@ -34,7 +34,7 @@ export class ReactViews {
     const coordinator = this.coordinator
     const viewBinding = coordinator.findView(vsid)
     if (!viewBinding) {
-      throw new Error(`Missing View Scope for id(${vsid})`)
+      throw new Error(`No scope for the view ${vsid}: the host released it`)
     }
 
     // a hook as a method of the coordinator's view class: called only from function components, in the same order
