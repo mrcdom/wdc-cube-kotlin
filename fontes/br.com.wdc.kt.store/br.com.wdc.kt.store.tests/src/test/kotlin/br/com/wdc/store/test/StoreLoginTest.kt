@@ -1,5 +1,8 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
@@ -144,4 +147,22 @@ class StoreLoginTest : BasePresentationTest() {
         )
         assertTrue(productsState.products!!.all { it.description == null })
     }
+
+    @Test
+    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runBlocking {
+        LoginKeys(app).flip()
+        val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
+
+        val real = app.actions
+        app.actions = object : ActionRunner {
+            override suspend fun <O> run(action: ApiAction<O>): O =
+                if (action is SignInChallenge) throw BrokenMachine() else real.run(action)
+        }
+        assertThrows(BrokenMachine::class.java) { runBlocking { loginView.scope.onEnter("admin", "admin") } }
+
+        assertFalse(loginView.scope.loading, "the fields are enabled again")
+        assertNull(app.subject)
+    }
+
+    private class BrokenMachine : Error("broken")
 }

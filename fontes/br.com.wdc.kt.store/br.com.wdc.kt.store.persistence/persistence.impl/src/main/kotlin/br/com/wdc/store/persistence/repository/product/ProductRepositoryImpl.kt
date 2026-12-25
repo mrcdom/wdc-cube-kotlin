@@ -68,13 +68,11 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
     }
 
     /**
-     * Deletes by the key ([ProductCriteria.productId]), which the other fields may only narrow: a product is a row of
-     * the catalog that purchases point at, never one of a set picked by its name or price.
+     * Deletes the products the criteria picks; a product a purchase holds is refused by the database, and the delete
+     * with it.
      */
     override suspend fun delete(criteria: ProductCriteria): Int {
-        if (!criteria.hasProductId()) {
-            throw InvalidRequestException("a product is deleted by its key (productId)")
-        }
+        requireFilter(criteria, "Product")
         val condition = conditions(EN_PRODUCT, criteria)
         // a deleted product's image goes from the cache with it: the route that serves it is public
         val ids = dsl().select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID)

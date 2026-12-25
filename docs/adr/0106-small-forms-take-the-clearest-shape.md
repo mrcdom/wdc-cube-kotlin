@@ -1,7 +1,7 @@
 # 0106. Small forms take the clearest shape
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; the rule that a user is deleted only by its key is withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md)
 
 ## Context
 

@@ -129,5 +129,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0121](0121-a-refused-session-ends-its-connection-whole.md) | A refused session ends its connection whole | Accepted |
 | [0122](0122-what-a-request-must-have-is-said-alike.md) | What a request must have is said alike | Accepted |
 | [0123](0123-one-handshake-path-the-one-a-socket-takes.md) | One handshake path, the one a socket takes | Accepted |
+| [0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md) | A repository refuses only a delete that names no row, and one limit says how long a login is | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

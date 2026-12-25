@@ -1,7 +1,7 @@
 # 0117. The Store's small forms, and what stays as it is
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; the two refusals of a delete by its key are withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md)
 
 ## Context
 

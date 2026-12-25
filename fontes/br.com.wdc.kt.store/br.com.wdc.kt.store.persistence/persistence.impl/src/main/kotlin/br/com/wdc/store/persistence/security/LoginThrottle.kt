@@ -35,20 +35,17 @@ class LoginThrottle(
 ) {
 
     internal companion object {
-        /** The width of the `USERNAME` columns (`EN_LOGIN_FAILURE`, `EN_AUTH_NONCE`): a longer name is kept by its hash. */
-        private const val MAX_KEY = 100
-
         /** How many times an attempt reads the row again when others keep changing it: then it is told to wait. */
         private const val MAX_ROUNDS = 8
 
         /**
          * How a login is kept in a `USERNAME` column: by its key, as a sign-in compares it ([LoginKey]), so every way of
-         * typing one login is that login; or, when the key is longer than the column, by its SHA-256 — `#` and 64 hex
+         * typing one login is that login; or, when the key is longer than the column ([LoginKey.MAX_LENGTH]), by its SHA-256 — `#` and 64 hex
          * digits, which no login can be (a login that long is refused where it is written).
          */
         internal fun storedName(userName: String): String {
             val key = LoginKey.of(userName)
-            if (key.length <= MAX_KEY) return key
+            if (key.length <= LoginKey.MAX_LENGTH) return key
             val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
             return "#" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         }

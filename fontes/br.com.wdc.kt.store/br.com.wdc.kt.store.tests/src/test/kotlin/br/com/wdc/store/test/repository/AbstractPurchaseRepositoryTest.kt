@@ -564,4 +564,14 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     private suspend fun ids(criteria: PurchaseCriteria): List<Long?> = repo().fetch(criteria).map { it.id }
+
+    @Test
+    fun deleteWithOnlyAGroupThatFiltersNothing_isRefused() = runBlocking {
+        // an alternative group is no criterion of the purchase: alone, and empty, it would be "no filter at all"
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(PurchaseCriteria().withAnyOf(listOf(PurchaseCriteria()))) }
+        }
+        assertEquals(2, repo().count(PurchaseCriteria()))
+        assertEquals(3, purchaseItemRepo().count(PurchaseItemCriteria()))
+    }
 }

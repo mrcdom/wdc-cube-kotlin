@@ -118,9 +118,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
     /** Removes the purchases matching the criteria and, before them, their items. */
     override suspend fun delete(criteria: PurchaseCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("delete of Purchase without any criterion")
-        }
+        requireFilter(criteria, "Purchase")
         val dsl = dsl()
         // The keys are resolved first: the criteria may depend on the items (productId), which go first.
         val ids = dsl.select(EN_PURCHASE.ID).from(EN_PURCHASE).where(conditions(EN_PURCHASE, criteria, "xpi0"))

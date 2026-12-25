@@ -196,7 +196,7 @@ class DBCreate {
                 """
                 CREATE TABLE EN_AUTH_NONCE (
                     NONCE VARCHAR(64) NOT NULL,
-                    USERNAME VARCHAR(100) NOT NULL,
+                    USERNAME VARCHAR(${LoginKey.MAX_LENGTH}) NOT NULL,
                     EXPIRES_AT TIMESTAMP NOT NULL,
                     CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
                 )""",
@@ -208,7 +208,7 @@ class DBCreate {
             conn.execute(
                 """
                 CREATE TABLE EN_LOGIN_FAILURE (
-                    USERNAME VARCHAR(100) NOT NULL,
+                    USERNAME VARCHAR(${LoginKey.MAX_LENGTH}) NOT NULL,
                     FAILURES INTEGER NOT NULL,
                     LAST_FAILURE TIMESTAMP NOT NULL,
                     CONSTRAINT PK_LOGIN_FAILURE PRIMARY KEY (USERNAME)

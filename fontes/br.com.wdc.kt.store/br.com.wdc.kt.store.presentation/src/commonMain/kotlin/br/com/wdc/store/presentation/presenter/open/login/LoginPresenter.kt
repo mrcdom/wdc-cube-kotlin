@@ -94,6 +94,11 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         val signedIn = try {
             app.signIn(userName = userName ?: "", password = password)
         } catch (caught: CancellationException) {
+            scope.loading = false
+            throw caught
+        } catch (caught: Error) {
+            // a broken machine is not the login's to explain, but the fields are not left disabled behind it
+            scope.loading = false
             throw caught
         } catch (caught: Exception) {
             scope.loading = false

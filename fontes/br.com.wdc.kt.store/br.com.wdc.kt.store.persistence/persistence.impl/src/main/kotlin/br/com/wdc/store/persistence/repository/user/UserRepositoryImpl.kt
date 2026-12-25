@@ -36,8 +36,8 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
      * letters make longer than the login itself: it has to fit too.
      */
     private fun requireLoginThatSignsIn(userName: String?) {
-        if (userName != null && (userName.length > MAX_LOGIN_LENGTH || LoginKey.of(userName).length > MAX_LOGIN_LENGTH)) {
-            throw InvalidRequestException("The login is longer than $MAX_LOGIN_LENGTH characters")
+        if (userName != null && (userName.length > LoginKey.MAX_LENGTH || LoginKey.of(userName).length > LoginKey.MAX_LENGTH)) {
+            throw InvalidRequestException("The login is longer than ${LoginKey.MAX_LENGTH} characters")
         }
     }
 
@@ -117,8 +117,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun delete(criteria: UserCriteria): Int {
-        // a user is deleted by its key: a delete by a name or a role would take whoever matched it
-        if (!criteria.userId.isSet()) throw InvalidRequestException("a user is deleted by its key (userId)")
+        requireFilter(criteria, "User")
         // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
         // refer to its row. The sessions are ended first, as on a change ([endSessionsOf]): the copies held in memory
         // and the remote views signed in as the user go too, not only the rows
@@ -156,9 +155,6 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
-        /** The width of the login in the tables a sign-in keeps it in by its key (`EN_AUTH_NONCE`, `EN_LOGIN_FAILURE`). */
-        const val MAX_LOGIN_LENGTH = 100
-
         private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)

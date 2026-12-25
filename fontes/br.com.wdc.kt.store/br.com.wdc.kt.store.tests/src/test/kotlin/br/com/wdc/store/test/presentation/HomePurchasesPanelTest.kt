@@ -325,4 +325,21 @@ class HomePurchasesPanelTest {
         val address = keys.intent.toString()
         assertTrue(address.contains("-page=" + HomeKeys.MAX_PURCHASES_PAGE), address)
     }
+
+    @Test
+    fun withNoPurchase_aPagePastTheEnd_isTheFirst() {
+        runBlocking {
+            // the seed gives jdoe no purchase: there is no page, and the panel shows the first, empty
+            LoginKeys(app).flip()
+            val login = LoginViewMock.cast(app.getRootView()!!.contentView)
+            login.scope.onEnter("jdoe", "jdoe")
+            val panel = panel()
+
+            panel.onItemSizeCapacityChanged(1)
+            panel.onPageChange(3)
+            assertEquals(0, panel.page)
+            assertTrue(panel.purchases.isEmpty())
+            assertEquals(0, panel.totalCount)
+        }
+    }
 }

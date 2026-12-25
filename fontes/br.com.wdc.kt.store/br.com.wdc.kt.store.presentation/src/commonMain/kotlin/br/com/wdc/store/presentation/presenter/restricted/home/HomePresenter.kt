@@ -31,7 +31,6 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 
@@ -340,13 +339,13 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val pageSize = purchases.pageSize
         purchasesLoad.start {
             val page = app.fetchPurchases(asked, pageSize)
-            val totalPages = max(1, ceil(page.totalItems.toDouble() / pageSize).toInt())
-            if (asked < totalPages) {
-                PurchasesPage(asked, page)
+            // the server says how many pages there are; with no purchase there are none, and the first is shown
+            val last = max(0, page.totalPages - 1)
+            if (page.page <= last) {
+                PurchasesPage(page.page, page)
             } else {
                 // the page asked for is past the end (the view capacity changed, or purchases disappeared): show the
                 // last one, with its items — the answer above is the one of the page that does not exist
-                val last = totalPages - 1
                 PurchasesPage(last, app.fetchPurchases(last, pageSize))
             }
         }

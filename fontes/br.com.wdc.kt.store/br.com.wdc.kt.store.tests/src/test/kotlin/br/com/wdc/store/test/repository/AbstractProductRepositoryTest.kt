@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.projection.ProjectionValues
@@ -514,11 +515,8 @@ abstract class AbstractProductRepositoryTest {
         repo().insert(mouse)
 
         assertEquals(1, repo().delete(ProductCriteria().withProductId(keyboard.id)))
-        // by the key only: a name, a price or a description picks no product to delete
-        assertThrows(BusinessException::class.java) {
-            runBlocking { repo().delete(ProductCriteria().also { it.name.eq("Mouse") }) }
-        }
-        assertEquals(1, repo().delete(ProductCriteria().withProductId(mouse.id).also { it.name.eq("Mouse") }))
+        // any field picks: which products a delete may take is the action's to say
+        assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("Mouse") }))
         assertEquals(4, repo().count(ProductCriteria()))
     }
 
@@ -537,5 +535,27 @@ abstract class AbstractProductRepositoryTest {
             runBlocking { repo().delete(ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)) }
         }
         assertEquals(4, repo().count(ProductCriteria()))
+    }
+
+
+    @Test
+    fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runBlocking {
+        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
+        assertNotNull(ProductImageCache["$coffeeMaker"])
+
+        // outside a transaction too: the refused delete leaves the row, and no image goes from the cache
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(ProductCriteria().withProductId(coffeeMaker)) }
+        }
+        assertNotNull(repo().fetchById(coffeeMaker, null))
+        assertNotNull(ProductImageCache["$coffeeMaker"])
+    }
+
+    @Test
+    fun anImageWrittenToNoProduct_dropsNothingFromTheCache() = runBlocking {
+        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
+
+        assertFalse(repo().updateImage(Long.MAX_VALUE, byteArrayOf(9)))
+        assertNotNull(ProductImageCache["$coffeeMaker"])
     }
 }

@@ -277,20 +277,21 @@ abstract class AbstractUserRepositoryTest {
     }
 
     @Test
-    fun delete_byAnythingButTheKey_isRefused_andDeletesNothing() = runBlocking {
-        assertThrows(BusinessException::class.java) {
-            runBlocking { repo().delete(UserCriteria().withUserName("jroe")) }
-        }
-        assertEquals(3, repo().count(UserCriteria()))
+    fun delete_byAnyField_takesTheUsersItPicks() = runBlocking {
+        // which users a delete may take is the action's to say: the repository deletes what the criteria picks
+        assertEquals(1, repo().delete(UserCriteria().withUserName("jroe")))
+        assertEquals(2, repo().count(UserCriteria()))
+        assertEquals(0, repo().count(UserCriteria().withUserName("jroe")))
     }
 
     @Test
     fun aLoginTooLongToSignInWith_isRefused_whereItWouldBeWritten() = runBlocking {
         // stored, it could never sign in: a sign-in challenge and the failed sign-ins keep at most 100 characters of it
         val tooLong = "u".repeat(101)
-        assertFailsWith<InvalidRequestException> {
+        val refused = assertFailsWith<InvalidRequestException> {
             repo().insert(User().apply { userName = tooLong; name = "Too long"; password = VERIFIER; roles = "CUSTOMER" })
         }
+        assertEquals("The login is longer than 100 characters", refused.message)
         assertFailsWith<InvalidRequestException> {
             repo().update(User().apply { id = DBReset.JOHN_DOE_ID; userName = tooLong })
         }
@@ -351,4 +352,5 @@ abstract class AbstractUserRepositoryTest {
             assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.userName.ilike("ADMIN") }), "leaving case aside is asked for")
         }
     }
+
 }

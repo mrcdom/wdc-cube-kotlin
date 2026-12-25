@@ -66,9 +66,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
     }
 
     override suspend fun delete(criteria: PurchaseItemCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("delete of PurchaseItem without any criterion")
-        }
+        requireFilter(criteria, "PurchaseItem")
         return dsl().deleteFrom(EN_PURCHASEITEM).where(conditions(EN_PURCHASEITEM, criteria, "xp0")).execute()
     }
 

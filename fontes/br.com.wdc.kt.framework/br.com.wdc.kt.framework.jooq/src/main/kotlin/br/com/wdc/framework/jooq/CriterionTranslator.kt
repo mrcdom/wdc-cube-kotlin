@@ -156,7 +156,7 @@ object CriterionTranslator {
     private fun pattern(op: Operator, value: Any?): String {
         val pattern = value as? String ?: throw InvalidRequestException("criterion: $op only applies to text")
         if (endsInEscape(pattern)) {
-            throw InvalidRequestException("criterion: a $op pattern must not end with the escape character '${TextCriterion.ESCAPE}'")
+            throw InvalidRequestException("criterion: a $op pattern ends with an escape that escapes nothing")
         }
         return pattern
     }

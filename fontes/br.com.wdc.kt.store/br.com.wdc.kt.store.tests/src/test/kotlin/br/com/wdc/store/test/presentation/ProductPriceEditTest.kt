@@ -137,4 +137,14 @@ class ProductPriceEditTest : BasePresentationTest() {
         }
         assertEquals(45.30, product.product!!.price, 1e-9)
     }
+
+    @Test
+    fun aPriceWithNoBreakSpacesAround_isReadAsThePrice() = runBlocking {
+        val product = openTheBall("admin")
+        // U+00A0 and U+202F, as a number copied from a formatted page may carry them
+        product.dispatch(3, mapOf("p.price" to "\u00A049.90\u202F"))
+        assertEquals(Message.productChangePriceQuestion("Wilson Ball", "$45.30", "$49.90"), app.question.message)
+        app.answer(false)
+        assertEquals(45.30, recordedPrice(), 1e-9)
+    }
 }

@@ -30,6 +30,7 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **The handshake takes no write lock.** The flush, while a message's events run, writes under the write lock alone, and outside them takes the message lock. The handshake holds the message lock, so it is safe for the flush without the write lock.
 - **History of the schema.** The Store's migrations are the 20 numbered ones it went through, not a baseline.
 - **The texts.** The catalog is `common.json`, plus `kotlin.json` for the texts that are not common to every technology.
+- **The work directory.** Its folders are `config`, `data`, `log`, `tmp` and `deployment` (each subfolder of it a published context of static resources), named so for this backend.
 
 ## Consequences
 

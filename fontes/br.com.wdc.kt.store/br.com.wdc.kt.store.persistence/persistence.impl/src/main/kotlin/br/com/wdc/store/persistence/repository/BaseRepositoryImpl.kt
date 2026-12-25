@@ -1,5 +1,7 @@
 package br.com.wdc.store.persistence.repository
 
+import br.com.wdc.framework.domain.criteria.Criteria
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.store.persistence.StoreDSLContext
 import org.jooq.DSLContext
 
@@ -23,6 +25,16 @@ abstract class BaseRepositoryImpl {
      */
     protected fun <E, V> changed(newBean: E, oldBean: E?, projection: E, getter: (E) -> V?): Boolean =
         getter(projection) != null && (oldBean == null || !sameValue(getter(newBean), getter(oldBean)))
+
+    /**
+     * Refuses a delete whose [criteria] sets none of the entity's own fields: it would be a `DELETE` with no `WHERE`,
+     * and empty the table. An alternative group alone ([Criteria.anyOf]) is no field, and a group with no field set
+     * matches every row. Which rows a delete may take is the business of the action that asks it, not of the
+     * repository.
+     */
+    protected fun requireFilter(criteria: Criteria, entity: String) {
+        if (criteria.criterions().none { it.isSet() }) throw InvalidRequestException("delete of $entity without any criterion")
+    }
 
     /** Equality of two field values; bytes (an image) by content — two arrays are never equal otherwise. */
     private fun sameValue(a: Any?, b: Any?): Boolean = if (a is ByteArray && b is ByteArray) a.contentEquals(b) else a == b
