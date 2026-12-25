@@ -32,8 +32,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = userName
-        loginView.scope.password = userName
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, userName)
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
         return ProductViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView).scope
     }
@@ -72,7 +71,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
     @Test
     fun aCustomer_isNotOffered_andIsRefusedWhenAskingAnyway() = runBlocking {
-        val product = openTheBall("fulano")
+        val product = openTheBall("jdoe")
         assertFalse(product.priceEditable, "a customer is not offered the editor")
 
         // a client that sends the event anyway: the server checks the role
@@ -87,7 +86,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
     @Test
     fun anOfferTheServerRefuses_isNotMadeAgain() = runBlocking {
-        openTheBall("fulano")
+        openTheBall("jdoe")
         // the screen believes the user is an admin (roles changed without ending the session); the server does not
         app.subject!!.roles = setOf("CUSTOMER", "ADMIN")
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.COFFEE_MAKER_ID)
@@ -112,7 +111,7 @@ class ProductPriceEditTest : BasePresentationTest() {
         product.dispatch(3, mapOf("p.price" to "49.90"))
         app.answer(false)
 
-        assertNull(app.scope.dialog)
+        assertNull(app.rootScope.dialog)
         assertEquals(45.30, product.product!!.price, 1e-9)
         assertEquals(45.30, recordedPrice(), 1e-9)
     }
@@ -125,7 +124,7 @@ class ProductPriceEditTest : BasePresentationTest() {
 
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(DBReset.COFFEE_MAKER_ID)
 
-        assertNull(app.scope.dialog, "the question went away with the screen")
+        assertNull(app.rootScope.dialog, "the question went away with the screen")
         assertEquals(45.30, recordedPrice(), 1e-9)
     }
 
@@ -137,5 +136,15 @@ class ProductPriceEditTest : BasePresentationTest() {
             assertEquals(Message.errorProductPriceMalformed(), product.error?.message, typed)
         }
         assertEquals(45.30, product.product!!.price, 1e-9)
+    }
+
+    @Test
+    fun aPriceWithNoBreakSpacesAround_isReadAsThePrice() = runBlocking {
+        val product = openTheBall("admin")
+        // U+00A0 and U+202F, as a number copied from a formatted page may carry them
+        product.dispatch(3, mapOf("p.price" to "\u00A049.90\u202F"))
+        assertEquals(Message.productChangePriceQuestion("Wilson Ball", "$45.30", "$49.90"), app.question.message)
+        app.answer(false)
+        assertEquals(45.30, recordedPrice(), 1e-9)
     }
 }

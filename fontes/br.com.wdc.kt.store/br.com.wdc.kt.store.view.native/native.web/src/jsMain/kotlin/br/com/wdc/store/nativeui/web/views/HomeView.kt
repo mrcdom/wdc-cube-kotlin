@@ -118,7 +118,7 @@ val HomeView = FC<ScopeProps<HomeScope>> { props ->
                             Typography {
                                 variant = TypographyVariant.h6
                                 sx { fontWeight = FontWeight.bold; color = NamedColor.white.unsafeCast<Color>() }
-                                +messages.commonAppName()
+                                +messages.appName()
                             }
                             Typography {
                                 variant = TypographyVariant.caption
@@ -214,7 +214,7 @@ val HomeView = FC<ScopeProps<HomeScope>> { props ->
                         Typography {
                             variant = TypographyVariant.h6
                             sx { fontWeight = FontWeight.bold }
-                            +messages.commonAppName()
+                            +messages.appName()
                         }
                         Typography {
                             variant = TypographyVariant.caption
@@ -335,7 +335,7 @@ val HomeView = FC<ScopeProps<HomeScope>> { props ->
                     }
 
                     Tab {
-                        label = ReactNode(messages.homeTabProducts())
+                        label = ReactNode(messages.homeProducts())
                         asDynamic().icon = ShoppingBag.create()
                         iconPosition = mui.material.IconPosition.start
                         sx {
@@ -346,7 +346,7 @@ val HomeView = FC<ScopeProps<HomeScope>> { props ->
                         }
                     }
                     Tab {
-                        label = ReactNode(messages.homeTabPurchases())
+                        label = ReactNode(messages.homeHistory())
                         asDynamic().icon = Inventory2.create()
                         iconPosition = mui.material.IconPosition.start
                         sx {

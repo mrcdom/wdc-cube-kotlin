@@ -6,6 +6,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ScopeTest {
@@ -15,9 +16,9 @@ class ScopeTest {
     }
 
     private class TestScope : Scope() {
-        var name: String? by field(null)
-        var count: Int by field(0)
-        var items: List<String> by field(emptyList())
+        var name: String? by prop(null)
+        var count: Int by prop(0)
+        var items: List<String> by prop(emptyList())
         val tags = mutableListOf<String>()
 
     }
@@ -85,7 +86,7 @@ class ScopeTest {
     }
 
     private class Holder : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
         var rows: List<TestScope> by scopes()
     }
 
@@ -95,11 +96,31 @@ class ScopeTest {
         val viewIdOf = { s: Scope -> ids.getOrPut(s) { "v:${ids.size + 1}" } }
         val holder = Holder().apply { content = TestScope(); rows = listOf(TestScope(), TestScope()) }
         assertEquals(
-            """{"id":"h:1","contentViewId":"v:1","rowsViewIds":["v:2","v:3"]}""",
+            """{"#":"h:1","contentViewId":"v:1","rowsViewIds":["v:2","v:3"]}""",
             holder.toJson("h:1", viewIdOf),
         )
-        assertEquals("""{"id":"h:1","rowsViewIds":[]}""", Holder().toJson("h:1", viewIdOf), "an empty list still goes")
-        assertEquals("""{"id":"h:1"}""", holder.toJson("h:1"), "without viewIdOf, the scopes are left out")
+        assertEquals("""{"#":"h:1","rowsViewIds":[]}""", Holder().toJson("h:1", viewIdOf), "an empty list still goes")
+        assertEquals("""{"#":"h:1"}""", holder.toJson("h:1"), "without viewIdOf, the scopes are left out")
+    }
+
+    private class Misdeclared : Scope() {
+        var rows: List<Any> by prop(emptyList())
+    }
+
+    private class MisdeclaredFromTheStart : Scope() {
+        @Suppress("unused")
+        val rows: List<Any> by prop(listOf(TestScope()))
+    }
+
+    @Test
+    fun aListOfScopesInAPlainField_isRefused_asItGoesIn() {
+        val scope = Misdeclared()
+        val error = assertFailsWith<IllegalArgumentException> { scope.rows = listOf(1, TestScope()) }
+        assertTrue("scopes()" in error.message.orEmpty(), error.message)
+        assertEquals(emptyList(), scope.rows, "the field keeps what it had")
+        scope.rows = listOf(1, 2)
+        assertEquals(listOf<Any>(1, 2), scope.rows, "a list of values goes in")
+        assertFailsWith<IllegalArgumentException>("a field starting at one is refused too") { MisdeclaredFromTheStart() }
     }
 
     private enum class Color { RED }
@@ -111,22 +132,22 @@ class ScopeTest {
     }
 
     private class WireScope : Scope() {
-        var title: String? by field("Cart")
-        var blank: String? by field("  ")
-        var missing: String? by field(null)
-        var secret: String? by field("s3cret", sent = false)
-        var count: Int by field(0)
-        var price: Double by field(2.5)
-        var open: Boolean by field(false)
-        var color: Color by field(Color.RED)
-        var points: List<Point> by field(listOf(Point(1, 2)))
-        var tags: Map<String, Long> by field(mapOf("a" to 1L))
+        var title: String? by prop("Cart")
+        var blank: String? by prop("  ")
+        var missing: String? by prop(null)
+        var secret: String? by prop("s3cret", sent = false)
+        var count: Int by prop(0)
+        var price: Double by prop(2.5)
+        var open: Boolean by prop(false)
+        var color: Color by prop(Color.RED)
+        var points: List<Point> by prop(listOf(Point(1, 2)))
+        var tags: Map<String, Long> by prop(mapOf("a" to 1L))
     }
 
     @Test
     fun write_sendsTheFieldsInOrder_byTheirRules() {
         assertEquals(
-            """{"id":"v:1","title":"Cart","count":0,"price":2.5,"open":false,"color":"RED",""" +
+            """{"#":"v:1","title":"Cart","count":0,"price":2.5,"open":false,"color":"RED",""" +
                 """"points":[{"x":1,"y":2}],"tags":{"a":1}}""",
             WireScope().toJson("v:1"),
         )
@@ -135,9 +156,32 @@ class ScopeTest {
     @Test
     fun write_ofAValueItCannotWrite_namesTheField() {
         class Odd : Scope() {
-            var thing: Any? by field(Any())
+            var thing: Any? by prop(Any())
         }
         val e = assertFailsWith<IllegalStateException> { Odd().toJson("v:1") }
         assertTrue("thing" in e.message!!, e.message)
+    }
+
+    private class ChildHolder : Scope() {
+        var child: Scope? by prop(EmptyScope())
+    }
+
+    @Test
+    fun aFieldThatOnceHeldAScope_isNotSetSilently_evenWhenItHoldsNoneNow() {
+        val holder = ChildHolder()
+        holder.child = null
+        assertFailsWith<IllegalArgumentException> { holder.setSilently(holder::child, null) }
+    }
+
+    private class Buttons : Scope() {
+        val onBuy = event(1)
+        val onMeasure = event(2, silent = true)
+    }
+
+    @Test
+    fun aSilentEvent_saysSo_fromItsDeclaration() {
+        val buttons = Buttons()
+        assertFalse(buttons.onBuy.silent)
+        assertTrue(buttons.onMeasure.silent)
     }
 }

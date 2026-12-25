@@ -1,5 +1,10 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -7,7 +12,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -38,7 +43,7 @@ class HomePurchasesPanelTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val app = RootPresenterMock()
+    private val app = StoreApplicationMock()
 
     @AfterEach
     fun tearDown() {
@@ -53,8 +58,7 @@ class HomePurchasesPanelTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
         home()
     }
 
@@ -138,27 +142,78 @@ class HomePurchasesPanelTest {
     }
 
     @Test
-    fun aPageOrACapacityThatDidNotCome_orIsBelowTheFirst_isTheFirst() {
+    fun aPageOrACapacityThatDidNotCome_changesNothing_andOneBelowTheFirst_isTheFirst() {
         runBlocking {
             signInAsAdmin()
             val panel = panel()
 
+            panel.onItemSizeCapacityChanged(1)
+            val before = panel.pageSize
             panel.onItemSizeCapacityChanged(null)
-            assertEquals(1, panel.pageSize, "a view fits one purchase at least")
-            assertEquals(1, panel.purchases.size)
+            assertEquals(before, panel.pageSize, "a capacity the view did not name changes nothing")
 
             panel.onPageChange(1)
             assertEquals(1, panel.page)
             panel.onPageChange(null)
-            assertEquals(0, panel.page)
+            assertEquals(1, panel.page, "a page the view did not name changes nothing")
 
-            panel.onPageChange(1)
             panel.onPageChange(-3)
             assertEquals(0, panel.page)
             assertEquals(1, panel.purchases.size)
 
             panel.onItemSizeCapacityChanged(-5)
-            assertEquals(1, panel.pageSize)
+            assertEquals(1, panel.pageSize, "a view fits one purchase at least")
+        }
+    }
+
+    /** The purchases are read again when the Home's content goes back to empty, not on every navigation that ends there. */
+    @Test
+    fun thePurchasesAreReadAgain_whenTheUserComesBackToTheHome_notOnEveryNavigationToIt() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+
+            var reads = 0
+            val real = app.actions
+            app.actions = object : ActionRunner {
+                override suspend fun <O> run(action: ApiAction<O>): O {
+                    if (action is PurchasesPageQuery) reads++
+                    return real.run(action)
+                }
+            }
+
+            // the Home again, its content already empty
+            HomeKeys(app).flip()
+            assertEquals(0, reads)
+
+            // back from a product
+            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+            assertEquals(0, reads)
+            HomeKeys(app).flip()
+            assertEquals(1, reads)
+        }
+    }
+
+    /** A load of the purchases that fails goes to the log: the user did nothing, so no toast, and the panel keeps what it had. */
+    @Test
+    fun aLoadThatFails_leavesThePanelAsItWas_withNoToast() {
+        runBlocking {
+            signInAsAdmin()
+            val panel = panel()
+            panel.onItemSizeCapacityChanged(1)
+            val shown = panel.purchases
+            val errors = app.rootScope.errorSeq
+
+            val real = app.actions
+            app.actions = object : ActionRunner {
+                override suspend fun <O> run(action: ApiAction<O>): O =
+                    if (action is PurchasesPageQuery) throw ApiException(Api.Error.UNAVAILABLE) else real.run(action)
+            }
+            panel.onPageChange(1)
+
+            assertEquals(shown, panel.purchases)
+            assertEquals(errors, app.rootScope.errorSeq, "no toast")
+            assertEquals(null, app.rootScope.errorMessage)
         }
     }
 
@@ -236,7 +291,55 @@ class HomePurchasesPanelTest {
             assertEquals(0, panel().page, "both purchases fit the first page: it is the last one")
             assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
             assertNull(home().scope.error)
-            assertEquals(null, app.scope.errorMessage)
+            assertEquals(null, app.rootScope.errorMessage)
+        }
+    }
+
+    /** Signing out from a screen inside the Home ends the session first: no page of purchases loads on the way out. */
+    @Test
+    fun signingOut_loadsNoPurchasesOnTheWayOut() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(5)
+            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+
+            var reads = 0
+            val real = app.actions
+            app.actions = object : ActionRunner {
+                override suspend fun <O> run(action: ApiAction<O>): O {
+                    if (action is PurchasesPageQuery) reads++
+                    return real.run(action)
+                }
+            }
+            home().scope.onExit()
+            app.answer(true)
+
+            assertEquals(0, reads)
+            assertNull(app.subject)
+        }
+    }
+
+    @Test
+    fun aPageAskedPastTheMost_isWrittenAsTheMost() {
+        val keys = HomeKeys(app).apply { purchasesPage = Int.MAX_VALUE }
+        val address = keys.intent.toString()
+        assertTrue(address.contains("-page=" + HomeKeys.MAX_PURCHASES_PAGE), address)
+    }
+
+    @Test
+    fun withNoPurchase_aPagePastTheEnd_isTheFirst() {
+        runBlocking {
+            // the seed gives jdoe no purchase: there is no page, and the panel shows the first, empty
+            LoginKeys(app).flip()
+            val login = LoginViewMock.cast(app.getRootView()!!.contentView)
+            login.scope.onEnter("jdoe", "jdoe")
+            val panel = panel()
+
+            panel.onItemSizeCapacityChanged(1)
+            panel.onPageChange(3)
+            assertEquals(0, panel.page)
+            assertTrue(panel.purchases.isEmpty())
+            assertEquals(0, panel.totalCount)
         }
     }
 }

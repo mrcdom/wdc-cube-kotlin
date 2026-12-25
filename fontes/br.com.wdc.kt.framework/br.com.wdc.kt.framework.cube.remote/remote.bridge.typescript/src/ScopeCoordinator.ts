@@ -1,17 +1,20 @@
-import * as history from 'history'
-
-import type { FormMapType } from './types.js'
+import type { BrowserScope, FormMapType } from './types.js'
 import {
-  NOOP_VOID,
   CAUTHED,
   BROWSER_VSID,
+  CLIENT_ALERT_ID,
   INSECURE_MESSAGE,
+  ON_ALERT_OK,
+  ON_HISTORY_CHANGE,
+  ON_KEEP_ALIVE,
+  ON_START,
   OUTDATED_MESSAGE,
   TAKEN_OVER_MESSAGE,
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
 import { ViewBinding } from './ViewBinding.js'
 import { DataSecurity } from './DataSecurity.js'
+import type { ChannelCrypto } from './ChannelCrypto.js'
 import { FlushRequestContext } from './FlushRequestContext.js'
 import { ReconnectController } from './ReconnectController.js'
 import { ViewGarbageCollector } from './ViewGarbageCollector.js'
@@ -19,11 +22,33 @@ import {
   type ClientStorage,
   LocalStorageClientStorage,
   RELOADED_KEY,
+  SECURE_KEY_PREFIX,
   SESSION_ID_KEY,
   WebClientStorage,
   SessionStorageClientStorage,
 } from './ClientStorage.js'
 import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
+
+/** What a page may give its coordinator, besides the namespace of its storage. */
+export type BridgeOptions = {
+  /** The alert shown when the host does not speak this client's version ({@link OUTDATED_MESSAGE} by default). */
+  outdatedMessage?: string
+  /**
+   * The alert shown when another connection took this page's session over (close code 4004: another tab with the same
+   * session id; {@link TAKEN_OVER_MESSAGE} by default).
+   */
+  takenOverMessage?: string
+  /** The alert shown when the browser cannot make the key pair of the connection ({@link INSECURE_MESSAGE} by default). */
+  insecureMessage?: string
+  /**
+   * The channel's cryptography: by default Web Crypto where the page has it, else the pure JavaScript one (the
+   * conformance runs each fixture with both).
+   */
+  channelCrypto?: ChannelCrypto
+}
+
+/** Why a page stopped: the host refused its version, another tab took its session over, or it cannot be secured. */
+export type StopReason = 'outdated' | 'takenOver' | 'insecure'
 
 /** How long a tab waits, at most, before asking the host for a session id again. */
 const SESSION_ID_RETRY_MAX_MS = 30_000
@@ -37,13 +62,11 @@ const SESSION_ID_TIMEOUT_MS = 10_000
  *
  * It knows no UI technology. A technology binding (such as `wdc-cube-remote-bridge-react`) creates one coordinator, draws
  * each view from its binding (`viewBinding`, `findView`), sets `ViewBinding.forceUpdate` to repaint it, and tells the
- * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`mark`) and which views it keeps
- * alive without drawing them (`hold`/`release`).
+ * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`unmount`).
  */
 export class ScopeCoordinator {
   /** The session id: the tab's, kept in its `sessionStorage`; empty until the host gives a tab with none its own. */
   id: string
-  readonly history = history.createHashHistory()
 
   /** The bindings of the views alive on this client, by vsid. */
   readonly viewMap = new Map<string, ViewBinding>()
@@ -53,20 +76,31 @@ export class ScopeCoordinator {
   isConnected = false
 
   /**
-   * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the browser
-   * can't secure the session, or another connection took the session over. Nothing more is sent; the browser's alert
-   * says why, and its OK reloads the page.
+   * Whether this page stopped ({@link stop}): the host refused this client's protocol version (the page is out of
+   * date), another connection took the session over, or the browser cannot make the key pair of the connection.
+   * Nothing more is sent; the browser's alert says why, and its OK reloads the page.
    */
-  outdated = false
+  get outdated(): boolean {
+    return this.stopped
+  }
+
+  private stopped = false
 
   path = ''
-  baseWebSocketUrl = ''
-  unlistenHistory = NOOP_VOID
 
-  readonly dataSecurity = new DataSecurity()
+  /**
+   * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the
+   * address the page was opened at) instead of adding one.
+   */
+  firstAddressDue = true
+  baseWebSocketUrl = ''
+  /** Listens to the browser's Back and Forward while the page is started (`popstate`). */
+  private popStateHandler: ((event: PopStateEvent) => void) | null = null
+
+  readonly dataSecurity: DataSecurity
   readonly contextExchanger: FlushRequestContext
   readonly reconnectController: ReconnectController
-  /** Public: the technology binding reports views entering and leaving the screen, and holds views. */
+  /** Public: the technology binding reports views entering and leaving the screen. */
   readonly viewGarbageCollector: ViewGarbageCollector
 
   /** What the page keeps for the application while the tab lives (`sessionStorage`). */
@@ -78,15 +112,23 @@ export class ScopeCoordinator {
   private readonly idReady: Promise<void>
   /** Counts the starts and stops: a start that waited for the id goes on only if nothing came after it. */
   private starts = 0
+  private readonly outdatedMessage: string
+  private readonly takenOverMessage: string
+  private readonly insecureMessage: string
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
    *   on the same origin (as `'store.react:'`)
+   * @param options the alerts in the user's language, and the channel's cryptography ({@link BridgeOptions})
    */
-  constructor(storageNamespace = '') {
+  constructor(storageNamespace = '', options: BridgeOptions = {}) {
+    this.dataSecurity = new DataSecurity(options.channelCrypto)
+    this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
+    this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
+    this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
-    // each storage's secure view ciphers its values where it keeps them, as the Kotlin and the Java ones do
+    // each storage's secure view ciphers its values where it keeps them
     const secure = new EncryptedLocalStorage(storageNamespace)
     const sessionSecure = new EncryptedLocalStorage(storageNamespace, sessionStorage)
     this.sessionStore = new SessionStorageClientStorage(storageNamespace, () => sessionSecure)
@@ -140,7 +182,7 @@ export class ScopeCoordinator {
           console.warn('Remote bridge: the host answered no session id')
         }
       } catch (error) {
-        CAUTHED(error)
+        console.warn('Remote bridge: could not get a session id', error)
       }
       await new Promise((resolve) => setTimeout(resolve, wait))
     }
@@ -160,9 +202,9 @@ export class ScopeCoordinator {
     return binding
   }
 
-  /** The binding of a live view, recovered from the collector if it was about to be dropped; `null` if gone. */
+  /** The binding of a live view; `null` if the server released it. */
   findView(vsid: string) {
-    return this.viewMap.get(vsid) ?? this.viewGarbageCollector.recover(vsid)
+    return this.viewMap.get(vsid) ?? null
   }
 
   connect() {
@@ -172,26 +214,32 @@ export class ScopeCoordinator {
   onStart() {
     const start = ++this.starts
     const action = async () => {
-      // the socket's address carries the session id; a stop while it was asked for leaves the page unstarted
-      await this.idReady
+      // the secure storages are read before the first message ciphers them, and the socket's address carries the
+      // session id; a stop meanwhile leaves the page unstarted
+      await Promise.all([this.storesReady, this.idReady])
       if (start !== this.starts) return
-      this.assureContextExchangerIsConnected()
 
+      // the browser's Back and Forward (pushState and replaceState fire no popstate: no loop)
       this.unlistenHistory()
-      this.unlistenHistory = this.history.listen(({ action, location }) => {
-        if (action === 'POP') {
-          const path = `${location.pathname}${location.search ? location.search : ''}`
-          if (this.path !== path) {
-            this.onHistoryChange(path)
-          }
+      const handler = () => {
+        const hash = globalThis.location.hash
+        const path = hash && hash.length > 1 ? hash.substring(1) : '/'
+        if (this.path !== path) {
+          this.onHistoryChange(path)
         }
-      })
+      }
+      globalThis.addEventListener('popstate', handler)
+      this.popStateHandler = handler
 
-      const hash = window.location.hash
+      // the page's address goes in its start (`p.path`); the request waits for the socket's handshake
+      const hash = globalThis.location.hash
       this.path = hash && hash.length > 1 ? hash.substring(1) : '/'
+      this.firstAddressDue = true
 
       this.setFormField(BROWSER_VSID, 'p.path', this.path)
-      this.submit(BROWSER_VSID, -1)
+      this.submit(BROWSER_VSID, ON_START)
+
+      this.assureContextExchangerIsConnected()
     }
 
     action().catch(CAUTHED)
@@ -200,78 +248,66 @@ export class ScopeCoordinator {
   onStop() {
     this.starts++
     this.unlistenHistory()
-    this.unlistenHistory = NOOP_VOID
   }
 
+  private unlistenHistory() {
+    if (this.popStateHandler) {
+      globalThis.removeEventListener('popstate', this.popStateHandler)
+      this.popStateHandler = null
+    }
+  }
+
+  /** The browser went Back or Forward: the host is told the entry's address; its answer takes that entry's place. */
   onHistoryChange(path: string) {
     this.setFormField(BROWSER_VSID, 'p.path', path)
-    this.submit(BROWSER_VSID, -2)
+    this.submit(BROWSER_VSID, ON_HISTORY_CHANGE)
+    this.contextExchanger.historyRequested()
   }
 
+  /** The browser view's keep-alive: a request of its own, which the host answers. */
   onKeepAlive() {
-    this.submit(BROWSER_VSID, 2)
+    this.submit(BROWSER_VSID, ON_KEEP_ALIVE)
   }
 
-  applyScopes(scopeList: { id: string }[]) {
+  applyScopes(scopeList: { '#': string }[]) {
     for (let i = 0, ilen = scopeList.length; i < ilen; i++) {
       const scope = scopeList[i]
-      if (!scope || !scope.id) {
+      if (!scope || !scope['#']) {
         continue
       }
-      const vsid = scope.id
-      this.viewGarbageCollector.recover(vsid)
-
-      const binding = this.viewBinding(vsid)
-      binding.setScope(scope)
-      this.viewGarbageCollector.updateAutoHolds(binding)
+      const vsid = scope['#']
+      this.viewGarbageCollector.sent(vsid)
+      this.viewBinding(vsid).setScope(scope)
     }
   }
 
   /**
-   * What the user is told when the host does not speak this client's version: {@link OUTDATED_MESSAGE} (English)
-   * unless the application gives it in the user's language.
+   * This page can't go on ({@link outdated}): nothing more is sent, no reconnection, and the browser's alert says why,
+   * in the text the page gave for the reason ({@link BridgeOptions}); its OK reloads the page.
    */
-  outdatedMessage: string = OUTDATED_MESSAGE
-
-  /**
-   * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): {@link INSECURE_MESSAGE}
-   * (English) unless the application gives it in the user's language.
-   */
-  insecureMessage: string = INSECURE_MESSAGE
-
-  /**
-   * What the user is told when another connection took this page's session over (close code 4002: another tab with
-   * the same session id): {@link TAKEN_OVER_MESSAGE} (English) unless the application gives it in the user's language.
-   */
-  takenOverMessage: string = TAKEN_OVER_MESSAGE
-
-  /** Another connection took the session over: stop, and tell the user through the browser's alert. */
-  markTakenOver() {
-    this.stop(this.takenOverMessage)
-  }
-
-  /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
-  markOutdated() {
-    this.stop(this.outdatedMessage)
-  }
-
-  /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
-  markInsecure() {
-    this.stop(this.insecureMessage)
-  }
-
-  /** This page can't go on ({@link outdated}): nothing more is sent, and the alert's OK reloads it. */
-  private stop(message: string) {
-    this.outdated = true
+  stop(reason: StopReason) {
+    // the first reason stays: a page stops once
+    if (this.stopped) return
+    this.stopped = true
+    // no keep-alive, no activity indicator, and no reconnection (with its `error`) any more
+    this.contextExchanger.halt()
+    this.reconnectController.reset()
     const browser = this.viewMap.get(BROWSER_VSID)
     if (browser) {
-      browser.getScope().alertMessage = { id: -1, args: [message] }
+      const text =
+        reason === 'takenOver'
+          ? this.takenOverMessage
+          : reason === 'insecure'
+            ? this.insecureMessage
+            : this.outdatedMessage
+      const scope = browser.getScope() as BrowserScope
+      scope.alertMessage = { id: CLIENT_ALERT_ID, args: [text] }
       browser.forceUpdate()
     }
   }
 
   /** Reloads the page (the conformance runner stands in for it). */
-  reloadPage: () => void = () => window.location.reload()
+  reloadPage: () => void = () => globalThis.location.reload()
 
   /**
    * The host does not know this session (close code 4001: its key changed, or the session was made elsewhere). The
@@ -282,7 +318,7 @@ export class ScopeCoordinator {
     sessionStorage.removeItem(SESSION_ID_KEY)
     if (sessionStorage.getItem(RELOADED_KEY)) {
       sessionStorage.removeItem(RELOADED_KEY)
-      this.markOutdated()
+      this.stop('outdated')
       return
     }
     sessionStorage.setItem(RELOADED_KEY, '1')
@@ -297,7 +333,7 @@ export class ScopeCoordinator {
   submit(vsid: string, eventId: number) {
     if (this.outdated) {
       // the alert's OK: a new page brings a client the host speaks to
-      if (vsid === BROWSER_VSID && eventId === 1) {
+      if (vsid === BROWSER_VSID && eventId === ON_ALERT_OK) {
         this.reloadPage()
       }
       return
@@ -317,17 +353,26 @@ export class ScopeCoordinator {
     this.contextExchanger.submit(oldFormMap, vsid, eventId, true)
   }
 
+  /** Sets a form field of a view for the next request. */
+  setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
+    this.formDataOf(vsid)[fieldName] = fieldValue
+  }
+
   /**
-   * Sets a form field of a view for the next request. A `secret` value (a password) travels ciphered with the
-   * session's key: it is ciphered when its request goes out, with the key of that socket.
+   * Sets a secret form field of a view (a password) for the next request: it travels ciphered with the session's key,
+   * when its request goes out, with the key of that socket.
    */
-  setFormField(vsid: string, fieldName: string, fieldValue: unknown, secret = false) {
+  setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
+    this.formDataOf(vsid)[fieldName] = new SecretValue(fieldValue)
+  }
+
+  private formDataOf(vsid: string): Record<string, unknown> {
     let formData = this.formMap[vsid] as Record<string, unknown>
     if (!formData) {
       formData = {}
       this.formMap[vsid] = formData
     }
-    formData[fieldName] = secret ? new SecretValue(String(fieldValue)) : fieldValue
+    return formData
   }
 
   readonly assureContextExchangerIsConnected = () => {
@@ -363,13 +408,17 @@ export class ScopeCoordinator {
    * plain scope is refused: the secure view's own (`sec.`), which would be kept in the clear where the secure values
    * are, and, in an empty namespace, the bridge's own (the tab's session id).
    */
-  decipherStorage(delta: Record<string, unknown>): StorageEntry[] {
-    const entries: StorageEntry[] = []
+  decipherStorageDelta(delta: Record<string, unknown>): DecipheredStorageEntry[] {
+    const entries: DecipheredStorageEntry[] = []
     const add = (scope: unknown, store: ClientStorage) => {
       if (!scope || typeof scope !== 'object') return
       for (const [key, ciphered] of Object.entries(scope as Record<string, unknown>)) {
         if (store instanceof WebClientStorage && store.reserves(key)) {
-          console.warn('Remote bridge: the host kept a reserved key in a plain storage', key)
+          console.warn(
+            key.startsWith(SECURE_KEY_PREFIX)
+              ? `Remote bridge: a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`
+              : `Remote bridge: the host may not write the bridge's own key: ${key}`,
+          )
           continue
         }
         entries.push({
@@ -391,8 +440,8 @@ export class ScopeCoordinator {
     return entries
   }
 
-  /** Keeps what [decipherStorage] gave, in order: a removal removes, a value that does not decipher is refused. */
-  async keep(entries: StorageEntry[]): Promise<void> {
+  /** Keeps what {@link decipherStorageDelta} gave, in order: a removal removes, a value that does not decipher is refused. */
+  async storeDeciphered(entries: DecipheredStorageEntry[]): Promise<void> {
     await this.storesReady
     for (const { store, key, value } of entries) {
       if (!value) {
@@ -404,10 +453,19 @@ export class ScopeCoordinator {
       else CAUTHED(deciphered.error)
     }
   }
+
+  /**
+   * Deciphers and keeps what the host changed in the page's storage. The key of the connection is taken now: a caller
+   * that must keep the deltas in order while the next one comes on another socket deciphers each one first
+   * ({@link decipherStorageDelta}) and keeps them in order ({@link storeDeciphered}).
+   */
+  applyStorageDelta(delta: Record<string, unknown>): Promise<void> {
+    return this.storeDeciphered(this.decipherStorageDelta(delta))
+  }
 }
 
 /** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */
-export type StorageEntry = {
+export type DecipheredStorageEntry = {
   store: ClientStorage
   key: string
   value: Promise<{ text: string } | { error: unknown }> | null

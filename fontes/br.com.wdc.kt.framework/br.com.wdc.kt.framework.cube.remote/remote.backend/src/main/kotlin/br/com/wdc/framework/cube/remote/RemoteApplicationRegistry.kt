@@ -1,19 +1,35 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 
 /**
  * The remote sessions alive, by id: creates each one with [factory] on the client's first message, releases the ones
- * past their life ([startCleanup]), and sends what changed in a session outside a client message ([startFlushing]).
+ * past their life ([startCleanup]), and sends what changed in a session outside a client message, or while its events run ([startFlushing]).
  *
  * @param factory makes the application of a new session, given its id
  */
-class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteApplication) {
+class RemoteApplicationRegistry(
+    /** The host's signatures: the ids it hands out ([newSessionId]) and checks, and each session's addresses. */
+    val security: RemoteAppSecurity,
+    /**
+     * The most sessions alive at once ([UNLIMITED], or any number below 1, for no limit). Past it the host makes no
+     * session ([CapacityExceededException]), and hands out no id ([isFull]).
+     */
+    val maxSessions: Int,
+    private val factory: (id: String) -> RemoteApplication,
+) {
+
+    /** A registry with no limit to the sessions alive at once. */
+    constructor(security: RemoteAppSecurity, factory: (id: String) -> RemoteApplication) :
+        this(security, UNLIMITED, factory)
 
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
@@ -25,19 +41,50 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
          */
         internal fun initialPath(request: Map<String, Any?>): String? {
             @Suppress("UNCHECKED_CAST")
-            val form = request[RemoteBrowserPresenter.VSID] as? Map<String, Any?>
+            val form = request[RemoteBrowserPresenter.BROWSER_VSID] as? Map<String, Any?>
             return (form?.get("p.path") as? String)?.takeIf { it.isNotBlank() }
                 ?: (request["path"] as? String)?.takeIf { it.isNotBlank() }
         }
 
         /** How often the changes made outside a client message go out. */
         const val FLUSH_INTERVAL_MS = 50L
+
+        /**
+         * The least time between two flushes of a session made at once ([flushSoon]): an action that changes its scope
+         * in a loop sends one message per frame, not one per change. What comes sooner goes with the next sweep.
+         */
+        internal val FLUSH_SOON_GAP_NANOS = TimeUnit.MILLISECONDS.toNanos(16)
+
+        /** No limit to the sessions alive at once ([maxSessions]). */
+        const val UNLIMITED = -1
     }
+
+    /**
+     * How long a session whose application outlives its connection ([RemoteApplication.keepsSessionWithoutConnection])
+     * lives without a message and without an open socket; [RemoteApplicationSupport.DEFAULT_LIFE_SPAN] unless set.
+     * Zero: no session outlives its connection, and each waits for its client only
+     * [RemoteApplicationSupport.GRACE_AFTER_DROP] once its socket closed. Set it before the host takes sessions: a
+     * session keeps the life span it was made with.
+     */
+    @Volatile
+    var sessionLifeSpan: Duration = RemoteApplicationSupport.DEFAULT_LIFE_SPAN
+        set(value) {
+            require(!value.isNegative()) { "A session's life span is zero or more: $value" }
+            field = value
+        }
+
+    /** Whether no session outlives its connection ([sessionLifeSpan] zero). */
+    val isImmediateRelease: Boolean get() = sessionLifeSpan == Duration.ZERO
+
+    /** Whether [app]'s session outlives its connection: the application's say, unless no session does here. */
+    internal fun keepsWithoutConnection(app: RemoteApplication): Boolean =
+        !isImmediateRelease && app.keepsSessionWithoutConnection()
 
     private val apps = ConcurrentHashMap<String, RemoteApplication>()
 
     private val dirty = ConcurrentHashMap<String, RemoteApplicationSupport>()
 
+    @Volatile
     private var flusher: ScheduledExecutorService? = null
 
     private val createdListeners = CopyOnWriteArrayList<(id: String) -> Unit>()
@@ -56,15 +103,33 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
     fun applications(): List<RemoteApplication> = ArrayList(apps.values)
 
     /**
-     * The session [id], made on its first message ([request], the handshake): the application goes where the client is
-     * ([initialPath]) with the first message after it, which brings what the client kept in its storage.
+     * The session [id], made from the first message after its client's handshake ([request], which [RemoteDispatcher]
+     * gives the handshake's `path`): the application goes where the client is ([initialPath]) with that message, which
+     * brings what the client kept in its storage. A host with its most sessions alive makes no more
+     * ([CapacityExceededException]).
      */
     fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
+        apps[id]?.let { return it }
         var created = false
-        val app = apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+        val app = if (maxSessions < 1) {
+            apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+        } else {
+            // one at a time: two made at once would both find a place left, and pass the limit
+            synchronized(creating) {
+                apps[id] ?: run {
+                    if (isFull) throw CapacityExceededException(maxSessions)
+                    apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+                }
+            }
+        }
         if (created) tellCreated(id)
         return app
     }
+
+    /** Whether the host has its most sessions alive ([maxSessions]): it makes no more, and hands out no id. */
+    val isFull: Boolean get() = maxSessions >= 1 && apps.size >= maxSessions
+
+    private val creating = Any()
 
     private fun tellCreated(id: String) {
         for (listener in createdListeners) {
@@ -80,18 +145,25 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
      * Calls [listener] with the id of each session made here ([getOrCreate]), and of each one whose client connected
      * to it again ([arrived]). With several instances, a session made
      * here under an id another instance knows means the client moved here: that one can let go of its own
-     * ([releaseIdle]). Closing the result stops it.
+     * ([releaseIdle]). Removing the result ([Registration.remove]) stops it.
      */
-    fun onCreated(listener: (id: String) -> Unit): AutoCloseable {
+    fun onCreated(listener: (id: String) -> Unit): Registration {
         createdListeners += listener
-        return AutoCloseable { createdListeners -= listener }
+        return Registration { createdListeners -= listener }
     }
 
     private fun create(id: String, request: Map<String, Any?>): RemoteApplication {
         val app = factory(id)
         val session = app.remote
         check(session.id == id) { "The application of session $id says it is ${session.id}" }
-        session.startAt(initialPath(request))
+        // the id is checked with the registry's key, the session's addresses with its own: they are one
+        check(session.security === security) { "The application of session $id signs with another key than its registry" }
+        if (!isImmediateRelease) {
+            session.lifeSpan = sessionLifeSpan
+            // its first life too: the one it was made with is the default's
+            session.extendLife()
+        }
+        session.startFrom(initialPath(request))
         // from now on, changes outside a message are flushed
         session.registry = this
         return app
@@ -125,6 +197,12 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         for (app in apps.values) {
             val session = app.remote
             if (!session.isExpired(now)) continue
+            // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
+            // ended after the drop): it gets the whole life of one that does
+            if (session.waitsAfterDrop && keepsWithoutConnection(app)) {
+                session.extendLife()
+                continue
+            }
             if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
         }
     }
@@ -133,11 +211,11 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
 
     /**
      * Calls [listener] after each client message the transport handled, with how long it took and whether it failed
-     * (unreadable, or an error while answering): for metrics. Closing the result stops it.
+     * (not carried out: unreadable, refused, no room for its session, or an error while answering): for metrics. Removing the result ([Registration.remove]) stops it.
      */
-    fun onMessage(listener: (nanos: Long, failed: Boolean) -> Unit): AutoCloseable {
+    fun onMessage(listener: (nanos: Long, failed: Boolean) -> Unit): Registration {
         messageListeners += listener
-        return AutoCloseable { messageListeners -= listener }
+        return Registration { messageListeners -= listener }
     }
 
     /** Told by the transport ([onMessage]): a client message took [nanos] to handle. */
@@ -188,6 +266,14 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         if (apps.containsKey(id)) tellCreated(id)
     }
 
+    /**
+     * [app], let go of while a connection was coming ([RemoteApplicationSupport.claimIfIdle]) and not out of the
+     * registry yet: it leaves now, and the connection makes the session anew.
+     */
+    internal fun forgetClaimed(app: RemoteApplication) {
+        apps.remove(app.remote.id, app)
+    }
+
     /** The session was released ([RemoteApplicationSupport.release]). */
     internal fun forget(session: RemoteApplicationSupport) {
         dirty.remove(session.id, session)
@@ -197,7 +283,10 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
 
     // :: Flush
 
-    /** Starts sending, every [FLUSH_INTERVAL_MS], what changed in the sessions outside a client message. */
+    /**
+     * Starts sending, every [FLUSH_INTERVAL_MS], what changed in the sessions outside a client message, or while its
+     * events run.
+     */
     @Synchronized
     fun startFlushing() {
         if (flusher != null) return
@@ -216,7 +305,7 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
         dirty.clear()
     }
 
-    internal fun markDirty(session: RemoteApplicationSupport) {
+    internal fun enqueueDirty(session: RemoteApplicationSupport) {
         dirty[session.id] = session
     }
 
@@ -226,16 +315,36 @@ class RemoteApplicationRegistry(private val factory: (id: String) -> RemoteAppli
      * next, and none is lost.
      */
     internal fun sweep() {
-        for (session in ArrayList(dirty.values)) {
-            if (!dirty.remove(session.id, session)) continue
-            try {
-                session.flushDirtyViews()
-            } catch (e: java.io.IOException) {
-                // its client went away under the flush: routine, and the next connection gets every view
-                LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
-            } catch (e: Exception) {
-                LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
-            }
+        for (session in ArrayList(dirty.values)) flushMarked(session)
+    }
+
+    /**
+     * Flushes [session] now, off the sweep, while a client message's events run: what an
+     * action changes reaches the user while it is still running, not up to [FLUSH_INTERVAL_MS] later. At most one per
+     * [FLUSH_SOON_GAP_NANOS]; what comes sooner, or while the registry does not flush, goes with the sweep. The mark
+     * is taken as the sweep takes it, so one flush or the other sends what changed, and neither twice.
+     */
+    internal fun flushSoon(session: RemoteApplicationSupport) {
+        val executor = flusher ?: return
+        val now = System.nanoTime()
+        if (now - session.lastFlushSoonNanos < FLUSH_SOON_GAP_NANOS) return
+        session.lastFlushSoonNanos = now
+        try {
+            executor.execute { flushMarked(session) }
+        } catch (_: RejectedExecutionException) {
+            // the registry stopped flushing meanwhile
+        }
+    }
+
+    private fun flushMarked(session: RemoteApplicationSupport) {
+        if (!dirty.remove(session.id, session)) return
+        try {
+            session.flushDirtyViews()
+        } catch (e: java.io.IOException) {
+            // its client went away under the flush: routine, and the next connection gets every view
+            LOG.debug("Flushing session {}: {}", RemoteAppSecurity.logName(session.id), e.message)
+        } catch (e: Exception) {
+            LOG.error("Flushing session {}", RemoteAppSecurity.logName(session.id), e)
         }
     }
 }

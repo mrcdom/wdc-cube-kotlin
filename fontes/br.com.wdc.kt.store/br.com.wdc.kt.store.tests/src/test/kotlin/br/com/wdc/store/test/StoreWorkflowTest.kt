@@ -1,5 +1,6 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -8,9 +9,9 @@ import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.apiErrorApiTooManyRequests
 import br.com.wdc.store.presentation.i18n.apiErrorPurchaseInvalidItem
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -38,8 +39,7 @@ class StoreWorkflowTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         return RestrictedViewMock.cast(rootView.contentView)
     }
@@ -107,7 +107,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         restrictedView.getPurchasesPanelScope().onOpenReceipt(9_999_999L)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         assertEquals(5, home.scope.error?.code, "receipt not found")
-        assertEquals(Message.errorReceiptCodeNotFound(), home.scope.error?.message)
+        assertEquals(Message.errorHomeReceiptNotFound(), home.scope.error?.message)
     }
 
     @Test
@@ -118,7 +118,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val cartView = CartViewMock.cast(home.contentView)
         cartView.scope.onBuy()
         assertEquals(3, cartView.scope.error?.code)
-        assertEquals(Message.errorEmptyCartPurchase(), cartView.scope.error?.message)
+        assertEquals(Message.errorCartEmptyPurchase(), cartView.scope.error?.message)
     }
 
     @Test
@@ -198,7 +198,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val panel = homeView.getProductsPanelScope()
         val before = panel.products
         assertNotNull(before, "the products are shown")
-        val since = panel.stamp()
+        val since = Scope.stamp()
 
         panel.onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
         homeView = RestrictedViewMock.cast(rootView.contentView)
@@ -221,8 +221,7 @@ class StoreWorkflowTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         var homeView = RestrictedViewMock.cast(rootView.contentView)
 
@@ -246,22 +245,22 @@ class StoreWorkflowTest : BasePresentationTest() {
         assertTrue(cartView.scope.rows.size == 1, "One item in the cart")
         assertTrue(cartView.scope.rows[0].quantity == 1, "The item must have quantity 1")
         assertTrue(
-            cartView.scope.rows[0].productId == DBReset.FLASH_DRIVE_2GB_ID,
+            cartView.scope.rows[0].id == DBReset.FLASH_DRIVE_2GB_ID,
             "ID in the cart <> ${DBReset.FLASH_DRIVE_2GB_ID}"
         )
 
         // the presenter no longer calls update(): its observed scope asks for the repaint
         var updatesBefore = cartView.updates
-        cartView.scope.rows.single { it.productId == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(0)
+        cartView.scope.rows.single { it.id == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(0)
         assertTrue(cartView.updates > updatesBefore, "an alert repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)
         assertTrue(cartView.scope.error?.code == 1, "Invalid quantity indication")
-        assertEquals(Message.errorItemQuantityBelowOne(), cartView.scope.error?.message)
+        assertEquals(Message.errorCartQuantityBelowOne(), cartView.scope.error?.message)
         cartView.scope.error = null
 
         updatesBefore = cartView.updates
-        cartView.scope.rows.single { it.productId == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(2)
+        cartView.scope.rows.single { it.id == DBReset.FLASH_DRIVE_2GB_ID }.onModifyQuantity(2)
         assertTrue(cartView.updates > updatesBefore, "a new quantity repaints the cart")
         homeView = RestrictedViewMock.cast(rootView.contentView)
         cartView = CartViewMock.cast(homeView.contentView)

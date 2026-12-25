@@ -83,7 +83,7 @@ check("the token works on instance A", call(STORE_A, "/api/session", token=token
 check("and on instance B", call(STORE_B, "/api/session", token=token)[0] == 200)
 
 # changing a price is for ADMIN or MANAGER: a customer is refused; the admin's change, made on A, is read on B
-customer = sign_in(NGINX, "fulano", "fulano")["accessToken"]
+customer = sign_in(NGINX, "jdoe", "jdoe")["accessToken"]
 check("a customer may not change a price (403)",
       call(NGINX, "/api/products/1/price", {"price": 1.0}, token=customer, method="PUT")[0] == 403)
 _, body = call(STORE_B, "/api/products/1", token=token)
@@ -96,7 +96,7 @@ try:
 finally:
     call(STORE_A, "/api/products/1/price", {"price": old_price}, token=token, method="PUT")
 
-call(STORE_A, "/api/auth/logout", {"token": session["refreshToken"], "persistentToken": session.get("persistentToken")})
+call(STORE_A, "/api/auth/logout", {"refreshToken": session["refreshToken"], "persistentToken": session.get("persistentToken")})
 time.sleep(1)
 check("signed out on A, the token is refused by B (the mesh told it)", call(STORE_B, "/api/session", token=token)[0] == 401)
 check("and the persistent sign-in no longer resumes a session",

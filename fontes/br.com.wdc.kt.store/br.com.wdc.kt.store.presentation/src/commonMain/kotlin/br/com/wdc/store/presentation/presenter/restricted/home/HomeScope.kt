@@ -1,7 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
-import br.com.wdc.framework.cube.Action
-import br.com.wdc.framework.cube.ActionOf
+import br.com.wdc.framework.cube.Event
+import br.com.wdc.framework.cube.EventOf
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
@@ -16,19 +17,19 @@ class HomeScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "473dbdd7a36a"
+        const val CLASS_ID = "473dbdd7a36a"
     }
 
     /** The scope of the place below the home (product, cart, receipt), or none. */
-    var content: Scope? by field(null)
-    var productsPanel: ProductsPanelScope? by field(null)
-    var purchasesPanel: PurchasesPanelScope? by field(null)
-    var nickName: String? by field(null)
-    var cartItemCount: Int by field(0)
-    var error: ScopeError<Message>? by field(null)
+    var content: Scope? by prop(null)
+    var productsPanel: ProductsPanelScope? by prop(null)
+    var purchasesPanel: PurchasesPanelScope? by prop(null)
+    var nickName: String? by prop(null)
+    var cartItemCount: Int by prop(0)
+    var error: ScopeError<Message>? by prop(null)
 
-    var onOpenCart: Action = Action.NOOP
-    var onExit: Action = Action.NOOP
+    val onExit: Event = event(1)
+    val onOpenCart: Event = event(2)
 }
 
 /** The home's products panel: the catalog, without descriptions. */
@@ -36,12 +37,12 @@ class ProductsPanelScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "a1b2c3d4e5f6"
+        const val CLASS_ID = "a1b2c3d4e5f6"
     }
 
-    var products: List<ProductInfo>? by field(null)
+    var products: List<ProductInfo>? by prop(null)
 
-    var onOpenProduct: ActionOf<Long?> = ActionOf.noop()
+    val onOpenProduct: EventOf<Long?> = eventOf(1, FormParam.asLong("p.productId"))
 }
 
 /** The home's purchases panel: one page of the user's statement. */
@@ -49,15 +50,16 @@ class PurchasesPanelScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "b3c4d5e6f7a8"
+        const val CLASS_ID = "b3c4d5e6f7a8"
     }
 
-    var purchases: List<PurchaseInfo> by field(emptyList())
-    var page: Int by field(0)
-    var pageSize: Int by field(-1)
-    var totalCount: Int by field(0)
+    var purchases: List<PurchaseInfo> by prop(emptyList())
+    var page: Int by prop(0)
+    var pageSize: Int by prop(-1)
+    var totalCount: Int by prop(0)
 
-    var onOpenReceipt: ActionOf<Long?> = ActionOf.noop()
-    var onPageChange: ActionOf<Int?> = ActionOf.noop()
-    var onItemSizeCapacityChanged: ActionOf<Int?> = ActionOf.noop()
+    val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.asLong("p.purchaseId"))
+    val onPageChange: EventOf<Int?> = eventOf(2, FormParam.asInt("p.page"))
+    /** How many rows fit on the screen, as the view measured them: it fires it without the user, so it is silent. */
+    val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.asInt("p.capacity"), silent = true)
 }

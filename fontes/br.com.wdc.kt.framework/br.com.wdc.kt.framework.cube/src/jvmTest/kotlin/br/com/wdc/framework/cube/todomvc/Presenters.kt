@@ -7,17 +7,14 @@ import br.com.wdc.framework.cube.ScopeSlot
 /** `login?lg-next=…`: signs in and goes back to `next`. */
 class LoginPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, LoginScope>(app, LoginScope()) {
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
         scope.onSignIn = actionOf { signIn(it) }
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         val keys = LoginKeys(app, intent)
-        ownerSlot = keys.parentSlot
         scope.next = keys.next
-        ownerSlot!!.setScope(scope)
+        keys.showInParent(scope)
         app.faults.checkApply("login")
         return true
     }
@@ -40,8 +37,6 @@ class LoginPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, LoginScope>(
 /** `lists`: the user's lists, and the guard of the area: every entry checks the session (R8). */
 class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(app, ListsScope()) {
 
-    private var ownerSlot: ScopeSlot? = null
-
     private val contentSlot = ScopeSlot { scope.content = it }
 
     init {
@@ -55,15 +50,14 @@ class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(
         }
 
         val keys = ListsKeys(app, intent)
-        ownerSlot = keys.parentSlot
         if (initialization) {
             scope.lists = app.server.lists().map { "${it.id}:${it.name}" }
         }
-        ownerSlot!!.setScope(scope)
+        keys.showInParent(scope)
         if (deepest) {
             scope.content = null
         } else {
-            keys.parentSlot = contentSlot
+            keys.withParentSlot(contentSlot)
         }
         app.faults.checkApply("lists")
         return true
@@ -84,19 +78,16 @@ class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(
 /** `todo?ls-id=…&td-id=…`: the detail of a todo, a dialog over the list. */
 class TodoPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, TodoScope>(app, TodoScope()) {
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
         scope.onClose = action { close() }
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         val keys = TodoKeys(app, intent)
-        ownerSlot = keys.parentSlot
         val todo = app.server.fetchTodo(keys.listId!!, keys.todoId!!)
         scope.todoId = todo.id
         scope.title = todo.title
-        ownerSlot!!.setScope(scope)
+        keys.showInParent(scope)
         app.faults.checkApply("todo")
         return true
     }

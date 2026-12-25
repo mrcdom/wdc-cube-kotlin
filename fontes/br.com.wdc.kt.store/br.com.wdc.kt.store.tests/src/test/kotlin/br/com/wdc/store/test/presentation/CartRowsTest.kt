@@ -11,22 +11,23 @@ import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
-import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
-import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -56,7 +57,7 @@ class CartRowsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val app = RootPresenterMock()
+    private val app = StoreApplicationMock()
     private val purchases: PurchaseRepository = PurchaseRepository.BEAN.get()
     private val products: ProductRepository = ProductRepository.BEAN.get()
 
@@ -75,8 +76,8 @@ class CartRowsTest {
     ) : PurchaseRepository by real {
         private var gone = false
 
-        override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean =
-            real.insert(bean, projection).also { gone = true }
+        override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long =
+            real.insertForCheckout(purchase, checkoutId).also { gone = true }
 
         override suspend fun fetchPage(criteria: PurchaseCriteria, page: Int, pageSize: Int): Page<Purchase> {
             if (gone) throw OfflineException(null)
@@ -105,8 +106,7 @@ class CartRowsTest {
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
         home()
     }
 
@@ -143,7 +143,7 @@ class CartRowsTest {
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
 
             val cart = cart()
-            assertEquals(listOf(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID), cart.rows.map { it.productId })
+            assertEquals(listOf(DBReset.WILSON_BALL_ID, DBReset.FLASH_DRIVE_2GB_ID), cart.rows.map { it.id })
             val ball = cart.rows[0]
             assertEquals(env.productRepo.fetchById(DBReset.WILSON_BALL_ID)!!.name, ball.name)
             assertEquals(priceOf(DBReset.WILSON_BALL_ID), ball.price, 1e-9)
@@ -213,9 +213,27 @@ class CartRowsTest {
             row.onModifyQuantity(0)
 
             assertEquals(1, cart.error?.code)
-            assertEquals(Message.errorItemQuantityBelowOne(), cart.error?.message)
+            assertEquals(Message.errorCartQuantityBelowOne(), cart.error?.message)
             assertEquals(1, row.quantity, "refused: the row keeps what it had")
             assertEquals(1, home().scope.cartItemCount)
+        }
+    }
+
+    @Test
+    fun aQuantityTakenAsAsked_clearsTheMessageOfAnEarlierOne_withoutWaitingForItsTimer() {
+        runBlocking {
+            signInAsAdmin()
+            add(productId = DBReset.WILSON_BALL_ID, quantity = 3)
+            val cart = cart()
+            val row = cart.rows.single()
+
+            row.onModifyQuantity(0)
+            assertEquals(1, cart.error?.code)
+
+            row.onModifyQuantity(2)
+
+            assertNull(cart.error, "the quantity now on screen is the one asked: the refusal no longer applies")
+            assertEquals(2, row.quantity)
         }
     }
 
@@ -232,7 +250,7 @@ class CartRowsTest {
             flashDrive.onModifyQuantity(null)
 
             assertEquals(6, cart.error?.code)
-            assertEquals(Message.errorMalformedQuantity(), cart.error?.message)
+            assertEquals(Message.errorCartQuantityMalformed(), cart.error?.message)
             assertEquals(1, flashDrive.quantity)
 
             // a view still showing a row whose product has left the cart
@@ -241,13 +259,13 @@ class CartRowsTest {
             ball.onModifyQuantity(5)
 
             assertEquals(2, cart.error?.code)
-            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
+            assertEquals(Message.errorCartProductNotFound(), cart.error?.message)
             assertSame(flashDrive, cart.rows.single())
             assertEquals(1, home().scope.cartItemCount)
 
             // and removing it again changes nothing, nor asks
             ball.onRemove()
-            assertNull(app.scope.dialog)
+            assertNull(app.rootScope.dialog)
 
             assertSame(cart, cart(), "still in the cart")
             assertSame(flashDrive, cart.rows.single())
@@ -265,7 +283,7 @@ class CartRowsTest {
             cart.onBuy()
 
             assertEquals(3, cart.error?.code)
-            assertEquals(Message.errorEmptyCartPurchase(), cart.error?.message)
+            assertEquals(Message.errorCartEmptyPurchase(), cart.error?.message)
             assertEquals(before, env.purchaseRepo.count(PurchaseCriteria()))
             assertSame(cart, cart(), "the user stays in the cart, told why")
         }
@@ -279,7 +297,7 @@ class CartRowsTest {
             add(productId = DBReset.FLASH_DRIVE_2GB_ID, quantity = 1)
             val total = cart().total
             val purchasesBefore = env.purchaseRepo.fetch(PurchaseCriteria().withUserId(DBReset.ADMIN_ID)).map { it.id }
-            assertNotNull(app.clientSessionStore().get(HomePresenter.CART_KEY))
+            assertNotNull(app.clientSessionStore().get(StorageKeys.CART))
 
             cart().onBuy()
 
@@ -298,7 +316,7 @@ class CartRowsTest {
 
             assertEquals(0, app.cart!!.getSize())
             assertEquals(0, home().scope.cartItemCount)
-            assertNull(app.clientSessionStore().get(HomePresenter.CART_KEY), "the cart kept for a reload went with it")
+            assertNull(app.clientSessionStore().get(StorageKeys.CART), "the cart kept for a reload went with it")
         }
     }
 
@@ -392,7 +410,7 @@ class CartRowsTest {
             assertEquals(before, purchasesOfAdmin())
             assertSame(cart, cart(), "still in the cart")
             assertEquals(2, cart.error?.code)
-            assertEquals(Message.errorProductNotInDatabase(), cart.error?.message)
+            assertEquals(Message.errorCartProductNotFound(), cart.error?.message)
             assertSame(ball, cart.rows.single(), "what cannot be bought is no longer there")
             assertEquals(2 * priceOf(DBReset.WILSON_BALL_ID), cart.total, 1e-9)
             assertEquals(2, home().scope.cartItemCount)
@@ -401,7 +419,7 @@ class CartRowsTest {
                     userId = DBReset.ADMIN_ID,
                     quantities = mapOf(DBReset.WILSON_BALL_ID to 2),
                 ),
-                CartManager.Snapshot.parse(app.clientSessionStore().get(HomePresenter.CART_KEY)),
+                CartManager.Snapshot.parse(app.clientSessionStore().get(StorageKeys.CART)),
                 "nor in the cart kept for a reload",
             )
 
@@ -426,7 +444,7 @@ class CartRowsTest {
 
             assertEquals(before, purchasesOfAdmin())
             assertEquals(4, cart.error?.code)
-            assertEquals(Message.errorDatabaseOfflineRetry(), cart.error?.message)
+            assertEquals(Message.errorDatabaseOffline(), cart.error?.message)
             assertEquals(shown, cart.total, 1e-9)
             assertEquals(2, cart.rows.single().quantity)
         }
@@ -479,7 +497,7 @@ class CartRowsTest {
             assertTrue(cart.rows.isEmpty(), "what was bought is no longer there to buy again")
             assertEquals(0.0, cart.total, 1e-9)
             assertNotEquals(4, cart.error?.code, "the purchase did not fail")
-            assertNotNull(app.scope.errorMessage, "the failure to show the receipt is told as what it is")
+            assertNotNull(app.rootScope.errorMessage, "the failure to show the receipt is told as what it is")
         }
     }
 
@@ -536,9 +554,9 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY * priceOf(DBReset.WILSON_BALL_ID), cart().total, 1e-6)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
             assertEquals(8, cart().error?.code)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().error?.message)
+            assertEquals(Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart().error?.message)
             assertEquals(
-                mapOf("maximum" to CartManager.MAX_QUANTITY.toString()),
+                mapOf("max" to CartManager.MAX_QUANTITY.toString()),
                 cart().error!!.message.args,
                 "the notice carries the maximum: the views do not know it",
             )
@@ -559,7 +577,7 @@ class CartRowsTest {
             assertEquals(CartManager.MAX_QUANTITY, cart.rows.single().quantity)
             assertEquals(CartManager.MAX_QUANTITY, home().scope.cartItemCount)
             assertEquals(8, cart.error?.code)
-            assertEquals(Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.error?.message)
+            assertEquals(Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY), cart.error?.message)
         }
     }
 
@@ -586,21 +604,20 @@ class CartRowsTest {
                 userId = DBReset.ADMIN_ID,
                 quantities = mapOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY + 1, DBReset.FLASH_DRIVE_2GB_ID to 3),
             )
-            session.set(HomePresenter.CART_KEY, saved.format())
-            val reloaded = RootPresenterMock(session)
+            session.set(StorageKeys.CART, saved.format())
+            val reloaded = StoreApplicationMock(session)
             try {
                 LoginKeys(reloaded).flip()
                 val login = LoginViewMock.cast(reloaded.getRootView()!!.contentView)
                 login.scope.userName = "admin"
-                login.scope.password = "admin"
-                login.scope.onEnter()
+                login.scope.onEnter(login.scope.userName, "admin")
                 CartKeys(reloaded).flip()
 
                 val home = RestrictedViewMock.cast(reloaded.getRootView()!!.contentView)
                 val cart = CartViewMock.cast(home.contentView).scope
                 assertEquals(
                     listOf(DBReset.WILSON_BALL_ID to CartManager.MAX_QUANTITY, DBReset.FLASH_DRIVE_2GB_ID to 3),
-                    cart.rows.map { it.productId to it.quantity },
+                    cart.rows.map { it.id to it.quantity },
                 )
                 assertEquals(CartManager.MAX_QUANTITY + 3, home.scope.cartItemCount)
                 assertNull(cart.error)

@@ -16,9 +16,10 @@ data class ProductInfo(
     override fun writeJson(json: ExtensibleObjectOutput) {
         json.beginObject()
         json.name("id").value(id)
-        json.name("image").value(image)
-        json.name("name").value(name)
-        json.name("description").value(description)
+        // a null is left out: a structure arrives whole, so absent and null read the same
+        image?.let { json.name("image").value(it) }
+        name?.let { json.name("name").value(it) }
+        description?.let { json.name("description").value(it) }
         json.name("price").value(price)
         json.endObject()
     }

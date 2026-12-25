@@ -14,7 +14,7 @@ import br.com.wdc.store.nativeui.ios.theme.StoreIcons
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import platform.UIKit.*
@@ -27,7 +27,7 @@ import platform.darwin.NSObject
  * A row that stays keeps its view; the view of a row that leaves is released when the cart is drawn without it.
  */
 @OptIn(ExperimentalForeignApi::class)
-class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewIos<CartScope>("cart-view", app, scope) {
+class CartViewIos(app: IosNativeStoreApplication, scope: CartScope) : AbstractViewIos<CartScope>("cart-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var stackView: UIStackView
@@ -76,7 +76,7 @@ class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewI
         })
 
         // Back button (visible in empty state, aligned right below empty message)
-        backButton = button(messages.commonContinueShopping()) {
+        backButton = button(messages.cartContinueShopping()) {
             setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
             titleLabel?.font = UIFont.systemFontOfSize(FontSize.Body.pt)
             setImage(StoreIcons.arrowBack(18.0, StoreColors.Primary), forState = UIControlStateNormal)
@@ -150,7 +150,7 @@ class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewI
                         ))
                     }) {
                         label {
-                            text = messages.commonTotal()
+                            text = messages.cartTotal()
                             font = UIFont.systemFontOfSize(FontSize.BodyLarge.pt)
                             textColor = StoreColors.OnSurfaceVariant
                             NSLayoutConstraint.activateConstraints(listOf(
@@ -190,7 +190,7 @@ class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewI
                             heightAnchor.constraintEqualToConstant(48.0)
                         ))
                     }) {
-                        buyButton = button(messages.cartBuy()) {
+                        buyButton = button(messages.cartCheckout()) {
                             setTitleColor(UIColor.whiteColor, forState = UIControlStateNormal)
                             backgroundColor = StoreColors.PriceColor
                             layer.cornerRadius = Radius.Md.pt
@@ -203,7 +203,7 @@ class CartViewIos(app: IosNativeRootPresenter, scope: CartScope) : AbstractViewI
                                 heightAnchor.constraintEqualToConstant(48.0)
                             ))
                         }
-                        button(messages.commonContinueShopping()) {
+                        button(messages.cartContinueShopping()) {
                             setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
                             titleLabel?.font = UIFont.systemFontOfSize(FontSize.Body.pt)
                             setImage(StoreIcons.arrowBack(18.0, StoreColors.Primary), forState = UIControlStateNormal)

@@ -1,0 +1,39 @@
+{
+  "description": "A page whose session the host made anew under the same id gets the list of live views in the answer that starts the new session, after its scopes: a view of the old session under an id the new one hands out again is the new one's, and stays; one the new session has not is dropped.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 3, "rowsViewIds": ["c0ffee000002:2"] },
+          { "#": "c0ffee000002:2", "label": "old" }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+
+    { "closeSocket": 1006 },
+    { "expectReconnect": true },
+    { "expectSent": { "clientKey": "$string", "protocol": 2 } },
+    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 2 } },
+    { "expectScope": { "vsid": "c0ffee000002:2", "scope": { "label": "old" } } },
+    {
+      "receive": {
+        "requestId": "${start}",
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ],
+        "activeViews": ["7b32e816a191:0", "c0ffee000001:1"]
+      }
+    },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 0 } } },
+    { "expectNoView": "c0ffee000002:2" }
+  ]
+}

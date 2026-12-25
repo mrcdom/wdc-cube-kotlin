@@ -1,7 +1,7 @@
 # 0031. A sign-in attempt is counted before it is judged, and a session is made only with what the user is
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0018](0018-failed-sign-ins-in-the-database.md)); what its last consequence left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md)
+- **Status:** Accepted; the renewal amended by [0093](0093-a-renewal-keeps-the-session.md) (amends [0018](0018-failed-sign-ins-in-the-database.md)); what its last consequence left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md); the session's login column is 255 since [0095](0095-the-store-takes-the-better-form.md), and the limit of 100 is kept by a challenge and the failed sign-ins
 
 ## Context
 

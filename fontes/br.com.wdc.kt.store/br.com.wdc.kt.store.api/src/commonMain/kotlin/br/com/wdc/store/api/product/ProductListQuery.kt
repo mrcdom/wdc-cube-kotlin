@@ -22,7 +22,7 @@ data class ProductListQuery(val limit: Int? = null) : ApiAction<ProductListQuery
         HttpMethod.GET, "/products", "product", "The products by name, without their descriptions",
         answer = answer(Codecs.listOf(ProductItem)),
     ) {
-        private val limit = query("limit", ParamType.INT, "At most this many, 1 to 1000; 1000 when absent")
+        private val limit = query("limit", ParamType.INT, "At most this many, 1 to 1000; 1000 when absent").atLeast(1).atMost(1000)
 
         override fun write(request: ActionRequest, action: ProductListQuery) {
             request[limit] = action.limit

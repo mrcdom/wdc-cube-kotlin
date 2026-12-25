@@ -7,7 +7,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContextCache
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.store.persistence.security.LoginThrottle
 import br.com.wdc.store.persistence.security.NonceStore
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -49,10 +48,12 @@ class SignInCleanupTest {
     private class KeepingExecutor : ScheduledThreadPoolExecutor(1) {
         val tasks = mutableListOf<Runnable>()
         val futures = mutableListOf<ScheduledFuture<*>>()
+        var firstAfterSeconds = -1L
         var everySeconds = -1L
 
         override fun scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture<*> {
             tasks += command
+            firstAfterSeconds = unit.toSeconds(initialDelay)
             everySeconds = unit.toSeconds(delay)
             return super.scheduleWithFixedDelay(command, initialDelay, delay, unit).also { futures += it }
         }
@@ -68,13 +69,12 @@ class SignInCleanupTest {
 
     private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(
         jwtSecret = SECRET,
-        intentSecretStore = IntentSecretStore(),
         clock = clock,
     )
 
     private fun AccessContextCache.signIn() = createSession(
-        userId = DBReset.FULANO_ID,
-        userName = "fulano",
+        userId = DBReset.JOHN_DOE_ID,
+        userName = "jdoe",
         roles = setOf("CUSTOMER"),
     )!!
 
@@ -97,10 +97,10 @@ class SignInCleanupTest {
     @Test
     fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
         val session = sessions().signIn()
-        val nonce = NonceStore().generate("fulano")
-        repeat(6) { LoginThrottle().failed("fulano") }
-        assertFailsWith<TooManyRequestsException>("six failures in a row make the user wait") {
-            LoginThrottle().check("fulano")
+        val nonce = NonceStore().generate("jdoe")
+        repeat(6) { LoginThrottle().attempt("jdoe") }
+        assertFailsWith<TooManyRequestsException>("six attempts in a row make the next one wait") {
+            LoginThrottle().attempt("jdoe")
         }
 
         env.resetDatabase()
@@ -111,7 +111,7 @@ class SignInCleanupTest {
         assertFalse(isStored(session.sessionId))
         assertNull(NonceStore().expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
         // the demo user is new again: nobody waits for what was typed wrong before the reset
-        LoginThrottle().check("fulano")
+        LoginThrottle().attempt("jdoe")
     }
 
     @Test
@@ -126,10 +126,10 @@ class SignInCleanupTest {
     fun evictExpired_dropsOldSessions_unansweredChallenges_andForgottenFailures_andNothingElse() {
         val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
         val session = sessions().signIn()
-        val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("fulano")
-        val nonce = NonceStore().generate("fulano")
-        LoginThrottle(clock = ago(Duration.ofHours(2))).failed("fulano")
-        LoginThrottle().failed("beotrano")
+        val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("jdoe")
+        val nonce = NonceStore().generate("jdoe")
+        LoginThrottle(clock = ago(Duration.ofHours(2))).attempt("jdoe")
+        LoginThrottle().attempt("jroe")
 
         service().evictExpired()
 
@@ -137,8 +137,8 @@ class SignInCleanupTest {
         assertTrue(isStored(session.sessionId))
         assertNull(NonceStore().expiresAt(oldNonce), "a challenge nobody answered in time")
         assertNotNull(NonceStore().expiresAt(nonce))
-        assertEquals(0, failuresOf("fulano"), "a failure older than what the throttle remembers")
-        assertEquals(1, failuresOf("beotrano"))
+        assertEquals(0, failuresOf("jdoe"), "a failure older than what the throttle remembers")
+        assertEquals(1, failuresOf("jroe"))
     }
 
     @Test
@@ -147,12 +147,10 @@ class SignInCleanupTest {
         try {
             val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
 
-            val cleanup = service().startCleanup(
-                executor = executor,
-                intervalSeconds = 3600,
-            )
+            val cleanup = service().startCleanup(executor)
 
-            assertEquals(3600L, executor.everySeconds)
+            assertEquals(600L, executor.firstAfterSeconds, "the first run waits 10 minutes")
+            assertEquals(3600L, executor.everySeconds, "then it runs every hour")
             assertTrue(isStored(oldSession.sessionId), "nothing runs before its time")
             executor.tasks.single().run()
             assertFalse(isStored(oldSession.sessionId))

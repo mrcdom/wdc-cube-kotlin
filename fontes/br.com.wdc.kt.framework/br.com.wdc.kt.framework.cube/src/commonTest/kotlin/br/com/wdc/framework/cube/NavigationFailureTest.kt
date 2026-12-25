@@ -20,7 +20,7 @@ class NavigationFailureTest {
 
     /** The application's own scope: where the first level shows, and how many times it was asked to repaint. */
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
         var repaints = 0
 
         init {
@@ -30,25 +30,30 @@ class NavigationFailureTest {
 
     /** A row of the guard's list, and the detail it holds. */
     class RowScope(name: String) : Scope() {
-        var name: String by field(name)
-        var detail: RowScope? by field(null)
+        var name: String by prop(name)
+        var detail: RowScope? by prop(null)
     }
 
     /** The guard's scope: what it shows changes with each navigation through it. */
     class GuardScope : Scope() {
-        var visits: Int by field(0)
-        var label: String by field("")
+        var visits: Int by prop(0)
+        var label: String by prop("")
         var rows: List<RowScope> by scopes()
         var repaints = 0
 
+        /** Whether asking it to repaint fails: a field given back to it fails then. */
+        var repaintFails = false
+
         init {
-            setUpdater { repaints++ }
+            setUpdater {
+                repaints++
+                if (repaintFails) throw IllegalStateException("repaint failed")
+            }
         }
     }
 
-    private class App : CubeApplication(listOf(GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
+    private class App : CubeApplication(listOf(ROOT, GUARD, INSIDE, BROKEN, OUTSIDE, LOOP, DETOUR, TO_BROKEN, ROWS_BROKEN)) {
+        val scope = RootScope()
 
         /** Another application, whose scope the broken place changes while this one navigates. */
         var other: App? = null
@@ -59,6 +64,9 @@ class NavigationFailureTest {
         /** Whether the broken place takes the root's content away before it fails. */
         var clearsRoot = false
 
+        /** Whether the broken place renames the guard and makes its repaints fail before it fails. */
+        var guardRepaintBreaks = false
+
         /** Whether releasing the broken place changes the guard's label. */
         var releaseTouchesGuard = false
 
@@ -68,8 +76,6 @@ class NavigationFailureTest {
         override fun updateHistory() {
             if (historyFails) throw IllegalStateException("history failed")
         }
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
 
         val log = mutableListOf<String>()
 
@@ -86,7 +92,7 @@ class NavigationFailureTest {
         /** Where the guard sends whoever it does not let through. */
         var wayOut: CubeTreePlace = OUTSIDE
 
-        val place: String? get() = newIntent().place?.placeName
+        val place: String? get() = newIntent().place?.name
     }
 
     private class Guard(app: App) : AbstractCubePresenter<App, GuardScope>(app, GuardScope()) {
@@ -118,6 +124,11 @@ class NavigationFailureTest {
                         val label = guard.scope.label
                         guard.scope.label = "$label, flickering"
                         guard.scope.label = label
+                    }
+                    if (app.guardRepaintBreaks) {
+                        val guard = app.getPresenter(GUARD.id) as Guard
+                        guard.scope.label = "broken"
+                        guard.scope.repaintFails = true
                     }
                     if (app.breakingLocks) app.locked = true
                     throw app.breakage
@@ -152,7 +163,8 @@ class NavigationFailureTest {
     }
 
     private companion object {
-        val GUARD = CubeTreePlace.ROOT.child("failure-guard") { app: App -> Guard(app) }
+        val ROOT = CubeTreePlace.root("failure") { app: App -> TestRoot(app, app.scope) }
+        val GUARD = ROOT.child("failure-guard") { app: App -> Guard(app) }
         val INSIDE = GUARD.child("failure-inside") { app: App ->
             Plain(
                 app = app,
@@ -165,13 +177,13 @@ class NavigationFailureTest {
                 name = "broken",
             )
         }
-        val OUTSIDE = CubeTreePlace.ROOT.child("failure-outside") { app: App ->
+        val OUTSIDE = ROOT.child("failure-outside") { app: App ->
             Plain(
                 app = app,
                 name = "outside",
             )
         }
-        val LOOP = CubeTreePlace.ROOT.child("failure-loop") { app: App ->
+        val LOOP = ROOT.child("failure-loop") { app: App ->
             Plain(
                 app = app,
                 name = "loop",
@@ -189,7 +201,7 @@ class NavigationFailureTest {
                 name = "rows-broken",
             )
         }
-        val DETOUR = CubeTreePlace.ROOT.child("failure-detour") { app: App ->
+        val DETOUR = ROOT.child("failure-detour") { app: App ->
             Plain(
                 app = app,
                 name = "detour",
@@ -315,7 +327,7 @@ class NavigationFailureTest {
     }
 
     @Test
-    fun theApplicationsOwnScope_boundByBind_getsItsValuesBack() = runTest {
+    fun theRootsScope_getsItsValuesBack() = runTest {
         val app = App()
         assertTrue(app.flip(INSIDE))
         app.clearsRoot = true
@@ -403,5 +415,43 @@ class NavigationFailureTest {
         assertNull(app.getPresenter(LOOP.id))
         assertFalse(app.locked)
         assertTrue(withTimeout(1000) { app.flip(OUTSIDE) })
+    }
+
+    @Test
+    fun aHistoryThatFailsOnTheWayBack_staysWithTheFailure_andLeavesTheWayFree() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        app.historyFails = true
+
+        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+
+        // the navigation's own failure reaches the caller, with the history's kept beside it
+        assertEquals("broken failed", failure.message)
+        assertTrue(failure.suppressedExceptions.any { it.message == "history failed" })
+        assertEquals(1, app.guard.scope.visits)
+        app.historyFails = false
+        assertTrue(withTimeout(2000) { app.flip(INSIDE) })
+    }
+
+    @Test
+    fun aFieldThatFailsAsItIsGivenBack_doesNotStopTheOthers() = runTest {
+        val app = App()
+        assertTrue(app.flip(INSIDE))
+        val guard = app.guard
+        guard.scope.label = "inside"
+        app.clearsRoot = true
+        app.guardRepaintBreaks = true
+
+        val failure = withTimeout(2000) { assertFailsWith<IllegalStateException> { app.flip(BROKEN) } }
+
+        assertEquals("broken failed", failure.message)
+        assertTrue(failure.suppressedExceptions.any { it.message == "repaint failed" })
+        // the guard's fields failed to repaint as they were given back, after them the root's content came back
+        assertEquals("inside", guard.scope.label)
+        assertEquals(1, guard.scope.visits)
+        assertSame(guard.scope, app.scope.content)
+        guard.scope.repaintFails = false
+        app.guardRepaintBreaks = false
+        assertTrue(withTimeout(2000) { app.flip(INSIDE) })
     }
 }

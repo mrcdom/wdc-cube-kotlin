@@ -1,17 +1,15 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt
 
-import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
+import br.com.wdc.store.presentation.presenter.fetchReceipt
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
-import br.com.wdc.store.presentation.exception.WrongParametersException
 
-class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, ReceiptScope>(app, ReceiptScope()) {
+class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, ReceiptScope>(app, ReceiptScope()) {
 
     companion object {
         private val LOG = Log.getLogger("ReceiptPresenter")
@@ -22,10 +20,8 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
     // :: Internal Instance Fields
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
-        scope.onOpenProducts = action(1) { onOpenProducts() }
+        scope.onOpenProducts.bind { onOpenProducts() }
     }
 
     // :: Cube API
@@ -44,8 +40,6 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
             scope.receipt = loadReceipt(pPurchaseId)
         }
 
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = keys.parentSlot
         if (initialization) {
             if (scope.receipt == null) {
                 throw AssertionError("Missing receipt")
@@ -53,7 +47,8 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
 
         }
 
-        ownerSlot?.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.showInParent(scope)
 
         return true
     }
@@ -71,7 +66,6 @@ class ReceiptPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter
     // :: Data Loaders
 
     private suspend fun loadReceipt(purchaseId: Long): ReceiptForm {
-        if (app.subject == null) throw WrongParametersException()
         return app.fetchReceipt(purchaseId) ?: throw PurchaseNotFoundException()
     }
 }

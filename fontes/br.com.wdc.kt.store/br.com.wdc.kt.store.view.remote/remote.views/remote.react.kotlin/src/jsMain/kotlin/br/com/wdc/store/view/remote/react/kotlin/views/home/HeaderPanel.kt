@@ -1,10 +1,10 @@
 package br.com.wdc.store.view.remote.react.kotlin.views.home
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.home.HomeEmitter
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
-import br.com.wdc.store.view.remote.react.kotlin.views.useBridge
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import mui.icons.material.LocalMall
 import mui.icons.material.Logout
 import mui.icons.material.ShoppingCart
@@ -27,13 +27,9 @@ import react.Props
 import react.ReactNode
 import web.cssom.*
 
-// :: Events of the home view, sent by its header
-private const val ON_EXIT = 1
-private const val ON_OPEN_CART = 2
-
 external interface HeaderPanelProps : Props {
-    /** The home's view: the header's events are the home's. */
-    var vsid: String
+    /** The home's senders: the header's events are the home's. */
+    var send: HomeEmitter
     var nickName: String
     var cartItemCount: Int
     var isCompact: Boolean
@@ -41,9 +37,8 @@ external interface HeaderPanelProps : Props {
 
 /** The home's header: brand, sign out, greeting and the cart button with its count. */
 val HeaderPanel = FC<HeaderPanelProps> { props ->
-    val bridge = useBridge()
-    val onExit = { bridge.submit(props.vsid, ON_EXIT) }
-    val onOpenCart = { bridge.submit(props.vsid, ON_OPEN_CART) }
+    val onExit = { props.send.onExit() }
+    val onOpenCart = { props.send.onOpenCart() }
     val white = NamedColor.white
 
     AppBar {
@@ -157,7 +152,7 @@ private fun ChildrenBuilder.brand(titleVariant: TypographyVariant, captionSize: 
         Typography {
             variant = titleVariant
             sx { fontWeight = FontWeight.bold; color = NamedColor.white }
-            +messages.commonAppName()
+            +messages.appName()
         }
         Typography {
             variant = TypographyVariant.caption

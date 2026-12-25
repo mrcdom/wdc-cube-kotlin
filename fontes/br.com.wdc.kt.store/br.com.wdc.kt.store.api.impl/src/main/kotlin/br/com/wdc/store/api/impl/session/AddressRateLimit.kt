@@ -11,9 +11,10 @@ import java.util.concurrent.atomic.AtomicLong
  * no token yet —, so a password guessed by brute force comes through them. A fixed window per clock minute; above
  * the limit, `api.TOO_MANY_REQUESTS` with the `seconds` to wait (and `Retry-After` over REST).
  *
- * Only over REST: a call inside the server (a remote view) has no address, and its sign-ins are held by the
- * per-account limit (`LoginThrottle`) alone. The count is per instance, in memory, and the address is the
- * connection's: behind a proxy, every client is the proxy's — the proxy's own limit is the one that sees them apart.
+ * Over REST and from a remote view alike: a call inside the server counts against the address of the view's client
+ * (its socket's, the last one's after a close), and one with no address (no socket ever attached, an application with no client elsewhere) is held by
+ * the per-account limit (`LoginThrottle`) alone. The count is per instance, in memory. The address is the client's:
+ * behind a trusted proxy (`server.trustedProxies`) the one it tells, otherwise the connection's.
  *
  * @param perMinute read at each call (`0` or less = no limit)
  */
@@ -42,8 +43,8 @@ internal class AddressRateLimit(private val perMinute: () -> Int, private val cl
         if (window.count.incrementAndGet() > limit) {
             val remaining = MINUTE - Math.floorMod(now, MINUTE)
             throw ApiException(
-                Api.Error.TOO_MANY_REQUESTS, "Too many authentication requests",
-                mapOf("seconds" to ((remaining + 999) / 1000).toString()),
+                Api.Error.TOO_MANY_REQUESTS,
+                params = mapOf("seconds" to ((remaining + 999) / 1000).toString()),
             )
         }
     }

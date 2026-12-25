@@ -19,7 +19,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `SignIn(credentials)` | `POST /auth/login` (body `{"userName", "proof", "nonce"}`) | `SignedIn`: the user (`SessionUser`: id, name, roles), the access and refresh tokens, when the access token expires, the intent signing key, the server's signature and a persistent token; **public** | `session.INVALID_CREDENTIALS` |
 | `SessionResume(token)` | `POST /auth/resume` (body `{"token"}`, the persistent token) | `SignedIn`, a new session; **public** | `session.INVALID_CREDENTIALS` |
 | `SessionRenew(token)` | `POST /auth/refresh` (body `{"token"}`, the refresh token) | `SignedIn`, the refresh token replaced; **public** | `session.INVALID_CREDENTIALS` |
-| `SignOut(token)` | `POST /auth/logout` (body `{"token"}`, the refresh token) | Nothing; **public** | — |
+| `SignOut(refreshToken)` | `POST /auth/logout` (body `{"refreshToken", "persistentToken"}`) | Nothing; **public** | — |
 | `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
 
 A product's image is not an action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).

@@ -2,12 +2,12 @@ package br.com.wdc.store.presentation.presenter.restricted.products
 
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 
 /** The keys of the product place. See [RootKeys]. */
-class ProductKeys(app: RootPresenter, intent: CubeIntent? = null) : HomeKeys(app, intent, PLACE) {
+class ProductKeys(app: StoreApplication, intent: CubeIntent? = null) : HomeKeys(app, intent, PLACE) {
 
     companion object {
         const val PREFIX = "pr"

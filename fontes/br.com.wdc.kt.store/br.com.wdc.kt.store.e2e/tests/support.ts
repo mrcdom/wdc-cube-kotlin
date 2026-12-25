@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
 /** The demo customer: the password is the user name. */
-export const USER = { name: 'fulano', password: 'fulano', greeting: 'Hello, John Doe' }
+export const USER = { name: 'jdoe', password: 'jdoe', greeting: 'Hello, John Doe' }
 
 /** The demo administrator, who may change prices: the password is the user name. */
 export const ADMIN = { name: 'admin', password: 'admin', greeting: 'Hello, John Smith' }

@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.h2.jdbcx.JdbcDataSource
 
 class RestTransactionsTest {
@@ -96,6 +97,11 @@ class RestTransactionsTest {
         assertEquals(500, server.client().header("X-Client-Id", "c1").post("/rows/1").status)
         assertEquals(500, server.client().header("X-Request-Id", "call-1").post("/rows/1").status)
         assertEquals(400, client.header("X-Request-Id", "x".repeat(65)).post("/rows/3").status)
+        // and so does a caller with no owner, who is not deduplicated but is told the id is not one
+        val ownerless = server.client().header("X-Request-Id", "x".repeat(65)).post("/rows/3")
+        assertEquals(400, ownerless.status)
+        assertTrue("X-Request-Id is longer than 64" in ownerless.body, ownerless.body)
+        assertEquals(listOf(1, 2, 1001, 1002), ids(), "neither was carried out")
     }
 
     @Test
@@ -116,6 +122,28 @@ class RestTransactionsTest {
         assertEquals("""{"ok":true}""", client.post("/rows/2").body)
         assertEquals("""{"deleted":2}""", client.delete("/rows/1").body)
         assertEquals(listOf(2, 1002), ids())
+    }
+
+    @Test
+    fun theSameQueryInAnotherOrder_isTheSameCall() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-order")
+        assertEquals("""{"ok":true}""", client.post("/rows/5?a=1&b=2&a=3").body)
+
+        // the names in another order, each name's values in the same order: the first answer, row 5 not written again
+        assertEquals("""{"ok":true}""", client.post("/rows/5?b=2&a=1&a=3").body)
+        // a name's values in another order are another call: carried out, it fails on the key of the row already there
+        assertEquals(500, client.post("/rows/5?a=3&b=2&a=1").status)
+        assertEquals(listOf(5, 1005), ids())
+    }
+
+    @Test
+    fun anEncodedSeparator_isNotTheSeparator() {
+        val client = server.client().header("X-Client-Id", "c1").header("X-Request-Id", "call-encoded")
+        assertEquals("""{"ok":true}""", client.post("/rows/6?a=1%26b=2").body)
+
+        // one name whose value holds `&` is not two names: carried out, it fails on the key of the row already there
+        assertEquals(500, client.post("/rows/6?a=1&b=2").status)
+        assertEquals(listOf(6, 1006), ids())
     }
 
     @Test

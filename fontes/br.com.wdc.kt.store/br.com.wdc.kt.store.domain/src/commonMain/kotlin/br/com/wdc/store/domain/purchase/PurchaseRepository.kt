@@ -21,6 +21,18 @@ interface PurchaseRepository : Repository<Purchase, PurchaseCriteria, Long> {
     override suspend fun fetchById(id: Long, projection: Purchase?): Purchase? =
         fetch(PurchaseCriteria().withPurchaseId(id).withProjection(projection ?: ownFieldsProjection()), 0, 1).firstOrNull()
 
+    /** The purchase the user's checkout [checkoutId] made, or `null` when no purchase of the user has that id. */
+    suspend fun idOfCheckout(userId: Long, checkoutId: String): Long?
+
+    /**
+     * Records [purchase], with its items, as the one its user's checkout [checkoutId] made (the id is unique per user).
+     * When that checkout made a purchase meanwhile — the same checkout sent again, recorded by another transaction while
+     * this one ran — it records nothing and answers that purchase.
+     *
+     * @return the id of the checkout's purchase: the one recorded here, or the one that was there
+     */
+    suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long
+
     companion object {
         val BEAN = AtomicRef<PurchaseRepository>()
 

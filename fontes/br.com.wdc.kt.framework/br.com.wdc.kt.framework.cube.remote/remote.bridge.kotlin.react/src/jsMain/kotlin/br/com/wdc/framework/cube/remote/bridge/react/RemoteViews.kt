@@ -36,7 +36,7 @@ external interface RemoteViewProps : Props {
  *     val bridge = useRequired(RemoteViewsContext).bridge
  *     val scope = bridge.useView(props.vsid)
  *     …
- *     button { onClick = { bridge.setFormField(props.vsid, "userName", name); bridge.submit(props.vsid, 1) } }
+ *     button { onClick = { bridge.setFormField(props.vsid, "p.userName", name); bridge.submit(props.vsid, 1) } }
  * }
  * ```
  *
@@ -104,16 +104,4 @@ fun RemoteBridge.useView(vsid: String): RemoteScope {
         }
     }
     return binding.scope
-}
-
-/** Keeps the view [vsid] while the calling component is on screen, even if nothing shows it yet. */
-fun RemoteBridge.useHold(vsid: String?) {
-    useEffect(vsid) {
-        if (vsid != null) hold(vsid)
-        try {
-            awaitCancellation()
-        } finally {
-            if (vsid != null) release(vsid)
-        }
-    }
 }

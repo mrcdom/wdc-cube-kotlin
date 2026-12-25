@@ -23,8 +23,6 @@ import kotlinx.coroutines.CompletableDeferred
  */
 class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(app, ListScope()) {
 
-    private var ownerSlot: ScopeSlot? = null
-
     private val detailSlot = ScopeSlot { scope.detail = it }
 
     private val confirmDialog = ConfirmScope()
@@ -53,7 +51,6 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         val keys = ListKeys(app, intent)
-        ownerSlot = keys.parentSlot
 
         if (initialization) {
             app.afterCommit { unsubscribe = app.server.subscribe { onPushed(it) } }
@@ -70,11 +67,11 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
         }
         scope.filter = keys.filter
 
-        ownerSlot!!.setScope(scope)
+        keys.showInParent(scope)
         if (deepest) {
             scope.detail = null
         } else {
-            keys.parentSlot = detailSlot
+            keys.withParentSlot(detailSlot)
         }
         app.faults.checkApply("list")
         return true

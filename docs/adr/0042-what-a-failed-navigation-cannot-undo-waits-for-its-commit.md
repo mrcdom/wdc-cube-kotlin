@@ -1,20 +1,20 @@
 # 0042. What a failed navigation cannot undo waits for its commit
 
 - **Date:** 2026-12-04
-- **Status:** Accepted (amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0004](0004-actions-are-guarded-scope-fields.md))
+- **Status:** Accepted (amends [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) and [0004](0004-actions-are-guarded-scope-fields.md)); amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md): the root is a presenter, so a failed first navigation releases it, and the next one makes another; the navigation no longer keeps whether the application had had its first `applyParameters`; the delegate is now `prop`/`keptProp` ([0085](0085-one-name-for-each-public-concept.md))
 
 ## Context
 
 [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) undoes a failed navigation from a journal of the scope fields, under a contract: whatever a navigation changes outside the fields is not undone.
 
-The Java port tested that contract with a TodoMVC built to break it, as an application would be written from the documentation:
+A TodoMVC built to break that contract tested it, written as an application would be written from the documentation:
 - several lists on one presenter, each with a load that does not hold the navigation;
 - a ticking clock and countdowns on the rows;
 - typing mirrored with no repaint;
 - a delete that waits for an "Are you sure?" dialog;
 - pushes from other users, an expiring session, and notices.
 
-Seven of its sixteen scenarios failed, and six of those failures were silent. The same causes are in this port:
+A challenge of the framework found these causes, most of them silent, and each is present here:
 
 - **A timer the navigation stops stays stopped once its fields come back.** Clocks and countdowns freeze.
 - **What the user types during a navigation is taken back.** The journal records any write made while a navigation runs, whoever makes it. In the Store, every login view writes outside an action: Compose at each key, and the native views (web, Android, iOS) right before `onEnter`. [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) listed these as writes that "can still fall in a navigation and be undone".
@@ -22,7 +22,7 @@ Seven of its sixteen scenarios failed, and six of those failures were silent. Th
 - **A list changed in place stays changed after the undo.** Nothing says so.
 - **An action that waits for the user holds the turn of every other one.** The click that answers needs that turn, so the two wait for each other forever.
 
-The Java findings are in the Java repository (`.claude/docs/resposta-desafio-todomvc.md` and its ADR 0039). Here, the same TodoMVC runs against this port's framework, in the tests of `framework-cube` (`todomvc`).
+The TodoMVC runs against the framework, in the tests of `framework-cube` (`todomvc`).
 
 ## Decision
 
@@ -33,7 +33,7 @@ The Java findings are in the Java repository (`.claude/docs/resposta-desafio-tod
   - A navigation that fails never runs it.
   - A redirect inherits the effects, as it inherits the journal.
   - A release on the way back of a failed navigation runs its effects at once.
-  - The navigation is accepted by then, so nothing an effect sets is undone, and an effect an effect asks for runs at once. (The Java port gives the slot back first; here a waiting navigation could then start on another thread of the dispatcher before the effects and take their writes into its own journal.) A failure of one does not stop the others. The first failure reaches the caller of the navigation with the composition kept, as a failure of the history does.
+  - The navigation is accepted by then, so nothing an effect sets is undone, and an effect an effect asks for runs at once. (Given back first, a waiting navigation could start on another thread before the effects and take their writes into its own journal.) A failure of one does not stop the others. The first failure reaches the caller of the navigation with the composition kept, as a failure of the history does.
   - Starting or stopping a timer, a subscription or a load goes through `afterCommit`.
 - **The journal takes back only what the navigation still holds.**
   - Each entry keeps the first value and the last one written.
@@ -44,7 +44,7 @@ The Java findings are in the Java repository (`.claude/docs/resposta-desafio-tod
   - `by keptField(initial)` declares a field a failed navigation leaves as it was set: it holds what is said to the user, not the composition.
   - The Store's toast is kept: `RootScope.errorMessage` and `errorSeq` ([0041](0041-an-unexpected-error-is-a-counted-toast.md)).
 - **A field keeps a list, a set or a map as a copy that cannot be changed.**
-  - The copy is the framework's own read-only implementation. On the JVM, a cast to `MutableList` fails, and a change through the Java interface throws `UnsupportedOperationException`.
+  - The copy is the framework's own read-only implementation. On the JVM, a cast to `MutableList` fails, and a change through the `java.util` interface throws `UnsupportedOperationException`.
   - The collection it was copied from can change without reaching the field.
   - Both show on the normal path, not only when a navigation fails.
 - **An action can wait for the user.**
@@ -58,8 +58,8 @@ The Java findings are in the Java repository (`.claude/docs/resposta-desafio-tod
   - It is public API in the JVM artifact (`jvmMain`), with an internal hook in `CubeApplication`; it is meant for tests only.
   - It reports what did not come back, so any test that navigates exercises the way back with no failure injected.
 
-**Not taken from the Java port: refusing a field changed on another thread while a navigation runs.**
-- The Java version compares threads.
+**Not taken: refusing a field changed on another thread while a navigation runs.**
+- That check would compare threads.
 - Here a presenter's coroutine resumes on whichever thread its dispatcher gives, so thread identity says nothing about who writes.
 - A field's setter is not `suspend`, so it cannot read the coroutine context either: the mark of the action in progress is out of its reach (the same reason the journal is reached through the scope's application, in [0040](0040-a-failed-navigation-is-undone-not-walked-back.md)).
 - A write from outside an action, other than `setSilently`, still goes to the journal of a navigation in progress and is undone with it.
@@ -86,7 +86,7 @@ The Java findings are in the Java repository (`.claude/docs/resposta-desafio-tod
 
 ## Alternatives considered
 
-- **Rollback by reconstruction**, reapplying the source address: the way back of [0029](0029-a-failed-navigation-ends-before-what-follows-it.md), replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md). The Java port ran it against the same scenarios.
+- **Rollback by reconstruction**, reapplying the source address: the way back of [0029](0029-a-failed-navigation-ends-before-what-follows-it.md), replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md).
   - It runs again the rules that depend on data.
   - It costs another load at each failure.
   - It loses what the user typed.

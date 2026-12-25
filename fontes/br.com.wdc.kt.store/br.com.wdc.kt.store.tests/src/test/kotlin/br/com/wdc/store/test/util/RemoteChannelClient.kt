@@ -1,6 +1,5 @@
 package br.com.wdc.store.test.util
 
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteDataSecurity
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -34,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec
  * @param port the host's port
  * @param sessionId the session to talk to; a new one, signed by the host, by default
  */
-class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteAppSecurity.newSessionId()) : WebSocket.Listener {
+class RemoteChannelClient(private val port: Int, val sessionId: String = TEST_SECURITY.newSessionId()) : WebSocket.Listener {
 
     companion object {
         const val BROWSER = "7b32e816a191:0"
@@ -86,7 +85,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
             return
         }
         answer.getAsJsonArray("scopes")?.forEach { scope ->
-            val id = scope.asJsonObject["id"]?.asString ?: return@forEach
+            val id = scope.asJsonObject["#"]?.asString ?: return@forEach
             if (id !in views) views += id
             for (field in scope.asJsonObject.keySet()) fieldsSeen += id.substringBefore(':') + "." + field
         }
@@ -127,7 +126,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = RemoteA
         val pair: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val clientKey = Base64.getEncoder().encodeToString(pair.public.encoded)
         val page = if (newPage == null) "" else ""","newPage":$newPage"""
-        send("""{"requestId":$lastSeen,"ping":true,"clientKey":"$clientKey","protocol":2$page}""")
+        send("""{"requestId":$lastSeen,"clientKey":"$clientKey","protocol":2$page}""")
         while (true) {
             val message = next() ?: error("the host did not answer the handshake")
             val answer = JsonParser.parseString(message).asJsonObject

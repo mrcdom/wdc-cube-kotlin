@@ -197,7 +197,7 @@ class VirtualClient(
             val id = pending.removeFirst()
             if (!reachable.add(id)) continue
             for ((name, value) in known[id] ?: continue) {
-                if (name == "id") continue
+                if (name == "#") continue
                 if (value is String && known.containsKey(value)) {
                     pending.add(value)
                 } else if (value is List<*>) {
@@ -355,7 +355,6 @@ class VirtualClient(
             "requestId" to -1L,
             // each connection of a virtual client is a new page (it takes a new session with it): none of its requests ran
             "newPage" to true,
-            "ping" to true,
             "clientKey" to startHandshake(),
             "protocol" to RemoteProtocol.VERSION,
             "path" to "/",
@@ -408,7 +407,7 @@ class VirtualClient(
             val received = response["scopes"] as? List<Map<String, Any?>>
             if (received != null) {
                 for (scope in received) {
-                    val id = scope["id"] as? String ?: continue
+                    val id = scope["#"] as? String ?: continue
                     scopes[id] = if (scope["~"] == true) {
                         val merged = LinkedHashMap(scopes[id] ?: emptyMap())
                         for ((key, value) in scope) {

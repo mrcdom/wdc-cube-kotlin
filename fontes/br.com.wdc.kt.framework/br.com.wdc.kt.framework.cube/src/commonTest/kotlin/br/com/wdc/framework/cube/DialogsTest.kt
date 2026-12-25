@@ -14,17 +14,20 @@ import kotlin.test.assertTrue
 class DialogsTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
-        var dialog: Scope? by keptField(null)
+        var content: Scope? by prop(null)
+        var dialog: Scope? by keptProp(null)
     }
 
-    private class App : CubeApplication(listOf(PAGE, OTHER)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, PAGE, OTHER)) {
+        val scope = RootScope()
 
-        val dialogs = Dialogs<String>(this) { scope.dialog = it }
+        /** Whether putting a dialog on the screen fails. */
+        var showFails = false
+
+        val dialogs = Dialogs<String>(this) {
+            if (showFails) throw IllegalStateException("show failed")
+            scope.dialog = it
+        }
 
         /** Run by the page at the start of its applyParameters. */
         var onApply: (Page) -> Unit = {}
@@ -62,8 +65,9 @@ class DialogsTest {
     }
 
     private companion object {
-        val PAGE = CubeTreePlace.ROOT.child("dialogs-page") { app: App -> Page(app) }
-        val OTHER = CubeTreePlace.ROOT.child("dialogs-other") { app: App -> Other(app) }
+        val ROOT = CubeTreePlace.root("dialogs") { app: App -> TestRoot(app, app.scope) }
+        val PAGE = ROOT.child("dialogs-page") { app: App -> Page(app) }
+        val OTHER = ROOT.child("dialogs-other") { app: App -> Other(app) }
     }
 
     private val App.page: Page get() = getPresenter(PAGE.id) as Page
@@ -171,6 +175,24 @@ class DialogsTest {
 
         assertEquals(listOf<String?>("broken answer"), app.alerts)
         assertNull(app.scope.dialog)
+    }
+
+    @Test
+    fun aDialogThatCannotComeUp_isTheApplicationsUnexpectedError_emptiesTheQueue_andTheAnswerStillArrives() = runTest {
+        val app = appAtThePage()
+        app.page.ask("first?")
+        app.page.ask("second?")
+        app.showFails = true
+
+        app.confirmShown.onYes()
+
+        assertEquals(listOf<String?>("show failed"), app.alerts)
+        assertEquals(listOf("first?=true"), app.page.answers)
+        // the queue starts again: the next question is the one on screen
+        app.showFails = false
+        app.page.ask("third?")
+        app.confirmShown.onNo()
+        assertEquals(listOf("first?=true", "third?=false"), app.page.answers)
     }
 
     @Test

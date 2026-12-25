@@ -32,4 +32,3 @@
 - A commit carried out is reported as one in every other case found; the price is one status question on a 409, which a doomed transaction answers at once.
 - After-commit tasks of a committed transaction are not cancellable: a consumer that relied on cancelling the caller to stop them no longer can.
 - The pool gets back a connection that was aborted; whether it discards it at once depends on the pool's settings.
-- Hosts of the same contract in other languages have the same doubts to settle; the report of this review lists them.

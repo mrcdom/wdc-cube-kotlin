@@ -15,8 +15,13 @@ describe('Base64', () => {
   })
 
   it('refuses what is not Base64, instead of decoding it to wrong bytes', () => {
-    expect(() => Base64.decode('Zm9v*mFy')).toThrow()
-    expect(() => Base64.decode('Zm9vY')).toThrow()
+    expect(() => Base64.decode('Zm9v*mFy')).toThrow('Not Base64')
+    expect(() => Base64.decode('Zm9vY')).toThrow('Not Base64')
+  })
+
+  it('encodes a value larger than one call can take as arguments', () => {
+    const large = Uint8Array.from({ length: 300_000 }, (_, i) => i % 251)
+    expect(Array.from(Base64.decode(Base64.encode(large)))).toEqual(Array.from(large))
   })
 })
 

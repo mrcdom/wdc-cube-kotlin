@@ -11,6 +11,7 @@ import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -54,7 +55,7 @@ class ActionRoutesTest {
         override suspend fun send(call: ApiCall): ApiAnswer {
             val builder = HttpRequest.newBuilder(URI(server.baseUrl + call.uri))
                 .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
-            if (call.method.writes) builder.header("X-Request-Id", requestId())
+            if (call.method.isWrite) builder.header("X-Request-Id", requestId())
             if (!call.public) token?.let { builder.header("Authorization", "Bearer $it") }
             val body = call.body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody()
             if (call.body != null) builder.header("Content-Type", "application/json")
@@ -65,6 +66,23 @@ class ActionRoutesTest {
     }
 
     private val ball = OrderStructs.Order("john", listOf("ball"))
+
+    @Test
+    fun aPublicAction_readsNoToken_soOneThatCannotBeResolvedDoesNotFailIt() {
+        // the token's resolution fails (its database out, say): a public action never asks for it
+        val api = RestApi {
+            security { authenticator = BearerAuthenticator { _ -> throw IllegalStateException("the sessions are out of reach") } }
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+        }
+        RestTestServer(api).use { server ->
+            fun get(path: String) = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI(server.baseUrl + path)).header("Authorization", "Bearer user-jane").GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(200, get("/api/catalog").statusCode(), "public: run as anonymous, whatever the call carries")
+            assertTrue(get("/api/orders/1").statusCode() >= 500, "not public: its token is read, and that fails")
+        }
+    }
 
     @Test
     fun aClient_runsTheActionsOverRest_forItsUser() = runBlocking<Unit> {
@@ -170,8 +188,10 @@ class ActionRoutesTest {
         })
         timed.use {
             val header = it.client().get("/api/catalog").header("Server-Timing")!!
-            assertTrue(Regex("""^action;dur=[0-9.]+, total;dur=[0-9.]+$""").matches(header), header)
-            assertTrue(ApiTiming.serverOf(header) > kotlin.time.Duration.ZERO, header)
+            val measured = assertNotNull(Regex("""^action;dur=([0-9.]+), total;dur=[0-9.]+$""").matchEntire(header), header)
+            // the client reads the action's measurement (written to the microsecond, a quick one still reads as a time)
+            val millis = measured.groupValues[1].toDouble()
+            assertEquals(kotlin.math.round(millis * 1000).toLong(), ApiTiming.serverOf(header).inWholeMicroseconds, header)
         }
     }
 
@@ -190,12 +210,69 @@ class ActionRoutesTest {
         return document["paths"].asJsonObject[path].asJsonObject[method].asJsonObject
     }
 
+    @Test
+    fun aPathNoActionHas_isNotFound_andOneUnderAnotherMethod_isNotAllowed_eachWithItsCode() {
+        val missing = server.client().get("/api/no/such/thing")
+        assertEquals(404, missing.status)
+        assertEquals("api.NOT_FOUND", missing.json().asJsonObject["code"].asString, missing.body)
+        // /orders answers POST (placing an order), not PUT
+        val wrongMethod = server.client().put("/api/orders", "{}")
+        assertEquals(405, wrongMethod.status)
+        assertEquals("api.METHOD_NOT_ALLOWED", wrongMethod.json().asJsonObject["code"].asString, wrongMethod.body)
+        assertEquals("POST", wrongMethod.header("Allow"), "the methods the path has")
+        // an action's own route is still matched first
+        assertEquals(200, server.client().get("/api/catalog").status)
+    }
+
+    @Test
+    fun aRouteRegisteredAfterTheActions_underTheirPrefix_isStillReached_andTwoCallsOfActionsGoTogether() {
+        val other = ShopImpls()
+        RestTestServer(RestApi {
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            get("/api/extra", public = true) { RestResponse.ok(mapOf("extra" to true)) }
+            actions(other.invoker, ORDER_CONTRACTS, prefix = "/api/v2") { call -> call.principal?.id }
+        }).use { two ->
+            assertEquals(200, two.client().get("/api/extra").status)
+            assertEquals(200, two.client().get("/api/v2/catalog").status)
+            val missing = two.client().get("/api/v2/nothing")
+            assertEquals("api.NOT_FOUND", missing.json().asJsonObject["code"].asString, missing.body)
+            // a route the server has under another method, wherever it was registered
+            val wrong = two.client().delete("/api/extra")
+            assertEquals("api.METHOD_NOT_ALLOWED", wrong.json().asJsonObject["code"].asString, wrong.body)
+            assertEquals("GET", wrong.header("Allow"), "the methods the path has")
+        }
+    }
+
+    @Test
+    fun aPathVariable_isListedOnce_asTheContractDescribesIt() {
+        val parameters = operation("/api/orders/{orderId}", "get")["parameters"].asJsonArray.map { it.asJsonObject }
+        val orderId = parameters.filter { it["name"].asString == "orderId" }
+        assertEquals(1, orderId.size, "$parameters")
+        assertEquals("integer", orderId.single()["schema"].asJsonObject["type"].asString)
+        assertEquals("The order", orderId.single()["description"].asString)
+    }
+
+    @Test
+    fun everyFailure_hasTheErrorBody_andASuccess_itsServerTiming() {
+        val responses = operation("/api/orders", "post")["responses"].asJsonObject
+        for ((status, response) in responses.entrySet()) {
+            val answer = response.asJsonObject
+            if (status.startsWith("2")) {
+                assertTrue(answer["headers"].asJsonObject.has("Server-Timing"), status)
+            } else {
+                val schema = answer["content"].asJsonObject["application/json"].asJsonObject["schema"].asJsonObject
+                assertEquals("#/components/schemas/ApiErrorBody", schema["\$ref"].asString, status)
+            }
+        }
+    }
+
     /** Every action route is public to the pipeline; the description still says which ones need the session. */
     @Test
     fun onlyAPublicAction_isDescribedAsNeedingNoCredentials() {
-        assertEquals(null, operation("/api/orders", "post")["security"], "the API's default: the bearer token")
-        assertEquals(null, operation("/api/orders/{orderId}", "get")["security"])
-        assertEquals(0, operation("/api/catalog", "get")["security"].asJsonArray.size(), "public")
+        // each operation says its own: the bearer token on one that needs a session, nothing on a public one
+        assertEquals("bearer", operation("/api/orders", "post")["security"].asJsonArray[0].asJsonObject.keySet().single())
+        assertEquals(1, operation("/api/orders/{orderId}", "get")["security"].asJsonArray.size())
+        assertEquals(null, operation("/api/catalog", "get")["security"], "public")
     }
 
     @Test
@@ -217,5 +294,41 @@ class ActionRoutesTest {
         val catalog = operation("/api/catalog", "get")
         assertTrue(!catalog["responses"].asJsonObject.has("401"), "a public action is not refused for want of a session")
         assertTrue(operation("/api/orders/{orderId}", "delete")["responses"].asJsonObject.has("204"))
+    }
+
+    /** Exactly what each may answer: a refused request only with inputs, a 429 only when declared. */
+    @Test
+    fun eachAction_isDescribedWithExactlyTheFailuresItMayAnswer() {
+        fun codes(path: String, method: String) = operation(path, method)["responses"].asJsonObject.entrySet()
+            .filter { it.key.toInt() >= 400 }
+            .flatMap { Regex("`([a-z]+\\.[A-Z_]+)`").findAll(it.value.asJsonObject["description"].asString).map { m -> m.groupValues[1] } }
+            .toSet()
+        assertEquals(setOf("api.UNAVAILABLE", "api.INTERNAL"), codes("/api/catalog", "get"), "public, and nothing to refuse in its request")
+        assertEquals(
+            setOf("order.NOT_FOUND", "api.INVALID_INPUT", "api.SESSION_EXPIRED", "api.UNAVAILABLE", "api.INTERNAL"),
+            codes("/api/orders/{orderId}", "get"),
+        )
+        assertTrue(operation("/api/orders/mine", "get")["responses"].asJsonObject.entrySet().none { it.key == "429" }, "no action here counts its calls")
+        val place = operation("/api/orders", "post")["responses"].asJsonObject["409"].asJsonObject["description"].asString
+        assertTrue("`order.SOLD_OUT`" in place && "`api.IN_PROGRESS`" in place, "a write may meet a copy of itself on its way: $place")
+        assertTrue(!operation("/api/orders/mine", "get")["responses"].asJsonObject.has("409"), "a read has no copies to wait for")
+    }
+
+    /** An API that limits each caller per minute may refuse any of its actions: each says so. */
+    @Test
+    fun anApiThatLimitsItsCallers_describesTheLimitOnEveryAction() {
+        // the security set up after the actions: the description is made once the whole API is
+        RestTestServer(RestApi {
+            openApi { title = "Shop" }
+            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            security {
+                authenticator = BearerAuthenticator { token -> SimplePrincipal(token) }
+                rateLimit { perMinute = { 100 } }
+            }
+        }).use { limited ->
+            val document = JsonParser.parseString(limited.client().get("/openapi.json").body).asJsonObject
+            val catalog = document["paths"].asJsonObject["/api/catalog"].asJsonObject["get"].asJsonObject["responses"].asJsonObject
+            assertTrue(catalog["429"].asJsonObject["description"].asString.contains("`api.TOO_MANY_REQUESTS`"))
+        }
     }
 }

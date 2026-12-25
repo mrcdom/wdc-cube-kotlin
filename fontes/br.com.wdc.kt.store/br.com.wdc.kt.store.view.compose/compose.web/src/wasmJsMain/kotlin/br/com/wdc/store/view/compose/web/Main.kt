@@ -1,12 +1,15 @@
 package br.com.wdc.store.view.compose.web
 
-import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeViewport
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.WasmScheduledExecutor
@@ -16,16 +19,14 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.WasmCryptoProvider
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.api.client.WasmHttpTransport
-import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.StoreApplication
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
-import br.com.wdc.store.view.compose.views.*
 import br.com.wdc.store.view.compose.theme.StoreTheme
+import br.com.wdc.store.view.compose.views.*
 import kotlinx.browser.document
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -42,15 +43,15 @@ private lateinit var signingSession: StoreSession
 /** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
 private const val STORAGE_NAMESPACE = "store.compose-web:"
 
-private class ComposeRootPresenter(
+private class ComposeStoreApplication(
     override val actions: ActionRunner,
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
-        intent.place = getLastPlace() ?: getRootPlace()
+        intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
 
         val intentStr = intent.toString()
@@ -66,7 +67,7 @@ private class ComposeRootPresenter(
     suspend fun safeGo(path: String?) {
         val intent = CubeIntent.parse(path ?: "")
         if (intent.place == null) {
-            intent.place = getRootPlace()
+            intent.place = rootPlace
         }
 
         val actualSignature = (intent.removeParameter("sign") as? String) ?: ""
@@ -79,7 +80,7 @@ private class ComposeRootPresenter(
             updateHistory()
             val newIntent = newIntent()
             if (newIntent.place == null) {
-                newIntent.place = getRootPlace()
+                newIntent.place = rootPlace
             }
             flip(newIntent)
         }
@@ -90,7 +91,7 @@ private class ComposeRootPresenter(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -98,7 +99,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, WasmCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -114,10 +115,10 @@ fun main() {
 
 private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
-    lateinit var app: ComposeRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    lateinit var app: ComposeStoreApplication
+    val actions = initializePlatform(baseUrl) { app.session }
 
-    app = ComposeRootPresenter(actions, session, persistent)
+    app = ComposeStoreApplication(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 

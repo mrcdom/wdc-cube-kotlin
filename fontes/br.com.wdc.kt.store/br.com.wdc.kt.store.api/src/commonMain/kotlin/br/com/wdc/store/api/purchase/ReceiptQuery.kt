@@ -22,12 +22,12 @@ data class ReceiptQuery(val purchaseId: Long) : ApiAction<ReceiptQuery.Outcome> 
     data class Outcome(val receipt: Receipt, val timing: ApiTiming)
 
     /** The receipt of a purchase. */
-    @ApiDoc("The receipt of a purchase")
+    @ApiDoc("The receipt of a purchase of the signed-in user")
     data class Receipt(
         @ApiDoc("The purchase's id") val purchaseId: Long,
         @ApiDoc("When it was made, in milliseconds since the epoch (UTC)") val purchasedAt: Long,
-        @ApiDoc("What it cost, in dollars") val total: Double,
-        @ApiDoc("Its lines, as recorded") val lines: List<ReceiptLine>,
+        @ApiDoc("What it cost, in US dollars: the sum over its lines of price times quantity") val total: Double,
+        @ApiDoc("Its lines, in the order they were recorded") val lines: List<ReceiptLine>,
     ) {
         companion object Codec : JsonCodec<Receipt> {
             private val lineList = Codecs.listOf(ReceiptLine)
@@ -53,8 +53,8 @@ data class ReceiptQuery(val purchaseId: Long) : ApiAction<ReceiptQuery.Outcome> 
     @ApiDoc("A line of a receipt: what was bought, at what it cost then")
     data class ReceiptLine(
         @ApiDoc("The line's id") val id: Long,
-        @ApiDoc("The product's name; absent when the product is gone") val productName: String?,
-        @ApiDoc("What one unit cost, in dollars") val price: Double,
+        @ApiDoc("The product's name; absent when it has none") val productName: String?,
+        @ApiDoc("What one unit cost, in US dollars") val price: Double,
         @ApiDoc("How many units") val quantity: Int,
     ) {
         companion object Codec : JsonCodec<ReceiptLine> {

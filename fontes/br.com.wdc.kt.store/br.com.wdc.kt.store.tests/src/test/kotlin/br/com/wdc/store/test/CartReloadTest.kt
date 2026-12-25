@@ -1,12 +1,13 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.CartViewMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
@@ -33,23 +34,22 @@ class CartReloadTest {
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val apps = mutableListOf<RootPresenterMock>()
+    private val apps = mutableListOf<StoreApplicationMock>()
 
     @AfterEach
     fun tearDown() = apps.forEach { it.release() }
 
-    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
+    private fun newApp() = StoreApplicationMock(sessionStore, persistentStore).also { apps += it }
 
-    private suspend fun signIn(app: RootPresenterMock, user: String, password: String): RestrictedViewMock {
+    private suspend fun signIn(app: StoreApplicationMock, user: String, password: String): RestrictedViewMock {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         loginView.scope.userName = user
-        loginView.scope.password = password
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, password)
         return RestrictedViewMock.cast(app.getRootView()!!.contentView)
     }
 
-    private suspend fun addToCart(app: RootPresenterMock, productId: Long, quantity: Int) {
+    private suspend fun addToCart(app: StoreApplicationMock, productId: Long, quantity: Int) {
         RestrictedViewMock.cast(app.getRootView()!!.contentView).getProductsPanelScope().onOpenProduct(productId)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
         ProductViewMock.cast(home.contentView).scope.onAddToCart(quantity)
@@ -71,7 +71,7 @@ class CartReloadTest {
         addToCart(first, DBReset.FLASH_DRIVE_2GB_ID, 1) // a product already in the cart also counts
 
         val cart = cartAfterReload()
-        assertEquals(listOf(DBReset.FLASH_DRIVE_2GB_ID to 3, DBReset.WILSON_BALL_ID to 1), cart.scope.rows.map { it.productId to it.quantity })
+        assertEquals(listOf(DBReset.FLASH_DRIVE_2GB_ID to 3, DBReset.WILSON_BALL_ID to 1), cart.scope.rows.map { it.id to it.quantity })
         assertTrue(cart.scope.rows.all { !it.name.isNullOrBlank() && it.price > 0.0 }, "names and prices read again")
         val home = RestrictedViewMock.cast(apps.last().getRootView()!!.contentView)
         assertEquals(4, home.scope.cartItemCount)
@@ -85,9 +85,9 @@ class CartReloadTest {
         val home = RestrictedViewMock.cast(first.getRootView()!!.contentView)
         home.scope.onOpenCart()
         val cartView = CartViewMock.cast(RestrictedViewMock.cast(first.getRootView()!!.contentView).contentView)
-        cartView.scope.rows.single { it.productId == DBReset.WILSON_BALL_ID }.onRemove()
+        cartView.scope.rows.single { it.id == DBReset.WILSON_BALL_ID }.onRemove()
         first.answer(true)
-        assertNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(StorageKeys.CART))
 
         assertTrue(cartAfterReload().scope.rows.isEmpty())
     }
@@ -97,16 +97,16 @@ class CartReloadTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
-        assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNotNull(sessionStore.get(StorageKeys.CART))
         RestrictedViewMock.cast(first.getRootView()!!.contentView).scope.onExit()
         first.answer(true)
-        assertNull(sessionStore.get(HomePresenter.CART_KEY))
+        assertNull(sessionStore.get(StorageKeys.CART))
     }
 
     @Test
     fun anotherUsersCart_isIgnored() = runBlocking {
         // the session kept a cart that belongs to someone else
-        sessionStore.set(HomePresenter.CART_KEY, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
+        sessionStore.set(StorageKeys.CART, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
         val app = newApp()
         signIn(app, "admin", "admin")
         HomeKeys(app).flip()

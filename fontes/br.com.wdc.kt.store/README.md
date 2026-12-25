@@ -18,7 +18,7 @@ Modules of the WDC Store application, organized in layers: domain, persistence, 
 ### Design and Texts
 
 - [br.com.wdc.kt.store.design/](br.com.wdc.kt.store.design/) — Design tokens (colors, spacing, radii, type) for every view technology, generated from `tokens.json` (KMP)
-- [br.com.wdc.kt.store.i18n/](br.com.wdc.kt.store.i18n/) — UI texts in en-US and pt-BR for every view technology, generated from `messages.<language>.json` (KMP)
+- [br.com.wdc.kt.store.i18n/](br.com.wdc.kt.store.i18n/) — UI texts in en-US and pt-BR for every view technology, generated from `catalog/<language>/` (KMP)
 
 ### Presentation
 

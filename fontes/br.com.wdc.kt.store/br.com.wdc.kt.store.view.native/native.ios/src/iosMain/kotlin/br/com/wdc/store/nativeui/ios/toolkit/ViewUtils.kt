@@ -5,6 +5,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
 import platform.Foundation.dataTaskWithURL
 import platform.UIKit.*
+import kotlin.math.roundToLong
 
 /**
  * Non-theme utility helpers: formatting, network, and image loading.
@@ -24,7 +25,8 @@ object ViewUtils {
      * Formats a double as a US amount, without the currency sign: "1,199.99"
      */
     fun formatPrice(value: Double): String {
-        val cents = kotlin.math.round(value * 100).toLong()
+        // half up, as the presentation's priceText: 0.125 is 0.13
+        val cents = (value * 100).roundToLong()
         val sign = if (cents < 0) "-" else ""
         val abs = kotlin.math.abs(cents)
         val whole = (abs / 100).toString().reversed().chunked(3).joinToString(",").reversed()

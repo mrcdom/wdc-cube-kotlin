@@ -1,15 +1,9 @@
 package br.com.wdc.framework.cube.remote.bridge
 
-/**
- * One view the host published, by its instance id (`"<vid>:<n>"`): the values of its scope, as they last came, and
- * the views it refers to (its `…ViewId`/`…ViewIds` fields), which the collector keeps while it does.
- */
+/** One view the host published, by its instance id (`"<vid>:<n>"`): the values of its scope, as they last came. */
 class ViewBinding internal constructor(val vsid: String) {
 
     internal val values: dynamic = js("({})")
-
-    internal var referencedViewIds: Set<String> = emptySet()
-        private set
 
     /** Told when the values change: the view repaints. One listener, the view on screen. */
     var onChange: () -> Unit = {}
@@ -34,7 +28,13 @@ class ViewBinding internal constructor(val vsid: String) {
             for (key in keys) js("Reflect.deleteProperty")(values, key)
             js("Object.assign")(values, newValues)
         }
-        referencedViewIds = viewIdRefs(values)
+        onChange()
+    }
+
+    /** Takes one value of the client's side away (the browser's `error`), and repaints only when it was there. */
+    internal fun remove(name: String) {
+        if (js("Object.prototype.hasOwnProperty").call(values, name) != true) return
+        js("Reflect.deleteProperty")(values, name)
         onChange()
     }
 
@@ -42,18 +42,5 @@ class ViewBinding internal constructor(val vsid: String) {
     internal fun set(name: String, value: Any?) {
         values[name] = value
         onChange()
-    }
-
-    private fun viewIdRefs(scope: dynamic): Set<String> {
-        val refs = HashSet<String>()
-        val keys = js("Object.keys")(scope).unsafeCast<Array<String>>()
-        for (key in keys) {
-            val value = scope[key]
-            if (key.endsWith("ViewId") && jsTypeOf(value) == "string" && (value as String).isNotEmpty()) refs.add(value as String)
-            if (key.endsWith("ViewIds") && value != null && js("Array.isArray")(value) == true) {
-                for (item in value.unsafeCast<Array<Any?>>()) if (item is String && item.isNotEmpty()) refs += item
-            }
-        }
-        return refs
     }
 }

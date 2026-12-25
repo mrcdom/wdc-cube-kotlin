@@ -156,7 +156,7 @@ class JsonStreamWriter : ExtensibleObjectOutput {
             if (c.isHighSurrogate() && (i + 1 >= value.length || !value[i + 1].isLowSurrogate()) ||
                 c.isLowSurrogate() && (i == 0 || !value[i - 1].isHighSurrogate())
             ) {
-                throw IllegalArgumentException("Half of a surrogate pair in a string")
+                throw IllegalArgumentException("Text with half of a surrogate pair is no Unicode text")
             }
             when (c) {
                 '"' -> sb.append("\\\"")

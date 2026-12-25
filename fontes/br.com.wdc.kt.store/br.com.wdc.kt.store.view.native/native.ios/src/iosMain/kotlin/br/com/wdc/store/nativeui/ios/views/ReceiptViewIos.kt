@@ -12,7 +12,7 @@ import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.StoreIcons
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
@@ -24,7 +24,7 @@ import platform.darwin.NSObject
  * Receipt view — shows purchase confirmation with success banner, item list, and total.
  */
 @OptIn(ExperimentalForeignApi::class)
-class ReceiptViewIos(app: IosNativeRootPresenter, scope: ReceiptScope) : AbstractViewIos<ReceiptScope>("receipt-view", app, scope) {
+class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : AbstractViewIos<ReceiptScope>("receipt-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var contentStack: UIStackView
@@ -57,7 +57,7 @@ class ReceiptViewIos(app: IosNativeRootPresenter, scope: ReceiptScope) : Abstrac
                     hidden = true
                 }) {
                     val successLabel = label {
-                        text = "✅ " + messages.receiptPurchaseCompleted()
+                        text = "✅ " + messages.receiptCompleted()
                         font = UIFont.boldSystemFontOfSize(15.0)
                         textColor = StoreColors.SuccessColor
                         textAlignment = UIK.TextAlignCenter
@@ -100,20 +100,20 @@ class ReceiptViewIos(app: IosNativeRootPresenter, scope: ReceiptScope) : Abstrac
                 // Column headers
                 hStack(spacing = 0.0) {
                     label {
-                        text = messages.receiptColumnItem()
+                        text = messages.receiptItem()
                         font = UIFont.systemFontOfSize(FontSize.Caption.pt)
                         textColor = StoreColors.OnSurfaceVariant
                         setContentHuggingPriority(249.0f, UIK.AxisHorizontal)
                     }
                     label {
-                        text = messages.receiptColumnQty()
+                        text = messages.receiptQuantity()
                         font = UIFont.systemFontOfSize(FontSize.Caption.pt)
                         textColor = StoreColors.OnSurfaceVariant
                         textAlignment = UIK.TextAlignCenter
                         widthAnchor.constraintEqualToConstant(50.0).active = true
                     }
                     label {
-                        text = messages.receiptColumnAmount()
+                        text = messages.receiptPrice()
                         font = UIFont.systemFontOfSize(FontSize.Caption.pt)
                         textColor = StoreColors.OnSurfaceVariant
                         textAlignment = UIK.TextAlignRight
@@ -133,7 +133,7 @@ class ReceiptViewIos(app: IosNativeRootPresenter, scope: ReceiptScope) : Abstrac
                 // Total in badge
                 hStack(spacing = Spacing.Sm.pt, configure = { alignment = UIK.StackAlignCenter }) {
                     label {
-                        text = messages.commonTotal()
+                        text = messages.cartTotal()
                         font = UIFont.systemFontOfSize(15.0)
                         textColor = StoreColors.OnSurfaceVariant
                     }
@@ -153,7 +153,7 @@ class ReceiptViewIos(app: IosNativeRootPresenter, scope: ReceiptScope) : Abstrac
                 // Back button
                 hStack(spacing = 0.0) {
                     flexSpacer()
-                    backButton = button(messages.commonContinueShopping()) {
+                    backButton = button(messages.cartContinueShopping()) {
                         setTitleColor(UIColor.whiteColor, forState = UIControlStateNormal)
                         backgroundColor = StoreColors.Primary
                         layer.cornerRadius = Radius.Md.pt

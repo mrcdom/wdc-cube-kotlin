@@ -6,9 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
+import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
@@ -26,7 +26,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class DesktopLanguageTest {
 
-    private class TestApp : RootPresenter() {
+    private class TestApp : StoreApplication() {
         override val actions: ActionRunner get() = error("not used")
     }
 
@@ -40,48 +40,48 @@ class DesktopLanguageTest {
     fun restoreLocale() = Locale.setDefault(savedLocale)
 
     private fun loginWithError() = LoginScope().also {
-        it.error = ScopeError(6, Message.errorTooManySignInsSeconds(seconds = "30"))
+        it.error = ScopeError(7, Message.errorSigninTooManySeconds(seconds = 30))
     }
 
     private fun emptyCartWithError() = CartScope().also {
-        it.error = ScopeError(3, Message.errorEmptyCartPurchase())
+        it.error = ScopeError(3, Message.errorCartEmptyPurchase())
     }
 
     @Test
     fun brazilianPortuguese_login() = runComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("pt-BR"))
         setContent { StoreTheme { LoginView(loginWithError()) } }
-        onNodeWithText("Entre para continuar").assertExists()
+        onNodeWithText("Entre com suas credenciais para continuar").assertExists()
         onNodeWithText("Usuário").assertExists()
         onNodeWithText("Senha").assertExists()
         onNodeWithText("Entrar").assertExists()
         // a presenter's message, with its argument, in the view's language
-        onNodeWithText("Muitas tentativas de entrada sem sucesso. Tente de novo em 30 segundos.").assertExists()
+        onNodeWithText("Muitas tentativas de entrada sem sucesso. Tente de novo em 30 s.").assertExists()
     }
 
     @Test
     fun brazilianPortuguese_cart() = runComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("pt-BR"))
         setContent { StoreTheme { CartView(emptyCartWithError()) } }
-        onNodeWithText("Carrinho de compras").assertExists()
+        onNodeWithText("Carrinho").assertExists()
         onNodeWithText("Seu carrinho está vazio").assertExists()
-        onNodeWithText("É preciso ter pelo menos um item no carrinho para concluir a compra.").assertExists()
+        onNodeWithText("O carrinho precisa ter pelo menos um item para concluir a compra.").assertExists()
     }
 
     @Test
     fun usEnglish_login() = runComposeUiTest {
         Locale.setDefault(Locale.US)
         setContent { StoreTheme { LoginView(loginWithError()) } }
-        onNodeWithText("Sign in to continue").assertExists()
+        onNodeWithText("Sign in with your credentials to continue").assertExists()
         onNodeWithText("Username").assertExists()
-        onNodeWithText("Too many failed sign-ins. Try again in 30 seconds.").assertExists()
+        onNodeWithText("Too many failed sign-ins. Try again in 30 s.").assertExists()
     }
 
     @Test
     fun aLanguageWithoutCatalog_fallsBackToUsEnglish() = runComposeUiTest {
         Locale.setDefault(Locale.GERMANY)
         setContent { StoreTheme { CartView(emptyCartWithError()) } }
-        onNodeWithText("Shopping Cart").assertExists()
+        onNodeWithText("Cart").assertExists()
         onNodeWithText("Your cart is empty").assertExists()
     }
 }

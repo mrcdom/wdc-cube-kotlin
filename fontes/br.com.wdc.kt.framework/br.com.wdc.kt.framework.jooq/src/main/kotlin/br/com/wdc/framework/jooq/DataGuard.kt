@@ -51,9 +51,9 @@ class DataGuard : ExecuteListener {
             val dateTime = try {
                 LocalDateTime.ofEpochSecond(instant.epochSeconds, instant.nanosecondsOfSecond / 1_000 * 1_000, ZoneOffset.UTC)
             } catch (e: DateTimeException) {
-                throw InvalidRequestException("A date is out of the range a field holds: $instant")
+                throw InvalidRequestException("A date is out of the years 1 to 9999: $instant")
             }
-            if (dateTime.year !in 1..9999) throw InvalidRequestException("A date is out of the range a field holds: $instant")
+            if (dateTime.year !in 1..9999) throw InvalidRequestException("A date is out of the years 1 to 9999: $instant")
             return dateTime
         }
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -31,23 +31,23 @@ import kotlin.test.assertNotSame
 @OptIn(ExperimentalTestApi::class)
 class RecompositionTest {
 
-    private class TestApp : RootPresenter() {
+    private class TestApp : StoreApplication() {
         override val actions: ActionRunner get() = error("not used")
     }
 
     private class ChildScope : Scope() {
-        var count: Int by field(0)
+        var count: Int by prop(0)
     }
 
     private class ParentScope : Scope() {
-        var title: String by field("")
-        var content: Scope? by field(null)
+        var title: String by prop("")
+        var content: Scope? by prop(null)
         var removed = -1L
         var onRemove: (Long) -> Unit = { removed = it }
     }
 
     private class ListScope : Scope() {
-        var total: Int by field(0)
+        var total: Int by prop(0)
         var rows: List<ChildScope> by scopes()
     }
 

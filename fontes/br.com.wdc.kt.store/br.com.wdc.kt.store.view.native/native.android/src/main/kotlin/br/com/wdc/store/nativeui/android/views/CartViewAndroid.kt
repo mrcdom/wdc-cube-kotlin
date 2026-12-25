@@ -1,11 +1,11 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.cartBuy
+import br.com.wdc.store.i18n.cartCheckout
 import br.com.wdc.store.i18n.cartEmpty
 import br.com.wdc.store.i18n.cartEmptyHint
 import br.com.wdc.store.i18n.cartTitle
-import br.com.wdc.store.i18n.commonContinueShopping
-import br.com.wdc.store.i18n.commonTotal
+import br.com.wdc.store.i18n.cartContinueShopping
+import br.com.wdc.store.i18n.cartTotal
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Color
@@ -18,11 +18,11 @@ import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
 
-class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : AbstractViewAndroid<CartScope>("cart-view", app, scope) {
+class CartViewAndroid(app: AndroidNativeStoreApplication, scope: CartScope) : AbstractViewAndroid<CartScope>("cart-view", app, scope) {
 
     private lateinit var scrollView: ScrollView
     private lateinit var stackView: LinearLayout
@@ -105,7 +105,7 @@ class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : Abstr
                                 (layoutParams as LinearLayout.LayoutParams).topMargin = (Dimens.spacingLg * density).toInt()
                             }) {
                                 textView {
-                                    text = messages.commonTotal()
+                                    text = messages.cartTotal()
                                     textSize = StoreTokens.FontSize.BodyLarge.toFloat()
                                     setTextColor(StoreColors.OnSurfaceVariant)
                                     (layoutParams as LinearLayout.LayoutParams).apply {
@@ -137,7 +137,7 @@ class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : Abstr
                                 }
                             }) {
                                 // Continue shopping
-                                button(messages.commonContinueShopping()) {
+                                button(messages.cartContinueShopping()) {
                                     textSize = StoreTokens.FontSize.Body.toFloat()
                                     setTextColor(StoreColors.Primary)
                                     background = StoreStyles.borderPill(StoreColors.Primary, Dimens.radiusMd * density)
@@ -156,7 +156,7 @@ class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : Abstr
                                     setOnClickListener { safeAction("back") { scope.onOpenProducts() } }
                                 }
                                 // Buy button
-                                button(messages.cartBuy()) {
+                                button(messages.cartCheckout()) {
                                     textSize = StoreTokens.FontSize.BodyLarge.toFloat()
                                     setTypeface(null, Typeface.BOLD)
                                     setTextColor(Color.WHITE)
@@ -209,7 +209,7 @@ class CartViewAndroid(app: AndroidNativeRootPresenter, scope: CartScope) : Abstr
                         gravity = Gravity.CENTER
                         (layoutParams as LinearLayout.LayoutParams).topMargin = (Dimens.spacingSm * density).toInt()
                     }
-                    backButtonEmpty = button(messages.commonContinueShopping()) {
+                    backButtonEmpty = button(messages.cartContinueShopping()) {
                         textSize = StoreTokens.FontSize.Body.toFloat()
                         setTextColor(StoreColors.Primary)
                         background = StoreStyles.borderPill(StoreColors.Primary, Dimens.radiusMd * density)

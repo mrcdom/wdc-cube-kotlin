@@ -13,9 +13,10 @@ data class ApiTiming(val server: Duration, val total: Duration) {
         /** No time: an answer that did not say. */
         val NONE = ApiTiming(Duration.ZERO, Duration.ZERO)
 
-        /** The `Server-Timing` value of [server]: `action;dur=12.345`, in milliseconds to the microsecond. */
+        /** The `Server-Timing` value of [server]: `action;dur=12.345`, in milliseconds to the nearest microsecond. */
         fun serverTimingOf(server: Duration): String {
-            val micros = server.inWholeMicroseconds.coerceAtLeast(0)
+            // rounded, as the total of the REST layer is: 1.9995 ms reads 2.000, not 1.999
+            val micros = (server.inWholeNanoseconds.coerceIn(0, Long.MAX_VALUE - 500) + 500) / 1000
             return "action;dur=${micros / 1000}.${(micros % 1000).toString().padStart(3, '0')}"
         }
 

@@ -4,7 +4,7 @@ interface CubePlace {
 
     val id: Int
 
-    val placeName: String
+    val name: String
 
     fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter
 }

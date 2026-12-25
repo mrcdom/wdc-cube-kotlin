@@ -1,7 +1,7 @@
 # 0010. Server-driven remote views, independent of UI and server technology
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0077](0077-each-scope-declares-the-id-of-its-client-component.md) (there is no catalog: the host reads each scope's `CLASS_ID`).
 
 ## Context
 

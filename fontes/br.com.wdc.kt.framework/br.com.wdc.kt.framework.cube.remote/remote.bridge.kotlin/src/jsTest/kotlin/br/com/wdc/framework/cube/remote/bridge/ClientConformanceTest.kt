@@ -27,10 +27,14 @@ class ClientConformanceTest {
         js(
             """
             globalThis.__sockets = [];
+            // the sessions of the clients a fixture let go of: a reconnection one still had due — a session the host
+            // could not make waits longer after each attempt — opens a socket a later fixture would take for its own
+            globalThis.__retired = globalThis.__retired || [];
             globalThis.__RealWebSocket = globalThis.__RealWebSocket || globalThis.WebSocket;
             function FakeWebSocket(url, protocols) {
                 var me = this;
                 this.url = url; this.readyState = 0; this.sent = [];
+                if (globalThis.__retired.some(function (id) { return url.endsWith('/dispatcher/' + id); })) return;
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
@@ -120,6 +124,9 @@ class ClientConformanceTest {
         var bridge: RemoteBridge? = null
         var seen = 0
         var reloaded = false
+
+        // the browser's entries when the fixture's page started
+        var historyBase = 0
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
         js("localStorage.clear()")
@@ -132,13 +139,18 @@ class ClientConformanceTest {
                         window.location.hash = step.start.hash as String
                         js("sessionStorage.removeItem('app_id')")
                         val before = socketCount()
-                        bridge?.stop()
+                        bridge?.let(::letGo)
                         if (step.start.noWebCrypto == true) {
                             // as on a page served on plain HTTP; the fixture's end gives it back
                             js("Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true })")
                         }
                         reloaded = false
-                        bridge = RemoteBridge().also {
+                        // a page whose browser cannot make the key pair (`keyPairFails`), whatever its cryptography
+                        val crypto = defaultChannelCrypto()
+                        val channelCrypto = if (step.start.keyPairFails != true) crypto else object : ChannelCrypto by crypto {
+                            override suspend fun newKeyAgreement(): KeyAgreement = throw IllegalStateException("no key pair")
+                        }
+                        bridge = RemoteBridge("", channelCrypto).also {
                             it.reloadPage = { reloaded = true }
                             // what the page kept before it started
                             val kept = step.start.kept
@@ -157,6 +169,7 @@ class ClientConformanceTest {
                         repeat(250) { if (socketCount() == before) delay(20) }
                         if (socketCount() == before) fail("the client opened no socket")
                         seen = 0
+                        historyBase = window.history.length
                     }
                     step.expectSent != undefined -> {
                         val message = storagePlain(bridge!!, nextSent(seen) { seen = it })
@@ -196,6 +209,11 @@ class ClientConformanceTest {
                         val binding = bridge!!.viewMap[vsid] ?: fail("no view $vsid")
                         matcher.match(step.expectScope.scope, binding.values)
                     }
+                    step.mount != undefined -> bridge!!.mounted(matcher.substitute(step.mount) as String)
+                    step.unmount != undefined -> {
+                        val vsid = matcher.substitute(step.unmount) as String
+                        bridge!!.unmounted(bridge!!.viewMap[vsid] ?: fail("no view $vsid to take off the screen"))
+                    }
                     step.expectNoView != undefined -> {
                         val vsid = matcher.substitute(step.expectNoView) as String
                         if (bridge!!.viewMap[vsid] != null) fail("the view $vsid is still there")
@@ -215,6 +233,26 @@ class ClientConformanceTest {
                         if (socketCount() == before) fail("the client did not connect again")
                         seen = 0
                     }
+                    step.expectNoReconnect != undefined -> {
+                        // longer than the first wait before a reconnection (2 s)
+                        val before = socketCount()
+                        delay(3000)
+                        if (socketCount() != before) fail("the client connected again")
+                    }
+                    step.expectAddress != undefined -> {
+                        val hash = "#${step.expectAddress.hash}"
+                        if (window.location.hash != hash) fail("expected address $hash, was ${window.location.hash}")
+                        val entries = window.history.length - historyBase
+                        if (entries != (step.expectAddress.entries as Number).toInt()) {
+                            fail("expected ${step.expectAddress.entries} entries added, were $entries")
+                        }
+                    }
+                    step.back != undefined -> {
+                        val from = window.location.hash
+                        window.history.back()
+                        repeat(100) { if (window.location.hash == from) delay(20) }
+                        if (window.location.hash == from) fail("the browser did not go back")
+                    }
                     step.expectReload != undefined -> if (reloaded != (step.expectReload == true)) {
                         fail("expected reload = ${step.expectReload}")
                     }
@@ -227,8 +265,16 @@ class ClientConformanceTest {
                 throw AssertionError("step ${index + 1}: ${e.message ?: e.toString()}")
             }
         }
-        bridge?.stop()
+        bridge?.let(::letGo)
         js("delete globalThis.crypto.subtle")
+    }
+
+    /** Lets go of a client the fixture is done with: no socket it opens from now on counts. */
+    private fun letGo(bridge: RemoteBridge) {
+        bridge.stop()
+        val id = bridge.id
+        // a client let go of before it had an id opens no socket under one
+        if (id.isNotEmpty()) js("globalThis.__retired.push(id)")
     }
 
     // :: The fake socket
@@ -303,10 +349,13 @@ class ClientConformanceTest {
         return message
     }
 
+    /** The host's Web Crypto: a fixture may take it from the page (`noWebCrypto`), never from the host it plays. */
+    private val hostSubtle: dynamic = js("globalThis.crypto.subtle")
+
     /** `"$serverKey"`: a new P-256 public key, as a host makes one to answer the handshake. */
     private suspend fun withServerKey(message: dynamic): dynamic {
         if (message.serverKey == "\$serverKey") {
-            val subtle: dynamic = js("globalThis.crypto.subtle")
+            val subtle = hostSubtle
             val pair: dynamic = subtle.generateKey(js("({ name: 'ECDH', namedCurve: 'P-256' })"), true, arrayOf("deriveBits"))
                 .unsafeCast<Promise<dynamic>>().await()
             val spki = subtle.exportKey("spki", pair.publicKey).unsafeCast<Promise<ArrayBuffer>>().await()

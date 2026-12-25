@@ -1,10 +1,12 @@
 package br.com.wdc.store.api.session
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.api.answer
@@ -27,38 +29,42 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
     data class Outcome(val signedIn: SignedIn, val timing: ApiTiming)
 
     /** The proof of a sign-in. */
-    @ApiDoc("The proof of a sign-in")
+    @ApiDoc("A user's answer to the challenge: the proof that they know the password, which itself never leaves the client")
     data class Credentials(
-        @ApiDoc("The user's login, as sent to the challenge") val userName: String,
+        @ApiDoc("Who signs in: the login, as sent to the challenge") val userName: String,
         @ApiDoc("The SCRAM client proof (Base64)") val proof: String,
-        @ApiDoc("The nonce of the challenge") val nonce: String,
+        @ApiDoc("The nonce of the challenge made for `userName`") val nonce: String,
     ) {
         companion object Codec : JsonCodec<Credentials> {
             override fun write(out: ExtensibleObjectOutput, value: Credentials) {
                 out.beginObject()
-                out.name("userName").value(value.userName)
-                out.name("proof").value(value.proof)
-                out.name("nonce").value(value.nonce)
+                out.name("userName").value(Codecs.required(value.userName, "userName", WHAT))
+                out.name("proof").value(Codecs.required(value.proof, "proof", WHAT))
+                out.name("nonce").value(Codecs.required(value.nonce, "nonce", WHAT))
                 out.endObject()
             }
 
             override fun read(input: ExtensibleObjectInput): Credentials {
-                val fields = CodecFields(input, "the credentials")
-                return Credentials(fields.string("userName"), fields.string("proof"), fields.string("nonce"))
+                val fields = CodecFields(input, WHAT)
+                return Credentials(fields.requiredString("userName"), fields.requiredString("proof"), fields.requiredString("nonce"))
             }
+
+            private const val WHAT = "the credentials"
         }
     }
 
     companion object Contract : ActionContract<SignIn, SignedIn, Outcome>(
         HttpMethod.POST, "/auth/login", "session", "Signs in with the proof of a challenge, and opens a session",
-        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS), public = true,
+        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS), public = true,
+        // gives credentials: a copy runs again, and its one-time checks refuse it, instead of getting them back
+        keepsAnswer = false,
         description = "The password never travels: the client sends its SCRAM proof over `n=<userName>,r=<nonce>`, and the " +
             "answer carries the server's signature, for the client to check, and a persistent token, to resume after a " +
             "restart. A wrong password, an unknown user, or a nonce that is not this user's, was used or expired: " +
             "`session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds " +
             "up to 15 minutes, whatever the password (429).",
     ) {
-        private val credentials = body(Credentials, typeOf<Credentials>(), "The proof")
+        private val credentials = body(Credentials, typeOf<Credentials>(), "The answer to the challenge: the proof that the client knows the password")
 
         override fun write(request: ActionRequest, action: SignIn) = request.body(credentials, action.credentials)
 

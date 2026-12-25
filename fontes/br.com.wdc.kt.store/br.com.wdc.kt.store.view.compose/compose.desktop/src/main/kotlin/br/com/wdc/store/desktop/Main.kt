@@ -1,6 +1,5 @@
 package br.com.wdc.store.desktop
 
-import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,17 +9,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.PreferencesClientStorage
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
-import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
@@ -34,8 +35,8 @@ fun main() {
     System.setProperty("apple.awt.application.name", "WDC Store")
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
-    lateinit var app: DesktopRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    lateinit var app: DesktopStoreApplication
+    val actions = initializePlatform(baseUrl) { app.session }
 
     // Set macOS Dock icon
     try {
@@ -48,7 +49,7 @@ fun main() {
         }
     } catch (_: Exception) { }
 
-    app = DesktopRootPresenter(actions)
+    app = DesktopStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
@@ -80,19 +81,19 @@ fun main() {
     }
 }
 
-private class DesktopRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+private class DesktopStoreApplication(override val actions: ActionRunner) : StoreApplication() {
 
-    private val persistentStore = PreferencesClientStorage(DesktopRootPresenter::class.java)
+    private val persistentStore = PreferencesClientStorage(DesktopStoreApplication::class.java)
 
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(DesktopScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
 }

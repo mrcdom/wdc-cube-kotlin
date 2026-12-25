@@ -1,17 +1,21 @@
 package br.com.wdc.framework.cube
 
+
+import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
-class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplication) {
+internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     @Suppress("UNCHECKED_CAST")
     internal val app: T = app as T
 
-    internal val curPresenterMap: MutableMap<Int, CubePresenter> = app.presenterMap
+    /** The application's presenters as they are now: a navigation that waited for another sees the ones it left. */
+    private val curPresenterMap: Map<Int, CubePresenter> get() = app.presenterMap
     internal val newPresenterMap: MutableMap<Int, CubePresenter> = HashMap()
 
     internal var reflowCount: Int = 1
@@ -40,15 +44,11 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     /** A probe's trial ([NavigationProbe]): everything but the commit, then undone as a failure would be. */
     internal var trial = false
 
-    /**
-     * Whether the application had had its first `applyParameters` before this navigation (or the first of the chain a
-     * redirect interrupts): a failure gives it back, so that the next navigation after a first one that failed is the
-     * first again.
-     */
-    private var appliedBefore = false
-
     /** The commit started: from then on, a failure leaves the new composition as it is. */
     private var committed = false
+
+    /** The journal a change goes to: none once the commit started, since nothing is given back from then on. */
+    internal val openJournal: ScopeJournal? get() = if (committed) null else journal
     private var notInterrupted: Boolean = true
 
 
@@ -60,7 +60,13 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     suspend fun execute(targetIntent: CubeIntent): Boolean {
         val probe = app.probe
         if (probe != null && !trial && app.navigation == null) {
-            probe.beforeNavigation(app, steps.toList(), targetIntent)
+            try {
+                probe.beforeNavigation(app, steps.toList(), targetIntent)
+            } catch (e: CancellationException) {
+                // the navigation the trial was made for will not follow it: whoever waits for it gives up
+                app.abandonTrial()
+                throw e
+            }
         }
         if (!join(targetIntent)) {
             return false
@@ -68,14 +74,6 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
         try {
             var result = true
             val nextPresenters = ArrayList<PresenterHolder>()
-
-            // the application first: it is the root of the tree, before every step
-            val initialization = !app.applied
-            val appGoesOn = applyIn { app.applyParameters(targetIntent, initialization, steps.isEmpty()) }
-            app.applied = true
-            if (!appGoesOn || !notInterrupted) {
-                result = false
-            }
 
             for (i in steps.indices) {
                 if (!result) break
@@ -147,13 +145,10 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
      * @return `false` when it gave up and must not navigate
      */
     private suspend fun join(targetIntent: CubeIntent): Boolean {
+        if (app.takeSlotIfFree(this)) return true
         val current = app.navigation
-        if (current == null) {
-            start()
-            return true
-        }
         val context = currentCoroutineContext()
-        if (context[Marker]?.navigation === current) {
+        if (current != null && context[Marker]?.navigation === current) {
             // checked before interrupting: the current one, still whole, rolls back and gives the slot back
             if (current.reflowCount > 10) {
                 throw IllegalStateException("Navigation recursion detected")
@@ -165,31 +160,11 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             // and what waits for the commit, and, for a probe, that it must not commit
             effects = current.effects
             trial = current.trial
-            appliedBefore = current.appliedBefore
             newPresenterMap.putAll(current.newPresenterMap)
             app.replaceNavigation(this)
             return true
         }
-        app.waitingNavigation = this
-        while (app.navigation != null) {
-            val committed = app.awaitNavigation()
-            if (app.waitingNavigation !== this) {
-                return false // a newer request took the slot
-            }
-            if (!committed) {
-                app.waitingNavigation = null
-                return false // the navigation this request depended on failed
-            }
-        }
-        app.waitingNavigation = null
-        start()
-        return true
-    }
-
-    /** Takes the slot: from now on, what changes in the application's scopes goes to this navigation's journal. */
-    private fun start() {
-        appliedBefore = app.applied
-        app.startNavigation(this)
+        return app.waitForSlot(this)
     }
 
     /**
@@ -232,7 +207,8 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
      * ([ScopeJournal]) and is drawn again where that differs, and the slot is given back — whatever fails here, which
      * goes along with [caught]. No `applyParameters` runs on the way back, so no rule that depends on data (a guard)
      * can lead elsewhere. What the navigation asked to run once accepted ([CubeApplication.afterCommit]) never runs. A
-     * first navigation that fails leaves the next one as the first (`initialization` again for the application).
+     * first navigation that fails releases the root presenter it made: the next one makes another (`initialization`
+     * again).
      */
     private fun rollback(caught: Throwable) {
         // what waited for the commit never runs; an effect a release asks for from here on runs at once
@@ -245,21 +221,21 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                     releasePresenters(app, newPresenterMap)
                 }
             } catch (releaseFailed: Throwable) {
-                if (releaseFailed !== caught) caught.addSuppressed(releaseFailed)
+                joined(caught, releaseFailed)
             }
             try {
                 journal.undo()
             } catch (undoFailed: Throwable) {
-                if (undoFailed !== caught) caught.addSuppressed(undoFailed)
+                joined(caught, undoFailed)
             }
         } finally {
-            app.applied = appliedBefore
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {
-                if (historyFailed !== caught) caught.addSuppressed(historyFailed)
+                joined(caught, historyFailed)
             } finally {
-                app.endNavigation(success = false)
+                // a probe's trial is no end: whoever waits for the slot waits for the navigation that follows it
+                app.endNavigation(success = false, trial = trial)
             }
         }
     }
@@ -274,34 +250,32 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
     private fun commit(nextPresenters: List<PresenterHolder>) {
         var failure: Throwable? = null
         try {
-            // Build the final presenter map from accepted presenters
-            val finalMap = HashMap<Int, CubePresenter>()
-            for (holder in nextPresenters) {
-                finalMap[holder.id] = holder.presenter!!
-                newPresenterMap.remove(holder.id)
-                curPresenterMap.remove(holder.id)
-            }
-
-            // Release non-accepted created and replaced presenters (leaf-first)
-            curPresenterMap.putAll(newPresenterMap)
+            // the accepted presenters make the new map, which takes the place of the old at once: a reader off the
+            // turn of the actions sees one composition or the other, never a mix
+            val finalMap = concurrentMutableMapOf<Int, CubePresenter>()
+            for (holder in nextPresenters) finalMap[holder.id] = holder.presenter!!
+            val leftOut = HashMap<Int, CubePresenter>()
+            for ((id, presenter) in curPresenterMap) if (finalMap[id] !== presenter) leftOut[id] = presenter
+            for ((id, presenter) in newPresenterMap) if (finalMap[id] !== presenter) leftOut[id] = presenter
+            app.presenterMap = finalMap
             newPresenterMap.clear()
-            if (curPresenterMap.isNotEmpty()) {
-                releasePresenters(app, curPresenterMap)
-            }
 
-            // Update the existing map in-place (preserves thread-safe wrapper)
-            app.presenterMap.clear()
-            app.presenterMap.putAll(finalMap)
+            // then the ones left out, made by this navigation or replaced, are released (leaves first)
+            if (leftOut.isNotEmpty()) {
+                releasePresenters(app, leftOut)
+            }
         } catch (releaseFailed: Throwable) {
             failure = releaseFailed
         }
         app.lastPlace = acceptedPlace
-        app.navigationAccepted()
+        app.navigationAccepted()?.let { listenersFailed ->
+            failure = joined(failure, listenersFailed)
+        }
         try {
             try {
                 app.updateHistory()
             } catch (historyFailed: Throwable) {
-                failure = failure?.also { it.addSuppressed(historyFailed) } ?: historyFailed
+                failure = joined(failure, historyFailed)
             }
             effectsDone = true
             val toRun = effects.toList()
@@ -310,7 +284,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
                 try {
                     effect()
                 } catch (effectFailed: Throwable) {
-                    failure = failure?.also { it.addSuppressed(effectFailed) } ?: effectFailed
+                    failure = joined(failure, effectFailed)
                 }
             }
         } finally {
@@ -338,6 +312,7 @@ class CubeNavigation<T : CubeApplication> internal constructor(app: CubeApplicat
             for (presenterId in presenterIds) {
                 val presenter = presenterMap.remove(presenterId)
                 if (presenter != null) {
+                    (presenter as? AbstractPresenter<*, *>)?.markReleased()
                     try {
                         presenter.release()
                     } catch (caught: Exception) {

@@ -1,28 +1,27 @@
 public class br/com/wdc/framework/cube/AbstractCubePresenter : br/com/wdc/framework/cube/AbstractPresenter, br/com/wdc/framework/cube/CubePresenter {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;)V
 	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	protected final fun delivery (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Delivery;
-	public static synthetic fun delivery$default (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Delivery;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 }
 
 public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/framework/cube/PresenterBase {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;)V
-	protected final fun action (ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/Action;
 	protected final fun action (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/Action;
-	public static synthetic fun action$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Action;
-	protected final fun actionOf (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/ActionOf;
 	protected final fun actionOf (Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/ActionOf;
-	public static synthetic fun actionOf$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/ActionOf;
-	protected final fun actionOf2 (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function3;)Lbr/com/wdc/framework/cube/ActionOf2;
 	protected final fun actionOf2 (Lkotlin/jvm/functions/Function3;)Lbr/com/wdc/framework/cube/ActionOf2;
-	public static synthetic fun actionOf2$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/ActionOf2;
+	protected final fun actionOf3 (Lkotlin/jvm/functions/Function4;)Lbr/com/wdc/framework/cube/ActionOf3;
+	protected final fun bind (Lbr/com/wdc/framework/cube/Event;Lkotlin/jvm/functions/Function1;)V
+	protected final fun bind (Lbr/com/wdc/framework/cube/EventOf2;Lkotlin/jvm/functions/Function3;)V
+	protected final fun bind (Lbr/com/wdc/framework/cube/EventOf3;Lkotlin/jvm/functions/Function4;)V
+	protected final fun bind (Lbr/com/wdc/framework/cube/EventOf;Lkotlin/jvm/functions/Function2;)V
+	protected final fun bindUnguarded (Lbr/com/wdc/framework/cube/Event;Lkotlin/jvm/functions/Function1;)V
 	public fun commitComputedState ()V
+	protected final fun delivery (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Delivery;
+	public static synthetic fun delivery$default (Lbr/com/wdc/framework/cube/AbstractPresenter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Delivery;
 	public fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
+	public final fun isReleased ()Z
 	protected fun onActionFailure (Ljava/lang/Exception;)V
-	protected final fun onEvent (ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;)V
-	public static synthetic fun onEvent$default (Lbr/com/wdc/framework/cube/AbstractPresenter;ILbr/com/wdc/framework/cube/Scope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public fun release ()V
 }
 
@@ -53,11 +52,25 @@ public final class br/com/wdc/framework/cube/ActionOf2$Companion {
 	public final fun noop ()Lbr/com/wdc/framework/cube/ActionOf2;
 }
 
+public abstract interface class br/com/wdc/framework/cube/ActionOf3 {
+	public static final field Companion Lbr/com/wdc/framework/cube/ActionOf3$Companion;
+	public abstract fun invoke (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/cube/ActionOf3$Companion {
+	public final fun noop ()Lbr/com/wdc/framework/cube/ActionOf3;
+}
+
 public final class br/com/wdc/framework/cube/AlertScope : br/com/wdc/framework/cube/Scope {
+	public static final field CLASS_ID Ljava/lang/String;
+	public static final field Companion Lbr/com/wdc/framework/cube/AlertScope$Companion;
 	public final fun getMessage ()Ljava/lang/Object;
-	public final fun getOnClose ()Lbr/com/wdc/framework/cube/Action;
+	public final fun getOnClose ()Lbr/com/wdc/framework/cube/Event;
 	public final fun getSeverity ()Lbr/com/wdc/framework/cube/AlertSeverity;
 	public final fun getTitle ()Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/cube/AlertScope$Companion {
 }
 
 public final class br/com/wdc/framework/cube/AlertSeverity : java/lang/Enum {
@@ -76,10 +89,15 @@ public final class br/com/wdc/framework/cube/ClientInputException : java/lang/Il
 }
 
 public final class br/com/wdc/framework/cube/ConfirmScope : br/com/wdc/framework/cube/Scope {
+	public static final field CLASS_ID Ljava/lang/String;
+	public static final field Companion Lbr/com/wdc/framework/cube/ConfirmScope$Companion;
 	public final fun getMessage ()Ljava/lang/Object;
-	public final fun getOnNo ()Lbr/com/wdc/framework/cube/Action;
-	public final fun getOnYes ()Lbr/com/wdc/framework/cube/Action;
+	public final fun getOnNo ()Lbr/com/wdc/framework/cube/Event;
+	public final fun getOnYes ()Lbr/com/wdc/framework/cube/Event;
 	public final fun getTitle ()Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/cube/ConfirmScope$Companion {
 }
 
 public abstract class br/com/wdc/framework/cube/CubeApplication {
@@ -90,33 +108,32 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun afterCommit (Lkotlin/jvm/functions/Function0;)V
 	public fun alertUnexpectedError (Lbr/com/wdc/framework/commons/log/Log;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Lkotlinx/coroutines/Deferred;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun clientPersistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public fun clientSessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public fun commitComputedState ()V
+	public fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
 	protected fun deliveriesSettled ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun flip$default (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public final fun forEachPresenter (Lkotlin/jvm/functions/Function1;)V
-	public fun getAttribute (Ljava/lang/String;)Ljava/lang/Object;
+	protected final fun forEachPresenter (Lkotlin/jvm/functions/Function1;)V
 	public final fun getDeliveriesPending ()I
 	public final fun getFragment ()Ljava/lang/String;
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun getNavigationsStarted ()J
 	public final fun getPlaces ()Ljava/util/List;
-	public final fun getPresenter (I)Lbr/com/wdc/framework/cube/CubePresenter;
-	public final fun navigate ()Lbr/com/wdc/framework/cube/CubeNavigation;
+	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun isNavigating ()Z
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public fun release ()V
-	public fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun setAttribute (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
 	protected final fun setFragment (Ljava/lang/String;)V
 	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public final fun tryRunAction (Lkotlin/jvm/functions/Function0;)Z
 	public fun updateHistory ()V
 }
 
@@ -146,6 +163,7 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public static synthetic fun getParameterAsString$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun getParameterValue (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun getQueryString ()Ljava/lang/String;
 	public final fun getScopeSlot (Ljava/lang/String;)Lbr/com/wdc/framework/cube/ScopeSlot;
 	public final fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun removeParameter (Ljava/lang/String;)Ljava/lang/Object;
@@ -153,6 +171,8 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun setParameter (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun setPlace (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun setScopeSlot (Ljava/lang/String;Lbr/com/wdc/framework/cube/ScopeSlot;)V
+	public final fun showScope (Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;)V
+	public static synthetic fun showScope$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;ILjava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -175,31 +195,21 @@ public abstract class br/com/wdc/framework/cube/CubeKeys {
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 }
 
-public final class br/com/wdc/framework/cube/CubeNavigation {
-	public static final field Companion Lbr/com/wdc/framework/cube/CubeNavigation$Companion;
-	public final fun execute (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun interrupt ()V
-	public final fun step (Lbr/com/wdc/framework/cube/CubePlace;)Lbr/com/wdc/framework/cube/CubeNavigation;
-}
-
-public final class br/com/wdc/framework/cube/CubeNavigation$Companion {
-}
-
 public abstract interface class br/com/wdc/framework/cube/CubePlace {
 	public abstract fun getId ()I
-	public abstract fun getPlaceName ()Ljava/lang/String;
+	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun presenterFactory ()Lkotlin/jvm/functions/Function1;
 }
 
 public abstract interface class br/com/wdc/framework/cube/CubePresenter : br/com/wdc/framework/cube/PresenterBase {
 	public abstract fun applyParameters (Lbr/com/wdc/framework/cube/CubeIntent;ZZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
-	public abstract fun release ()V
 }
 
 public final class br/com/wdc/framework/cube/CubePresenter$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/CubePresenter;)V
 	public static fun publishParameters (Lbr/com/wdc/framework/cube/CubePresenter;Lbr/com/wdc/framework/cube/CubeIntent;)V
+	public static fun release (Lbr/com/wdc/framework/cube/CubePresenter;)V
 }
 
 public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framework/cube/CubePlace {
@@ -207,16 +217,17 @@ public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framewor
 	public final fun child (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun contains (Lbr/com/wdc/framework/cube/CubeTreePlace;)Z
 	public fun getId ()I
+	public fun getName ()Ljava/lang/String;
 	public final fun getParent ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun getPath ()Ljava/util/List;
-	public fun getPlaceName ()Ljava/lang/String;
+	public final fun getRoot ()Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun isRoot ()Z
 	public fun presenterFactory ()Lkotlin/jvm/functions/Function1;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
-	public final fun getROOT ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun root (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 }
 
 public final class br/com/wdc/framework/cube/Delivery {
@@ -227,10 +238,10 @@ public final class br/com/wdc/framework/cube/Delivery {
 
 public final class br/com/wdc/framework/cube/Dialogs {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/jvm/functions/Function1;)V
-	public final fun alert (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun alert$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractCubePresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public final fun confirm (Lbr/com/wdc/framework/cube/AbstractCubePresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
-	public static synthetic fun confirm$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractCubePresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public final fun alert (Lbr/com/wdc/framework/cube/AbstractPresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun alert$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractPresenter;Lbr/com/wdc/framework/cube/AlertSeverity;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun confirm (Lbr/com/wdc/framework/cube/AbstractPresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun confirm$default (Lbr/com/wdc/framework/cube/Dialogs;Lbr/com/wdc/framework/cube/AbstractPresenter;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public final fun getCurrent ()Lbr/com/wdc/framework/cube/Scope;
 	public final fun getSize ()I
 }
@@ -239,44 +250,76 @@ public final class br/com/wdc/framework/cube/EmptyScope : br/com/wdc/framework/c
 	public fun <init> ()V
 }
 
+public final class br/com/wdc/framework/cube/Event : br/com/wdc/framework/cube/ScopeEvent, br/com/wdc/framework/cube/Action {
+	public fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isBound ()Z
+}
+
+public final class br/com/wdc/framework/cube/EventOf : br/com/wdc/framework/cube/ScopeEvent, br/com/wdc/framework/cube/ActionOf {
+	public fun invoke (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isBound ()Z
+}
+
+public final class br/com/wdc/framework/cube/EventOf2 : br/com/wdc/framework/cube/ScopeEvent, br/com/wdc/framework/cube/ActionOf2 {
+	public fun invoke (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isBound ()Z
+}
+
+public final class br/com/wdc/framework/cube/EventOf3 : br/com/wdc/framework/cube/ScopeEvent, br/com/wdc/framework/cube/ActionOf3 {
+	public fun invoke (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun isBound ()Z
+}
+
 public final class br/com/wdc/framework/cube/FormParam {
 	public static final field Companion Lbr/com/wdc/framework/cube/FormParam$Companion;
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun getCiphered ()Z
 	public final fun getName ()Ljava/lang/String;
-	public final fun read (Ljava/util/Map;)Ljava/lang/Object;
+	public final fun read (Ljava/util/Map;Lbr/com/wdc/framework/cube/CubeApplication;)Ljava/lang/Object;
+	public static synthetic fun read$default (Lbr/com/wdc/framework/cube/FormParam;Ljava/util/Map;Lbr/com/wdc/framework/cube/CubeApplication;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/cube/FormParam$Companion {
-	public final fun int (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
-	public final fun long (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
-	public final fun string (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asInt (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asLong (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asString (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun ciphered (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun of (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/FormParam;
 }
 
 public abstract interface class br/com/wdc/framework/cube/PresenterBase {
 	public fun commitComputedState ()V
 	public abstract fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public abstract fun getScope ()Lbr/com/wdc/framework/cube/Scope;
-	public abstract fun release ()V
+	public fun release ()V
 }
 
 public final class br/com/wdc/framework/cube/PresenterBase$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/PresenterBase;)V
+	public static fun release (Lbr/com/wdc/framework/cube/PresenterBase;)V
 }
 
 public abstract class br/com/wdc/framework/cube/Scope {
+	public static final field Companion Lbr/com/wdc/framework/cube/Scope$Companion;
 	public fun <init> ()V
 	public final fun changed ()V
 	public final fun clearUpdater (Lkotlin/jvm/functions/Function0;)V
 	public final fun dispatch (ILjava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	protected final fun field (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
-	public static synthetic fun field$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
-	protected final fun keptField (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
-	public static synthetic fun keptField$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final fun event (IZ)Lbr/com/wdc/framework/cube/Event;
+	public static synthetic fun event$default (Lbr/com/wdc/framework/cube/Scope;IZILjava/lang/Object;)Lbr/com/wdc/framework/cube/Event;
+	protected final fun eventOf (ILbr/com/wdc/framework/cube/FormParam;Z)Lbr/com/wdc/framework/cube/EventOf;
+	public static synthetic fun eventOf$default (Lbr/com/wdc/framework/cube/Scope;ILbr/com/wdc/framework/cube/FormParam;ZILjava/lang/Object;)Lbr/com/wdc/framework/cube/EventOf;
+	protected final fun eventOf2 (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Z)Lbr/com/wdc/framework/cube/EventOf2;
+	public static synthetic fun eventOf2$default (Lbr/com/wdc/framework/cube/Scope;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;ZILjava/lang/Object;)Lbr/com/wdc/framework/cube/EventOf2;
+	protected final fun eventOf3 (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Z)Lbr/com/wdc/framework/cube/EventOf3;
+	public static synthetic fun eventOf3$default (Lbr/com/wdc/framework/cube/Scope;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;ZILjava/lang/Object;)Lbr/com/wdc/framework/cube/EventOf3;
+	protected final fun keptProp (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
+	public static synthetic fun keptProp$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	public final fun onSync (Lkotlin/jvm/functions/Function1;)V
+	protected final fun prop (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
+	public static synthetic fun prop$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun scopes ()Lkotlin/properties/PropertyDelegateProvider;
 	public final fun setSilently (Lkotlin/reflect/KMutableProperty0;Ljava/lang/Object;)V
 	public final fun setUpdater (Lkotlin/jvm/functions/Function0;)V
-	public final fun stamp ()J
 	public final fun sync (Ljava/util/Map;)V
 	public final fun toJson (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun toJson$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
@@ -284,6 +327,10 @@ public abstract class br/com/wdc/framework/cube/Scope {
 	public fun write (Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Long;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Scope$Written;
 	public final fun write (Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun write$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/String;Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/cube/Scope$Companion {
+	public final fun stamp ()J
 }
 
 public final class br/com/wdc/framework/cube/Scope$Written {
@@ -304,6 +351,14 @@ public final class br/com/wdc/framework/cube/ScopeError : br/com/wdc/framework/c
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 	public fun writeJson (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)V
+}
+
+public abstract class br/com/wdc/framework/cube/ScopeEvent {
+	public synthetic fun <init> (Lbr/com/wdc/framework/cube/Scope;ILjava/util/List;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCode ()I
+	public final fun getFormParams ()Ljava/util/List;
+	public final fun getSilent ()Z
+	public abstract fun isBound ()Z
 }
 
 public abstract interface class br/com/wdc/framework/cube/ScopeSlot {
@@ -328,12 +383,5 @@ public final class br/com/wdc/framework/cube/util/QueryStringParser {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/util/QueryStringParser;
 	public final fun parse (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;)V
 	public final fun parseParameters (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;)V
-}
-
-public final class br/com/wdc/framework/cube/util/ReflectArrayCompat {
-	public static final field INSTANCE Lbr/com/wdc/framework/cube/util/ReflectArrayCompat;
-	public final fun get (Ljava/lang/Object;I)Ljava/lang/Object;
-	public final fun getLength (Ljava/lang/Object;)I
-	public final fun set (Ljava/lang/Object;ILjava/lang/Object;)V
 }
 

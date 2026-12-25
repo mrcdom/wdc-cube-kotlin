@@ -4,7 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubePlace
-import br.com.wdc.framework.cube.PresenterBase
+import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.cube.todomvc.support.FakeClock
 import br.com.wdc.framework.cube.todomvc.support.FakeServer
@@ -12,19 +12,13 @@ import br.com.wdc.framework.cube.todomvc.support.Faults
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * TodoMVC with several lists, on the Cube. The application is the root of the place tree and shows the page frame
- * ([AppScope]): going to the root goes on to the lists, or to the login with no session.
+ * TodoMVC with several lists, on the Cube. The root of the place tree ([TodoRoot]) shows the page frame ([AppScope]):
+ * going to the root goes on to the lists, or to the login with no session.
  */
-class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PLACES), PresenterBase {
+class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PLACES) {
 
-    override val app: CubeApplication get() = this
-
-    /** The page frame, which the host draws. */
-    override val scope = AppScope()
-
-    override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-
-    override fun release() = super<CubeApplication>.release()
+    /** The page frame, which the host draws; the root presenter ([TodoRoot]) shows it. */
+    val scope = AppScope()
 
     val faults = Faults()
     val session = Session()
@@ -50,28 +44,20 @@ class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PL
     /** The unexpected failures alerted, for the tests. */
     val alerted = ArrayList<Throwable>()
 
-    private val contentSlot = ScopeSlot { scope.content = it }
-
-    override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        // the place the navigation goes to, as it was asked for: a redirect keeps the first one
-        if (intent.getAttribute(TARGET) == null) intent.setAttribute(TARGET, intent.place?.placeName ?: "")
-        if (deepest) {
-            if (session.isValid(clock.now)) {
-                ListsKeys(this, intent).flip()
-            } else {
-                LoginKeys(this, intent).flip()
-            }
-            return false
-        }
-        RootKeys(this, intent).parentSlot = contentSlot
-        faults.checkApply("app")
-        return true
+    /**
+     * Navigates to [address], noting the place it names on the intent: a step only sees its own place, and the login
+     * sends the user back to the one asked for (R8). A redirect keeps the note.
+     */
+    suspend fun go(address: String): Boolean {
+        val intent = CubeIntent.parse(address)
+        intent.setAttribute(TARGET, intent.place?.name ?: "")
+        return flip(intent)
     }
 
     /** The address the navigation in transit goes to: where the login sends the user back (R8). */
     fun targetAddress(intent: CubeIntent): String {
-        val target = intent.getAttribute(TARGET) as String
-        val query = intent.toString().substringAfter('?', "")
+        val target = intent.getAttribute(TARGET) as String? ?: RootKeys.PLACE.name
+        val query = intent.queryString
         return if (query.isEmpty()) target else "$target?$query"
     }
 
@@ -111,9 +97,29 @@ class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PL
 
     companion object {
         /** Every place an address can name. */
-        val PLACES = listOf(LoginKeys.PLACE, ListsKeys.PLACE, ListKeys.PLACE, TodoKeys.PLACE)
+        val PLACES = listOf(RootKeys.PLACE, LoginKeys.PLACE, ListsKeys.PLACE, ListKeys.PLACE, TodoKeys.PLACE)
 
-        private const val TARGET = "todo-target"
+        internal const val TARGET = "todo-target"
+    }
+}
+
+/** The root of the place tree: it shows the page frame and, alone, goes on to the lists, or to the login. */
+class TodoRoot(app: TodoApp) : AbstractCubePresenter<TodoApp, AppScope>(app, app.scope) {
+
+    private val contentSlot = ScopeSlot { scope.content = it }
+
+    override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+        if (deepest) {
+            if (app.session.isValid(app.clock.now)) {
+                ListsKeys(app, intent).flip()
+            } else {
+                LoginKeys(app, intent).flip()
+            }
+            return false
+        }
+        RootKeys(app, intent).withParentSlot(contentSlot)
+        app.faults.checkApply("app")
+        return true
     }
 }
 

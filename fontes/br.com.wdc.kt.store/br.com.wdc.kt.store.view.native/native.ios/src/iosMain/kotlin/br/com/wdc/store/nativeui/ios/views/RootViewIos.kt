@@ -5,7 +5,7 @@ import br.com.wdc.store.design.StoreTokens.Radius
 import br.com.wdc.store.design.StoreTokens.Spacing
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.pt
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.nativeui.ios.toolkit.*
@@ -19,7 +19,7 @@ import platform.UIKit.*
  * [RootScope.dialog] ([DialogViewIos]).
  */
 @OptIn(ExperimentalForeignApi::class)
-class RootViewIos(app: IosNativeRootPresenter, scope: RootScope) : AbstractViewIos<RootScope>("root-view", app, scope) {
+class RootViewIos(app: IosNativeStoreApplication, scope: RootScope) : AbstractViewIos<RootScope>("root-view", app, scope) {
 
     private lateinit var contentSlot: ViewSlot
 

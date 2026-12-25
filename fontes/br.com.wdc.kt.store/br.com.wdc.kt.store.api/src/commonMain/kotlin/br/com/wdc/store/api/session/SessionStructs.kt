@@ -14,23 +14,25 @@ object SessionStructs {
     /** The session's errors: `session.INVALID_CREDENTIALS`. */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         /** A user name and password, or a token, that open no session: which one was wrong is not told. */
-        INVALID_CREDENTIALS(401, "The user name or the password is wrong"),
+        INVALID_CREDENTIALS(401, "The user name or the password is wrong."),
         ;
 
         override val subject: String get() = "session"
     }
 
     /** A token of the session: the refresh token, or the persistent one. */
-    @ApiDoc("A token of the session")
+    @ApiDoc("A token of a session, in a request body: the refresh token or the persistent one")
     data class SessionToken(@ApiDoc("The token") val token: String) {
         companion object Codec : JsonCodec<SessionToken> {
             override fun write(out: ExtensibleObjectOutput, value: SessionToken) {
                 out.beginObject()
-                out.name("token").value(value.token)
+                out.name("token").value(Codecs.required(value.token, "token", WHAT))
                 out.endObject()
             }
 
-            override fun read(input: ExtensibleObjectInput) = SessionToken(CodecFields(input, "a session token").string("token"))
+            override fun read(input: ExtensibleObjectInput) = SessionToken(CodecFields(input, WHAT).requiredString("token"))
+
+            private const val WHAT = "the token"
         }
     }
 
@@ -39,7 +41,10 @@ object SessionStructs {
     data class SessionUser(
         @ApiDoc("The user's id") val id: Long,
         @ApiDoc("The name the user goes by") val name: String,
-        @ApiDoc("The names of the user's roles") val roles: List<String>,
+        @ApiDoc(
+            "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action " +
+                "that asks for a role checks it again on the server",
+        ) val roles: List<String>,
     ) {
         companion object Codec : JsonCodec<SessionUser> {
             private val names = Codecs.listOf(Codecs.STRING)
@@ -68,7 +73,7 @@ object SessionStructs {
     @ApiDoc("A session opened or renewed: who it is for, and its tokens")
     data class SignedIn(
         @ApiDoc("Who the session is for") val user: SessionUser,
-        @ApiDoc("The token each call carries, as `Authorization: Bearer`") val accessToken: String,
+        @ApiDoc("The token each action carries, as `Authorization: Bearer`, until it expires") val accessToken: String,
         @ApiDoc("The token that renews the session; replaced at each renewal") val refreshToken: String,
         @ApiDoc("When the access token expires (ISO-8601, UTC)") val expiresAt: String,
         @ApiDoc("The key that signs the web client's addresses for this user") val intentSignKey: String,

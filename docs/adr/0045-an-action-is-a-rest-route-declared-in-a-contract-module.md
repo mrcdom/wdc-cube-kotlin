@@ -1,20 +1,20 @@
 # 0045. An action is a REST route, declared in a contract module
 
 - **Date:** 2026-12-19
-- **Status:** Accepted; amends [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) (how an action is declared, served and fails) and [0044](0044-the-store-calls-actions.md) (where the Store's actions live and what they are called); amended by [0047](0047-the-repositories-are-not-served-over-http.md): `ProductImageQuery` is gone; the images have a route of their own; amended by [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md): a code the action does not declare, and a failure without a code of no `Api.Error` status, are `api.INTERNAL` (or `api.UNAVAILABLE` for a gateway's 502 and 504)
+- **Status:** Accepted; amends [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) (how an action is declared, served and fails) and [0044](0044-the-store-calls-actions.md) (where the Store's actions live and what they are called); amended by [0047](0047-the-repositories-are-not-served-over-http.md): `ProductImageQuery` is gone; the images have a route of their own; amended by [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md): a code the action does not declare, and a failure without a code of no `Api.Error` status, are `api.INTERNAL` (or `api.UNAVAILABLE` for a gateway's 502 and 504); amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): the route opens no transaction, every write is carried out once, and an operation lists exactly the failures it may answer; amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md): every answer of the pipeline has a code too (409 is `api.IN_PROGRESS`), and a path no action has is `api.NOT_FOUND` or `api.METHOD_NOT_ALLOWED`
 
 ## Context
 
 [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) made each action a `POST` to `/api/action/<path>`, declared as a value (`Action.query`, `Action.command`) in `framework-domain`, with failures that carry a code of their own. [0044](0044-the-store-calls-actions.md) put the WDC Store's six actions in `:store-domain` and their handlers in `:store-persistence`.
 
-The Java port took a different shape for the same idea, and it is the better one:
+A different shape for the same idea is better:
 
 - An action is a REST route of its own, with a verb that says whether it writes (`GET /products/{productId}`, `POST /purchases`). A remote-procedure address is one more vocabulary for any HTTP client to learn. It also hides from caches, logs and the OpenAPI tools whether a call reads or writes.
 - The contract lives in a module of its own, with no entities or repositories, which the client can depend on without seeing the server.
 - An error has a code namespaced by its subject (`purchase.INVALID_ITEM`), next to a small set every action may answer (`api.SESSION_EXPIRED`, …).
 - An action answers an `Outcome` that carries the times of the call.
 
-This decision brings those choices here. It keeps one difference on purpose: there is no static hook. The Java port's other choices (the sign-in through actions, an API session at every call, actions allowed by role) are left for later changes.
+This decision takes that shape, with no static hook (below). The sign-in through actions, an API session at every call and actions allowed by role are left for later changes.
 
 ## Decision
 
@@ -67,7 +67,7 @@ The `LocalActionRunner` fills both in process.
 - A write that is not public stays `transactional`, carried out once per `X-Request-Id` ([0024](0024-a-call-is-carried-out-once.md)). Until `/api/tx` goes, it also joins the caller's remote transaction, or is refused while one is open, as [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) said. A public write runs as it comes.
 - The OpenAPI operation of each action is still made from its contract. The tag is the subject, the `operationId` is the action's class name, and each status has its codes: the declared ones, and of `Api.Error` those any action may answer (`INVALID_INPUT`, `SESSION_EXPIRED` when it is not public, `TOO_MANY_REQUESTS`, `UNAVAILABLE`, `INTERNAL`). An action that is not public is described as needing the bearer token (`OperationDoc.requiresAuthentication`), although its route is public to the pipeline.
 
-**The runner is still given to each application.** The Java port reaches its executor through a static hook, given the session at each call, and finds the current HTTP call in a thread-local. Here the runner carries its caller instead: JS and Wasm have no thread-local, and a coroutine does not stay on one thread. So `RootPresenter.actions` stays a field: a `LocalActionRunner` for the session's user in the remote host, an `HttpActionRunner` in a client.
+**The runner is still given to each application,** not reached through a static hook that finds the current HTTP call in a thread-local. The runner carries its caller instead: JS and Wasm have no thread-local, and a coroutine does not stay on one thread. So `RootPresenter.actions` stays a field: a `LocalActionRunner` for the session's user in the remote host, an `HttpActionRunner` in a client.
 
 **The WDC Store.**
 - `:store-api` (multiplatform) holds the contracts, by subject:

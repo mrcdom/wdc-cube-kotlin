@@ -2,6 +2,8 @@ package br.com.wdc.store.test.util
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.HttpActionRunner
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
@@ -11,13 +13,12 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.client.OkHttpTransport
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.repository.product.ProductImageCache
@@ -64,12 +65,12 @@ class RestTestEnvironment(
     var port: Int = 0
         private set
 
-    /** The client transport of [loginAs]'s session, for tests that call the server with it. */
+    /** The client transport [loginAs]'s session goes over; the session's own runner carries its token ([TestSession.actions]). */
     lateinit var transport: OkHttpTransport; private set
 
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
-        val session = TestSession(transport).attach()
+        val session = TestSession(transport)
         runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
         this.session = session
     }
@@ -80,9 +81,9 @@ class RestTestEnvironment(
      */
     fun actionsAs(userName: String, password: String = userName): ActionRunner {
         val transport = OkHttpTransport("http://127.0.0.1:$port")
-        val session = TestSession(transport).attach()
+        val session = TestSession(transport)
         runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
-        return HttpActionRunner(transport)
+        return session.actions
     }
 
     /** The server's actions over HTTP, for a client with no session: no token. */
@@ -95,7 +96,6 @@ class RestTestEnvironment(
     /** Returns the client to the unauthenticated state (the session is forgotten here, not ended on the server). */
     fun logout() {
         session = null
-        transport.accessTokenSupplier = null
     }
 
     override fun start() {
@@ -139,7 +139,8 @@ class RestTestEnvironment(
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            StoreApiRoutes.configure(config)
+            // an invoker of its own: each test server counts the sign-ins per address from zero
+            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker())
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

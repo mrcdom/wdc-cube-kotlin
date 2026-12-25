@@ -30,7 +30,7 @@ export const SESSION_ID_KEY = 'app_id'
 export const RELOADED_KEY = 'app_reloaded_for_session'
 
 /** The bridge's own keys: a session storage of an empty namespace neither lists them nor lets the host change them. */
-const BRIDGE_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
+export const BRIDGE_SESSION_KEYS: ReadonlySet<string> = new Set([SESSION_ID_KEY, RELOADED_KEY])
 
 /** A storage that lives in memory only: where there is no Web Storage, or when Web Crypto cannot protect a value. */
 export class InMemoryClientStorage implements ClientStorage {
@@ -86,11 +86,20 @@ export abstract class WebClientStorage implements ClientStorage {
   }
 
   set(key: string, value: string): void {
+    if (this.isBridgeKey(key)) return
     this.backing().setItem(this.namespace + key, value)
   }
 
   remove(key: string): void {
+    if (this.isBridgeKey(key)) return
     this.backing().removeItem(this.namespace + key)
+  }
+
+  /** The bridge's own keys are not the application's to write: refused, with a warning. */
+  private isBridgeKey(key: string): boolean {
+    if (!this.bridgeKeys.has(this.namespace + key)) return false
+    console.warn(`Remote bridge: the session scope may not write the bridge's own key: ${key}`)
+    return true
   }
 
   all(): Record<string, string> {
@@ -111,7 +120,7 @@ export abstract class WebClientStorage implements ClientStorage {
 /** The session scope: `sessionStorage`, while the tab lives. */
 export class SessionStorageClientStorage extends WebClientStorage {
   constructor(namespace = '', secureFactory: () => ClientStorage = () => new InMemoryClientStorage()) {
-    super(namespace, secureFactory, BRIDGE_KEYS)
+    super(namespace, secureFactory, BRIDGE_SESSION_KEYS)
   }
 
   protected backing() {

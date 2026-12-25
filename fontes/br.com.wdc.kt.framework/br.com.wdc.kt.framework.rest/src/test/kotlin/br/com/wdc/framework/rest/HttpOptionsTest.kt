@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HttpOptionsTest {
 
@@ -28,7 +29,7 @@ class HttpOptionsTest {
                 "OPTIONS", "/small",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
             assertEquals("3600", preflight.header("Access-Control-Max-Age"))
         }
@@ -50,7 +51,7 @@ class HttpOptionsTest {
                 "OPTIONS", "/small",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET", "Access-Control-Request-Headers" to "Authorization"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
 
             // An OPTIONS that doesn't look like a preflight stays protected, and the route still requires a credential.
@@ -123,6 +124,55 @@ class HttpOptionsTest {
     }
 
     @Test
+    fun cors_aWildcardIsOnlyForHttps_atItsDefaultPort() {
+        for (origin in listOf("http://*.apps.example", "https://*.apps.example:8443", "https://*.apps.example:443")) {
+            val refused = assertFailsWith<IllegalArgumentException>(origin) {
+                RestTestServer(api { cors { allowOrigins(origin) } }).close()
+            }
+            assertTrue("only for https" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
+        }
+    }
+
+    @Test
+    fun cors_anEntryThatIsNoOrigin_isRefusedAtTheStart_sayingWhy() {
+        for (entry in listOf("https://x/", "https://x/admin", "https://u@x", "https://x?a=1", "https://x#f", "x y", "://")) {
+            val refused = assertFailsWith<IllegalArgumentException>(entry) {
+                RestTestServer(api { cors { allowOrigins(entry) } }).close()
+            }
+            assertTrue("Not a valid origin" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
+        }
+        // a wildcard with a path is told about the path, not about the wildcard
+        assertTrue("no path" in Cors.refusalOf("*.example.com/app").orEmpty(), Cors.refusalOf("*.example.com/app"))
+        assertNull(Cors.refusalOf("https://x:8443"))
+        assertNull(Cors.refusalOf("x.example"))
+    }
+
+    @Test
+    fun cors_everyAnswerVariesByOrigin_unlessAnyOriginMayReadIt() {
+        RestTestServer(api { cors { allowOrigins("https://ok.example") } }).use { server ->
+            // a shared cache keeps the copy asked without Origin apart from the one an allowed page asks for
+            assertEquals("Origin", server.client().get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", "https://evil.example").get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", "https://ok.example").get("/small").header("Vary"))
+            assertEquals("Origin", server.client().header("Origin", server.baseUrl).get("/small").header("Vary"))
+        }
+        RestTestServer(api { cors { anyOrigin() } }).use { server ->
+            assertNull(server.client().header("Origin", "https://a.example").get("/small").header("Vary"))
+        }
+    }
+
+    @Test
+    fun cors_aPreflightIsKeptTenMinutes_unlessSaidOtherwise() {
+        RestTestServer(api { cors { anyOrigin() } }).use { server ->
+            val preflight = server.client().send(
+                "OPTIONS", "/small",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals("600", preflight.header("Access-Control-Max-Age"))
+        }
+    }
+
+    @Test
     fun cors_aWildcardReachesSubdomainsOnly_andTheDefaultPortMayBeWritten() {
         RestTestServer(api { cors { allowOrigins("https://*.apps.example", "https://ok.example") } }).use { server ->
             fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
@@ -145,13 +195,13 @@ class HttpOptionsTest {
 
         RestTestServer(api { cors { allowOrigins("https://ok.example"); allowCredentials = true; maxAge = 0 } }).use { server ->
             val both = preflight(server, "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone")
-            assertEquals("DELETE", both.header("Access-Control-Allow-Methods"))
+            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", both.header("Access-Control-Allow-Methods"), "the methods the server takes, not the one asked")
             assertEquals("X-Timezone", both.header("Access-Control-Allow-Headers"))
             assertEquals("0", both.header("Access-Control-Max-Age"), "zero is an age too: do not cache")
             assertEquals("true", both.header("Access-Control-Allow-Credentials"))
 
             val methodOnly = preflight(server, "Access-Control-Request-Method" to "PUT")
-            assertEquals("PUT", methodOnly.header("Access-Control-Allow-Methods"))
+            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", methodOnly.header("Access-Control-Allow-Methods"))
             assertNull(methodOnly.header("Access-Control-Allow-Headers"))
             assertEquals("0", methodOnly.header("Access-Control-Max-Age"))
 
@@ -160,7 +210,7 @@ class HttpOptionsTest {
         RestTestServer(api { cors { allowOrigins("https://ok.example") } }).use { server ->
             val answer = preflight(server, "Access-Control-Request-Method" to "PUT")
             assertEquals("https://ok.example", answer.header("Access-Control-Allow-Origin"))
-            assertNull(answer.header("Access-Control-Max-Age"), "no age unless one is configured")
+            assertEquals("600", answer.header("Access-Control-Max-Age"), "ten minutes unless one is configured")
             assertNull(answer.header("Access-Control-Allow-Credentials"))
         }
         // reflecting the caller's origin is how "any origin" goes with credentials
@@ -197,6 +247,34 @@ class HttpOptionsTest {
         RestTestServer(api { maxRequestSize = 1000 }).use { server ->
             assertEquals("500", server.client().post("/upload", "y".repeat(500)).body)
             assertEquals(413, server.client().post("/upload", "y".repeat(5000)).status)
+        }
+    }
+
+    @Test
+    fun maxRequestSize_staysA413_besideAServerThatAnswersEveryOtherFailureWith500() {
+        // a backend that answers what nothing else took with a 500 of its own, as an application's server does
+        val server = RestTestServer(api { maxRequestSize = 1000 }) { config ->
+            config.routes.exception(Exception::class.java) { _, ctx -> ctx.status(500).result("server failed") }
+        }
+        server.use {
+            assertEquals(413, it.client().post("/upload", "y".repeat(5000)).status)
+        }
+    }
+
+    @Test
+    fun aNameAddedToVary_goesAfterWhatIsThere_once_whateverItsCase() {
+        assertEquals("Origin, Accept-Encoding", Cors.varyWith("Origin", "Accept-Encoding"))
+        assertEquals("Accept-Encoding", Cors.varyWith(null, "Accept-Encoding"))
+        assertEquals("Origin, accept-encoding", Cors.varyWith("Origin, accept-encoding", "Accept-Encoding"))
+    }
+
+    @Test
+    fun aPageWithNoOrigin_getsNoCorsAnswer_evenWhenAnyOriginMayRead() {
+        val api = RestApi { cors { anyOrigin() }; get("/plain", public = true) { _ -> "ok" } }
+        RestTestServer(api).use { server ->
+            val answer = server.client().header("Origin", "null").get("/plain")
+            assertEquals(200, answer.status)
+            assertNull(answer.header("Access-Control-Allow-Origin"))
         }
     }
 }

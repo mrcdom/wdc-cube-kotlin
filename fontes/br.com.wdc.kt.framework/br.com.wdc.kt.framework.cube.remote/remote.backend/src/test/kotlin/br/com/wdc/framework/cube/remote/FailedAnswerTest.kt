@@ -9,12 +9,15 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
 
 /**
  * An answer that could not be built, or sent, gives the client nothing: every view it held waits for the next answer,
@@ -28,15 +31,27 @@ class FailedAnswerTest {
     }
 
     private class PageScope : Scope() {
-        var content: Scope? by field(null)
+        companion object {
+            const val CLASS_ID = "fa0000000001"
+        }
+
+        var content: Scope? by prop(null)
     }
 
     private class PanelScope : Scope() {
-        var name: String? by field(null)
+        companion object {
+            const val CLASS_ID = "fa0000000002"
+        }
+
+        var name: String? by prop(null)
     }
 
     /** A scope whose writing fails while [broken] is set. */
     private class BrokenScope : Scope() {
+        companion object {
+            const val CLASS_ID = "fa0000000003"
+        }
+
         var broken = true
 
         override fun write(
@@ -50,15 +65,15 @@ class FailedAnswerTest {
         }
     }
 
-    private class PageApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class PageApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
         val page = PageScope()
 
         override val remote = RemoteApplicationSupport(
             id,
             this,
-            mapOf(PageScope::class to "fa0000000001", PanelScope::class to "fa0000000002", BrokenScope::class to "fa0000000003"),
             content = page,
-        )
+        security = TEST_SECURITY,
+    )
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
             logger.error(message, e)
@@ -72,47 +87,35 @@ class FailedAnswerTest {
         }
     }
 
-    private val registry = RemoteApplicationRegistry(::PageApplication)
-    private val app = registry.getOrCreate("failed-answer", emptyMap()) as PageApplication
-    private val got = ArrayList<String>()
-    private var failing = false
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::PageApplication)
+    private val client = TestClient(registry)
+    private val app = client.makeSession() as PageApplication
+    private val line = client.open()
+    private val got get() = line.sent
 
     init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) {
-                if (failing) throw IOException("Broken pipe")
-                got += text
-            }
-        }
-        val key = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to -1.0,
-                "ping" to true,
-                "clientKey" to java.util.Base64.getEncoder().encodeToString(key.public.encoded),
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
+        client.hello(requestId = -1.0)
     }
 
     @AfterTest
     fun release() = app.release()
 
-    private fun ping(requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
+    /** Sends the keep-alive; returns whether the host carried it out. */
+    private fun keepAlive(requestId: Double) = client.send(mapOf("requestId" to requestId, "event" to listOf(KEEP_ALIVE)))
 
     /** The scopes of the last answer, by view id. */
     private fun lastScopes(): Map<String, JsonObject> = JsonParser.parseString(got.last()).asJsonObject["scopes"]
-        ?.asJsonArray?.map { it.asJsonObject }?.associateBy { it["id"].asString.substringBefore(':') }.orEmpty()
+        ?.asJsonArray?.map { it.asJsonObject }?.associateBy { it["#"].asString.substringBefore(':') }.orEmpty()
 
     @Test
     fun aViewFound_whileWritingAnAnswerThatCouldNotBeSent_goesInTheNextOne() {
-        failing = true
+        line.failing = true
         app.page.content = PanelScope().apply { name = "first" }
-        assertFailsWith<IOException> { ping(0.0) }
+        keepAlive(0.0)
+        assertEquals(1, line.failedSends.get(), "the answer did not go")
 
-        failing = false
-        ping(1.0)
+        line.failing = false
+        keepAlive(1.0)
         val scopes = lastScopes()
         assertTrue(scopes.keys.containsAll(setOf("fa0000000001", "fa0000000002")), got.last())
         assertEquals("first", scopes.getValue("fa0000000002")["name"]?.asString)
@@ -122,10 +125,30 @@ class FailedAnswerTest {
     fun theViewsOfAnAnswerThatCouldNotBeBuilt_goInTheNextOne() {
         val broken = BrokenScope()
         app.page.content = broken
-        assertFailsWith<IOException> { ping(0.0) }
+        val sent = got.size
+        assertFalse(keepAlive(0.0), "the answer could not be built: the message failed")
+        assertEquals(sent, got.size, "and nothing went")
 
         broken.broken = false
-        ping(1.0)
+        keepAlive(1.0)
         assertTrue(lastScopes().keys.containsAll(setOf("fa0000000001", "fa0000000003")), got.last())
+    }
+
+    @Test
+    fun aMessageBuiltWhileANavigationStarted_doesNotGo_andItsViewsGoAgainWhole() {
+        app.page.content = PanelScope().apply { name = "first" }
+        keepAlive(0.0)
+        val sent = got.size
+
+        (app.page.content as PanelScope).name = "second"
+        // the count read when the screen was checked: a navigation started since
+        val ws = assertNotNull(app.remote.wsSession)
+        assertFalse(app.remote.send(ws, 0L, app.remote.liveViews(), navigations = app.navigationsStarted - 1))
+        assertEquals(sent, got.size, "the message did not go")
+
+        keepAlive(1.0)
+        val panel = lastScopes().getValue("fa0000000002")
+        assertFalse(panel.has("~"), "whole, not a patch: ${got.last()}")
+        assertEquals("second", panel["name"]?.asString)
     }
 }

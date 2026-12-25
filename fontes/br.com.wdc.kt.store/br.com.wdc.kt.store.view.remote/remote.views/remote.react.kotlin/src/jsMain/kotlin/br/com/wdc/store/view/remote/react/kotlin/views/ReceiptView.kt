@@ -1,13 +1,14 @@
 package br.com.wdc.store.view.remote.react.kotlin.views
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.receipt.useReceiptScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
 import br.com.wdc.store.view.remote.react.kotlin.util.formatDate
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import mui.icons.material.ArrowBack
 import mui.icons.material.CheckCircle
 import mui.icons.material.Receipt
@@ -31,14 +32,10 @@ import react.ReactNode
 import react.create
 import web.cssom.*
 
-// :: Events of the receipt view
-private const val ON_OPEN_PRODUCTS = 1
-
 /** A purchase's receipt; right after buying, with the success banner (`notifySuccess`). */
 val ReceiptView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val receipt = scope.obj("receipt")
+    val (state, send) = useReceiptScope(props)
+    val receipt = state.receipt
     val muted = StoreColors.OnSurfaceVariant.unsafeCast<Color>()
     val priceColor = StoreColors.PriceColor.unsafeCast<Color>()
     val medium = integer(StoreTokens.FontWeight.Medium).unsafeCast<FontWeight>()
@@ -63,7 +60,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                 direction = responsive(StackDirection.column)
                 spacing = responsive(2)
 
-                if (scope.boolean("notifySuccess")) {
+                if (state.notifySuccess) {
                     Paper {
                         elevation = 0
                         sx {
@@ -82,7 +79,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                             Typography {
                                 variant = TypographyVariant.subtitle1
                                 sx { fontWeight = medium; color = StoreColors.SuccessColor.unsafeCast<Color>() }
-                                +messages.receiptPurchaseCompleted()
+                                +messages.receiptCompleted()
                             }
                         }
                     }
@@ -103,9 +100,9 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                             +messages.receiptTitle()
                         }
                     }
-                    receipt.double("date")?.let { date ->
+                    receipt.date?.let { date ->
                         Chip {
-                            label = ReactNode(formatDate(date))
+                            label = ReactNode(formatDate(date.toDouble()))
                             size = Size.small
                             sx { backgroundColor = StoreColors.SurfaceVariant.unsafeCast<BackgroundColor>() }
                         }
@@ -121,17 +118,17 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.caption
                         sx { flex = Flex(number(1.0), number(1.0), 0.px); color = muted }
-                        +messages.receiptColumnItem()
+                        +messages.receiptItem()
                     }
                     Typography {
                         variant = TypographyVariant.caption
                         sx { width = 50.px; textAlign = TextAlign.center; color = muted }
-                        +messages.receiptColumnQty()
+                        +messages.receiptQuantity()
                     }
                     Typography {
                         variant = TypographyVariant.caption
                         sx { width = 100.px; textAlign = TextAlign.right; color = muted }
-                        +messages.receiptColumnAmount()
+                        +messages.receiptPrice()
                     }
                 }
 
@@ -139,7 +136,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                 Stack {
                     direction = responsive(StackDirection.column)
                     spacing = responsive(1)
-                    receipt.objects("items").forEachIndexed { index, item ->
+                    receipt.items.forEachIndexed { index, item ->
                         Paper {
                             key = Key("$index")
                             elevation = 0
@@ -154,12 +151,12 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                                 Typography {
                                     variant = TypographyVariant.body2
                                     sx { flex = Flex(number(1.0), number(1.0), 0.px); fontWeight = medium }
-                                    +(item.string("description") ?: "")
+                                    +(item.description ?: "")
                                 }
                                 Typography {
                                     variant = TypographyVariant.body2
                                     sx { width = 50.px; textAlign = TextAlign.center; color = muted }
-                                    +messages.receiptQuantityTimes(item.int("quantity") ?: 0)
+                                    +messages.receiptQuantityTimes(item.quantity)
                                 }
                                 Typography {
                                     variant = TypographyVariant.body2
@@ -169,7 +166,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                                         color = priceColor
                                         fontWeight = medium
                                     }
-                                    +"\$${formatPrice(item.double("value"))}"
+                                    +"\$${formatPrice(item.value)}"
                                 }
                             }
                         }
@@ -185,7 +182,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.subtitle1
                         sx { color = muted }
-                        +messages.commonTotal()
+                        +messages.cartTotal()
                     }
                     Box {
                         sx {
@@ -196,7 +193,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                         Typography {
                             variant = TypographyVariant.h6
                             sx { fontWeight = FontWeight.bold; fontSize = 22.px; color = priceColor }
-                            +"\$${formatPrice(receipt.double("total"))}"
+                            +"\$${formatPrice(receipt.total)}"
                         }
                     }
                 }
@@ -207,9 +204,9 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     Button {
                         variant = ButtonVariant.contained
                         startIcon = ArrowBack.create()
-                        onClick = { bridge.submit(props.vsid, ON_OPEN_PRODUCTS) }
+                        onClick = { send.onOpenProducts() }
                         sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none; fontWeight = medium }
-                        +messages.commonContinueShopping()
+                        +messages.cartContinueShopping()
                     }
                 }
             }

@@ -10,10 +10,14 @@ import java.sql.SQLException
  * sessions would expire at the wrong time; since a session is disposable state, they go — the user authenticates
  * again.
  */
-class Migration_0007_SessionExpiryToUtc(private val connection: Connection) {
+class Migration_0007_SessionExpiryToUtc(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_dropLocalTimeSessions") { step01_dropLocalTimeSessions() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_dropLocalTimeSessions() {
+    private fun step01_dropLocalTimeSessions() {
         connection.createStatement().use { stmt ->
             stmt.execute("DELETE FROM EN_USER_SESSION")
         }

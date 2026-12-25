@@ -5,10 +5,12 @@ import br.com.wdc.framework.cube.remote.bridge.react.remoteView
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.cart.useCartItemScope
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.cart.useCartScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
-import br.com.wdc.store.view.remote.react.kotlin.util.errorText
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
+import br.com.wdc.store.view.remote.react.kotlin.util.text
 import mui.icons.material.Add
 import mui.icons.material.ArrowBack
 import mui.icons.material.Remove
@@ -36,19 +38,10 @@ import react.Key
 import react.create
 import web.cssom.*
 
-// :: Events of the cart view
-private const val ON_BUY = 1
-private const val ON_OPEN_PRODUCTS = 3
-
-// :: Events of a cart row, sent by each row on its own view
-private const val ON_REMOVE = 1
-private const val ON_MODIFY_QUANTITY = 2
-
 /** The cart: one view per row (`rowsViewIds`), the total computed on the server, and the buy button. */
 val CartView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val rows = scope.viewIds("rows")
+    val (state, send) = useCartScope(props)
+    val rows = state.rowsViewIds
     val muted = StoreColors.OnSurfaceVariant.unsafeCast<Color>()
 
     Box {
@@ -80,7 +73,7 @@ val CartView = FC<RemoteViewProps> { props ->
 
             Divider()
 
-            val errorMessage = scope.errorText()
+            val errorMessage = state.error?.text()
             if (!errorMessage.isNullOrEmpty()) {
                 Alert {
                     severity = "error"
@@ -135,7 +128,7 @@ val CartView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.subtitle1
                         sx { color = muted }
-                        +messages.commonTotal()
+                        +messages.cartTotal()
                     }
                     Box {
                         sx {
@@ -150,7 +143,7 @@ val CartView = FC<RemoteViewProps> { props ->
                                 fontSize = 22.px
                                 color = StoreColors.PriceColor.unsafeCast<Color>()
                             }
-                            +"\$${formatPrice(scope.double("total") ?: 0.0)}"
+                            +"\$${formatPrice(state.total ?: 0.0)}"
                         }
                     }
                 }
@@ -164,14 +157,14 @@ val CartView = FC<RemoteViewProps> { props ->
                 Button {
                     variant = ButtonVariant.outlined
                     startIcon = ArrowBack.create()
-                    onClick = { bridge.submit(props.vsid, ON_OPEN_PRODUCTS) }
+                    onClick = { send.onOpenProducts() }
                     sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
-                    +messages.commonContinueShopping()
+                    +messages.cartContinueShopping()
                 }
                 if (rows.isNotEmpty()) {
                     Button {
                         variant = ButtonVariant.contained
-                        onClick = { bridge.submit(props.vsid, ON_BUY) }
+                        onClick = { send.onBuy() }
                         sx {
                             borderRadius = StoreTokens.Radius.Md.px
                             height = 48.px
@@ -180,7 +173,7 @@ val CartView = FC<RemoteViewProps> { props ->
                             fontSize = StoreTokens.FontSize.BodyLarge.px
                             backgroundColor = StoreColors.PriceColor.unsafeCast<BackgroundColor>()
                         }
-                        +messages.cartBuy()
+                        +messages.cartCheckout()
                     }
                 }
             }
@@ -190,14 +183,10 @@ val CartView = FC<RemoteViewProps> { props ->
 
 /** One row of the cart, a view of its own: the quantity goes as `p.quantity` with its event 2. */
 val CartItemView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    val quantity = scope.int("quantity") ?: 0
+    val (state, send) = useCartItemScope(props)
+    val quantity = state.quantity ?: 0
 
-    val modifyQuantity = { newQuantity: Int ->
-        bridge.setFormField(props.vsid, "p.quantity", newQuantity)
-        bridge.submit(props.vsid, ON_MODIFY_QUANTITY)
-    }
+    val modifyQuantity = { newQuantity: Int -> send.onModifyQuantity(newQuantity) }
 
     Card {
         elevation = 0
@@ -218,7 +207,7 @@ val CartItemView = FC<RemoteViewProps> { props ->
                         variant = TypographyVariant.body2
                         noWrap = true
                         sx { fontWeight = integer(StoreTokens.FontWeight.Medium).unsafeCast<FontWeight>(); fontSize = StoreTokens.FontSize.Body.px }
-                        +(scope.string("name") ?: "")
+                        +(state.name ?: "")
                     }
                     Typography {
                         variant = TypographyVariant.body2
@@ -226,7 +215,7 @@ val CartItemView = FC<RemoteViewProps> { props ->
                             fontWeight = integer(StoreTokens.FontWeight.Medium).unsafeCast<FontWeight>()
                             color = StoreColors.PriceColor.unsafeCast<Color>()
                         }
-                        +"\$${formatPrice(scope.double("price"))}"
+                        +"\$${formatPrice(state.price)}"
                     }
                 }
 
@@ -271,7 +260,7 @@ val CartItemView = FC<RemoteViewProps> { props ->
                 Button {
                     variant = ButtonVariant.text
                     color = ButtonColor.error
-                    onClick = { bridge.submit(props.vsid, ON_REMOVE) }
+                    onClick = { send.onRemove() }
                     sx { fontWeight = integer(StoreTokens.FontWeight.Regular).unsafeCast<FontWeight>(); fontSize = StoreTokens.FontSize.Caption.px; textTransform = None.none }
                     +messages.cartRemove()
                 }

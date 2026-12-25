@@ -12,6 +12,12 @@ package br.com.wdc.store.domain.user
 object LoginKey {
 
     /**
+     * The longest login: one rule for every table that keeps a login, a session's and a sign-in's included, so a login
+     * that is stored can always sign in.
+     */
+    const val MAX_LENGTH = 100
+
+    /**
      * The width of `EN_USER.USERNAME_KEY`: twice the login's column. Lower case can be longer than the text it comes
      * from (`İ` becomes two characters), and never more than twice as long.
      */

@@ -12,7 +12,7 @@ class ShopImpls {
     var undeclared = false
 
     val registry = ApiRegistry<String>().apply {
-        on(PlaceOrder) { action ->
+        register(PlaceOrder) { action ->
             placed++
             if (offline) throw OfflineException(null)
             if (failing) error("a bug")
@@ -24,21 +24,37 @@ class ShopImpls {
             header("X-Order", id.toString())
             id
         }
-        on(OrderQuery) { action ->
+        register(OrderQuery) { action ->
             orders[action.orderId]?.takeIf { it.customer == caller } ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
         }
-        on(OrdersQuery) { action ->
+        register(OrdersQuery) { action ->
             orders.filter { (id, order) ->
                 order.customer == caller && (action.item == null || action.item in order.items) && (action.ids.isEmpty() || id in action.ids)
             }.values.toList()
         }
-        on(OrderForget) { action ->
+        register(OrderForget) { action ->
             if (orders[action.orderId]?.customer == caller) orders.remove(action.orderId)
         }
-        on(CatalogQuery) { listOf("coffee maker", "ball") }
-        on(LogoQuery) { byteArrayOf(1, 2, 3) }
+        register(CatalogQuery) { listOf("coffee maker", "ball") }
+        register(LogoQuery) { byteArrayOf(1, 2, 3) }
         requireExactly(ORDER_CONTRACTS)
     }
 
-    val invoker = ApiInvoker(registry)
+    val invoker = ApiInvoker(registry) { DirectTransactions }
+}
+
+/** A transaction service with no store behind it: the work runs as it is. */
+internal object DirectTransactions : br.com.wdc.framework.domain.transaction.TransactionService {
+    private val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {
+        override fun setRollbackOnly() {}
+        override fun isRollbackOnly() = false
+        override fun isActive() = true
+    }
+    override suspend fun <T> required(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> requiresNew(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> mandatory(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> supports(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> notSupported(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> never(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun afterCommit(task: suspend () -> Unit) = task()
 }

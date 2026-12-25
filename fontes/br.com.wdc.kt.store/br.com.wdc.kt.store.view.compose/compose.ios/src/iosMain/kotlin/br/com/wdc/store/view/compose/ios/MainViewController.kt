@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.compose.ios
 
-import br.com.wdc.framework.api.ActionRunner
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.concurrent.IosScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -17,25 +19,24 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.IosKeychainClientStorage
-import br.com.wdc.store.domain.security.IosCryptoProvider
 import br.com.wdc.store.api.client.IosHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
-import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
 import br.com.wdc.store.view.compose.views.*
 import platform.UIKit.UIViewController
 
-private class IosRootPresenter(override val actions: ActionRunner) : RootPresenter() {
+private class IosStoreApplication(override val actions: ActionRunner) : StoreApplication() {
 
     private val persistentStore = IosKeychainClientStorage()
 
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Configure platform base URL for image loading
     PlatformConfig.baseUrl = baseUrl
 
@@ -46,7 +47,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, IosCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 /**
@@ -54,10 +55,10 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
  * Call from Swift: MainViewControllerKt.MainViewController(baseUrl: "http://...")
  */
 fun MainViewController(baseUrl: String): UIViewController {
-    lateinit var app: IosRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    lateinit var app: IosStoreApplication
+    val actions = initializePlatform(baseUrl) { app.session }
 
-    app = IosRootPresenter(actions)
+    app = IosStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives

@@ -8,7 +8,7 @@ import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.repository.product.ProductRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl
@@ -17,11 +17,15 @@ import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.store.persistence.security.SessionEvents
+import java.sql.Connection
 import javax.sql.DataSource
+import org.jooq.ConnectionProvider
+import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.conf.RenderNameCase
 import org.jooq.conf.Settings
 import org.jooq.impl.DSL
+import org.jooq.impl.DefaultConnectionProvider
 import org.jooq.impl.DefaultConfiguration
 
 /**
@@ -46,24 +50,9 @@ object StoreRepositoryBootstrap {
     fun initialize(dataSource: DataSource, logSql: Boolean = false, dialect: SQLDialect = SQLDialect.H2, cleanUp: Defer) {
         this.dataSource = dataSource
         this.dialect = dialect
-        var settings = Settings().withExecuteLogging(logSql)
-        if (dialect == SQLDialect.POSTGRES) {
-            // The generated classes come from H2: schema "PUBLIC" and upper-case names. On PostgreSQL the DDL
-            // names are lower-case and the schema is resolved by the search_path.
-            settings = settings.withRenderSchema(false).withRenderNameCase(RenderNameCase.LOWER)
-        }
 
         // Inside a transaction the queries use the scope's connection; outside one, a standalone one in autocommit.
-        // Every statement goes through the data guard: values no column can hold, and constraint violations as 400.
-        StoreDSLContext.BEAN.set(
-            DSL.using(
-                DefaultConfiguration()
-                    .set(TransactionAwareConnectionProvider(dataSource))
-                    .set(dialect)
-                    .set(settings)
-                    .set(DataGuard()),
-            ),
-        )
+        StoreDSLContext.BEAN.set(dslOver(TransactionAwareConnectionProvider(dataSource), dialect, logSql))
         StoreTransactions.BEAN.set(TransactionServiceImpl { dataSource })
         UserRepository.BEAN.set(UserRepositoryImpl())
         ProductRepository.BEAN.set(ProductRepositoryImpl())
@@ -78,6 +67,43 @@ object StoreRepositoryBootstrap {
             StoreTransactions.BEAN.set(null)
             StoreDSLContext.BEAN.set(null)
         }
+    }
+
+    /**
+     * Runs [work] with the Store's repositories writing over [connection], and no other: the seed
+     * (`DBReset`) writes the demo data through the same rules as the application (the description's sanitizing, the
+     * checks of the password's verifier and of the login), into the database it was handed, which may not be the
+     * one [initialize] bound. The context is the work's own ([StoreDSLContext.over]): what runs on another thread
+     * meanwhile still writes through the module's. The connection is neither committed nor closed here: it is the
+     * caller's.
+     */
+    fun <T> overConnection(connection: Connection, dialect: SQLDialect, work: suspend (SeedRepositories) -> T): T {
+        val dsl = dslOver(DefaultConnectionProvider(connection), dialect, logSql = false)
+        return StoreDSLContext.over(dsl) {
+            work(SeedRepositories(UserRepositoryImpl(), ProductRepositoryImpl(), PurchaseRepositoryImpl(), dsl))
+        }
+    }
+
+    /** The repositories [overConnection] hands its work, and the context they write with. */
+    class SeedRepositories internal constructor(
+        val users: UserRepository,
+        val products: ProductRepository,
+        val purchases: PurchaseRepository,
+        val dsl: DSLContext,
+    )
+
+    /**
+     * The module's `DSLContext` over [provider]. Every statement goes through the data guard: values no column can
+     * hold, and constraint violations as 400.
+     */
+    private fun dslOver(provider: ConnectionProvider, dialect: SQLDialect, logSql: Boolean): DSLContext {
+        var settings = Settings().withExecuteLogging(logSql)
+        if (dialect == SQLDialect.POSTGRES) {
+            // The generated classes come from H2: schema "PUBLIC" and upper-case names. On PostgreSQL the DDL
+            // names are lower-case and the schema is resolved by the search_path.
+            settings = settings.withRenderSchema(false).withRenderNameCase(RenderNameCase.LOWER)
+        }
+        return DSL.using(DefaultConfiguration().set(provider).set(dialect).set(settings).set(DataGuard()))
     }
 
     /**

@@ -89,7 +89,7 @@ subprojects {
 val publishedModules = mapOf(
     "framework-commons" to "Kotlin Multiplatform base utilities: serialization, logging, concurrency and coercion helpers",
     "framework-cube" to "Cube MVP: transactional navigation and presenter lifecycle for Kotlin Multiplatform",
-    "framework-api" to "The actions' contract for Kotlin Multiplatform: REST routes, codecs without reflection, declared errors, outcomes with timing, and the runner over HTTP",
+    "framework-api" to "The actions' contract for Kotlin Multiplatform: REST routes, codecs without reflection, declared errors, outcomes with timing, the runner over HTTP, and the sign-in's SCRAM-SHA-256",
     "framework-api-server" to "The server side of the actions: registry, invoker (caller, transaction, errors) and the in-process runner",
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection and transactions",
     "framework-persistence" to "JDBC transactions with propagation, coroutine-aware",

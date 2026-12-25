@@ -2,6 +2,7 @@ package br.com.wdc.store.persistence.repository.purchase
 
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
@@ -20,11 +21,12 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.EnPurchase
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
-import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
+import org.jooq.SQLDialect
 import kotlin.time.Clock
 
 class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
@@ -44,15 +46,56 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         if (inserted) {
             bean.items?.forEach { item ->
                 item.purchase = bean
-                PurchaseItemRepositoryImpl.insertRow(item, null)
+                PurchaseItemRepositoryImpl.insertRow(item)
             }
         }
         return inserted
     }
 
+    override suspend fun idOfCheckout(userId: Long, checkoutId: String): Long? =
+        dsl().select(EN_PURCHASE.ID).from(EN_PURCHASE)
+            .where(EN_PURCHASE.USERID.eq(userId).and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
+            .fetchOne()?.value1()
+
+    /**
+     * Inserts the purchase under its checkout only when no purchase of the user has it (`ON CONFLICT DO NOTHING` on the
+     * unique user and checkout): a copy recorded by a transaction still running makes this one wait for it, and then
+     * record nothing. No row of the user is locked: two checkouts of one user that are not copies run side by side.
+     */
+    override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long {
+        val userId = purchase.user?.id ?: throw InvalidRequestException("a purchase for a checkout without its user")
+        val dsl = dsl()
+        val id = purchase.id ?: dsl.nextval(SQ_PURCHASE).also { purchase.id = it }
+        val buyDate = toColumn(purchase.buyDate ?: Clock.System.now())
+        // the bean carries the instant as the column keeps it (to the microsecond), as a read of the row would give it
+        purchase.buyDate = fromColumn(buyDate)
+        val insert = dsl.insertInto(EN_PURCHASE)
+            .set(EN_PURCHASE.ID, id)
+            .set(EN_PURCHASE.USERID, userId)
+            .set(EN_PURCHASE.BUYDATE, buyDate)
+            .set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+            .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID).doNothing()
+        val inserted = try {
+            insert.execute() > 0
+        } catch (caught: ConstraintViolationException) {
+            // H2 runs the clause as a MERGE, which fails on a copy committed while it waited instead of doing nothing;
+            // there a failed statement leaves the transaction going, and the copy is read next
+            if (dsl.dialect().family() != SQLDialect.H2) throw caught
+            false
+        }
+        if (!inserted) {
+            return idOfCheckout(userId, checkoutId) ?: error("The checkout $checkoutId conflicted, and no purchase of the user has it")
+        }
+        purchase.items?.forEach { item ->
+            item.purchase = purchase
+            PurchaseItemRepositoryImpl.insertRow(item)
+        }
+        return id
+    }
+
     /** Updates the purchase; the items are not touched — they have their own repository. */
     override suspend fun update(newBean: Purchase, oldBean: Purchase?, projection: Purchase?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("purchase update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of Purchase without the key (id)")
         val prj = projection ?: ownFieldsProjection()
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Purchase() else null
@@ -75,9 +118,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
     /** Removes the purchases matching the criteria and, before them, their items. */
     override suspend fun delete(criteria: PurchaseCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("purchase delete requires at least one criteria field set")
-        }
+        requireFilter(criteria, "Purchase")
         val dsl = dsl()
         // The keys are resolved first: the criteria may depend on the items (productId), which go first.
         val ids = dsl.select(EN_PURCHASE.ID).from(EN_PURCHASE).where(conditions(EN_PURCHASE, criteria, "xpi0"))
@@ -85,8 +126,13 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         if (ids.isEmpty()) {
             return 0
         }
-        dsl.deleteFrom(EN_PURCHASEITEM).where(EN_PURCHASEITEM.PURCHASEID.`in`(ids)).execute()
-        return dsl.deleteFrom(EN_PURCHASE).where(EN_PURCHASE.ID.`in`(ids)).execute()
+        // in parts: a statement holds a bounded number of parameters (PostgreSQL's driver, 32767)
+        var deleted = 0
+        for (part in ids.chunked(DELETE_PART)) {
+            dsl.deleteFrom(EN_PURCHASEITEM).where(EN_PURCHASEITEM.PURCHASEID.`in`(part)).execute()
+            deleted += dsl.deleteFrom(EN_PURCHASE).where(EN_PURCHASE.ID.`in`(part)).execute()
+        }
+        return deleted
     }
 
     override suspend fun count(criteria: PurchaseCriteria): Int =
@@ -115,27 +161,8 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
     }
 
     companion object {
-        /**
-         * The purchase [userId] made with the checkout [checkoutId], or `null`. Inside the server only: the checkout
-         * action asks it before it writes, so a checkout its client sends again answers the purchase it already made.
-         *
-         * It first locks the user's row until the transaction ends: the checkouts of one user run one after the
-         * other. A checkout sent again while the first is still being recorded waits for it and then finds its
-         * purchase, instead of recording another one and failing on the unique id.
-         */
-        fun idOfCheckout(userId: Long, checkoutId: String): Long? {
-            val dsl = BaseRepositoryImpl.dsl()
-            dsl.select(EN_USER.ID).from(EN_USER).where(EN_USER.ID.eq(userId)).forUpdate().fetch()
-            return dsl.select(EN_PURCHASE.ID).from(EN_PURCHASE)
-                .where(EN_PURCHASE.USERID.eq(userId).and(EN_PURCHASE.CHECKOUT_ID.eq(checkoutId)))
-                .fetchOne()?.value1()
-        }
-
-        /** Records that [purchaseId] is the purchase of the checkout [checkoutId] (unique per user). */
-        fun recordCheckout(purchaseId: Long, checkoutId: String) {
-            check(BaseRepositoryImpl.dsl().update(EN_PURCHASE).set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
-                .where(EN_PURCHASE.ID.eq(purchaseId)).execute() == 1) { "Purchase $purchaseId not found" }
-        }
+        /** How many purchases one delete names. */
+        internal const val DELETE_PART = 1000
 
         /**
          * What a query that starts from the purchases must not be asked for.
@@ -205,6 +232,9 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
         /** The column is TIMESTAMP without time zone; the convention is to store the instant in UTC. */
         private fun toColumn(instant: PlatformDateTime): LocalDateTime = DataGuard.timestamp(instant)
+
+        private fun fromColumn(value: LocalDateTime): PlatformDateTime =
+            PlatformDateTime.fromEpochSeconds(value.toEpochSecond(ZoneOffset.UTC), value.nano)
 
         private fun conditions(t: EnPurchase, criteria: PurchaseCriteria, itemAlias: String): Condition = CriterionTranslator.and(
             listOf(

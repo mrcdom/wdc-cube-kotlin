@@ -23,7 +23,7 @@ import br.com.wdc.store.domain.purchase.PurchaseRepository
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.user.User
-import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl
+import br.com.wdc.framework.api.Api
 
 /**
  * The purchases' actions, each for the caller only: the user comes from the session, never from the request, so
@@ -35,13 +35,15 @@ object PurchaseApiImpls {
     private val purchases: PurchaseRepository get() = PurchaseRepository.BEAN.get()
 
     fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
-        on(PurchasesPageQuery) { action -> page(requireCaller().userId, action) }
-        on(ReceiptQuery) { action -> receipt(requireCaller().userId, action.purchaseId) }
-        on(PurchaseCreate) { action -> create(requireCaller().userId, action.checkout) }
+        register(PurchasesPageQuery) { action -> page(requireCaller().userId, action) }
+        register(ReceiptQuery) { action -> receipt(requireCaller().userId, action.purchaseId) }
+        register(PurchaseCreate) { action -> create(requireCaller().userId, action.checkout) }
     }
 
     private suspend fun page(userId: Long, action: PurchasesPageQuery): PurchasePage {
-        RowCap.checkPage(action.page, action.pageSize)
+        if (action.page < 0 || action.pageSize !in 1..RowCap.MAX_ROWS) {
+            throw ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to ${RowCap.MAX_ROWS}")
+        }
         val product = Product().apply { name = ProjectionValues.str }
         val item = PurchaseItem().apply {
             price = ProjectionValues.f64
@@ -86,7 +88,7 @@ object PurchaseApiImpls {
         // the id arrives from the client, the user from the session: someone else's purchase is one that does not exist
         val criteria = PurchaseCriteria().withPurchaseId(purchaseId).withUserId(userId).withProjection(projection)
         val purchase = purchases.fetch(criteria, limit = 1).firstOrNull()
-            ?: throw ApiException(PurchaseStructs.Error.NOT_FOUND, "Purchase $purchaseId does not exist")
+            ?: throw ApiException(PurchaseStructs.Error.NOT_FOUND)
         val lines = purchase.items.orEmpty()
             .map { ReceiptLine(it.id ?: 0L, it.product?.name, it.price ?: 0.0, it.amount ?: 0) }
             .sortedBy { it.id }
@@ -101,12 +103,12 @@ object PurchaseApiImpls {
     private suspend fun create(userId: Long, checkout: Checkout): Long {
         val lines = checkout.lines
         if (!Checkout.ID.matches(checkout.checkoutId)) {
-            throw ApiException(PurchaseStructs.Error.INVALID_ITEM, "A checkout id is 1 to 64 letters, digits, '-' or '_'")
+            throw ApiException(Api.Error.INVALID_INPUT, "checkoutId is 1 to 64 letters, digits, '-' or '_'")
         }
         // the same checkout again (its answer was lost): the purchase it made, and nothing bought twice
-        PurchaseRepositoryImpl.idOfCheckout(userId, checkout.checkoutId)?.let { return it }
+        purchases.idOfCheckout(userId, checkout.checkoutId)?.let { return it }
         if (lines.isEmpty() || lines.size > PurchaseRepository.MAX_ITEMS || lines.any { it.quantity < 1 }) {
-            throw ApiException(PurchaseStructs.Error.INVALID_ITEM, "A purchase has 1 to ${PurchaseRepository.MAX_ITEMS} lines, each of at least 1 unit")
+            throw ApiException(PurchaseStructs.Error.INVALID_ITEM)
         }
         val productIds = lines.map { it.productId }.toSet()
         if (products.count(ProductCriteria().productId.isIn(productIds)) != productIds.size) {
@@ -122,9 +124,7 @@ object PurchaseApiImpls {
                 it.amount = line.quantity
             }
         }
-        check(purchases.insert(purchase)) { "Purchase not recorded" }
-        val purchaseId = purchase.id!!
-        PurchaseRepositoryImpl.recordCheckout(purchaseId, checkout.checkoutId)
-        return purchaseId
+        // a copy of this checkout recorded meanwhile, by another transaction, is the purchase
+        return purchases.insertForCheckout(purchase, checkout.checkoutId)
     }
 }

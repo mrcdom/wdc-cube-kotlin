@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.stress
 
+import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.remote.BrowserScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartItemScope
@@ -9,7 +10,6 @@ import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScop
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import kotlin.random.Random
 import org.slf4j.LoggerFactory
 
@@ -69,8 +69,8 @@ sealed class ActionScenario(val name: String) {
         }
         val viewId = resolveView(client, Vid.LOGIN) ?: return false
         val formData = mapOf(
-            "userName" to credentials.userName,
-            "password" to client.cipherField(credentials.password),
+            "p.userName" to credentials.userName,
+            "p.password" to client.cipherField(credentials.password),
         )
         val latency = client.sendEvent(viewId, 1, formData)
         return recordAction(metrics, "login", latency)
@@ -92,16 +92,16 @@ sealed class ActionScenario(val name: String) {
  * Instance IDs are assigned dynamically at runtime as "{vid}:{sequentialNum}".
  */
 object Vid {
-    const val BROWSER = BrowserScope.VID
-    const val LOGIN = LoginScope.VID
-    const val HOME = HomeScope.VID
-    const val PRODUCTS_PANEL = ProductsPanelScope.VID
-    const val PURCHASES_PANEL = PurchasesPanelScope.VID
-    const val PRODUCT = ProductScope.VID
-    const val CART = CartScope.VID
-    const val CART_ITEM = CartItemScope.VID
-    const val RECEIPT = ReceiptScope.VID
-    const val CONFIRM = RemoteRootPresenter.CONFIRM_VID
+    const val BROWSER = BrowserScope.CLASS_ID
+    const val LOGIN = LoginScope.CLASS_ID
+    const val HOME = HomeScope.CLASS_ID
+    const val PRODUCTS_PANEL = ProductsPanelScope.CLASS_ID
+    const val PURCHASES_PANEL = PurchasesPanelScope.CLASS_ID
+    const val PRODUCT = ProductScope.CLASS_ID
+    const val CART = CartScope.CLASS_ID
+    const val CART_ITEM = CartItemScope.CLASS_ID
+    const val RECEIPT = ReceiptScope.CLASS_ID
+    const val CONFIRM = ConfirmScope.CLASS_ID
 }
 
 /**

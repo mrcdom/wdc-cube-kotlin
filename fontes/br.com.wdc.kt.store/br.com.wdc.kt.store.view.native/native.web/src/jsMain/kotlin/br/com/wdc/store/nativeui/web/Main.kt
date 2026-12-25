@@ -1,6 +1,9 @@
 package br.com.wdc.store.nativeui.web
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.codec.Base62
 import br.com.wdc.framework.commons.concurrent.JsScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
@@ -10,18 +13,16 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JsCryptoProvider
+import br.com.wdc.store.api.client.JsHttpTransport
+import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.nativeui.web.bridge.RenderSlot
 import br.com.wdc.store.nativeui.web.bridge.ScopeComponentsContext
 import br.com.wdc.store.nativeui.web.bridge.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.web.theme.StoreTheme
 import br.com.wdc.store.nativeui.web.views.*
-import br.com.wdc.store.api.client.JsHttpTransport
-import br.com.wdc.store.api.client.StoreApiClient
-import br.com.wdc.store.presentation.presenter.RootPresenter
-import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.StoreApplication
+import br.com.wdc.store.presentation.presenter.StoreSession
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -46,15 +47,15 @@ private lateinit var signingSession: StoreSession
 /** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
 private const val STORAGE_NAMESPACE = "store.native-web:"
 
-private class JsRootPresenter(
+private class JsStoreApplication(
     override val actions: ActionRunner,
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun updateHistory() {
         val intent = CubeIntent()
-        intent.place = getLastPlace() ?: getRootPlace()
+        intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
 
         val intentStr = intent.toString()
@@ -70,7 +71,7 @@ private class JsRootPresenter(
     suspend fun safeGo(path: String?) {
         val intent = CubeIntent.parse(path ?: "")
         if (intent.place == null) {
-            intent.place = getRootPlace()
+            intent.place = rootPlace
         }
 
         val actualSignature = (intent.removeParameter("sign") as? String) ?: ""
@@ -82,7 +83,7 @@ private class JsRootPresenter(
             updateHistory()
             val newIntent = newIntent()
             if (newIntent.place == null) {
-                newIntent.place = getRootPlace()
+                newIntent.place = rootPlace
             }
             flip(newIntent)
         }
@@ -93,7 +94,7 @@ private class JsRootPresenter(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -101,7 +102,7 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JsCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 /** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
@@ -131,10 +132,10 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     }
 
     val baseUrl = window.location.origin
-    lateinit var app: JsRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    lateinit var app: JsStoreApplication
+    val actions = initializePlatform(baseUrl) { app.session }
 
-    app = JsRootPresenter(actions, session, persistent)
+    app = JsStoreApplication(actions, session, persistent)
     signingSession = app.session
     ViewUpdateScheduler.initialize { app }
 
@@ -176,7 +177,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
 
             ScopeComponentsContext.Provider {
                 value = storeViews
-                RenderSlot { scope = app.scope }
+                RenderSlot { scope = app.rootScope }
             }
         }
     }

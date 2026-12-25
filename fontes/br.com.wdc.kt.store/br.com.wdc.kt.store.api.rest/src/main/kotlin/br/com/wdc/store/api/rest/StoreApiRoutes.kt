@@ -1,6 +1,7 @@
 package br.com.wdc.store.api.rest
 
 import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.action.actions
 import br.com.wdc.framework.rest.security.BearerAuthenticator
@@ -8,7 +9,7 @@ import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.AuthenticationService
 import io.javalin.config.JavalinConfig
 
 /**
@@ -18,34 +19,53 @@ import io.javalin.config.JavalinConfig
  * An action runs for the user the token (`Authorization: Bearer`) names, resolved by the [AuthenticationService];
  * one that is not public is refused (401, `api.SESSION_EXPIRED`) without one. The routes pass the pipeline without a
  * token — each action decides whether it needs a user: the session's (sign-in, renewal…) do not —, and so do the
- * image and `/openapi.json`. A write runs in one transaction of [StoreTransactions], carried out once per call.
+ * image and `/openapi.json`. A write runs in one transaction of [StoreTransactions], which the invoker opens, and is
+ * carried out once per call, public or not.
  *
  * The repositories are not served: what a client may do with the data is what an action does, for the use it was
  * made for (ADR 0047).
+ *
+ * The backend serves it at the root and under each deployed context too (`/<context>/api/…`, `/<context>/image/…`,
+ * `/<context>/openapi.json`): a page published there reaches them by a relative address, behind a proxy that forwards
+ * only its prefix as well.
  */
 object StoreApiRoutes {
 
-    /** Builds the API from what is registered in the holders now: the authentication service is required. */
-    fun create(): RestApi {
+    /**
+     * Builds the API from what is registered in the holders now: the authentication service is required. With a
+     * [context], every route is under `/<context>`. The actions run in [invoker], the server's by default, the one its
+     * remote views run in too, so a client address has one count of sign-ins either way.
+     */
+    fun create(context: String? = null, invoker: ApiInvoker<StoreCaller> = StoreApiImpls.invoker): RestApi {
         val authService = AuthenticationService.BEAN.get()
+        val root = context?.let { "/$it" } ?: ""
         return RestApi {
             security {
                 authenticator = BearerAuthenticator { token -> authService.resolveToken(token)?.let(::StorePrincipal) }
-                permitAll("GET ${ProductImageRoute.PATH}", "GET /openapi.json")
+                permitAll("GET $root${ProductImageRoute.PATH}", "GET $root/openapi.json")
             }
-            transactions {
-                serviceSource = { StoreTransactions.BEAN.getOrNull() }
+            openApi {
+                StoreApiDocs.configure(this)
+                path = "$root/openapi.json"
+                basePath = "$root/api"
             }
-            openApi { StoreApiDocs.configure(this) }
+            securityHeaders()
+            serverTiming()
 
-            // an invoker of its own: the sign-ins are counted per client address for this API
-            actions(StoreApiImpls.newInvoker(), StoreApi.ALL) { call ->
-                StoreCaller.of((call.principal as? StorePrincipal)?.context)
+            // the server's invoker: a client address has one count of sign-ins, over REST or a remote view
+            group(root) {
+                actions(invoker, StoreApi.ALL) { call ->
+                    StoreCaller.of((call.principal as? StorePrincipal)?.context)
+                }
+                ProductImageRoute.register(this)
             }
-            ProductImageRoute.register(this)
         }
     }
 
-    /** Registers the API on the Javalin being configured. Used by the backend and the tests. */
-    fun configure(config: JavalinConfig): RestApi = create().also { it.install(config) }
+    /**
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one. Used by the backend
+     * and the tests.
+     */
+    fun configure(config: JavalinConfig, context: String? = null, invoker: ApiInvoker<StoreCaller> = StoreApiImpls.invoker): RestApi =
+        create(context, invoker).also { it.install(config) }
 }

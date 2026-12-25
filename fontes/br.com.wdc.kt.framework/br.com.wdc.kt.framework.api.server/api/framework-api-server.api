@@ -17,7 +17,6 @@ public final class br/com/wdc/framework/api/server/ApiContext {
 
 public final class br/com/wdc/framework/api/server/ApiInvoker {
 	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getContracts ()Ljava/util/List;
 	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun requireExactly (Ljava/util/Collection;)V
@@ -33,14 +32,19 @@ public final class br/com/wdc/framework/api/server/ApiInvoker$Answer {
 public final class br/com/wdc/framework/api/server/ApiRegistry {
 	public fun <init> ()V
 	public final fun getContracts ()Ljava/util/List;
-	public final fun on (Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;)V
-	public static synthetic fun on$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public final fun register (Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;)V
+	public static synthetic fun register$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
 	public final fun requireExactly (Ljava/util/Collection;)V
 }
 
+public final class br/com/wdc/framework/api/server/DatabaseOutage {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/server/DatabaseOutage;
+	public final fun isOutage (Ljava/lang/Throwable;)Z
+}
+
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

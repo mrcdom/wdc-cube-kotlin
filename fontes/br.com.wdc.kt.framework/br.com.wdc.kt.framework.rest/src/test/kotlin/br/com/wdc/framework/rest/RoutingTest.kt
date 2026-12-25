@@ -74,7 +74,8 @@ class RoutingTest {
 
         val bad = client.get("/items/abc")
         assertEquals(400, bad.status)
-        assertTrue("abc" in bad.json().asJsonObject["error"].asString)
+        assertEquals("api.INVALID_INPUT", bad.json().asJsonObject["code"].asString)
+        assertTrue("abc" in bad.json().asJsonObject["message"].asString)
     }
 
     @Test

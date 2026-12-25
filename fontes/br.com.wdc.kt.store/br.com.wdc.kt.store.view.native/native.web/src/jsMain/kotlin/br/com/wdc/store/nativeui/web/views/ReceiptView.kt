@@ -78,7 +78,7 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
                             Typography {
                                 variant = TypographyVariant.subtitle1
                                 asDynamic().style = StoreStyles.successText
-                                +messages.receiptPurchaseCompleted()
+                                +messages.receiptCompleted()
                             }
                         }
                     }
@@ -128,17 +128,17 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
                         Typography {
                             variant = TypographyVariant.caption
                             sx { flex = Flex(number(1.0), number(1.0), 0.px); color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.receiptColumnItem()
+                            +messages.receiptItem()
                         }
                         Typography {
                             variant = TypographyVariant.caption
                             sx { width = 50.px; textAlign = TextAlign.center; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.receiptColumnQty()
+                            +messages.receiptQuantity()
                         }
                         Typography {
                             variant = TypographyVariant.caption
                             sx { width = 100.px; textAlign = TextAlign.end; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.receiptColumnAmount()
+                            +messages.receiptPrice()
                         }
                     }
 
@@ -197,7 +197,7 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
                         Typography {
                             variant = TypographyVariant.subtitle1
                             sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +"${messages.commonTotal()} "
+                            +"${messages.cartTotal()} "
                         }
 
                         receipt.total?.let { total ->
@@ -232,7 +232,7 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
                         asDynamic().style = StoreStyles.fontMedium
                         sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
                         ArrowBack { sx { marginRight = 6.px; fontSize = 18.px } }
-                        +messages.commonContinueShopping()
+                        +messages.cartContinueShopping()
                     }
                 }
             }

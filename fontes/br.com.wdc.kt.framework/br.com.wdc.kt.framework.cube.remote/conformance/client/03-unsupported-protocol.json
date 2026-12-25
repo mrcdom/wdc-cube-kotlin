@@ -2,7 +2,7 @@
   "description": "A host that does not speak the client's version: the client stops — it sends nothing more and does not reconnect — and tells the user, in the browser's alert, that the page is out of date.",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "ping": true, "protocol": 2 } },
+    { "expectSent": { "protocol": 2 } },
     { "receive": { "requestId": -1, "error": "unsupported-protocol", "protocols": [3] } },
     { "expectOutdated": true },
     {

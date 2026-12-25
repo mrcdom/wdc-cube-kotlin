@@ -113,9 +113,10 @@ class OpenApiDocumentDetailsTest {
         assertTrue(get["deprecated"].asBoolean)
         val params = get.getAsJsonArray("parameters").map { it.asJsonObject }
         assertEquals(
-            listOf("id path true", "expand query true", "page query false", "X-Trace header false"),
-            params.map { "${it["name"].asString} ${it["in"].asString} ${it["required"].asBoolean}" },
+            listOf("id path true", "expand query true", "page query null", "X-Trace header null"),
+            params.map { "${it["name"].asString} ${it["in"].asString} ${it["required"]?.asBoolean}" },
         )
+        // false is the specification's default: an optional parameter does not say it
         assertEquals("string", params[0].getAsJsonObject("schema")["type"].asString)
         assertEquals("integer", params[2].getAsJsonObject("schema")["type"].asString)
         val responses = get.getAsJsonObject("responses")

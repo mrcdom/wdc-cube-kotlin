@@ -43,22 +43,41 @@
 # HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
 
-# Accepts any origin in CORS (development). Without it, only the origins listed in the code (a desktop shell's,
-# http://localhost:8080) may call the backend from another origin; its own pages pass on any host and port.
+# CORS. allowAll lets any origin read the answers ("*", development), without credentials: the two together stop the
+# start. Otherwise only the origins in allowedHosts get the CORS headers: scheme://host[:port] as the browser sends it,
+# a host without a scheme meaning https, *.example.org for its subdomains. None listed: a desktop shell's three origins,
+# http://localhost:8080 and http://store-wdc.localhost:8080. A request from another origin is served without them, and the browser hides the answer
+# from that page; the backend's own pages pass on any host and port. allowCredentials defaults to true (false with
+# allowAll). A preflight is kept by the browser for 600 seconds.
 # cors.allowAll = false
+# cors.allowedHosts = ["https://app.example.org"]
+# cors.allowCredentials = true
+
+# The most remote-view sessions this instance keeps alive at once. Past it, a page gets no session: the request for an
+# id answers 503 and a socket that would make one closes with 4003, and the page tries again later. -1, 0 or none for
+# no limit.
+# maxSessions = 1000
+
+# How long a remote-view session of a signed-in user waits for its page once its socket closed: a page that comes back
+# within it finds its screen as it was. 0 releases every session as its socket closes, after the 30 seconds' grace for a
+# network that drops for a moment. None, or a negative number: 180 seconds.
+# sessionTtlSeconds = 180
+
+# The proxies in front whose X-Real-IP header names the client: addresses and CIDR ranges ("10.0.0.5",
+# "172.30.0.0/24", "fd00::/8"), never host names. The REST and the remote view take the client's address from the
+# header only on a connection from one of them; from anyone else, the header is whatever the client sent, and the
+# connection's address is the client's. None by default. The per-address limit of the sign-in counts this address.
+# trustedProxies = ["172.30.0.0/24"]
 
 [security]
 # JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote
-# view's session ids and the instances' shared key are derived from it too. Without it, the backend refuses to start,
-# unless insecure = true below. It must be a random value of at least 32 bytes — the output of `openssl rand -hex 32`,
-# for example: the backend refuses to start with a shorter one, and with the text shown here.
+# view's session ids and the instances' shared key are derived from it too. Without it, the backend uses the key of
+# this work directory, config/jwt.secret, made at random on the first start and read on every start after; set it
+# for cluster.peers, the same on every instance. It must be a random value of at least 32 bytes — the output of
+# `openssl rand -hex 32`, for example: the backend refuses to start with a shorter one, and with the text shown here.
 # jwt.secret = "a-long-random-secret"
 
-# Starts without jwt.secret, for a local run only: a random key made at startup signs the sessions. Sign-in and the
-# API work as with a secret, but a restart signs everyone out, and cluster.peers is refused (one instance only).
-# insecure = false
-
-# Refresh token validity, in days, counted from the end of the access token it came with.
+# Refresh token validity, in days, counted from the end of the access token it came with. At least 1.
 # refresh.token.ttl.days = 7
 
 # Requests to /api/auth (challenge, login, resume, refresh) per client address and minute; above it, 429. 0 = no limit.

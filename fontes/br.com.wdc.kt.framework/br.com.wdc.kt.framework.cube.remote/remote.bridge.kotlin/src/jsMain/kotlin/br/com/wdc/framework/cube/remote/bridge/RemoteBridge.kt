@@ -5,6 +5,7 @@ import br.com.wdc.framework.commons.storage.ClientStorage
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -33,7 +34,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's on
  *   the same origin (as `"store.react-kt:"`)
  */
-class RemoteBridge(private val storageNamespace: String = "") {
+class RemoteBridge internal constructor(private val storageNamespace: String, channelCrypto: ChannelCrypto) {
+
+    constructor(storageNamespace: String = "") : this(storageNamespace, defaultChannelCrypto())
 
     companion object {
         /** The browser tab's view: the client's top one. */
@@ -46,11 +49,11 @@ class RemoteBridge(private val storageNamespace: String = "") {
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
 
-        /** What the user is told when the browser has no Web Crypto (a page on plain HTTP): the session can't be secured. */
-        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
-
         /** What the user is told when another connection took this page's session over (another tab with the same id). */
         const val TAKEN_OVER_MESSAGE = "This page was opened in another tab or window. Reload it to continue here."
+
+        /** What the user is told when the page cannot make the key of its connection. */
+        const val INSECURE_MESSAGE = "This page needs a secure connection (HTTPS) to work."
 
         /** The tab's session id, kept in `sessionStorage` outside any namespace. */
         private const val SESSION_ID_KEY = "app_id"
@@ -59,7 +62,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
         private const val RELOADED_KEY = "app_reloaded_for_session"
 
         /** The bridge's own keys: in an empty namespace, the host neither receives them nor may change them. */
-        private val BRIDGE_KEYS = setOf(SESSION_ID_KEY, RELOADED_KEY)
+        internal val BRIDGE_KEYS = setOf(SESSION_ID_KEY, RELOADED_KEY)
 
         /** How long a tab waits, at most, before asking the host for a session id again. */
         private const val SESSION_ID_RETRY_MAX_MS = 30_000
@@ -74,8 +77,8 @@ class RemoteBridge(private val storageNamespace: String = "") {
     }
 
     /**
-     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), the
-     * browser can't secure the session, or another connection took the session over. Nothing more is sent; the
+     * Whether this page stopped: the host refused this client's protocol version (the page is out of date), or another
+     * connection took the session over. Nothing more is sent; the
      * browser's alert says why, and its OK reloads the page.
      */
     var outdated = false
@@ -95,7 +98,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     internal val viewMap = HashMap<String, ViewBinding>()
 
     /** The session's cipher: a secret form field ([setFormField]) is ciphered with it as its request goes out. */
-    val dataSecurity = DataSecurity()
+    val dataSecurity = DataSecurity(channelCrypto)
 
     internal val baseWebSocketUrl: String
     internal var isConnected = false
@@ -103,6 +106,12 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** The address the client shows (the hash), as the host last signed it. */
     var path = ""
         internal set
+
+    /**
+     * Whether the next address the host gives is the page's first: it takes the place of the browser's entry (the
+     * address the page was opened at) instead of adding one.
+     */
+    internal var firstAddressDue = true
 
     internal val collector = ViewGarbageCollector(this)
     internal val channel: RequestChannel
@@ -114,7 +123,8 @@ class RemoteBridge(private val storageNamespace: String = "") {
     /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
     @OptIn(DelicateCoroutinesApi::class)
     private val stores: Deferred<Pair<ClientStorage, ClientStorage>> = GlobalScope.async {
-        BrowserClientStorage.session(storageNamespace) to BrowserClientStorage.persistent(storageNamespace)
+        BridgeKeysGuard(BrowserClientStorage.session(storageNamespace), storageNamespace) to
+            BrowserClientStorage.persistent(storageNamespace)
     }
 
     /** What the page keeps for the application while the tab lives (`sessionStorage`). */
@@ -209,8 +219,8 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     /**
      * Starts deciphering what the host changed in the page's storage ([delta]), with the key of the connection it came
-     * on: each entry with its value being deciphered, or `null` for a removal. The key is read as each value starts,
-     * before the next handshake can finish.
+     * on: each entry with its value being deciphered, or `null` for a removal. Each value starts at once, in the
+     * caller's turn, so the key it takes is the current connection's, not one a later handshake installs.
      */
     @OptIn(DelicateCoroutinesApi::class)
     internal fun decipherStorage(delta: dynamic): List<StorageEntry> {
@@ -220,12 +230,16 @@ class RemoteBridge(private val storageNamespace: String = "") {
             if (values == null || values == undefined || jsTypeOf(values) != "object") continue
             for (key in js("Object.keys")(values).unsafeCast<Array<String>>()) {
                 if (reserved(scope, key)) {
-                    console.warn("Remote bridge: the host kept a reserved key in a plain storage", key)
+                    val prefix = BrowserClientStorage.SECURE_PREFIX
+                    console.warn(
+                        if (key.startsWith(prefix)) "Remote bridge: a plain scope's key may not start with $prefix: $key"
+                        else "Remote bridge: the host may not write the bridge's own key: $key",
+                    )
                     continue
                 }
                 val ciphered = values[key]
                 val value = if (jsTypeOf(ciphered) == "string" && (ciphered as String).isNotEmpty()) {
-                    GlobalScope.async { runCatching { dataSecurity.b64Decipher(ciphered) } }
+                    GlobalScope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { dataSecurity.b64Decipher(ciphered) } }
                 } else {
                     null
                 }
@@ -271,6 +285,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
             window.addEventListener("hashchange", listener)
 
             path = currentHash()
+            firstAddressDue = true
             setFormField(BROWSER_VSID, "p.path", path)
             submit(BROWSER_VSID, -1)
         }
@@ -295,6 +310,7 @@ class RemoteBridge(private val storageNamespace: String = "") {
     private fun onHistoryChange(newPath: String) {
         setFormField(BROWSER_VSID, "p.path", newPath)
         submit(BROWSER_VSID, -2)
+        channel.historyRequested()
     }
 
     private fun currentHash(): String = window.location.hash.let { if (it.length > 1) it.substring(1) else "/" }
@@ -303,40 +319,42 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
     /** The binding of [vsid] (made if missing): the values of its scope, and who repaints when they change. */
     fun bindingOf(vsid: String): ViewBinding =
-        viewMap[vsid] ?: collector.recover(vsid) ?: ViewBinding(vsid).also { viewMap[vsid] = it }
+        viewMap.getOrPut(vsid) { ViewBinding(vsid) }
 
     /** The scope of [vsid] as it is now (empty if the host has not sent it yet). */
     fun scopeOf(vsid: String): RemoteScope = bindingOf(vsid).scope
 
-    /** The view of [vsid] is on screen / left the screen: the collector keeps it, or lets it go later. */
+    /** The view of [vsid] is on screen / left the screen: a view the host released goes when it leaves the screen. */
     fun mounted(vsid: String) = collector.mount(vsid)
 
     fun unmounted(binding: ViewBinding) = collector.mark(binding)
 
-    /** Keeps [vsid] while held (a view that will show it later). */
-    fun hold(vsid: String) = collector.hold(vsid)
-
-    fun release(vsid: String) = collector.release(vsid)
-
     internal fun applyScopes(scopes: Array<dynamic>) {
         for (scope in scopes) {
-            val vsid = scope?.id as? String ?: continue
-            collector.recover(vsid)
-            val binding = viewMap.getOrPut(vsid) { ViewBinding(vsid) }
-            binding.setScope(scope)
-            collector.updateAutoHolds(binding)
+            val vsid = (if (scope == null) null else scope["#"]) as? String ?: continue
+            collector.sent(vsid)
+            viewMap.getOrPut(vsid) { ViewBinding(vsid) }.setScope(scope)
         }
     }
 
     // :: Events
 
+    /** Sets what the user typed in a field of [vsid]'s form; it goes with the next event. */
+    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
+        formDataOf(vsid)[fieldName] = fieldValue
+    }
+
     /**
-     * Sets what the user typed in a field of [vsid]'s form; it goes with the next event. A [secret] value (a password)
-     * travels ciphered with the session's key: it is ciphered when its request goes out, with the key of that socket.
+     * Sets a secret field of [vsid]'s form (a password); it goes with the next event, ciphered with the session's key
+     * when its request goes out, with the key of that socket.
      */
-    fun setFormField(vsid: String, fieldName: String, fieldValue: Any?, secret: Boolean = false) {
+    fun setSecretFormField(vsid: String, fieldName: String, fieldValue: String) {
+        formDataOf(vsid)[fieldName] = SecretValue(fieldValue)
+    }
+
+    private fun formDataOf(vsid: String): dynamic {
         if (formMap[vsid] == undefined) formMap[vsid] = js("({})")
-        formMap[vsid][fieldName] = if (secret) SecretValue(fieldValue?.toString() ?: "") else fieldValue
+        return formMap[vsid]
     }
 
     /** Sends the event [eventId] of [vsid], with the form data set since the last one; the browser's are silent. */
@@ -363,32 +381,38 @@ class RemoteBridge(private val storageNamespace: String = "") {
     var outdatedMessage: String = OUTDATED_MESSAGE
 
     /**
-     * What the user is told when the browser has no Web Crypto (a page served on plain HTTP): [INSECURE_MESSAGE]
-     * (English) unless the application gives it in the user's language.
-     */
-    var insecureMessage: String = INSECURE_MESSAGE
-
-    /**
-     * What the user is told when another connection took this page's session over (close code 4002: another tab with
+     * What the user is told when another connection took this page's session over (close code 4004: another tab with
      * the same session id): [TAKEN_OVER_MESSAGE] (English) unless the application gives it in the user's language.
      */
     var takenOverMessage: String = TAKEN_OVER_MESSAGE
 
+    /**
+     * What the user is told when the page cannot make the key of its connection, so no host would take its handshake:
+     * [INSECURE_MESSAGE] (English) unless the application gives it in the user's language.
+     */
+    var insecureMessage: String = INSECURE_MESSAGE
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
     internal fun markOutdated() = stop(outdatedMessage)
+
+    /** The page cannot make the key of its connection: stop, and tell the user through the browser's alert. */
+    internal fun markInsecure() = stop(insecureMessage)
 
     /** Another connection took the session over: stop, and tell the user through the browser's alert. */
     internal fun markTakenOver() = stop(takenOverMessage)
 
-    /** The browser can't secure the session (no Web Crypto): stop, and tell the user through the browser's alert. */
-    internal fun markInsecure() = stop(insecureMessage)
-
     /** This page can't go on ([outdated]): nothing more is sent, and the alert's OK reloads it. */
     private fun stop(message: String) {
+        // the first reason stays: a page stops once
+        if (outdated) return
         outdated = true
+        // no keep-alive, no activity indicator, and no reconnection (with its `error`) any more
+        channel.halt()
+        reconnect.reset()
+        val browser = viewMap[BROWSER_VSID] ?: return
         val alert: dynamic = js("({ id: -1 })")
         alert.args = arrayOf(message)
-        viewMap[BROWSER_VSID]?.set("alertMessage", alert)
+        browser.set("alertMessage", alert)
     }
 
     /** Reloads the page (the conformance runner stands in for it). */
@@ -419,3 +443,31 @@ class RemoteBridge(private val storageNamespace: String = "") {
 
 /** An entry the host changed in the page's storage: its value being deciphered, or `null` for its removal. */
 internal class StorageEntry(val scope: String, val key: String, val value: Deferred<Result<String>>?)
+
+/**
+ * The session scope, with the bridge's own keys kept to the bridge: hidden from [all], and
+ * refused, with a warning, to [set] and [remove] (they matter only in an empty namespace, where the application's keys
+ * and the bridge's share the tab's storage).
+ */
+internal class BridgeKeysGuard(private val store: ClientStorage, private val namespace: String) : ClientStorage {
+
+    private fun isBridgeKey(key: String): Boolean {
+        if (namespace + key !in RemoteBridge.BRIDGE_KEYS) return false
+        console.warn("Remote bridge: the session scope may not write the bridge's own key: $key")
+        return true
+    }
+
+    override fun get(key: String): String? = store.get(key)
+
+    override fun set(key: String, value: String?) {
+        if (!isBridgeKey(key)) store.set(key, value)
+    }
+
+    override fun remove(key: String) {
+        if (!isBridgeKey(key)) store.remove(key)
+    }
+
+    override fun all(): Map<String, String> = store.all().filterKeys { namespace + it !in RemoteBridge.BRIDGE_KEYS }
+
+    override fun secure(): ClientStorage = store.secure()
+}

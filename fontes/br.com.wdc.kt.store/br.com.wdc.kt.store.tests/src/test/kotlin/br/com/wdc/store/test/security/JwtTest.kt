@@ -18,13 +18,13 @@ class JwtTest {
 
     private fun token(
         userId: Long = 7L,
-        ttl: Duration = Duration.ofMinutes(30),
+        expiresAt: Instant = Instant.now().plus(Duration.ofMinutes(30)),
         secret: String = SECRET,
     ): String = JwtUtil.create(
         sessionId = "session-1",
         userId = userId,
-        userName = "fulano",
-        ttl = ttl,
+        userName = "jdoe",
+        expiresAt = expiresAt,
         secret = secret,
     )
 
@@ -41,7 +41,7 @@ class JwtTest {
 
         assertEquals("session-1", claims.sessionId)
         assertEquals(7L, claims.userId)
-        assertEquals("fulano", claims.userName)
+        assertEquals("jdoe", claims.userName)
         // the expiry is kept in whole seconds
         val expected = before.plus(Duration.ofMinutes(30))
         assertTrue(!claims.expiresAt.isBefore(expected.minusSeconds(1)), "expires ${claims.expiresAt}")
@@ -64,7 +64,7 @@ class JwtTest {
 
     @Test
     fun anExpiredToken_isRefused() {
-        assertNull(read(token(ttl = Duration.ofSeconds(-5))))
+        assertNull(read(token(expiresAt = Instant.now().minusSeconds(5))))
     }
 
     @Test
@@ -77,5 +77,14 @@ class JwtTest {
         assertNull(read("$header.$payload"))
         assertNull(read("$header.$payload.$signature.more"))
         assertNull(read("not a token at all"))
+    }
+
+    @Test
+    fun aToken_expiresWithItsSession_cutToTheSecond() {
+        val sessionEnds = Instant.parse("2099-01-01T10:00:00.750Z")
+        val claims = assertNotNull(read(token(expiresAt = sessionEnds)))
+        assertEquals(Instant.parse("2099-01-01T10:00:00Z"), claims.expiresAt)
+        // from its own second on, it is expired
+        assertNull(read(token(expiresAt = Instant.now().minusMillis(1))))
     }
 }

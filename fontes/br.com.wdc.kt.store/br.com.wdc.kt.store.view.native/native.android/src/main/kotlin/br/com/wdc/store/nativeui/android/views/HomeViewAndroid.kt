@@ -1,11 +1,11 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonAppName
+import br.com.wdc.store.i18n.appName
 import br.com.wdc.store.i18n.homeCart
 import br.com.wdc.store.i18n.homeGreeting
 import br.com.wdc.store.i18n.homeSignOut
-import br.com.wdc.store.i18n.homeTabProducts
-import br.com.wdc.store.i18n.homeTabPurchases
+import br.com.wdc.store.i18n.homeProducts
+import br.com.wdc.store.i18n.homeHistory
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Color
 import android.graphics.Typeface
@@ -18,10 +18,10 @@ import android.widget.*
 import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 
-class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : AbstractViewAndroid<HomeScope>("home-view", app, scope) {
+class HomeViewAndroid(app: AndroidNativeStoreApplication, scope: HomeScope) : AbstractViewAndroid<HomeScope>("home-view", app, scope) {
 
     // Compact header
     private lateinit var compactHeader: LinearLayout
@@ -113,7 +113,7 @@ class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : Abstr
                             }
                         }) {
                             textView {
-                                text = messages.commonAppName()
+                                text = messages.appName()
                                 textSize = StoreTokens.FontSize.Title.toFloat()
                                 setTypeface(null, Typeface.BOLD)
                                 setTextColor(Color.WHITE)
@@ -260,7 +260,7 @@ class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : Abstr
                         }
                     }) {
                         textView {
-                            text = messages.commonAppName()
+                            text = messages.appName()
                             textSize = 18f
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(Color.WHITE)
@@ -407,7 +407,7 @@ class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : Abstr
                                     marginEnd = (Dimens.spacingXl * density).toInt()
                                 }
                             }) {
-                                productsTab = button(messages.homeTabProducts().uppercase()) {
+                                productsTab = button(messages.homeProducts().uppercase()) {
                                     textSize = StoreTokens.FontSize.Body.toFloat()
                                     setTypeface(null, Typeface.BOLD)
                                     setTextColor(StoreColors.Primary)
@@ -439,7 +439,7 @@ class HomeViewAndroid(app: AndroidNativeRootPresenter, scope: HomeScope) : Abstr
                                     height = ViewGroup.LayoutParams.MATCH_PARENT
                                 }
                             }) {
-                                purchasesTab = button(messages.homeTabPurchases().uppercase()) {
+                                purchasesTab = button(messages.homeHistory().uppercase()) {
                                     textSize = StoreTokens.FontSize.Body.toFloat()
                                     setTextColor(StoreColors.OnSurfaceVariant)
                                     setBackgroundColor(Color.TRANSPARENT)

@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
@@ -16,7 +16,7 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
@@ -40,8 +40,8 @@ class CheckoutTransactionTest {
 
     private fun product(id: Long, price: Double) = ProductInfo(id = id, name = "p$id", price = price)
 
-    /** The app of a signed-in fulano: its checkout is the server's action, run here for him. */
-    private fun fulano() = RootPresenterMock().apply { runBlocking { startSession(session.signIn("fulano", "fulano")!!) } }
+    /** The app of a signed-in jdoe: its checkout is the server's action, run here for him. */
+    private fun jdoe() = StoreApplicationMock().apply { runBlocking { startSession(session.signIn("jdoe", "jdoe")!!) } }
 
     private suspend fun purchases() = env.purchaseRepo.count(PurchaseCriteria())
 
@@ -59,8 +59,8 @@ class CheckoutTransactionTest {
     private suspend fun <T> withACheckoutThatFailsAfterItsWrites(block: suspend () -> T): T {
         val real = PurchaseRepository.BEAN.get()
         PurchaseRepository.BEAN.set(object : PurchaseRepository by real {
-            override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
-                real.insert(bean, projection)
+            override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long {
+                real.insertForCheckout(purchase, checkoutId)
                 throw IllegalStateException("fails after the purchase and its items")
             }
         })
@@ -112,7 +112,7 @@ class CheckoutTransactionTest {
             // the screen refuses a quantity below one; the cart itself keeps to its range whoever asks
             modifyProductQuantity(DBReset.FLASH_DRIVE_2GB_ID, 0)
         }
-        val purchaseId = cart.commit(fulano())
+        val purchaseId = cart.commit(jdoe())
 
         val amounts = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchaseId)).map { it.amount }
         assertEquals(listOf(1, 1), amounts)
@@ -124,10 +124,10 @@ class CheckoutTransactionTest {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
             addProduct(product(DBReset.FLASH_DRIVE_2GB_ID, 16.25), 3)
         }
-        val purchaseId = cart.commit(fulano())
+        val purchaseId = cart.commit(jdoe())
 
         assertNotNull(purchaseId)
-        assertEquals(DBReset.FULANO_ID, env.purchaseRepo.fetchById(purchaseId!!)!!.userId)
+        assertEquals(DBReset.JOHN_DOE_ID, env.purchaseRepo.fetchById(purchaseId!!)!!.userId)
         assertEquals(2, env.purchaseItemRepo.count(PurchaseItemCriteria().withPurchaseId(purchaseId)))
         assertEquals(0, cart.getSize())
     }
@@ -137,7 +137,7 @@ class CheckoutTransactionTest {
         val cart = aCart()
 
         withACheckoutThatFailsAfterItsWrites {
-            assertThrows(ApiException::class.java) { runBlocking { cart.commit(fulano()) } }
+            assertThrows(ApiException::class.java) { runBlocking { cart.commit(jdoe()) } }
                 .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
         }
 
@@ -148,12 +148,12 @@ class CheckoutTransactionTest {
 
     @Test
     fun withoutTheTransactionBoundary_theSameFailureWouldLeaveAnOrphan() = runBlocking {
-        // proof that the test above discriminates: without the transaction service, each write commits on its own
+        // proof that the test above discriminates: with a service that opens no transaction, each write commits on its own
         val transactions = StoreTransactions.BEAN.get()
-        StoreTransactions.BEAN.set(null)
+        StoreTransactions.BEAN.set(NoTransactions)
         try {
             withACheckoutThatFailsAfterItsWrites {
-                assertThrows(ApiException::class.java) { runBlocking { aCart().commit(fulano()) } }
+                assertThrows(ApiException::class.java) { runBlocking { aCart().commit(jdoe()) } }
                     .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
             }
         } finally {
@@ -165,7 +165,7 @@ class CheckoutTransactionTest {
 
     @Test
     fun repositories_joinTheTransactionOfTheUseCase() = runBlocking {
-        val purchase = Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.FULANO_ID } }
+        val purchase = Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.JOHN_DOE_ID } }
 
         assertThrows(IllegalStateException::class.java) {
             runBlocking {
@@ -199,7 +199,7 @@ class CheckoutTransactionTest {
      */
     @Test
     fun aCheckoutWhoseAnswerIsLost_isBoughtOnceWhenTriedAgain() = runBlocking {
-        val app = fulano()
+        val app = jdoe()
         val real = app.actions
         var lose = true
         app.actions = object : ActionRunner {
@@ -221,14 +221,14 @@ class CheckoutTransactionTest {
         val purchaseId = cart.commit(app)
         assertEquals(3, purchases(), "tried again: the purchase it made, not another")
         assertEquals(5, items())
-        assertEquals(DBReset.FULANO_ID, env.purchaseRepo.fetchById(purchaseId)!!.userId)
+        assertEquals(DBReset.JOHN_DOE_ID, env.purchaseRepo.fetchById(purchaseId)!!.userId)
         assertEquals(0, cart.getSize())
     }
 
     /** A cart that changed after a failed attempt is another purchase: its id is not the attempt's. */
     @Test
     fun aCartChangedAfterAFailedAttempt_isAnotherPurchase() = runBlocking {
-        val app = fulano()
+        val app = jdoe()
         val real = app.actions
         var lose = true
         app.actions = object : ActionRunner {
@@ -252,9 +252,25 @@ class CheckoutTransactionTest {
     @Test
     fun rollbackOnly_discardsTheWorkWithoutAnException() = runBlocking {
         StoreTransactions.BEAN.get().required { tx ->
-            env.purchaseRepo.insert(Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.FULANO_ID } })
+            env.purchaseRepo.insert(Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.JOHN_DOE_ID } })
             tx.setRollbackOnly()
         }
         assertEquals(2, purchases())
     }
+}
+
+/** A service that opens no transaction: each write commits on its own. */
+private object NoTransactions : br.com.wdc.framework.domain.transaction.TransactionService {
+    private val context = object : br.com.wdc.framework.domain.transaction.TransactionContext {
+        override fun setRollbackOnly() {}
+        override fun isRollbackOnly() = false
+        override fun isActive() = false
+    }
+    override suspend fun <T> required(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> requiresNew(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> mandatory(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> supports(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> notSupported(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun <T> never(work: suspend (br.com.wdc.framework.domain.transaction.TransactionContext) -> T): T = work(context)
+    override suspend fun afterCommit(task: suspend () -> Unit) = task()
 }

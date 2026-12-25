@@ -33,7 +33,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
     }
 
     override suspend fun update(newBean: Product, oldBean: Product?, projection: Product?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("product update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of Product without the key (id)")
         // without a projection, the image too: a field with a value is written, as through the API (the default
         // projection of a read leaves the image out, but an update that carries one means to write it)
         val prj = projection ?: ownFieldsProjection().also { it.image = ProjectionValues.bin }
@@ -67,10 +67,12 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         return updated
     }
 
+    /**
+     * Deletes the products the criteria picks; a product a purchase holds is refused by the database, and the delete
+     * with it.
+     */
     override suspend fun delete(criteria: ProductCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("product delete requires at least one criteria field set")
-        }
+        requireFilter(criteria, "Product")
         val condition = conditions(EN_PRODUCT, criteria)
         // a deleted product's image goes from the cache with it: the route that serves it is public
         val ids = dsl().select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID)

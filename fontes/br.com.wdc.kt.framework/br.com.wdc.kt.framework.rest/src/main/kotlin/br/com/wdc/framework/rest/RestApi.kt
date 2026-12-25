@@ -1,5 +1,8 @@
 package br.com.wdc.framework.rest
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
+
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.rest.error.ErrorResponse
@@ -23,6 +26,7 @@ import io.javalin.compression.Gzip
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
 import io.javalin.http.HandlerType
+import io.javalin.http.HttpStatus
 import io.javalin.http.MethodNotAllowedResponse
 import io.javalin.router.EndpointNotFound
 import java.io.InputStream
@@ -73,6 +77,24 @@ class RestApi private constructor(builder: Builder) {
 
     val routes: List<RestRoute> = builder.routes.toList()
 
+    /** The routes that answer the paths no route has under a prefix ([Routes.answerUnmatchedUnder]); not documented. */
+    private val unmatchedRoutes: List<RestRoute> = builder.unmatchedPrefixes.sortedByDescending { it.length }.flatMap { prefix ->
+        val protect = builder.securityConfig?.protectUnmatched == true
+        UNMATCHED_METHODS.map { method ->
+            RestRoute(method, prefix.trimEnd('/') + "/<rest>", null, !protect, false, { null }, true) { call ->
+                val allowed = allowedMethods(call.http.path())
+                if (allowed.isEmpty()) throw ApiException(Api.Error.NOT_FOUND)
+                // the methods the path has, as HTTP asks of a 405
+                call.http.header("Allow", allowed.joinToString(", "))
+                throw ApiException(Api.Error.METHOD_NOT_ALLOWED)
+            }
+        }
+    }
+
+    /** The methods the routes have for [path], in alphabetical order: the `Allow` header of a 405. */
+    private fun allowedMethods(path: String): List<String> =
+        routes.filter { route -> pathPattern(route.path).matches(path) }.map { it.method.uppercase() }.toSortedSet().toList()
+
     private val befores = builder.befores.toList()
     private val afters = builder.afters.toList()
     private val cors = builder.corsOptions
@@ -116,6 +138,10 @@ class RestApi private constructor(builder: Builder) {
         for (route in routes) {
             config.routes.addHttpHandler(HandlerType.findOrCreate(route.method), route.path) { ctx -> handle(route, ctx) }
         }
+        // after every route: Javalin takes the first that matches
+        for (route in unmatchedRoutes) {
+            config.routes.addHttpHandler(HandlerType.findOrCreate(route.method), route.path) { ctx -> handle(route, ctx) }
+        }
         openApi?.let { cfg ->
             config.routes.get(cfg.path) { ctx ->
                 ctx.contentType("application/json")
@@ -123,10 +149,14 @@ class RestApi private constructor(builder: Builder) {
                 securityHeaders?.writeTo(ctx)
             }
         }
-        // the CORS preflight is answered by Cors, without going through a route or unmatched
-        val corsPath = cors?.path
-        if (securityHeaders != null && corsPath != null) {
-            config.routes.after(corsPath) { ctx -> if (isPreflight(ctx)) securityHeaders.writeTo(ctx) }
+        // the CORS preflight is answered by Cors, without going through a route or unmatched: by this API's own, under
+        // its path, or by one the host installed for the whole server, on the paths of this API's routes
+        if (securityHeaders != null) {
+            val corsPath = cors?.path
+            val paths = if (corsPath != null) listOf(corsPath) else (routes + unmatchedRoutes).map { it.path }.distinct()
+            for (path in paths) {
+                config.routes.after(path) { ctx -> if (isPreflightShaped(ctx)) securityHeaders.writeTo(ctx) }
+            }
         }
         if (handleUnmatched || security?.protectUnmatched == true) {
             config.routes.exception(EndpointNotFound::class.java) { e, ctx -> unmatched(e, ctx) }
@@ -153,7 +183,7 @@ class RestApi private constructor(builder: Builder) {
                     receiveBody(ctx)
                     befores.forEach { (matcher, filter) -> if (matcher == null || matcher.matches(request.method, request.path)) filter(request) }
                     val urlPublic = route.public || security?.isPublic(request.method, request.path) == true
-                    authenticate(request, urlPublic)
+                    if (!route.anonymous) authenticate(request, urlPublic)
                     request.principal?.let { rateLimiter?.check(it) }
                     authorize(route, request, urlPublic)
                     val call = RestCall(request, this@RestApi)
@@ -200,7 +230,7 @@ class RestApi private constructor(builder: Builder) {
         // The CORS preflight has no route (the plugin only sets the headers) and comes without a credential: treated as
         // a nonexistent route, protectUnmatched would refuse it and the browser would block every cross-origin request.
         if (isPreflight(ctx)) {
-            ctx.status(200)
+            ctx.status(HttpStatus.NO_CONTENT)
             return
         }
         val request = RequestContext.of(ctx)
@@ -241,8 +271,11 @@ class RestApi private constructor(builder: Builder) {
         ctx.bodyAsBytes()
     }
 
-    private fun isPreflight(ctx: Context): Boolean =
-        cors != null && ctx.method() == HandlerType.OPTIONS && ctx.header("Access-Control-Request-Method") != null
+    /** A CORS preflight this API answers itself: with no CORS of its own, a request of that shape is an unknown one. */
+    private fun isPreflight(ctx: Context): Boolean = cors != null && isPreflightShaped(ctx)
+
+    private fun isPreflightShaped(ctx: Context): Boolean =
+        ctx.method() == HandlerType.OPTIONS && ctx.header("Access-Control-Request-Method") != null
 
     private fun writeSecurityHeaders(ctx: Context, request: RequestContext) {
         val options = securityHeaders ?: return
@@ -313,7 +346,10 @@ class RestApi private constructor(builder: Builder) {
 
     private fun renderError(ctx: Context, request: RequestContext, e: Throwable) {
         val response: ErrorResponse = errors.resolve(e, request)
-        if (response.status >= 500) {
+        if (response.status == 503) {
+            // out of reach, not a mistake: whoever met it logged its detail, and the client tries again
+            LOG.warn("{} {} → 503: {}", request.method, request.path, e.message)
+        } else if (response.status >= 500) {
             LOG.error("${request.method} ${request.path} → ${response.status}", e)
         } else {
             LOG.debug("{} {} → {}: {}", request.method, request.path, response.status, e.message)
@@ -371,14 +407,28 @@ class RestApi private constructor(builder: Builder) {
                 rule == null -> groupRule
                 else -> groupRule and rule
             }
-            val operation = if (doc != null || groupTags.isNotEmpty()) OperationDoc().also { op ->
-                op.tags += groupTags
-                doc?.invoke(op)
-            } else null
+            val tags = groupTags
+            val operation = {
+                if (doc != null || tags.isNotEmpty()) OperationDoc().also { op ->
+                    op.tags += tags
+                    doc?.invoke(op)
+                } else null
+            }
             val route = RestRoute(method.uppercase(), fullPath, effectiveRule, public, transactional, operation, hidden, handler)
             require(root.routes.none { it.method == route.method && it.path == route.path }) { "Duplicate route: $route" }
             root.routes += route
             return route
+        }
+
+        /**
+         * The paths under [path] (from this group) that no route has answer with a code — `api.NOT_FOUND`, or
+         * `api.METHOD_NOT_ALLOWED` for a path a route has under another method —, through the exception map. Installed
+         * after every route, the most specific prefix first, so no route is ever shadowed. They cover `GET`, `POST`,
+         * `PUT`, `PATCH` and `DELETE` (not `HEAD`, `OPTIONS` or `TRACE`), and are public unless the security's
+         * `protectUnmatched` is on. The 405 says, in its `Allow` header, the methods the path has.
+         */
+        fun answerUnmatchedUnder(path: String) {
+            root.unmatchedPrefixes += join(prefix, path)
         }
 
         /** Routes under [prefix], with the rule and tags added to each one's. */
@@ -401,6 +451,7 @@ class RestApi private constructor(builder: Builder) {
     class Builder internal constructor() : Routes(null, "", null, emptyList()) {
 
         internal val routes = ArrayList<RestRoute>()
+        internal val unmatchedPrefixes = LinkedHashSet<String>()
         internal val befores = ArrayList<Pair<RequestMatcher?, BeforeFilter>>()
         internal val afters = ArrayList<Pair<RequestMatcher?, AfterFilter>>()
         internal var securityConfig: SecurityConfig? = null
@@ -482,4 +533,19 @@ class RestApi private constructor(builder: Builder) {
 
         operator fun invoke(block: Builder.() -> Unit): RestApi = RestApi(Builder().apply(block).apply { addSwaggerUi() })
     }
+}
+
+private val UNMATCHED_METHODS = listOf("GET", "POST", "PUT", "PATCH", "DELETE")
+
+/** A route's path as a pattern of paths: `{x}` one segment, `<x>` the rest. */
+private fun pathPattern(path: String): Regex {
+    val out = StringBuilder()
+    var i = 0
+    for (m in Regex("\\{[^}]+}|<[^>]+>").findAll(path)) {
+        out.append(Regex.escape(path.substring(i, m.range.first)))
+        out.append(if (m.value.startsWith("{")) "[^/]+" else ".*")
+        i = m.range.last + 1
+    }
+    out.append(Regex.escape(path.substring(i)))
+    return Regex(out.toString())
 }

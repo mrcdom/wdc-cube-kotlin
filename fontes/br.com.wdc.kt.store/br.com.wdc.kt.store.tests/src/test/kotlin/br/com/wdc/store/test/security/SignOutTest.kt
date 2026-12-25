@@ -32,14 +32,14 @@ class SignOutTest {
 
     @Test
     fun withoutLogout_theRefreshTokenWorks() {
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         assertEquals(200, refreshStatus(env.session!!.refreshToken!!))
         env.logout()
     }
 
     @Test
     fun logout_revokesTheRefreshToken() {
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val client = env.session!!
         val refreshToken = client.refreshToken!!
         runBlocking { client.logout() }

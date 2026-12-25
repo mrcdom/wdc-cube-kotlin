@@ -20,7 +20,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -32,12 +31,16 @@ class PendingLoadsTest {
         JsonInputFactory.installCommon()
     }
 
-    private class LoadingApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
-        class PageScope : Scope()
+    private class LoadingApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+        class PageScope : Scope() {
+            companion object {
+                const val CLASS_ID = "0123456789ab"
+            }
+        }
 
         val page = PageScope()
 
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page)
+        override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
         private val offTurn = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -70,8 +73,10 @@ class PendingLoadsTest {
         val extra = delivery<String> {}.complementary()
     }
 
-    private val registry = RemoteApplicationRegistry(::LoadingApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LoadingApplication)
+    private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<LoadingApplication>()
+    private val clients = HashMap<String, TestClient>()
 
     @AfterTest
     fun stop() {
@@ -79,24 +84,28 @@ class PendingLoadsTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp(id: String, toClient: LinkedBlockingQueue<String>) =
-        (registry.getOrCreate(id, emptyMap()) as LoadingApplication).also {
-            apps += it
-            it.remote.wsSession = object : WebSocketConnection {
-                override fun sendText(text: String) {
-                    toClient += text
-                }
-            }
-        }
+    /** A session the host has, and its client's socket, whose messages go to [toClient]. */
+    private fun newApp(toClient: LinkedBlockingQueue<String>): LoadingApplication {
+        val client = TestClient(registry, dispatcher = dispatcher)
+        val app = client.makeSession() as LoadingApplication
+        apps += app
+        clients[app.remote.id] = client
+        client.open(also = toClient)
+        return app
+    }
 
-    private fun hello(app: LoadingApplication) = app.remote.sendResponse(
-        mapOf("requestId" to 0.0, "ping" to true, "protocol" to RemoteProtocol.VERSION, "clientKey" to newClientKey()),
-    )
+    private fun clientOf(app: LoadingApplication) = clients.getValue(app.remote.id)
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
+    /** The client's socket: the last one it opened. */
+    private fun socketOf(app: LoadingApplication) = clientOf(app).connection as TestConnection
+
+    private fun hello(app: LoadingApplication) = clientOf(app).hello()
+
+    /** The socket dropped, and the client opens another one, whose messages go to [toClient] too. */
+    private fun reconnect(app: LoadingApplication, toClient: LinkedBlockingQueue<String>) {
+        val client = clientOf(app)
+        client.close()
+        client.open(also = toClient)
     }
 
     private fun pendingOf(message: String) = JsonParser.parseString(message).asJsonObject["pending"]?.asBoolean
@@ -104,17 +113,14 @@ class PendingLoadsTest {
     private fun uriOf(message: String) = JsonParser.parseString(message).asJsonObject["uri"]?.asString
 
     /** The bridges' keep-alive: event 2 of the browser's view, nothing the user did. */
-    private fun keepAlive(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(
-        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.VSID}:2")),
+    private fun keepAlive(app: LoadingApplication, requestId: Double) = clientOf(app).send(
+        mapOf("requestId" to requestId, "event" to listOf("${RemoteBrowserPresenter.BROWSER_VSID}:2")),
     )
-
-    /** A ping, answered with whatever is owed. */
-    private fun ping(app: LoadingApplication, requestId: Double) = app.remote.sendResponse(mapOf("requestId" to requestId, "ping" to true))
 
     @Test
     fun aMessageSent_whileALoadIsOnItsWay_saysMoreIsComing_andTheFlushAfterItSaysNothingIs() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("pending-loads", toClient)
+        val app = newApp(toClient)
         registry.startFlushing()
         val answer = CompletableDeferred<String>()
 
@@ -124,7 +130,7 @@ class PendingLoadsTest {
         val first = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(true, pendingOf(first), first)
         // the message that starts the session: until it, no flush writes to the client
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         answer.complete("done")
@@ -136,7 +142,7 @@ class PendingLoadsTest {
     @Test
     fun theMessageThatSaysNothingMoreIsComing_whenItCouldNotBeSent_isSaidByTheNextOne() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("pending-not-sent", toClient)
+        val app = newApp(toClient)
         val answer = CompletableDeferred<String>()
         app.loader.load.start { answer.await() }
         hello(app)
@@ -146,17 +152,13 @@ class PendingLoadsTest {
         while (app.deliveriesPending > 0 && System.nanoTime() < deadline) Thread.sleep(10)
         assertEquals(0, app.deliveriesPending)
 
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String): Unit = throw java.io.IOException("Broken pipe")
-        }
-        assertFailsWith<java.io.IOException> { ping(app, 1.0) }
+        val socket = socketOf(app)
+        socket.failing = true
+        keepAlive(app, 1.0)
+        assertEquals(1, socket.failedSends.get(), "the answer did not go")
 
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) {
-                toClient += text
-            }
-        }
-        ping(app, 2.0)
+        socket.failing = false
+        keepAlive(app, 2.0)
         val next = assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         assertEquals(false, pendingOf(next), next)
     }
@@ -164,7 +166,7 @@ class PendingLoadsTest {
     @Test
     fun withNoLoadOnItsWay_aMessageSaysNothingOfIt() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("no-pending-loads", toClient)
+        val app = newApp(toClient)
 
         hello(app)
 
@@ -175,7 +177,7 @@ class PendingLoadsTest {
     @Test
     fun aComplementaryLoad_aloneSaysNothing() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("complementary-load", toClient)
+        val app = newApp(toClient)
         val answer = CompletableDeferred<String>()
 
         app.loader.extra.start { answer.await() }
@@ -189,7 +191,7 @@ class PendingLoadsTest {
     @Test
     fun nothingMoreIsComing_onceTheCountedLoadsAreAnswered_whileAComplementaryOneStillRuns() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("counted-and-complementary", toClient)
+        val app = newApp(toClient)
         registry.startFlushing()
         val counted = CompletableDeferred<String>()
         val complementary = CompletableDeferred<String>()
@@ -198,7 +200,7 @@ class PendingLoadsTest {
         app.loader.extra.start { complementary.await() }
         hello(app)
         assertEquals(true, pendingOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))))
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         counted.complete("done")
@@ -210,13 +212,13 @@ class PendingLoadsTest {
     @Test
     fun aKeepAlive_isNotHeld_whileALoadIsOnItsWay() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("keep-alive-while-loading", toClient)
+        val app = newApp(toClient)
         app.remote.updateHistory()
         val answer = CompletableDeferred<String>()
         hello(app)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
         // the first message after the handshake: the session goes where the client is
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         assertNotNull(toClient.poll(2, TimeUnit.SECONDS))
 
         app.loader.load.start { answer.await() }
@@ -230,13 +232,13 @@ class PendingLoadsTest {
     @Test
     fun theAddressGoes_afterItIsPublished_andAfterAHandshake_notInAKeepAlive() {
         val toClient = LinkedBlockingQueue<String>()
-        val app = newApp("address-sent", toClient)
+        val app = newApp(toClient)
         app.remote.updateHistory()
 
         hello(app)
         assertNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the handshake's answer: no session started yet")
         // the first message after the handshake: the session goes where the client is, and says so
-        ping(app, 1.0)
+        keepAlive(app, 1.0)
         val address = assertNotNull(uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "the first message's answer")
 
         keepAlive(app, 2.0)
@@ -244,9 +246,10 @@ class PendingLoadsTest {
         assertNull(uriOf(keepAlive), "nothing the user did: $keepAlive")
 
         app.remote.updateHistory()
-        ping(app, 3.0)
+        keepAlive(app, 3.0)
         assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "published again, the same address goes again")
 
+        reconnect(app, toClient)
         hello(app)
         assertEquals(address, uriOf(assertNotNull(toClient.poll(2, TimeUnit.SECONDS))), "a new connection is told it")
     }

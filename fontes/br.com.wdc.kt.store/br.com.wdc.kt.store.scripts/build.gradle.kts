@@ -1,5 +1,10 @@
 dependencies {
     api(project(":store-persistence"))
+    // the presentation's scopes, read by GenerateViewContract
+    implementation(project(":store-presentation"))
+    implementation(libs.kotlin.reflect)
+    // the browser's CLASS_ID, which no scope of the presentation may take
+    implementation(project(":framework-cube-remote-backend"))
     implementation(libs.jooq.codegen)
     implementation(libs.h2)
     implementation(libs.logback.classic)
@@ -28,12 +33,23 @@ tasks.register<JavaExec>("generateDesignTokens") {
     args(projectDir.parentFile.absolutePath)
 }
 
-// Writes the UI texts of messages.<language>.json (in :store-i18n) as Kotlin and TypeScript.
+// Writes the UI texts of catalog/<language>/ (in :store-i18n) as Kotlin and TypeScript.
 // The result is versioned: run it after changing a catalog and commit what changes (MessagesCatalogTest checks).
 tasks.register<JavaExec>("generateMessages") {
     group = "codegen"
-    description = "Generates the UI texts (Kotlin, TypeScript) from :store-i18n's messages.<language>.json"
+    description = "Generates the UI texts (Kotlin, TypeScript) from :store-i18n's catalog/<language>/"
     classpath = project.the<SourceSetContainer>()["main"].runtimeClasspath
     mainClass.set("br.com.wdc.store.scripts.codegen.GenerateMessages")
     args(projectDir.parentFile.absolutePath)
+}
+
+// Writes the remote views' contract (TypeScript and Kotlin/JS) from the presentation's scopes.
+// The result is versioned: run it after changing a scope or a structure it carries and commit what changes
+// (ViewContractTest checks).
+tasks.register<JavaExec>("generateViewContract") {
+    group = "codegen"
+    description = "Generates the remote React views' contract from the presentation's scopes"
+    classpath = project.the<SourceSetContainer>()["main"].runtimeClasspath
+    mainClass.set("br.com.wdc.store.scripts.codegen.GenerateViewContract")
+    args(projectDir.parentFile.parentFile.absolutePath)
 }

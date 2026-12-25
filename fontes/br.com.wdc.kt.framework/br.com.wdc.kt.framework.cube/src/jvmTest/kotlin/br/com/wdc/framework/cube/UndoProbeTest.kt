@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,60 +12,92 @@ import kotlin.test.assertTrue
 class UndoProbeTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     /** A struct: plain fields, changed in place when a rule is broken. */
     class Holder(var text: String)
 
     class PageScope : Scope() {
-        var shown: String by field("")
-        var holder: Holder by field(Holder(""))
-        var notice: String? by keptField(null)
+        var shown: String by prop("")
+        var holder: Holder by prop(Holder(""))
+        var notice: String? by keptProp(null)
     }
 
-    private class App : CubeApplication(listOf(PAGE)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, PAGE)) {
+        val scope = RootScope()
 
         /** The rules a page breaks, when set. */
         var privateField = false
         var inPlace = false
+        var swapsCallback = false
         var navigations = 0
 
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            // a method reference made again at each navigation
-            intent.setScopeSlot("slot") { scope.content = it }
-            return true
-        }
+        /** When set, the page waits for it in applyParameters. */
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     }
 
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
         private var lastShown = ""
 
+        /** Made again at each navigation when [App.swapsCallback]: the same class of lambda, with another page in it. */
+        private var onShow: () -> Unit = {}
+
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             app.navigations++
+            app.gate?.await()
             val page = intent.getParameterAsString("p", "")!!
             scope.shown = page
             scope.notice = "about $page"
             if (app.privateField) lastShown = page
             if (app.inPlace) scope.holder.text = page
+            if (app.swapsCallback) onShow = { lastShown = page }
             intent.getScopeSlot("slot")!!.setScope(scope)
             return true
         }
 
         val shownLast: String get() = lastShown
+
+        fun show() = onShow()
     }
 
     private companion object {
-        val PAGE = CubeTreePlace.ROOT.child("probe-page") { app: App -> Page(app) }
+        val ROOT = CubeTreePlace.root("probe") { app: App ->
+            TestRoot(app, app.scope) { intent, _, _ ->
+                // a method reference made again at each navigation
+                intent.setScopeSlot("slot") { app.scope.content = it }
+                true
+            }
+        }
+        val PAGE = ROOT.child("probe-page") { app: App -> Page(app) }
     }
 
     private suspend fun App.go(page: String): Boolean = flip(PAGE, CubeIntent().apply { setParameter("p", page) })
 
     private val App.page: Page get() = getPresenter(PAGE.id) as Page
+
+    @Test
+    fun aRequestThatWaitsWhileATrialRuns_goesOnAfterTheNavigationThatFollowsIt() = runTest {
+        val app = App()
+        UndoProbe.install(app)
+        assertTrue(app.go("a"))
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        app.gate = gate
+        var first: Boolean? = null
+        var second: Boolean? = null
+        launch { first = app.go("b") } // its trial holds the slot, waiting at the gate
+        testScheduler.runCurrent()
+        launch { second = app.go("c") } // asked from outside: waits for the slot
+        testScheduler.runCurrent()
+        app.gate = null
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(true, first)
+        assertEquals(true, second, "the waiting request goes on after the navigation that follows the trial")
+        assertEquals("c", app.page.scope.shown)
+    }
 
     @Test
     fun aPresenterThatKeepsItsStateInFields_isUndoneExactly_andTheNavigationStillRuns() = runTest {
@@ -112,6 +145,22 @@ class UndoProbeTest {
     }
 
     @Test
+    fun aLambdaReplacedByAnotherOfTheSameClass_isReported() = runTest {
+        val app = App()
+        app.swapsCallback = true
+        val probe = UndoProbe.install(app)
+
+        app.go("a")
+        app.go("b")
+
+        // what the new lambda captured is not what the old one did: the trial left it behind
+        assertEquals(1, probe.differences.size, probe.differences.toString())
+        assertTrue(probe.differences.single().contains(".onShow."), probe.differences.single())
+        app.page.show()
+        assertEquals("b", app.page.shownLast)
+    }
+
+    @Test
     fun anUninstalledProbe_triesNothing() = runTest {
         val app = App()
         val probe = UndoProbe.install(app)
@@ -142,8 +191,8 @@ class UndoProbeTest {
     }
 
     class PageScopeWithLines : Scope() {
-        var lines: List<String> by field(emptyList())
-        var tags: Set<String> by field(setOf("x", "y"))
-        var counts: Map<String, Int> by field(mapOf("x" to 1, "y" to 2))
+        var lines: List<String> by prop(emptyList())
+        var tags: Set<String> by prop(setOf("x", "y"))
+        var counts: Map<String, Int> by prop(mapOf("x" to 1, "y" to 2))
     }
 }

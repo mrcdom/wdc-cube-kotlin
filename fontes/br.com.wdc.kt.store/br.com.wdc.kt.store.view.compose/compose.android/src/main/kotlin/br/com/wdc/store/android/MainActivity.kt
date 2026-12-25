@@ -1,6 +1,5 @@
 package br.com.wdc.store.android
 
-import br.com.wdc.framework.api.ActionRunner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,17 +11,19 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.AndroidKeystoreClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
-import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.util.PlatformConfig
@@ -30,17 +31,17 @@ import br.com.wdc.store.view.compose.views.*
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var app: RootPresenter
+    private lateinit var app: StoreApplication
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val baseUrl = BuildConfig.BASE_URL
-        val actions = initializePlatform(baseUrl) { app.session.accessToken }
+        val actions = initializePlatform(baseUrl) { app.session }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
-        app = AndroidRootPresenter(AndroidKeystoreClientStorage(prefs), actions)
+        app = AndroidStoreApplication(AndroidKeystoreClientStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
@@ -69,20 +70,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class AndroidRootPresenter(
+private class AndroidStoreApplication(
     private val persistentStorage: AndroidKeystoreClientStorage,
     override val actions: ActionRunner,
-) : RootPresenter() {
+) : StoreApplication() {
 
     override fun clientPersistentStore(): ClientStorage = persistentStorage
 }
 
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
 }

@@ -47,11 +47,11 @@ cd fontes
 # React client bundle, served by the backend (not versioned: build it once, and again after changing the client)
 (cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript && npm install && npm run build)
 
-# Configuration, once: the backend does not start without security.jwt.secret (or security.insecure = true: a local run, whose key is made at startup)
-cp work/config/application.example.toml work/config/application.toml   # then set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
+# Configuration, once: without security.jwt.secret, the first start makes a key and keeps it in work/config/jwt.secret
+cp work/config/application.example.toml work/config/application.toml   # for several instances, set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
 
 # Backend (port 8080): http://localhost:8080/ is a landing page that introduces the clients and links to the deployed ones
-# Demo users, each with the login as password: admin (administrator), fulano and beotrano (customers)
+# Demo users, each with the login as password: admin (administrator), jdoe and jroe (customers)
 ./gradlew :backend:run
 
 # Desktop

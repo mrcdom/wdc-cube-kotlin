@@ -4,7 +4,6 @@ import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContextCache
-import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -46,7 +45,11 @@ class SessionSecurityTest {
     }
 
     private fun cache(clock: Clock = Clock.systemUTC()) =
-        AccessContextCache(SECRET, IntentSecretStore(), refreshTokenTtlDays = 7, clock = clock)
+        AccessContextCache(SECRET, refreshTokenTtlDays = 7, clock = clock)
+
+    private fun storedRefreshToken(sessionId: String): String? =
+        StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
+            .where(EN_USER_SESSION.SESSION_ID.eq(sessionId)).fetchOne()?.value1()
 
     private fun storedSession(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.SESSION_ID).from(EN_USER_SESSION)
@@ -56,7 +59,7 @@ class SessionSecurityTest {
     fun aRefreshToken_worksInsideItsWindow_andNotAfterIt() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val first = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         clock.now = clock.now.plus(Duration.ofDays(3))
         val second = cache.refresh(first.refreshToken)
@@ -84,19 +87,19 @@ class SessionSecurityTest {
     @Test
     fun aRefreshToken_isSpentOnce_evenByCallsThatArriveTogether() {
         val cache = cache()
-        val first = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
 
         assertEquals(1, sessions.size, "one call spends the token; the others get nothing")
-        assertNull(storedSession(first.sessionId), "the old session is gone")
-        assertNotNull(storedSession(sessions.single().sessionId), "and only the winner's new one is there")
+        assertEquals(first.sessionId, sessions.single().sessionId, "the same session, renewed")
+        assertEquals(sessions.single().refreshToken, storedRefreshToken(first.sessionId), "with the winner's refresh token")
     }
 
     @Test
     fun aRefreshToken_isSpentOnce_acrossInstances() {
         val instances = listOf(cache(), cache())
-        val first = instances[0].createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val first = instances[0].createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         // the second instance knows the session only from the database
         val sessions = together(8) { i -> instances[i % 2].refresh(first.refreshToken) }.filterNotNull()
@@ -108,7 +111,7 @@ class SessionSecurityTest {
     fun evictExpired_dropsTheSessionsPastTheirWindow_fromTheDatabase() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val session = cache.createSession(DBReset.FULANO_ID, "fulano", setOf("CUSTOMER"))!!
+        val session = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
 
         clock.now = clock.now.plus(Duration.ofDays(8))
         cache.evictExpired()

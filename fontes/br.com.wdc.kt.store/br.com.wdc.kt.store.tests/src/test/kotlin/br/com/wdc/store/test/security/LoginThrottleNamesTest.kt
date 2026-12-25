@@ -33,19 +33,19 @@ class LoginThrottleNamesTest {
         val one = "a".repeat(300)
         val other = "b".repeat(300)
 
-        repeat(6) { throttle.failed(one) }
+        repeat(6) { throttle.attempt(one) }
 
-        assertFailsWith<TooManyRequestsException> { throttle.check(one) }
-        throttle.check(other)
+        assertFailsWith<TooManyRequestsException> { throttle.attempt(one) }
+        throttle.attempt(other)
 
-        repeat(6) { throttle.failed(other) }
-        assertFailsWith<TooManyRequestsException> { throttle.check(other) }
+        repeat(5) { throttle.attempt(other) }
+        assertFailsWith<TooManyRequestsException> { throttle.attempt(other) }
         assertEquals(2, storedNames().size)
     }
 
     @Test
     fun aVeryLongName_isKeptByItsSha256_whichFitsTheColumn() {
-        throttle.failed("x".repeat(300))
+        throttle.attempt("x".repeat(300))
 
         val stored = storedNames().single()!!
         assertTrue(Regex("#[0-9a-f]{64}").matches(stored), stored)
@@ -53,9 +53,9 @@ class LoginThrottleNamesTest {
 
     @Test
     fun aNameThatFitsTheColumn_isKeptAsItIs_lowerCaseAndTrimmed() {
-        throttle.failed("  Fulano ")
-        throttle.failed("y".repeat(100))
+        throttle.attempt("  Jdoe ")
+        throttle.attempt("y".repeat(100))
 
-        assertEquals(setOf("fulano", "y".repeat(100)), storedNames().toSet())
+        assertEquals(setOf("jdoe", "y".repeat(100)), storedNames().toSet())
     }
 }

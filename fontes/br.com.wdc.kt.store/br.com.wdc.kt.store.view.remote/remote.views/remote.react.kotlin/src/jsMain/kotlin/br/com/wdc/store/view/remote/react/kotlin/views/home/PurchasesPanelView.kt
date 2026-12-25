@@ -1,14 +1,14 @@
 package br.com.wdc.store.view.remote.react.kotlin.views.home
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.home.usePurchasesPanelScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
 import br.com.wdc.store.view.remote.react.kotlin.util.formatDate
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
-import br.com.wdc.store.view.remote.react.kotlin.views.useBridge
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -40,11 +40,6 @@ import react.useRef
 import web.cssom.*
 import web.html.HTMLDivElement
 
-// :: Events of the purchases panel
-private const val ON_OPEN_RECEIPT = 1
-private const val ON_PAGE_CHANGE = 2
-private const val ON_PAGE_SIZE_CHANGE = 3
-
 /** The height of a row before the first one can be measured. */
 private const val ITEM_HEIGHT_PX = 76.0
 
@@ -53,8 +48,7 @@ private const val ITEM_HEIGHT_PX = 76.0
  * a silent event), on opening and when the window is resized; the server answers with pages of that size.
  */
 val PurchasesPanelView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
+    val (state, send) = usePurchasesPanelScope(props)
     val listRef = useRef<HTMLDivElement>(null)
 
     useEffectOnce {
@@ -71,8 +65,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                         (style.marginBottom.removeSuffix("px").toDoubleOrNull() ?: 0.0)
                 }
                 val capacity = max(1, floor(containerHeight / itemHeight).toInt())
-                bridge.setFormField(props.vsid, "p.capacity", capacity)
-                bridge.submitSilent(props.vsid, ON_PAGE_SIZE_CHANGE)
+                send.onItemSizeCapacityChanged(capacity)
             }
         }
         var resizeTimer = 0
@@ -91,16 +84,13 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
         }
     }
 
-    val purchases = scope.objects("purchases")
-    val page = scope.int("page") ?: 0
-    val pageSize = scope.int("pageSize") ?: -1
-    val totalCount = scope.int("totalCount") ?: 0
+    val purchases = state.purchases
+    val page = state.page ?: 0
+    val pageSize = state.pageSize ?: -1
+    val totalCount = state.totalCount ?: 0
     val totalPages = max(1, ceil(totalCount.toDouble() / max(1, pageSize)).toInt())
 
-    val changePage = { newPage: Int ->
-        bridge.setFormField(props.vsid, "p.page", newPage)
-        bridge.submit(props.vsid, ON_PAGE_CHANGE)
-    }
+    val changePage = { newPage: Int -> send.onPageChange(newPage) }
 
     Box {
         sx { padding = StoreTokens.Spacing.Md.px; display = Display.flex; flexDirection = FlexDirection.column; height = 100.pct }
@@ -116,7 +106,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
             Typography {
                 variant = TypographyVariant.h6
                 sx { fontWeight = FontWeight.bold }
-                +messages.purchasesTitle()
+                +messages.homeHistory()
             }
             if (totalCount > 0) {
                 Box {
@@ -128,7 +118,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.caption
                         sx { color = StoreColors.OnPrimaryContainer.unsafeCast<Color>() }
-                        +(if (totalCount == 1) messages.commonItemCountOne(totalCount) else messages.commonItemCountOther(totalCount))
+                        +(if (totalCount == 1) messages.homeItemCountOne(totalCount) else messages.homeItemCountOther(totalCount))
                     }
                 }
             }
@@ -155,7 +145,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                         Typography {
                             variant = TypographyVariant.body1
                             sx { marginTop = StoreTokens.Spacing.Sm.px; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                            +messages.purchasesEmpty()
+                            +messages.homeNoPurchases()
                         }
                     }
                 }
@@ -164,7 +154,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                     direction = responsive(StackDirection.column)
                     spacing = responsive(1)
                     for (purchase in purchases) {
-                        val id = purchase["id"]
+                        val id = purchase.id
                         Card {
                             key = Key("$id")
                             elevation = 0
@@ -175,8 +165,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                             }
                             CardActionArea {
                                 onClick = {
-                                    bridge.setFormField(props.vsid, "p.purchaseId", id)
-                                    bridge.submit(props.vsid, ON_OPEN_RECEIPT)
+                                    send.onOpenReceipt(purchase.id)
                                 }
                                 CardContent {
                                     sx { asDynamic().padding = "14px !important" }
@@ -195,17 +184,17 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                                             Typography {
                                                 variant = TypographyVariant.caption
                                                 sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                                                +formatDate(purchase.double("date"))
+                                                +formatDate(purchase.date.toDouble())
                                             }
                                             Typography {
                                                 variant = TypographyVariant.body2
                                                 noWrap = true
                                                 sx { fontWeight = integer(StoreTokens.FontWeight.Regular).unsafeCast<FontWeight>() }
-                                                +purchase.strings("items").joinToString(", ")
+                                                +purchase.items.joinToString(", ")
                                             }
                                         }
                                         Chip {
-                                            label = ReactNode("\$${formatPrice(purchase.double("total"))}")
+                                            label = ReactNode("\$${formatPrice(purchase.total)}")
                                             size = Size.small
                                             sx {
                                                 backgroundColor = StoreColors.PriceBackground.unsafeCast<BackgroundColor>()
@@ -238,7 +227,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { fontWeight = FontWeight.bold }
-                    +messages.purchasesPageOf(page + 1, totalPages)
+                    +messages.homePageOf(page + 1, totalPages)
                 }
                 IconButton {
                     disabled = page >= totalPages - 1

@@ -18,14 +18,17 @@ const IV_SIZE = 12
  *
  * {@link initialize} opens the key and deciphers what is kept into memory; after it, `get`, `set` and `remove` work on
  * that copy at once, and each write reaches the Web Storage in order, as soon as it is ciphered. A value that does not
- * decipher (another key, or tampered with) is dropped. Without IndexedDB or Web Crypto (a page on plain HTTP, some
- * private modes), the values live in memory only.
+ * decipher (another key, or tampered with) is dropped, unless it changed meanwhile. A `set` or a `remove` made while it
+ * reads wins over what was kept, and a value set before the key was open is stored once it is. Without IndexedDB or Web
+ * Crypto (a page on plain HTTP, some private modes), the values live in memory only.
  */
 export class EncryptedLocalStorage implements ClientStorage {
   private readonly cache = new Map<string, string>()
   private cryptoKey: CryptoKey | null = null
   private readonly prefix: string
   private writes: Promise<void> = Promise.resolve()
+  /** The keys set or removed while [initialize] reads what is kept: what was read does not undo them. */
+  private touched: Set<string> | null = new Set()
 
   constructor(
     namespace = '',
@@ -44,6 +47,7 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   set(key: string, value: string): void {
     this.cache.set(key, value)
+    this.touched?.add(key)
     const cryptoKey = this.cryptoKey
     if (!cryptoKey) return
     this.writes = this.writes
@@ -57,6 +61,7 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   remove(key: string): void {
     this.cache.delete(key)
+    this.touched?.add(key)
     this.writes = this.writes.then(() => this.storage.removeItem(this.prefix + key)).catch(CAUTHED)
   }
 
@@ -66,13 +71,20 @@ export class EncryptedLocalStorage implements ClientStorage {
 
   /** Opens the key and deciphers what is kept. Awaited before the values are read. */
   async initialize(): Promise<void> {
+    if (this.touched === null) return // read once
     let key: CryptoKey
     try {
       key = await sharedKey()
     } catch {
+      this.touched = null
       return // no IndexedDB or no Web Crypto: in memory only
     }
     this.cryptoKey = key
+    // a value set before the key was open is kept now
+    for (const short of this.touched ?? []) {
+      const value = this.cache.get(short)
+      if (value !== undefined) this.set(short, value)
+    }
 
     const entries: { key: string; stored: string }[] = []
     for (let i = 0; i < this.storage.length; i++) {
@@ -84,13 +96,16 @@ export class EncryptedLocalStorage implements ClientStorage {
     await Promise.all(
       entries.map(async ({ key: short, stored }) => {
         const text = await decryptValue(key, stored)
+        if (this.touched?.has(short)) return // set or removed meanwhile: that wins
         if (text === null) {
-          this.storage.removeItem(this.prefix + short)
-        } else if (!this.cache.has(short)) {
+          // only if it still holds what was read: another tab's write meanwhile is kept
+          if (this.storage.getItem(this.prefix + short) === stored) this.storage.removeItem(this.prefix + short)
+        } else {
           this.cache.set(short, text)
         }
       }),
     )
+    this.touched = null
   }
 }
 
@@ -118,7 +133,16 @@ function openOrCreateKey(): Promise<CryptoKey> {
     return Promise.reject(new Error('No Web Crypto or no IndexedDB'))
   }
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('IndexedDB did not answer')), KEY_WAIT_MS)
+    // the database once open: closed on every outcome, the limit's included, so it blocks no later upgrade
+    let opened: IDBDatabase | undefined
+    const close = () => {
+      opened?.close()
+      opened = undefined
+    }
+    const timer = setTimeout(() => {
+      close()
+      reject(new Error('IndexedDB did not answer'))
+    }, KEY_WAIT_MS)
     const done = (key: CryptoKey) => {
       clearTimeout(timer)
       resolve(key)
@@ -132,29 +156,41 @@ function openOrCreateKey(): Promise<CryptoKey> {
     open.onerror = () => fail(open.error)
     open.onblocked = () => fail(new Error('IndexedDB is blocked'))
     open.onsuccess = () => {
-      const db = open.result
+      const db = (opened = open.result)
+      const kept = (key: CryptoKey) => {
+        close()
+        done(key)
+      }
+      const failed = (error: unknown) => {
+        close()
+        fail(error)
+      }
       const read = (then: (found: CryptoKey | undefined) => void) => {
-        const get = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(IDB_KEY)
-        get.onerror = () => fail(get.error)
-        get.onsuccess = () => then(get.result as CryptoKey | undefined)
+        try {
+          const get = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(IDB_KEY)
+          get.onerror = () => failed(get.error)
+          get.onsuccess = () => then(get.result as CryptoKey | undefined)
+        } catch (error) {
+          failed(error)
+        }
       }
       read((found) => {
         if (found) {
-          done(found)
+          kept(found)
           return
         }
         crypto.subtle
           .generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
           .then((key) => {
             const add = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).add(key, IDB_KEY)
-            add.onsuccess = () => done(key)
+            add.onsuccess = () => kept(key)
             // another page kept its key first: that one is the site's
             add.onerror = (event) => {
               event.preventDefault()
-              read((kept) => (kept ? done(kept) : fail(add.error)))
+              read((theirs) => (theirs ? kept(theirs) : failed(add.error)))
             }
           })
-          .catch(fail)
+          .catch(failed)
       })
     }
   })

@@ -8,7 +8,7 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -95,7 +95,7 @@ abstract class AbstractPurchaseItemRepositoryTest {
     @Test
     fun fetchByUserId_noResults() = runBlocking {
         val items = repo().fetch(
-            PurchaseItemCriteria().withUserId(DBReset.FULANO_ID)
+            PurchaseItemCriteria().withUserId(DBReset.JOHN_DOE_ID)
         )
         assertTrue(items.isEmpty())
     }
@@ -296,7 +296,7 @@ abstract class AbstractPurchaseItemRepositoryTest {
     @Test
     fun deleteByUserId_noResults() = runBlocking {
         val deleted = repo().delete(
-            PurchaseItemCriteria().withUserId(DBReset.FULANO_ID)
+            PurchaseItemCriteria().withUserId(DBReset.JOHN_DOE_ID)
         )
         assertEquals(0, deleted)
         assertEquals(3, repo().count(PurchaseItemCriteria()))
@@ -372,7 +372,7 @@ abstract class AbstractPurchaseItemRepositoryTest {
         assertEquals(listOf<Long?>(i0, i2), ids(byId().also { it.purchaseItemId.or().eq(i0); it.purchaseItemId.eq(i2) }))
         // the fields accumulate with AND — including the one resolved through the purchase
         assertEquals(listOf<Long?>(i1), ids(byId().withUserId(DBReset.ADMIN_ID).withProductId(DBReset.WILSON_BALL_ID)))
-        assertEquals(emptyList<Long?>(), ids(byId().withUserId(DBReset.FULANO_ID).withProductId(DBReset.WILSON_BALL_ID)))
+        assertEquals(emptyList<Long?>(), ids(byId().withUserId(DBReset.JOHN_DOE_ID).withProductId(DBReset.WILSON_BALL_ID)))
     }
 
     @Test
@@ -462,4 +462,13 @@ abstract class AbstractPurchaseItemRepositoryTest {
     }
 
     private suspend fun ids(criteria: PurchaseItemCriteria): List<Long?> = repo().fetch(criteria).map { it.id }
+
+    @Test
+    fun deleteWithOnlyAGroupThatFiltersNothing_isRefused() = runBlocking {
+        // an alternative group is no criterion of the item: alone, and empty, it would be "no filter at all"
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(PurchaseItemCriteria().withAnyOf(listOf(PurchaseItemCriteria()))) }
+        }
+        assertEquals(3, repo().count(PurchaseItemCriteria()))
+    }
 }

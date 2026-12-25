@@ -1,3 +1,9 @@
+public final class br/com/wdc/framework/rest/ClientAddress {
+	public static final field HEADER Ljava/lang/String;
+	public static final field INSTANCE Lbr/com/wdc/framework/rest/ClientAddress;
+	public final fun install (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/commons/net/TrustedProxies;)V
+}
+
 public final class br/com/wdc/framework/rest/CompressionOptions {
 	public static final field Companion Lbr/com/wdc/framework/rest/CompressionOptions$Companion;
 	public fun <init> ()V
@@ -17,9 +23,11 @@ public final class br/com/wdc/framework/rest/Cors {
 }
 
 public final class br/com/wdc/framework/rest/Cors$Companion {
+	public final fun addVary (Lio/javalin/http/Context;Ljava/lang/String;)V
 	public final fun install (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;)V
 	public final fun install (Lio/javalin/config/JavalinConfig;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun install$default (Lbr/com/wdc/framework/rest/Cors$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;ILjava/lang/Object;)V
+	public final fun refusalOf (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/rest/CorsOptions {
@@ -27,6 +35,7 @@ public final class br/com/wdc/framework/rest/CorsOptions {
 	public final fun allowOrigins ([Ljava/lang/String;)V
 	public final fun anyOrigin ()V
 	public final fun getAllowCredentials ()Z
+	public final fun getAllowMethods ()Ljava/util/ArrayList;
 	public final fun getExposedHeaders ()Ljava/util/ArrayList;
 	public final fun getMaxAge ()I
 	public final fun getPath ()Ljava/lang/String;
@@ -124,6 +133,7 @@ public final class br/com/wdc/framework/rest/RestApi$Companion {
 }
 
 public class br/com/wdc/framework/rest/RestApi$Routes {
+	public final fun answerUnmatchedUnder (Ljava/lang/String;)V
 	public final fun delete (Ljava/lang/String;Lbr/com/wdc/framework/rest/security/AccessRule;ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/rest/RestRoute;
 	public static synthetic fun delete$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Ljava/lang/String;Lbr/com/wdc/framework/rest/security/AccessRule;ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/rest/RestRoute;
 	public final fun get (Ljava/lang/String;Lbr/com/wdc/framework/rest/security/AccessRule;ZZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/rest/RestRoute;
@@ -154,6 +164,7 @@ public final class br/com/wdc/framework/rest/RestCall {
 	public final fun inTransaction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun mismatch (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
 	public final fun missingQuery (Ljava/lang/String;)Lbr/com/wdc/framework/rest/error/RequestParameterException;
+	public final fun once (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun path (Ljava/lang/String;)Ljava/lang/String;
 	public final fun pathInt (Ljava/lang/String;)I
 	public final fun pathLong (Ljava/lang/String;)J
@@ -256,16 +267,23 @@ public abstract interface class br/com/wdc/framework/rest/error/ExceptionHandler
 }
 
 public final class br/com/wdc/framework/rest/error/ExceptionMapping {
+	public static final field Companion Lbr/com/wdc/framework/rest/error/ExceptionMapping$Companion;
 	public fun <init> ()V
 	public final fun getErrorBody ()Lkotlin/jvm/functions/Function3;
 	public final fun getFallback ()Lkotlin/jvm/functions/Function2;
 	public final fun getUnauthenticatedStatus ()I
+	public final fun getUnavailable ()Lkotlin/jvm/functions/Function2;
 	public final fun on (Ljava/lang/Class;Lbr/com/wdc/framework/rest/error/ExceptionHandler;)V
 	public final fun resolve (Ljava/lang/Throwable;Lbr/com/wdc/framework/rest/RequestContext;)Lbr/com/wdc/framework/rest/error/ErrorResponse;
 	public final fun setErrorBody (Lkotlin/jvm/functions/Function3;)V
 	public final fun setFallback (Lkotlin/jvm/functions/Function2;)V
 	public final fun setUnauthenticatedStatus (I)V
+	public final fun setUnavailable (Lkotlin/jvm/functions/Function2;)V
 	public final fun status (Ljava/lang/Class;I)V
+}
+
+public final class br/com/wdc/framework/rest/error/ExceptionMapping$Companion {
+	public final fun apiErrorBodyOf (ILjava/lang/String;)Lbr/com/wdc/framework/rest/RawJson;
 }
 
 public class br/com/wdc/framework/rest/error/RequestBodyException : br/com/wdc/framework/domain/exception/InvalidRequestException {
@@ -351,6 +369,7 @@ public final class br/com/wdc/framework/rest/json/NullPolicy : java/lang/Enum {
 
 public final class br/com/wdc/framework/rest/openapi/OpenApiConfig {
 	public fun <init> ()V
+	public final fun getBasePath ()Ljava/lang/String;
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getInfo ()Ljava/util/LinkedHashMap;
 	public final fun getOpenapiVersion ()Ljava/lang/String;
@@ -363,6 +382,7 @@ public final class br/com/wdc/framework/rest/openapi/OpenApiConfig {
 	public final fun getTags ()Ljava/util/LinkedHashMap;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getVersion ()Ljava/lang/String;
+	public final fun setBasePath (Ljava/lang/String;)V
 	public final fun setDescription (Ljava/lang/String;)V
 	public final fun setOpenapiVersion (Ljava/lang/String;)V
 	public final fun setPath (Ljava/lang/String;)V
@@ -378,9 +398,10 @@ public final class br/com/wdc/framework/rest/openapi/OpenApiConfig {
 public final class br/com/wdc/framework/rest/openapi/OperationDoc {
 	public static final field Companion Lbr/com/wdc/framework/rest/openapi/OperationDoc$Companion;
 	public fun <init> ()V
-	public final fun body (Ljava/lang/Object;ZLjava/lang/String;)V
-	public static synthetic fun body$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;Ljava/lang/Object;ZLjava/lang/String;ILjava/lang/Object;)V
+	public final fun body (Ljava/lang/Object;ZLjava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun body$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;Ljava/lang/Object;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun describedBy (Ljava/lang/Class;)V
+	public final fun failure (ILjava/lang/String;)V
 	public final fun getDeprecated ()Z
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getOperationId ()Ljava/lang/String;
@@ -397,9 +418,10 @@ public final class br/com/wdc/framework/rest/openapi/OperationDoc {
 	public static synthetic fun query$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;Ljava/lang/String;Ljava/lang/reflect/Type;Ljava/lang/String;ZILjava/lang/Object;)V
 	public final fun queryOf (Ljava/lang/Class;[Ljava/lang/String;)V
 	public final fun raw (Ljava/util/Map;)V
-	public final fun response (ILjava/lang/Object;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun response (ILjava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
 	public final fun response (Ljava/lang/String;Ljava/util/Map;)V
-	public static synthetic fun response$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;ILjava/lang/Object;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public static synthetic fun response$default (Lbr/com/wdc/framework/rest/openapi/OperationDoc;ILjava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+	public final fun schema (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun setDeprecated (Z)V
 	public final fun setDescription (Ljava/lang/String;)V
 	public final fun setOperationId (Ljava/lang/String;)V

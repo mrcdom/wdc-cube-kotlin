@@ -13,6 +13,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -23,27 +24,24 @@ import kotlin.test.assertTrue
 class AfterCommitTest {
 
     class RootScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
     }
 
     class HomeScope : Scope() {
-        var shown: String by field("own panels")
-        var draft: String by field("milk")
+        var shown: String by prop("own panels")
+        var draft: String by prop("milk")
 
         /** Something said to the user: a failed navigation leaves it. */
-        var notice: String? by keptField(null)
-        var lines: List<String> by field(emptyList())
+        var notice: String? by keptProp(null)
+        var lines: List<String> by prop(emptyList())
     }
 
-    private class App : CubeApplication(listOf(OPEN, HOME, DETAIL)), PresenterBase {
-        override val app: CubeApplication get() = this
-        override val scope = RootScope()
-        override fun commitComputedState() = super<CubeApplication>.commitComputedState()
-        override fun release() = super<CubeApplication>.release()
+    private class App : CubeApplication(listOf(ROOT, OPEN, HOME, DETAIL)) {
+        val scope = RootScope()
 
         val log = mutableListOf<String>()
 
-        /** Run by every presenter (and the application, as "root") at the start of its applyParameters. */
+        /** Run by every presenter (the root as "root") at the start of its applyParameters. */
         var onApply: (String) -> Unit = {}
 
         /** Run by every presenter when released, with its name. */
@@ -55,14 +53,8 @@ class AfterCommitTest {
         /** With a user, the open area sends to the home. */
         var signedIn = false
 
-        /** The `initialization` of each of the application's own `applyParameters`. */
+        /** The `initialization` of each of the root's `applyParameters`. */
         val initializations = mutableListOf<Boolean>()
-
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            initializations += initialization
-            onApply("root")
-            return true
-        }
     }
 
     private class Open(app: App) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
@@ -113,8 +105,15 @@ class AfterCommitTest {
     }
 
     private companion object {
-        val OPEN = CubeTreePlace.ROOT.child("commit-open") { app: App -> Open(app) }
-        val HOME = CubeTreePlace.ROOT.child("commit-home") { app: App -> Home(app) }
+        val ROOT = CubeTreePlace.root("commit") { app: App ->
+            TestRoot(app, app.scope) { _, initialization, _ ->
+                app.initializations += initialization
+                app.onApply("root")
+                true
+            }
+        }
+        val OPEN = ROOT.child("commit-open") { app: App -> Open(app) }
+        val HOME = ROOT.child("commit-home") { app: App -> Home(app) }
         val DETAIL = HOME.child("commit-detail") { app: App -> Detail(app) }
     }
 
@@ -143,7 +142,7 @@ class AfterCommitTest {
         assertTrue(app.flip(HOME))
 
         assertEquals(
-            listOf("home+", "open-", "effect, presenters [${HOME.id}]", "effect asked for by an effect"),
+            listOf("home+", "open-", "effect, presenters [${ROOT.id}, ${HOME.id}]", "effect asked for by an effect"),
             app.log,
         )
         assertNull(app.navigation, "the slot is given back once the effects ran")
@@ -186,7 +185,7 @@ class AfterCommitTest {
 
         app.flip(OPEN)
 
-        assertEquals(setOf(HOME.id), app.presenterMap.keys)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
         assertEquals(1, app.log.count { it == "effect" }, "asked for by the first navigation, run once by the redirect")
     }
 
@@ -199,6 +198,22 @@ class AfterCommitTest {
         assertFailsWith<IllegalStateException> { app.flip(DETAIL) }
 
         assertTrue("effect of detail's release" in app.log, app.log.toString())
+    }
+
+    @Test
+    fun aListenerOfTheAcceptedNavigationThatFails_reachesTheCaller_andTheOthersAreTold() = runTest {
+        val app = appAt(OPEN)
+        app.whenNavigationAccepted { throw IllegalStateException("first listener failed") }
+        app.whenNavigationAccepted { app.log += "second listener" }
+        app.whenNavigationAccepted { throw IllegalArgumentException("third listener failed") }
+
+        val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
+
+        // told in order, each whatever failed before it, the first failure carrying the others
+        assertEquals("first listener failed", caught.message)
+        assertEquals(listOf("third listener failed"), caught.suppressedExceptions.map { it.message })
+        assertTrue("second listener" in app.log)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
     }
 
     @Test
@@ -216,9 +231,29 @@ class AfterCommitTest {
         assertEquals("effect failed", caught.message)
         assertTrue("second effect" in app.log)
         assertNull(app.navigation)
-        assertEquals(setOf(HOME.id), app.presenterMap.keys)
+        assertEquals(setOf(ROOT.id, HOME.id), app.presenterMap.keys)
         app.onApply = {}
         assertTrue(app.flip(DETAIL), "the next navigation runs")
+    }
+
+    @Test
+    fun twoEffectsThatThrowTheSameFailure_reachTheCallerOnce_andTheOthersRun() = runTest {
+        val app = appAt(OPEN)
+        val failure = IllegalStateException("shared failure")
+        app.onApply = { name ->
+            if (name == "home") {
+                app.afterCommit { throw failure }
+                app.afterCommit { throw failure }
+                app.afterCommit { app.log += "third effect" }
+            }
+        }
+
+        val caught = assertFailsWith<IllegalStateException> { app.flip(HOME) }
+
+        assertSame(failure, caught)
+        assertTrue(caught.suppressedExceptions.isEmpty())
+        assertTrue("third effect" in app.log)
+        assertNull(app.navigation)
     }
 
     @Test

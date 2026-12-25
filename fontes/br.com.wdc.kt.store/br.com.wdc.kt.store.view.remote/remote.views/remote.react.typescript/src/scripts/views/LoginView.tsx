@@ -10,25 +10,17 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import LocalMallIcon from '@mui/icons-material/LocalMall'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { LoginEmitter, type LoginState } from '@root/generated/contract/presenter/open/login/LoginScope'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeError } from '@root/i18n'
-
-// :: Actions
-
-const ON_ENTER = 1
+import { messages, translate } from '@root/i18n'
 
 // :: View
 
-export type LoginScope = {
-  userName?: string
-  password?: string
-  loading?: boolean
-  error?: ScopeError
-}
+class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
+  readonly send = new LoginEmitter(this)
 
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   // :: Render
 
   override render({ className }: ViewProps): React.ReactNode {
@@ -69,7 +61,7 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
 
                 <Box sx={{ position: 'relative' }}>
                   <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-                    {messages.text('common.appName')}
+                    {messages.text('app.name')}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -109,7 +101,6 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
                   type="password"
                   name="login-pwd"
                   autoComplete="current-password"
-                  defaultValue={scope.password ?? ''}
                   fullWidth
                   disabled={!!scope.loading}
                   onKeyDown={this.onKeyDown}
@@ -164,13 +155,10 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   // :: Emissors
 
   readonly emitOnEnter = () => {
-    const { vsid } = this
     const userName = this.usrInputRef.current?.value ?? ''
     const password = this.pwdInputRef.current?.value ?? ''
-    bridge.setFormField(vsid, 'userName', userName)
-    // a secret: the bridge ciphers it with the session's key when the request goes out
-    bridge.setFormField(vsid, 'password', password, true)
-    bridge.submit(vsid, ON_ENTER)
+    // the password is a secret: the bridge ciphers it with the session's key when the request goes out
+    this.send.onEnter(userName, password)
   }
 
   readonly onKeyDown = (e: React.KeyboardEvent) => {
@@ -181,4 +169,4 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
+export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)

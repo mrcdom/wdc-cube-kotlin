@@ -163,15 +163,15 @@ graph TB
 |--------|-----------------|
 | `:framework-cube` | MVP engine — transactional navigation, presenter lifecycle, Places, Intent |
 | `:framework-commons` | Shared utilities — logging, JSON, HTTP, crypto, schedulers |
-| `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner` |
+| `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner`; and the sign-in's SCRAM (`Scram`, `ScramVerifier`, `CryptoProvider`) |
 | `:framework-api-server` | The server side of the actions — `ApiRegistry` (one implementation per contract), `ApiInvoker` (caller, transaction, errors), `LocalActionRunner` |
-| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions |
+| `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions, the sign-in service (`AuthenticationService`, `SecurityContext`) |
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) |
 | `:framework-jooq` | Criteria and projections translated to SQL by jOOQ (`JsonQuery`) |
 | `:framework-rest` | REST APIs over Javalin — the request pipeline, the actions' routes, writes carried out once, CORS, OpenAPI |
 | `:store-presentation` | Presenters and their scopes — pure presentation logic (no UI) |
 | `:store-design` | The design tokens (colors, spacing, radii, type), the same for every view technology; generated from `tokens.json` |
-| `:store-i18n` | The UI texts in every language (en-US, pt-BR), for every view technology; generated from `messages.<language>.json` |
+| `:store-i18n` | The UI texts in every language (en-US, pt-BR), for every view technology; generated from `catalog/<language>/` |
 | `:store-api` | The contracts of the presentation's actions (`StoreApi`), with the structures they answer; no entities, no repositories |
 | `:store-api-impl` | What the server does for each action (`StoreApiImpls`), over the repositories of `:store-persistence` |
 | `:store-domain` | Domain models, repository interfaces, security contracts |
@@ -189,7 +189,7 @@ graph TB
 | `:framework-cube-remote-backend` | The remote Cube backend: sessions, one view per scope, the protocol, signed history; its Javalin routes are `:framework-cube-remote-backend-javalin` (clients: the Kotlin and TypeScript bridges) |
 | `:framework-cube-remote-bridge` | The client side of the remote backend in Kotlin/JS, with no UI technology (the Kotlin counterpart of `wdc-cube-remote-bridge`); its React bindings are `:framework-cube-remote-bridge-react` |
 | `:view-remote-react-kotlin` | The remote view's client written in Kotlin (React + MUI through kotlin-wrappers), served at `/remote-kotlin/` |
-| `:view-remote-host` | The WDC Store as a remote application over `:framework-cube-remote-backend` (the vid of each scope, its own routes, the React bundle) |
+| `:view-remote-host` | The WDC Store as a remote application over `:framework-cube-remote-backend` (its registry, its own routes, the React bundle) |
 | `:view-remote-stress` | Load test of the remote view: virtual clients that speak the protocol to a running backend |
 | `:backend` | Javalin server — HTTP API, the remote view's WebSocket, the web clients and the landing page, metrics and health checks, the mesh between instances; H2 or PostgreSQL |
 | `:store-tests` | Integration tests — the repositories, the actions in process and over HTTP, the presenters' workflows, sessions and security; generated tests of hostile input and of injected faults; the mutation testing script |
@@ -250,7 +250,7 @@ graph TB
 |--------------------|-------------------------------------------------|------------------------------------------|---------------------------------------|
 | JSON               | Framework's pure-Kotlin reader/writer (`installCommon()`) | same                           | same                                  |
 | HTTP               | `OkHttpTransport` (OkHttp, asynchronous call)   | `WasmHttpTransport` (`fetch`)            | `IosHttpTransport` (NSURLSession data task) |
-| Crypto             | `JceCryptoProvider` (JCE)                       | `WasmCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) | `IosCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) |
+| Crypto             | `JceCryptoProvider` (JCE)                       | `PortableCryptoProvider` (pure Kotlin MD5/SHA-256/HMAC) | `PortableCryptoProvider` (same) |
 | Scheduler          | Swing `Timer` (desktop), `Handler` (Android)    | `setTimeout`                             | `dispatch_after` on the main queue    |
 | ThreadLocalRef     | `java.lang.ThreadLocal`                         | Plain field                              | Plain field                           |
 
@@ -302,70 +302,55 @@ See [architecture-react.md](architecture-react.md) for full details of this moda
 
 ```kotlin
 // the scope is given when the presenter is made; a field change repaints the view: no update() calls
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
-
-    private var ownerSlot: ScopeSlot? = null
+class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, LoginScope>(app, LoginScope()) {
 
     init {
-        // the init only binds: the action is a field of the scope, bound once and guarded (an unhandled failure
-        // becomes the application's unexpected-error alert); what a remote view typed comes by sync, handled by a
-        // method of the presenter
-        scope.onEnter = action(1) { onEnter() }
-        scope.onSync(::sync)
+        // the init only binds: the event is declared by the scope, and bound once and guarded (an unhandled failure
+        // goes to onActionFailure, by default the application's unexpected-error alert)
+        scope.onEnter.bind { userName, password -> onEnter(userName, password) }
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now
-        ownerSlot = LoginKeys(app, intent).parentSlot
-        ownerSlot?.setScope(scope) // the presenter shows its scope; it never creates a view
-        return false
+        LoginKeys(app, intent).showInParent(scope) // the presenter shows its scope; it never creates a view
+        return true
     }
 
-    private suspend fun onEnter() {
+    // the password is the event's argument: no scope ever holds it
+    private suspend fun onEnter(userName: String?, password: String) {
+        scope.userName = userName
         scope.loading = true
 
         // the sign-in: the session's actions (SCRAM-SHA-256); the answer carries who the user is
-        val signedIn = app.signIn(
-            userName = scope.userName ?: "",
-            password = scope.password ?: "",
-        )
+        val signedIn = app.signIn(userName = userName ?: "", password = password)
         scope.loading = false
 
         if (signedIn != null) {
             app.startSession(signedIn) // the user; the persistent token, kept between runs
             HomeKeys(app).flip()
         } else {
-            scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized()) // a code and a key; the view translates it
-        }
-    }
-
-    // a remote view's form: the password comes ciphered with the session's key, which only the remote host holds
-    private fun sync(formData: Map<String, Any?>) {
-        if (formData.containsKey("userName")) scope.userName = CoerceUtils.asString(formData["userName"])
-        if (formData.containsKey("password")) {
-            scope.password = app.b64Decipher(CoerceUtils.asString(formData["password"]) ?: "")
+            scope.error = ScopeError(1, Message.errorSigninUnrecognized()) // a code and a key; the view translates it
         }
     }
 }
 ```
 
-The **scope** is what a presenter shows: a simple mutable object holding the data its view paints, and the actions the view calls. Its fields are observed: assigning one a different value asks for a repaint; it also writes itself as JSON for the remote view, field by field, with no code per scope ([details](architecture-cube.md#scope)):
+The **scope** is what a presenter shows: a simple mutable object holding the data its view paints, and the events the view fires. Its fields are observed: assigning one a different value asks for a repaint; it also writes itself as JSON for the remote view, field by field, with no code per scope ([details](architecture-cube.md#scope)):
 
 ```kotlin
 class LoginScope : Scope() {
-    var userName: String? by field(null)
-    var password: String? by field(null, sent = false) // never sent to a remote view
-    var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
-    var loading: Boolean by field(false)
+    var userName: String? by prop(null)
+    var error: ScopeError<Message>? by prop(null) // the code and a key with its arguments; the view translates it
+    var loading: Boolean by prop(false)
 
-    /** Signs in with the user name and password the view put in this scope. */
-    var onEnter: Action = Action.NOOP
+    /** Signs in: a remote view sends the password ciphered with its connection's key, and the application deciphers it. */
+    val onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))
 }
 ```
 
-The view puts what the user typed in the scope and calls the action inside its own launch: `safeCall { scope.onEnter() }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
+The view calls the event with what the user typed, inside its own launch: `safeCall { scope.onEnter(userName, password) }`. A piece of the screen without navigation of its own — the Home's products and purchases panels, each cart row — is a **segment**: a smaller scope in a field of the owner's, with a view of its own and no presenter ([details](architecture-cube.md#segments)).
 
-Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`CubeTreePlace.ROOT`) is the application itself: it is not a step, but `RootPresenter.applyParameters` runs before the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**, as in the Java version: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `public/login`, `home`, …:
+Hierarchical navigation is done through **Places** and **CubeNavigation**. Each route is a sequence of steps. `ROOT` (`RootKeys.PLACE`, the place `public`) is a presenter like the others, `RootPresenter`, and the first step of every navigation (a navigation to the root alone goes on to the restricted area). The first level holds two **guard places**: `OPEN` (`OpenPresenter`) and `RESTRICTED` (`RestrictedPresenter`), with no scope and no view. `RESTRICTED` sends a user without a subject to `OPEN`; `OPEN` sends a signed-in user to `RESTRICTED`; each, as the deepest step, goes on to its area's screen (the home, the login). The screens' addresses are still `login`, `home`, …:
 
 | Route                     | Steps                            |
 |---------------------------|----------------------------------|
@@ -405,14 +390,14 @@ sequenceDiagram
     participant RootView as RootView
 
     Note over Root: applyParameters(deepest=false)
-    Root->>Intent: parentSlot = contentSlot (RootKeys)
+    Root->>Intent: withParentSlot(contentSlot) (RootKeys)
 
     Note over Intent: RestrictedPresenter (the guard) passes the slot through untouched
     Note over Home: applyParameters(deepest=true)
-    Home->>Intent: parentSlot (HomeKeys)
+    Home->>Intent: showInParent(scope) (HomeKeys)
     Intent-->>Home: contentSlot
     Home->>Root: contentSlot.setScope(homeScope)
-    Root->>Root: scope.content = homeScope
+    Root->>Root: scope.content = homeScope (the application's rootScope)
     Note over RootView: Recomposes: RenderSlot(scope.content) draws HomeView
 ```
 
@@ -429,7 +414,7 @@ The domain layer contains:
 
 Models and interfaces are shared across all platforms (`commonMain`); the repositories are implemented only on the server, on jOOQ, and are not served over HTTP ([ADR 0047](adr/0047-the-repositories-are-not-served-over-http.md)).
 
-The presentation never reaches the repositories: it runs the server's **actions** on `RootPresenter.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares thirteen (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductPriceUpdate` (`PUT /products/{productId}/price`, for the roles `ADMIN` and `MANAGER`), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction), and the session's: `SignInChallenge` (`POST /auth/challenge`), `SignIn` (`POST /auth/login`), `SessionResume` (`POST /auth/resume`), `SessionRenew` (`POST /auth/refresh`) and `SignOut` (`POST /auth/logout`), all public, and `SessionQuery` (`GET /session`) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. An action that only some roles may run names them in its contract and checks them first (`requireRole`): the caller (`StoreCaller`) carries the session's roles, and a screen offers it only to whoever holds one ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). A product's image is not an action: every view loads it from `GET /image/product/{productId}.png`. Every app holds an API session (`StoreSession`, `RootPresenter.session`), whose access token each action that is not public carries, and which renews it once when an action is refused for it ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)). A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
+The presentation never reaches the repositories: it runs the server's **actions** on `StoreApplication.actions`, through the helpers in `StoreActionCalls.kt` (`fetchProducts()`, `checkout(checkoutId, items)`, …). The actions are declared in `:store-api`, apart from the domain: each is a class with its contract as companion (`framework-api`), which says its method, its route under `/api`, its parameters, its answer and the errors it declares. The Store declares thirteen (`StoreApi.ALL`) — `ProductListQuery` (`GET /products`), `ProductQuery` (`GET /products/{productId}`), `ProductPricesQuery` (`GET /products/prices`), `ProductPriceUpdate` (`PUT /products/{productId}/price`, for the roles `ADMIN` and `MANAGER`), `PurchasesPageQuery` (`GET /purchases`), `ReceiptQuery` (`GET /purchases/{purchaseId}/receipt`) and `PurchaseCreate` (`POST /purchases`, in one transaction), and the session's: `SignInChallenge` (`POST /auth/challenge`), `SignIn` (`POST /auth/login`), `SessionResume` (`POST /auth/resume`), `SessionRenew` (`POST /auth/refresh`) and `SignOut` (`POST /auth/logout`), all public, and `SessionQuery` (`GET /session`) — answer structures of their own (`ProductItem`, `Receipt`, …), never entities, and always for the caller: the user comes from the session or the token, never from the request. An action that only some roles may run names them in its contract and checks them first (`requireRole`): the caller (`StoreCaller`) carries the session's roles, and a screen offers it only to whoever holds one ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). A product's image is not an action: every view loads it from `GET /image/product/{productId}.png`. Every app holds an API session (`StoreSession`, `StoreApplication.session`), whose access token each action that is not public carries, and which renews it once when an action is refused for it ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)). A failure is an `ApiException` with a `subject.NAME` code (`purchase.INVALID_ITEM`). The server does them in `StoreApiImpls` (`:store-api-impl`); inside it (the remote views) through a `LocalActionRunner`, from a client over HTTP through an `HttpActionRunner`. See [ADR 0043](adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0044](adr/0044-the-store-calls-actions.md), [ADR 0045](adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) and the [framework-api README](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.api/README.md).
 
 See [architecture-persistence.md](architecture-persistence.md) for details of the criteria-based repository pattern.
 
@@ -450,8 +435,8 @@ See [architecture-persistence.md](architecture-persistence.md) for details of th
 
 HTTP server based on **Javalin** (Java 21) with:
 
-- **HTTP API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), the products' images (`/image/product/{productId}.png`); the sign-in is made of actions too (`/api/auth/…`). The backend does not start without `security.jwt.secret`, unless `security.insecure = true` says it is a local run: then it makes a key at startup, and a restart signs everyone out
-- **Calls carried out once** — every call carries an `X-Request-Id`, and a write sent again gets the first one's answer ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [architecture-persistence.md](architecture-persistence.md))
+- **HTTP API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), the products' images (`/image/product/{productId}.png`); the sign-in is made of actions too (`/api/auth/…`). The tokens are signed with `security.jwt.secret`, or, without it, with the key the work directory keeps (`config/jwt.secret`, made on the first start; [ADR 0067](adr/0067-a-work-directory-keeps-its-own-key.md))
+- **Calls carried out once** — every write carries an `X-Request-Id`, and a write sent again, public or not, gets the first one's answer ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [architecture-persistence.md](architecture-persistence.md))
 - **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
 - **JWT** — authentication with access token + refresh token, sessions persisted in the database; a persistent token (30 days; random, not a JWT, kept by the server only as its SHA-256 in `EN_PERSISTENT_LOGIN`) opens a new session on the app's next run
@@ -482,41 +467,41 @@ See [architecture-cube-compose.md](architecture-cube-compose.md) for full detail
 ```mermaid
 graph TB
     EX[RuntimeException]
-    EX --> BE[BusinessException<br/>Business rule violated]
-    BE --> OE[OfflineException<br/>Server unavailable]
-    BE --> ICE[InvalidCartItemException<br/>Invalid cart item]
+    EX --> AE[ApiException<br/>An action's failure, by its code]
+    AE --> C1[api.SESSION_EXPIRED · api.UNAVAILABLE<br/>api.TOO_MANY_REQUESTS · purchase.INVALID_ITEM …]
     EX --> PNF[ProductNotFoundException<br/>Product not found]
     EX --> PUNF[PurchaseNotFoundException<br/>Purchase not found]
-    EX --> WPE[WrongParametersException<br/>Invalid parameters]
 
-    style OE fill:#ef5350,color:#fff
-    style ICE fill:#ef5350,color:#fff
-    style BE fill:#ffa726,color:#000
+    style AE fill:#ef5350,color:#fff
+    style C1 fill:#ffa726,color:#000
     style PNF fill:#ffa726,color:#000
     style PUNF fill:#ffa726,color:#000
-    style WPE fill:#78909c,color:#fff
 ```
+
+A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)` ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `UnauthenticatedException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes.
 
 ### Handling Strategy
 
 Errors are handled at **two levels**:
 
 1. **In the Presenter** — expected errors (failed login, database offline) are handled with friendly messages in the presenter's scope
-2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `RootPresenter.alertUnexpectedError()`, which sets the root scope's `errorMessage` to the text of its code for an action's failure (`ApiErrorMessages`, [ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), else to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
+2. **In the action's guard** — every action bound with `action { … }` / `actionOf { … }` catches what its body did not handle and hands it to `StoreApplication.alertUnexpectedError()`, which sets the root scope's `errorMessage` to the text of its code for an action's failure (`ApiErrorMessages`, [ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), else to `Message.errorUnexpectedWithCause(cause = …)` (`error.unexpected` when the cause has no message) — the view shows it in the user's language — and logs the stack trace; then it republishes the address (`app.updateHistory()`). The view's `safeCall` keeps a last `catch` for failures of the view's own code
 
 What a **remote client** gets wrong is neither: a message outside the protocol, an event code no action is bound to, a form value that does not convert or decipher are discarded by the remote host with a warning in its log, and the user sees no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). A navigation that fails is undone — the scope fields it changed given back, no presenter applied again — before whatever was asked for after it runs ([ADR 0040](adr/0040-a-failed-navigation-is-undone-not-walked-back.md), [ADR 0029](adr/0029-a-failed-navigation-ends-before-what-follows-it.md)).
 
 ```kotlin
-// Level 1: Specific handling in the Presenter (the body of scope.onBuy = action(1) { onBuy() }; simplified:
+// Level 1: Specific handling in the Presenter (the body bound by scope.onBuy.bind { onBuy() }; simplified:
 // the real one first reads the prices again and buys only at the total on the screen — ADR 0034)
 private suspend fun onBuy() {
     try {
         val purchaseId = cart.commit(app.subject!!)
         ReceiptKeys(app).apply { this.purchaseId = purchaseId }.flip()
-    } catch (caught: InvalidCartItemException) {
-        scope.error = ScopeError(1, Message.errorItemQuantityBelowOne())
-    } catch (caught: OfflineException) {
-        scope.error = ScopeError(4, Message.errorDatabaseOfflineRetry())
+    } catch (caught: ApiException) {
+        when (caught.error) {
+            PurchaseStructs.Error.INVALID_ITEM -> scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
+            Api.Error.UNAVAILABLE -> scope.error = ScopeError(4, Message.errorDatabaseOffline())
+            else -> throw caught
+        }
     }
 }
 
@@ -549,8 +534,9 @@ Each platform has an entry point that:
 sequenceDiagram
     participant Main as Entry Point
     participant Platform as Platform Config
-    participant App as RootPresenter
+    participant App as StoreApplication
     participant Keys as RootKeys
+    participant Root as RootPresenter
     participant Rs as RestrictedPresenter
     participant Op as OpenPresenter
     participant Compose as Compose Runtime
@@ -558,19 +544,19 @@ sequenceDiagram
     Main->>Platform: initializePlatform(baseUrl)
     Note over Platform: JSON, HTTP, Crypto,<br/>Scheduler
 
-    Main->>App: create RootPresenter()
+    Main->>App: create StoreApplication()
     Main->>App: ViewUpdateScheduler.initialize { app }
     Main->>Keys: app.launchNavigation { RootKeys(app).flip() }
-    Keys->>App: app.flip(CubeTreePlace.ROOT, intent) — no steps
-    App->>App: applyParameters(init=true, deepest=true):<br/>resumes the session (persistent token, once per run)
-    App->>Rs: RestrictedKeys(app, intent).flip() (redirect)
+    Keys->>App: app.flip(RootKeys.PLACE, intent) — the root alone
+    App->>Root: applyParameters(init=true, deepest=true):<br/>resumes the session (persistent token, once per run)
+    Root->>Rs: RestrictedKeys(app, intent).flip() (redirect)
     Rs->>Rs: Checks subject
     Rs->>Keys: HomeKeys(app, intent).flip() when there is one
     Rs->>Op: OpenKeys(app, intent).flip() when there is none
     Op->>Keys: LoginKeys(app, intent).flip() (deepest step)
 
     Main->>Compose: StoreApp(app)
-    Compose->>App: RenderSlot(app.scope) → RootView
+    Compose->>App: RenderSlot(app.rootScope) → RootView
 ```
 
 ---
@@ -608,9 +594,9 @@ sequenceDiagram
     LP->>LP: app.startSession(signedIn): the subject, the persistent token
 
     LP->>Keys: HomeKeys(app).flip()
-    Keys->>Nav: navigate().step(RESTRICTED).step(HOME).execute()
+    Keys->>Nav: app.flip(HOME): steps ROOT, RESTRICTED, HOME (its path)
 
-    Nav->>Nav: app.applyParameters() — offers the content slot
+    Nav->>Nav: RootPresenter — offers the content slot
     Nav->>Nav: RestrictedPresenter — there is a subject: goes on
     Nav->>HP: applyParameters(init=true, deepest=true)
     Note over HP: Creates CartManager; its panels are segments of HomeScope.<br/>Starts the products' load (a Delivery: app.fetchProducts() → GET /api/products),<br/>which runs off the turn once the navigation is accepted
@@ -649,7 +635,7 @@ sequenceDiagram
 | **Place**            | Navigation destination with id, name and presenter factory; declared by the keys class of the place (`CubeTreePlace`, child of the place of the keys it extends) |
 | **CubeIntent**       | Container of parameters (serializable) and attributes (ephemeral) for a navigation transaction |
 | **ScopeSlot**        | Functional callback through which a child presenter hands its scope to the parent |
-| **Action**           | An entry point of a presenter kept in a field of its scope (`Action`, `ActionOf`, `ActionOf2`), bound with a guard and, for remote views, an event code |
+| **Action**           | An entry point of a presenter kept in a field of its scope (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`), bound with a guard and, for remote views, an event code |
 | **Segment**          | A smaller scope that the owner creates and keeps in a field of its scope (a panel, a list row), with its own view and no presenter |
 | **Presenter**        | Controller that encapsulates a screen's presentation logic (plain Kotlin, no UI dependency) |
 | **Scope**            | What a presenter shows: a mutable object with the data its view paints, with one updater installed by whatever draws it (a change repaints that view), and serializable to JSON; the framework knows no views — each rendering technology keeps and releases its own |

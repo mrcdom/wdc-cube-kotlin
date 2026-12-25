@@ -1,16 +1,17 @@
 package br.com.wdc.store.nativeui.ios
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.security.PortableCryptoProvider
 import br.com.wdc.framework.commons.concurrent.IosScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.store.domain.security.IosCryptoProvider
-import br.com.wdc.store.nativeui.ios.theme.StoreColors
-import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.api.client.IosHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
+import br.com.wdc.store.nativeui.ios.theme.StoreColors
+import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.*
@@ -18,13 +19,13 @@ import platform.UIKit.*
 /**
  * Initializes platform services (serialization, HTTP transport, repositories).
  */
-private fun initializePlatform(baseUrl: String, accessToken: () -> String?): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, IosCryptoProvider(), accessToken)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
 }
 
 /**
@@ -34,14 +35,14 @@ private fun initializePlatform(baseUrl: String, accessToken: () -> String?): Act
 @OptIn(ExperimentalForeignApi::class)
 fun createRootViewController(baseUrl: String): UIViewController {
     // Initialize platform services
-    lateinit var app: IosNativeRootPresenter
-    val actions = initializePlatform(baseUrl) { app.session.accessToken }
+    lateinit var app: IosNativeStoreApplication
+    val actions = initializePlatform(baseUrl) { app.session }
 
     // Configure view utilities
     ViewUtils.baseUrl = baseUrl
 
     // Create the application (it holds the view catalog)
-    app = IosNativeRootPresenter(actions)
+    app = IosNativeStoreApplication(actions)
 
     // Create root ViewController
     val viewController = UIViewController()
@@ -53,7 +54,7 @@ fun createRootViewController(baseUrl: String): UIViewController {
 
     // Mount the root view: every other view is asked for by the view that holds its scope
     run {
-        val rv = app.viewOf(app.scope).rootView
+        val rv = app.viewOf(app.rootScope).rootView
         rv.translatesAutoresizingMaskIntoConstraints = false
         viewController.view.addSubview(rv)
 

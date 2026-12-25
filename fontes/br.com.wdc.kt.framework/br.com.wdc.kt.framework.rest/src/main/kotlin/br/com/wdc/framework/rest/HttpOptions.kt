@@ -1,8 +1,11 @@
 package br.com.wdc.framework.rest
 
 /**
- * CORS, through Javalin's plugin. The preflight (`OPTIONS`) is answered by the plugin, before the routes and
- * security. The methods and headers requested by the browser are accepted (Spring's `allowedMethods("*")`).
+ * The CORS policy that [Cors] applies: which origins may read the answers, with or without credentials. A request
+ * from the server's own origin passes untouched, and one from an origin not allowed is answered without the CORS
+ * headers. The preflight (`OPTIONS`) is answered before the routes and security, naming [allowMethods] and accepting
+ * the headers the browser asks for; an `OPTIONS` without a route answers 204. Each entry of [allowOrigins] is an
+ * origin ([Cors.refusalOf]).
  */
 class CorsOptions {
     internal val origins = ArrayList<String>()
@@ -14,8 +17,17 @@ class CorsOptions {
     /** Returns the request's origin as allowed — "any origin" with credentials. */
     var reflectClientOrigin: Boolean = false
 
-    /** `Access-Control-Max-Age`, in seconds; negative = not sent. */
-    var maxAge: Int = -1
+    /**
+     * `Access-Control-Max-Age`, in seconds: how long the browser keeps a preflight's answer, 10 minutes unless set.
+     * Negative = not sent (the browser's own default, 5 seconds in most).
+     */
+    var maxAge: Int = 600
+
+    /**
+     * `Access-Control-Allow-Methods`: the methods a preflight says the server takes, whatever the browser asked for. The
+     * routes still answer 405 to a method they do not take.
+     */
+    val allowMethods = arrayListOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
     /** Paths the rule applies to, in Javalin's format. */
     var path: String = "*"

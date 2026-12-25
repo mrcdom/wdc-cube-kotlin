@@ -10,20 +10,17 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ErrorIcon from '@mui/icons-material/Error'
 import InfoIcon from '@mui/icons-material/Info'
 import WarningIcon from '@mui/icons-material/Warning'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import {
+  AlertEmitter,
+  ConfirmEmitter,
+  type AlertState,
+  type ConfirmState,
+} from '@root/generated/contract/br/com/wdc/framework/cube/Dialogs'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeMessage } from '@root/i18n'
+import { messages, translate } from '@root/i18n'
 import type { MessageKey } from '@root/messages'
-
-// :: Events
-
-// of the confirmation: closing it any other way (Escape, a click outside) is no
-const ON_YES = 1
-const ON_NO = 2
-
-// of the alert: closed by its button or any other way
-const ON_CLOSE = 1
 
 const TITLE_ID = 'store-dialog-title'
 const MESSAGE_ID = 'store-dialog-message'
@@ -32,14 +29,13 @@ const paperSx = { borderRadius: toPx(StoreTokens.radius.md), minWidth: 320 }
 
 // :: Confirmation
 
-/** The framework's `ConfirmScope`: a question answered yes or no. */
-export type ConfirmScope = {
-  title?: ScopeMessage
-  message?: ScopeMessage
-}
+/**
+ * A question over the screen: "No" and "Yes", the answer the user gives being an event of its view. Closing it any
+ * other way (Escape, a click outside) is no.
+ */
+class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmState> {
+  readonly send = new ConfirmEmitter(this)
 
-/** A question over the screen: "No" and "Yes", the answer the user gives being an event of its view. */
-class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmScope> {
   override render() {
     const { scope } = this
     return (
@@ -67,27 +63,20 @@ class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmScope> {
   }
 
   readonly emitYes = () => {
-    bridge.submit(this.vsid, ON_YES)
+    this.send.onYes()
   }
 
   readonly emitNo = () => {
-    bridge.submit(this.vsid, ON_NO)
+    this.send.onNo()
   }
 }
 
-export const ConfirmView = BaseViewClass.FC(ConfirmViewClass, '3c7f1a9d5e20')
+export const ConfirmView = BaseViewClass.FC(ConfirmViewClass, ConfirmEmitter.CLASS_ID)
 
 // :: Alert
 
 /** The framework's `AlertSeverity`, by its name. */
 export type AlertSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR'
-
-/** The framework's `AlertScope`: a notice the user closes. */
-export type AlertScope = {
-  severity?: AlertSeverity
-  title?: ScopeMessage
-  message?: ScopeMessage
-}
 
 /** How each severity reads: its icon, its colour (a design token, or the theme's for a warning) and its own title. */
 const SEVERITIES: Record<AlertSeverity, { Icon: typeof InfoIcon; color: string; title: MessageKey }> = {
@@ -97,11 +86,14 @@ const SEVERITIES: Record<AlertSeverity, { Icon: typeof InfoIcon; color: string; 
   ERROR: { Icon: ErrorIcon, color: Colors.Error, title: 'dialog.alertTitleError' },
 }
 
-/** A notice over the screen, with its severity's icon and colour, closed by "OK". */
-class AlertViewClass extends BaseViewClass<ViewProps, AlertScope> {
+/** A notice over the screen, with its severity's icon and colour, closed by "OK" or any other way. */
+class AlertViewClass extends BaseViewClass<ViewProps, AlertState> {
+  readonly send = new AlertEmitter(this)
+
   override render() {
     const { scope } = this
-    const severity = SEVERITIES[scope.severity ?? 'INFO'] ?? SEVERITIES.INFO
+    // the contract types the severity as a string: a name this view does not know reads as INFO
+    const severity = SEVERITIES[(scope.severity ?? 'INFO') as AlertSeverity] ?? SEVERITIES.INFO
     const { Icon } = severity
     return (
       <Dialog
@@ -128,7 +120,7 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertScope> {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button variant="contained" color="primary" onClick={this.emitClose} autoFocus>
-            {messages.text('common.ok')}
+            {messages.text('alert.ok')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -136,8 +128,8 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertScope> {
   }
 
   readonly emitClose = () => {
-    bridge.submit(this.vsid, ON_CLOSE)
+    this.send.onClose()
   }
 }
 
-export const AlertView = BaseViewClass.FC(AlertViewClass, 'a1e27b04c9d6')
+export const AlertView = BaseViewClass.FC(AlertViewClass, AlertEmitter.CLASS_ID)

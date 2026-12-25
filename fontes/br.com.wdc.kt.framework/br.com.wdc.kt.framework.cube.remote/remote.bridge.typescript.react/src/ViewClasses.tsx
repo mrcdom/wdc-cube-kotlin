@@ -9,13 +9,13 @@ const ZERO_DEPS: React.DependencyList = []
 export abstract class BaseViewClass<P extends ViewProps, S> {
   vsid!: string
   scope!: S
-  binding!: ViewBinding
+  viewBinding!: ViewBinding
   initialized!: boolean
 
   abstract render(props: P, initial?: boolean): React.ReactNode
 
   protected forceUpdate() {
-    this.binding.forceUpdate()
+    this.viewBinding.forceUpdate()
   }
 
   static FC<P extends ViewProps, S>(ctor: new (props: P) => BaseViewClass<P, S>, viewId: string) {
@@ -27,10 +27,10 @@ export abstract class BaseViewClass<P extends ViewProps, S> {
       // oxlint-disable-next-line react-hooks/exhaustive-deps
       const memo = React.useMemo(() => new ctor(props), ZERO_DEPS)
 
-      const { scope, binding } = bridge.bindView<S>(props.vsid)
+      const { scope, viewBinding } = bridge.bindView<S>(props.vsid)
       memo.vsid = props.vsid
       memo.scope = scope
-      memo.binding = binding
+      memo.viewBinding = viewBinding
 
       if (memo.initialized) {
         return memo.render(props, false)

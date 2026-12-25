@@ -5,6 +5,12 @@ set -euo pipefail
 
 : "${STORE_JWT_SECRET:?STORE_JWT_SECRET is required}"
 
+proxies=""
+if [ -n "${STORE_TRUSTED_PROXIES:-}" ]; then
+  # "172.30.0.0/24,10.0.0.5" → ["172.30.0.0/24", "10.0.0.5"]
+  proxies="trustedProxies = [$(printf '%s' "$STORE_TRUSTED_PROXIES" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')]"
+fi
+
 peers=""
 if [ -n "${STORE_CLUSTER_PEERS:-}" ]; then
   # "ws://a:8080,ws://b:8080" → ["ws://a:8080", "ws://b:8080"]
@@ -20,6 +26,7 @@ reset = ${STORE_DB_RESET:-false}
 
 [server]
 port = 8080
+$proxies
 
 [security]
 jwt.secret = "$STORE_JWT_SECRET"

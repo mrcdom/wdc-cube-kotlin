@@ -26,7 +26,6 @@ import br.com.wdc.store.view.compose.theme.Primary
 import br.com.wdc.store.view.compose.theme.PrimaryContainer
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 
 @Composable
 fun LoginView(scope: LoginScope) {
@@ -35,7 +34,8 @@ fun LoginView(scope: LoginScope) {
 
     val loading = scope.loading
     var userName by remember { mutableStateOf(scope.userName ?: "") }
-    var password by remember { mutableStateOf(scope.password ?: "") }
+    // the password lives only in the field: the scope never keeps it
+    var password by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -89,7 +89,6 @@ fun LoginView(scope: LoginScope) {
                     value = password,
                     onValueChange = {
                         password = it
-                        scope.setSilently(scope::password, it)
                     },
                     label = { Text(messages.loginPassword()) },
                     modifier = Modifier.fillMaxWidth(),
@@ -98,7 +97,7 @@ fun LoginView(scope: LoginScope) {
                     enabled = !loading,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { safeCall { scope.onEnter() } })
+                    keyboardActions = KeyboardActions(onDone = { safeCall { scope.onEnter(userName, password) } })
                 )
 
                 val errorMessage = scope.error?.message
@@ -120,7 +119,7 @@ fun LoginView(scope: LoginScope) {
                 Spacer(Modifier.height(StoreTokens.Spacing.Xs.dp))
 
                 Button(
-                    onClick = { safeCall { scope.onEnter() } },
+                    onClick = { safeCall { scope.onEnter(userName, password) } },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(StoreTokens.Radius.Md.dp),
                     enabled = !loading,

@@ -19,7 +19,7 @@ object StoreApiImpls {
 
     /**
      * The implementations, checked against [StoreApi.ALL]. Each registry counts the sign-ins per client address on its
-     * own ([AddressRateLimit]): a REST API makes its own ([newInvoker]), as each server instance has its own count.
+     * own ([AddressRateLimit]); the server has one, in [invoker].
      */
     fun registry(): ApiRegistry<StoreCaller> = ApiRegistry<StoreCaller>().apply {
         ProductApiImpls.register(this)
@@ -29,15 +29,16 @@ object StoreApiImpls {
     }
 
     /**
-     * An invoker of its own registry: a write in one transaction of the persistence's [StoreTransactions] — the same
-     * service the REST API's writes use, so an action called over REST and one called inside the server are one and
-     * the same. It reads the service on each write.
+     * An invoker of its own registry, with its own count of sign-ins per address. A write runs in one transaction of
+     * the persistence's [StoreTransactions], the only one it runs in — the REST route opens none —, so an action called
+     * over REST and one called inside the server are one and the same. It reads the service on each write.
      */
-    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.getOrNull() }
+    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.get() }
 
     /**
-     * The invoker of the actions called inside the server (a remote view's): one for the process. Its calls have no
-     * client address, so the per-address count is never used.
+     * The server's invoker, one for the process: the REST API and the remote views call the actions through it, so a
+     * client address has one count of sign-ins whichever way it comes. A test server may serve one of its own
+     * ([newInvoker]), to count from zero.
      */
     val invoker: ApiInvoker<StoreCaller> by lazy { newInvoker() }
 }

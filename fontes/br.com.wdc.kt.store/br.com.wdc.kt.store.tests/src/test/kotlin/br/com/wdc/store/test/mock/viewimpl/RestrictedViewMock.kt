@@ -5,12 +5,12 @@ import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScop
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
 import java.util.Date
 
 class RestrictedViewMock(
-    app: RootPresenterMock,
+    app: StoreApplicationMock,
     scope: HomeScope,
 ) : AbstractViewMock<HomeScope>(app, scope) {
 

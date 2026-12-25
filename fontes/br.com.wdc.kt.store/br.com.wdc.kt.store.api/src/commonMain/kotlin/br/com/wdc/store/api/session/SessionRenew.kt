@@ -1,5 +1,6 @@
 package br.com.wdc.store.api.session
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
@@ -22,7 +23,9 @@ data class SessionRenew(val token: String) : ApiAction<SessionRenew.Outcome> {
 
     companion object Contract : ActionContract<SessionRenew, SignedIn, Outcome>(
         HttpMethod.POST, "/auth/refresh", "session", "Renews a session whose access token expired; the refresh token is replaced",
-        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS), public = true,
+        answer = answer(SignedIn), errors = listOf(SessionStructs.Error.INVALID_CREDENTIALS, Api.Error.TOO_MANY_REQUESTS), public = true,
+        // gives credentials: a copy runs again, and its one-time checks refuse it, instead of getting them back
+        keepsAnswer = false,
         description = "Answers a new access token and a new refresh token: the one sent stops being accepted. The new " +
             "session carries the user's roles and login as they are now.",
     ) {

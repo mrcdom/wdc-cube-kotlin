@@ -33,7 +33,7 @@ fun StoreLogoLarge() {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.LocalMall,
-                    contentDescription = messages.commonAppName(),
+                    contentDescription = messages.appName(),
                     modifier = Modifier.size(40.dp),
                     tint = Color.White
                 )
@@ -42,7 +42,7 @@ fun StoreLogoLarge() {
         Spacer(Modifier.height(StoreTokens.Spacing.Md.dp))
         Box {
             Text(
-                messages.commonAppName(),
+                messages.appName(),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -77,7 +77,7 @@ fun StoreLogoHeader(size: Dp = 36.dp, compact: Boolean = false) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.LocalMall,
-                    contentDescription = messages.commonAppName(),
+                    contentDescription = messages.appName(),
                     modifier = Modifier.size(size * 0.6f),
                     tint = Color.White
                 )
@@ -85,7 +85,7 @@ fun StoreLogoHeader(size: Dp = 36.dp, compact: Boolean = false) {
         }
         Box {
             Text(
-                messages.commonAppName(),
+                messages.appName(),
                 fontSize = if (compact) StoreTokens.FontSize.BodyLarge.sp else StoreTokens.FontSize.Title.sp,
                 lineHeight = if (compact) 18.sp else 22.sp,
                 fontWeight = FontWeight.Bold,

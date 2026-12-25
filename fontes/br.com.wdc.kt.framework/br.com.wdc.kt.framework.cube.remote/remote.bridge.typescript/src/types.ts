@@ -1,12 +1,15 @@
+/** An alert of the browser's view: its id (`CLIENT_ALERT_ID` for the bridge's own) and its text's arguments. */
+export type BrowserAlert = {
+  id: number
+  args?: string[]
+}
+
 /** The scope of the browser view (instance 0 of `BROWSER_VID`): the root of every screen. */
 export type BrowserScope = {
   contentViewId?: string
   submitting?: boolean
 
-  alertMessage?: {
-    id: number
-    args?: string[]
-  }
+  alertMessage?: BrowserAlert | null
 
   error?: {
     delay: number

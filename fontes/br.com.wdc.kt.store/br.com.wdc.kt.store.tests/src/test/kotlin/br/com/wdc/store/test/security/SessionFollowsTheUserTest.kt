@@ -1,17 +1,17 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.store.presentation.presenter.StoreSession
-import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.security.AuthenticationService
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
-import br.com.wdc.store.persistence.security.PasswordVerifiers
+import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -56,11 +56,11 @@ class SessionFollowsTheUserTest {
 
     @Test
     fun aRenewal_carriesTheRolesTheUserHasNow() = runBlocking {
-        val (access, refresh) = sessionOf("fulano")
+        val (access, refresh) = sessionOf("jdoe")
         assertEquals(setOf("CUSTOMER"), rolesOf(access))
 
         // changed behind the repository's back: the session is not ended, but its renewal reads the user again
-        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
 
         val renewed = assertNotNull(server.refresh(refresh))
         assertEquals(setOf("MANAGER"), rolesOf(renewed.accessToken))
@@ -70,12 +70,12 @@ class SessionFollowsTheUserTest {
     @Test
     fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
         val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
-        assertNotNull(session.signIn(userName = "fulano", password = "fulano"))
+        assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
         assertEquals(setOf("CUSTOMER"), session.roles)
 
-        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.FULANO_ID)).execute()
+        StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
 
-        assertTrue(session.renew(session.accessToken))
+        assertTrue(session.renew(session.accessToken!!))
         assertEquals(setOf("MANAGER"), session.roles)
         session.clear()
         assertEquals(emptySet<String>(), session.roles)
@@ -83,32 +83,32 @@ class SessionFollowsTheUserTest {
 
     @Test
     fun changingTheRolesOrTheLogin_endsTheUsersSessions() = runBlocking {
-        val (fulanoAccess, fulanoRefresh) = sessionOf("fulano")
-        val (beotranoAccess, _) = sessionOf("beotrano")
+        val (jdoeAccess, jdoeRefresh) = sessionOf("jdoe")
+        val (jroeAccess, _) = sessionOf("jroe")
 
         // a change of the name only: what the sessions decide with is the same, they go on
         val renamed = env.userRepo.update(
-            User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
+            User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
             null,
             User().apply { name = ProjectionValues.str },
         )
         assertTrue(renamed)
-        assertNotNull(rolesOf(fulanoAccess), "the name is not what a session decides with")
+        assertNotNull(rolesOf(jdoeAccess), "the name is not what a session decides with")
 
         val promoted = env.userRepo.update(
-            User().apply { id = DBReset.FULANO_ID; roles = "CUSTOMER,MANAGER" },
+            User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" },
             null,
             User().apply { roles = ProjectionValues.str },
         )
         assertTrue(promoted)
-        assertNull(rolesOf(fulanoAccess), "the access token no longer resolves")
-        assertNull(server.refresh(fulanoRefresh), "and the refresh token renews nothing")
-        assertEquals(setOf("CUSTOMER", "MANAGER"), rolesOf(sessionOf("fulano").first), "a new sign-in carries the new roles")
-        assertNotNull(rolesOf(beotranoAccess), "another user's session goes on")
+        assertNull(rolesOf(jdoeAccess), "the access token no longer resolves")
+        assertNull(server.refresh(jdoeRefresh), "and the refresh token renews nothing")
+        assertEquals(setOf("CUSTOMER", "MANAGER"), rolesOf(sessionOf("jdoe").first), "a new sign-in carries the new roles")
+        assertNotNull(rolesOf(jroeAccess), "another user's session goes on")
 
-        val (beforeRename, _) = sessionOf("beotrano")
+        val (beforeRename, _) = sessionOf("jroe")
         val loginChanged = env.userRepo.update(
-            User().apply { id = DBReset.BEOTRANO_ID; userName = "jane" },
+            User().apply { id = DBReset.JANE_ROE_ID; userName = "jane" },
             null,
             User().apply { userName = ProjectionValues.str },
         )
@@ -119,41 +119,41 @@ class SessionFollowsTheUserTest {
     @Test
     fun changingThePassword_endsTheUsersSessions_andOnlyTheirs() {
         runBlocking {
-            val (fulanoAccess, fulanoRefresh) = sessionOf("fulano")
-            val (beotranoAccess, _) = sessionOf("beotrano")
+            val (jdoeAccess, jdoeRefresh) = sessionOf("jdoe")
+            val (jroeAccess, _) = sessionOf("jroe")
 
             val (adminAccess, _) = sessionOf("admin")
             val changed = env.userRepo.update(
-                User().apply { id = DBReset.FULANO_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
+                User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
                 null,
                 User().apply { password = ProjectionValues.str },
             )
             assertTrue(changed)
 
-            assertNull(rolesOf(fulanoAccess), "the session made with the old password no longer resolves")
-            assertNull(server.refresh(fulanoRefresh), "and its refresh token renews nothing")
-            assertNotNull(rolesOf(beotranoAccess), "another user's session goes on")
+            assertNull(rolesOf(jdoeAccess), "the session made with the old password no longer resolves")
+            assertNull(server.refresh(jdoeRefresh), "and its refresh token renews nothing")
+            assertNotNull(rolesOf(jroeAccess), "another user's session goes on")
             assertNotNull(rolesOf(adminAccess), "and so does an admin's")
 
-            assertFailsWith<UnauthenticatedException> { env.loginAs("fulano", "fulano") }
-            assertNotNull(rolesOf(sessionOf("fulano", "n3w-password").first), "the user signs in again, with the new password")
+            assertFailsWith<UnauthenticatedException> { env.loginAs("jdoe", "jdoe") }
+            assertNotNull(rolesOf(sessionOf("jdoe", "n3w-password").first), "the user signs in again, with the new password")
         }
     }
 
     @Test
     fun anUpdateThatCarriesNoPassword_endsNoSession_evenWhenItProjectsOne() {
         runBlocking {
-            val (fulanoAccess, _) = sessionOf("fulano")
+            val (jdoeAccess, _) = sessionOf("jdoe")
 
             // the password marked but not given is left as it is (the repository never clears it): nothing changed
             val renamed = env.userRepo.update(
-                User().apply { id = DBReset.FULANO_ID; name = "John Q. Doe" },
+                User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
                 null,
                 User().apply { name = ProjectionValues.str; password = ProjectionValues.str },
             )
             assertTrue(renamed)
 
-            assertNotNull(rolesOf(fulanoAccess))
+            assertNotNull(rolesOf(jdoeAccess))
         }
     }
 

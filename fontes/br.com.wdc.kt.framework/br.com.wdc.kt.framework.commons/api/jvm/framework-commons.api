@@ -244,6 +244,18 @@ public final class br/com/wdc/framework/commons/log/Slf4jLogFactory : br/com/wdc
 	public fun create (Ljava/lang/String;)Lbr/com/wdc/framework/commons/log/Log;
 }
 
+public final class br/com/wdc/framework/commons/net/TrustedProxies {
+	public static final field Companion Lbr/com/wdc/framework/commons/net/TrustedProxies$Companion;
+	public fun <init> (Ljava/util/Collection;)V
+	public final fun clientAddress (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun contains (Ljava/lang/String;)Z
+	public final fun isEmpty ()Z
+}
+
+public final class br/com/wdc/framework/commons/net/TrustedProxies$Companion {
+	public final fun getNONE ()Lbr/com/wdc/framework/commons/net/TrustedProxies;
+}
+
 public abstract interface class br/com/wdc/framework/commons/serialization/ExtensibleObjectInput {
 	public abstract fun beginArray ()V
 	public abstract fun beginObject ()V

@@ -4,8 +4,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -19,9 +19,13 @@ object JwtUtil {
     private const val HEADER_JSON = """{"alg":"HS256","typ":"JWT"}"""
     private val ENCODED_HEADER = B64_ENC.encodeToString(HEADER_JSON.toByteArray(StandardCharsets.UTF_8))
 
-    fun create(sessionId: String, userId: Long, userName: String, ttl: Duration, secret: String): String {
+    /**
+     * A token for the session, expiring with it: its `exp` is the session's [expiresAt] cut to the second, so the
+     * token never outlives the session: it ends with it, or up to a second before it.
+     */
+    fun create(sessionId: String, userId: Long, userName: String, expiresAt: Instant, secret: String): String {
         val now = Instant.now()
-        val exp = now.plus(ttl)
+        val exp = expiresAt.truncatedTo(ChronoUnit.SECONDS)
 
         val payload = JsonObject()
         payload.addProperty("sid", sessionId)
@@ -57,7 +61,8 @@ object JwtUtil {
             val payload = JsonParser.parseString(payloadJson).asJsonObject
 
             val exp = payload.get("exp").asLong
-            if (Instant.now().epochSecond > exp) return null
+            // expired from its own second on, as the session from its instant
+            if (!Instant.now().isBefore(Instant.ofEpochSecond(exp))) return null
 
             Claims(
                 sessionId = if (payload.has("sid")) payload.get("sid").asString else null,

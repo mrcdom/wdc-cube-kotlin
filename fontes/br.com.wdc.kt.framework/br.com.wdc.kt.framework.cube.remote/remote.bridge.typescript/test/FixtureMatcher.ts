@@ -59,8 +59,8 @@ export class FixtureMatcher {
         const name = this.substituteText(key)
         if (name === 'scopes' && Array.isArray(value)) {
           this.matchScopes(value, actual[name], `${path}.scopes`)
-        } else if (name === 'releasedViews' && Array.isArray(value)) {
-          this.matchSet(value, actual[name], `${path}.releasedViews`)
+        } else if ((name === 'releasedViews' || name === 'activeViews') && Array.isArray(value)) {
+          this.matchSet(value, actual[name], `${path}.${name}`)
         } else {
           this.match(value, actual[name], `${path}.${name}`)
         }
@@ -90,10 +90,10 @@ export class FixtureMatcher {
 
   private matchScopes(expected: unknown[], actual: unknown, path: string) {
     if (!Array.isArray(actual)) fail(`${path}: expected scopes, was ${JSON.stringify(actual)}`)
-    const byId = new Map<string, unknown>(actual.map((it) => [(it as { id: string }).id, it]))
+    const byId = new Map<string, unknown>(actual.map((it) => [(it as { '#': string })['#'], it]))
     if (expected.length !== byId.size) fail(`${path}: expected ${expected.length} scopes, was ${[...byId.keys()]}`)
     for (const scope of expected) {
-      const id = this.substitute((scope as { id: unknown }).id) as string
+      const id = this.substitute((scope as { '#': unknown })['#']) as string
       const found = byId.get(id)
       if (found === undefined) fail(`${path}: no scope ${id} among ${[...byId.keys()]}`)
       this.match(scope, found, `${path}[${id}]`)

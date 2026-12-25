@@ -187,4 +187,24 @@ class QueryStringParserTest {
         val intent = parseQuery("emoji=%F0%9F%98%80")
         assertEquals("😀", intent.getParameterValue("emoji"))
     }
+
+    // -- Onto an intent that already holds the name --
+
+    @Test
+    fun aNameTheIntentAlreadyHolds_keepsItsValuesFirst_whateverTheirShape() {
+        for (held in listOf<Any>("a", listOf("a"), arrayOf("a"), intArrayOf(1))) {
+            val intent = CubeIntent()
+            intent.setParameter("x", held)
+            QueryStringParser.parse(intent, "x=b&x=c")
+            val first = if (held is IntArray) "1" else "a"
+            assertEquals(listOf(first, "b", "c"), intent.getParameterValue("x"), "held as ${held::class.simpleName}")
+        }
+    }
+
+    @Test
+    fun aNameReadManyTimes_keepsEveryValueInOrder() {
+        val query = (1..500).joinToString("&") { "x=$it" }
+        val intent = parseQuery(query)
+        assertEquals((1..500).map { it.toString() }, intent.getParameterValue("x"))
+    }
 }

@@ -7,7 +7,6 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
-import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.transaction.TransactionService
@@ -20,22 +19,24 @@ import kotlin.time.TimeSource
  *
  * 1. an action that is not [ActionContract.public] without a caller is [Api.Error.SESSION_EXPIRED]; a public one runs
  *    for nobody, whoever calls it;
- * 2. a write ([br.com.wdc.framework.api.HttpMethod.writes]) runs in a transaction (`required`) of the service
+ * 2. a write ([br.com.wdc.framework.api.HttpMethod.isWrite]) runs in a transaction (`required`) of the service
  *    [transactions] gives — all of it or nothing —; a read runs without one of its own, and so does a write whose
- *    implementation opens its own (`ownTransactions`, [ApiRegistry.on]). Without a service (a test with no
- *    persistence), it runs directly;
+ *    implementation opens its own (`ownTransactions`, [ApiRegistry.register]). The service is required: a write never runs
+ *    outside a transaction because one was not given;
  * 3. a failure leaves as an [ApiException]: the implementation's own as it is, when the action declares it or it is
- *    one of [Api.Error] — one it does not declare is the server's mistake, logged and [Api.Error.INTERNAL] —; the
- *    domain's turned into the item of [Api.Error] it means — the database out of reach is [Api.Error.UNAVAILABLE], an
- *    access the domain refuses [Api.Error.FORBIDDEN], a request it refuses [Api.Error.INVALID_INPUT] —; anything else
- *    is [Api.Error.INTERNAL], with the detail only in the log.
+ *    one of [Api.Error] the framework answers by itself (not [Api.Error.declaredByTheAction]) — any other is the
+ *    server's mistake, logged and [Api.Error.INTERNAL] —; the
+ *    domain's turned into the item of [Api.Error] it means, with the item's own text — an access the domain refuses
+ *    is [Api.Error.FORBIDDEN], a request it refuses [Api.Error.INVALID_INPUT] (the one that keeps the domain's
+ *    detail) —; the data out of reach ([DatabaseOutage]) is [Api.Error.UNAVAILABLE]; anything else is
+ *    [Api.Error.INTERNAL], with the detail only in the log.
  *
- * Served over REST, a write runs in the request's transaction, and [transactions] must give the same service as the
- * API's, so the invoker's joins it.
+ * The invoker is the only one that opens a transaction for an action, served over REST as well: the route opens
+ * none, so an implementation that opens its own (`ownTransactions`) runs in none, whoever calls it.
  */
 class ApiInvoker<P : Any>(
     private val registry: ApiRegistry<P>,
-    private val transactions: () -> TransactionService? = { null },
+    private val transactions: () -> TransactionService,
 ) {
     /** The contracts it does. */
     val contracts: List<ActionContract<*, *, *>> get() = registry.contracts
@@ -50,11 +51,12 @@ class ApiInvoker<P : Any>(
         val entry = registry.entry(contract)
         val start = TimeSource.Monotonic.markNow()
         if (!contract.public && caller == null) {
-            throw ApiException(Api.Error.SESSION_EXPIRED, "$contract needs a signed-in user")
+            throw ApiException(Api.Error.SESSION_EXPIRED)
         }
         val context = ApiContext(if (contract.public) null else caller, clientAddress)
-        val service = if (contract.method.writes && !entry.ownTransactions) transactions() else null
         val body = try {
+            // the service read here, inside: one that cannot be had is a failure of the call like any other
+            val service = if (contract.method.isWrite && !entry.ownTransactions) transactions() else null
             if (service == null) entry.impl(context, action) else service.required { entry.impl(context, action) }
         } catch (e: CancellationException) {
             throw e
@@ -64,25 +66,46 @@ class ApiInvoker<P : Any>(
         return Answer(body, context.answerHeaders, start.elapsedNow())
     }
 
-    internal fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
-        is ApiException -> if (e.error is Api.Error || e.error in contract.errors) e else {
-            // a failure the action does not declare is the server's mistake: the client is told it as one
-            LOG.error("$contract answered ${e.code}, which it does not declare", e)
-            ApiException(Api.Error.INTERNAL, cause = e)
-        }
-        is OfflineException -> ApiException(Api.Error.UNAVAILABLE, cause = e)
-        is AccessDeniedException -> ApiException(Api.Error.FORBIDDEN, e.message, cause = e)
-        is UnauthenticatedException -> ApiException(Api.Error.SESSION_EXPIRED, e.message, cause = e)
-        is TooManyRequestsException -> ApiException(
-            Api.Error.TOO_MANY_REQUESTS, e.message,
-            e.retryAfterSeconds?.let { mapOf("seconds" to it.toString()) } ?: emptyMap(), e,
+    internal fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException {
+        val failure = translated(contract, e)
+        val error = failure.error
+        if (error in contract.errors || (error is Api.Error && !error.declaredByTheAction)) return failure
+        // a failure the action does not declare is the server's mistake: the client is told it as one
+        LOG.error("$contract answered ${failure.code}, which it does not declare", e)
+        return ApiException(Api.Error.INTERNAL, cause = e)
+    }
+
+    private fun translated(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
+        is ApiException -> e
+        // the domain's failures go with the item's own text: the domain's may tell what the caller may not know. Only a
+        // request it refuses keeps its detail, which says what to change in it. The domain's text goes to the log
+        is AccessDeniedException -> refused(contract, e, ApiException(Api.Error.FORBIDDEN, cause = e))
+        is UnauthenticatedException -> ApiException(Api.Error.SESSION_EXPIRED, cause = e)
+        is TooManyRequestsException -> refused(
+            contract, e,
+            ApiException(
+                Api.Error.TOO_MANY_REQUESTS,
+                params = e.retryAfterSeconds?.let { mapOf("seconds" to it.toString()) } ?: emptyMap(),
+                cause = e,
+            ),
         )
-        is NotFoundException -> ApiException(Api.Error.NOT_FOUND, e.message, cause = e)
-        is InvalidRequestException -> ApiException(Api.Error.INVALID_INPUT, e.message, cause = e)
-        else -> {
+        is NotFoundException -> refused(contract, e, ApiException(Api.Error.NOT_FOUND, cause = e))
+        // the domain's detail says what to correct; with none, the code's own text
+        is InvalidRequestException ->
+            refused(contract, e, ApiException(Api.Error.INVALID_INPUT, e.message?.takeIf { it.isNotBlank() }, cause = e))
+        else -> if (DatabaseOutage.isOutage(e)) {
+            LOG.warn("$contract: the data is out of reach", e)
+            ApiException(Api.Error.UNAVAILABLE, cause = e)
+        } else {
             LOG.error("$contract failed", e)
             ApiException(Api.Error.INTERNAL, cause = e)
         }
+    }
+
+    /** A request the domain refused: a warning with its reason, without the stack, which says nothing more. */
+    private fun refused(contract: ActionContract<*, *, *>, e: Throwable, failure: ApiException): ApiException {
+        LOG.warn("$contract: ${e.message}")
+        return failure
     }
 
     private companion object {

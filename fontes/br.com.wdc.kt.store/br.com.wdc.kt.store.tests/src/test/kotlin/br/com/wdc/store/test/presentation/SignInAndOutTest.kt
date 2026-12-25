@@ -1,24 +1,26 @@
 package br.com.wdc.store.test.presentation
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ChallengeResult
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.ChallengeResult
+import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.store.presentation.StorageKeys
+import br.com.wdc.store.presentation.StoreApplication
+import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorConnectionFailed
+import br.com.wdc.store.presentation.i18n.errorConnection
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
-import br.com.wdc.store.presentation.i18n.errorSessionExpired
-import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
-import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
-import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
+import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.scripts.sgbd.DBReset
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
@@ -50,13 +52,13 @@ class SignInAndOutTest {
     private class UnreadableUsers(
         private val real: AuthenticationService,
         private val failure: () -> Throwable,
-    ) : AuthenticationService by real {
+    ) : AuthenticationService by real, IntentSignKeys by (real as IntentSignKeys) {
         override suspend fun challenge(userName: String): ChallengeResult = throw failure()
     }
 
     private val sessionStore = InMemoryClientStorage()
     private val persistentStore = InMemoryClientStorage()
-    private val apps = ArrayList<RootPresenterMock>()
+    private val apps = ArrayList<StoreApplicationMock>()
     private val users: AuthenticationService = AuthenticationService.BEAN.get()
 
     @AfterEach
@@ -65,17 +67,16 @@ class SignInAndOutTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp() = RootPresenterMock(sessionStore, persistentStore).also { apps += it }
+    private fun newApp() = StoreApplicationMock(sessionStore, persistentStore).also { apps += it }
 
-    private fun login(app: RootPresenterMock) = LoginViewMock.cast(app.getRootView()!!.contentView).scope
+    private fun login(app: StoreApplicationMock) = LoginViewMock.cast(app.getRootView()!!.contentView).scope
 
-    private fun home(app: RootPresenterMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
+    private fun home(app: StoreApplicationMock) = RestrictedViewMock.cast(app.getRootView()!!.contentView)
 
-    private suspend fun enter(app: RootPresenterMock, user: String, password: String) {
+    private suspend fun enter(app: StoreApplicationMock, user: String, password: String) {
         val login = login(app)
         login.userName = user
-        login.password = password
-        login.onEnter()
+        login.onEnter(login.userName, password)
     }
 
     @Test
@@ -91,10 +92,10 @@ class SignInAndOutTest {
                 enter(app, user, password)
 
                 assertEquals(1, login(app).error?.code, user)
-                assertEquals(Message.errorUserOrPasswordNotRecognized(), login(app).error?.message, user)
+                assertEquals(Message.errorSigninUnrecognized(), login(app).error?.message, user)
                 assertFalse(login(app).loading, "the attempt ended")
                 assertNull(app.subject)
-                assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+                assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
             }
         }
     }
@@ -117,10 +118,10 @@ class SignInAndOutTest {
             enter(app, "admin", "admin")
 
             assertEquals(5, login(app).error?.code)
-            assertEquals(Message.errorConnectionFailed(), login(app).error?.message)
+            assertEquals(Message.errorConnection(), login(app).error?.message)
             assertFalse(login(app).loading)
             assertNull(app.subject)
-            assertNull(app.scope.errorMessage, "the login tells it: no alert of an unexpected error besides")
+            assertNull(app.rootScope.errorMessage, "the login tells it: no alert of an unexpected error besides")
 
             // and once they can be read again, the same screen lets the user in
             AuthenticationService.BEAN.set(users)
@@ -137,8 +138,8 @@ class SignInAndOutTest {
             val app = newApp()
             LoginKeys(app).apply { sessionExpired = true }.flip()
 
-            assertEquals(7, login(app).error?.code)
-            assertEquals(Message.errorSessionExpired(), login(app).error?.message)
+            assertEquals(9, login(app).error?.code)
+            assertEquals(Message.errorSigninSessionEnded(), login(app).error?.message)
 
             val another = newApp()
             LoginKeys(another).flip()
@@ -158,7 +159,7 @@ class SignInAndOutTest {
             home(app).getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
             ProductViewMock.cast(home(app).contentView).scope.onAddToCart(2)
             assertEquals(2, home(app).scope.cartItemCount)
-            assertNotNull(sessionStore.get(HomePresenter.CART_KEY))
+            assertNotNull(sessionStore.get(StorageKeys.CART))
 
             home(app).scope.onExit()
             app.answer(true)
@@ -166,12 +167,12 @@ class SignInAndOutTest {
             assertNull(login(app).error, "signing out is no failure")
             assertNull(app.subject)
             assertNull(app.cart, "the cart went with the home")
-            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
-            assertNull(sessionStore.get(HomePresenter.CART_KEY))
+            assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
+            assertNull(sessionStore.get(StorageKeys.CART))
 
-            enter(app, "fulano", "fulano")
+            enter(app, "jdoe", "jdoe")
 
-            assertEquals(DBReset.FULANO_ID, app.subject!!.id)
+            assertEquals(DBReset.JOHN_DOE_ID, app.subject!!.id)
             assertEquals(app.subject!!.nickName, home(app).scope.nickName)
             assertNotEquals(adminsName, home(app).scope.nickName)
             assertEquals(0, home(app).scope.cartItemCount)
@@ -188,25 +189,26 @@ class SignInAndOutTest {
             LoginKeys(app).flip()
 
             // nobody signed in anymore: the user is already on the way to the login
-            app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
-            assertNull(app.scope.errorMessage)
+            val expired = ApiException(Api.Error.SESSION_EXPIRED)
+            app.alertUnexpectedError(log, "Unexpected error", expired)
+            assertNull(app.rootScope.errorMessage)
 
             enter(app, "admin", "admin")
-            app.alertUnexpectedError(log, "Unexpected error", UnauthenticatedException("HTTP 401"))
-            assertEquals(Message.errorUnexpectedWithCause(cause = "HTTP 401"), app.scope.errorMessage)
+            app.alertUnexpectedError(log, "Unexpected error", expired)
+            assertEquals(ApiErrorMessages.of(expired), app.rootScope.errorMessage)
         }
     }
 
     @Test
     fun aKeptTokenThatIsNoLongerGood_startsAtTheLogin_andIsForgotten() {
         runBlocking {
-            persistentStore.set(RootPresenter.AUTH_TOKEN_KEY, "not.a.token")
+            persistentStore.set(StorageKeys.AUTH_TOKEN, "not.a.token")
             val app = newApp()
             HomeKeys(app).flip()
 
             login(app)
             assertNull(app.subject)
-            assertNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY))
+            assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
         }
     }
 
@@ -215,14 +217,14 @@ class SignInAndOutTest {
         runBlocking {
             val first = newApp()
             LoginKeys(first).flip()
-            enter(first, "fulano", "fulano")
-            assertNotNull(persistentStore.get(RootPresenter.AUTH_TOKEN_KEY), "the sign-in leaves a token for the next run")
+            enter(first, "jdoe", "jdoe")
+            assertNotNull(persistentStore.get(StorageKeys.AUTH_TOKEN), "the sign-in leaves a token for the next run")
 
             // the next run: nothing asked, a new session for the same user
             val second = newApp()
             HomeKeys(second).flip()
 
-            assertEquals(DBReset.FULANO_ID, second.subject!!.id)
+            assertEquals(DBReset.JOHN_DOE_ID, second.subject!!.id)
             assertEquals("John Doe", home(second).scope.nickName)
             assertTrue(second.session.isOpen)
             assertNotEquals(first.session.accessToken, second.session.accessToken)

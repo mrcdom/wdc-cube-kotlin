@@ -7,7 +7,7 @@
 
 A repository is called from two places. **From a client** (Compose, native web, native apps), through the REST API: the user controls the client and can send any criterion, any projection, any entity. **From inside the server**, by the remote view's presenters: there the user cannot call a repository at all, only trigger what the presentation asks for.
 
-The Java version wraps every repository in a `SecuredXxxRepository` that checks permissions and ownership on every call, wherever it comes from. Inside the server that check guards against nothing the user can reach, and it made every repository call carry a security context and a second layer of code. The REST controllers also had permission strings per route (`data:all`, `Requires x:y`), which said who may call an endpoint but not which rows or fields of the answer they may see.
+One common design wraps every repository in a `SecuredXxxRepository` that checks permissions and ownership on every call, wherever it comes from. Inside the server that check guards against nothing the user can reach, and it makes every repository call carry a security context and a second layer of code. The REST controllers also had permission strings per route (`data:all`, `Requires x:y`), which said who may call an endpoint but not which rows or fields of the answer they may see.
 
 ## Decision
 
@@ -25,11 +25,11 @@ Specific rules that follow from it:
 
 - One place to review for "who sees what" per entity; a new entity needs a policy before it is exposed.
 - Code inside the server can read more than any user may see, so presenters of the remote view have to ask carefully. This is the price of removing the secured layer, accepted knowingly.
-- The C# and Java versions differ here on purpose; this record is the reason not to bring the secured repositories back.
+- This record is the reason not to bring the secured repositories back.
 
 ## Alternatives considered
 
-- **Secured repositories, as in Java.** Rejected by the maintainer: they add cognitive load and guard nothing a user can reach inside the server.
+- **Secured repositories.** Rejected by the maintainer: they add cognitive load and guard nothing a user can reach inside the server.
 - **Permission strings per route.** Replaced: they cannot express rows and fields.
 
 See [security-architecture.md](../security-architecture.md).

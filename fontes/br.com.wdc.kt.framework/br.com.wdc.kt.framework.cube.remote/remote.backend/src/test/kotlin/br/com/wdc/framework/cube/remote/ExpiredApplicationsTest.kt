@@ -8,6 +8,9 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
 import java.util.concurrent.Executors
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,22 +22,35 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** The smallest remote application: no places, an empty root scope. */
-internal class TestRemoteApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
-    class PageScope : Scope()
+    class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "0123456789ab"
+        }
+    }
 
     val page = PageScope()
 
-    override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "0123456789ab"), content = page)
+    override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
     val alerts = ArrayList<String>()
 
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         alerts += message
-        remote.browser.alertUnexpectedError(message)
+        remote.browser.alertUnexpectedError(logger, message, e)
     }
 
     override fun updateHistory() = remote.updateHistory()
+
+    /** Runs each time the presenters' derived fields are computed, before them: for the tests. */
+    @Volatile
+    var onCommitComputedState: () -> Unit = {}
+
+    override fun commitComputedState() {
+        onCommitComputedState()
+        super.commitComputedState()
+    }
 
     override fun release() {
         remote.release()
@@ -50,7 +66,7 @@ class ExpiredApplicationsTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::TestRemoteApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
 
     private val ids = mutableListOf<String>()
 
@@ -61,12 +77,20 @@ class ExpiredApplicationsTest {
 
     @Test
     fun aNewSession_goesWhereTheClientIs_byTheStartEvent_orElseByTheHandshake() {
-        val start = mapOf(RemoteBrowserPresenter.VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
+        val start = mapOf(RemoteBrowserPresenter.BROWSER_VSID to mapOf("p.path" to "#cart?sign=a"), "path" to "#home?sign=b")
         assertEquals("#cart?sign=a", RemoteApplicationRegistry.initialPath(start))
         // a client reconnecting to a session this host no longer has sends only its handshake
-        assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "#home?sign=b")))
-        assertNull(RemoteApplicationRegistry.initialPath(mapOf("ping" to true, "path" to "")))
+        assertEquals("#home?sign=b", RemoteApplicationRegistry.initialPath(mapOf("path" to "#home?sign=b")))
+        assertNull(RemoteApplicationRegistry.initialPath(mapOf("path" to "")))
         assertNull(RemoteApplicationRegistry.initialPath(emptyMap()))
+    }
+
+    @Test
+    fun aSessionThatSignsWithAnotherKeyThanItsRegistry_isRefused() {
+        // the id is checked with the registry's key, the session's addresses with its own: they must be one
+        val other = RemoteApplicationRegistry(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }
+        assertFailsWith<IllegalStateException> { other.getOrCreate("another-key", emptyMap()) }
+        assertNull(other.get("another-key"), "the registry keeps no session it refused")
     }
 
     @Test
@@ -101,6 +125,7 @@ class ExpiredApplicationsTest {
     fun pastItsLife_withASocket_itGetsMoreLife() {
         val app = newApp("expired-with-socket")
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
         }
         app.remote.expireMoment = System.currentTimeMillis() - 1
@@ -117,6 +142,7 @@ class ExpiredApplicationsTest {
         val app = newApp("expired-on-a-closed-socket")
         var open = true
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
             override val isOpen: Boolean get() = open
         }
@@ -130,6 +156,58 @@ class ExpiredApplicationsTest {
 
         assertNull(registry.get("expired-on-a-closed-socket"))
         assertNull(app.remote.wsSession)
+    }
+
+    /** A session that outlives its connection, as a signed-in user's. */
+    private class KeptApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+        override val remote = RemoteApplicationSupport(id, this, content = TestRemoteApplication.PageScope(), security = TEST_SECURITY)
+        override fun keepsSessionWithoutConnection() = true
+        override fun updateHistory() = remote.updateHistory()
+        override fun release() {
+            remote.release()
+            super.release()
+        }
+    }
+
+    @Test
+    fun theRegistrysLifeSpan_isTheLifeOfTheSessionsItMakes() {
+        for (lifeSpan in listOf(20.seconds, 10.minutes)) {
+            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val before = System.currentTimeMillis()
+            val app = registry.getOrCreate("lives-$lifeSpan", emptyMap())
+            try {
+                // from the moment it is made, and again from each message
+                fun assertLeft() {
+                    val left = app.remote.expireMoment - before
+                    assertTrue(left in lifeSpan.inWholeMilliseconds..lifeSpan.inWholeMilliseconds + 1_000, "$lifeSpan: $left ms")
+                }
+                assertLeft()
+                app.remote.extendLife()
+                assertLeft()
+            } finally {
+                app.release()
+            }
+        }
+        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).sessionLifeSpan)
+    }
+
+    @Test
+    fun aLifeSpanOfZero_keepsNoSessionWithoutItsConnection_evenOneTheApplicationWouldKeep() {
+        for ((lifeSpan, kept) in listOf(RemoteApplicationSupport.DEFAULT_LIFE_SPAN to true, Duration.ZERO to false)) {
+            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val app = registry.getOrCreate("kept-$kept", emptyMap())
+            try {
+                assertEquals(kept, registry.keepsWithoutConnection(app), "life span $lifeSpan")
+                // its socket closed: past the wait for its client, it is released unless it outlives its connection
+                app.remote.shortenLife()
+                app.remote.expireMoment = System.currentTimeMillis() - 1
+                registry.removeExpireds()
+                assertEquals(kept, registry.get("kept-$kept") != null, "life span $lifeSpan")
+            } finally {
+                registry.get("kept-$kept")?.release()
+            }
+        }
+        assertFailsWith<IllegalArgumentException> { registry.sessionLifeSpan = (-1).seconds }
     }
 
     @Test
@@ -169,20 +247,24 @@ class ExpiredApplicationsTest {
     }
 
     /** An application that cannot go anywhere: its first navigation fails. */
-    private class StuckApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+    private class StuckApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication, RootStep {
         var released = false
 
         override val remote = RemoteApplicationSupport(
             id = id,
             app = this,
-            vids = mapOf(TestRemoteApplication.PageScope::class to "0123456789ab"),
             content = TestRemoteApplication.PageScope(),
-        )
+        security = TEST_SECURITY,
+    )
 
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean =
-            throw IllegalStateException("nowhere to go")
+        /** What the host told of: the failure it met. */
+        var failure: Throwable? = null
 
-        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) = Unit
+        override suspend fun atTheRoot(initialization: Boolean): Unit = throw IllegalStateException("nowhere to go")
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            failure = e
+        }
 
         override fun release() {
             released = true
@@ -194,28 +276,19 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
         val made = ArrayList<StuckApplication>()
-        val stuck = RemoteApplicationRegistry { id -> StuckApplication(id).also { made += it } }
+        val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
 
-        // made by the handshake, it starts with the first message after it
-        val app = stuck.getOrCreate("fails-to-start", emptyMap()) as StuckApplication
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) = Unit
-        }
-        val clientKey = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair().public.encoded
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to 0.0,
-                "ping" to true,
-                "clientKey" to java.util.Base64.getEncoder().encodeToString(clientKey),
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
-        val failure = assertFailsWith<java.io.IOException> { app.remote.sendResponse(mapOf("requestId" to 1.0, "event" to emptyList<String>())) }
+        // made for the handshake, it starts with the first message after it
+        val client = TestClient(stuck)
+        val app = client.makeSession() as StuckApplication
+        val line = client.open()
+        assertTrue(client.hello())
+        assertTrue(!client.send(mapOf("requestId" to 1.0, "event" to emptyList<String>())), "the message was not carried out")
 
-        assertEquals("nowhere to go", failure.cause?.message)
+        assertEquals("nowhere to go", assertNotNull(app.failure).cause?.message)
+        assertEquals(listOf(RemoteProtocol.CLOSE_SESSION_NOT_MADE), line.closes.toList(), "its page connects again to make it")
         assertTrue(made.single().released)
-        assertNull(stuck.get("fails-to-start"))
+        assertNull(stuck.get(client.appId))
         assertEquals(0, stuck.activeSessionCount)
     }
 }

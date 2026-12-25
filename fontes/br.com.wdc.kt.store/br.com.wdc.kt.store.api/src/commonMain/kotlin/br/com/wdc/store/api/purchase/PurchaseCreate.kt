@@ -29,7 +29,10 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
     /** A checkout: what to buy, under an id the client chose for this attempt. */
     @ApiDoc("A checkout: the lines to buy, under an id the client chose for this attempt")
     data class Checkout(
-        @ApiDoc("The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase")
+        @ApiDoc(
+            "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase",
+            pattern = "^[A-Za-z0-9_-]{1,64}$",
+        )
         val checkoutId: String,
         @ApiDoc("What to buy") val lines: List<PurchaseLine>,
     ) {
@@ -41,24 +44,29 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
 
             override fun write(out: ExtensibleObjectOutput, value: Checkout) {
                 out.beginObject()
-                out.name("checkoutId").value(value.checkoutId)
+                out.name("checkoutId").value(Codecs.required(value.checkoutId, "checkoutId", WHAT))
                 out.name("lines")
                 lineList.write(out, value.lines)
                 out.endObject()
             }
 
             override fun read(input: ExtensibleObjectInput): Checkout {
-                val fields = CodecFields(input, "a checkout", mapOf("lines" to lineList))
-                return Checkout(fields.string("checkoutId"), fields.nested("lines"))
+                val fields = CodecFields(input, WHAT, mapOf("lines" to lineList))
+                return Checkout(fields.requiredString("checkoutId"), fields.nested("lines"))
             }
+
+            private const val WHAT = "the checkout"
         }
     }
 
     /** A line of a purchase: a product and how many of it. The price is not sent: it is what the product costs then. */
-    @ApiDoc("A line of a purchase: a product and how many of it; the price is what the product costs when it is recorded")
+    @ApiDoc(
+        "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it " +
+            "costs when the purchase is recorded",
+    )
     data class PurchaseLine(
         @ApiDoc("The product") val productId: Long,
-        @ApiDoc("How many, at least 1") val quantity: Int,
+        @ApiDoc("How many, at least 1", minimum = "1") val quantity: Int,
     ) {
         companion object Codec : JsonCodec<PurchaseLine> {
             override fun write(out: ExtensibleObjectOutput, value: PurchaseLine) {
@@ -69,7 +77,7 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
             }
 
             override fun read(input: ExtensibleObjectInput): PurchaseLine {
-                val fields = CodecFields(input, "a purchase line")
+                val fields = CodecFields(input, "a line of the checkout")
                 return PurchaseLine(fields.long("productId"), fields.int("quantity"))
             }
         }
@@ -81,7 +89,7 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
         answer = answer(Codecs.LONG),
         errors = listOf(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND),
     ) {
-        private val checkout = body(Checkout, typeOf<Checkout>(), "What to buy, under the checkout's id")
+        private val checkout = body(Checkout, typeOf<Checkout>(), "The checkout: its id and the lines to buy")
 
         override fun write(request: ActionRequest, action: PurchaseCreate) = request.body(checkout, action.checkout)
 

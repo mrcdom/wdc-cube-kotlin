@@ -4,7 +4,7 @@ import br.com.wdc.store.i18n.productAddToCart
 import br.com.wdc.store.i18n.productBack
 import br.com.wdc.store.i18n.productChangePrice
 import br.com.wdc.store.i18n.productNewPrice
-import br.com.wdc.store.i18n.productQuantity
+import br.com.wdc.store.i18n.cartQuantity
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Typeface
 import android.text.InputType
@@ -16,11 +16,11 @@ import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 
-class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
+class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
 
     private lateinit var imageView: ImageView
     private lateinit var nameLabel: TextView
@@ -148,7 +148,7 @@ class ProductViewAndroid(app: AndroidNativeRootPresenter, scope: ProductScope) :
                                 gravity = Gravity.CENTER_VERTICAL
                             }) {
                                 textView {
-                                    text = messages.productQuantity()
+                                    text = messages.cartQuantity()
                                     textSize = StoreTokens.FontSize.Body.toFloat()
                                     setTypeface(null, Typeface.BOLD)
                                     setTextColor(StoreColors.OnSurface)

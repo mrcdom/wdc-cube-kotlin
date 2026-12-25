@@ -1,9 +1,14 @@
 public final class br/com/wdc/framework/api/ActionAnswer {
+	public static final field Companion Lbr/com/wdc/framework/api/ActionAnswer$Companion;
 	public fun <init> (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;)V
-	public final fun getBytes ()Z
 	public final fun getCodec ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun getType ()Lkotlin/reflect/KType;
-	public final fun getVoid ()Z
+	public final fun isBytes ()Z
+	public final fun isNone ()Z
+}
+
+public final class br/com/wdc/framework/api/ActionAnswer$Companion {
+	public final fun none ()Lbr/com/wdc/framework/api/ActionAnswer;
 }
 
 public final class br/com/wdc/framework/api/ActionBody {
@@ -15,8 +20,8 @@ public final class br/com/wdc/framework/api/ActionBody {
 
 public abstract class br/com/wdc/framework/api/ActionContract {
 	public static final field Companion Lbr/com/wdc/framework/api/ActionContract$Companion;
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;Z)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected final fun body (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionBody;
 	public static synthetic fun body$default (Lbr/com/wdc/framework/api/ActionContract;Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/ActionBody;
 	public final fun error (Ljava/lang/String;)Lbr/com/wdc/framework/api/ApiError;
@@ -24,6 +29,7 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 	public final fun getBody ()Lbr/com/wdc/framework/api/ActionBody;
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getErrors ()Ljava/util/List;
+	public final fun getKeepsAnswer ()Z
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getParams ()Ljava/util/List;
 	public final fun getPublic ()Z
@@ -44,15 +50,15 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 public final class br/com/wdc/framework/api/ActionContract$Companion {
 }
 
-public final class br/com/wdc/framework/api/ActionContractKt {
-	public static final fun noAnswer ()Lbr/com/wdc/framework/api/ActionAnswer;
-}
-
 public abstract class br/com/wdc/framework/api/ActionParam {
 	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/api/ParamLocation;Lbr/com/wdc/framework/api/ParamType;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun atLeast (Ljava/lang/Number;)Lbr/com/wdc/framework/api/ActionParam;
+	public final fun atMost (Ljava/lang/Number;)Lbr/com/wdc/framework/api/ActionParam;
 	public final fun getDoc ()Ljava/lang/String;
 	public final fun getLocation ()Lbr/com/wdc/framework/api/ParamLocation;
 	public fun getMany ()Z
+	public final fun getMaximum ()Ljava/lang/Number;
+	public final fun getMinimum ()Ljava/lang/Number;
 	public final fun getName ()Ljava/lang/String;
 	public abstract fun getRequired ()Z
 	public final fun getType ()Lbr/com/wdc/framework/api/ParamType;
@@ -82,21 +88,26 @@ public abstract interface class br/com/wdc/framework/api/ActionTransport {
 }
 
 public final class br/com/wdc/framework/api/Api {
+	public static final field CLIENT_ID_HEADER Ljava/lang/String;
+	public static final field CLIENT_ID_MAX_LENGTH I
 	public static final field INSTANCE Lbr/com/wdc/framework/api/Api;
 	public static final field REQUEST_ID_HEADER Ljava/lang/String;
 	public static final field SERVER_TIMING_HEADER Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/Api$Error : java/lang/Enum, br/com/wdc/framework/api/ApiError {
+	public static final field Companion Lbr/com/wdc/framework/api/Api$Error$Companion;
 	public static final field FORBIDDEN Lbr/com/wdc/framework/api/Api$Error;
 	public static final field INTERNAL Lbr/com/wdc/framework/api/Api$Error;
 	public static final field INVALID_INPUT Lbr/com/wdc/framework/api/Api$Error;
+	public static final field IN_PROGRESS Lbr/com/wdc/framework/api/Api$Error;
 	public static final field METHOD_NOT_ALLOWED Lbr/com/wdc/framework/api/Api$Error;
 	public static final field NOT_FOUND Lbr/com/wdc/framework/api/Api$Error;
 	public static final field SESSION_EXPIRED Lbr/com/wdc/framework/api/Api$Error;
 	public static final field TOO_MANY_REQUESTS Lbr/com/wdc/framework/api/Api$Error;
 	public static final field UNAVAILABLE Lbr/com/wdc/framework/api/Api$Error;
 	public fun getCode ()Ljava/lang/String;
+	public final fun getDeclaredByTheAction ()Z
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public fun getMessage ()Ljava/lang/String;
 	public synthetic fun getName ()Ljava/lang/String;
@@ -104,6 +115,10 @@ public final class br/com/wdc/framework/api/Api$Error : java/lang/Enum, br/com/w
 	public fun getSubject ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/api/Api$Error;
 	public static fun values ()[Lbr/com/wdc/framework/api/Api$Error;
+}
+
+public final class br/com/wdc/framework/api/Api$Error$Companion {
+	public final fun ofStatus (I)Lbr/com/wdc/framework/api/Api$Error;
 }
 
 public abstract interface class br/com/wdc/framework/api/ApiAction {
@@ -121,11 +136,14 @@ public final class br/com/wdc/framework/api/ApiAnswer {
 }
 
 public final class br/com/wdc/framework/api/ApiCall {
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZ)V
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAcceptsBytes ()Z
+	public final fun getAccessToken ()Ljava/lang/String;
 	public final fun getBody ()Ljava/lang/String;
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getPublic ()Z
+	public final fun getRequestId ()Ljava/lang/String;
 	public final fun getUri ()Ljava/lang/String;
 }
 
@@ -184,6 +202,21 @@ public final class br/com/wdc/framework/api/ApiReply {
 	public final fun header (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public abstract interface class br/com/wdc/framework/api/ApiSession {
+	public static final field Companion Lbr/com/wdc/framework/api/ApiSession$Companion;
+	public abstract fun getAccessToken ()Ljava/lang/String;
+	public fun renew (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/ApiSession$Companion {
+	public final fun bearer (Ljava/lang/String;)Lbr/com/wdc/framework/api/ApiSession;
+	public final fun getANONYMOUS ()Lbr/com/wdc/framework/api/ApiSession;
+}
+
+public final class br/com/wdc/framework/api/ApiSession$DefaultImpls {
+	public static fun renew (Lbr/com/wdc/framework/api/ApiSession;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class br/com/wdc/framework/api/ApiTiming {
 	public static final field Companion Lbr/com/wdc/framework/api/ApiTiming$Companion;
 	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -217,13 +250,14 @@ public final class br/com/wdc/framework/api/Codecs {
 	public final fun isNull (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun nullable (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
+	public final fun required (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framework/api/ActionRunner {
 	public static final field Companion Lbr/com/wdc/framework/api/HttpActionRunner$Companion;
 	public static final field DEFAULT_BASE_PATH Ljava/lang/String;
-	public fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -237,7 +271,7 @@ public final class br/com/wdc/framework/api/HttpMethod : java/lang/Enum {
 	public static final field POST Lbr/com/wdc/framework/api/HttpMethod;
 	public static final field PUT Lbr/com/wdc/framework/api/HttpMethod;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getWrites ()Z
+	public final fun isWrite ()Z
 	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/api/HttpMethod;
 	public static fun values ()[Lbr/com/wdc/framework/api/HttpMethod;
 }
@@ -272,6 +306,94 @@ public final class br/com/wdc/framework/api/ParamType$Companion {
 
 public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc : java/lang/annotation/Annotation {
 	public abstract fun example ()Ljava/lang/String;
+	public abstract fun maximum ()Ljava/lang/String;
+	public abstract fun minimum ()Ljava/lang/String;
+	public abstract fun pattern ()Ljava/lang/String;
 	public abstract fun value ()Ljava/lang/String;
+}
+
+public abstract interface class br/com/wdc/framework/api/security/CryptoProvider {
+	public static final field Companion Lbr/com/wdc/framework/api/security/CryptoProvider$Companion;
+	public abstract fun hmacSha256 ([B[B)[B
+	public abstract fun md5 ([B)[B
+	public abstract fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/CryptoProvider$Companion {
+	public final fun getBEAN ()Lbr/com/wdc/framework/commons/util/AtomicRef;
+}
+
+public final class br/com/wdc/framework/api/security/JceCryptoProvider : br/com/wdc/framework/api/security/CryptoProvider {
+	public fun <init> ()V
+	public fun hmacSha256 ([B[B)[B
+	public fun md5 ([B)[B
+	public fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/PasswordUtil {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/security/PasswordUtil;
+	public final fun hashPassword (Ljava/lang/String;Lbr/com/wdc/framework/api/security/CryptoProvider;)Ljava/lang/String;
+	public static synthetic fun hashPassword$default (Lbr/com/wdc/framework/api/security/PasswordUtil;Ljava/lang/String;Lbr/com/wdc/framework/api/security/CryptoProvider;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/security/PasswordVerifiers {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/security/PasswordVerifiers;
+	public final fun fromDigest (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun fromDigest$default (Lbr/com/wdc/framework/api/security/PasswordVerifiers;Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+	public final fun fromPassword (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun fromPassword$default (Lbr/com/wdc/framework/api/security/PasswordVerifiers;Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/security/PortableCryptoProvider : br/com/wdc/framework/api/security/CryptoProvider {
+	public fun <init> ()V
+	public fun hmacSha256 ([B[B)[B
+	public fun md5 ([B)[B
+	public fun sha256 ([B)[B
+}
+
+public final class br/com/wdc/framework/api/security/Scram {
+	public static final field Companion Lbr/com/wdc/framework/api/security/Scram$Companion;
+	public static final field MAX_ITERATIONS I
+	public static final field MIN_ITERATIONS I
+	public fun <init> (Lbr/com/wdc/framework/api/security/CryptoProvider;)V
+	public final fun clientKey ([B)[B
+	public final fun clientProof ([BLjava/lang/String;)[B
+	public final fun respond (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lbr/com/wdc/framework/api/security/Scram$ClientResponse;
+	public final fun saltedPassword (Ljava/lang/String;[BI)[B
+	public final fun serverKey ([B)[B
+	public final fun serverSignature ([BLjava/lang/String;)[B
+	public final fun storedKey ([B)[B
+	public final fun verifier (Ljava/lang/String;[BI)Lbr/com/wdc/framework/api/security/ScramVerifier;
+	public final fun verifyProof (Lbr/com/wdc/framework/api/security/ScramVerifier;Ljava/lang/String;[B)Z
+}
+
+public final class br/com/wdc/framework/api/security/Scram$ClientResponse {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getExpectedServerSignature ()Ljava/lang/String;
+	public final fun getProof ()Ljava/lang/String;
+	public final fun serverIsAuthentic (Ljava/lang/String;)Z
+}
+
+public final class br/com/wdc/framework/api/security/Scram$Companion {
+	public final fun authMessage (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun constantTimeEquals ([B[B)Z
+	public final fun current ()Lbr/com/wdc/framework/api/security/Scram;
+}
+
+public final class br/com/wdc/framework/api/security/ScramVerifier {
+	public static final field Companion Lbr/com/wdc/framework/api/security/ScramVerifier$Companion;
+	public static final field DEFAULT_ITERATIONS I
+	public static final field MECHANISM Ljava/lang/String;
+	public static final field SALT_SIZE I
+	public fun <init> (I[B[B[B)V
+	public final fun encode ()Ljava/lang/String;
+	public final fun getIterations ()I
+	public final fun getSalt ()[B
+	public final fun getServerKey ()[B
+	public final fun getStoredKey ()[B
+}
+
+public final class br/com/wdc/framework/api/security/ScramVerifier$Companion {
+	public final fun parse (Ljava/lang/String;)Lbr/com/wdc/framework/api/security/ScramVerifier;
 }
 

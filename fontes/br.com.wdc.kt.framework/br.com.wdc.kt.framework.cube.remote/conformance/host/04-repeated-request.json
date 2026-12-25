@@ -2,44 +2,43 @@
   "description": "A request runs once. One sent again — the client sends anew, on a new socket, what it saw no answer to — is not read again, and gets no answer of its own. The handshake of the same page says the last request the client saw answered; the host answers with the last one it ran, so the client drops those from its queue. A handshake with -1 that does not say whether its page is new (06) is taken for a new page, which counts from the start again. The answer to a handshake carries every view, changed or not: what the host sent to the socket before may never have arrived.",
   "steps": [
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": { "requestId": -1, "scopes": "$absent" }
     },
     {
       "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
       "expect": {
         "requestId": 0,
-        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "id": "${counter}", "count": 0 }]
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
       }
     },
     {
       "send": { "requestId": 1, "event": ["${counter}:1"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 1 }] }
+      "expect": { "requestId": 1, "scopes": [{ "#": "${counter}", "count": 1 }] }
     },
     {
       "send": { "requestId": 2, "event": ["${counter}:1"] },
-      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 2 }] }
+      "expect": { "requestId": 2, "scopes": [{ "#": "${counter}", "count": 2 }] }
     },
     {
-      "send": { "requestId": 1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": 1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": {
         "requestId": 2,
-        "ping": true,
-        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "${counter}" }, { "id": "${counter}", "count": 2 }]
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "${counter}" }, { "#": "${counter}", "count": 2 }]
       }
     },
     { "send": { "requestId": 2, "event": ["${counter}:1"] }, "expectNothing": true },
     {
       "send": { "requestId": 3, "event": ["${counter}:1"] },
-      "expect": { "requestId": 3, "scopes": [{ "id": "${counter}", "count": 3 }] }
+      "expect": { "requestId": 3, "scopes": [{ "#": "${counter}", "count": 3 }] }
     },
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
-      "expect": { "requestId": -1, "ping": true }
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "requestId": -1 }
     },
     {
       "send": { "requestId": 0, "event": ["${counter}:1"] },
-      "expect": { "requestId": 0, "scopes": [{ "id": "${counter}", "count": 4 }] }
+      "expect": { "requestId": 0, "scopes": [{ "#": "${counter}", "count": 4 }] }
     }
   ]
 }

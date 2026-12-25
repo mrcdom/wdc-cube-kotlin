@@ -23,6 +23,13 @@ class ApiCall(
     val public: Boolean,
     /** The answer is bytes (`Accept: application/octet-stream`), not JSON. */
     val acceptsBytes: Boolean,
+    /** The session's access token, to send as `Authorization: Bearer`; `null` on a public call, or with no session. */
+    val accessToken: String? = null,
+    /**
+     * The id of the call, to send as [Api.REQUEST_ID_HEADER] on a write: made once per call, so the call sent again
+     * after a renewal is the same call. `null`: the transport makes one.
+     */
+    val requestId: String? = null,
 )
 
 /** What a call answered: its status, its body as bytes and its headers. */
@@ -38,9 +45,8 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 }
 
 /**
- * Sends a call to the server. The transport owns the credentials: it sends the session's token on a call that is not
- * [ApiCall.public], renews the token once when it is refused (401), sends `X-Request-Id` on a write — the same on a
- * retry — and throws when no answer came.
+ * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one,
+ * [ApiCall.requestId] as `X-Request-Id` on a write, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
  */
 interface ActionTransport {
     suspend fun send(call: ApiCall): ApiAnswer
@@ -51,9 +57,13 @@ interface ActionTransport {
  * values, the body as JSON, the answer read through the action's codec and its outcome made of the reply, with the
  * server's time (`Server-Timing`) and the call's.
  *
+ * A call that is not public goes with the [session]'s access token. One the server refuses as expired
+ * (`api.SESSION_EXPIRED`) asks the session to renew it, once, and goes again with the new one; refused again, or with
+ * no renewal, it fails as it was answered.
+ *
  * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
- * error when the action declares the code or it is one of [Api.Error]. A failure without a code — the server's
- * pipeline answered before the action (a refused token, the per-minute limit) — is the [Api.Error] of its status.
+ * error when the action declares the code or it is one of [Api.Error]. The framework's server gives every failure a
+ * code; one without — a proxy, or a server of another make — is the [Api.Error] whose status it has.
  * Any other failure is the server's mistake, or a mismatch between the two ends: a code the action does not declare,
  * or a failure without a code of no [Api.Error] status, is [Api.Error.INTERNAL], with what came in its message, for the
  * log; a gateway's answer without a code (502, 504) is [Api.Error.UNAVAILABLE]. A success whose body is not what the
@@ -62,6 +72,8 @@ interface ActionTransport {
 class HttpActionRunner(
     private val transport: ActionTransport,
     private val basePath: String = DEFAULT_BASE_PATH,
+    /** The application's session, asked at each call: its holder may make it after the runner. */
+    private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
 ) : ActionRunner {
 
     override suspend fun <O> run(action: ApiAction<O>): O {
@@ -70,9 +82,17 @@ class HttpActionRunner(
         contract.validate()
         val request = ActionRequest()
         contract.write(request, action)
-        val call = ApiCall(contract.method, basePath + request.uri(contract.route), request.bodyJson, contract.public, contract.answer.bytes)
+        val uri = basePath + request.uri(contract.route)
+        // one id for the call, the one sent again after a renewal too: the server carries a write out once
+        val requestId = if (contract.method.isWrite) newRequestId() else null
+        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.isBytes, token, requestId)
         val start = TimeSource.Monotonic.markNow()
-        val answer = transport.send(call)
+        val current = session()
+        val token = if (contract.public) null else current.accessToken
+        var answer = transport.send(callWith(token))
+        if (token != null && answer.status == Api.Error.SESSION_EXPIRED.status && sessionExpired(answer) && current.renew(token)) {
+            answer = transport.send(callWith(current.accessToken))
+        }
         val total = start.elapsedNow()
         if (answer.status !in 200..299) throw failure(contract, answer)
         val body = bodyOf(contract, answer)
@@ -83,8 +103,8 @@ class HttpActionRunner(
     private fun bodyOf(contract: ActionContract<*, *, *>, answer: ApiAnswer): Any? {
         val codec = contract.answer.codec
         return when {
-            contract.answer.bytes -> answer.body
-            contract.answer.void -> Unit
+            contract.answer.isBytes -> answer.body
+            contract.answer.isNone -> Unit
             answer.status == 204 || answer.body.isEmpty() -> {
                 check(codec is Codecs.Nullable<*>) { "$contract answered no body, and its answer is not optional" }
                 null
@@ -97,32 +117,49 @@ class HttpActionRunner(
         }
     }
 
+    /** Whether the server refused the call for its token: a 401 whose body says `api.SESSION_EXPIRED`. */
+    private fun sessionExpired(answer: ApiAnswer): Boolean = try {
+        ApiErrorBody.read(JsonStreamReader(answer.text())).code == Api.Error.SESSION_EXPIRED.code
+    } catch (e: RuntimeException) {
+        false
+    }
+
     private fun failure(contract: ActionContract<*, *, *>, answer: ApiAnswer): RuntimeException {
         val body = try {
             ApiErrorBody.read(JsonStreamReader(answer.text()))
         } catch (e: RuntimeException) {
             null
         }
+        // the wait a 429 names in its header, when its body does not (the pipeline's per-minute limit): a number of
+        // seconds only; a date, or anything else, says nothing the presentation reads as a wait
+        val retryAfter = answer.header("Retry-After")?.trim()?.takeIf { RETRY_AFTER_SECONDS.matches(it) }
+        fun paramsOf(error: ApiError, params: Map<String, String>) =
+            if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null && "seconds" !in params) params + ("seconds" to retryAfter) else params
         if (body != null) {
             val error = contract.error(body.code)
                 ?: return ApiException(Api.Error.INTERNAL, "$contract answered ${body.code}, which the action does not declare: ${body.message}")
-            return ApiException(error, body.message, body.params)
+            return ApiException(error, body.message, paramsOf(error, body.params))
         }
         val error = Api.Error.entries.firstOrNull { it.status == answer.status }
             ?: return ApiException(
                 if (answer.status in GATEWAY_FAILURES) Api.Error.UNAVAILABLE else Api.Error.INTERNAL,
                 "$contract answered ${answer.status} without a failure body",
             )
-        val retryAfter = answer.header("Retry-After")
-        val params = if (error == Api.Error.TOO_MANY_REQUESTS && retryAfter != null) mapOf("seconds" to retryAfter) else emptyMap()
-        return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), params)
+        return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), paramsOf(error, emptyMap()))
     }
 
     companion object {
         /** A gateway's answers when the server is out of reach, but for 503, which is already [Api.Error.UNAVAILABLE]. */
         private val GATEWAY_FAILURES = setOf(502, 504)
 
+        /** A `Retry-After` the client reads: a whole number of seconds, of at most nine digits. */
+        private val RETRY_AFTER_SECONDS = Regex("[0-9]{1,9}")
+
         /** Where the server's actions are, unless said otherwise. */
         const val DEFAULT_BASE_PATH = "/api"
     }
 }
+
+/** A new id of a call: random, so another client never guesses it. */
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+internal fun newRequestId(): String = kotlin.uuid.Uuid.random().toString()

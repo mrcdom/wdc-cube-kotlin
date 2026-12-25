@@ -11,7 +11,7 @@ final class br.com.wdc.framework.cube.remote.bridge/DataSecurity { // br.com.wdc
 
     final suspend fun b64Cipher(kotlin/String): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.b64Cipher|b64Cipher(kotlin.String){}[0]
     final suspend fun b64Decipher(kotlin/String): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.b64Decipher|b64Decipher(kotlin.String){}[0]
-    final suspend fun completeHandshake(kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/DataSecurity.completeHandshake|completeHandshake(kotlin.String;kotlin.String){}[0]
+    final suspend fun completeHandshake(kotlin/String, kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/DataSecurity.completeHandshake|completeHandshake(kotlin.String;kotlin.String){}[0]
     final suspend fun startHandshake(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/DataSecurity.startHandshake|startHandshake(){}[0]
 
     final object Companion { // br.com.wdc.framework.cube.remote.bridge/DataSecurity.Companion|null[0]
@@ -44,11 +44,10 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
 
     final fun bindingOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/ViewBinding // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.bindingOf|bindingOf(kotlin.String){}[0]
     final fun connect() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.connect|connect(){}[0]
-    final fun hold(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.hold|hold(kotlin.String){}[0]
     final fun mounted(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.mounted|mounted(kotlin.String){}[0]
-    final fun release(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.release|release(kotlin.String){}[0]
     final fun scopeOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.scopeOf|scopeOf(kotlin.String){}[0]
-    final fun setFormField(kotlin/String, kotlin/String, kotlin/Any?, kotlin/Boolean = ...) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setFormField|setFormField(kotlin.String;kotlin.String;kotlin.Any?;kotlin.Boolean){}[0]
+    final fun setFormField(kotlin/String, kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setFormField|setFormField(kotlin.String;kotlin.String;kotlin.Any?){}[0]
+    final fun setSecretFormField(kotlin/String, kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setSecretFormField|setSecretFormField(kotlin.String;kotlin.String;kotlin.String){}[0]
     final fun start() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.start|start(){}[0]
     final fun stop() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.stop|stop(){}[0]
     final fun submit(kotlin/String, kotlin/Int) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.submit|submit(kotlin.String;kotlin.Int){}[0]

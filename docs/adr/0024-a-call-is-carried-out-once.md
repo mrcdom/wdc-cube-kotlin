@@ -1,11 +1,11 @@
 # 0024. A call is carried out once: the client names its transactions and its writes
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md)); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the remote transactions go; a write is still carried out once per `X-Client-Id` and `X-Request-Id`
+- **Status:** Accepted (supersedes the `begin` of [0008](0008-remote-transactions-over-rest.md)); amended by [0047](0047-the-repositories-are-not-served-over-http.md): the remote transactions go; a write is still carried out once per `X-Client-Id` and `X-Request-Id`; amended by [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md): a public write is carried out once too, owned by its `X-Client-Id` (and, without a token, its body), but a write that gives credentials keeps no answer; a client sends `X-Request-Id` on its writes only
 
 ## Context
 
-Between an HTTP client and the REST API a request or its response may be lost. Two ways a call could then be carried out other than once (found in the Java version by injecting such losses, and present here):
+Between an HTTP client and the REST API a request or its response may be lost. Two ways a call could then be carried out other than once (found by injecting such losses; both are present here):
 
 - **A write made twice.** An HTTP client may send a call again on its own when the connection it reused drops before the response: OkHttp did, by default, and a browser does too. The server may have carried the first copy out. An insert was then made twice — in a transaction that committed — and the client was told it succeeded.
 - **A transaction nobody can finish.** The server named a remote transaction in the answer to `POST /api/tx/begin`. When that answer was lost, the transaction stayed open with an id the client never learned: it held a pooled connection until the sweep rolled it back, and every write of that client outside a transaction got the lost-header guard's 409 meanwhile.

@@ -7,10 +7,14 @@ import java.sql.SQLException
  * The sign-in challenges in flight, in the database instead of one instance's memory: a challenge answered by one
  * instance and a login sent to another find the same nonce. `EXPIRES_AT` in UTC, like the other timestamps.
  */
-class Migration_0010_AuthNonceTable(private val connection: Connection) {
+class Migration_0010_AuthNonceTable(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_createAuthNonceTable") { step01_createAuthNonceTable() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_createAuthNonceTable() {
+    private fun step01_createAuthNonceTable() {
         connection.createStatement().use { stmt ->
             stmt.execute(
                 """

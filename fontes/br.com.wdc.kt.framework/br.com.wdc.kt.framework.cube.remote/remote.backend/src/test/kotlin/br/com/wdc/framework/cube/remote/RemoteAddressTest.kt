@@ -17,14 +17,21 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** A remote application with two places, each showing the book its address names. */
-internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BOOK)), RemoteApplication {
+internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHELF, BOOK)), RemoteApplication {
 
     class PageScope : Scope() {
-        var showing: String? by field(null)
+        companion object {
+            const val CLASS_ID = "ad0123456789"
+        }
+
+        var showing: String? by prop(null)
 
         /** Derived from [showing], once per paint cycle. */
-        var title: String? by field(null)
+        var title: String? by prop(null)
     }
 
     private class PlacePresenter(app: LibraryApplication, private val name: String) :
@@ -34,6 +41,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
             book = intent.getParameterAsLong("bk-id")
+            app.applied++
             app.page.showing = if (book == null) name else "$name $book"
             return true
         }
@@ -50,14 +58,18 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
         }
     }
 
+    /** The root: it shows nothing, and hands every navigation on. */
+    private class Root(app: LibraryApplication) : AbstractCubePresenter<LibraryApplication, EmptyScope>(app, EmptyScope())
+
     companion object {
-        val SHELF = CubeTreePlace.ROOT.child("shelf") { app: LibraryApplication ->
+        val ROOT = CubeTreePlace.root("library") { app: LibraryApplication -> Root(app) }
+        val SHELF = ROOT.child("shelf") { app: LibraryApplication ->
             PlacePresenter(
                 app = app,
                 name = "shelf",
             )
         }
-        val BOOK = CubeTreePlace.ROOT.child("book") { app: LibraryApplication ->
+        val BOOK = ROOT.child("book") { app: LibraryApplication ->
             PlacePresenter(
                 app = app,
                 name = "book",
@@ -69,15 +81,18 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(SHELF, BO
 
     val page = PageScope()
 
+    /** How many times a place took an address. */
+    var applied = 0
+
     override val remote = RemoteApplicationSupport(
         id = id,
         app = this,
-        vids = mapOf(PageScope::class to "ad0123456789"),
         content = page,
+        security = TEST_SECURITY,
     )
 
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
-        remote.browser.alertUnexpectedError(message)
+        remote.browser.alertUnexpectedError(logger, message, e)
     }
 
     override fun updateHistory() = remote.updateHistory()
@@ -96,45 +111,28 @@ class RemoteAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::LibraryApplication)
-    private val sent = ArrayList<String>()
-    private val app = registry.getOrCreate("address-test", emptyMap()) as LibraryApplication
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LibraryApplication)
+    private val client = TestClient(registry)
+    private val app = client.makeSession() as LibraryApplication
+    private val sent = client.open().sent
     private var requests = 0
 
     init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to 0.0,
-                "ping" to true,
-                "protocol" to RemoteProtocol.VERSION,
-                "clientKey" to newClientKey(),
-            ),
-        )
+        client.hello()
     }
 
     @AfterTest
     fun release() = app.release()
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
-    }
-
-    /** A message that is always answered (a ping), with [more] in it. */
+    /** A message that is always answered (a keep-alive), with [more] in it. */
     private fun send(more: Map<String, Any?> = emptyMap()) {
         requests++
-        app.remote.sendResponse(mapOf("requestId" to requests.toDouble(), "ping" to true) + more)
+        client.send(mapOf("requestId" to requests.toDouble(), "event" to listOf(KEEP_ALIVE)) + more)
     }
 
     /** The browser went back or forward to [address]: -2 on the browser's view. */
     private fun historyChangedTo(address: String) {
-        val browser = RemoteBrowserPresenter.VSID
+        val browser = RemoteBrowserPresenter.BROWSER_VSID
         send(mapOf("event" to listOf("$browser:-2"), browser to mapOf("p.path" to address)))
     }
 
@@ -164,6 +162,18 @@ class RemoteAddressTest {
     }
 
     @Test
+    fun theMessageTheSessionIsMadeFrom_goesWhereItsAddressSays_once_thoughItCarriesThePagesStart() {
+        val browser = RemoteBrowserPresenter.BROWSER_VSID
+        val shelf = "shelf?sign=" + TEST_SECURITY.signAddress("shelf")
+
+        send(mapOf("event" to listOf("$browser:-1"), browser to mapOf("p.path" to shelf)))
+
+        assertEquals("shelf", app.page.showing)
+        assertEquals(1, app.applied, "the start event of that message would navigate again")
+        assertTrue(addressOfTheLastAnswer().startsWith("shelf?sign="), addressOfTheLastAnswer())
+    }
+
+    @Test
     fun anAddressTheHostDidNotSign_isNotFollowed_andTheClientGetsBackTheOneItIsAt() {
         goTo("book?bk-id=7")
         send()
@@ -185,7 +195,7 @@ class RemoteAddressTest {
         send()
 
         val page = lastAnswer()["scopes"].asJsonArray.map { it.asJsonObject }
-            .first { it["id"].asString == LibraryApplication.PAGE }
+            .first { it["#"].asString == LibraryApplication.PAGE }
         assertEquals("book 7", page["showing"].asString)
         assertEquals("BOOK 7", page["title"].asString, "of this very paint cycle")
     }
@@ -194,13 +204,13 @@ class RemoteAddressTest {
     fun aViewChangedByADerivedField_goesOutOnce_notAgainInTheNextAnswer() {
         goTo("book?bk-id=7")
         send()
-        val withThePage = lastAnswer()["scopes"].asJsonArray.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE }
+        val withThePage = lastAnswer()["scopes"].asJsonArray.any { it.asJsonObject["#"].asString == LibraryApplication.PAGE }
         assertEquals(true, withThePage)
 
         // nothing changed since: the page must not come again (the derived field marked it dirty while it was
         // already taken for the answer before, and it stayed marked)
         send()
-        val again = lastAnswer()["scopes"]?.asJsonArray?.any { it.asJsonObject["id"].asString == LibraryApplication.PAGE } ?: false
+        val again = lastAnswer()["scopes"]?.asJsonArray?.any { it.asJsonObject["#"].asString == LibraryApplication.PAGE } ?: false
         assertEquals(false, again)
     }
 }

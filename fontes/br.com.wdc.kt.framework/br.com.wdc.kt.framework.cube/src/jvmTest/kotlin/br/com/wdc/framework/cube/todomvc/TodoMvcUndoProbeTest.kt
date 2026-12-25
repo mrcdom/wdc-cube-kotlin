@@ -39,7 +39,7 @@ class TodoMvcUndoProbeTest {
 
     /** Signs in, goes through the lists, a filter, a detail and back, a shared list and Back. */
     private suspend fun tour() {
-        host.start("") // the root: the application itself
+        host.start("") // the root alone, which goes on to the lists or the login
         host.click((app.scope.content as LoginScope).onSignIn, "jdoe")
         open("list?ls-id=A")
         host.click(app.listPresenter()!!.scope.onFilter, ListKeys.ACTIVE)

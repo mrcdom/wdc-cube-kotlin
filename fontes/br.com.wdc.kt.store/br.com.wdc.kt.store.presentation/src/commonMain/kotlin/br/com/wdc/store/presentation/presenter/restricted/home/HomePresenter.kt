@@ -1,27 +1,29 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Delivery
-import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.presentation.StorageKeys
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.exception.PurchaseNotFoundException
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorProductCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorProductCodeRequired
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeNotFound
-import br.com.wdc.store.presentation.i18n.errorReceiptCodeRequired
+import br.com.wdc.store.presentation.i18n.errorHomeProductNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeProductRequired
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
+import br.com.wdc.store.presentation.i18n.errorHomeReceiptRequired
 import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
-import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.fetchProducts
 import br.com.wdc.store.presentation.presenter.fetchPurchases
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -29,18 +31,15 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 
-class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, HomeScope>(app, HomeScope()) {
+class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, HomeScope>(app, HomeScope()) {
 
     companion object {
         private val LOG = Log.getLogger("HomePresenter")
         private val NOOP: () -> Unit = {}
 
-        /** The session entry that keeps the cart across page reloads. */
-        const val CART_KEY = "cart"
 
         /** The most purchases a page of the panel asks for, whatever capacity its view tells. */
         const val MAX_PAGE_SIZE = 1_000
@@ -53,7 +52,6 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
 
     private val contentSlot = ScopeSlot { setContent(it) }
 
-    private var ownerSlot: ScopeSlot? = null
     private var cart: CartManager? = null
 
     // the two panels: segments of the home scope, without presenters of their own
@@ -64,30 +62,31 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
 
     /** The products, loaded off the turn of the actions: a slow server does not hold the screen. */
     private val productsLoad = delivery<List<ProductInfo>>(
-        failed = { caught -> LOG.error("Failed to load products", caught) },
+        failed = { caught -> loadFailed("products", caught) },
     ) { products.products = it }
 
     /**
      * A page of purchases, off the turn too: the page asked last is the one shown. The history completes the Home: the
      * Home is drawn without waiting for it ([Delivery.complementary]).
      */
-    private val purchasesLoad = delivery<PurchasesPage> { shown ->
+    private val purchasesLoad = delivery<PurchasesPage>(
+        failed = { caught -> loadFailed("purchases", caught) },
+    ) { shown ->
         purchases.page = shown.index
         purchases.totalCount = shown.page.totalItems
         purchases.purchases = shown.page.items
     }.complementary()
 
     init {
-        scope.onExit = action(1) { askToExit() }
-        scope.onOpenCart = action(2) { onOpenCart() }
+        scope.onExit.bind { askToExit() }
+        scope.onOpenCart.bind { onOpenCart() }
 
-        products.onOpenProduct = actionOf(1, FormParam.long("p.productId"), target = products) { onOpenProduct(it) }
+        products.onOpenProduct.bind { onOpenProduct(it) }
 
         // not navigations: the guard republishes the address, which follows the page
-        purchases.onOpenReceipt = actionOf(1, FormParam.long("p.purchaseId"), target = purchases) { onOpenReceipt(it) }
-        purchases.onPageChange = actionOf(2, FormParam.int("p.page"), target = purchases) { onPageChange(it) }
-        purchases.onItemSizeCapacityChanged =
-            actionOf(3, FormParam.int("p.capacity"), target = purchases) { onItemSizeCapacityChanged(it) }
+        purchases.onOpenReceipt.bind { onOpenReceipt(it) }
+        purchases.onPageChange.bind { onPageChange(it) }
+        purchases.onItemSizeCapacityChanged.bind { onItemSizeCapacityChanged(it) }
     }
 
     // :: Cube API
@@ -103,9 +102,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = HomeKeys(app, intent).parentSlot
-        if (initialization || scope.productsPanel == null) {
+        if (initialization) {
             scope.nickName = app.subject?.nickName
 
             loadProducts()
@@ -121,20 +118,16 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
             scope.cartItemCount = cart!!.getItemCount()
         }
 
-        if (ownerSlot == null) {
-            return false
-        }
-
-        ownerSlot!!.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        HomeKeys(app, intent).showInParent(scope)
 
         // the page the address asks for; the panel loads it now, or once its view tells its capacity
         restorePage(HomeKeys(app, intent).purchasesPage)
 
         if (deepest) {
             setContent(null)
-            reloadPurchasesIfNeeded()
         } else {
-            HomeKeys(app, intent).parentSlot = contentSlot
+            HomeKeys(app, intent).withParentSlot(contentSlot)
         }
 
         return true
@@ -159,10 +152,11 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     /**
      * Restores the cart the session kept: a page reload starts the application again, not the session. The products
      * are read again, so names and prices are current; a cart kept for another user is ignored. A product that
-     * cannot be read (gone, or the network with it) stays out: the home opens without it.
+     * cannot be read (gone, or the network with it) stays out: the home opens without it. An expired session is not a
+     * product that cannot be read: it goes on, and the user is signed out.
      */
     private suspend fun restoreCart() {
-        val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(CART_KEY)) ?: return
+        val snapshot = CartManager.Snapshot.parse(app.clientSessionStore().get(StorageKeys.CART)) ?: return
         if (snapshot.userId != app.subject?.id) return
         for ((productId, quantity) in snapshot.quantities) {
             try {
@@ -172,6 +166,7 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
             } catch (caught: CancellationException) {
                 throw caught
             } catch (caught: Exception) {
+                if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
                 LOG.warn("restoreCart: product {} could not be read: {}", productId, caught.message)
             }
         }
@@ -181,9 +176,9 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         val cart = cart ?: return
         val userId = app.subject?.id ?: return
         if (cart.getSize() == 0) {
-            app.clientSessionStore().remove(CART_KEY)
+            app.clientSessionStore().remove(StorageKeys.CART)
         } else {
-            app.clientSessionStore().set(CART_KEY, cart.snapshot(userId).format())
+            app.clientSessionStore().set(StorageKeys.CART, cart.snapshot(userId).format())
         }
     }
 
@@ -226,15 +221,17 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         CartKeys(app).flip()
     }
 
-    /** A page of the purchases panel: the panel's action. */
+    /** A page of the purchases panel: the panel's action. One the view does not name changes nothing. */
     private suspend fun onPageChange(page: Int?) {
         clearError()
-        changePage(page ?: 0)
+        if (page == null) return
+        changePage(page)
     }
 
-    /** How many purchases the panel's view fits: the panel's action. */
+    /** How many purchases the panel's view fits: the panel's action. One the view does not name changes nothing. */
     private suspend fun onItemSizeCapacityChanged(capacity: Int?) {
-        changeCapacity(capacity ?: 0)
+        if (capacity == null) return
+        changeCapacity(capacity)
     }
 
     /** Signing out empties the cart: asked first. */
@@ -248,7 +245,6 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         cart!!.clear()
         app.endSession()
         setContent(null)
-        reloadPurchasesIfNeeded()
 
         LoginKeys(app).flip()
     }
@@ -261,19 +257,19 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     }
 
     private fun alertProductNotFound() {
-        scope.error = ScopeError(3, Message.errorProductCodeNotFound())
+        scope.error = ScopeError(3, Message.errorHomeProductNotFound())
     }
 
     private fun alertPurchaseNotFound() {
-        scope.error = ScopeError(5, Message.errorReceiptCodeNotFound())
+        scope.error = ScopeError(5, Message.errorHomeReceiptNotFound())
     }
 
     private fun alertProductIdRequired() {
-        scope.error = ScopeError(6, Message.errorProductCodeRequired())
+        scope.error = ScopeError(6, Message.errorHomeProductRequired())
     }
 
     private fun alertPurchaseIdRequired() {
-        scope.error = ScopeError(7, Message.errorReceiptCodeRequired())
+        scope.error = ScopeError(7, Message.errorHomeReceiptRequired())
     }
 
     // :: Slots
@@ -281,17 +277,25 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
     private fun setContent(content: Scope?) {
         if (scope.content !== content) {
             scope.content = content
-        }
-    }
 
-    private fun reloadPurchasesIfNeeded() {
-        loadPurchases()
+            // back to the home's own panels: reload the purchases
+            if (content == null) loadPurchases()
+        }
     }
 
     // :: Products panel
 
     private fun loadProducts() {
         productsLoad.start { app.fetchProducts() }
+    }
+
+    /**
+     * A load that failed leaves the panel as it was, and goes to the log only: the Home stays usable. An expired session
+     * still signs the user out.
+     */
+    private fun loadFailed(what: String, caught: Exception) {
+        if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
+        LOG.error("Failed to load {}", what, caught)
     }
 
     // :: Purchases panel
@@ -335,13 +339,13 @@ class HomePresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, H
         val pageSize = purchases.pageSize
         purchasesLoad.start {
             val page = app.fetchPurchases(asked, pageSize)
-            val totalPages = max(1, ceil(page.totalItems.toDouble() / pageSize).toInt())
-            if (asked < totalPages) {
-                PurchasesPage(asked, page)
+            // the server says how many pages there are; with no purchase there are none, and the first is shown
+            val last = max(0, page.totalPages - 1)
+            if (page.page <= last) {
+                PurchasesPage(page.page, page)
             } else {
                 // the page asked for is past the end (the view capacity changed, or purchases disappeared): show the
                 // last one, with its items — the answer above is the one of the page that does not exist
-                val last = totalPages - 1
                 PurchasesPage(last, app.fetchPurchases(last, pageSize))
             }
         }

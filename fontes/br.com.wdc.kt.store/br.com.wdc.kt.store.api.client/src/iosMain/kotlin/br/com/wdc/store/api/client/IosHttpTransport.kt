@@ -1,6 +1,6 @@
 package br.com.wdc.store.api.client
 
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine

@@ -22,96 +22,80 @@ object QueryStringParser {
         }
     }
 
-    private fun convertHexDigit(c: Char): Int = when (c) {
-        in '0'..'9' -> c - '0'
-        in 'a'..'f' -> c - 'a' + 10
-        in 'A'..'F' -> c - 'A' + 10
-        else -> 0
+    /** The value of a hex digit, or -1 when [c] is not one. */
+    private fun convertHexDigit(c: Byte): Int = when (c.toInt().toChar()) {
+        in '0'..'9' -> c - '0'.code.toByte()
+        in 'a'..'f' -> c - 'a'.code.toByte() + 10
+        in 'A'..'F' -> c - 'A'.code.toByte() + 10
+        else -> -1
     }
 
-    private fun putMapEntry(url: CubeIntent, name: String, value: String) {
-        val oldValue = url.getParameterValue(name)
-
-        if (oldValue == null) {
-            url.setParameter(name, value)
-        } else if (oldValue is List<*>) {
-            @Suppress("UNCHECKED_CAST")
-            val list = oldValue as MutableList<String>
-            list.add(value)
-        } else {
-            // oldValue is a single String — promote to list
-            val list = mutableListOf(oldValue.toString(), value)
-            url.setParameter(name, list)
+    /**
+     * Puts the values read for each name into [url], once per name: after the value or values it already held (a
+     * single one, a list, any other [Iterable] or an array), in the order read.
+     */
+    private fun putAll(url: CubeIntent, read: Map<String, List<String>>) {
+        for ((name, values) in read) {
+            val old = url.getParameterValue(name)
+            val all = when (old) {
+                null -> values
+                else -> (elementsOf(old)?.map { it.toString() } ?: listOf(old.toString())) + values
+            }
+            url.setParameter(name, if (all.size == 1) all[0] else all)
         }
     }
 
+    /**
+     * Reads `name=value` pairs joined by `&` into [url]'s parameters: on the UTF-8 bytes of
+     * [data], `+` is a space and `%` with two hex digits is a byte; a `%` not followed by two hex digits, as in an
+     * address typed by hand or cut short, stands for itself. Each name and value is read as UTF-8 once decoded.
+     */
     fun parseParameters(url: CubeIntent, data: String) {
         if (data.isEmpty()) return
 
-        val sb = StringBuilder()
+        val read = LinkedHashMap<String, MutableList<String>>()
+        val bytes = data.encodeToByteArray()
+        val out = ByteArray(bytes.size)
+        var ox = 0
         var key: String? = null
-        var i = 0
+        var ix = 0
 
-        while (i < data.length) {
-            val c = data[i++]
-            when (c) {
+        while (ix < bytes.size) {
+            val c = bytes[ix++]
+            when (c.toInt().toChar()) {
                 '&' -> {
                     if (key != null) {
-                        putMapEntry(url, key, sb.toString())
+                        read.getOrPut(key) { ArrayList() } += out.decodeToString(0, ox)
                         key = null
                     }
-                    sb.clear()
+                    ox = 0
                 }
                 '=' -> {
                     if (key == null) {
-                        key = sb.toString()
-                        sb.clear()
+                        key = out.decodeToString(0, ox)
+                        ox = 0
                     } else {
-                        sb.append(c)
+                        out[ox++] = c
                     }
                 }
-                '+' -> sb.append(' ')
+                '+' -> out[ox++] = ' '.code.toByte()
                 '%' -> {
-                    if (i + 1 < data.length) {
-                        val hi = convertHexDigit(data[i++])
-                        val lo = convertHexDigit(data[i++])
-                        // For multi-byte UTF-8, collect all percent-encoded bytes
-                        val firstByte = ((hi shl 4) or lo).toByte()
-                        val expectedLen = utf8ByteCount(firstByte)
-                        if (expectedLen > 1) {
-                            val bytes = ByteArray(expectedLen)
-                            bytes[0] = firstByte
-                            var j = 1
-                            while (j < expectedLen && i + 2 < data.length && data[i] == '%') {
-                                i++ // skip '%'
-                                val h = convertHexDigit(data[i++])
-                                val l = convertHexDigit(data[i++])
-                                bytes[j++] = ((h shl 4) or l).toByte()
-                            }
-                            sb.append(bytes.decodeToString(0, j))
-                        } else {
-                            sb.append(((hi shl 4) or lo).toChar())
-                        }
+                    val encoded = ix + 1 < bytes.size && convertHexDigit(bytes[ix]) >= 0 &&
+                        convertHexDigit(bytes[ix + 1]) >= 0
+                    out[ox++] = if (encoded) {
+                        ((convertHexDigit(bytes[ix++]) shl 4) or convertHexDigit(bytes[ix++])).toByte()
+                    } else {
+                        c
                     }
                 }
-                else -> sb.append(c)
+                else -> out[ox++] = c
             }
         }
 
         // The last value does not end in '&'. So save it now.
         if (key != null) {
-            putMapEntry(url, key, sb.toString())
+            read.getOrPut(key) { ArrayList() } += out.decodeToString(0, ox)
         }
-    }
-
-    private fun utf8ByteCount(firstByte: Byte): Int {
-        val b = firstByte.toInt() and 0xFF
-        return when {
-            b and 0x80 == 0 -> 1
-            b and 0xE0 == 0xC0 -> 2
-            b and 0xF0 == 0xE0 -> 3
-            b and 0xF8 == 0xF0 -> 4
-            else -> 1
-        }
+        putAll(url, read)
     }
 }

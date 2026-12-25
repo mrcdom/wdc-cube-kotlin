@@ -61,7 +61,7 @@ class FixtureMatcher {
                     val inner = actual.asJsonObject.get(name)
                     when (name) {
                         "scopes" -> if (value.isJsonArray) matchScopes(value.asJsonArray, inner, "$path.scopes") else match(value, inner, "$path.scopes")
-                        "releasedViews" -> if (value.isJsonArray) matchSet(value.asJsonArray, inner, "$path.releasedViews") else match(value, inner, "$path.releasedViews")
+                        "releasedViews", "activeViews" -> if (value.isJsonArray) matchSet(value.asJsonArray, inner, "$path.$name") else match(value, inner, "$path.$name")
                         else -> match(value, inner, "$path.$name")
                     }
                 }
@@ -90,10 +90,10 @@ class FixtureMatcher {
     /** `scopes`: each expected scope against the actual one with the same id (after substitution), same count. */
     private fun matchScopes(expected: JsonArray, actual: JsonElement?, path: String) {
         if (actual == null || !actual.isJsonArray) fail("$path: expected scopes, was $actual")
-        val byId = actual!!.asJsonArray.associateBy { it.asJsonObject.get("id")?.asString }
+        val byId = actual!!.asJsonArray.associateBy { it.asJsonObject.get("#")?.asString }
         if (expected.size() != byId.size) fail("$path: expected ${expected.size()} scopes, was ${byId.size}: ${byId.keys}")
         for (scope in expected) {
-            val id = substitute(scope.asJsonObject.get("id")).asString
+            val id = substitute(scope.asJsonObject.get("#")).asString
             match(scope, byId[id] ?: fail("$path: no scope $id among ${byId.keys}"), "$path[$id]")
         }
     }

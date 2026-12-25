@@ -6,7 +6,7 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.i18n.commonOk
+import br.com.wdc.store.i18n.alertOk
 import br.com.wdc.store.i18n.dialogAlertTitleError
 import br.com.wdc.store.i18n.dialogAlertTitleInfo
 import br.com.wdc.store.i18n.dialogAlertTitleSuccess
@@ -14,7 +14,7 @@ import br.com.wdc.store.i18n.dialogAlertTitleWarning
 import br.com.wdc.store.i18n.dialogConfirmTitle
 import br.com.wdc.store.i18n.dialogNo
 import br.com.wdc.store.i18n.dialogYes
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.presentation.i18n.Message
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -26,7 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * none, this view is released and takes the dialog off the screen unanswered (the answer, if any, has already been
  * given). Closing it any other way (the back button, a tap outside) answers as the negative button does.
  */
-abstract class DialogViewAndroid<S : Scope>(viewId: String, app: AndroidNativeRootPresenter, scope: S) :
+abstract class DialogViewAndroid<S : Scope>(viewId: String, app: AndroidNativeStoreApplication, scope: S) :
     AbstractViewAndroid<S>(viewId, app, scope) {
 
     private var dialog: AlertDialog? = null
@@ -80,7 +80,7 @@ abstract class DialogViewAndroid<S : Scope>(viewId: String, app: AndroidNativeRo
 }
 
 /** A [ConfirmScope]: "No" and "Yes"; closing it any other way is no. */
-class ConfirmViewAndroid(app: AndroidNativeRootPresenter, scope: ConfirmScope<Message>) :
+class ConfirmViewAndroid(app: AndroidNativeStoreApplication, scope: ConfirmScope<Message>) :
     DialogViewAndroid<ConfirmScope<Message>>("confirm-view", app, scope) {
 
     override fun titleText(): String = translate(scope.title) ?: messages.dialogConfirmTitle()
@@ -96,7 +96,7 @@ class ConfirmViewAndroid(app: AndroidNativeRootPresenter, scope: ConfirmScope<Me
 }
 
 /** An [AlertScope]: "OK"; the severity picks the default title. Closing it any other way closes it too. */
-class AlertViewAndroid(app: AndroidNativeRootPresenter, scope: AlertScope<Message>) :
+class AlertViewAndroid(app: AndroidNativeStoreApplication, scope: AlertScope<Message>) :
     DialogViewAndroid<AlertScope<Message>>("alert-view", app, scope) {
 
     override fun titleText(): String = translate(scope.title) ?: when (scope.severity) {
@@ -109,7 +109,7 @@ class AlertViewAndroid(app: AndroidNativeRootPresenter, scope: AlertScope<Messag
     override fun messageText(): String = translate(scope.message)!!
 
     override fun MaterialAlertDialogBuilder.addButtons() {
-        setPositiveButton(messages.commonOk()) { _, _ -> answer("alert-close") { scope.onClose() } }
+        setPositiveButton(messages.alertOk()) { _, _ -> answer("alert-close") { scope.onClose() } }
     }
 
     override suspend fun dismissed() = scope.onClose()

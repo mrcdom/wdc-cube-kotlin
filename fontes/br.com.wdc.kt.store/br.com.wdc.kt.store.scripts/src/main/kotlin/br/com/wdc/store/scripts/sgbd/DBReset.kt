@@ -1,18 +1,25 @@
 package br.com.wdc.store.scripts.sgbd
 
-import br.com.wdc.store.domain.user.LoginKey
-import br.com.wdc.store.persistence.security.PasswordVerifiers
-
+import br.com.wdc.framework.api.security.PasswordVerifiers
+import br.com.wdc.store.domain.product.Product
+import br.com.wdc.store.domain.purchase.Purchase
+import br.com.wdc.store.domain.purchaseitem.PurchaseItem
+import br.com.wdc.store.domain.user.User
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
+import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
 import java.math.BigDecimal
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlin.time.Instant
 
 object DBReset {
 
     @JvmField var ADMIN_ID: Long = 0
-    @JvmField var FULANO_ID: Long = 0
-    @JvmField var BEOTRANO_ID: Long = 0
+    @JvmField var JOHN_DOE_ID: Long = 0
+    @JvmField var JANE_ROE_ID: Long = 0
 
     @JvmField var COFFEE_MAKER_ID: Long = 0
     @JvmField var WILSON_BALL_ID: Long = 0
@@ -55,6 +62,11 @@ object DBReset {
     @JvmField
     val KEPT_TABLES: List<String> = listOf("EN_MIGRATION_LOG")
 
+    /**
+     * Empties [CLEARED_TABLES] and writes the demo data through the repositories, over [c] ([StoreRepositoryBootstrap.overConnection]):
+     * the rows go through the same rules as the application's (the password's verifier, the login's key, the
+     * description's sanitizing), and a change of the schema needs no SQL of its own here.
+     */
     @Throws(SQLException::class)
     fun run(c: Connection) {
         for (tbName in CLEARED_TABLES) {
@@ -63,123 +75,138 @@ object DBReset {
             }
         }
 
+        // the images this instance and the others read are of the products just deleted
+        ProductImageCache.changedAll()
+        StoreRepositoryBootstrap.overConnection(c, DBCreate.detectDialect(c)) { repositories -> seed(c, repositories) }
+    }
+
+    private suspend fun seed(c: Connection, repositories: StoreRepositoryBootstrap.SeedRepositories) {
         var id: Long
 
         // Users
         id = 1
-        addUser(c, id.also { ADMIN_ID = it; id++ }, "admin", "admin", "John Smith", "ADMIN")
-        addUser(c, id.also { FULANO_ID = it; id++ }, "fulano", "fulano", "John Doe", "CUSTOMER")
-        addUser(c, id.also { BEOTRANO_ID = it; id++ }, "beotrano", "beotrano", "Jane Roe", "CUSTOMER")
+        addUser(repositories, id.also { ADMIN_ID = it; id++ }, "admin", "admin", "John Smith", "ADMIN")
+        addUser(repositories, id.also { JOHN_DOE_ID = it; id++ }, "jdoe", "jdoe", "John Doe", "CUSTOMER")
+        addUser(repositories, id.also { JANE_ROE_ID = it; id++ }, "jroe", "jroe", "Jane Roe", "CUSTOMER")
         restartSequence(c, "SQ_USER", id)
 
         // Products
         id = 1
-        addProduct(c, id.also { COFFEE_MAKER_ID = it; id++ }, "Italian Design Coffee Maker", 199.99,
+        addProduct(repositories, id.also { COFFEE_MAKER_ID = it; id++ }, "Italian Design Coffee Maker", 199.99,
             "<ul>" +
-                "<li>Capacity for 30 cups (50ml each) or 24 cups (62ml each)</li>" +
+                "<li>Makes up to 30 cups (50 ml each) or 24 cups (62 ml each)</li>" +
                 "<li>Drip-stop system</li>" +
-                "<li>Comes with a removable permanent filter and a measuring spoon</li>" +
-                "<li>Paper filters can also be used</li>" +
-                "<li>Graduated water reservoir</li>" +
+                "<li>Includes a removable permanent filter and a measuring spoon</li>" +
+                "<li>Works with paper filters</li>" +
+                "<li>Water reservoir with level markings</li>" +
                 "<li>Illuminated on/off switch</li>" +
                 "<li>Easy to clean</li>" +
-                "<li>Dishwasher-safe parts (except the motor base)</li>" +
-                "<li>Power: 1000W - equivalent to 1 kWh (kilowatt-hour).</li>" +
+                "<li>Parts are dishwasher-safe (except the motor base)</li>" +
+                "<li>Power: 1000 W - equivalent to 1 kWh (kilowatt-hour).</li>" +
                 "</ul>",
-            "images/cafeteira.png"
+            "images/coffee-maker.png"
         )
 
-        addProduct(c, id.also { WILSON_BALL_ID = it; id++ }, "Wilson Ball", 45.30,
+        addProduct(repositories, id.also { WILSON_BALL_ID = it; id++ }, "Wilson Ball", 45.30,
             "<ul>" +
                 "<li>Wilson ball, official size and weight.</li>" +
-                "<li>Warranty: against manufacturing defects.</li>" +
+                "<li>Warranty: covers manufacturing defects.</li>" +
                 "<li>Origin: imported.</li>" +
                 "</ul>",
-            "images/wilson.png"
+            "images/wilson-ball.png"
         )
 
-        addProduct(c, id.also { THREAD_SEAL_TAPE_ID = it; id++ }, "Thread Seal Tape", 2.67,
+        addProduct(repositories, id.also { THREAD_SEAL_TAPE_ID = it; id++ }, "Thread Seal Tape", 2.67,
             "<ul>" +
-                "<li>Tigre brand.</li>" +
+                "<li>Brand: Tigre.</li>" +
                 "<li>Size: 18 mm x 10 m.</li>" +
                 "<li>Material: Teflon.</li>" +
                 "<li>Use: sealing threaded joints.</li>" +
                 "</ul>",
-            "images/vedarosca.png"
+            "images/thread-seal-tape.png"
         )
 
-        addProduct(c, id.also { FLASH_DRIVE_2GB_ID = it; id++ }, "USB Flash Drive 2GB", 16.0,
+        addProduct(repositories, id.also { FLASH_DRIVE_2GB_ID = it; id++ }, "2GB Flash Drive", 16.0,
             "Ideal for carrying data files, audio, video, " +
-                "photos and much more. Best value for storing and transferring information. Portable, " +
-                "easy to use and super light, it keeps your data safe, has an LED that shows when it is in use, " +
-                "and is drop resistant. A flash drive with 2 GB of storage capacity: convenience " +
+                "photos and much more. The best value for storing and transferring information. Portable, " +
+                "easy to use and super light, it keeps your data safe, has an activity LED and " +
+                "is drop-resistant. A flash drive with 2 GB of storage: convenience " +
                 "and quality for your files!",
-            "images/pendrive2gb.png"
+            "images/flash-drive-2gb.png"
         )
 
         restartSequence(c, "SQ_PRODUCT", id)
 
-        // Purchases
+        // Purchases, each with its items
         id = 1
-        addPurchase(c, id.also { ADMIN_FIRST_PURCHASE_ID = it; id++ }, ADMIN_ID, intArrayOf(2010, 1, 1, 14, 30))
-        addPurchase(c, id.also { ADMIN_SECOND_PURCHASE_ID = it; id++ }, ADMIN_ID, intArrayOf(2011, 4, 3, 9, 15))
-        restartSequence(c, "SQ_PURCHASE", id)
+        ADMIN_FIRST_PURCHASE_ID = id++
+        ADMIN_FIRST_PURCHASE_ITEM0_ID = 1
+        addPurchase(repositories, ADMIN_FIRST_PURCHASE_ID, ADMIN_ID, intArrayOf(2010, 1, 1, 14, 30),
+            item(ADMIN_FIRST_PURCHASE_ITEM0_ID, COFFEE_MAKER_ID, 1, 200.0))
 
-        // Purchase items
-        id = 1
-        addPurchaseItem(c, id.also { ADMIN_FIRST_PURCHASE_ITEM0_ID = it; id++ }, ADMIN_FIRST_PURCHASE_ID, COFFEE_MAKER_ID, 1, 200.0)
-        addPurchaseItem(c, id.also { ADMIN_SECOND_PURCHASE_ITEM0_ID = it; id++ }, ADMIN_SECOND_PURCHASE_ID, WILSON_BALL_ID, 1, 45.30)
-        addPurchaseItem(c, id.also { ADMIN_SECOND_PURCHASE_ITEM1_ID = it; id++ }, ADMIN_SECOND_PURCHASE_ID, THREAD_SEAL_TAPE_ID, 1, 2.67)
-        restartSequence(c, "SQ_PURCHASEITEM", id)
+        ADMIN_SECOND_PURCHASE_ID = id++
+        ADMIN_SECOND_PURCHASE_ITEM0_ID = 2
+        ADMIN_SECOND_PURCHASE_ITEM1_ID = 3
+        addPurchase(repositories, ADMIN_SECOND_PURCHASE_ID, ADMIN_ID, intArrayOf(2011, 4, 3, 9, 15),
+            item(ADMIN_SECOND_PURCHASE_ITEM0_ID, WILSON_BALL_ID, 1, 45.30),
+            item(ADMIN_SECOND_PURCHASE_ITEM1_ID, THREAD_SEAL_TAPE_ID, 1, 2.67))
+        restartSequence(c, "SQ_PURCHASE", id)
+        restartSequence(c, "SQ_PURCHASEITEM", 4)
     }
 
     private fun restartSequence(c: Connection, name: String, value: Long) {
         c.createStatement().use { stmt -> stmt.execute("ALTER SEQUENCE $name RESTART WITH $value") }
     }
 
-    private fun addUser(c: Connection, id: Long, userName: String, password: String?, name: String, roles: String) {
-        c.prepareStatement("INSERT INTO EN_USER (ID, USERNAME, USERNAME_KEY, PASSWORD, NAME, ROLES) VALUES (?, ?, ?, ?, ?, ?)").use { ps ->
-            ps.setLong(1, id)
-            ps.setString(2, userName)
-            ps.setString(3, LoginKey.of(userName))
-            ps.setString(4, password?.takeIf { it.isNotBlank() }?.let { PasswordVerifiers.fromPassword(it) })
-            ps.setString(5, name)
-            ps.setString(6, roles)
-            ps.executeUpdate()
+    private suspend fun addUser(repositories: StoreRepositoryBootstrap.SeedRepositories, id: Long, userName: String, password: String?, name: String, roles: String) {
+        val user = User().also {
+            it.id = id
+            it.userName = userName
+            it.password = password?.takeIf { p -> p.isNotBlank() }?.let(PasswordVerifiers::fromPassword)
+            it.name = name
+            it.roles = roles
         }
+        check(repositories.users.insert(user)) { "the seed's user $userName did not go in" }
     }
 
-    private fun addProduct(c: Connection, id: Long, name: String, price: Double, description: String, image: String?) {
-        val imageBytes = image?.let { DBReset::class.java.getResourceAsStream("/META-INF/$it") }?.use { it.readAllBytes() }
-        c.prepareStatement("INSERT INTO EN_PRODUCT (ID, NAME, PRICE, DESCRIPTION, IMAGE) VALUES (?, ?, ?, ?, ?)").use { ps ->
-            ps.setLong(1, id)
-            ps.setString(2, name)
-            ps.setBigDecimal(3, BigDecimal.valueOf(price))
-            ps.setString(4, description)
-            ps.setBytes(5, imageBytes)
-            ps.executeUpdate()
+    private suspend fun addProduct(repositories: StoreRepositoryBootstrap.SeedRepositories, id: Long, name: String, price: Double, description: String, image: String?) {
+        val product = Product().also {
+            it.id = id
+            it.name = name
+            it.price = price
+            it.description = description
+            it.image = image?.let { path -> DBReset::class.java.getResourceAsStream("/META-INF/$path") }?.use { stream -> stream.readAllBytes() }
         }
+        check(repositories.products.insert(product)) { "the seed's product $name did not go in" }
+    }
+
+    private fun item(id: Long, productId: Long, amount: Int, price: Double): PurchaseItem = PurchaseItem().also {
+        it.id = id
+        it.product = Product().also { product -> product.id = productId }
+        it.amount = amount
+        it.price = price
     }
 
     /** [date] is the purchase instant in UTC — the column's convention, which stores no time zone. */
-    private fun addPurchase(c: Connection, id: Long, userId: Long, date: IntArray) {
+    private suspend fun addPurchase(repositories: StoreRepositoryBootstrap.SeedRepositories, id: Long, userId: Long, date: IntArray, vararg items: PurchaseItem) {
         val buyDate = LocalDateTime.of(date[0], date[1], date[2], date.getOrElse(3) { 0 }, date.getOrElse(4) { 0 })
-        c.prepareStatement("INSERT INTO EN_PURCHASE (ID, USERID, BUYDATE) VALUES (?, ?, ?)").use { ps ->
-            ps.setLong(1, id)
-            ps.setLong(2, userId)
-            ps.setObject(3, buyDate)
-            ps.executeUpdate()
+        val paid = items.map { checkNotNull(it.price) }
+        val purchase = Purchase().also {
+            it.id = id
+            it.user = User().also { user -> user.id = userId }
+            it.buyDate = Instant.fromEpochSeconds(buyDate.toEpochSecond(ZoneOffset.UTC))
+            it.items = items.toMutableList()
         }
-    }
+        check(repositories.purchases.insert(purchase)) { "the seed's purchase $id did not go in" }
 
-    private fun addPurchaseItem(c: Connection, id: Long, purchaseId: Long, productId: Long, amount: Int, price: Double) {
-        c.prepareStatement("INSERT INTO EN_PURCHASEITEM (ID, PURCHASEID, PRODUCTID, AMOUNT, PRICE) VALUES (?, ?, ?, ?, ?)").use { ps ->
-            ps.setLong(1, id)
-            ps.setLong(2, purchaseId)
-            ps.setLong(3, productId)
-            ps.setInt(4, amount)
-            ps.setBigDecimal(5, BigDecimal.valueOf(price))
-            ps.executeUpdate()
+        // the seed's purchases are history, paid at prices the catalog no longer has. The repository prices an item
+        // at the product's current price, as for any new one; the price paid back then is written here, as data
+        for ((index, item) in items.withIndex()) {
+            val updated = repositories.dsl.update(EN_PURCHASEITEM)
+                .set(EN_PURCHASEITEM.PRICE, BigDecimal.valueOf(paid[index]))
+                .where(EN_PURCHASEITEM.ID.eq(item.id))
+                .execute()
+            check(updated == 1) { "the seed's item ${item.id} did not take the price paid" }
         }
     }
 }

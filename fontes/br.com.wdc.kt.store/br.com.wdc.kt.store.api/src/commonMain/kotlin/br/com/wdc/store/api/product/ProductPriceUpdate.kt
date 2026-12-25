@@ -30,7 +30,8 @@ data class ProductPriceUpdate(val productId: Long, val price: Double) : ApiActio
     /** A product's new price. */
     @ApiDoc("A product's new price")
     data class NewPrice(
-        @ApiDoc("In dollars: more than zero, at most 1000000, in whole cents") val price: Double,
+        @ApiDoc("In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01", maximum = "1000000")
+        val price: Double,
     ) {
         companion object Codec : JsonCodec<NewPrice> {
             override fun write(out: ExtensibleObjectOutput, value: NewPrice) {
@@ -69,8 +70,9 @@ data class ProductPriceUpdate(val productId: Long, val price: Double) : ApiActio
         /** Whether [price] may be a product's: more than zero, at most [MAX_PRICE], in whole cents. */
         fun isValid(price: Double): Boolean {
             if (!price.isFinite() || price <= 0.0 || price > MAX_PRICE) return false
-            val cents = price * 100
-            return kotlin.math.abs(cents - kotlin.math.round(cents)) < 1e-6
+            // whole cents exactly: the price is the double nearest to some number of cents over 100, which is the
+            // double a text such as "0.29" reads as, and no fraction of a cent is let through by a tolerance
+            return kotlin.math.round(price * 100) / 100 == price
         }
     }
 }

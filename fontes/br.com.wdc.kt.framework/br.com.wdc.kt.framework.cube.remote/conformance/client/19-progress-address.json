@@ -1,0 +1,35 @@
+{
+  "description": "An address that comes while a step of the user's runs (an action's progress, which answers an earlier request) makes the step's entry in the browser's history, and every later address of the same step, its answer's included, takes the place of that entry: one entry per step. A step after it makes a new one, and so does an address the host sends when no step runs.",
+  "steps": [
+    { "start": { "hash": "opened" } },
+    { "expectSent": { "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "start?sign=a" } },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 0 } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:next", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${start}", "uri": "midway?sign=m", "scopes": [{ "#": "c0ffee000001:1", "~": true, "count": 1 }] } },
+    { "expectAddress": { "hash": "midway?sign=m", "entries": 1 } },
+    { "receive": { "requestId": "${start}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+    { "receive": { "requestId": "${next}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:after", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${after}", "uri": "after?sign=c" } },
+    { "expectAddress": { "hash": "after?sign=c", "entries": 2 } },
+    { "receive": { "requestId": "${after}", "uri": "pushed?sign=d" } },
+    { "expectAddress": { "hash": "pushed?sign=d", "entries": 3 } }
+  ]
+}

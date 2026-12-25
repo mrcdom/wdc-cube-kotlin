@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
  */
 class UnexpectedErrorToastTest {
 
-    private val app = RemoteRootPresenter("unexpected-error-toast-test")
+    private val app = RemoteStoreApplication("unexpected-error-toast-test", TEST_SECURITY)
     private val log = Log.getLogger("UnexpectedErrorToastTest")
 
     @AfterTest
@@ -26,17 +26,17 @@ class UnexpectedErrorToastTest {
 
     private fun write(scope: br.com.wdc.framework.cube.Scope, id: String): String {
         val out = StringWriter()
-        scope.write(id, JsonExtensibleObjectOutput(JsonWriter(out))) { "${RootScope.VID}:x" }
+        scope.write(id, JsonExtensibleObjectOutput(JsonWriter(out))) { "${RootScope.CLASS_ID}:x" }
         return out.toString()
     }
 
-    private fun rootScope(): String = write(app.scope, "${RootScope.VID}:1")
+    private fun rootScope(): String = write(app.rootScope, "${RootScope.CLASS_ID}:1")
 
     @Test
     fun theClientGetsTheMessageWithTheCause_andTheCount_neverTheStackTrace() {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException("connection refused"))
         assertEquals(
-            """{"id":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpectedWithCause","args":{"cause":"connection refused"}},"errorSeq":1}""",
+            """{"#":"${RootScope.CLASS_ID}:1","errorMessage":{"key":"error.unexpectedWithCause","args":{"cause":"connection refused"}},"errorSeq":1}""",
             rootScope(),
         )
     }
@@ -46,7 +46,7 @@ class UnexpectedErrorToastTest {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
         assertEquals(
-            """{"id":"${RootScope.VID}:1","errorMessage":{"key":"error.unexpected","args":{}},"errorSeq":2}""",
+            """{"#":"${RootScope.CLASS_ID}:1","errorMessage":{"key":"error.unexpected","args":{}},"errorSeq":2}""",
             rootScope(),
         )
     }
@@ -54,6 +54,6 @@ class UnexpectedErrorToastTest {
     @Test
     fun theBrowsersAlert_isNotUsedForIt() {
         app.alertUnexpectedError(log, "Buying a product", IllegalStateException())
-        assertFalse("alertMessage" in write(app.remote.browser.scope, RemoteBrowserPresenter.VSID))
+        assertFalse("alertMessage" in write(app.remote.browser.scope, RemoteBrowserPresenter.BROWSER_VSID))
     }
 }

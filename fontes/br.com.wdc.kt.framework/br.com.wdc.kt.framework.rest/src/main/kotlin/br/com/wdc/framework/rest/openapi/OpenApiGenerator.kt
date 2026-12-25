@@ -9,8 +9,8 @@ import java.lang.reflect.Type
  * Builds the OpenAPI document from the registered routes. A route without [OperationDoc] is included too, with the
  * verb, the path, the path parameters and the security — the document never fails to list a served route.
  *
- * Each operation's security comes from the registration: a public route (`permitAll` list or `public = true`) gets
- * `security: []`; the others inherit the document's.
+ * Each operation's security comes from the registration: one that needs a credential lists the scheme
+ * (`security: [{bearer: []}]`); a public one (`permitAll` list or `public = true`) lists none.
  */
 internal class OpenApiGenerator(private val api: RestApi, private val config: OpenApiConfig) {
 
@@ -18,9 +18,24 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
 
     fun document(): Map<String, Any?> {
         val paths = LinkedHashMap<String, MutableMap<String, Any?>>()
+        val base = config.basePath?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+        // the servers as configured ("/" when none), each with the base after it when there is one
+        val roots = config.servers.map { it.trimEnd('/') }.ifEmpty { listOf("") }
+        val underKeys = HashSet<String>()
+        val outsideKeys = HashSet<String>()
         for (route in api.routes) {
             if (route.hidden) continue
-            paths.getOrPut(openApiPath(route.path)) { LinkedHashMap() }[route.method.lowercase()] = operation(route)
+            val path = openApiPath(route.path)
+            val under = base != null && path.startsWith("$base/")
+            val key = if (under) path.removePrefix(base!!) else path
+            check(key !in (if (under) outsideKeys else underKeys)) {
+                "${if (under) key else "$base$key"} and $path are written alike once $base is taken off: rename one"
+            }
+            (if (under) underKeys else outsideKeys) += key
+            val item = paths.getOrPut(key) { LinkedHashMap() }
+            // a path outside the API's base says where it is
+            if (base != null && !under) item["servers"] = roots.map { mapOf("url" to it.ifEmpty { "/" }) }
+            item[route.method.lowercase()] = operation(route)
         }
 
         val tags = LinkedHashMap<String, String?>(config.tags)
@@ -29,6 +44,7 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         val components = LinkedHashMap<String, Any?>()
         val allSchemas = LinkedHashMap<String, Any?>(config.schemas)
         schemas.components.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) }
+        api.routes.forEach { route -> route.doc?.schemas?.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) } }
         if (allSchemas.isNotEmpty()) components["schemas"] = allSchemas
         if (config.parameters.isNotEmpty()) components["parameters"] = config.parameters
         config.securityScheme?.let { (name, scheme) -> components["securitySchemes"] = mapOf(name to scheme) }
@@ -38,12 +54,10 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         info.putAll(config.info)
 
         val document = linkedMapOf<String, Any?>("openapi" to config.openapiVersion, "info" to info)
-        if (config.servers.isNotEmpty()) document["servers"] = config.servers.map { mapOf("url" to it) }
+        val servers = if (base != null) roots.map { it + base } else config.servers
+        if (servers.isNotEmpty()) document["servers"] = servers.map { mapOf("url" to it) }
         if (tags.isNotEmpty()) {
             document["tags"] = tags.map { (name, description) -> linkedMapOf<String, Any?>("name" to name).apply { description?.let { put("description", it) } } }
-        }
-        if (api.security != null) {
-            config.securityScheme?.let { (name, _) -> document["security"] = listOf(mapOf(name to emptyList<String>())) }
         }
         document["paths"] = paths
         if (components.isNotEmpty()) document["components"] = components
@@ -61,12 +75,17 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         if (doc.deprecated) op["deprecated"] = true
 
         val parameters = ArrayList<Any?>()
-        val declared = doc.parameters.filterIsInstance<ParameterDoc>()
+        // each path variable once: the one the operation describes (typed, or written as it is), or a plain string
         for (name in pathParameters(route.path)) {
-            val explicit = declared.firstOrNull { it.location == "path" && it.name == name }
-            parameters += parameter(explicit ?: ParameterDoc(name, "path", String::class.java, null, true))
+            val explicit = doc.parameters.firstOrNull { isPath(it, name) }
+            parameters += when (explicit) {
+                is ParameterDoc -> parameter(explicit)
+                null -> parameter(ParameterDoc(name, "path", String::class.java, null, true))
+                else -> explicit
+            }
         }
         for (p in doc.parameters) {
+            if (pathParameters(route.path).any { isPath(p, it) }) continue
             when (p) {
                 is ParameterDoc -> if (p.location != "path") parameters += parameter(p)
                 else -> parameters += p
@@ -75,16 +94,17 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         if (parameters.isNotEmpty()) op["parameters"] = parameters
 
         doc.requestBody?.let { body ->
-            op["requestBody"] = mapOf(
-                "required" to doc.requestBodyRequired,
-                "content" to mapOf(doc.requestContentType to mapOf("schema" to schema(body))),
-            )
+            op["requestBody"] = linkedMapOf<String, Any?>("required" to doc.requestBodyRequired).apply {
+                doc.requestBodyDescription?.let { put("description", it) }
+                put("content", mapOf(doc.requestContentType to mapOf("schema" to schema(body))))
+            }
         }
 
         val responses = LinkedHashMap<String, Any?>()
         for ((status, response) in doc.responses) {
             responses[status] = when (response) {
                 is ResponseDoc -> linkedMapOf<String, Any?>("description" to response.description).apply {
+                    if (response.headers.isNotEmpty()) put("headers", response.headers)
                     response.schema?.let { put("content", mapOf(response.contentType to mapOf("schema" to schema(it)))) }
                 }
                 else -> response
@@ -93,10 +113,19 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         if (responses.isEmpty()) responses["200"] = mapOf("description" to "OK")
         op["responses"] = responses
 
+        // the security of each operation: the scheme on one that needs a credential, none on a public one
         val public = doc.requiresAuthentication?.not() ?: isPublic(route)
-        if (api.security != null && public) op["security"] = emptyList<Any>()
+        if (api.security != null && !public) {
+            config.securityScheme?.let { (name, _) -> op["security"] = listOf(mapOf(name to emptyList<String>())) }
+        }
         op.putAll(doc.raw)
         return op
+    }
+
+    private fun isPath(parameter: Any, name: String): Boolean = when (parameter) {
+        is ParameterDoc -> parameter.location == "path" && parameter.name == name
+        is Map<*, *> -> parameter["in"] == "path" && parameter["name"] == name
+        else -> false
     }
 
     private fun isPublic(route: RestRoute): Boolean {
@@ -105,9 +134,12 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         return route.public || security.isPublic(route.method, route.path.replace(Regex("\\{[^}]+}"), "x").replace(Regex("<[^>]+>"), "x"))
     }
 
-    private fun parameter(p: ParameterDoc): Map<String, Any?> = linkedMapOf<String, Any?>(
-        "name" to p.name, "in" to p.location, "required" to p.required, "schema" to schemas.schemaOf(p.type),
-    ).apply { p.description?.let { put("description", it) } }
+    /** A parameter; `required` only when it is, false being the specification's default. */
+    private fun parameter(p: ParameterDoc): Map<String, Any?> = linkedMapOf<String, Any?>("name" to p.name, "in" to p.location).apply {
+        if (p.required) put("required", true)
+        put("schema", schemas.schemaOf(p.type))
+        p.description?.let { put("description", it) }
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun schema(value: Any): Any? = when (value) {

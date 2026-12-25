@@ -6,6 +6,8 @@ dependencies {
 
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
+    // the host fixtures also run through the WebSocket route (HostConformanceOverWebSocketTest)
+    testImplementation(project(":framework-cube-remote-backend-javalin"))
     testRuntimeOnly(libs.logback.classic)
 }
 

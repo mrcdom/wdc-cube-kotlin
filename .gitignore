@@ -29,6 +29,7 @@ node_modules/
 # Versioned: the work/config defaults (application.example.toml, logback.xml) and the work/deployment
 # skeleton; application.toml is local (it holds a secret) and the rest is generated.
 **/work/config/application.toml
+**/work/config/jwt.secret*
 **/work/data/
 **/work/log/
 **/work/tmp/

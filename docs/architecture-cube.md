@@ -68,20 +68,20 @@ The mechanism was designed to handle a critical scenario: **redirects during nav
 Represents a **navigation destination**. Each Place has:
 
 - **`id: Int`**: unique numeric identifier, used as the key in the presenter map
-- **`placeName: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`)
+- **`name: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`)
 - **`presenterFactory()`**: factory function that creates the associated `CubePresenter` instance
 
 ```kotlin
 interface CubePlace {
     val id: Int
-    val placeName: String
+    val name: String
     fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter
 }
 ```
 
 IDs follow a **hierarchical convention**: lower IDs represent nodes closer to the root, and higher IDs represent leaves. The release order relies on this convention (leaf-first, i.e. higher IDs first).
 
-**`CubeTreePlace`** is the implementation applications use: a place that knows its `parent`, so its `path` from the root is the navigation that reaches it. The tree hangs from `CubeTreePlace.ROOT`, which stands for the application itself: it has no presenter, its id is -1, its name is empty, and it is not a step of any path (`path` leaves it out). Top-level places are `CubeTreePlace.ROOT.child(name, factory)`, and `place.child(name, factory)` nests a place in another. Ids grow in creation order and a child is always created after its parent, so the convention above holds by construction. `placeName` is what the address carries, given as is. `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
+**`CubeTreePlace`** is the implementation applications use: a place that knows its `parent`, so its `path` from the root is the navigation that reaches it. The tree hangs from a root, a place like the others with a presenter of its own — `CubeTreePlace.root(name, factory)` — and the first step of every path (`path` starts with it; `place.root` is it). `root.child(name, factory)` makes a top-level place, and `place.child(name, factory)` nests a place in another. Ids grow in creation order and a child is always created after its parent, so the convention above holds by construction. `name` is what the address carries, given as is. `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
 
 ### CubePresenter
 
@@ -103,12 +103,12 @@ interface CubePresenter : PresenterBase {
 
 | Method | When it is called | Responsibility |
 |--------|-----------------|------------------|
-| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`parentSlot?.setScope(scope)`). Returns `true` to continue, `false` to stop. |
+| `applyParameters` | During `execute()` | Receive parameters, load what to show, hand the scope to the parent's slot (`keys.showInParent(scope)`). Returns `true` to continue, `false` to stop. |
 | `publishParameters` | During `newIntent()` | Export the presenter's current state to the intent (for deep-linking and history). |
-| `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. |
+| `commitComputedState` | Once per paint cycle, right before the scopes are read for painting | Compute the derived fields the view reads. The rendering technology's scheduler calls `CubeApplication.commitComputedState()`, which runs every live presenter's. The remote host calls it in a turn of the actions only: a write made while an action holds the turn goes without it, and a later write computes it ([ADR 0092](adr/0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md)). |
 | `release` | When the presenter is discarded | Free resources (listeners, connections); empty by default. It releases no view: the scopes it showed leave the screen when they leave their parent's field, and the rendering technology lets go of their views. **Called exactly once.** |
 
-Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, its scope — given in the constructor (`AbstractCubePresenter<App, CartScope>(app, CartScope())`), typed, and bound to the application there — and the guarded actions (`action`, `actionOf`, `actionOf2`, `onEvent`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
+Presenters with a screen extend **`AbstractCubePresenter`**, which extends **`AbstractPresenter`**: the application, its scope — given in the constructor (`AbstractCubePresenter<App, CartScope>(app, CartScope())`), typed, and bound to the application there — and the guarded binding of its scope's events (`bind`) and of codeless actions (`action`, `actionOf`, `actionOf2`). A presenter never creates a view. A presenter with nothing to show (the WDC Store's guard places, below) can implement `CubePresenter` directly.
 
 ### CubeIntent
 
@@ -127,7 +127,7 @@ class CubeIntent {
 
 ### ScopeSlot
 
-Composition mechanism. A presenter shows its **scope**, not a view: the parent creates a slot, publishes it in the intent (the keys' `parentSlot`), and keeps what it receives in a field of its own scope. The parent's view draws that scope in a slot of its own. `null` empties the slot. There is no direct coupling between parent and child, and neither knows a view.
+Composition mechanism. A presenter shows its **scope**, not a view: the parent creates a slot, offers it in the intent (the keys' `withParentSlot`), and keeps what it receives in a field of its own scope. The parent's view draws that scope in a slot of its own. `null` empties the slot. There is no direct coupling between parent and child, and neither knows a view.
 
 ```kotlin
 fun interface ScopeSlot {
@@ -136,45 +136,46 @@ fun interface ScopeSlot {
 
 // parent (HomePresenter)
 private val contentSlot = ScopeSlot { setContent(it) }   // scope.content = it
-HomeKeys(app, intent).parentSlot = contentSlot           // offered to the level below
+HomeKeys(app, intent).withParentSlot(contentSlot)        // offered to the level below
 
 // child (CartPresenter.applyParameters)
-ownerSlot = CartKeys(app, intent).parentSlot             // read on every call
-ownerSlot?.setScope(scope)
+CartKeys(app, intent).showInParent(scope)                // read on every call
 ```
+
+The slot never comes from the address: the parent puts it in the intent in the same navigation, before the child's `applyParameters` runs. So showing a scope where no parent offered a slot (`showInParent`, over `CubeIntent.showScope`) fails with an error that names the place (`cart: no slot was offered by its parent`): a missing slot is a mistake in the parent, and the navigation fails and is undone instead of being refused without a word (ADR 0108).
 
 ### Scope
 
-A scope is what a presenter shows: the values its view paints, as plain mutable fields, and the actions the view calls. Extend `Scope` and declare each field with `field(...)`: assigning a value different from the current one (`!=`, so lists compare by content) is a change, and the scope tells its **updater** — whatever draws it — so its view repaints. The presenter binds it once, with `bind(...)`, and asks for no repaint by hand:
+A scope is what a presenter shows: the values its view paints, as plain mutable fields, and the events the view fires. Extend `Scope` and declare each field with `prop(...)`: assigning a value different from the current one (`!=`, so lists compare by content) is a change, and the scope tells its **updater** — whatever draws it — so its view repaints. The presenter binds it once, with `bind(...)`, and asks for no repaint by hand:
 
 ```kotlin
 class CartScope : Scope() {
     /** One row per product in the cart, each a view of its own. */
     var rows: List<CartItemScope> by scopes()
 
-    var total: Double by field(0.0)
-    var error: ScopeError<Message>? by field(null) // the code and a key with its arguments; the view translates it
+    var total: Double by prop(0.0)
+    var error: ScopeError<Message>? by prop(null) // the code and a key with its arguments; the view translates it
 
-    var onBuy: Action = Action.NOOP
-    var onOpenProducts: Action = Action.NOOP
+    val onBuy = event(1)
+    val onOpenProducts = event(3)
 }
 
 // the scope is given when the presenter is made: `scope` is a CartScope from the first line of the constructor
-class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
+class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, CartScope>(app, CartScope()) {
 
     private fun alertPurchaseOfEmptyCart() {
-        scope.error = ScopeError(3, Message.errorEmptyCartPurchase()) // the view repaints; several changes in a row still cost one paint
+        scope.error = ScopeError(3, Message.errorCartEmptyPurchase()) // the view repaints; several changes in a row still cost one paint
     }
 }
 ```
 
-**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `field(...)` registers each field as it is declared, and `write` follows these rules:
+**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `prop(...)` registers each field as it is declared, and `write` follows these rules:
 
-- the fields go out in declaration order, after `"id"` (the view instance);
+- the fields go out in declaration order, after `"#"` (the view instance);
 - `null` and blank strings are left out; numbers and booleans always go;
-- a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out;
+- a field holding a `Scope` (the scope of the level below, a segment) goes as `"<name>ViewId"`, with the instance id of the view that draws it (given by the `viewIdOf` function the caller passes — the remote React host, which makes the view there); a list declared with `scopes()` goes as `"<name>ViewIds"`, empty included; without `viewIdOf`, both are left out. A list of scopes goes only in a field declared with `scopes()`: a plain field (`prop`, `keptProp`) refuses one as it goes in, naming the field ([ADR 0096](adr/0096-the-core-and-the-remote-view-take-the-better-form.md));
 - lists, maps, enums, `ScopeValue` and `Externalizable` values are written as themselves; any other type fails, naming the field;
-- a field declared with `field(initial, sent = false)` never goes (the password the user types in `LoginScope`), and plain `var`s (the actions) never go.
+- a field declared with `prop(initial, sent = false)` never goes (none in the Store: the password reaches the presenter only as the argument of the login's event), and neither do the scope's events nor any plain `var`.
 
 **After its first write, a scope goes as a patch** ([ADR 0061](adr/0061-a-scope-goes-as-a-patch-of-what-changed.md)). Each change of a field takes a tick of a clock shared by every scope (`Scope.stamp()`); `write(instanceId, json, since, viewIdOf)` writes, for a view whose client has the scope as it was at `since`, only the fields changed after it, marked `"~": true` — or nothing, when none did. A field the whole scope would leave out goes as `null` there, under the name it would use. A change no field sees (`changed()`) makes the next write whole; a value the view wrote back with `setSilently` (what the user typed) is not patched, since the client has it. `since = null` writes the whole scope. The remote view keeps the tick ([RemoteViewImpl](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.backend/src/main/kotlin/br/com/wdc/framework/cube/remote/RemoteViewImpl.kt)) and the views each field refers to, so that a patch releases only what the fields it rewrote let go of.
 
@@ -182,7 +183,7 @@ A struct of the presentation that a field holds implements **`ScopeValue`** (`fu
 
 **What the fields cannot see:** a change *inside* an object already assigned — a field of a nested object, or an object shared with someone who mutates it. Assign a new value (a copy); or call `scope.touch(scope::field)`, which draws that field again with the value it holds (a remote client gets it alone); or, for what no field holds, `scope.changed()`, which sends the whole scope. A list, a set or a map is copied when it is assigned, into a read-only copy of the framework's own: the collection it came from can change without reaching the field, and changing the copy fails (on the JVM, the cast to a mutable type and a change through the Java interface) ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-**Two other kinds of write.** A field declared `by keptField(initial)` is left as it was set by a navigation that fails: it holds what is said to the user (the Store's toast, `RootScope.errorMessage` and `errorSeq`). `scope.setSilently(scope::field, value)` writes with no repaint and outside the journal: it is how a view writes back what the user types (every local Store login view), and what it writes stays when a navigation that runs meanwhile fails. It is refused on a field that holds scopes. Declare collection fields as `List`, `Set` or `Map`: a field typed `MutableList` or `ArrayList` would hold the read-only copy and fail at run time.
+**Two other kinds of write.** A field declared `by keptProp(initial)` is left as it was set by a navigation that fails: it holds what is said to the user (the Store's toast, `RootScope.errorMessage` and `errorSeq`). `scope.setSilently(scope::field, value)` writes with no repaint and outside the journal: it is how a view writes back what the user types (the Compose login, for the user name), and what it writes stays when a navigation that runs meanwhile fails. It is refused on a field that holds scopes. Declare collection fields as `List`, `Set` or `Map`: a field typed `MutableList` or `ArrayList` would hold the read-only copy and fail at run time.
 
 A new view needs no repaint request either: every rendering technology paints the current scope when the view is created. Keep in the scope what the view shows — the WDC Store home keeps the cart count as a field, set by the cart's change listener. For state the view reads from somewhere else, `scope.changed()` tells the updater.
 
@@ -190,16 +191,21 @@ A new view needs no repaint request either: every rendering technology paints th
 
 ### Actions
 
-An action is an entry point of a presenter, kept in a **field of its scope**: `Action` (no value), `ActionOf<T>` (one value) and `ActionOf2<T, U>` (two values), each with a `suspend operator fun invoke`. They start as `Action.NOOP` / `ActionOf.noop()` / `ActionOf2.noop()` and the presenter binds them once, in its constructor, with `action { … }`, `actionOf { … }` or `actionOf2 { … }` (`AbstractPresenter`):
+An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values) and `eventOf3(code, first, second, third)` (three), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.asLong/asInt/asString(name)`, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
+// CartScope
+val onBuy = event(1)
+val onOpenProducts = event(3)
+
+// CartPresenter
 init {
-    scope.onBuy = action(1) { onBuy() }
-    scope.onOpenProducts = action(3) { onOpenProducts() }
+    scope.onBuy.bind { onBuy() }
+    scope.onOpenProducts.bind { onOpenProducts() }
 }
 ```
 
-The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
+An event is an `Action`, `ActionOf<T>`, `ActionOf2<T, U>` or `ActionOf3<T, U, V>` (a `suspend operator fun invoke`). The view calls it, inside its own launch: `safeCall { scope.onBuy() }` (Compose, native web), `safeAction("buy") { scope.onBuy() }` (native Android and iOS). A test calls it directly and sees the result on the next line. The body is a private method of the presenter, named after the action it backs (`onBuy` for `scope.onBuy`; [ADR 0015](adr/0015-action-handlers-carry-the-action-name.md)); presenters have no public action methods.
 
 **The guard.** Every bound action catches what its body did not handle and hands it to `onActionFailure`, which by default calls `CubeApplication.alertUnexpectedError` (in the WDC Store the user sees, in their language, the text of its code for an action's failure ([ADR 0053](adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)); for any other, the catalog message `error.unexpectedWithCause` — or `error.unexpected` —; and the log gets the stack trace). At the end, failing or not, it calls `app.updateHistory()`, since the action may have changed what the presenters publish. Expected failures (an invalid item, an offline database) stay in the body, which turns them into messages of its own. `CancellationException` passes through.
 
@@ -207,17 +213,22 @@ The view calls the field, inside its own launch: `safeCall { scope.onBuy() }` (C
 
 **Waiting inside an action.** A question the user may never answer ("Are you sure?") is a dialog of the framework, which does not wait (see [Dialogs](#dialogs), [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md)). A wait that is part of one action's work uses `app.await(answer)` (a `Deferred`): the action gives up the turn while it waits, so the click that answers, Back or a push can run, and then waits for its turn again behind the ones that arrived meanwhile. When it resumes, what it read before may have changed (the page may be gone). Only the action's own coroutine may call it (not a coroutine it started, which takes turns like any other while the action waits), once at a time; `await` is refused outside an action of the application and inside a navigation ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-**Remote views: event codes.** An action a remote view fires is bound with its **event code**, and with how to read its values from the form data the client sends (`FormParam.long/int/string(name)`):
+**Remote views: event codes.** A remote view fires an event by its code, with the form data of its view; `Scope.dispatch(eventCode, formData)` reads the event's values with its `FormParam`s and runs it:
 
 ```kotlin
-scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
+// ProductScope
+val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))
 ```
 
-The code goes to the bound scope (or to `target`, a segment), and `Scope.dispatch(eventCode, formData)` runs it; binding a code twice fails. A code no action is bound to, and a form value that does not convert to what the action reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds. An action whose values the form data can't give reads them from the scope, which the sync filled first — the login: the user name and the password (ciphered on the wire; the presenter deciphers it with `app.b64Decipher`, which only the remote host implements, and which answers a value that does not decipher with a `ClientInputException` too) arrive by sync, and `action(1) { onEnter() }` reads them from the scope. `onEvent(code) { … }` handles a code by hand, when the action itself can't be bound to it.
+A scope refuses a code declared twice, and an event refuses a second body. A code the scope does not declare, an event no presenter bound, and a form value that does not convert to what the event reads (`FormParam.read`), are the client's mistake: a `ClientInputException`, which the remote host discards with a line in its log and no alert ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). The values are read before the guard runs, so such a mistake never reaches `onActionFailure`. What the user typed arrives before the event by `Scope.sync(formData)`, which runs what the presenter set with `scope.onSync(…)` — a method of the presenter (`scope.onSync(::sync)`), like the actions' bodies: the constructor only binds.
+
+**A password is an argument, never a field.** The login declares `val onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`: the remote client ciphers the password with the key of its connection, and `FormParam.ciphered` has the application decipher it (`CubeApplication.decipherClientValue`; only the remote host deciphers, any other application refuses, and a value that does not decipher is a `ClientInputException` too). It reaches the body as an argument, and no scope holds it. A local view passes what the user typed: `scope.onEnter(userName, password)`.
+
+**A released presenter runs nothing.** The guard runs nothing once the presenter is released, even for a click that waited for its turn behind the navigation that let it go. The presenter also unbinds, when it is released, the events of its own scope it bound, so that a scope it does not own outright (the root presenter's, kept by the application) takes the bodies of the next presenter; a segment or a row is made by its presenter and goes with it. `bindUnguarded` binds a body with no guard and no republishing of the address (the remote browser's keep-alive). The codeless `action { … }`, `actionOf { … }` and `actionOf2 { … }` remain, for a guarded entry point no client fires (the answer of a load, a clock's tick).
 
 ### Dialogs
 
-`Dialogs<M>` holds the application's confirmations and alerts: one on screen at a time, the others waiting in the order they were asked for. The application makes one, with where its scope goes — in the Store, a kept field of the root scope: `val dialogs = Dialogs<Message>(this) { scope.dialog = it }` (`RootPresenter`, `RootScope.dialog`). A presenter asks through it, naming itself:
+`Dialogs<M>` holds the application's confirmations and alerts: one on screen at a time, the others waiting in the order they were asked for. The application makes one, with where its scope goes — in the Store, a kept field of the root scope: `val dialogs = Dialogs<Message>(this) { rootScope.dialog = it }` (`StoreApplication`, `RootScope.dialog`). A presenter asks through it, naming itself:
 
 ```kotlin
 app.dialogs.confirm(this, Message.cartRemoveQuestion(product = name)) { yes -> if (yes) onRemove(productId) }
@@ -230,11 +241,11 @@ The scope on screen is a `ConfirmScope<M>` (`title`, optional; `message`; the ac
 - **A dialog goes with its screen.** A navigation accepted (Back included) takes away, unanswered, every dialog asked before it, even when the presenter that asked stays; the release of that presenter takes away its dialogs. A dialog asked inside a navigation comes once it is accepted (`afterCommit`); one that fails asks nothing.
 - **An answer counts once.** An answer to a dialog no longer on screen (a double click, a stale view) is ignored. Closing a confirmation any other way than its buttons is no.
 
-The Store confirms removing an item from the cart and signing out (which empties the cart), confirms a new price with the old and the new price and then tells it with a success alert, and shows a purchase refused because the prices changed as a warning alert. A test answers as the user would: `RootPresenterMock.answer(yes)`, `closeAlert()`. See [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md).
+The Store confirms removing an item from the cart and signing out (which empties the cart), confirms a new price with the old and the new price and then tells it with a success alert, and shows a purchase refused because the prices changed as a warning alert. A test answers as the user would: `StoreApplicationMock.answer(yes)`, `closeAlert()`. See [ADR 0052](adr/0052-a-presenter-asks-and-tells-through-the-applications-dialogs.md).
 
 ### Segments
 
-A piece of the screen without navigation of its own (a panel, a row of a list) gets **no presenter**: it is a smaller scope in a field of the owner's, with a view of its own. The owner just creates it, binds its actions with `target` and puts it in a field of its scope:
+A piece of the screen without navigation of its own (a panel, a row of a list) gets **no presenter**: it is a smaller scope in a field of the owner's, with a view of its own, which declares its own events. The owner just creates it, binds its events and puts it in a field of its scope:
 
 ```kotlin
 // HomePresenter
@@ -242,8 +253,8 @@ private val products = ProductsPanelScope()
 private val purchases = PurchasesPanelScope()
 
 init {
-    products.onOpenProduct = actionOf(1, FormParam.long("p.productId"), target = products) { onOpenProduct(it) }
-    purchases.onPageChange = actionOf(2, FormParam.int("p.page"), target = purchases) { onPageChange(it) }
+    products.onOpenProduct.bind { onOpenProduct(it) }
+    purchases.onPageChange.bind { onPageChange(it) }
 }
 // in applyParameters: scope.productsPanel = products; scope.purchasesPanel = purchases
 ```
@@ -254,19 +265,19 @@ A change in a segment repaints its own view, not the owner's. A segment that lea
 
 The names a place reads from and writes to the `CubeIntent` live in **one keys class per place**, named after it (`RootKeys`, `OpenKeys`, `LoginKeys`, `RestrictedKeys`, `HomeKeys`, `CartKeys`, `ProductKeys`, `ReceiptKeys`), with typed properties, on the framework's `CubeKeys` (the application, the intent and `flip()`). **The keys class declares its place**: presenters never use a literal name, and navigate through the keys of the destination (`CartKeys(app).flip()`). A place with no names of its own still has its keys (`OpenKeys`, `RestrictedKeys`): they declare the place, read its slot and navigate to it, and they are where its names will go.
 
-- **Each keys class declares its place**, in its companion, from the place of the keys it extends: `val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys use `CubeTreePlace.ROOT` (the application itself, so `OpenKeys` and `RestrictedKeys` declare `RootKeys.PLACE.child(...)`, and `LoginKeys` and `HomeKeys` hang from them). So the class tree is the place tree, by construction, and there is no separate table of places to keep in step. The application lists every place an address can name, by hand, in `RootPresenter.PLACES` (a place is created when its keys are first used; the list creates them all before the first navigation) and hands it to `CubeApplication(places)`, whose `flip(address)` resolves an address to its place by name (`placeOf`), or to the root (the root is not in the list: an address that names no place goes to the root, which goes on to the restricted area, and from there to the home or the login). `PlaceKeysTest` checks that each place is declared by one keys class, child of the place of the keys it extends, and that they are the places of the list.
+- **Each keys class declares its place**, in its companion, from the place of the keys it extends: `val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys declare the root, `CubeTreePlace.root("public") { app: StoreApplication -> RootPresenter(app) }` (so `OpenKeys` and `RestrictedKeys` declare `RootKeys.PLACE.child(...)`, and `LoginKeys` and `HomeKeys` hang from them). So the class tree is the place tree, by construction, and there is no separate table of places to keep in step. The application lists every place an address can name, by hand, in `StoreApplication.PLACES` (a place is created when its keys are first used; the list creates them all before the first navigation) and hands it to `CubeApplication(places)`, whose `flip(address)` resolves an address to its place by name (`placeOf`), or to the root (the root is in the list too: an address that names no place goes to the root, which goes on to the restricted area, and from there to the home or the login). `PlaceKeysTest` checks that each place is declared by one keys class, child of the place of the keys it extends, and that they are the places of the list.
 
 - **A two-letter prefix per class, unique in the application.** Every name the class declares starts with it (`pr-id`), in a private table: `P` for parameters, which go in the address, and `A` for attributes, which don't. To create a name, look only at your own file. `PlaceKeysTest` checks that the prefixes are unique, that no name repeats among a class's parameters or among its attributes (a parameter and an attribute may share one: the intent keeps them apart), and that only the keys read or write the intent by name, always by a name of their tables, never a literal.
 - **Inheritance is the place tree:** `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys` (and `CartKeys`, `ReceiptKeys`). A name is declared once, in the keys of whoever publishes it, and the places below inherit it to read.
-- **Guard places.** `OpenKeys` (`op`, place `open`) and `RestrictedKeys` (`rs`, place `restricted`) are the two areas of the WDC Store, as in the Java version. Their presenters (`OpenPresenter`, `RestrictedPresenter`) have no scope and no view: they only decide, on every navigation that goes through them, whether the composition goes on, and the slot of the root passes through them untouched. `RestrictedPresenter` sends a user without a subject to the open area; `OpenPresenter` sends a signed-in user to the restricted area. Each, when it is the deepest step (a guard has no screen of its own), goes on to its area's screen: `HomeKeys` and `LoginKeys`. This is the only access control of the presentation: every restricted screen is below `restricted`. The screens' addresses did not change (`public/login`, `home`, …).
-- **The one name reused on purpose is the composition slot, `parentSlot`.** Each level reads the slot it got and republishes, under the same name, the slot of its content for the level below. A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot.
+- **Guard places.** `OpenKeys` (`op`, place `open`) and `RestrictedKeys` (`rs`, place `restricted`) are the two areas of the WDC Store. Their presenters (`OpenPresenter`, `RestrictedPresenter`) have no scope and no view: they only decide, on every navigation that goes through them, whether the composition goes on, and the slot of the root passes through them untouched. `RestrictedPresenter` sends a user without a subject to the open area; `OpenPresenter` sends a signed-in user to the restricted area. Each, when it is the deepest step (a guard has no screen of its own), goes on to its area's screen: `HomeKeys` and `LoginKeys`. This is the only access control of the presentation: every restricted screen is below `restricted`. The screens' addresses did not change (`login`, `home`, …).
+- **The one name reused on purpose is the composition slot.** Each level shows its scope in the slot it got (`showInParent`) and offers, under the same name, the slot of its content to the level below (`withParentSlot`). A reused presenter reads it on every `applyParameters`, because the parent may now offer another slot. It is the one read that throws: it never comes from the address, so a missing one is a mistake in the code (ADR 0108).
 - **Validation is in the getter, which never throws.** The address is input from outside, so a getter returns a usable value or `null`: an id must be positive. A setter given the default or `null` removes the name from the address.
 - **The address follows the state through `publishParameters`.** Each presenter publishes what it shows — the product publishes `pr-id`, the home publishes the purchases page (`hm-page`, left out when it is the first page) — and the address is rebuilt from them at the end of every navigation. A change that is not a navigation, such as turning a page, calls `app.updateHistory()` so the address follows it; `applyParameters` reads the value back from the address.
 - **Navigating starts from the state.** Without an intent, the keys start from `app.newIntent()`, which asks every live presenter what it shows: `ProductKeys(app).apply { productId = id }.flip()`.
 - **Redirecting from inside `applyParameters` uses the intent in transit**, as in `HomeKeys(app, intent).flip(); return false`, not a new intent: the presenter is not accepted yet, and a new intent would lose what the address brought. The WDC Store does this when an address has no usable id: it goes to the home.
 
 ```kotlin
-class ProductKeys(app: RootPresenter, intent: CubeIntent? = null) : HomeKeys(app, intent, PLACE) {
+class ProductKeys(app: StoreApplication, intent: CubeIntent? = null) : HomeKeys(app, intent, PLACE) {
     companion object {
         const val PREFIX = "pr"
         val PLACE: CubeTreePlace = HomeKeys.PLACE.child("product", ::ProductPresenter)
@@ -287,10 +298,10 @@ class ProductKeys(app: RootPresenter, intent: CubeIntent? = null) : HomeKeys(app
 **Every scope leaves the screen because a field of its parent changed.** That change redraws the parent's view, and that is where the technology notices that a child is gone. There are two kinds of technology:
 
 - **Views as functions of the scope** — Compose and the native web (React): the view is a composable / function component that receives the scope. `useScope(scope)` installs it as the scope's updater as it starts drawing (before it reads the scope, so no change is lost) and calls `clearUpdater` when it leaves the composition / unmounts. The technology itself drops what leaves, so nothing is released by hand. Each has a catalog of components (`ScopeComposables`, `ScopeComponents`) and a slot (`RenderSlot(scope)`) that finds the component of a scope. See [architecture-cube-compose.md](architecture-cube-compose.md).
-- **Views as objects** — native iOS and Android, the remote React host (one view per scope on the client's screen). The application of each (`IosNativeRootPresenter`, `AndroidNativeRootPresenter`, `RemoteRootPresenter`) holds the catalog, the live views and `viewOf(scope)`, which creates the view the first time (a scope class with no view fails naming it), installs its updater (`scope.setUpdater(view.updater)`) and draws it once.
+- **Views as objects** — native iOS and Android, the remote React host (one view per scope on the client's screen). The application of each (`IosNativeStoreApplication`, `AndroidNativeStoreApplication`, `RemoteStoreApplication`) holds the catalog, the live views and `viewOf(scope)`, which creates the view the first time (a scope class with no view fails naming it), installs its updater (`scope.setUpdater(view.updater)`) and draws it once.
 
 ```kotlin
-// IosNativeRootPresenter
+// IosNativeStoreApplication
 private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewIos<*>> = mapOf(
     CartScope::class to { CartViewIos(this, it as CartScope) },
     CartItemScope::class to { CartItemViewIos(this, it as CartItemScope) },
@@ -300,18 +311,17 @@ private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewIos<*>> = map
 
 A view of the second kind asks for the views of the scopes it holds with its own `viewOf(scope)` while it draws (`contentSlot.sync(scope.content?.let(::viewOf))`). Each drawing records the views it asked for; afterwards, the children not asked for are dropped. Each view keeps its `children` and its `holders`, and is **released only when no view holds it**: it is marked released (repeats are ignored), takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the live map and the dirty set (`app.forgetView`), does the technology's own cleanup (the UIView leaves its superview, observers, retained targets; the remote client is told to drop it) and drops the children it held, in cascade. The cost follows the children that changed, with no global sweep, and a released view is never marked dirty or drawn again. So **every drawing asks for all the views it holds**, not only the ones that changed (the cart asks for its rows' views outside the "rows changed" guard). On the remote host, writing a scope is drawing it: the `viewIdOf` it passes to `Scope.write` asks for the children's views.
 
-The presenter takes no part: it only puts scopes in fields and takes them out. Its `release()` stops what it listens to. The test doubles are a technology of their own (`RootPresenterMock`: a catalog and `viewOf`, without release).
+The presenter takes no part: it only puts scopes in fields and takes them out. Its `release()` stops what it listens to. The test doubles are a technology of their own (`StoreApplicationMock`: a catalog and `viewOf`, without release).
 
 ### CubeApplication
 
 Abstract base class that holds the global application state:
 
-- **`places`**: the places an address can name, given to the constructor (two with the same name, or the root, fail)
+- **`places`**: the places an address can name, given to the constructor: exactly one root, and every place of its tree (two with the same name, no root or two, or a place of another tree, fail); `rootPlace` is the root
 - **`presenterMap`**: `<Int, CubePresenter>` map of the active presenters (key = `Place.id`)
 - **`lastPlace`**: last place navigated to (for deep-linking)
 - **`navigation`**: reference to the navigation in progress (or `null` if none)
-- **`navigate()`**: creates a navigation; **`flip(place, intent)`**, **`flip(address)`** and **`flip(intent)`** build and run one (an address or an intent is resolved by name with `placeOf`, an unknown name going to the root)
-- **`applyParameters(intent, initialization, deepest)`**: the application's own part in every navigation (below)
+- **`flip(place, intent)`**, **`flip(address)`** and **`flip(intent)`**: build and run a navigation, which always walks the place's whole path from the root, so no guard on the way is left out; the navigation itself (`CubeNavigation`) is internal to the framework (an address or an intent is resolved by name with `placeOf`, an unknown name going to the root)
 - **`commitComputedState()`**: runs every live presenter's; the rendering technology calls it once per paint cycle
 - **`runAction(block)`**: runs a block as the application's only action in progress; the guarded actions go through it, and so does whatever else must not run in the middle of one (see [Actions](#actions))
 - **`await(answer)`**: inside an action, waits for an answer another action gives, without holding the turn meanwhile
@@ -327,18 +337,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     internal var lastPlace: CubePlace?
     internal var navigation: CubeNavigation<*>?
 
-    fun <T : CubeApplication> navigate(): CubeNavigation<T>
     suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean
     suspend fun flip(address: String): Boolean
     suspend fun flip(intent: CubeIntent): Boolean
-    fun placeOf(placeName: String?): CubeTreePlace
-    open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
+    val rootPlace: CubeTreePlace
+    fun placeOf(name: String?): CubeTreePlace
     suspend fun <T> runAction(block: suspend () -> T): T
     suspend fun <T> await(answer: Deferred<T>): T
     fun afterCommit(effect: () -> Unit)
     protected open fun startOffTurn(call: suspend () -> Unit)
     fun newIntent(): CubeIntent
-    fun getPresenter(placeId: Int): CubePresenter?
+    protected fun forEachPresenter(action: (CubePresenter) -> Unit)
     open fun release()
     open fun updateHistory()
 
@@ -350,11 +359,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 }
 ```
 
-**The application is the root of the place tree** (`CubeTreePlace.ROOT`) and takes part in every navigation, before the first step: `execute()` calls its `applyParameters`, in the same redirect-marked context as a presenter's (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when there are no steps, that is, a flip to the root itself (`app.flip(CubeTreePlace.ROOT)` runs only this); `false` stops the navigation at the root. On rollback no `applyParameters` runs: what it changed in the application's scope is undone with the rest, the application's scope (`PresenterBase.scope`) being bound when a navigation starts (see Rollback). The WDC Store's `RootPresenter` uses it to own the page frame — it is the presenter of the root scope: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(this, intent).parentSlot`).
+**The root of the place tree is a presenter like the others** (`CubeTreePlace.root(name, factory)`) and the first step of every navigation: its `applyParameters` runs first, in the same redirect-marked context as any other (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when the root is the target (`app.flip(app.rootPlace)`); `false` stops the navigation at the root. Being a presenter, the root has what every presenter has: a `Delivery`, a dialog it asks for, `isReleased`, and its place in the address. The WDC Store's root (`RootPresenter`, at `RootKeys.PLACE`) owns the page frame: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(app, intent).withParentSlot(contentSlot)`). Its scope is the application's `rootScope`, which a view layer binds before the first navigation ([ADR 0072](adr/0072-the-root-of-the-place-tree-is-a-presenter.md)).
 
 ### CubeNavigation
 
-The navigation transaction orchestrator. Created by `CubeApplication.navigate()`, it manages two presenter maps and drives the `execute()` → `commit()` or `rollback()` flow.
+The navigation transaction orchestrator, internal to the framework: `CubeApplication.flip` makes one with the steps of the place's path, so no application can build a path that leaves a guard out. It manages two presenter maps and drives the `execute()` → `commit()` or `rollback()` flow.
 
 ---
 
@@ -365,8 +374,9 @@ The navigation transaction orchestrator. Created by `CubeApplication.navigate()`
 ```mermaid
 classDiagram
     class CubeNavigation {
-        +curPresenterMap : MutableMap~Int‚ CubePresenter~
-        +newPresenterMap : MutableMap~Int‚ CubePresenter~
+        <<internal>>
+        -curPresenterMap : Map~Int‚ CubePresenter~
+        -newPresenterMap : MutableMap~Int‚ CubePresenter~
         -steps : List~CubePlace~
         -notInterrupted : Boolean
         +reflowCount : Int
@@ -378,7 +388,7 @@ classDiagram
         -rollback(caught)
     }
 
-    class curPresenterMap ["curPresenterMap\n─────────────────\nPresenters active BEFORE the navigation\n(direct reference to app.presenterMap)"]
+    class curPresenterMap ["curPresenterMap\n─────────────────\nPresenters active BEFORE the navigation\n(read from app.presenterMap)"]
     class newPresenterMap ["newPresenterMap\n─────────────────\nPresenters CREATED during the navigation\n(never contains reused presenters)"]
 
     CubeNavigation --> curPresenterMap
@@ -393,21 +403,19 @@ classDiagram
 
 ### 1. Building the Route
 
-Navigation starts by building the route through a fluent API:
+Navigation starts from the target place, whose path is the route:
 
 ```kotlin
-app.navigate<RootPresenter>()
-    .step(RestrictedKeys.PLACE) // id=2
-    .step(HomeKeys.PLACE)       // id=3
-    .step(ProductKeys.PLACE)    // id=5
-    .execute(intent)
+app.flip(ProductKeys.PLACE, intent)
+// steps through ProductKeys.PLACE.path:
+//   RestrictedKeys.PLACE (id=3), HomeKeys.PLACE (id=4), ProductKeys.PLACE (id=6)
 ```
 
-The `step()` calls register the sequence of Places that make up the hierarchical route, from the top level to the leaf; `app.flip(place)` does this with `place.path`. The ids in this document are the WDC Store's: places get ids in creation order, and `RootPresenter.PLACES` creates them in this order — `open` 0, `public/login` 1, `restricted` 2, `home` 3, `cart` 4, `product` 5, `receipt` 6. The root (`CubeTreePlace.ROOT`, the application) is never a step: the application's `applyParameters` runs before the first one.
+`flip` registers the places of the path as the steps, from the top level to the leaf. A navigation always walks the whole path, so every guard on the way (`RestrictedPresenter`) runs; the steps are internal to the framework. The ids in this document are the WDC Store's: places get ids in creation order, and `StoreApplication.PLACES` creates them in this order — `public` (the root) 0, `open` 1, `login` 2, `restricted` 3, `home` 4, `cart` 5, `product` 6, `receipt` 7. The root is always the first step.
 
 ### 2. Executing the Steps
 
-`execute(intent)` first calls `app.applyParameters(intent, initialization, steps.isEmpty())`; if it returns `false` the navigation stops at the root. Then it iterates over the steps in the declared order. For each step:
+`execute(intent)` iterates over the steps in the declared order, the root first. For each step:
 
 ```mermaid
 flowchart TD
@@ -432,13 +440,13 @@ When all steps complete without interruption:
 
 ```mermaid
 flowchart TD
-    C1["1 — Build finalMap\nFor each holder in nextPresenters:\nfinalMap[id] = presenter\nnewPresenterMap.remove(id)\ncurPresenterMap.remove(id)"] --> C2["2 — Merge remaining maps\ncurPresenterMap.putAll(newPresenterMap)\n(replaced old ones + created but not accepted)"]
-    C2 --> C3["3 — Release the non-accepted (leaf-first)\nreleasePresenters(curPresenterMap)"]
-    C3 --> C4["4 — Update application state\napp.presenterMap = finalMap\napp.lastPlace = last accepted step"]
-    C4 --> C5["5 — Finish\napp.navigation = null (wakes a waiting request)\napp.updateHistory()"]
+    C1["1 — Build the new map\nfinalMap[id] = presenter\nfor each accepted holder"] --> C2["2 — Swap it in at once\napp.presenterMap = finalMap"]
+    C2 --> C3["3 — Release the left out (leaf-first)\nold and created ones not in finalMap\neach marked isReleased"]
+    C3 --> C4["4 — Update application state\napp.lastPlace = last accepted step"]
+    C4 --> C5["5 — Finish\nnavigationAccepted() (dialogs asked before it leave)\napp.updateHistory(), then the effects (afterCommit)\nthe slot given back (wakes a waiting request)"]
 ```
 
-**Why merge the maps before releasing?** This guarantees a **single release pass** with global leaf-first ordering (descending IDs), covering both old presenters and created presenters that did not make it into the final route.
+**Why swap before releasing?** A reader off the turn of the actions (a view, the answer of a `Delivery`) finds the old composition or the new one whole, never a mix, and a presenter being released already finds the new one in the application. The ones left out, old and created, go in a single release pass with global leaf-first ordering (descending IDs).
 
 ### 4. Rollback — Navigation Failure
 
@@ -451,21 +459,21 @@ flowchart TD
     R3["3 — Finish\napp.updateHistory()\napp.navigation = null\nOriginal exception is rethrown"]
 ```
 
-**Every presenter has a scope, and every scope belongs to its application.** `PresenterBase.scope` is not optional: a presenter is made with its scope, and one that shows nothing of its own — a guard — has an `EmptyScope`. An `AbstractPresenter` binds its scope to its application in its constructor; the application binds its own scope (the root presenter's) when a navigation starts; the navigation binds the scope of a presenter that implements `CubePresenter` itself when it creates it; a scope put in a field of a bound one — a segment, a row — is bound with it. Set a segment into its field before changing it: until then it is bound to nothing, and its changes are not recorded. A field goes to the journal of its own application's navigation: a change to another application's scopes is not recorded.
+**Every presenter has a scope, and every scope belongs to its application.** `PresenterBase.scope` is not optional: a presenter is made with its scope, and one that shows nothing of its own — a guard — has an `EmptyScope`. An `AbstractPresenter` binds its scope to its application in its constructor (the root presenter too, whose scope in the Store is the application's `rootScope`); the navigation binds the scope of a presenter that implements `CubePresenter` itself when it creates it; a scope put in a field of a bound one — a segment, a row — is bound with it. Set a segment into its field before changing it: until then it is bound to nothing, and its changes are not recorded. A field goes to the journal of its own application's navigation: a change to another application's scopes is not recorded.
 
-**The journal** (`ScopeJournal`) lives in the navigation: each navigation has one, and a redirect takes over the journal of the one it interrupts (`journal = current.journal` in `join()`), so a failure goes back to before the first navigation of the chain. While a navigation runs, each scope field of its application that changes keeps there the value it had first and the last one written; the field reaches it through its scope's application (`app.navigation`). A kept field (`keptField`) never goes there. On failure, each field that still holds the last value written gets its first value back, in the reverse order of their first changes; a value equal to the current one asks for no repaint, as an assignment would not. A field written since with `setSilently` (what the user typed meanwhile) keeps that value. The journal is safe to write from another thread (a view's, a socket's), though a plain write from outside an action may fall in a navigation and be undone with it: unlike the Java port, a write from another thread is not refused, since a presenter's coroutine has no fixed thread and a field's setter cannot read the coroutine context ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
+**The journal** (`ScopeJournal`) lives in the navigation: each navigation has one, and a redirect takes over the journal of the one it interrupts (`journal = current.journal` in `join()`), so a failure goes back to before the first navigation of the chain. While a navigation runs, each scope field of its application that changes keeps there the value it had first and the last one written; the field reaches it through its scope's application (`app.navigation`). A kept field (`keptProp`) never goes there. On failure, each field that still holds the last value written gets its first value back, in the reverse order of their first changes; a value equal to the current one asks for no repaint, as an assignment would not. A field written since with `setSilently` (what the user typed meanwhile) keeps that value. The journal is safe to write from another thread (a view's, a socket's), though a plain write from outside an action may fall in a navigation and be undone with it. A write from another thread is not refused, since a presenter's coroutine has no fixed thread and a field's setter cannot read the coroutine context ([ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)).
 
-**What has to be in a scope field to be undone:** what a navigation changes in a presenter it reuses, and what a slot does. A presenter's private field is not undone (the receipt keeps the purchase it shows in the receipt, in its scope, for that reason), and neither is a change made inside an object already assigned, nor state outside the scopes (the user signed in, the cart, what is kept between runs): an action that changes such state and then navigates puts it right itself when the navigation fails (the login undoes the sign-in; the cart syncs its rows before going to the home). A field does not know who changes it, so a change made to the application's scopes during the navigation by something else than the navigation is undone too; work started from outside an action (a timer) runs as an action of the application (`RootPresenter.launchAction`), so it never falls in the middle of a navigation.
+**What has to be in a scope field to be undone:** what a navigation changes in a presenter it reuses, and what a slot does. A presenter's private field is not undone (the receipt keeps the purchase it shows in the receipt, in its scope, for that reason), and neither is a change made inside an object already assigned, nor state outside the scopes (the user signed in, the cart, what is kept between runs): an action that changes such state and then navigates puts it right itself when the navigation fails (the login undoes the sign-in; the cart syncs its rows before going to the home). A field does not know who changes it, so a change made to the application's scopes during the navigation by something else than the navigation is undone too; work started from outside an action (a timer) runs as an action of the application (`StoreApplication.launchAction`), so it never falls in the middle of a navigation.
 
 **What lives outside the fields waits for the commit.** A navigation that starts or stops something outside the scope fields — a timer, a subscription, a load whose answer comes later — does it with `app.afterCommit { … }`. The effect runs once the navigation is accepted: after the presenters left out are released and the history is written, in the order they were asked for, before the slot is given back (a waiting navigation starts after them); nothing they set is undone, and an effect asked for by an effect runs at once. A navigation that fails never runs them; a redirect inherits them; a release on the way back runs its effects at once. A failure of an effect does not stop the others and reaches the caller with the composition kept. In the Store, the cart swaps its message timer this way. Other rules stay: the token of a load comes from a counter that never goes back; an action that resumes after `await` rereads what it depends on.
 
-**A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A place's presenter (`AbstractCubePresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released. What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `RootPresenter` runs the calls on `presenterScope`, the remote host (`RemoteRootPresenter`) on `Dispatchers.IO`, and the tests' application (`RootPresenterMock`) at once. The application counts the calls on their way (`deliveriesPending`) and calls `deliveriesSettled()` when none is left, which a remote host uses to tell its client that more of the screen is coming, so the client holds the screen until they come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A load that only completes the screen is marked where it is made (`delivery { … }.complementary()`) and is not counted: the screen is drawn without waiting for it. The Home's purchase history is complementary; its products are not ([ADR 0055](adr/0055-a-load-the-screen-does-not-need-is-complementary.md)). See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
+**A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A presenter (`AbstractPresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released (`AbstractPresenter.isReleased`, set by the navigation or the application that lets it go). What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `StoreApplication` runs the calls on `presenterScope`, the remote host (`RemoteStoreApplication`) on `Dispatchers.IO`, and the tests' application (`StoreApplicationMock`) at once. The application counts the calls on their way (`deliveriesPending`) and calls `deliveriesSettled()` when none is left, which a remote host uses to tell its client that more of the screen is coming, so the client holds the screen until they come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A load that only completes the screen is marked where it is made (`delivery { … }.complementary()`) and is not counted: the screen is drawn without waiting for it. The Home's purchase history is complementary; its products are not ([ADR 0055](adr/0055-a-load-the-screen-does-not-need-is-complementary.md)). See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
 
 **The undo probe** (`UndoProbe`, JVM, for tests) checks these rules on the normal path: installed on an application, it tries each navigation that starts with no other one running, fails it at its last moment, and compares by reflection what the live presenters hold before and after — their fields, the scopes' fields (kept ones left out), collections, objects of the application's own classes. What did not come back is reported (`differences`, `assertUndoable()`): a private field a reused presenter changed, a value changed in place, a timer stopped outside `afterCommit`. Each navigation runs twice, so use it with services that allow it.
 
 Any `Throwable` from `applyParameters()` of a navigation that was not interrupted takes this path, an `Error` included: the created presenters are released, the journal undone and the slot given back — also when one of these fails — before it is thrown again. A first navigation that fails leaves the next one as the first: the application's `applyParameters` gets `initialization` again. A failure once the commit started (the release of the presenters left out, the history, an effect) does not undo anything: the new composition stands, the slot is given back, and the failure is thrown. See [ADR 0040](adr/0040-a-failed-navigation-is-undone-not-walked-back.md) and [ADR 0042](adr/0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md).
 
-**A navigation the application starts on its own** — the first one of an entry point, an address change, the way to the login after a lost session — goes through `RootPresenter.launchNavigation { }`, which runs it as an action of the application and shows a failure as the unexpected-error alert. A bare `presenterScope.launch` does not run as an action — it may navigate in the middle of one in progress —, though its failure still reaches the scope's handler, which shows the same alert.
+**A navigation the application starts on its own** — the first one of an entry point, an address change, the way to the login after a lost session — goes through `StoreApplication.launchNavigation { }`, which runs it as an action of the application and shows a failure as the unexpected-error alert. A bare `presenterScope.launch` does not run as an action — it may navigate in the middle of one in progress —, though its failure still reaches the scope's handler, which shows the same alert.
 
 ---
 
@@ -476,11 +484,11 @@ Any `Throwable` from `applyParameters()` of a navigation that was not interrupte
 During `applyParameters()`, a presenter may decide the user must be redirected to another screen. Classic example: the guard of the restricted area, when there is no signed-in user:
 
 ```kotlin
-class RestrictedPresenter(override val app: RootPresenter) : CubePresenter {
+class RestrictedPresenter(override val app: StoreApplication) : CubePresenter {
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (app.subject == null) {
             // Unauthenticated user — redirect to the open area, with the intent in transit
-            OpenKeys(app, intent).flip()  // ← calls app.navigate() internally
+            OpenKeys(app, intent).flip()  // ← calls app.flip() internally
             return false
         }
         if (deepest) {
@@ -492,11 +500,11 @@ class RestrictedPresenter(override val app: RootPresenter) : CubePresenter {
 }
 ```
 
-The `OpenKeys(app, intent).flip()` call triggers `app.navigate()` **from inside** the execution of another navigation. This creates a **recursion**: the current navigation must be interrupted and a new one must take over, without losing the presenters already created. `OpenPresenter` does the same on its side: with no user, and as the deepest step, it redirects again, to `LoginKeys`.
+The `OpenKeys(app, intent).flip()` call starts a navigation (`app.flip`) **from inside** the execution of another navigation. This creates a **recursion**: the current navigation must be interrupted and a new one must take over, without losing the presenters already created. `OpenPresenter` does the same on its side: with no user, and as the deepest step, it redirects again, to `LoginKeys`.
 
 ### The Solution — Presenter Migration
 
-`navigate()` only creates the navigation. What to do with a navigation in progress is decided by `execute()`, which
+Making a navigation decides nothing. What to do with a navigation in progress is decided by `execute()`, which
 runs each `applyParameters` with its own navigation marked in the coroutine context. That way it knows where the
 request came from:
 
@@ -529,7 +537,7 @@ The guarded actions, and the navigations started with `launchNavigation`, run on
 load waits for the action in progress. A navigation asked for outside an action — in a coroutine launched bare on
 `presenterScope`, or in an application that navigates without that lock — can still arrive while one is in
 progress: `presenterScope` is serial, but a suspended `applyParameters` (its I/O) lets other coroutines in. Such a
-request calls `navigate()` + `execute()` **outside** the context of the navigation in progress, and **waits** for
+request calls `flip` **outside** the context of the navigation in progress, and **waits** for
 it (with its redirects) to finish, instead of interrupting it:
 
 - only the latest request waits; an earlier one gives up and its `execute` returns `false`;
@@ -547,14 +555,15 @@ route, which was never visited.
 
 ### Detailed Flow of an Interruption
 
-Consider the scenario: an address of a product with no signed-in user, `RESTRICTED → HOME → PRODUCT`. `RESTRICTED` redirects to `OPEN`, and `OPEN`, the deepest step of that navigation, redirects to `LOGIN` — two chained interruptions. The application (the root) takes part in each, before the first step.
+Consider the scenario: an address of a product with no signed-in user, `RESTRICTED → HOME → PRODUCT`. `RESTRICTED` redirects to `OPEN`, and `OPEN`, the deepest step of that navigation, redirects to `LOGIN` — two chained interruptions. The root presenter is the first step of each.
 
 ```mermaid
 sequenceDiagram
     box rgb(220,235,250) Navigation A: RESTRICTED → HOME → PRODUCT
         participant NavA as Nav A (execute)
     end
-    participant App as RootPresenter (root)
+    participant App as StoreApplication
+    participant Root as RootPresenter (root)
     participant Rs as RestrictedPresenter
     box rgb(235,250,220) Navigation B: OPEN
         participant NavB as Nav B (execute)
@@ -565,13 +574,13 @@ sequenceDiagram
     end
     participant Login as LoginPresenter
 
-    Note over NavA: The application first (the page load: its first navigation)
-    NavA->>App: applyParameters(init=true, deepest=false)
-    Note over App: creates the root view, restores the session (no subject)
-    App-->>NavA: true ✓ (offers the content slot)
+    Note over NavA: The root first (the page load: its first navigation)
+    NavA->>Root: applyParameters(init=true, deepest=false)
+    Note over Root: restores the session (no subject)
+    Root-->>NavA: true ✓ (offers the content slot)
 
-    Note over NavA: Step RESTRICTED (id=2) — does not exist, create
-    NavA->>NavA: newPresenterMap[2] = new RestrictedPresenter
+    Note over NavA: Step RESTRICTED (id=3) — does not exist, create
+    NavA->>NavA: newPresenterMap[3] = new RestrictedPresenter
     NavA->>Rs: applyParameters(init=true, deepest=false)
 
     Note over Rs: subject == null → redirect!
@@ -579,33 +588,33 @@ sequenceDiagram
     App->>NavA: interrupt() → notInterrupted = false
     App->>NavB: creates Nav B (reflowCount = 2)
     App->>NavB: newPresenterMap.putAll(NavA.newPresenterMap)
-    Note over NavB: Inherits {2: Restricted}
+    Note over NavB: Inherits {0: Root, 3: Restricted}
 
-    NavB->>App: applyParameters(init=false, deepest=false)
-    App-->>NavB: true ✓
+    NavB->>Root: applyParameters(init=false, deepest=false)
+    Root-->>NavB: true ✓
 
-    Note over NavB: Step OPEN (id=0) — does not exist, create
-    NavB->>NavB: newPresenterMap[0] = new OpenPresenter
+    Note over NavB: Step OPEN (id=1) — does not exist, create
+    NavB->>NavB: newPresenterMap[1] = new OpenPresenter
     NavB->>Op: applyParameters(init=true, deepest=true)
 
     Note over Op: deepest → go on to the login
     Op->>App: LoginKeys(app, intent).flip() — Nav B in progress
     App->>NavB: interrupt()
     App->>NavC: creates Nav C (reflowCount = 3)
-    Note over NavC: Inherits {2: Restricted, 0: Open}
+    Note over NavC: Inherits {0: Root, 3: Restricted, 1: Open}
 
-    NavC->>App: applyParameters(init=false, deepest=false)
-    App-->>NavC: true ✓
-    Note over NavC: Step OPEN (id=0) — found in newPresenterMap
+    NavC->>Root: applyParameters(init=false, deepest=false)
+    Root-->>NavC: true ✓
+    Note over NavC: Step OPEN (id=1) — found in newPresenterMap
     NavC->>Op: applyParameters(init=false, deepest=false)
     Op-->>NavC: true ✓
-    Note over NavC: Step LOGIN (id=1) — does not exist, create
+    Note over NavC: Step LOGIN (id=2) — does not exist, create
     NavC->>Login: applyParameters(init=true, deepest=true)
     Login-->>NavC: true ✓
 
     Note over NavC: commit()
-    NavC->>NavC: finalMap = {0: Open, 1: Login}
-    NavC->>NavC: Remaining: newPresenterMap = {2: Restricted}
+    NavC->>NavC: finalMap = {0: Root, 1: Open, 2: Login}
+    NavC->>NavC: Remaining: newPresenterMap = {3: Restricted}
     NavC->>Rs: release() ← inherited, not accepted
     NavC->>App: presenterMap = finalMap
     NavC->>App: updateHistory()
@@ -666,7 +675,7 @@ private fun releasePresenters(presenterMap: MutableMap<Int, CubePresenter>) {
 
 This guarantees that children (leaves, higher IDs) are released before parents (root, lower IDs), respecting the dependency hierarchy. A child presenter may depend on the parent's resources, so the parent must be the last to be released.
 
-**Example:** If the active route was `RESTRICTED(2) → HOME(3) → PRODUCT(5)` and a new navigation goes to `OPEN(0) → LOGIN(1)` (the user signed out), the `RESTRICTED(2)`, `HOME(3)` and `PRODUCT(5)` presenters must be released. The order is: `PRODUCT(5)` first, then `HOME(3)`, then `RESTRICTED(2)`.
+**Example:** If the active route was `RESTRICTED(3) → HOME(4) → PRODUCT(6)` and a new navigation goes to `OPEN(1) → LOGIN(2)` (the user signed out), the `RESTRICTED(3)`, `HOME(4)` and `PRODUCT(6)` presenters must be released. The order is: `PRODUCT(6)` first, then `HOME(4)`, then `RESTRICTED(3)`.
 
 ---
 
@@ -693,21 +702,22 @@ A navigation may be redirected ten times in a row; the eleventh redirect is refu
 
 ### Normal Navigation with Reuse
 
-Initial state: `presenterMap = {2: RestrictedPresenter, 3: HomePresenter}`
-Navigation: `RESTRICTED(2) → HOME(3) → PRODUCT(5)`
+Initial state: `presenterMap = {0: RootPresenter, 3: RestrictedPresenter, 4: HomePresenter}`
+Navigation: `RESTRICTED(3) → HOME(4) → PRODUCT(6)`
 
 ```mermaid
 sequenceDiagram
     participant Nav as CubeNavigation
-    participant App as RootPresenter (root)
-    participant Rs as Restricted (id=2)
-    participant Home as Home (id=3)
-    participant Prod as Product (id=5)
+    participant App as StoreApplication
+    participant Root as RootPresenter (root)
+    participant Rs as Restricted (id=3)
+    participant Home as Home (id=4)
+    participant Prod as Product (id=6)
 
-    Note over Nav: Initial state: {2: Restricted, 3: Home}
+    Note over Nav: Initial state: {0: Root, 3: Restricted, 4: Home}
 
-    Nav->>App: applyParameters(init=false, deepest=false)
-    App-->>Nav: true ✓
+    Nav->>Root: applyParameters(init=false, deepest=false)
+    Root-->>Nav: true ✓
 
     Nav->>Rs: applyParameters() — reused
     Rs-->>Nav: true ✓ (there is a subject)
@@ -715,62 +725,63 @@ sequenceDiagram
     Nav->>Home: applyParameters() — reused
     Home-->>Nav: true ✓
 
-    Note over Nav: Product(5) does not exist → create
+    Note over Nav: Product(6) does not exist → create
     Nav->>Prod: applyParameters(init=true, deepest=true)
     Prod-->>Nav: true ✓
 
     Note over Nav: commit()
-    Nav->>App: presenterMap = {2: Restricted, 3: Home, 5: Product}
+    Nav->>App: presenterMap = {0: Root, 3: Restricted, 4: Home, 6: Product}
     Note over Nav: Nothing to release (all accepted)
     Nav->>App: updateHistory()
 ```
 
 ### Redirect during Navigation
 
-Initial state: `presenterMap = {0: OpenPresenter, 1: LoginPresenter}`
-Navigation A: `RESTRICTED(2) → HOME(3)`, but RESTRICTED redirects to `OPEN(0)`, which, as the deepest step, redirects to `OPEN(0) → LOGIN(1)`
+Initial state: `presenterMap = {0: RootPresenter, 1: OpenPresenter, 2: LoginPresenter}`
+Navigation A: `RESTRICTED(3) → HOME(4)`, but RESTRICTED redirects to `OPEN(1)`, which, as the deepest step, redirects to `OPEN(1) → LOGIN(2)`
 
 ```mermaid
 sequenceDiagram
     participant NavA as Nav A
     participant NavB as Nav B
     participant NavC as Nav C
-    participant App as RootPresenter (root)
-    participant Op as Open (id=0)
-    participant Login as Login (id=1)
-    participant Rs as Restricted (id=2)
+    participant App as StoreApplication
+    participant Root as RootPresenter (root)
+    participant Op as Open (id=1)
+    participant Login as Login (id=2)
+    participant Rs as Restricted (id=3)
 
-    Note over NavA: Initial state: {0: Open, 1: Login}
+    Note over NavA: Initial state: {0: Root, 1: Open, 2: Login}
 
-    NavA->>App: applyParameters(init=false, deepest=false)
-    App-->>NavA: true ✓
+    NavA->>Root: applyParameters(init=false, deepest=false)
+    Root-->>NavA: true ✓
 
-    Note over NavA: Restricted(2) does not exist → create
+    Note over NavA: Restricted(3) does not exist → create
     NavA->>Rs: applyParameters(init=true)
     Note over Rs: subject == null → redirect!
-    Rs->>App: navigate() → interruption
+    Rs->>App: flip() → interruption
     App->>NavA: interrupt()
-    App->>NavB: creates Nav B + migrates {2: Restricted}
+    App->>NavB: creates Nav B + migrates {0: Root, 3: Restricted}
 
-    NavB->>App: applyParameters(init=false, deepest=false)
-    App-->>NavB: true ✓
+    NavB->>Root: applyParameters(init=false, deepest=false)
+    Root-->>NavB: true ✓
     NavB->>Op: applyParameters(deepest=true) — reused
     Note over Op: deepest → redirect to the login
-    Op->>App: navigate() → interruption
+    Op->>App: flip() → interruption
     App->>NavB: interrupt()
-    App->>NavC: creates Nav C + migrates {2: Restricted}
+    App->>NavC: creates Nav C + migrates {0: Root, 3: Restricted}
 
-    NavC->>App: applyParameters(init=false, deepest=false)
-    App-->>NavC: true ✓
+    NavC->>Root: applyParameters(init=false, deepest=false)
+    Root-->>NavC: true ✓
     NavC->>Op: applyParameters() — reused
     Op-->>NavC: true ✓
     NavC->>Login: applyParameters(deepest=true) — reused
     Login-->>NavC: true ✓
 
     Note over NavC: commit()
-    NavC->>NavC: finalMap = {0: Open, 1: Login}
+    NavC->>NavC: finalMap = {0: Root, 1: Open, 2: Login}
     NavC->>Rs: release() ← inherited, not accepted ✓
-    NavC->>App: presenterMap = {0: Open, 1: Login}
+    NavC->>App: presenterMap = {0: Root, 1: Open, 2: Login}
     NavC->>App: updateHistory()
 
     Note over NavB: notInterrupted=false → STOP
@@ -779,27 +790,28 @@ sequenceDiagram
 
 ### Rollback after an Exception
 
-Initial state: `presenterMap = {2: RestrictedPresenter, 3: HomePresenter}`
-Navigation: `RESTRICTED(2) → HOME(3) → CART(4)`, but CART throws an exception
+Initial state: `presenterMap = {0: RootPresenter, 3: RestrictedPresenter, 4: HomePresenter}`
+Navigation: `RESTRICTED(3) → HOME(4) → CART(5)`, but CART throws an exception
 
 ```mermaid
 sequenceDiagram
     participant Nav as CubeNavigation
-    participant App as RootPresenter (root)
-    participant Rs as Restricted (id=2)
-    participant Home as Home (id=3)
-    participant Cart as Cart (id=4)
+    participant App as StoreApplication
+    participant Root as RootPresenter (root)
+    participant Rs as Restricted (id=3)
+    participant Home as Home (id=4)
+    participant Cart as Cart (id=5)
 
-    Note over Nav: Initial state: {2: Restricted, 3: Home}
+    Note over Nav: Initial state: {0: Root, 3: Restricted, 4: Home}
 
-    Nav->>App: applyParameters(init=false, deepest=false)
-    App-->>Nav: true ✓
+    Nav->>Root: applyParameters(init=false, deepest=false)
+    Root-->>Nav: true ✓
     Nav->>Rs: applyParameters() — reused
     Rs-->>Nav: true ✓
     Nav->>Home: applyParameters() — reused
     Home-->>Nav: true ✓
 
-    Note over Nav: Cart(4) does not exist → create
+    Note over Nav: Cart(5) does not exist → create
     Nav->>Cart: applyParameters(init=true, deepest=true)
     Cart--xNav: RuntimeException!
 
@@ -810,7 +822,7 @@ sequenceDiagram
     Nav->>App: updateHistory()
     Nav->>App: navigation = null
     Note over Nav: RuntimeException rethrown
-    Note over App: presenterMap unchanged = {2: Restricted, 3: Home}
+    Note over App: presenterMap unchanged = {0: Root, 3: Restricted, 4: Home}
 ```
 
 ---
@@ -857,7 +869,7 @@ flowchart LR
 
 ### The presenterScope — Serializing Actions
 
-`RootPresenter` defines a `CoroutineScope` with parallelism limited to 1:
+`StoreApplication` defines a `CoroutineScope` with parallelism limited to 1:
 
 ```kotlin
 val presenterScope = CoroutineScope(
@@ -903,7 +915,7 @@ The table below summarizes which framework operations are `suspend` and which ar
 | Operation | Suspend? | Why |
 |----------|:--------:|---------|
 | `scope.field = value` | ❌ | Plain in-memory assignment |
-| `scope.touch(scope::field)` | ❌ | Stamps one field and calls the scope's updater (synchronous) |
+| `scope.touch(scope::field)` | ❌ | Stamps one of the scope's own fields and calls its updater (synchronous); a field of another scope is refused |
 | `scope.changed()` | ❌ | Calls the scope's updater (synchronous) |
 | The updater (a view's `update()`) | ❌ | Only marks dirty / recomposes |
 | `ScopeSlot.setScope(scope)` | ❌ | Hands the scope to the parent's slot (assignment) |
@@ -912,8 +924,8 @@ The table below summarizes which framework operations are `suspend` and which ar
 | `commitComputedState()` | ❌ | Synchronous derived computation |
 | `CubeNavigation.execute()` | ✅ | Calls each presenter's `applyParameters()` |
 | `CubePresenter.applyParameters()` | ✅ | May load data for its scope and segments (I/O), or redirect |
-| `Action` / `ActionOf` / `ActionOf2` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
-| `XxxKeys(app).flip()` | ✅ | Calls `navigate().execute()` |
+| `Action` / `ActionOf` / `ActionOf2` / `ActionOf3` `invoke` | ✅ | Runs the guarded body, which may do I/O or navigate |
+| `XxxKeys(app).flip()` | ✅ | Calls `app.flip(place)` |
 | `repository.fetch/insert/update()` | ✅ | Network or database access |
 | Actions of the server (`actions.run(ProductQuery(id))`; the helpers `app.fetchProduct(id)`, `app.checkout(checkoutId, items)`) | ✅ | Reach the server: in process (remote views) or over HTTP |
 | Action bodies with I/O (`onBuy()`) | ✅ | Run the server's actions or navigate |
@@ -932,7 +944,7 @@ sequenceDiagram
     participant Pres as Presenter
     participant Repo as Repository (I/O)
 
-    User->>View: click on the "Buy" button
+    User->>View: click on the "Checkout" button
     View->>Safe: safeCall → scope.onBuy()
     Safe->>Scope: launch → action()
     Note over View: UI thread freed immediately
@@ -971,7 +983,7 @@ The actions already have their own guard, so the `catch` here only sees failures
 
 ```kotlin
 // Compose
-Button(onClick = { safeCall { scope.onBuy() } }) { Text("Buy") }
+Button(onClick = { safeCall { scope.onBuy() } }) { Text("Checkout") }
 
 // Native Android (iOS calls the same safeAction from its target's method)
 setOnClickListener { safeAction("buy") { scope.onBuy() } }
@@ -1034,8 +1046,7 @@ override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean
     // (2) Hand the scope to the parent — SYNC. The slot is read on every call: a reused presenter goes where its
     // parent puts it now, which may differ from where it was first put. No view here: the parent's view draws
     // the scope, with the view its layer has for it.
-    ownerSlot = keys.parentSlot
-    ownerSlot?.setScope(scope)
+    keys.showInParent(scope)
     return true
 }
 ```
@@ -1053,7 +1064,7 @@ sequenceDiagram
 
     Note over Home: constructor
     Home->>Seg: products = ProductsPanelScope()
-    Home->>Seg: products.onOpenProduct = actionOf(1, …, target = products)
+    Home->>Seg: products.onOpenProduct.bind { … }
     Home->>Home: productsLoad = delivery { products.products = it }
 
     Note over Home: applyParameters() — in the navigation
@@ -1072,7 +1083,7 @@ sequenceDiagram
     View->>View: RenderSlot(scope.productsPanel) → ProductsPanelView (from the technology's catalog)
 ```
 
-A segment needs nothing from the framework: the presenter creates it (`private val products = ProductsPanelScope()`), binds its actions with `target = products` and puts it in a field of its scope. A change in a segment repaints its own view, not the owner's whole screen. The cart uses the same mechanism for its rows: `CartScope.rows` is a list declared with `scopes()`, each row a `CartItemScope` with its own `onRemove` and `onModifyQuantity`. The presenter reuses a row, by identity, while its product stays in the cart, and drops the one that leaves from the list (`rows.keys.retainAll(alive)`), so changing a quantity repaints that row and the total, not the list. The row that left leaves the screen with the list: the technology notices it when it redraws the cart's view.
+A segment needs nothing from the framework: the presenter creates it (`private val products = ProductsPanelScope()`), binds its events (`products.onOpenProduct.bind { … }`) and puts it in a field of its scope. A change in a segment repaints its own view, not the owner's whole screen. The cart uses the same mechanism for its rows: `CartScope.rows` is a list declared with `scopes()`, each row a `CartItemScope` with its own `onRemove` and `onModifyQuantity`. The presenter reuses a row, by identity, while its product stays in the cart, and drops the one that leaves from the list (`rows.keys.retainAll(alive)`), so changing a quantity repaints that row and the total, not the list. The row that left leaves the screen with the list: the technology notices it when it redraws the cart's view.
 
 ### When to Use and When NOT to Use Suspend
 
@@ -1108,6 +1119,7 @@ private fun onModifyQuantity(productId: Long?, quantity: Int?) {
     }
     syncRows()  // sync: updates the rows and the total; the scope asks for the repaint
     if (kept.limited) alertQuantityLimited()  // more than CartManager.MAX_QUANTITY was asked: kept at it
+    else scope.error = null                   // taken as asked: an earlier message no longer applies
 }
 
 // ❌ NOT suspend — the row's action: asks, and the answer comes in a turn of its own
@@ -1135,7 +1147,7 @@ private suspend fun onBuy() {
 }
 ```
 
-The action fields that call them (`action { … }`, `actionOf { … }`) are always `suspend`; the bodies follow the rule above.
+The events that call them (and the codeless `action { … }`, `actionOf { … }`) are always `suspend`; the bodies follow the rule above.
 
 ### Practical Rules for the Developer
 
@@ -1175,12 +1187,12 @@ There are cases where the presenter needs to fire an I/O operation **without blo
 
 Because `presenterScope` is serial (`limitedParallelism(1)`), `app.presenterScope.launch { ... }` only **queues** the task: it starts when the code running there ends or suspends. If the goal is **truly parallel** execution, use a separate scope and, once the result is available, dispatch back to `presenterScope` to mutate the scope safely.
 
-Presenters reach `presenterScope` through `app.presenterScope` (defined in `RootPresenter`).
+Presenters reach `presenterScope` through `app.presenterScope` (defined in `StoreApplication`).
 
 #### Pattern: Parallel Scope with Return to presenterScope
 
 ```kotlin
-// Inside a presenter (app is RootPresenter)
+// Inside a presenter (app is StoreApplication)
 private suspend fun onEnter() {
     // Show immediately with partial data
     scope.loading = true

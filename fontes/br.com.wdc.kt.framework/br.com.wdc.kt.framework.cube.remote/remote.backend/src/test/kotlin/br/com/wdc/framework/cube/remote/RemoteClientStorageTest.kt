@@ -8,7 +8,6 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +15,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
 
 /**
  * What a remote session keeps in the user's browser: given back by the client to a session being made, sent to it,
@@ -28,10 +30,14 @@ class RemoteClientStorageTest {
         JsonInputFactory.installCommon()
     }
 
-    private class PageScope : Scope()
+    private class PageScope : Scope() {
+        companion object {
+            const val CLASS_ID = "c5000000000a"
+        }
+    }
 
-    private class StoringApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
-        override val remote = RemoteApplicationSupport(id, this, mapOf(PageScope::class to "c5000000000a"), content = PageScope())
+    private class StoringApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+        override val remote = RemoteApplicationSupport(id, this, content = PageScope(), security = TEST_SECURITY)
 
         override fun clientSessionStore() = remote.clientStorage.session()
 
@@ -44,43 +50,32 @@ class RemoteClientStorageTest {
         override fun updateHistory() = remote.updateHistory()
     }
 
-    private val registry = RemoteApplicationRegistry(::StoringApplication)
-    private val app = registry.getOrCreate("client-storage", emptyMap()) as StoringApplication
-    private val got = ArrayList<String>()
-    private var failing = false
-    private var client = ChannelClient("client-storage")
-    private var requestId = 0.0
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::StoringApplication)
 
-    init {
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) {
-                if (failing) throw IOException("Broken pipe")
-                got += text
-            }
-        }
-    }
+    /** The page, through the host's dispatcher: each handshake on a socket of its own. */
+    private val page = TestClient(registry)
+    private val app = page.makeSession() as StoringApplication
+    private val got = ArrayList<String>()
+    private var line: TestConnection? = null
+    private var client = ChannelClient(page.appId)
+    private var requestId = 0.0
 
     @AfterTest
     fun release() = app.release()
 
     /** A handshake of a new connection: the client agrees on the key the host answers with. */
     private fun handshake() {
-        client = ChannelClient("client-storage")
-        app.remote.sendResponse(
-            mapOf(
-                "requestId" to requestId++,
-                "ping" to true,
-                "clientKey" to client.publicKey,
-                "protocol" to RemoteProtocol.VERSION,
-            ),
-        )
+        line?.let { page.close(it) }
+        line = page.open(also = got)
+        client = ChannelClient(page.appId)
+        page.hello(requestId = requestId++, clientKey = client.publicKey)
         client.agree(last()["serverKey"].asString)
     }
 
     private fun send(extra: Map<String, Any?> = emptyMap()) =
-        app.remote.sendResponse(mapOf("requestId" to requestId++, "event" to emptyList<String>()) + extra)
+        page.send(mapOf("requestId" to requestId++, "event" to emptyList<String>()) + extra)
 
-    private fun ping() = app.remote.sendResponse(mapOf("requestId" to requestId++, "ping" to true))
+    private fun keepAlive() = page.send(mapOf("requestId" to requestId++, "event" to listOf(KEEP_ALIVE)))
 
     private fun last(): JsonObject = JsonParser.parseString(got.last()).asJsonObject
 
@@ -110,6 +105,26 @@ class RemoteClientStorageTest {
     }
 
     @Test
+    fun theReservedPrefix_isRefusedByThePlainScopes_whetherTheApplicationWritesItOrTheClientSendsIt() {
+        handshake()
+        send(
+            mapOf(
+                "storage" to mapOf(
+                    "session" to mapOf("sec.token" to client.cipher("planted")),
+                    "persistent" to mapOf("sec.token" to client.cipher("planted")),
+                    "persistent-secure" to mapOf("sec.kept" to client.cipher("kept")),
+                ),
+            ),
+        )
+
+        assertNull(app.clientSessionStore().get("sec.token"), "the browser keeps its secure values under the prefix")
+        assertNull(app.clientPersistentStore().get("sec.token"))
+        assertEquals("kept", app.clientPersistentStore().secure().get("sec.kept"), "the secure scope may use it")
+        assertFailsWith<IllegalArgumentException> { app.clientSessionStore().set("sec.token", "x") }
+        assertFailsWith<IllegalArgumentException> { app.clientPersistentStore().set("sec.token", "x") }
+    }
+
+    @Test
     fun aSessionThatStands_keepsItsOwnCopy_whenTheClientReconnects() {
         handshake()
         send(mapOf("storage" to mapOf("persistent-secure" to mapOf("auth.token" to client.cipher("first")))))
@@ -130,7 +145,7 @@ class RemoteClientStorageTest {
         // written, and lost with the socket: the client never kept it
         app.clientPersistentStore().secure().set("auth.token", "a token")
         app.clientSessionStore().remove("cart")
-        ping()
+        keepAlive()
 
         handshake()
         send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")), "persistent" to mapOf("lang" to client.cipher("en-US")))))
@@ -150,14 +165,45 @@ class RemoteClientStorageTest {
     }
 
     @Test
+    fun aClientThatComesBackHoldingNothing_getsWhatTheSessionKeeps() {
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+        app.clientPersistentStore().secure().set("auth.token", "a token")
+        keepAlive() // written, and lost with the socket
+
+        handshake()
+        send() // the page kept nothing
+        assertEquals(mapOf("session" to mapOf("cart" to "1:2"), "persistent-secure" to mapOf("auth.token" to "a token")), lastStorage())
+    }
+
+    @Test
+    fun aValueTheClientHoldsUnreadable_isReplaced_orRemovedWhenTheSessionHasNone() {
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+
+        handshake()
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "odd" to 3))))
+        assertEquals(mapOf("session" to mapOf("cart" to "1:2", "odd" to null)), lastStorage())
+    }
+
+    @Test
+    fun aChangeNotSentYet_isNotUndoneByWhatTheClientKept() {
+        handshake()
+        app.clientSessionStore().remove("cart") // before the session read what the client kept
+        send(mapOf("storage" to mapOf("session" to mapOf("cart" to client.cipher("1:2")))))
+
+        assertNull(app.clientSessionStore().get("cart"))
+    }
+
+    @Test
     fun aValueMovingToTheSecureView_leavesThePlainOne() {
         handshake()
         send()
         app.clientPersistentStore().set("auth.token", "plain")
-        ping()
+        keepAlive()
 
         app.clientPersistentStore().secure().set("auth.token", "secret")
-        ping()
+        keepAlive()
         assertEquals(mapOf("persistent" to mapOf("auth.token" to null), "persistent-secure" to mapOf("auth.token" to "secret")), lastStorage())
     }
 
@@ -203,13 +249,13 @@ class RemoteClientStorageTest {
 
         app.clientPersistentStore().secure().set("auth.token", "a token")
         app.clientSessionStore().set("cart", "1:2")
-        ping()
+        keepAlive()
         assertEquals(
             mapOf("persistent-secure" to mapOf("auth.token" to "a token"), "session" to mapOf("cart" to "1:2")),
             lastStorage(),
         )
 
-        ping()
+        keepAlive()
         assertFalse(last().has("storage"), "sent once")
     }
 
@@ -218,10 +264,10 @@ class RemoteClientStorageTest {
         handshake()
         send()
         app.clientSessionStore().set("cart", "1:2")
-        ping()
+        keepAlive()
 
         app.clientSessionStore().remove("cart")
-        ping()
+        keepAlive()
         assertEquals(mapOf("session" to mapOf("cart" to null)), lastStorage())
     }
 
@@ -242,12 +288,14 @@ class RemoteClientStorageTest {
         send()
         app.clientSessionStore().set("a", "1")
         app.clientSessionStore().set("b", "1")
-        failing = true
-        assertFailsWith<IOException> { ping() }
+        val socket = line!!
+        socket.failing = true
+        keepAlive()
+        assertEquals(1, socket.failedSends.get(), "the answer did not go")
 
-        failing = false
+        socket.failing = false
         app.clientSessionStore().set("b", "2")
-        ping()
+        keepAlive()
         assertEquals(mapOf("session" to mapOf("a" to "1", "b" to "2")), lastStorage())
     }
 

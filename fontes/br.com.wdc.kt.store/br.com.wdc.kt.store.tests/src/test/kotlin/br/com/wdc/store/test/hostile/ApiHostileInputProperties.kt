@@ -62,10 +62,16 @@ class ApiHostileInputProperties {
 
         private val PATH_PARAM = Regex("\\{[^}]+}")
 
-        /** Every operation the API documents: the method and the path. */
+        /** Every operation the API documents: the method and the path, under its server (the document's, or its own). */
         private val OPERATIONS: List<Pair<String, String>> by lazy {
-            val paths = JsonParser.parseString(StoreApiRoutes.create().openApiJson!!).asJsonObject.getAsJsonObject("paths")
-            paths.entrySet().flatMap { (path, methods) -> methods.asJsonObject.keySet().map { it.uppercase() to path } }
+            val document = JsonParser.parseString(StoreApiRoutes.create().openApiJson!!).asJsonObject
+            fun serverOf(servers: com.google.gson.JsonArray?) =
+                servers?.firstOrNull()?.asJsonObject?.get("url")?.asString?.trimEnd('/').orEmpty()
+            val base = serverOf(document.getAsJsonArray("servers"))
+            document.getAsJsonObject("paths").entrySet().flatMap { (path, item) ->
+                val server = item.asJsonObject.getAsJsonArray("servers")?.let { serverOf(it) } ?: base
+                item.asJsonObject.keySet().filter { it != "servers" }.map { it.uppercase() to server + path }
+            }
         }
 
         /** A value of each JSON type, and texts no field of this API reads. */
@@ -85,9 +91,9 @@ class ApiHostileInputProperties {
         }
     }
 
-    /** The token of a session of fulano's: every action is open to the calls. */
+    /** The token of a session of jdoe's: every action is open to the calls. */
     private fun token(): String {
-        if (env.session == null) env.loginAs("fulano")
+        if (env.session == null) env.loginAs("jdoe")
         return env.session!!.accessToken!!
     }
 

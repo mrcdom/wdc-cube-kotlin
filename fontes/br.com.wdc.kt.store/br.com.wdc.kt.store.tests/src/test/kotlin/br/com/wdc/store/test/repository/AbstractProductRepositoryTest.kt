@@ -1,9 +1,10 @@
 package br.com.wdc.store.test.repository
 
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.projection.ProjectionValues
-import br.com.wdc.store.domain.exception.BusinessException
+import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductCriteria.OrderBy
@@ -19,7 +20,7 @@ import kotlin.test.assertFailsWith
  * through REST — the same cases must hold in both.
  *
  * Demo seed: Italian Design Coffee Maker (199.99), Wilson Ball (45.30), Thread Seal Tape (2.67) and
- * USB Flash Drive 2GB (16.00), with increasing ids in that order.
+ * 2GB Flash Drive (16.00), with increasing ids in that order.
  */
 abstract class AbstractProductRepositoryTest {
 
@@ -49,7 +50,7 @@ abstract class AbstractProductRepositoryTest {
         assertEquals(coffeeMaker, product.id)
         assertEquals("Italian Design Coffee Maker", product.name)
         assertEquals(199.99, product.price!!, 0.001)
-        assertTrue(product.description!!.contains("Capacity"))
+        assertTrue(product.description!!.contains("Makes up to 30 cups"))
         assertNull(product.image)
     }
 
@@ -74,7 +75,7 @@ abstract class AbstractProductRepositoryTest {
         val product = repo().fetchById(flashDrive, projection)
 
         assertEquals(flashDrive, product!!.id)
-        assertEquals("USB Flash Drive 2GB", product.name)
+        assertEquals("2GB Flash Drive", product.name)
         assertNull(product.price)
         assertNull(product.description)
     }
@@ -127,7 +128,7 @@ abstract class AbstractProductRepositoryTest {
     fun orderBy_everyConstant() = runBlocking {
         assertEquals(listOf<Long?>(coffeeMaker, ball, tape, flashDrive), ids(ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)))
         assertEquals(listOf<Long?>(flashDrive, tape, ball, coffeeMaker), ids(ProductCriteria().withOrderBy(OrderBy.NEWEST_FIRST)))
-        assertEquals(listOf<Long?>(coffeeMaker, tape, flashDrive, ball), ids(ProductCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
+        assertEquals(listOf<Long?>(flashDrive, coffeeMaker, tape, ball), ids(ProductCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
         assertEquals(listOf<Long?>(tape, flashDrive, ball, coffeeMaker), ids(ProductCriteria().withOrderBy(OrderBy.CHEAPEST_FIRST)))
         assertEquals(listOf<Long?>(coffeeMaker, ball, flashDrive, tape), ids(ProductCriteria().withOrderBy(OrderBy.MOST_EXPENSIVE_FIRST)))
     }
@@ -194,14 +195,14 @@ abstract class AbstractProductRepositoryTest {
         // two conditions on the same field hold together: names with "o" and with "n"
         assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().also { it.name.containing("o"); it.name.containing("n") }))
         assertEquals(listOf<Long?>(coffeeMaker, tape), ids(byIdAsc().also { it.description.containing("Drip-stop"); it.description.or().containing("Tigre") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.ilike("usb flash%") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.eq("USB Flash Drive 2GB") }))
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.ilike("2gb flash%") }))
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.eq("2GB Flash Drive") }))
         // wildcards are part of the value: without them, like is equality
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Tigre brand") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Tigre brand%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Brand: Tigre") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Brand: Tigre%") }))
         // like is case-sensitive
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%tigre brand%") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%tigre brand%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%brand: tigre%") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%brand: tigre%") }))
     }
 
     @Test
@@ -229,7 +230,7 @@ abstract class AbstractProductRepositoryTest {
 
             assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
             assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().also { it.name.eq("WILSON BALL") }))
-            assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("WILSON BALL") }), "a delete by name takes that name only")
+            assertEquals(1, repo().delete(ProductCriteria().withProductId(shouting.id).also { it.name.eq("WILSON BALL") }), "the name narrows the key")
             assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
         }
     }
@@ -514,6 +515,7 @@ abstract class AbstractProductRepositoryTest {
         repo().insert(mouse)
 
         assertEquals(1, repo().delete(ProductCriteria().withProductId(keyboard.id)))
+        // any field picks: which products a delete may take is the action's to say
         assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("Mouse") }))
         assertEquals(4, repo().count(ProductCriteria()))
     }
@@ -533,5 +535,36 @@ abstract class AbstractProductRepositoryTest {
             runBlocking { repo().delete(ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)) }
         }
         assertEquals(4, repo().count(ProductCriteria()))
+    }
+
+    /** A field set and then cleared filters nothing, and alternative groups alone do not count: the delete is refused. */
+    @Test
+    fun delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() = runBlocking {
+        val criteria = ProductCriteria().withName("Coffee").withAnyOf(ProductCriteria().withProductId(coffeeMaker))
+        criteria.name.clear()
+        val refusal = assertThrows(BusinessException::class.java) { runBlocking { repo().delete(criteria) } }
+        assertEquals("delete of Product without any criterion", refusal.message)
+        assertEquals(4, repo().count(ProductCriteria()))
+    }
+
+    @Test
+    fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runBlocking {
+        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
+        assertNotNull(ProductImageCache["$coffeeMaker"])
+
+        // outside a transaction too: the refused delete leaves the row, and no image goes from the cache
+        assertThrows(BusinessException::class.java) {
+            runBlocking { repo().delete(ProductCriteria().withProductId(coffeeMaker)) }
+        }
+        assertNotNull(repo().fetchById(coffeeMaker, null))
+        assertNotNull(ProductImageCache["$coffeeMaker"])
+    }
+
+    @Test
+    fun anImageWrittenToNoProduct_dropsNothingFromTheCache() = runBlocking {
+        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
+
+        assertFalse(repo().updateImage(Long.MAX_VALUE, byteArrayOf(9)))
+        assertNotNull(ProductImageCache["$coffeeMaker"])
     }
 }

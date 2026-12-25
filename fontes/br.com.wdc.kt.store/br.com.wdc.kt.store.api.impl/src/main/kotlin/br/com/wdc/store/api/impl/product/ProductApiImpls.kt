@@ -27,9 +27,9 @@ object ProductApiImpls {
     private val products: ProductRepository get() = ProductRepository.BEAN.get()
 
     fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
-        on(ProductListQuery) { action ->
+        register(ProductListQuery) { action ->
             val limit = action.limit ?: RowCap.MAX_ROWS
-            if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit is 1 to ${RowCap.MAX_ROWS}")
+            if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit from 1 to ${RowCap.MAX_ROWS}")
             val projection = Product().apply {
                 id = ProjectionValues.i64
                 name = ProjectionValues.str
@@ -40,8 +40,8 @@ object ProductApiImpls {
                 ProductItem(product.id ?: return@mapNotNull null, product.name.orEmpty(), product.price ?: 0.0)
             }
         }
-        on(ProductQuery) { action -> productOf(action.productId) }
-        on(ProductPriceUpdate) { action ->
+        register(ProductQuery) { action -> productOf(action.productId) }
+        register(ProductPriceUpdate) { action ->
             // the role first: a user who may not change prices learns nothing about the products either
             requireRole(ProductPriceUpdate.ROLES)
             if (!ProductPriceUpdate.isValid(action.price)) throw ApiException(ProductStructs.Error.INVALID_PRICE)
@@ -53,10 +53,10 @@ object ProductApiImpls {
             if (!changed) throw ApiException(ProductStructs.Error.NOT_FOUND)
             productOf(action.productId)
         }
-        on(ProductPricesQuery) { action ->
+        register(ProductPricesQuery) { action ->
             val ids = action.productIds.toSet()
-            if (ids.size > RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "At most ${RowCap.MAX_ROWS} products at once")
-            if (ids.isEmpty()) return@on emptyList()
+            if (ids.size > RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "At most ${RowCap.MAX_ROWS} products")
+            if (ids.isEmpty()) return@register emptyList()
             val projection = Product().apply {
                 id = ProjectionValues.i64
                 price = ProjectionValues.f64

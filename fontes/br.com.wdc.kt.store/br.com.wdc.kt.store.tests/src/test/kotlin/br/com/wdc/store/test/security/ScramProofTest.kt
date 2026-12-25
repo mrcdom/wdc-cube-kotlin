@@ -1,11 +1,11 @@
 package br.com.wdc.store.test.security
 
-import kotlin.test.assertFailsWith
-import br.com.wdc.framework.domain.exception.BusinessException
-import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.security.ScramVerifier
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.api.security.ScramVerifier
+import br.com.wdc.store.domain.security.respond
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -66,17 +66,17 @@ class ScramProofTest {
         // the proof goes out before the server proves anything: one made with a single iteration is cheap to guess
         // the password from, and a count of billions freezes the sign-in on the device
         val salt = java.util.Base64.getEncoder().encodeToString(ByteArray(ScramVerifier.SALT_SIZE) { it.toByte() })
-        fun challenge(iterations: Int, salt: String) = br.com.wdc.store.domain.security.ChallengeResult(
+        fun challenge(iterations: Int, salt: String) = br.com.wdc.framework.domain.security.ChallengeResult(
             nonce = "nonce",
             salt = salt,
             iterations = iterations,
             expiresAt = kotlin.time.Clock.System.now(),
         )
-        scram.respond("fulano", "fulano", challenge(ScramVerifier.DEFAULT_ITERATIONS, salt))
+        scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, salt))
         for (iterations in listOf(1, ScramVerifier.DEFAULT_ITERATIONS - 1, Scram.MAX_ITERATIONS + 1, Int.MAX_VALUE)) {
-            assertFailsWith<BusinessException>("$iterations iterations") { scram.respond("fulano", "fulano", challenge(iterations, salt)) }
+            assertFailsWith<IllegalArgumentException>("$iterations iterations") { scram.respond("jdoe", "jdoe", challenge(iterations, salt)) }
         }
         val shortSalt = java.util.Base64.getEncoder().encodeToString(ByteArray(ScramVerifier.SALT_SIZE - 1))
-        assertFailsWith<BusinessException> { scram.respond("fulano", "fulano", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
+        assertFailsWith<IllegalArgumentException> { scram.respond("jdoe", "jdoe", challenge(ScramVerifier.DEFAULT_ITERATIONS, shortSalt)) }
     }
 }

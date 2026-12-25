@@ -1,7 +1,12 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.util.QueryStringBuilder
 import br.com.wdc.framework.cube.util.QueryStringParser
+import br.com.wdc.framework.cube.util.elementsOf
+
+/** A parameter that is not a number gives the default, and the log says so. */
+private val logger = Log.getLogger("CubeIntent")
 
 class CubeIntent {
 
@@ -37,6 +42,16 @@ class CubeIntent {
 
     fun getScopeSlot(name: String): ScopeSlot? = getAttribute(name) as? ScopeSlot
 
+    /**
+     * Shows [scope] in the slot offered under [slotName]. A slot never comes from the address: the parent offers it in
+     * the same navigation, so a missing one is a mistake in the parent, and this fails naming [place] (by default the
+     * place of this intent; keys pass their own).
+     */
+    fun showScope(slotName: String, scope: Scope, place: CubePlace? = this.place) {
+        val slot = getScopeSlot(slotName) ?: error("${place?.name ?: "?"}: no slot was offered by its parent")
+        slot.setScope(scope)
+    }
+
     // :: Parameters
 
     fun clearParameters() {
@@ -50,75 +65,82 @@ class CubeIntent {
         else parameters[name] = value
     }
 
+    /** The parameter as kept: a name repeated in the query keeps every value, in a list. */
     fun getParameterValue(name: String): Any? = parameters[name]
 
+    // The getParameterAs* read one value: of a name repeated in the query, or set as a list or an array, the first.
+    internal fun firstValue(name: String): Any? = parameters[name].let { value ->
+        val elements = elementsOf(value)
+        if (elements == null) value else elements.firstOrNull()
+    }
+
     fun getParameterAsString(name: String, defaultValue: String? = null): String? {
-        val value = parameters[name] ?: return defaultValue
+        val value = firstValue(name) ?: return defaultValue
         return value.toString()
     }
 
     fun getParameterAsDouble(name: String, defaultValue: Double? = null): Double? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Double) return value
         if (value != null) {
             try { return value.toString().toDouble() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsFloat(name: String, defaultValue: Float? = null): Float? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Float) return value
         if (value != null) {
             try { return value.toString().toFloat() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsLong(name: String, defaultValue: Long? = null): Long? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Long) return value
         if (value != null) {
             try { return value.toString().toLong() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsInteger(name: String, defaultValue: Int? = null): Int? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Int) return value
         if (value != null) {
             try { return value.toString().toInt() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsShort(name: String, defaultValue: Short? = null): Short? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Short) return value
         if (value != null) {
             try { return value.toString().toShort() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsByte(name: String, defaultValue: Byte? = null): Byte? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Byte) return value
         if (value != null) {
             try { return value.toString().toByte() }
-            catch (_: NumberFormatException) { /* ignored */ }
+            catch (e: NumberFormatException) { logger.warn("NumberFormatException: {}", e.message) }
         }
         return defaultValue
     }
 
     fun getParameterAsCharacter(name: String, defaultValue: Char? = null): Char? {
-        val value = parameters[name]
+        val value = firstValue(name)
         if (value is Char) return value
         if (value != null) {
             val svalue = value.toString()
@@ -127,12 +149,18 @@ class CubeIntent {
         return defaultValue
     }
 
-    /** `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]). */
+    /** The parameters as the address writes them, after its `?` (`name=value&…`, [QueryStringBuilder]): empty with none. */
+    val queryString: String
+        get() = if (parameters.isEmpty()) "" else QueryStringBuilder().apply { append(parameters) }.toString()
+
+    /**
+     * `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]); the
+     * place's name alone (`unknown` with none) when there are no parameters.
+     */
     override fun toString(): String {
-        val placeName = place?.placeName ?: "unknown"
-        if (parameters.isEmpty()) return placeName
-        val qs = QueryStringBuilder().apply { append(parameters) }.toString()
-        return if (qs.isEmpty()) placeName else "$placeName?$qs"
+        val name = place?.name ?: "unknown"
+        val qs = queryString
+        return if (qs.isEmpty()) name else "$name?$qs"
     }
 
     companion object {
@@ -154,7 +182,7 @@ class CubeIntent {
 
 private class GenericPlace(
     override val id: Int,
-    override val placeName: String,
+    override val name: String,
 ) : CubePlace {
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter =
         throw AssertionError("Must not be invoked")

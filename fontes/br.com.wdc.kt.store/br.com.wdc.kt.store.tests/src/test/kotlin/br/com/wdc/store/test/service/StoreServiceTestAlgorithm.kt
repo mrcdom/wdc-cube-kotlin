@@ -67,7 +67,7 @@ object StoreServiceTestAlgorithm {
     suspend fun testFullShoppingWorkflow(admin: ActionRunner, other: ActionRunner) {
         val products = admin.run(ProductListQuery()).products
         assertEquals(
-            listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.FLASH_DRIVE_2GB_ID, DBReset.WILSON_BALL_ID),
+            listOf(DBReset.FLASH_DRIVE_2GB_ID, DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.WILSON_BALL_ID),
             products.map { it.id },
             "by name",
         )
@@ -102,7 +102,7 @@ object StoreServiceTestAlgorithm {
         val receipt = admin.run(ReceiptQuery(purchaseId)).receipt
         assertEquals(21.34, receipt.total, 1e-9)
         assertEquals(
-            listOf(Triple("USB Flash Drive 2GB", 16.0, 1), Triple("Thread Seal Tape", 2.67, 2)),
+            listOf(Triple("2GB Flash Drive", 16.0, 1), Triple("Thread Seal Tape", 2.67, 2)),
             receipt.lines.map { Triple(it.productName, it.price, it.quantity) },
             "each line at its product's price when it was bought",
         )

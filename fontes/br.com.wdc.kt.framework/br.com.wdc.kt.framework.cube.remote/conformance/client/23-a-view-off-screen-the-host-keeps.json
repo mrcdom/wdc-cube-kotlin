@@ -1,0 +1,27 @@
+{
+  "description": "A view that leaves the screen without the host releasing it stays: the host still has it, and a later change to it, sent as a patch, finds it.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 1, "rowsViewIds": ["c0ffee000002:2"] },
+          { "#": "c0ffee000002:2", "label": "first", "note": "kept" }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+    { "mount": "c0ffee000002:2" },
+    { "unmount": "c0ffee000002:2" },
+    { "expectScope": { "vsid": "c0ffee000002:2", "scope": { "label": "first", "note": "kept" } } },
+
+    { "receive": { "requestId": "${start}", "scopes": [{ "#": "c0ffee000002:2", "~": true, "label": "second" }] } },
+    { "expectScope": { "vsid": "c0ffee000002:2", "scope": { "label": "second", "note": "kept" } } }
+  ]
+}

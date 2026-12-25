@@ -108,7 +108,7 @@ jobs:
       - name: Bundle
         run: npm run build
 
-      # the TypeScript bridge runs the shared conformance fixtures of the remote protocol (vitest, jsdom)
+      # the TypeScript bridge runs the shared conformance fixtures of the remote protocol (vitest, in Node)
       - name: Bridge lint and conformance tests
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript
         run: |
@@ -120,7 +120,7 @@ jobs:
       - name: npm packages (packed and installed elsewhere)
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote
         run: |
-          (cd remote.bridge.typescript.react && npm ci && npm run lint)
+          (cd remote.bridge.typescript.react && npm ci && npm run lint && npm test)
           node scripts/verify-npm.mjs
 
   starter:

@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.rest.RestApi
+import br.com.wdc.framework.rest.error.RequestParameterException
 import br.com.wdc.framework.rest.RestCall
 import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.openapi.OperationDoc
@@ -19,10 +20,14 @@ import javax.imageio.ImageIO
 /**
  * A product's image, for a page to show: `GET /image/product/{productId}.png`, public. It is not an action: a page
  * points an `<img>` at it, and what an image needs — its own content type, `ETag` and `304`, a size to scale it to
- * (`?size=`, 16 to 1024 pixels on the longer side) — is HTTP's, not an action's. What was read, original and scaled,
- * is kept in [ProductImageCache], which the repository clears when the image changes.
+ * (`?size=`, 16 to 1024 pixels on the longer side; a number outside is brought into it, anything else is refused)
+ * — is HTTP's, not an action's. What was read, original and scaled, is kept in [ProductImageCache], which the
+ * repository clears when the image changes.
  *
- * `204` when the product has no image, `404` when there is no such product, `400` when the address names no number.
+ * `204` when the product has no image. A failure goes through the API's exception map and has its code, in an
+ * [br.com.wdc.framework.api.ApiErrorBody]: `400` (`api.INVALID_INPUT`) when the address names no number or `size`
+ * is none, `404` (`api.NOT_FOUND`) when there is no such product, `503` (`api.UNAVAILABLE`) when the database is
+ * out, `500` (`api.INTERNAL`) otherwise.
  */
 internal object ProductImageRoute {
 
@@ -38,21 +43,28 @@ internal object ProductImageRoute {
     private fun describe(doc: OperationDoc) {
         doc.tags("product")
         doc.summary = "A product's image"
-        doc.description = "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024). " +
-            "Revalidated by `ETag`: `If-None-Match` with the current one answers 304."
+        doc.operationId = "productImage"
+        doc.description = "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a " +
+            "number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one answers " +
+            "304. Public: an `<img>` points at it."
         doc.path("productId", Long::class.java, "The product")
         doc.query("size", Int::class.java, "Pixels on the longer side, 16 to 1024; the original without it")
         doc.header("If-None-Match", description = "The `ETag` of the image already held")
         doc.response("200", mapOf("description" to "The image", "content" to mapOf("image/png" to mapOf("schema" to mapOf("type" to "string", "format" to "binary")))))
         doc.response(204, description = "The product has no image")
         doc.response(304, description = "The image held is the current one")
-        doc.response(400, description = "The address names no product number")
-        doc.response(404, description = "There is no such product")
+        doc.failure(400, "`api.INVALID_INPUT`: the address names no product number, or `size` is no number")
+        doc.failure(404, "`api.NOT_FOUND`: no such product")
+        doc.failure(503, "`api.UNAVAILABLE`: the database is out of reach")
+        doc.failure(500, "`api.INTERNAL`: anything else went wrong")
     }
 
     private suspend fun fetchImage(call: RestCall): Any? {
-        val id = call.path("productId").toLongOrNull() ?: throw InvalidRequestException("Invalid product ID")
-        val size = call.query("size")?.toIntOrNull()?.coerceIn(16, 1024)
+        val id = call.path("productId").trim().toLongOrNull() ?: throw InvalidRequestException("The address names no product number")
+        // a size that is not a number is refused (400); one outside 16..1024 is brought into it
+        val size = call.query("size")?.takeIf { it.isNotBlank() }?.let {
+            (it.trim().toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)
+        }
         val cacheKey = if (size != null) "${id}_$size" else "$id"
 
         // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
@@ -71,8 +83,8 @@ internal object ProductImageRoute {
         } catch (e: NotFoundException) {
             throw e // 404: the product doesn't exist (204 is "no image")
         } catch (e: Exception) {
-            LOG.error("Fetching product image", e)
-            return RestResponse.status(500, mapOf("error" to "Failed to fetch image"))
+            LOG.error("Fetching product image {}", id, e)
+            throw e // through the exception map: an outage is 503, anything else 500, each with its code
         }
 
         if (resultBytes == null) {

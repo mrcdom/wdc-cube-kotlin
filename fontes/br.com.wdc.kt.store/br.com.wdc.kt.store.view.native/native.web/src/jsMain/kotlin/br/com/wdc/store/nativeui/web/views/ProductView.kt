@@ -192,7 +192,7 @@ val ProductView = FC<ScopeProps<ProductScope>> { props ->
                                 Typography {
                                     variant = TypographyVariant.body1
                                     sx { fontWeight = FontWeight.bold }
-                                    +messages.productQuantity()
+                                    +messages.cartQuantity()
                                 }
 
                                 Paper {

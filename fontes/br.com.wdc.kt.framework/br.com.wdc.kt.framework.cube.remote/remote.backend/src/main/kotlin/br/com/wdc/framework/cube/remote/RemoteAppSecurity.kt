@@ -10,65 +10,75 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The host's signatures: HMAC-SHA256 with a secret key that only the server holds. It signs what the client gets
  * back and must not forge — the session id ([newSessionId], checked by [isSessionId]) and the navigation addresses
- * ([sign], [verify]). Only the server signs and checks, so there is no key pair and nothing public.
+ * ([signAddress], [verifyAddress]). Only the server signs and checks, so there is no key pair and nothing public.
  *
- * Each of the two is signed in a domain of its own (a prefix in what the key signs): the signature of an address —
- * which every client is handed — is never the signature of a session id, so no address makes an id the host accepts.
+ * Each of the two is signed for a purpose of its own: HMAC-SHA256 of `<purpose>\n<text>`
+ * (`session-id`, `address`), its first 16 bytes, in Base62. The signature of an address — which every client is handed
+ * — is never the signature of a session id, so no address makes an id the host accepts.
  *
- * Without [useKey], the key is random, made when the process starts: enough while the sessions live in this process
- * (a restart ends them anyway). Several instances behind one address need the same key: give each the same secret.
+ * One per remote host, with the key it is given: several hosts in one process each sign with their own, and a test
+ * makes the one it needs. Several instances behind one address need the same key: give each the same secret.
  */
-object RemoteAppSecurity {
+class RemoteAppSecurity(secret: ByteArray) {
 
-    private const val ALGORITHM = "HmacSHA256"
+    companion object {
+        private const val ALGORITHM = "HmacSHA256"
 
-    /** Bytes of the random part of a session id. */
-    private const val SESSION_ID_BYTES = 32
+        /** Bytes of the random part of a session id. */
+        private const val SESSION_ID_BYTES = 32
 
-    /** What goes in front of a session id's random part, and of an address, in what the key signs. */
-    private const val SESSION_ID_DOMAIN = "sid:"
-    private const val ADDRESS_DOMAIN = "addr:"
+        /** What a session id's signature is for, and an address's: in front of what the key signs, with a newline. */
+        private const val SESSION_ID_PURPOSE = "session-id"
+        private const val ADDRESS_PURPOSE = "address"
 
-    private val random = SecureRandom()
+        /** The bytes of the HMAC a signature keeps: 128 bits, as many as a forgery would have to guess. */
+        private const val SIGNATURE_BYTES = 16
 
-    @Volatile
-    private var key: SecretKeySpec = SecretKeySpec(ByteArray(32).also(random::nextBytes), ALGORITHM)
+        /** The least a key holds, in bytes. */
+        const val KEY_BYTES = 32
 
-    /** Signs with [secret] from now on (at least 32 bytes): the same on every instance that serves the same clients. */
-    fun useKey(secret: ByteArray) {
-        require(secret.size >= 32) { "The signing key must have at least 32 bytes" }
+        private val random = SecureRandom()
+
+        /** A random key, for a host that alone serves its clients: its sessions end with the process. */
+        fun newKey(): ByteArray = ByteArray(KEY_BYTES).also(random::nextBytes)
+
+        /**
+         * How a session id appears in a log: the first characters of its random part. The id is what lets a socket
+         * take the session, so it never goes to a log whole; this is enough to tell sessions apart.
+         */
+        fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
+    }
+
+    private val key: SecretKeySpec
+
+    init {
+        require(secret.size >= KEY_BYTES) { "The signing key must have at least $KEY_BYTES bytes" }
         key = SecretKeySpec(secret.copyOf(), ALGORITHM)
     }
 
     /** The signature of the address [text], in Base62. It is no signature of a session id ([isSessionId]). */
-    fun sign(text: String): String = signature(ADDRESS_DOMAIN, text)
+    fun signAddress(text: String): String = signature(ADDRESS_PURPOSE, text)
 
-    /** Whether [signature] is this host's signature of the address [text] ([sign]), compared in constant time. */
-    fun verify(text: String, signature: String): Boolean = same(sign(text), signature)
+    /** Whether [signature] is this host's signature of the address [text] ([signAddress]), compared in constant time. */
+    fun verifyAddress(text: String, signature: String): Boolean = same(signAddress(text), signature)
 
     /** A new session id: a random part and its signature, `<random>.<signature>`, both Base62. */
     fun newSessionId(): String {
         val part = Base62.encodeToString(ByteArray(SESSION_ID_BYTES).also(random::nextBytes))
-        return "$part.${signature(SESSION_ID_DOMAIN, part)}"
+        return "$part.${signature(SESSION_ID_PURPOSE, part)}"
     }
 
     /** Whether [id] is a session id this host made ([newSessionId]). */
     fun isSessionId(id: String): Boolean {
         val parts = id.split('.')
-        return parts.size == 2 && parts[0].isNotEmpty() && same(signature(SESSION_ID_DOMAIN, parts[0]), parts[1])
+        return parts.size == 2 && parts[0].isNotEmpty() && same(signature(SESSION_ID_PURPOSE, parts[0]), parts[1])
     }
 
-    private fun signature(domain: String, text: String): String =
-        Base62.encodeToString(hmac((domain + text).toByteArray(StandardCharsets.UTF_8)))
+    private fun signature(purpose: String, text: String): String =
+        Base62.encodeToString(hmac("$purpose\n$text".toByteArray(StandardCharsets.UTF_8)).copyOf(SIGNATURE_BYTES))
 
     private fun same(expected: String, actual: String): Boolean =
         MessageDigest.isEqual(expected.toByteArray(StandardCharsets.UTF_8), actual.toByteArray(StandardCharsets.UTF_8))
-
-    /**
-     * How a session id appears in a log: the first characters of its random part. The id is what lets a socket take
-     * the session, so it never goes to a log whole; this is enough to tell sessions apart.
-     */
-    fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
 
     private fun hmac(data: ByteArray): ByteArray = Mac.getInstance(ALGORITHM).apply { init(key) }.doFinal(data)
 }

@@ -87,7 +87,7 @@ object CoerceUtils {
 
     fun asByte(v: Any?, defaultValue: Byte? = null): Byte? = when (v) {
         null -> defaultValue
-        is Byte -> v
+        // every number by its range: on JavaScript a number is a Double, and a whole one passes for an Int of any size
         is Number -> whole(v, Byte.MIN_VALUE.toLong(), Byte.MAX_VALUE.toLong()).toByte()
         is String -> if (v.isEmpty()) defaultValue else v.toByte()
         is Boolean -> if (v) 1 else 0
@@ -98,7 +98,6 @@ object CoerceUtils {
 
     fun asShort(v: Any?, defaultValue: Short? = null): Short? = when (v) {
         null -> defaultValue
-        is Short -> v
         is Number -> whole(v, Short.MIN_VALUE.toLong(), Short.MAX_VALUE.toLong()).toShort()
         is String -> if (v.isEmpty()) defaultValue else v.toShort()
         is Boolean -> if (v) 1 else 0
@@ -109,7 +108,6 @@ object CoerceUtils {
 
     fun asInteger(v: Any?, defaultValue: Int? = null): Int? = when (v) {
         null -> defaultValue
-        is Int -> v
         is Number -> whole(v, Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
         is String -> if (v.isEmpty()) defaultValue else v.toInt()
         is Boolean -> if (v) 1 else 0

@@ -1,0 +1,15 @@
+{
+  "description": "A host with its most sessions alive answers the handshake and closes with 4003 the socket whose first message would make a session: the client does not reload and is not out of date; it shows the failed attempt and connects again later with the same id, as after any drop.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "clientKey": "$string", "protocol": 2 } },
+    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 2 } },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "closeSocket": 4003 },
+    { "expectReload": false },
+    { "expectOutdated": false },
+    { "expectScope": { "vsid": "7b32e816a191:0", "scope": { "error": { "numAttempt": 1 } } } },
+    { "expectReconnect": true },
+    { "expectSent": { "clientKey": "$string", "protocol": 2 } }
+  ]
+}

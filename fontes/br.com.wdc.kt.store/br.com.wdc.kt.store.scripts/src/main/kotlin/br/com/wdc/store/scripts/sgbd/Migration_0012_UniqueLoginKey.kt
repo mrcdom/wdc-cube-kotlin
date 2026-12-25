@@ -15,10 +15,16 @@ import java.sql.SQLException
  * **Two existing logins with the same key stop the migration**, before it changes anything: which of the two users
  * keeps the login is not for a script to choose. The message names them; change one and start again.
  */
-class Migration_0012_UniqueLoginKey(private val connection: Connection) {
+class Migration_0012_UniqueLoginKey(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_addTheLoginKeyColumn") { step01_addTheLoginKeyColumn() },
+        Migration.step("step02_fillTheLoginKeys") { step02_fillTheLoginKeys() },
+        Migration.step("step03_requireTheKeyAndKeepItUnique") { step03_requireTheKeyAndKeepItUnique() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_addTheLoginKeyColumn() {
+    private fun step01_addTheLoginKeyColumn() {
         refuseLoginsWithTheSameKey(soFar = "Nothing was changed.")
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_USER ADD COLUMN IF NOT EXISTS USERNAME_KEY VARCHAR(${LoginKey.COLUMN_WIDTH})")
@@ -26,7 +32,7 @@ class Migration_0012_UniqueLoginKey(private val connection: Connection) {
     }
 
     @Throws(SQLException::class)
-    fun step02_fillTheLoginKeys() {
+    private fun step02_fillTheLoginKeys() {
         val logins = logins()
         connection.prepareStatement("UPDATE EN_USER SET USERNAME_KEY = ? WHERE ID = ?").use { ps ->
             for ((id, userName) in logins) {
@@ -38,12 +44,12 @@ class Migration_0012_UniqueLoginKey(private val connection: Connection) {
     }
 
     @Throws(SQLException::class)
-    fun step03_requireTheKeyAndKeepItUnique() {
+    private fun step03_requireTheKeyAndKeepItUnique() {
         // asked again: a user written between the steps (another instance still running the previous version)
         refuseLoginsWithTheSameKey(soFar = "The key was added and filled; it is not unique yet.")
         connection.createStatement().use { stmt ->
             stmt.execute("ALTER TABLE EN_USER ALTER COLUMN USERNAME_KEY SET NOT NULL")
-            if (!hasTheUniqueConstraint()) {
+            if (!hasTheUniqueConstraint() && !Migration_0019_ConstraintNames.hasConstraint(connection, "EN_USER", "UK_USER_LOGIN")) {
                 stmt.execute("ALTER TABLE EN_USER ADD CONSTRAINT $UNIQUE_CONSTRAINT UNIQUE (USERNAME_KEY)")
             }
         }

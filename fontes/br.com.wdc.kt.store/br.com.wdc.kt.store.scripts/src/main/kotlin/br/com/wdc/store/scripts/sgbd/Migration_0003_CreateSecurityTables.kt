@@ -7,10 +7,15 @@ import java.sql.SQLException
  * The security tables, for the databases created before they existed. Today `DBCreate` already creates them, and
  * these steps find nothing to do.
  */
-class Migration_0003_CreateSecurityTables(private val connection: Connection) {
+class Migration_0003_CreateSecurityTables(private val connection: Connection) : Migration {
+
+    override fun steps() = listOf(
+        Migration.step("step01_createUserIntentSecretTable") { step01_createUserIntentSecretTable() },
+        Migration.step("step02_createUserSessionTable") { step02_createUserSessionTable() },
+    )
 
     @Throws(SQLException::class)
-    fun step01_createUserIntentSecretTable() {
+    private fun step01_createUserIntentSecretTable() {
         connection.createStatement().use { stmt ->
             stmt.execute(
                 """
@@ -25,7 +30,7 @@ class Migration_0003_CreateSecurityTables(private val connection: Connection) {
     }
 
     @Throws(SQLException::class)
-    fun step02_createUserSessionTable() {
+    private fun step02_createUserSessionTable() {
         connection.createStatement().use { stmt ->
             stmt.execute(
                 """

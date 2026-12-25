@@ -1,12 +1,12 @@
 package br.com.wdc.store.test.mock.viewimpl
 
 import br.com.wdc.framework.cube.Scope
-import br.com.wdc.store.test.mock.RootPresenterMock
+import br.com.wdc.store.test.mock.StoreApplicationMock
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What the tests draw a scope with: it holds the scope, so a test reaches the scope's state and actions. */
 abstract class AbstractViewMock<S : Scope>(
-    val app: RootPresenterMock,
+    val app: StoreApplicationMock,
     val scope: S,
 ) {
 

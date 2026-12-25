@@ -1,7 +1,7 @@
 # 0028. A remote session has one page, and a page is told when it is no longer the one
 
 - **Date:** 2026-12-01
-- **Status:** Accepted (amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md)); its last consequence — the case left open — is closed by [0032](0032-a-page-says-whether-it-is-new.md)
+- **Status:** Accepted (amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md)); its last consequence — the case left open — is closed by [0032](0032-a-page-says-whether-it-is-new.md); the close code is `4004` since [0063](0063-one-wire-for-every-host-and-client.md)
 
 ## Context
 
@@ -32,5 +32,5 @@ The rules are in the conformance specification, with fixtures for both sides.
 - Two pages cannot silently share a session: the older one says so.
 - Session ids and signed addresses issued before this change stop validating: a page reloads once (4001), an old link opens the Home. Instances of different versions refuse each other's ids during a rolling deploy.
 - A client of the protocol that ignores 4002 reconnects and takes the session back, and the two pages take turns.
-- Hosts of the protocol in other languages that run the shared fixtures must answer event requests to pass them.
+- A host that runs the shared fixtures must answer event requests to pass them.
 - One case is left as it was: a page that reconnects before any of its requests was answered is taken for a new page, and those requests run again. Telling the two apart needs a field in the handshake.

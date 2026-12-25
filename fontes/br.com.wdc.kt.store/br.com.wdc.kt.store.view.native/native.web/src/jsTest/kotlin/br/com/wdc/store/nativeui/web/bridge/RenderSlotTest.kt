@@ -31,7 +31,7 @@ import web.html.HTMLButtonElement
 class RenderSlotTest {
 
     private class TestScope(val name: String) : Scope() {
-        var count: Int by field(0)
+        var count: Int by prop(0)
     }
 
     /** How many times the view of each scope rendered. */

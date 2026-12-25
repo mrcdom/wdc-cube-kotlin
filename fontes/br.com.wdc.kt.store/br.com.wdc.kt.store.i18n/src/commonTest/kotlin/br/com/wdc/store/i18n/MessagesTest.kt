@@ -2,6 +2,10 @@ package br.com.wdc.store.i18n
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 class MessagesTest {
 
@@ -18,11 +22,73 @@ class MessagesTest {
     @Test
     fun placeholders_areFilled_andAnUnknownKeyIsItself() {
         val messages = Messages(Language.EnUs)
-        assertEquals("01/02/2003", messages.text("format.date", "month" to "01", "day" to "02", "year" to 2003))
-        assertEquals("{month}/02/2003", messages.text("format.date", "day" to "02", "year" to 2003))
+        assertEquals("Remove Mug from the cart?", messages.text("cart.removeQuestion", "product" to "Mug"))
+        assertEquals("Remove {product} from the cart?", messages.text("cart.removeQuestion"))
         assertEquals("no.such.key", messages.text("no.such.key"))
         // an argument given as null shows as nothing, not as "null"
-        assertEquals("/02/2003", messages.text("format.date", "month" to null, "day" to "02", "year" to 2003))
+        assertEquals("Remove  from the cart?", messages.text("cart.removeQuestion", "product" to null))
+    }
+
+    @Test
+    fun aNumber_showsWithTheLanguagesSeparators() {
+        val en = Messages(Language.EnUs)
+        val pt = Messages(Language.PtBr)
+        assertEquals("Reconnecting in 1,234s...", en.connectionReconnectingInSeconds(1234))
+        assertEquals("Reconectando em 1.234s...", pt.connectionReconnectingInSeconds(1234))
+        assertEquals("-1,234,567.25", en.numberText("-1234567.25"))
+        assertEquals("-1.234.567,25", pt.numberText("-1234567.25"))
+        assertEquals("12", en.numberText("12"))
+        // a double travels as a plain decimal, a whole one without ".0"
+        assertEquals("1,234.5", en.text("connection.reconnectingInSeconds", "seconds" to 1234.5).removePrefix("Reconnecting in ").removeSuffix("s..."))
+        assertEquals("3", MessageArgs.number(3.0))
+        // the same on every target: no exponent, no trailing zeros
+        assertEquals("12345678.5", MessageArgs.number(12345678.5))
+        assertEquals("12,345,678.5", en.numberText(MessageArgs.number(12345678.5)))
+        assertEquals("0.0001", MessageArgs.number(0.0001))
+        assertEquals("1000000000000000", MessageArgs.number(1e15))
+        assertEquals("1000000000000000000000", MessageArgs.number(1e21))
+        assertEquals("-2.5", MessageArgs.number(-2.50))
+        assertEquals("0", MessageArgs.number(-0.0))
+        assertEquals("42", MessageArgs.number(42L))
+        assertEquals("NaN", MessageArgs.number(Double.NaN))
+        // what does not read as a number shows as it is
+        assertEquals("1e5", en.numberText("1e5"))
+        assertEquals("abc", en.numberText("abc"))
+    }
+
+    @Test
+    fun aDate_andADateTime_followTheLanguage() {
+        val en = Messages(Language.EnUs)
+        val pt = Messages(Language.PtBr)
+        assertEquals("12/18/2026", en.dateText("2026-12-18"))
+        assertEquals("18/12/2026", pt.dateText("2026-12-18"))
+        assertEquals("12/18/2026", en.dateText(MessageArgs.date(LocalDate(2026, 12, 18))))
+        // not a date of the calendar, or not ISO: as it is
+        assertEquals("2026-02-30", en.dateText("2026-02-30"))
+        assertEquals("18/12/2026", en.dateText("18/12/2026"))
+        // a date-time shows in the device's time zone
+        val at = Instant.parse("2026-12-18T13:40:05Z")
+        val local = at.toLocalDateTime(TimeZone.currentSystemDefault())
+        val hour12 = if (local.hour % 12 == 0) 12 else local.hour % 12
+        val amPm = if (local.hour < 12) "AM" else "PM"
+        val expected = "${local.month.ordinal + 1}".padStart(2, '0') + "/" + "${local.day}".padStart(2, '0') + "/${local.year} $hour12:" +
+            "${local.minute}".padStart(2, '0') + " $amPm"
+        assertEquals(expected, en.dateTimeText(MessageArgs.dateTime(at)))
+        assertEquals(expected, en.dateTimeText("2026-12-18T13:40Z"))
+        assertEquals(expected, en.dateTimeText("2026-12-18T10:40:05-03:00"))
+        assertEquals("2026-12-18T13:40", en.dateTimeText("2026-12-18T13:40"))
+    }
+
+    @Test
+    fun aNestedMessage_showsInTheSameLanguage() {
+        class Text(override val key: String, override val args: Map<String, Any?> = emptyMap()) : CatalogMessage
+        val cause = Text("error.cart.quantityAboveMaximum", mapOf("max" to "1000"))
+        val message = Text("error.unexpectedWithCause", mapOf("cause" to cause))
+        assertEquals(
+            "An unexpected error occurred: A cart holds at most 1,000 of each product: the quantity was kept at that.",
+            Messages(Language.EnUs).text(message),
+        )
+        assertEquals(true, Messages(Language.PtBr).text(message).contains("1.000"))
     }
 
     @Test

@@ -5,7 +5,7 @@ Thanks for taking the time. This repository is a reference architecture: the fra
 ## Before you start
 
 - **Read the documentation of the area you will touch** ([docs/](docs/README.md)): architecture, Cube framework, persistence, security. Where a document and the code disagree, the code is right — fix the document in the same change.
-- **Read the [decision records](docs/adr/README.md).** Several choices depart on purpose from common practice or from the Java version of the architecture (no secured repositories, the repositories not served over HTTP and access control only in the actions' implementations, actions run one at a time…). A change that goes against a record supersedes it with a new one, saying why.
+- **Read the [decision records](docs/adr/README.md).** Several choices depart on purpose from common practice (no secured repositories, the repositories not served over HTTP and access control only in the actions' implementations, actions run one at a time…). A change that goes against a record supersedes it with a new one, saying why.
 - **For anything bigger than a fix, open an issue first** to agree on the approach.
 
 ## Build and test
@@ -31,14 +31,14 @@ cd fontes
 
 - **Tests** that would fail without it. A JUnit test method returns nothing (`fun x() { runBlocking { … } }`, not `fun x() = runBlocking { … }`): JUnit leaves out a method that returns a value, and the build fails on the warning it gives.
 - **The documentation** it changes, in the same pull request: the architecture documents, the module's README, and — for the framework — a row in the release notes of the next version ([fontes/br.com.wdc.kt.framework/README.md](fontes/br.com.wdc.kt.framework/README.md)), saying whether it breaks anything and what to do, and the version's summary in [CHANGELOG.md](CHANGELOG.md). A decision that shapes the architecture gets a [record](docs/adr/README.md).
-- **The generated files**, when their source changes: a UI text goes into every catalog (`messages.<language>.json`), then `./gradlew :store-scripts:generateMessages`; a design token into `tokens.json`, then `:store-scripts:generateDesignTokens`; a schema change into `DBCreate` and a numbered migration, then `:store-scripts:generateJooqSchema`. Commit what they write: tests fail while a generated file is out of date.
+- **The generated files**, when their source changes: a UI text goes into the same file of every language (`catalog/<language>/common.json` or `kotlin.json`, in `:store-i18n`), then `./gradlew :store-scripts:generateMessages`; a design token into `tokens.json`, then `:store-scripts:generateDesignTokens`; a schema change into `DBCreate` and a numbered migration, then `:store-scripts:generateJooqSchema`. Commit what they write: tests fail while a generated file is out of date.
 - **The public API dump**, when the framework's API changes: `./gradlew updateKotlinAbi`, and commit the `api/` files. `checkKotlinAbi` (in `check`) fails on an unrecorded change.
 - **US English** in everything versioned: code, comments, KDoc, messages, tests, documentation, screen texts. Currency `$`, decimal point, dates MM/DD/YYYY in the views.
 
 ## Conventions worth knowing
 
-- Presenters only make scopes and bind their actions in the constructor; the method an action runs carries the action's name (`scope.onBuy = action(1) { onBuy() }`).
-- The presentation reaches data only through the server's actions (the contracts in `:store-api`, run on `RootPresenter.actions` through the helpers in `StoreActionCalls.kt`); the repositories stay in the server ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0045](docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)). A new action is a class with its contract in the package of its subject, listed in `StoreApi.ALL`, with its implementation in `:store-api-impl`.
+- Scopes declare their events (`val onBuy = event(1)`); presenters only make scopes and bind the events in the constructor, and the method an event runs carries its name (`scope.onBuy.bind { onBuy() }`).
+- The presentation reaches data only through the server's actions (the contracts in `:store-api`, run on `StoreApplication.actions` through the helpers in `StoreActionCalls.kt`); the repositories stay in the server ([ADR 0043](docs/adr/0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [ADR 0045](docs/adr/0045-an-action-is-a-rest-route-declared-in-a-contract-module.md)). A new action is a class with its contract in the package of its subject, listed in `StoreApi.ALL`, with its implementation in `:store-api-impl`.
 - Calls with two or more arguments pass them by name, one per line.
 - Scopes that make up the same screen live in the same file.
 

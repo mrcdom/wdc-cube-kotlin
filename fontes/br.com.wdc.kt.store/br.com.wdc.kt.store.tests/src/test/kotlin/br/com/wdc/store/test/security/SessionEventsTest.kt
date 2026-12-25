@@ -1,22 +1,23 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.store.domain.security.AuthResult
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.JceCryptoProvider
-import br.com.wdc.store.domain.security.Scram
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.domain.security.AuthResult
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.store.domain.security.respond
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlin.test.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.extension.RegisterExtension
-import kotlin.test.Test
-import kotlin.test.assertNotNull
-import kotlin.test.fail
 
 /**
  * Two backend instances on the same database: a session ended on one stops being accepted by the other, which had
@@ -35,13 +36,13 @@ class SessionEventsTest {
     }
 
     private suspend fun signIn(service: AuthenticationService): AuthResult {
-        val challenge = service.challenge("fulano")
-        val proof = Scram(JceCryptoProvider()).respond("fulano", "fulano", challenge).proof
+        val challenge = service.challenge("jdoe")
+        val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
         return service.login(
-            userName = "fulano",
+            userName = "jdoe",
             proof = proof,
             nonce = challenge.nonce,
-        ) ?: fail("fulano could not sign in")
+        ) ?: fail("jdoe could not sign in")
     }
 
     @Test

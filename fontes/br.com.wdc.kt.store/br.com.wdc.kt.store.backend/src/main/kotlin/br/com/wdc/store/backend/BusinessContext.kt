@@ -1,9 +1,12 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -11,18 +14,18 @@ import br.com.wdc.store.backend.observability.Observability
 import br.com.wdc.store.backend.supports.SqlDataSourceSupport
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
-import br.com.wdc.store.view.remote.RemoteRootPresenter
+import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import br.com.wdc.store.view.remote.VirtualThreadFactory
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * @param config the service configuration, already loaded from the work directory
@@ -44,10 +47,10 @@ class BusinessContext(private val config: AppConfig) {
         private set
 
     /**
-     * `true` when no `security.jwt.secret` was set and the run is a local one (`security.insecure = true`): the key that
-     * signs the sessions was made at startup ([requireSecurityOrInsecure]).
+     * The remote view's sessions; set by [start]. Their ids and addresses are signed with a key every instance of this
+     * configuration shares, derived from the JWT secret ([RemoteSigningKey]).
      */
-    var keyMadeAtStartup: Boolean = false
+    lateinit var remoteApps: RemoteApplicationRegistry
         private set
 
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
@@ -61,7 +64,7 @@ class BusinessContext(private val config: AppConfig) {
     }
 
     fun start() {
-        requireSecurityOrInsecure()
+        requireSecret()
         try {
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
@@ -81,24 +84,34 @@ class BusinessContext(private val config: AppConfig) {
 
             StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
 
+            // set, or the work directory's own ([requireSecret]): security is always on
+            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
+            val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
+            if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
+            remoteApps = RemoteStoreApplication.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
+            val sessionTtlSeconds = config.getInt("server.sessionTtlSeconds", -1)
+            if (sessionTtlSeconds == 0) {
+                remoteApps.sessionLifeSpan = Duration.ZERO
+                LOG.info("Remote sessions released as their socket closes")
+            } else if (sessionTtlSeconds > 0) {
+                remoteApps.sessionLifeSpan = sessionTtlSeconds.seconds
+                LOG.info("Remote sessions kept {} s without their socket", sessionTtlSeconds)
+            }
+
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(
                 token = config.get("management.token")?.takeIf { it.isNotBlank() },
                 dataSource = dataSource,
-                remoteApps = RemoteRootPresenter.REGISTRY,
+                remoteApps = remoteApps,
                 cluster = { cluster },
             )
             observability.start(cleanUp)
 
             // releases the remote React applications whose client went away
-            val remoteApps = RemoteRootPresenter.REGISTRY.startCleanup(scheduledExecutor)
-            cleanUp.push { remoteApps.close() }
+            val remoteCleanup = remoteApps.startCleanup(scheduledExecutor)
+            cleanUp.push { remoteCleanup.close() }
 
-            // set, or made at startup for a local run ([requireSecurityOrInsecure]): security is always on
-            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor made" }
             val cluster = createCluster(jwtSecret)
-            // the remote view's session ids are signed with a key every instance of this configuration shares
-            RemoteAppSecurity.useKey(RemoteSigningKey.from(jwtSecret))
             StoreRepositoryBootstrap.initializeSecurity(
                 jwtSecret = jwtSecret,
                 refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
@@ -111,7 +124,7 @@ class BusinessContext(private val config: AppConfig) {
                 cleanUp.push { cleanup.close() }
                 // a remote view is signed in as its user with no token to refuse: it is signed out when the
                 // user's sessions are ended, on this instance or on another
-                val remoteUsers = RemoteUserSessions().follow(auth)
+                val remoteUsers = RemoteUserSessions(remoteApps).follow(auth)
                 cleanUp.push { remoteUsers.close() }
             }
 
@@ -125,30 +138,28 @@ class BusinessContext(private val config: AppConfig) {
      * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
      * ([JwtSecretRule]) — too short, or the example's text, and the backend does not start.
      *
-     * Without it the backend starts only when `security.insecure = true` says it is a local run, and then makes a key
-     * of its own ([JwtSecretRule.generate]): the sign-in, the tokens and the actions work as with a secret, but a
-     * restart signs everyone out (the tokens and the stored sessions were the old key's), and no other instance can
-     * share the key — so `cluster.peers` is refused.
+     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretRule.ofWorkDirectory]),
+     * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
+     * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
      */
-    internal fun requireSecurityOrInsecure() {
+    internal fun requireSecret() {
         val jwtSecret = StoreConfig.jwtSecret
         if (!jwtSecret.isNullOrBlank()) {
             JwtSecretRule.require(jwtSecret)
             return
         }
-        check(config.getBoolean("security.insecure", false)) {
-            "security.jwt.secret is not set: the sessions would have no key to sign them with. " +
-                "Set it, or set security.insecure = true for a local run only"
-        }
         check(peers.isEmpty()) {
-            "cluster.peers needs security.jwt.secret: the instances prove to each other a key derived from it"
+            "cluster.peers needs security.jwt.secret, the same on every instance: the instances prove to each other a " +
+                "key derived from it"
         }
-        StoreConfig.Internals.setJwtSecret(JwtSecretRule.generate())
-        keyMadeAtStartup = true
-        LOG.warn(
-            "security.insecure: no security.jwt.secret, so a key made at startup signs the sessions; " +
-                "a restart signs everyone out, and this instance is the only one",
-        )
+        val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
+        val (secret, made) = JwtSecretRule.ofWorkDirectory(configDir)
+        StoreConfig.Internals.setJwtSecret(secret)
+        if (made) {
+            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretRule.FILE_NAME))
+        } else {
+            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretRule.FILE_NAME))
+        }
     }
 
     /**
@@ -162,7 +173,7 @@ class BusinessContext(private val config: AppConfig) {
         val cluster = StoreCluster(mesh)
         val images = cluster.shareImageChanges()
         cleanUp.push { images.close() }
-        val remoteSessions = cluster.shareRemoteSessions(RemoteRootPresenter.REGISTRY)
+        val remoteSessions = cluster.shareRemoteSessions(remoteApps)
         cleanUp.push { remoteSessions.close() }
         this.cluster = cluster
         return cluster

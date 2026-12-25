@@ -22,6 +22,35 @@ object RemoteProtocol {
     /** The `error` of the answer to a client whose version is not spoken here. */
     const val UNSUPPORTED = "unsupported-protocol"
 
+    /**
+     * The close code of a socket whose session the host does not accept (an id it did not make, or a handshake with a
+     * key it cannot read): the page forgets its id and reloads once, to take a new one.
+     */
+    const val CLOSE_SESSION_INVALID = 4001
+
+    /**
+     * The close code of a socket whose client the host cannot talk to ([UNSUPPORTED], sent before it): the page is out
+     * of date, and does not reconnect.
+     */
+    const val CLOSE_UNSUPPORTED_PROTOCOL = 4002
+
+    /**
+     * The close code of a socket that would make a session on a host that has its most alive
+     * ([RemoteApplicationRegistry.maxSessions]): the client connects again later, as after any drop, waiting longer
+     * each time.
+     */
+    const val CLOSE_CAPACITY_EXCEEDED = 4003
+
+    /** The close code of a socket another one took the session from (a tab with the same id): its page stops. */
+    const val CLOSE_SESSION_REPLACED = 4004
+
+    /**
+     * The close code of a session that could not be made (its first navigation failed): the client reconnects, as
+     * after any drop, with the same id, and the message after its next handshake makes the session again, with what it
+     * keeps.
+     */
+    const val CLOSE_SESSION_NOT_MADE = 1011
+
     /** The largest request id: the largest integer every client represents exactly (a JavaScript number's). */
     const val MAX_REQUEST_ID = (1L shl 53) - 1
 
@@ -50,10 +79,34 @@ object RemoteProtocol {
         return d.toInt()
     }
 
+    /** Whether [request] is a handshake: a message with a `clientKey`. */
+    fun isHandshake(request: Map<String, Any?>): Boolean = (request["clientKey"] as? String)?.isNotBlank() == true
+
+    /**
+     * Whether the handshake [request] is of a page none of whose requests ran here: the session then counts requests
+     * from the start again (a page that reloads keeps its session, which may have run the requests of the page before).
+     *
+     * The page says so itself, in `newPage`. Without that field — a client from before it existed — a handshake that
+     * saw no request answered ([NEW_PAGE]) is taken for a new page; which is wrong for a page whose first requests ran
+     * but whose socket dropped before any answer reached it: counted from the start, its requests, sent again, would
+     * run again. With `newPage: false` the count is kept, and the answer tells that page the last request run.
+     */
+    fun isNewPage(request: Map<String, Any?>): Boolean {
+        val stated = request["newPage"] as? Boolean
+        return stated ?: ((request["requestId"] as? Number)?.toDouble() == NEW_PAGE.toDouble())
+    }
+
+    /** The id an answer to [request] carries, when it has one: its own, or [NEW_PAGE] for a new page's handshake. */
+    fun answeredIdOf(request: Map<String, Any?>): Long? {
+        val raw = request["requestId"]
+        if ((raw as? Number)?.toDouble() == NEW_PAGE.toDouble()) return NEW_PAGE
+        return requestIdOf(raw)
+    }
+
     /**
      * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId` is an
-     * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings, whose `ping` is
-     * a boolean, whose `newPage` is a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
+     * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings,
+     * whose `newPage` is a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
      * line in the log — it is not a failure of the host, and nothing the user did.
      */
     fun malformed(request: Map<String, Any?>?): String? {
@@ -65,7 +118,6 @@ object RemoteProtocol {
         if (!newPage && requestIdOf(id) == null) return "its requestId is not a whole number from 0 to 2^53-1"
         val event = request["event"]
         if (event != null && (event !is List<*> || event.any { it !is String })) return "its event is not a list of strings"
-        if (request.containsKey("ping") && request["ping"] !is Boolean) return "its ping is not a boolean"
         if (request.containsKey("newPage") && request["newPage"] !is Boolean) return "its newPage is not a boolean"
         return null
     }

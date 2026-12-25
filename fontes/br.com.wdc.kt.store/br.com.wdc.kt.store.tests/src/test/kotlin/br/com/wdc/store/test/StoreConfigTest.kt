@@ -65,8 +65,8 @@ class StoreConfigTest {
         val work = Files.createTempDirectory("store-work")
         StoreConfig.Internals.useWorkDir(work)
 
-        // without the file, the default applies
-        assertNull(StoreConfig.Internals.loadConfig().get("server.port"))
+        // without the file, the backend does not start
+        kotlin.test.assertFailsWith<IllegalStateException> { StoreConfig.Internals.loadConfig() }
         assertNull(StoreConfig.jwtSecret)
 
         Files.writeString(work.resolve("config/application.toml"), "[server]\nport = 9123\n\n[security]\njwt.secret = \"abc\"\n")
@@ -88,5 +88,14 @@ class StoreConfigTest {
         assertEquals(listOf("ws://store-c:8080"), config.getList("cluster.one"))
         assertEquals(emptyList(), config.getList("cluster.none"))
         assertEquals(emptyList(), config.getList("cluster.missing"))
+    }
+
+    /** A refresh token lives at least a day: one that does not outlive its access token renews nothing. */
+    @Test
+    fun theRefreshTokensLife_isADayAtLeast() = preservingTheConfiguration {
+        assertFailsWith<IllegalStateException> { StoreConfig.Internals.setRefreshTokenTtlDays(0) }
+        assertFailsWith<IllegalStateException> { StoreConfig.Internals.setRefreshTokenTtlDays(-3) }
+        StoreConfig.Internals.setRefreshTokenTtlDays(30)
+        assertEquals(30, StoreConfig.refreshTokenTtlDays)
     }
 }

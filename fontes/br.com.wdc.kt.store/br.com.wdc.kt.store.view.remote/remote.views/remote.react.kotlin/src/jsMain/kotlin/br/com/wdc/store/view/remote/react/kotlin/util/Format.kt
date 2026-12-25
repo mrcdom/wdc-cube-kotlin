@@ -1,6 +1,6 @@
 package br.com.wdc.store.view.remote.react.kotlin.util
 
-import br.com.wdc.store.i18n.commonDateUnavailable
+import br.com.wdc.store.i18n.formatDateUnavailable
 import kotlin.js.Date
 
 /**
@@ -20,7 +20,7 @@ fun formatPrice(value: Double?): String {
  * date in UTC, as the other views show it.
  */
 fun formatDate(epochMs: Double?): String {
-    if (epochMs == null) return messages.commonDateUnavailable()
+    if (epochMs == null) return messages.formatDateUnavailable()
     val date = Date(epochMs)
     return messages.date(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate())
 }

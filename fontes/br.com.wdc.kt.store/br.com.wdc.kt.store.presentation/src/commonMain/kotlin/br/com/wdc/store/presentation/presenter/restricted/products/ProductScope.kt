@@ -1,7 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.products
 
-import br.com.wdc.framework.cube.Action
-import br.com.wdc.framework.cube.ActionOf
+import br.com.wdc.framework.cube.Event
+import br.com.wdc.framework.cube.EventOf
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.presentation.i18n.Message
@@ -11,18 +12,18 @@ class ProductScope : Scope() {
 
     companion object {
         /** The client component that paints this scope in a remote view: its id in the bridge protocol. */
-        const val VID = "48b693f67410"
+        const val CLASS_ID = "48b693f67410"
     }
 
-    var product: ProductInfo? by field(null)
-    var error: ScopeError<Message>? by field(null)
+    var product: ProductInfo? by prop(null)
+    var error: ScopeError<Message>? by prop(null)
 
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
-    var priceEditable: Boolean by field(false)
+    var priceEditable: Boolean by prop(false)
 
-    var onAddToCart: ActionOf<Int?> = ActionOf.noop()
-    var onOpenProducts: Action = Action.NOOP
+    val onOpenProducts: Event = event(1)
+    val onAddToCart: EventOf<Int?> = eventOf(2, FormParam.asInt("p.quantity"))
 
-    /** Changes the price to what the user typed (form param `p.price`). */
-    var onChangePrice: ActionOf<String?> = ActionOf.noop()
+    /** Changes the price to what the user typed. */
+    val onChangePrice: EventOf<String?> = eventOf(3, FormParam.asString("p.price"))
 }

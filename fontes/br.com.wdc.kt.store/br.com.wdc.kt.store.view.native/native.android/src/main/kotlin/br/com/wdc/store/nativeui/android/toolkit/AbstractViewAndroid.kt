@@ -7,7 +7,7 @@ import android.widget.FrameLayout
 import br.com.wdc.framework.commons.log.Log as AppLog
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.store.i18n.Messages
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import kotlinx.coroutines.launch
 
@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
  * Base class for all Android native views in the Cube MVP architecture.
  *
  * A view paints one [Scope] and calls its actions; it knows the application ([app]), never the presenter. The
- * application makes it the first time the scope is asked for ([AndroidNativeRootPresenter.viewOf]) and installs its
+ * application makes it the first time the scope is asked for ([AndroidNativeStoreApplication.viewOf]) and installs its
  * [updater] in the scope: a change marks the view dirty in [ViewUpdateScheduler], which coalesces the changes into
  * one doUpdate() per flush.
  *
@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 abstract class AbstractViewAndroid<S : Scope>(
     private val viewId: String,
-    protected val app: AndroidNativeRootPresenter,
+    protected val app: AndroidNativeStoreApplication,
     val scope: S
 ) {
 
@@ -59,7 +59,7 @@ abstract class AbstractViewAndroid<S : Scope>(
     protected val messages: Messages get() = app.messages
 
     /** A presenter's [message] in the device's language; `null` when there is none. */
-    protected fun translate(message: Message?): String? = message?.let { messages.text(it.key, it.args) }
+    protected fun translate(message: Message?): String? = message?.let(messages::text)
 
     /** The scope changed: draw it again. */
     fun update() {

@@ -1,7 +1,7 @@
 # 0053. An action's failure is shown by the text of its code
 
 - **Date:** 2026-12-21
-- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md); amends [0021](0021-ui-texts-in-one-catalog.md) and [0041](0041-an-unexpected-error-is-a-counted-toast.md) (an action's failure is no longer shown by its cause's message); follows the Java Store's `ApiErrorMessages`; amended by [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md): a code the action does not declare reaches the toast as `api.INTERNAL`, with its text
+- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md); amends [0021](0021-ui-texts-in-one-catalog.md) and [0041](0041-an-unexpected-error-is-a-counted-toast.md) (an action's failure is no longer shown by its cause's message); amended by [0054](0054-a-failure-the-action-does-not-declare-is-api-internal.md): a code the action does not declare reaches the toast as `api.INTERNAL`, with its text; amended by [0099](0099-a-presenter-reads-an-actions-failure-by-its-code.md): a presenter reads the code, with no exception made for it
 
 ## Context
 
@@ -27,5 +27,5 @@ An action answers a failure as a code (`subject.NAME`, such as `purchase.INVALID
 
 ## Alternatives considered
 
-- **A table written by hand, from each `ApiError` to a factory of the catalog.** It needs no naming rule, but each new error needs a line in the table besides its text, and it differs from the Java Store.
+- **A table written by hand, from each `ApiError` to a factory of the catalog.** It needs no naming rule, but each new error needs a line in the table besides its text.
 - **A blocking error that takes the user to the home.** An error listed by the screen becomes a warning alert, and closing it navigates away. No screen of the Store has such an error once it is open: a navigation that fails is undone and stays where it was. It waits for a screen restricted by role.

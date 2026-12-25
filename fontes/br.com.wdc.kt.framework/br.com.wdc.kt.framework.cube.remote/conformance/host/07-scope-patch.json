@@ -2,7 +2,7 @@
   "description": "A scope goes whole the first time a view writes it, and after that as a patch (\"~\": true) of the fields changed since the view's previous write: the other fields are not in it, and the views they hold stay. A list of scopes changed goes whole, under its name. A handshake on a session that already started carries every view whole again: what was sent to the socket before may never have arrived.",
   "steps": [
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": { "scopes": "$absent" }
     },
     {
@@ -10,22 +10,22 @@
       "expect": {
         "requestId": 0,
         "scopes": [
-          { "id": "7b32e816a191:0", "~": "$absent", "contentViewId": "$capture:counter" },
-          { "id": "${counter}", "~": "$absent", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "~": "$absent", "contentViewId": "$capture:counter" },
+          { "#": "${counter}", "~": "$absent", "count": 0, "rowsViewIds": [] }
         ]
       }
     },
     {
       "send": { "requestId": 1, "event": ["${counter}:1"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "~": true, "count": 1, "rowsViewIds": "$absent" }] }
+      "expect": { "requestId": 1, "scopes": [{ "#": "${counter}", "~": true, "count": 1, "rowsViewIds": "$absent" }] }
     },
     {
       "send": { "requestId": 2, "event": ["${counter}:2"], "${counter}": { "p.label": "first" } },
       "expect": {
         "requestId": 2,
         "scopes": [
-          { "id": "${counter}", "~": true, "count": "$absent", "rowsViewIds": ["$capture:row"] },
-          { "id": "${row}", "~": "$absent", "label": "first" }
+          { "#": "${counter}", "~": true, "count": "$absent", "rowsViewIds": ["$capture:row"] },
+          { "#": "${row}", "~": "$absent", "label": "first" }
         ]
       }
     },
@@ -33,18 +33,18 @@
       "send": { "requestId": 3, "event": ["${counter}:1"] },
       "expect": {
         "requestId": 3,
-        "scopes": [{ "id": "${counter}", "~": true, "count": 2, "rowsViewIds": "$absent" }],
+        "scopes": [{ "#": "${counter}", "~": true, "count": 2, "rowsViewIds": "$absent" }],
         "releasedViews": "$absent"
       }
     },
     {
-      "send": { "requestId": 1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": 1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": {
         "requestId": 3,
         "scopes": [
-          { "id": "7b32e816a191:0", "~": "$absent", "contentViewId": "${counter}" },
-          { "id": "${counter}", "~": "$absent", "count": 2, "rowsViewIds": ["${row}"] },
-          { "id": "${row}", "~": "$absent", "label": "first" }
+          { "#": "7b32e816a191:0", "~": "$absent", "contentViewId": "${counter}" },
+          { "#": "${counter}", "~": "$absent", "count": 2, "rowsViewIds": ["${row}"] },
+          { "#": "${row}", "~": "$absent", "label": "first" }
         ]
       }
     },
@@ -52,7 +52,7 @@
       "send": { "requestId": 4, "event": ["${row}:1"] },
       "expect": {
         "requestId": 4,
-        "scopes": [{ "id": "${counter}", "~": true, "count": "$absent", "rowsViewIds": [] }],
+        "scopes": [{ "#": "${counter}", "~": true, "count": "$absent", "rowsViewIds": [] }],
         "releasedViews": ["${row}"]
       }
     }

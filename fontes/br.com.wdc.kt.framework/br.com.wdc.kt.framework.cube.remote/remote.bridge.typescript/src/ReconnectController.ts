@@ -44,12 +44,17 @@ export class ReconnectController {
     }
 
     if (this.reconnectHandler === 0) {
-      this.reconnectHandler = window.setInterval(() => this.check(), 1000)
+      this.reconnectHandler = globalThis.setInterval(() => this.check(), 1000)
     }
   }
 
   check() {
     const app = this.app
+    // a page that stopped does not come back by reconnecting: a timer armed before it stopped ends here
+    if (app.outdated) {
+      this.reset()
+      return
+    }
     const bvBinding = app.viewMap.get(BROWSER_VSID)
     if (!bvBinding) {
       this.reset()
@@ -79,18 +84,12 @@ export class ReconnectController {
     bvBinding.forceUpdate()
 
     if (this.delay <= 0) {
-      window.setTimeout(app.assureContextExchangerIsConnected, 16)
+      globalThis.setTimeout(app.assureContextExchangerIsConnected, 16)
     }
   }
 
   reset() {
-    const app = this.app
-    const browserView = app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getScope()
-      browserScope.error = undefined
-      browserView.setScope(browserScope)
-    }
+    this.clearAttempt()
 
     this.count = 0
     this.delay = 0
@@ -102,12 +101,8 @@ export class ReconnectController {
 
   /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
   pause() {
-    const browserView = this.app.viewMap.get(BROWSER_VSID)
-    if (browserView) {
-      const browserScope = browserView.getScope()
-      browserScope.error = undefined
-      browserView.setScope(browserScope)
-    }
+    this.clearAttempt()
+    this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
   }
@@ -115,5 +110,15 @@ export class ReconnectController {
   checkNow() {
     this.delay = 0
     this.check()
+  }
+
+  /** Takes the attempt off the browser view, and draws it again only when one was shown. */
+  private clearAttempt() {
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (!browserView) return
+    const browserScope = browserView.getScope()
+    if (!('error' in browserScope)) return
+    delete browserScope.error
+    browserView.forceUpdate()
   }
 }

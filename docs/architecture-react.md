@@ -22,6 +22,8 @@
 
 The React architecture implements a **remote view** in which the presentation layer (presenters) runs entirely on the server. The React client is responsible only for **rendering the interface**, with no business or presentation logic. All user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON.
 
+The wire between the host and its clients, message by message, is specified in [remote-protocol.md](remote-protocol.md).
+
 ```mermaid
 graph LR
     subgraph "Browser (Client)"
@@ -132,14 +134,14 @@ graph TB
 |--------|-------|
 | **remote.react.typescript** (npm) | The Store's views in React/TypeScript with Material UI, registered by vid with the bridge. Bundled with Parcel (`npm run build`) into the host's resources (`remote.host`). |
 | **TypeScript bridge** (`wdc-cube-remote-bridge` + `wdc-cube-remote-bridge-react`, framework, `br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript[.react]`) | The client side of the protocol, with no UI technology: the WebSocket session and reconnection, the security handshake and cipher, the scopes of the views (`ViewBinding`), event delivery, the release of views (`ViewGarbageCollector`). Its React bindings (the default `bridge`, `registerComponents`, the hooks, `BaseViewClass`) are a package of their own. Imported from source by Parcel aliases (and tsconfig `paths`); the peer dependencies (React, history) come from the shell's `node_modules`. |
-| **remote.react.kotlin** (`:view-remote-react-kotlin`) | A second client of the same server, written in Kotlin with React and MUI (kotlin-wrappers) and compiled to JS by the Kotlin toolchain: the same vids, fields and event codes as the TypeScript client. Deployed by its `deploy.sh` to the `remote-kotlin` context (`/remote-kotlin/`). |
-| **Kotlin bridge** (`:framework-cube-remote-bridge` + `:framework-cube-remote-bridge-react`, framework) | The client side of the protocol in Kotlin/JS, with no UI technology: `RemoteBridge` (session, handshake, WebSocket, history, events), `RemoteScope` (a scope read by name). Its React bindings (`RemoteViews`, `useView`, `useHold`, `remoteView`, with kotlin-wrappers) are a module of their own. |
+| **remote.react.kotlin** (`:view-remote-react-kotlin`) | A second client of the same server, written in Kotlin with React and MUI (kotlin-wrappers) and compiled to JS by the Kotlin toolchain: the same `CLASS_ID`s, fields and event codes as the TypeScript client, from the same generated view contract. Deployed by its `deploy.sh` to the `remote-kotlin` context (`/remote-kotlin/`). |
+| **Kotlin bridge** (`:framework-cube-remote-bridge` + `:framework-cube-remote-bridge-react`, framework) | The client side of the protocol in Kotlin/JS, with no UI technology: `RemoteBridge` (session, handshake, WebSocket, history, events), `RemoteScope` (a scope read by name). Its React bindings (`RemoteViews`, `useView`, `remoteView`, with kotlin-wrappers) are a module of their own. |
 | **Remote backend** (`:framework-cube-remote-backend` + `:framework-cube-remote-backend-javalin`, framework) | The server side of the protocol, for any Cube application and free of web-server code: the sessions (`RemoteApplicationRegistry`), each one's work (`RemoteApplicationSupport`: views, dispatch, answer, signed history, life), one `RemoteViewImpl` per scope, the browser tab (`BrowserScope`, `RemoteBrowserPresenter`) and the keys and cipher (`RemoteAppSecurity`, `RemoteDataSecurity`). Its routes on Javalin (`DispatcherController`, `IndexHtmlController`, `SessionInitController`) are a module of their own. |
-| **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteRootPresenter` (its root presenter, implementing `RemoteApplication`, with the vid of each of its scopes and its registry), plus the client bundle. |
+| **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteStoreApplication` (the Store's application, implementing `RemoteApplication`, with its registry; each scope declares its own `CLASS_ID`), plus the client bundle. |
 | **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{id}`), serves the React static files, and exposes the HTTP API (the actions, for Compose and native clients, and the products' images, for every view). |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
 | **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL). |
-| **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteRootPresenter.actions`, a `LocalActionRunner`), for the signed-in user. |
+| **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteStoreApplication.actions`, a `LocalActionRunner`), for the signed-in user. |
 | **api.rest** (`:store-api-rest`) | The HTTP API: the actions, each at its own route under `/api`, used by Compose and native clients via `api.client` (`:store-api-client`); and `GET /image/product/{productId}.png`, which every view's pages load. |
 
 ---
@@ -159,9 +161,13 @@ sequenceDiagram
     Browser->>WS: JSON with event and formData
     WS->>Dispatch: parses request
     Dispatch->>ViewImpl: syncClientToServer(formData)
-    ViewImpl->>Presenter: scope.sync(formData) → onSync: scope.userName = formData.userName
+    ViewImpl->>Presenter: scope.sync(formData) (the login reads nothing from it: its values are the event's)
     Dispatch->>ViewImpl: submit(eventCode=1, ...)
     ViewImpl->>Presenter: scope.dispatch(1, formData) → onEnter
+    Presenter->>ViewImpl: scope.loading = true (markDirty)
+    participant Flush as RemoteApplicationSupport (flushDirtyViews)
+    Note over Flush: flushed at once (flushSoon, ≥ 16 ms apart), while the events run:<br/>the loading goes out, under the last request answered
+    Flush-->>Browser: scope with loading: true
     Presenter->>Repo: app.signIn(user, pass)
     Note over Repo: SCRAM exchange in the same JVM<br/>no network round trip
     Repo-->>Presenter: SignedIn
@@ -173,7 +179,9 @@ sequenceDiagram
     Browser->>Browser: applies scopes and re-renders
 ```
 
-The whole cycle happens in a single WebSocket exchange — the client sends the event, the server processes it and responds with the new scopes. There are no intermediate REST calls.
+The client sends the event, the server runs it and answers with the new scopes; what the events change while they run may go out before the answer (below). There are no intermediate REST calls.
+
+**What an action changes while it runs goes out before its answer** ([ADR 0074](adr/0074-what-an-action-changes-while-it-runs-goes-out-before-its-answer.md), [ADR 0084](adr/0084-an-actions-progress-goes-at-once-with-the-address.md)): while a message's events run, a view that changes makes the registry flush its session at once (`flushSoon`, at most once every 16 ms; sooner changes go with the 50 ms sweep). The write carries what the events changed so far (the login's `loading`, while the sign-in waits on the server) under the id of the last request answered, so the client does not take it for the answer. Like any message, it carries the address when it changed or a navigation was accepted, and `pending` when counted loads are on their way. Nothing is flushed while a navigation is under way (`CubeApplication.isNavigating`), from the moment it takes the slot until the effects of its commit ran, whether a message runs it or an action the server started: its screen is half built, or a failure will undo it. Once it ends, the next write brings its screen with its address and, when it started counted loads, `pending`, so the client holds it as it holds an answer ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A progress leaves the presenters' derived fields (`commitComputedState`) to the answer, which computes them once the events are done, if the turn of the actions is free then. Outside a message, what changed goes at once too, also while an action the server started holds the turn (the answer of a `Delivery`). Only the presenters' code waits for the turn ([ADR 0092](adr/0092-only-the-presenters-code-waits-for-the-turn-when-the-host-writes.md)). The derived fields are computed by the first write that finds the turn free, and the address is read where the application publishes it, at the end of an action or of a navigation. A write never waits for the turn: not the answer to a message once its events ran, not the answer to a handshake, not a flush. One built while a navigation starts does not go, and an answer then goes without the screen. One write at a time (the answer and a flush take the same lock); the handshake and the start of a session are never flushed into. The client makes one entry in the browser's history per step of the user's (each request of the user's; a dropped socket ends the one that ran): an address in a progress makes the step's entry, and the step's later addresses take its place.
 
 ---
 
@@ -192,19 +200,19 @@ sequenceDiagram
 
     Browser->>Server: WebSocket /dispatcher/appId (the server checks the HMAC)
     Browser->>Browser: Generates an ephemeral ECDH P-256 key pair
-    Browser->>Server: ping with clientKey (its public key), protocol (its version) and newPage
-    Server->>Server: The registry creates the application (RemoteRootPresenter, on the handshake), not started yet
+    Browser->>Server: hello with clientKey (its public key), protocol (its version) and newPage
+    Server->>Server: No session yet: the dispatcher runs the handshake alone
     Server->>Server: Generates its own pair, derives the key:<br/>ECDH, then HKDF-SHA256 (salt = appId)
     Server-->>Browser: serverKey and protocol (no address, no scopes)
     Browser->>Browser: Derives the same key
     Browser->>Server: First message: the browser's start (or a keep-alive)<br/>and storage, what the page keeps, ciphered
-    Server->>Server: Takes the storage, then the first navigation<br/>(the Store resumes a kept sign-in)
+    Server->>Server: The registry makes the application (RemoteStoreApplication) from it,<br/>which takes the storage, then the first navigation<br/>(the Store resumes a kept sign-in)
     Server-->>Browser: Signed address and initial scopes (views)
 ```
 
-The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, Base62): only the server holds the HMAC key, so session ids cannot be forged. A tab that holds no id asks the host for its own (`GET /api/session/init`, `SessionInitController`), each answer another, and keeps it in its `sessionStorage`, so a reload finds the same session; a host that does not answer is asked again, waiting up to 30 s between attempts. The page itself carries no id: two tabs that load at the same instant never share one ([ADR 0058](adr/0058-each-tab-asks-for-its-own-session-id.md)). A socket whose id the host did not sign is closed on connect, with code 4001, before it reaches any session. The key is random per process unless the application gives one (`RemoteAppSecurity.useKey`, needed when several instances serve the same clients). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
+The `appId` is `{random}.{HMAC-SHA256("session-id\n" + random), first 16 bytes}` (`RemoteAppSecurity`, Base62; an address is signed the same way for the purpose `address`): only the server holds the HMAC key, so session ids cannot be forged. A tab that holds no id asks the host for its own (`GET /api/session/init`, `SessionInitController`), each answer another, and keeps it in its `sessionStorage`, so a reload finds the same session; a host that does not answer is asked again, waiting up to 30 s between attempts. The page itself carries no id: two tabs that load at the same instant never share one ([ADR 0058](adr/0058-each-tab-asks-for-its-own-session-id.md)). A socket whose id the host did not sign is closed on connect, with code 4001, before it reaches any session. The key is the one the host is given (`RemoteAppSecurity(secret)`, required; the same on every instance that serves the same clients) ([ADR 0069](adr/0069-a-remote-host-signs-with-the-key-it-is-given.md)). Neither side keeps a long-lived key for the cipher: every connection makes new key pairs, so a recorded session cannot be deciphered later.
 
-**A session starts with the first message after its handshake** ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The registry makes the session at the handshake (which it needs to tell the other instances a client arrived), but its first navigation waits for the next message, which brings what the page keeps for the application (`storage`): the Store reads the persistent sign-in there and takes the user to the Home instead of the login. Until then the answer to the handshake carries only the host's key and version; the answer to the first message brings the address and the screen, even when that message changed nothing. A handshake on a session that already started is answered as before, with the address and every view. Both bridges send, right after the handshake's answer, the requests that waited — on a new page, the browser's start with the page's address — or a keep-alive when none waits, so that the storage always goes.
+**A session starts with the first message after its handshake** ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The host's `RemoteDispatcher` answers the handshake of a session it does not have with its key and version alone, and makes the session from the next message, which brings what the page keeps for the application (`storage`) ([ADR 0082](adr/0082-the-hosts-protocol-is-in-its-core-and-a-session-is-made-from-the-first-message.md)): the Store reads the persistent sign-in there and takes the user to the Home instead of the login. Until then the answer to the handshake carries only the host's key and version; the answer to the first message brings the address and the screen, even when that message changed nothing. A handshake on a session that already started is answered as before, with the address and every view. Both bridges send, right after the handshake's answer, the requests that waited — on a new page, the browser's start with the page's address — or a keep-alive when none waits, so that the storage always goes.
 
 ---
 
@@ -212,21 +220,21 @@ The `appId` is `{random}.{HMAC-SHA256("sid:" + random)}` (`RemoteAppSecurity`, B
 
 Version 2 (a scope after its first write goes as a patch, [ADR 0061](adr/0061-a-scope-goes-as-a-patch-of-what-changed.md)). The client sends its version in the handshake (`protocol`, with `clientKey`); the host answers with the version it speaks, or — to a handshake with another version or none, and to any message before an accepted handshake — with `{"error": "unsupported-protocol", "protocols": [2]}`, after which the client stops and tells the user the page is out of date. The full specification, message by message, and the shared fixtures every host and client runs, are in [conformance/](../fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/conformance/README.md).
 
-**One page per session** ([ADR 0028](adr/0028-one-page-per-remote-session.md)). A connection another replaces is closed by the host with code 4002; the bridge stops and tells the user that the page was opened in another tab (the Store's clients say it in the user's language, `browser.takenOver`). A session attached to a closed connection expires like one with none; a message before any handshake makes no session; a request with an event is answered the first time it comes, even when nothing changed. Session ids and addresses are signed by the same key as different things (`sid:`, `addr:`).
+**One page per session** ([ADR 0028](adr/0028-one-page-per-remote-session.md)). A connection another replaces is closed by the host with code 4004; the bridge stops and tells the user that the page was opened in another tab (the Store's clients say it in the user's language, `connection.replacedPage`). A session attached to a closed connection expires like one with none; a message before any handshake makes no session; a request with an event is answered the first time it comes, even when nothing changed. Session ids and addresses are signed by the same key for different purposes (`session-id`, `address`) ([ADR 0083](adr/0083-details-of-the-remote-host-and-clients.md)): a host on an earlier version does not accept what this one signed, nor this one what it did, so instances behind one address are deployed together.
 
 **A request runs once** ([ADR 0032](adr/0032-a-page-says-whether-it-is-new.md)). A `requestId` is a whole number from 0 to 2^53−1, growing; the handshake carries the last one the page saw answered (`-1` when none) and the host answers it with the last one it ran. A message whose `requestId` is not above the last one run — the client sends anew, on a new socket, what it saw no answer to — is not read again. The handshake's `newPage` tells a page just loaded, whose count starts again, from one that reconnected before any answer reached it.
 
-**The close codes.** The host closes a socket with **4001** when it does not accept the session id (it did not sign it, or its signing key changed): the bridge forgets the id it kept and reloads the page, which asks the host for another; refused again before the host answered a handshake, it stops instead of reloading forever, and tells the user the page is out of date. It closes with **4002** the connection another one took the session from: that page stops — no more requests, no reconnection, no reload — and says so. It closes with **1011** (`session_not_made`) a connection whose session could not be made, because its first navigation failed: the session is let go of, and the bridge connects again with the same id, as after a drop; the next handshake makes the session, with what the page keeps and the address it is at ([ADR 0060](adr/0060-a-session-that-could-not-be-made-closes-with-1011.md)). Any other close is a connection that dropped: the bridge connects again, waiting longer after each failed attempt (`min(2 s × n, 2 min)`), and shows it meanwhile on the browser's scope (`error`). An attempt counts as failed until the host answers past the handshake: the answer to a handshake alone does not start the count again, so a session the host keeps failing to make is tried less and less often.
+**The close codes.** The host closes a socket with **4001** when it does not accept the session id (it did not sign it, or its signing key changed): the bridge forgets the id it kept and reloads the page, which asks the host for another; refused again before the host answered a handshake, it stops instead of reloading forever, and tells the user the page is out of date. It closes with **4002** a client it does not speak to (after `unsupported-protocol`): the page is out of date, and does not reconnect. It closes with **4004** the connection another one took the session from: that page stops — no more requests, no reconnection, no reload — and says so. A handshake whose `clientKey` the host cannot read is closed with **4001** too, and the host forgets the key of the connection before. The codes are the same for every host and client ([ADR 0063](adr/0063-one-wire-for-every-host-and-client.md)). It closes with **1011** (`session_not_made`) a connection whose session could not be made, because its first navigation failed: the session is let go of, and the bridge connects again with the same id, as after a drop; the message after its next handshake makes the session, with what the page keeps and the address it is at ([ADR 0060](adr/0060-a-session-that-could-not-be-made-closes-with-1011.md)). A start or a move through the history that fails on a session that exists is shown as a failed event is, by the application's `alertUnexpectedError` ([ADR 0111](adr/0111-a-failed-browser-navigation-is-shown.md)). It closes with **4003** (`capacity_exceeded`) a socket that would make a session when it already has its most alive (`server.maxSessions`; the request for an id answers `503 {"error":"capacity_exceeded"}` then): the bridge connects again later, as after a drop ([ADR 0070](adr/0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md)). Any other close is a connection that dropped: the bridge connects again, waiting longer after each failed attempt (`min(2 s × n, 2 min)`), and shows it meanwhile on the browser's scope (`error`). An attempt counts as failed until the host answers past the handshake: the answer to a handshake alone does not start the count again, so a session the host keeps failing to make is tried less and less often.
 
-**What the page keeps** ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). A remote session keeps the application's client storage in the user's browser. On the host, `RemoteApplicationSupport.clientStorage` (`RemoteClientStorage`) holds the session's copy in three scopes — `session` (the tab's `sessionStorage`), `persistent` (the site's `localStorage`) and `persistent-secure` (the persistent storage's secure view, which shares its values on the host but is kept apart, ciphered at rest, by the client) —, and `RemoteRootPresenter` gives them as its `clientSessionStore()` and `clientPersistentStore()`. The protocol's `storage` field carries them, each value ciphered with the connection's key:
+**What the page keeps** ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). A remote session keeps the application's client storage in the user's browser. On the host, `RemoteApplicationSupport.clientStorage` (`RemoteClientStorage`) holds the session's copy in three scopes — `session` (the tab's `sessionStorage`), `persistent` (the site's `localStorage`) and `persistent-secure` (the persistent storage's secure view, which shares its values on the host but is kept apart, ciphered at rest, by the client) —, and `RemoteStoreApplication` gives them as its `clientSessionStore()` and `clientPersistentStore()`. The protocol's `storage` field carries them, each value ciphered with the connection's key:
 
 - The client sends what it keeps in the first message after each handshake (never in the handshake itself; no field when it keeps nothing). A session being made takes it; a session the host still has keeps its own copy and sends the client what differs from it (a value the client lacks or has otherwise, the removal of one it should not have), so that a change written to a socket that was going away is not lost. A value that does not decipher is left out, or, for a session that stands, replaced. Nothing limits how many entries or how long they are, beyond the size of a WebSocket message.
 - The host sends what changed in the next message it writes (not in a handshake's answer), `null` for a removal; a change alone is enough for a flush to write one. If building or writing the message fails, the changes go back, and a change made since wins.
 - The client keeps what it gets in the order the messages come: a value is kept, `null` removes the key, a value that does not decipher is refused, and so is a key of the secure view's own (`sec.`) in a plain scope. A held message (`pending`) has its storage kept before its scopes are drawn.
 
-Each page keeps its keys under a namespace, so that pages of the same origin keep apart: the TypeScript bridge takes it from `bridge.setStorageNamespace(…)` (React bindings, called before the bridge is first used) or `new ScopeCoordinator(namespace)`, the Kotlin bridge from `RemoteBridge(storageNamespace = …)`. The Store's pages use `store.react:` and `store.react-kt:`. The secure view writes the same format in both bridges and in `framework-commons`' `BrowserClientStorage` (AES-256-GCM under a key the page cannot export, kept in IndexedDB).
+Each page keeps its keys under a namespace, so that pages of the same origin keep apart: the TypeScript bridge takes it from `bridge.configure(namespace, options)` (React bindings, called before the bridge is first used) or `new ScopeCoordinator(namespace)`, the Kotlin bridge from `RemoteBridge(storageNamespace = …)`. The Store's pages use `store.react:` and `store.react-kt:`. The secure view writes the same format in both bridges and in `framework-commons`' `BrowserClientStorage` (AES-256-GCM under a key the page cannot export, kept in IndexedDB).
 
-**When a bridge stops** — the host refused its protocol version or, twice, its session id; another page took the session over; or the browser has no Web Crypto (a page on plain HTTP, which cannot make the handshake's key) — it sends nothing more and shows the reason in the browser's alert, whose OK reloads the page. The three texts are English by default and the application may replace them; the Store's clients pass the catalog's `browser.outdated`, `browser.takenOver` and `browser.insecure`, in the user's language.
+**When a bridge stops** — the host refused its protocol version or, twice, its session id; another page took the session over; or the browser cannot make the key pair of the connection — it sends nothing more and shows the reason in the browser's alert, whose OK reloads the page. The texts are English by default and the application may replace them; the Store's clients pass the catalog's `connection.outdatedPage`, `connection.replacedPage` and `connection.insecurePage`, in the user's language. A page on plain HTTP, which has no Web Crypto, does not stop: the bridges cipher with a pure JavaScript cryptography ([ADR 0075](adr/0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)). A browser that cannot make the key pair at all stops before sending its handshake ([ADR 0096](adr/0096-the-core-and-the-remote-view-take-the-better-form.md)). A page that stopped does not connect again.
 
 ### Client → Server (User Event)
 
@@ -244,7 +252,7 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 - **`event`**: list of `vsid:eventCode` (which view and which action)
 - **`vsid`**: view instance identifier (`hexVID:instanceNumber`)
 - **`storage`**: only in the first message after a handshake — what the page keeps, by scope, each value ciphered with the connection's key (above)
-- **Form data**: indexed by `vsid`; a field the view marks as secret (`setFormField(vsid, name, value, secret = true)` in both bridges) is ciphered when its request goes out, with the key of the socket it goes on — sent again after a reconnection, it is ciphered again
+- **Form data**: indexed by `vsid`; a field the view marks as secret (`setSecretFormField(vsid, name, value)` in both bridges) is ciphered when its request goes out, with the key of the socket it goes on — sent again after a reconnection, it is ciphered again
 
 ### Server → Client (Scope Response)
 
@@ -254,14 +262,14 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
   "uri": "home?sign=…",
   "scopes": [
     {
-      "id": "473dbdd7a36a:3",
+      "#": "473dbdd7a36a:3",
       "productsPanelViewId": "a1b2c3d4e5f6:4",
       "purchasesPanelViewId": "b3c4d5e6f7a8:5",
       "nickName": "John Smith",
       "cartItemCount": 0
     },
     {
-      "id": "a1b2c3d4e5f6:4",
+      "#": "a1b2c3d4e5f6:4",
       "products": [...]
     }
   ],
@@ -270,61 +278,54 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 ```
 
 - **`scopes`**: only the views that changed (dirty tracking); each goes whole the first time its view writes it, and after that as a patch of the fields changed since the view's previous write (`"~": true`): the client merges it field by field — a field present replaces the one before, `null` removes it, an absent one stays. A field the whole scope would leave out goes as `null` in a patch, under the name it would use (`contentViewId`). A field drawn again with the value it holds (`Scope.touch`) goes alone in the patch. The whole scope goes again on a change no field sees (`Scope.changed()`), when the client may have lost what it had (a new connection, an answer that did not go, an event to a view it should no longer have), and when what it sent was not taken (the view drawn again as the host has it). A view with nothing to patch writes nothing.
-- **`uri`**: the current navigation fragment, signed (for the browser history); in the first message after the host published it again (a navigation, an action, a load's answer), in one whose address changed, in the answer to the message that starts a session and in the answer to a handshake on a started session (not in the answer to a session's first handshake), not in a keep-alive's answer or a push of views alone (ADR 0055)
+- **`uri`**: the current navigation fragment, signed (for the browser history: the page's first address and the answer to a Back or Forward take the place of the browser's entry, any other address is a new entry, once per step of the user's: the step's first new address makes its entry, and its later ones, an action's progress and then its answer, take the place of that entry; the address the page is at adds none; while a Back or Forward waits for its answer, an address from before that answer changes nothing); in the first message after the host published it again (a navigation, an action, a load's answer), in one whose address changed, in the answer to the message that starts a session and in the answer to a handshake on a started session (not in the answer to a session's first handshake), not in a keep-alive's answer or a push of views alone (ADR 0055)
 - **`pending`**: after `uri`; `true` while a load off the turn of the actions is still on its way (the Home's products, ADR 0050), and `false` once in the first message after the last one is answered — with no `scopes` if nothing else changed; left out otherwise. Both bridges hold a message that says `pending: true` and brings a `uri`, keeping the previous screen and the page busy, along with the messages after it; they draw them all together, in order, when one without `pending: true` comes, after 1 second, or when the socket fails or closes, so the user does not see an empty screen first (ADR 0051). Which loads count is the presenter's to say: a load that only completes the screen (`Delivery.complementary()`, as the Home's purchase history) does not make the host say `pending`, and is drawn when it comes (ADR 0055)
-- **Fields**: in the scope's declaration order, after `id`; `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` (the login's password) never go
+- **Fields**: in the scope's declaration order, after `#` (the view instance; a name no field of a scope can have, unlike `id`); `null` and blank strings are left out, numbers and booleans always go, fields declared with `sent = false` never go, nor the scope's events (the login's password is no field: it is an argument of the login's event)
 - **References between views**: `*ViewId` fields point to other views, `*ViewIds` fields to a list of views (the cart rows, `rowsViewIds`, empty included). A view created while writing a message (a scope sent for the first time) goes out in the same message
 - **`storage`**: what the application changed in the page's storage since the last message, by scope, each value ciphered with the connection's key, `null` for a removal; never in a handshake's answer (above)
+- **`activeViews`**: once, in the first answer after a handshake on a session that had started, or of a page that is not new, the ids of every view the server has. A `releasedViews` sent on the socket that dropped may have been lost with it: the client drops every view it has that is not listed (the browser's view excepted), as if it had been released ([ADR 0070](adr/0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md)).
 - **`releasedViews`**: the ids of the views the server released since the last message (their scopes left the screen), after `scopes`, only when there are any. The server will never send them again; the client drops each one at once, or as soon as it leaves the screen if it is still mounted
 
 ---
 
 ## The Remote Backend — The Bridge Between Presenter and Client
 
-Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the vid of the client component that paints it. Each scope declares its vid (`LoginScope.VID`): the presentation names what paints it in the bridge protocol, and the WDC Store speaks that protocol. What the Store supplies is the vid of each scope class; the browser's is built in. No scope has a view class of its own:
+Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the id of the client component that paints it. Each scope declares that id (`companion object { const val CLASS_ID = "c677cda52d14" }`), and the host reads it by reflection the first time it draws the class, so there is no catalog to keep; the framework's dialogs declare theirs. A class that declares the id another class was drawn under, or the browser's, is refused, per session, naming both, and a scope that declares none is refused by name; the Store's `ScopeClassIdTest` walks every scope of the presentation and finds either at build time ([ADR 0077](adr/0077-each-scope-declares-the-id-of-its-client-component.md)). No scope has a view class of its own:
 
 ```kotlin
-class RemoteRootPresenter(id: String) : RootPresenter(), RemoteApplication {
+class RemoteStoreApplication(id: String) : StoreApplication(), RemoteApplication {
 
     companion object {
-        val VIDS: Map<KClass<out Scope>, String> = mapOf(
-            RootScope::class to RootScope.VID,
-            LoginScope::class to LoginScope.VID,
-            HomeScope::class to HomeScope.VID,
-            // … product, cart, cart row, receipt, the Home's panels
-            ConfirmScope::class to CONFIRM_VID,   // the framework's dialogs are generic: the Store gives their vids
-            AlertScope::class to ALERT_VID,
-        )
-
-        /** The Store's remote sessions: the backend gives it to the WebSocket route and starts its cleanup and flush. */
-        val REGISTRY = RemoteApplicationRegistry(::RemoteRootPresenter)
+        /** The Store's remote sessions: the backend makes one, with its key, and gives it to the WebSocket route. */
+        fun registry(security: RemoteAppSecurity): RemoteApplicationRegistry =
+            RemoteApplicationRegistry(security) { id -> RemoteStoreApplication(id, security) }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, VIDS, content = scope)
+    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
 
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
     override fun clientSessionStore() = remote.clientStorage.session()        // the tab's, in the user's browser: the cart
     override fun clientPersistentStore() = remote.clientStorage.persistent()  // the site's: the persistent sign-in (secure view)
-    override fun b64Decipher(b64Text: String) = remote.dataSecurity.b64Decipher(b64Text)
+    override fun decipherClientValue(text: String) = remote.dataSecurity.b64Decipher(text)  // a ciphered event value: the password
     override fun updateHistory() = remote.updateHistory()
     override fun deliveriesSettled() = remote.deliveriesSettled()   // the loads off the turn answered: `pending: false`
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; release → signs the session out on the server (the
     // persistent sign-in stays, in the browser), remote.release(), then super.release()
-    // actions = LocalActionRunner(StoreApiImpls.invoker) { StoreCaller of session.accessToken: user and roles }: as over HTTP
+    // actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }) { StoreCaller of session.accessToken }: as over HTTP, renewal included
     // signOutUser(userId), signOutUserIfChanged() → launchNavigation { signOutIfChanged() }: the user's sessions were
     // ended (RemoteUserSessions asks every application of the registry); SessionQuery tells whether this one still stands
 }
 ```
 
-The catalog is checked when the session is made: two scopes with the same vid, or one with the browser's (`BrowserScope.VID`), are refused, naming the scopes; a scope without a vid fails when it is first shown, naming it.
+A refused class fails the answer that draws it: the server logs the error naming the class (and the other one, for a repeated id), and that session's answers keep failing while the scope is on its screen, so the Store finds it at build time instead (`ScopeClassIdTest`).
 
 `viewOf(scope)` creates a view the first time a scope that holds its scope is written: it registers it in the view map by instance id, installs its updater in the scope (`scope.setUpdater(view.updater)`) and marks it dirty for its first drawing. From then on each change of the scope marks it dirty, and it goes out in the next message. The browser's view (instance `:0`) is the top one; every other view is asked for by the view that holds its scope.
 
 **Writing a scope is drawing it**, and that is where a scope that left is noticed. `RemoteViewImpl` does four things, all generic:
 
 ```kotlin
-open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewHost, val scope: S,
+open class RemoteViewImpl<S : Scope>(classId: String, protected val app: RemoteViewHost, val scope: S,
                                     instanceId: Int = app.nextInstanceId()) {
 
     // 1. What the user typed (client → server): what the presenter set with scope.onSync(…); not open — copying
@@ -342,7 +343,7 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
     // 3. The scope as JSON — whole the first time, then a patch of what changed since the last write, or nothing
     //    (false) — with the ids of the views of the scopes inside it; the views it no longer refers to are released
     open fun writeScope(json: ExtensibleObjectOutput): Boolean {
-        val at = scope.stamp()
+        val at = Scope.stamp()
         val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
         val written = scope.write(instanceId, json, writtenAt) { field, inner ->
             val child = app.viewOf(inner)
@@ -361,42 +362,48 @@ open class RemoteViewImpl<S : Scope>(vid: String, protected val app: RemoteViewH
 }
 ```
 
-Each view keeps the views its fields refer to, by field, as its writes left them (`children`) and those that refer to it (`holders`); one is **released only when no view holds it**: it takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the session's maps and the dirty set (`forgetView`), and its id is queued for the client (`removeView` → `releasedViews` in the next message); then the views it held are dropped in cascade. A view released while an earlier one was being written is skipped by the flush. When the session ends, `RemoteRootPresenter.release()` releases the browser's view and the cascade takes the rest. The presenters take no part. `RemoteViewReleaseTest` covers this.
+Each view keeps the views its fields refer to, by field, as its writes left them (`children`) and those that refer to it (`holders`); one is **released only when no view holds it**: it takes its updater back (`scope.clearUpdater(updater)`, the same function), leaves the session's maps and the dirty set (`forgetView`), and its id is queued for the client (`removeView` → `releasedViews` in the next message); then the views it held are dropped in cascade. A view released while an earlier one was being written is skipped by the flush. When the session ends, `RemoteStoreApplication.release()` releases the browser's view and the cascade takes the rest. The presenters take no part. `RemoteViewReleaseTest` covers this.
 
-The event codes live in the presenter, next to the action they fire, with how to read their values from the form data:
+The event codes live in the scope, which declares each event with how to read its values from the form data; the presenter binds a body to it ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
+// ProductScope
+val onOpenProducts = event(1)
+val onAddToCart = eventOf(2, FormParam.asInt("p.quantity"))
+
 // ProductPresenter
-scope.onOpenProducts = action(1) { onOpenProducts() }
-scope.onAddToCart = actionOf(2, FormParam.int("p.quantity")) { onAddToCart(it) }
+scope.onOpenProducts.bind { onOpenProducts() }
+scope.onAddToCart.bind { onAddToCart(it) }
 ```
 
-The login's values arrive by sync, not as form parameters of the event, and the presenter copies them into the scope (`scope.onSync(::sync)` in `LoginPresenter`). The password goes ciphered with the session key; the presenter deciphers it with `app.b64Decipher`, which only the remote application implements (`RemoteRootPresenter`, with the session's `RemoteDataSecurity`). The server applies the sync before it dispatches the events, so the presenter binds the action like any other: `scope.onEnter = action(1) { onEnter() }`, reading the user name and password from the scope.
+The login's values are the event's arguments: `LoginScope.onEnter = eventOf2(1, FormParam.asString("p.userName"), FormParam.ciphered("p.password"))`. The client ciphers the password with the session key (a form field marked secret); `FormParam.ciphered` has the application decipher it with `decipherClientValue`, which only the remote application implements (`RemoteStoreApplication`, with the session's `RemoteDataSecurity`), and the password reaches `onEnter(userName, password)` as an argument: no scope holds it. `onEnter` keeps the user name it receives in the scope, so a failed sign-in still shows what was typed.
 
-The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose actions `RemoteBrowserPresenter` binds with their codes like any presenter; the presentation knows nothing of it.
+The browser tab itself is a scope of the remote layer (`BrowserScope`: the alert and the root scope, sent as `contentViewId`), whose events (the alert's OK, the keep-alive, the start and the history's changes) `RemoteBrowserPresenter` binds like any presenter; the presentation knows nothing of it.
 
-**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `error` is a `ScopeError` and goes as `{"code": …, "message": {"key": …, "args": {…}}}` (left out when there is none), and the root's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, a text (what the framework's `alertUnexpectedError(message)` sends, and what a bridge that stops shows); and -2, an address that could not be reached (the Store's clients know it, `browser.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (the text of its code for an action's failure, `apiError.*`; else `error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin; `bridge.setOutdatedMessage(text)`, `setTakenOverMessage` and `setInsecureMessage` in TypeScript; English by default): the Store passes `browser.outdated`, `browser.takenOver` and `browser.insecure`.
+**Texts travel as keys** ([ADR 0021](adr/0021-ui-texts-in-one-catalog.md), [ADR 0022](adr/0022-remote-alerts-in-the-users-language.md)). A scope's `error` is a `ScopeError` and goes as `{"code": …, "message": {"key": …, "args": {…}}}` (left out when there is none), and the root's `errorMessage` is a `Message` and goes as `{"key": …, "args": {…}}`; each client translates it from the `:store-i18n` catalog in the browser's language (`navigator.language`). The browser's alert (`{"id": …, "args": […]}`) has two codes: -1, an unexpected error — from the host (`RemoteBrowserPresenter.alertUnexpectedError(logger, message, cause)`), its one argument the cause's message, which each client words in the user's language (`error.unexpectedWithCause`, or `error.unexpected` with none), what failed staying in the log; or, made by a bridge that stops, the whole text (the views tell them apart by whether the bridge stopped: `isStopped()` in TypeScript, `outdated` in Kotlin); and -2, an address that could not be reached (the Store's clients know it, `connection.uriNotReachable`; nothing in this host sends it). The Store's unexpected error does not use it: it goes in the root's scope, as in every technology — `errorMessage` (the text of its code for an action's failure, `apiError.*`; else `error.unexpected`, or `error.unexpectedWithCause` with its `cause`) and the count `errorSeq` —, and both clients show it as a toast over the screen, one per error ([ADR 0041](adr/0041-an-unexpected-error-is-a-counted-toast.md)). The texts the bridges show when they stop come from the application too (`outdatedMessage`, `takenOverMessage` and `insecureMessage` of `RemoteBridge` in Kotlin, and the same three options of `bridge.configure(…)` in TypeScript; English by default): the Store passes `connection.outdatedPage`, `connection.replacedPage` and `connection.insecurePage`.
 
-The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `VID` of its scope:
+The mapping between hexadecimal View IDs and views is fixed and shared between client and server; on the server, each is the `CLASS_ID` its scope declares:
 
-| View | Hex VID | Client (TSX) | Server (Kotlin) | Events |
+| View | `CLASS_ID` | Client (TSX) | Server (Kotlin) | Events |
 |------|---------|---------------|-------------------|--------|
 | Browser | `7b32e816a191` | BrowserView.tsx | `RemoteViewImpl` (`BrowserScope`, actions bound by `RemoteBrowserPresenter`; instance `:0`) | 1 alert OK, 2 keep-alive, -1 start (`p.path`), -2 history changed (`p.path`) |
 | Root | `f2d345c4a610` | RootView.tsx | `RemoteViewImpl` (`RootScope`) | |
-| Login | `c677cda52d14` | LoginView.tsx | `RemoteViewImpl` (`LoginScope`; `LoginPresenter` deciphers the password on sync) | 1 enter |
+| Login | `c677cda52d14` | LoginView.tsx | `RemoteViewImpl` (`LoginScope`; the password is an argument of its event, which the application deciphers) | 1 enter |
 | Home | `473dbdd7a36a` | HomeView.tsx | `RemoteViewImpl` (`HomeScope`) | 1 exit (asks first: a confirmation), 2 open cart |
 | Cart | `7eb485e5f843` | CartView.tsx | `RemoteViewImpl` (`CartScope`) | 1 buy, 3 open products |
-| Cart row | `5d9e3c7a1f42` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove (asks first: a confirmation), 2 quantity (`p.quantity`) |
+| Cart row | `c8a1f0e2b7d4` | CartView.tsx (`CartItemView`) | `RemoteViewImpl` (`CartItemScope`) | 1 remove (asks first: a confirmation), 2 quantity (`p.quantity`) |
 | Product | `48b693f67410` | ProductView.tsx | `RemoteViewImpl` (`ProductScope`) | 1 open products, 2 add to cart (`p.quantity`), 3 change the price (`p.price`; offered when `priceEditable`, checked again on the server; asks first: a confirmation) |
 | Receipt | `e8d0bd8ae3bc` | ReceiptView.tsx | `RemoteViewImpl` (`ReceiptScope`) | 1 open products |
 | ProductsPanel | `a1b2c3d4e5f6` | home/ProductsPanel.tsx | `RemoteViewImpl` (`ProductsPanelScope`) | 1 open product (`p.productId`) |
 | PurchasesPanel | `b3c4d5e6f7a8` | home/PurchasesPanel.tsx | `RemoteViewImpl` (`PurchasesPanelScope`) | 1 open receipt (`p.purchaseId`), 2 page (`p.page`), 3 capacity (`p.capacity`) |
-| Confirm | `3c7f1a9d5e20` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; vid `RemoteRootPresenter.CONFIRM_VID`) | 1 yes, 2 no (also Escape or a click outside) |
-| Alert | `a1e27b04c9d6` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; vid `RemoteRootPresenter.ALERT_VID`) | 1 close (OK, Escape or a click outside) |
+| Confirm | `5d1c8e3a9f27` | DialogViews.tsx (`ConfirmView`) | `RemoteViewImpl` (`ConfirmScope<Message>`; `ConfirmScope.CLASS_ID`) | 1 yes, 2 no (also Escape or a click outside) |
+| Alert | `a84f2b6c03d9` | DialogViews.tsx (`AlertView`) | `RemoteViewImpl` (`AlertScope<Message>`; `AlertScope.CLASS_ID`) | 1 close (OK, Escape or a click outside) |
 
-The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run actions the `HomePresenter` bound with `target = products` / `target = purchases`. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
+**The Store's views do not write these codes by hand** ([ADR 0086](adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)). `GenerateViewContract` (in `:store-scripts`, `./gradlew :store-scripts:generateViewContract`) reads the scopes by reflection on the JVM (`DeclaredEvents` and `DeclaredProps`, in `framework-cube`'s `jvmMain`), with the KDoc of their sources, and writes for both React clients, one file per source file of scopes (`HomeScope` holds the Home and its two panels), a `XState` (the fields that go to the client, typed and documented) and a `XEmitter` (one call per event, with its form values and code, and the scope's `CLASS_ID`), and, for the Kotlin client, a hook `useXScope(props)` that gives both (`val (state, send) = useCartScope(props)`). An event the scope declares `silent` (the purchases panel's capacity, sent when the panel measures itself) goes by `submitSilent`, so the page is not busy for it. The browser view is the exception: its scope (`BrowserScope`) is the remote layer's, and the contract holds the Store's scopes. The shape of a structure a scope carries is its data class's constructor (the public properties of a class that is not one, `Message`), and a test (`ViewContractTest`) checks both that the committed files are what the scopes are and that each structure's `writeJson` writes exactly those fields.
 
-The confirmations and alerts the presenters ask for (`RootPresenter.dialogs`, the framework's `Dialogs`) go in the root's `dialog` field, one at a time, so the root goes out with `dialogViewId`; both clients draw that view as a modal over the content. Their `title` and `message` are catalog messages (`{"key", "args"}`; without a title the client uses `dialog.confirmTitle`, or `dialog.alertTitleInfo|Success|Warning|Error` by the alert's `severity`, sent by its name), and their buttons are `dialog.no`, `dialog.yes` and `common.ok`.
+The products and purchases panels are segments of the Home's scope (no presenter of their own); their events go to the segment's view and run the events the segments declare, which the `HomePresenter` bound. Each cart row is a segment of the cart's scope with its own view, so changing a quantity repaints that row and the total (computed on the server), not the whole list.
+
+The confirmations and alerts the presenters ask for (`StoreApplication.dialogs`, the framework's `Dialogs`) go in the root's `dialog` field, one at a time, so the root goes out with `dialogViewId`; both clients draw that view as a modal over the content. Their `title` and `message` are catalog messages (`{"key", "args"}`; without a title the client uses `dialog.confirmTitle`, or `dialog.alertTitleInfo|Success|Warning|Error` by the alert's `severity`, sent by its name), and their buttons are `dialog.no`, `dialog.yes` and `alert.ok`.
 
 ---
 
@@ -422,19 +429,20 @@ graph TB
 
 ### Server Push
 
-When a view is marked dirty outside the request/response cycle (for example, by an asynchronous operation), the registry pushes it over WebSocket on its next tick, every 50 ms (`RemoteApplicationRegistry.startFlushing`, started by the backend):
+When a view is marked dirty outside the request/response cycle (for example, by an asynchronous operation), the registry pushes it over WebSocket on its next tick, every 50 ms (`RemoteApplicationRegistry.startFlushing`, started by the backend). While a request's events run, it is pushed at once instead, at most once every 16 ms; nothing is pushed while a navigation is under way ([ADR 0084](adr/0084-an-actions-progress-goes-at-once-with-the-address.md)):
 
 ```kotlin
 override fun markDirty(view: RemoteViewImpl<*>) {
     if (view.released) return
     dirtyViewMap[view.instanceId] = view
-    registry?.markDirty(this)  // push when outside a request
+    registry?.enqueueDirty(this)                  // pushed at the registry's next tick
+    if (dispatching) registry?.flushSoon(this)    // or at once, while a request's events run
 }
 ```
 
 ### View Garbage Collection
 
-The client keeps a reference system for views (`ViewGarbageCollector`). A view the server lists in `releasedViews` is dropped at once if it is not on screen, or as soon as it unmounts if it still is (`mount` is recorded when a view's binding mounts). For the rest, when a `*ViewId` field changes in a parent view's scope, the previous child view is released automatically after 4 seconds of inactivity.
+The client keeps a reference system for views (`ViewGarbageCollector`). A view the server lists in `releasedViews`, or leaves out of the `activeViews` after a reconnection, is dropped at once if it is not on screen, or as soon as it unmounts if it still is (`mount` is recorded when a view's binding mounts). A view that leaves the screen without being released stays: the server is the one authority on which views exist ([ADR 0089](adr/0089-the-host-says-which-views-exist.md)), and it may still send the view and show it again.
 
 ---
 
@@ -455,7 +463,7 @@ graph LR
     end
 ```
 
-- **Transport**: TLS in production; the cipher below is a second layer for sensitive values, not a replacement
+- **Transport**: TLS in production; the cipher below is a second layer for sensitive values, not a replacement. A page on plain HTTP has no Web Crypto: the bridges then make the same key with a pure JavaScript cryptography (`@noble/*`, [ADR 0075](adr/0075-a-page-on-plain-http-ciphers-with-pure-javascript.md)), which keeps the values from whoever only listens on the network, not from whoever can change the traffic — who can change the page's script itself — and authenticates no one
 - **Session ID**: signed by the server with HMAC-SHA256 — prevents forging
 - **Sensitive fields** (the password at login): AES-256-GCM with a key agreed per connection by ECDH P-256 and HKDF-SHA256 (salt = the session id, info `wdc-cube-remote/aes-256-gcm/v1`); each value carries a random IV of its own in front of it (`Base64(IV ‖ ciphertext and tag)`); forward secrecy — no long-lived key to leak
 - **Navigation**: addresses signed by the server with HMAC-SHA256 (the `sign` parameter) to prevent parameter tampering
@@ -483,14 +491,14 @@ stateDiagram-v2
     Disconnected --> [*]: release() when not signed in
 ```
 
-- **Creation**: a tab with no session id asks for one (`GET /api/session/init`, a new id signed by the host); the application itself is made on the first handshake of a socket with that id (`RemoteApplicationRegistry.getOrCreate`), and goes to the address the page is at, if the host signed it, with the first message after that handshake, which brings what the page keeps (`storage`). A message before any handshake makes none
-- **Lifetime**: 3 minutes (`RemoteApplicationSupport.DEFAULT_LIFE_SPAN`) — extended on every message, including the keep-alive event (every 15 s, and when the page comes back into view)
-- **Reconnection**: if the WebSocket drops, the client reconnects and finds the same session (if it has not expired). The new socket takes the session over in one step, so the close of the old one, arriving late, does not take the new one from it; a connection becomes the session's with its handshake (`RemoteApplicationSupport.receive`), and a message of any other connection is not read. The answer to the handshake of a session that already started carries every view again: what the host sent to the socket that dropped may never have arrived. It also carries the last request the host ran, and the client drops its queue up to there. The handshake says whether the page is a new one (`newPage`, an optional field of version 1): `true` until one of the page's handshakes is answered (no request goes before that), and the host then counts requests from the start — a reload keeps the session; `false` afterwards, even while the page has seen no request answered, so that the requests it sent on a socket that dropped are not run again. From a client that does not send the field, a handshake that saw no answer (`-1`) is a new page.
+- **Creation**: a tab with no session id asks for one (`GET /api/session/init`, a new id signed by the host); the application itself is made from the first message after the first handshake of a socket with that id (`RemoteApplicationRegistry.getOrCreate`; past `maxSessions` alive, none is made, and the socket closes with 4003, after the handshake's answer), and goes to the address the page is at, if the host signed it, with what the page keeps (`storage`), which that message brings. A message before any handshake makes none
+- **Lifetime**: the registry's `sessionLifeSpan`, 3 minutes unless set (`RemoteApplicationSupport.DEFAULT_LIFE_SPAN`; the Store reads `server.sessionTtlSeconds`, and 0 keeps no session without its socket) — extended on every message, including the keep-alive event (every 15 s, and when the page comes back into view)
+- **Reconnection**: if the WebSocket drops, the client reconnects and finds the same session (if it has not expired). The new socket takes the session over in one step, so the close of the old one, arriving late, does not take the new one from it; a connection becomes the session's with its handshake, which `RemoteDispatcher` runs and hands to the session, and a message of any other connection is not read (`RemoteApplicationSupport.receive`). The answer to the handshake of a session that already started carries every view again: what the host sent to the socket that dropped may never have arrived. It also carries the last request the host ran, and the client drops its queue up to there. The handshake says whether the page is a new one (`newPage`, an optional field of version 1): `true` until one of the page's handshakes is answered (no request goes before that), and the host then counts requests from the start — a reload keeps the session; `false` afterwards, even while the page has seen no request answered, so that the requests it sent on a socket that dropped are not run again. From a client that does not send the field, a handshake that saw no answer (`-1`) is a new page.
 - **What a client gets wrong** (a message that is no message of the protocol, an event code no action handles, a form value that does not convert, a password that does not decipher) is discarded with a warning in the host's log: no alert, no error ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md))
-- **Cleanup**: a session ends when its WebSocket closes unauthenticated; an authenticated one lives on without a socket until its life runs out. `RemoteApplicationRegistry.startCleanup`, started by the backend on the Store's registry, runs `removeExpireds()` every 30 seconds: an application past its life with no socket is released, one with a socket gets more life. Releasing it (`RemoteRootPresenter.release()`, which ends in `RootPresenter.release()`) signs out the session's own sign-in on the server; the persistent token stays in the browser, which opens a new session with it on the next visit ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md), [ADR 0057](adr/0057-a-released-application-ends-its-session.md)).
-- **Logout/Disconnection**: an unauthenticated session is released immediately when the WebSocket closes
+- **Cleanup**: a session whose WebSocket closes unauthenticated waits 30 s for its client (`RemoteApplicationSupport.GRACE_AFTER_DROP`: a network that drops for a moment costs the page neither its session nor its place on a full host), and then ends; an authenticated one lives on without a socket until its life runs out, unless the registry's life span is zero (`isImmediateRelease`), and then it waits the same 30 s. `RemoteApplicationRegistry.startCleanup`, started by the backend on the Store's registry, runs `removeExpireds()` every 30 seconds: an application past its life with no socket is released, one with a socket gets more life. Releasing it (`RemoteStoreApplication.release()`, which ends in `StoreApplication.release()`) signs out the session's own sign-in on the server; the persistent token stays in the browser, which opens a new session with it on the next visit ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md), [ADR 0057](adr/0057-a-released-application-ends-its-session.md)).
+- **Logout/Disconnection**: an unauthenticated session is released by the first cleanup 30 s after its WebSocket closed, unless its client connected again ([ADR 0070](adr/0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md))
 - **The user's sessions ended**: a remote view holds an API session like any client ([ADR 0046](adr/0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md)), and its actions are refused once the server ends it. When the user's password, roles or login change through the API, or the user is deleted, the host asks every remote view signed in as that user, on every instance, whether its session still stands (`RemoteUserSessions`, told by the authentication service; `signOutIfChanged`, which runs `SessionQuery`): one whose session the server ended forgets the user and goes to the login with the notice that the session expired (run as an action of the application), and the browser gets it at the next flush; a page signed in after the change keeps its own session ([security-architecture.md](security-architecture.md))
-- **Several instances**: a session lives in the memory of the instance that made it, so a tab's socket, and its reconnections, have to reach the same instance. The key that signs session ids is per process unless the application gives one (`RemoteAppSecurity.useKey`); the WDC Store's backend derives it from `security.jwt.secret`, so the page can come from any instance of the same configuration. The registry tells of each session it makes (`onCreated`) and lets go of one whose tab moved elsewhere (`releaseIdle`, only without a socket): with the instances' mesh, the WDC Store's backend uses both, so the instance a tab left frees its copy. See [running-several-instances.md](running-several-instances.md).
+- **Several instances**: a session lives in the memory of the instance that made it, so a tab's socket, and its reconnections, have to reach the same instance. The key that signs session ids is the one the host is given (`RemoteAppSecurity`, required, at least 32 bytes); the WDC Store's backend derives it from `security.jwt.secret`, so the page can come from any instance of the same configuration. The registry tells of each session it makes (`onCreated`) and lets go of one whose tab moved elsewhere (`releaseIdle`, only without a socket): with the instances' mesh, the WDC Store's backend uses both, so the instance a tab left frees its copy. See [running-several-instances.md](running-several-instances.md).
 
 ---
 
@@ -582,17 +590,12 @@ sequenceDiagram
 
     Note over React: Encrypts password with AES-GCM
 
-    React->>WS: event=c677cda52d14:1:1<br/>formData userName=admin<br/>password=AES(password)
+    React->>WS: event=c677cda52d14:1:1<br/>formData p.userName=admin<br/>p.password=AES(password)
 
     WS->>Disp: parses request JSON
 
-    Disp->>LView: syncClientToServer(formData)
-    LView->>LPres: scope.sync(formData) → onSync
-    LPres->>LPres: scope.userName = admin
-    LPres->>LPres: scope.password = app.b64Decipher(AES)
-
-    Disp->>LView: submit(eventCode=1, ...)
-    LView->>LPres: scope.dispatch(1) → scope.onEnter()
+    Disp->>LView: submit(eventCode=1, formData)
+    LView->>LPres: scope.dispatch(1, formData) → onEnter(userName, app.decipherClientValue(AES))<br/>scope.userName = admin
 
     LPres->>URepo: app.signIn(admin, password)
     Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it opens is the app's

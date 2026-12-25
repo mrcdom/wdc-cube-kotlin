@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.security
 
-import kotlin.test.assertFailsWith
+import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
@@ -9,7 +9,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.store.persistence.security.AccessContext
 import br.com.wdc.store.persistence.security.AccessContextCache
 import br.com.wdc.store.persistence.security.IntentSecretStore
-import br.com.wdc.store.persistence.security.PasswordVerifiers
 import br.com.wdc.store.persistence.security.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
@@ -21,6 +20,7 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -79,15 +79,14 @@ class SessionCacheTest {
         events: SessionEvents = SessionEvents.LOCAL,
     ) = AccessContextCache(
         jwtSecret = secret,
-        intentSecretStore = IntentSecretStore(),
         refreshTokenTtlDays = 7,
         clock = clock,
         events = events,
     )
 
     private fun AccessContextCache.signIn(
-        userId: Long = DBReset.FULANO_ID,
-        userName: String = "fulano",
+        userId: Long = DBReset.JOHN_DOE_ID,
+        userName: String = "jdoe",
         roles: Set<String> = setOf("CUSTOMER"),
     ): AccessContext = createSession(
         userId = userId,
@@ -119,8 +118,7 @@ class SessionCacheTest {
         val session = cache.signIn()
         assertNotNull(cache.getBySessionId(session.sessionId!!))
 
-        // the token is accepted through the whole second it expires in, and the session expires inside that second:
-        // a call that came just then ended the session, refresh token and all
+        // past the access token's time the session answers for nothing, and stays: its refresh token still renews it
         clock.now = clock.now.plus(Duration.ofMinutes(31))
         assertNull(cache.getBySessionId(session.sessionId!!))
         assertTrue(isStored(session.sessionId!!))
@@ -133,6 +131,22 @@ class SessionCacheTest {
         assertNotNull(cache.getBySessionId(renewed.sessionId!!))
     }
 
+    @Test
+    fun aCopyPastItsTime_readsTheSessionAgain_whichAnotherInstanceMayHaveRenewed() {
+        val clock = TestClock()
+        val here = cache(clock = clock)
+        val there = cache(clock = clock)
+        val session = here.signIn()
+        assertNotNull(there.getBySessionId(session.sessionId!!))
+
+        clock.now = clock.now.plus(Duration.ofMinutes(31))
+        val renewed = assertNotNull(here.refresh(session.refreshToken!!))
+
+        // the copy the other instance held is past its time; the database has the renewed session
+        val read = assertNotNull(there.getBySessionId(session.sessionId!!))
+        assertEquals(renewed.refreshToken, read.refreshToken)
+    }
+
     // :: A session is made with what the user is
 
     @Test
@@ -140,21 +154,21 @@ class SessionCacheTest {
         // the user was read, and their roles changed before the session was stored: the change ended the sessions it
         // found, and this one was not there yet
         val cache = cache()
-        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "fulano", roles = setOf("ADMIN")))
-        assertNull(cache.createSession(userId = DBReset.FULANO_ID, userName = "another-login", roles = setOf("CUSTOMER")))
-        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.FULANO_ID)))
+        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "jdoe", roles = setOf("ADMIN")))
+        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "another-login", roles = setOf("CUSTOMER")))
+        assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(0, cache.liveSessions)
     }
 
     @Test
-    fun aRenewalThatFailsToStoreTheNewSession_leavesTheOldOne_toBeRenewedAgain() {
+    fun aRenewalThatFailsToStoreItself_leavesTheSessionAsItWas_toBeRenewedAgain() {
         val cache = cache()
         val first = cache.signIn()
-        // the database fails once, as the new session is stored
+        // the database fails once, as the renewal is stored
         var failed = false
         withListener(object : org.jooq.ExecuteListener {
             override fun executeStart(ctx: org.jooq.ExecuteContext) {
-                if (!failed && ctx.query() is org.jooq.Insert<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
+                if (!failed && ctx.query() is org.jooq.Update<*> && ctx.query().toString().contains("EN_USER_SESSION", ignoreCase = true)) {
                     failed = true
                     throw org.jooq.exception.DataAccessException("the database is away")
                 }
@@ -199,17 +213,18 @@ class SessionCacheTest {
     // :: Renewal
 
     @Test
-    fun afterARenewal_theOldSessionIsNoLongerAnswered_andTheNewOneIs() {
+    fun aRenewal_keepsTheSession_withANewRefreshToken_andSpendsTheOldOne() {
         val cache = cache()
         val first = cache.signIn()
 
         val second = assertNotNull(cache.refresh(first.refreshToken))
 
-        assertNotEquals(first.sessionId, second.sessionId)
+        assertEquals(first.sessionId, second.sessionId, "the same session: calls under way with its access token go on")
         assertNotEquals(first.refreshToken, second.refreshToken)
-        assertNull(cache.getBySessionId(first.sessionId), "the access token of the old session stops working at once")
-        assertEquals(second.sessionId, cache.getBySessionId(second.sessionId)?.sessionId)
-        assertNull(cache.refresh(first.refreshToken), "and its refresh token is spent")
+        assertEquals(second.refreshToken, cache.getBySessionId(second.sessionId)?.refreshToken)
+        assertEquals(second.refreshToken, dsl().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
+            .where(EN_USER_SESSION.SESSION_ID.eq(first.sessionId)).fetchOne()?.value1(), "stored, in one row")
+        assertNull(cache.refresh(first.refreshToken), "and the old refresh token is spent")
     }
 
     @Test
@@ -229,13 +244,10 @@ class SessionCacheTest {
         assertEquals(DBReset.ADMIN_ID, second.userId)
         assertEquals("admin", second.userName)
         assertEquals(setOf("ADMIN"), second.roles)
-        assertTrue(first.intentSignSecret.isNotEmpty())
-        assertEquals(first.intentSignSecret, second.intentSignSecret, "the secret is the user's, not the session's")
 
         // on an instance that knows the session only from the database, the same
         val third = assertNotNull(cache().refresh(second.refreshToken))
         assertEquals("admin", third.userName)
-        assertEquals(first.intentSignSecret, third.intentSignSecret)
     }
 
     @Test
@@ -269,8 +281,8 @@ class SessionCacheTest {
         val cache = cache()
         val session = cache.signIn()
         val other = cache.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
 
         assertTrue(cache.removeByRefreshToken(session.refreshToken))
@@ -297,20 +309,21 @@ class SessionCacheTest {
         val here = cache()
         val there = cache()
         val first = here.signIn()
-        assertNotNull(there.refresh(first.refreshToken))
+        val renewed = assertNotNull(there.refresh(first.refreshToken))
         // nothing tells this instance (no events between them): it still answers from its copy
-        assertNotNull(here.getBySessionId(first.sessionId))
+        assertEquals(first.refreshToken, here.getBySessionId(first.sessionId)?.refreshToken)
 
         assertFalse(here.removeByRefreshToken(first.refreshToken), "the token is no session's current one")
 
-        assertNull(here.getBySessionId(first.sessionId), "the older copy held here went")
+        assertEquals(renewed.refreshToken, here.getBySessionId(first.sessionId)?.refreshToken,
+            "the older copy held here went: the session is read again, as renewed there")
     }
 
     @Test
     fun aSessionThisServerCannotRead_stillEndsWhenSignedOut() {
         val session = cache().signIn()
         // stored in an older form: permissions in place of role names
-        dsl().update(EN_USER_SESSION).set(EN_USER_SESSION.PERMISSIONS, "product:read,purchase:insert")
+        dsl().update(EN_USER_SESSION).set(EN_USER_SESSION.ROLES, "product:read,purchase:insert")
             .where(EN_USER_SESSION.SESSION_ID.eq(session.sessionId)).execute()
         val restarted = cache()
         assertNull(restarted.getBySessionId(session.sessionId))
@@ -332,11 +345,11 @@ class SessionCacheTest {
         val onlyInMemory = here.signIn()
         deleteRow(onlyInMemory.sessionId)
         val ofAnotherUser = here.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
 
-        val ended = here.endSessionsOf(DBReset.FULANO_ID)
+        val ended = here.endSessionsOf(DBReset.JOHN_DOE_ID)
 
         assertEquals(setOf(held.sessionId, madeElsewhere.sessionId, onlyInMemory.sessionId), ended)
         assertNull(here.getBySessionId(held.sessionId))
@@ -354,7 +367,7 @@ class SessionCacheTest {
         val here = cache(events = events)
         val session = here.signIn()
 
-        assertEquals(emptySet(), here.endSessionsOf(DBReset.BEOTRANO_ID))
+        assertEquals(emptySet(), here.endSessionsOf(DBReset.JANE_ROE_ID))
 
         assertTrue(events.ended.isEmpty())
         assertNotNull(here.getBySessionId(session.sessionId))
@@ -370,8 +383,8 @@ class SessionCacheTest {
         val old = cache.signIn()
         clock.now = start.plus(Duration.ofDays(1))
         val recent = cache.signIn(
-            userId = DBReset.BEOTRANO_ID,
-            userName = "beotrano",
+            userId = DBReset.JANE_ROE_ID,
+            userName = "jroe",
         )
         assertEquals(2, cache.liveSessions)
 
@@ -459,12 +472,33 @@ class SessionCacheTest {
         assertEquals(setOf("ADMIN", "MANAGER"), restored.roles)
         assertEquals(clock.now.plus(Duration.ofMinutes(30)), restored.expiresAt)
         assertEquals(session.refreshToken, restored.refreshToken)
-        assertEquals(session.intentSignSecret, restored.intentSignSecret)
+    }
+
+    @Test
+    fun aRenewedSessionReadFromTheDatabase_hasTheLoginAndRolesTheRenewalRead() {
+        storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN")
+        val here = cache()
+        val session = here.signIn(userId = DBReset.ADMIN_ID, userName = "admin", roles = setOf("ADMIN"))
+
+        // the user changed in the database without ending the session (as an instance that missed the notice sees it)
+        storeUser(id = DBReset.ADMIN_ID, login = "the-admin", roles = "ADMIN,MANAGER")
+        try {
+            val renewed = assertNotNull(here.refresh(session.refreshToken!!))
+            assertEquals(session.sessionId, renewed.sessionId)
+
+            // another instance reads the session from the database: with what the renewal read, not what the sign-in did
+            val restored = assertNotNull(cache().getBySessionId(session.sessionId))
+            assertEquals("the-admin", restored.userName)
+            assertEquals(setOf("ADMIN", "MANAGER"), restored.roles)
+            assertEquals(renewed.refreshToken, restored.refreshToken)
+        } finally {
+            storeUser(id = DBReset.ADMIN_ID, login = "admin", roles = "ADMIN")
+        }
     }
 
     @Test
     fun aSessionWithoutRoles_isRestoredWithoutRoles() {
-        storeUser(id = DBReset.FULANO_ID, login = "fulano", roles = "")
+        storeUser(id = DBReset.JOHN_DOE_ID, login = "jdoe", roles = "")
         val session = cache().signIn(roles = emptySet())
 
         val restored = assertNotNull(cache().getBySessionId(session.sessionId))
@@ -476,7 +510,7 @@ class SessionCacheTest {
     fun aSessionStoredInAnOlderForm_isNotRestored() {
         val t = EN_USER_SESSION
         val withPermissions = cache().signIn()
-        dsl().update(t).set(t.PERMISSIONS, "product:read,purchase:insert")
+        dsl().update(t).set(t.ROLES, "product:read,purchase:insert")
             .where(t.SESSION_ID.eq(withPermissions.sessionId)).execute()
 
         // an instance that does not have it in memory
@@ -491,11 +525,11 @@ class SessionCacheTest {
     fun theIntentSecret_isOnePerUser_andTheSameOnEveryInstance() {
         val store = IntentSecretStore()
 
-        val first = store.getOrCreate(DBReset.FULANO_ID)
+        val first = store.getOrCreate(DBReset.JOHN_DOE_ID)
 
         assertTrue(first.isNotEmpty())
-        assertEquals(first, store.getOrCreate(DBReset.FULANO_ID), "asked again")
-        assertEquals(first, IntentSecretStore().getOrCreate(DBReset.FULANO_ID), "read by an instance that never made it")
-        assertNotEquals(first, store.getOrCreate(DBReset.BEOTRANO_ID))
+        assertEquals(first, store.getOrCreate(DBReset.JOHN_DOE_ID), "asked again")
+        assertEquals(first, IntentSecretStore().getOrCreate(DBReset.JOHN_DOE_ID), "read by an instance that never made it")
+        assertNotEquals(first, store.getOrCreate(DBReset.JANE_ROE_ID))
     }
 }

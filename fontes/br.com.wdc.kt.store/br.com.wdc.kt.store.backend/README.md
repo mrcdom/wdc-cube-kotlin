@@ -6,7 +6,7 @@ It has five responsibilities:
 - **HTTP API** (`StoreApiRoutes`, of [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md): the actions under `/api/products`, `/api/purchases`, `/api/auth` and `/api/session`, the products' images at `/image/product/{productId}.png`, `/openapi.json`) — for the Compose and native clients, whose presenters run the actions, and for every view that shows a product's image — [architecture](../../../docs/architecture-persistence.md#http-api)
 - **WebSocket** (`/dispatcher/{id}`) — for the React client (remote view) — [architecture](../../../docs/architecture-react.md)
 - **Static files** — serves the web clients: the React client at the root (`/index.html`; its bundle comes from the remote host's resources, or from the folder `STORE_STATIC_FILES_DIR` — or `-Dstore.staticFilesDir` — names) and each deployed one under its context (`/native/`, `/compose/`, `/remote-kotlin/`: every subfolder of `deployment/` with an `index.html`)
-- **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users, and a warning on a local run without `security.jwt.secret` (a restart signs everyone out); unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
+- **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users; unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
 - **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a user whose sessions were ended (their remote views are signed out everywhere), a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
 
 On startup, it builds the connection pool, creates the missing tables and runs the migrations. It does not start without `security.jwt.secret` (see Configuration).
@@ -27,11 +27,11 @@ The folder layout is described in [`fontes/work/README.md`](../../work/README.md
 
 ## Configuration
 
-The backend reads `config/application.toml` in the work directory. It needs `security.jwt.secret` (or `security.insecure = true`, for a local run with a key made at startup); every other key has a default (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
+The backend reads `config/application.toml` in the work directory, and does not start without it. Every key has a default — `security.jwt.secret` too: without it, the key is the work directory's own, `config/jwt.secret` (H2 in `data/`, …). [`work/config/application.example.toml`](../../work/config/application.example.toml) lists every key, with the defaults:
 
 - **Database** — H2 (default) or PostgreSQL, chosen by the `url`; connection pool.
-- **Security** — with `security.jwt.secret`, the API requires authentication. The secret must be a random value of at least 32 bytes (`openssl rand -hex 32`): the backend refuses to start with a shorter one, or with the text the example shows (`JwtSecretRule`; the error names the key and the rule, not the value). Without it, the backend refuses to start, unless `security.insecure = true`, for a local run only: then it makes a random key at startup (`JwtSecretRule.generate`), so sign-in, tokens and actions work as with a secret, but a restart signs everyone out (the old tokens and sessions are the old key's), and `cluster.peers` is refused. Security is always on.
-- **Server** — port, and CORS: the backend's own pages pass on any host and port; `server.cors.allowAll` lets any other origin in (development).
+- **Security** — with `security.jwt.secret`, the API requires authentication. The secret must be a random value of at least 32 bytes (`openssl rand -hex 32`): the backend refuses to start with a shorter one, or with the text the example shows (`JwtSecretRule`; the error names the key and the rule, not the value). Without it, the backend uses the key of its work directory, `config/jwt.secret` (`JwtSecretRule.ofWorkDirectory`): made at random on the first start without one (with a warning in the log), written readable by its owner only, and read on every start after, so the sessions outlive a restart; a file whose key breaks the rule is refused the same way. That key is no other instance's, so `cluster.peers` needs the secret ([ADR 0067](../../../docs/adr/0067-a-work-directory-keeps-its-own-key.md)). Security is always on.
+- **Server** — port, and CORS: the backend's own pages pass on any host and port; `server.cors.allowedHosts` lists the other origins that get the CORS headers (by default a desktop shell's three, `http://localhost:8080` and `http://store-wdc.localhost:8080`), `server.cors.allowCredentials` (default `true`) whether they go with credentials, and `server.cors.allowAll` lets any origin in (development), without credentials: the two together stop the start. A preflight is kept for 600 seconds.
 - **Management** — with `management.token`, the metrics at `/metrics` (see below).
 - **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the users whose sessions were ended, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.
 
@@ -46,7 +46,7 @@ The log is configured by `config/logback.xml` and written to `log/`, with rotati
   - the JVM: memory, GC, threads, CPU, uptime, classes;
   - `http_server_requests_seconds` by method, route (as declared, `/image/product/{productId}.png`) and status;
   - `store_signins_total` by outcome (`ok`, `refused`, `throttled`), `store_sessions_live`, `store_sessions_renewed_total`, `store_sessions_ended_elsewhere_total`;
-  - `store_remote_sessions`, `store_remote_messages_seconds` by outcome (the remote views' WebSocket messages);
+  - `store_remote_sessions` (the sessions alive, those whose page left less than about a minute before among them), `store_remote_messages_seconds` by outcome (the remote views' WebSocket messages);
   - `store_cluster_peers`, `store_cluster_links_ready`, `store_cluster_messages_sent_total` and `…_received_total` by type, `store_cluster_connections_total`.
 
 A Prometheus job for it:
@@ -62,7 +62,7 @@ What the meters count, where it is not obvious:
 
 - **Sign-ins** are counted on every run: the remote view signs in through the same actions, in process. `ok` counts the sessions opened with a persistent token too (`SessionResume`). `refused`: wrong password, unknown user, or a bad, expired or foreign nonce; `throttled`: the per-user wait only (the per-address 429 of the session's actions, `AddressRateLimit`, never reaches the sign-in). A refused renewal is not counted.
 - `store_sessions_ended_elsewhere_total` counts the notices from other instances (renewals there included), whether or not this one held the session. On PostgreSQL without the mesh, an instance hears its own notices too, and counts them.
-- `store_remote_messages_seconds{outcome="failed"}`: a message that could not be read, or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
+- `store_remote_messages_seconds{outcome="failed"}`: a message that was not carried out — one that could not be read, one refused (before the handshake, or a handshake of a protocol or key the host does not take), one that found no room for its session (`server.maxSessions`), or an error escaping the answer; an action that fails inside the presenter's guard is `ok` (the user sees the alert).
 - `store_cluster_messages_sent_total` counts each publish once, whatever the number of peers, even with none connected; `store_cluster_connections_total`, this instance's connections to others becoming ready, reconnections included.
 - `store_cluster_peers` and `store_cluster_links_ready` split like the readiness check: connections from others, and to others.
 

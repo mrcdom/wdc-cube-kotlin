@@ -5,7 +5,7 @@ import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.rest.RestResponse
 import java.io.InputStream
 import java.security.MessageDigest
-import java.util.Base64
+import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -73,15 +73,17 @@ class IdempotentWrites(
      * Runs [write] for the request [requestId] of [ownerKey], unless the same request already ran or is running: then
      * its answer is returned.
      *
-     * @param call what the request asks for, as the client sent it: the method and the address, query string
-     *   included. Two requests with the same id are the same call only when this is the same too. `null` = the id
+     * @param call what the request asks for: the method and the address, query string included (`RestTransactions`
+     *   writes it with the names sorted). Two requests with the same id are the same call only when this is the same too. `null` = the id
      *   alone tells (a caller that has only one kind of write).
      */
     @Suppress("UNCHECKED_CAST")
     suspend fun <T> once(ownerKey: String?, requestId: String?, call: String? = null, write: suspend () -> T): T {
         val id = requestId?.trim()
-        if (id.isNullOrEmpty() || ownerKey == null) return write()
+        if (id.isNullOrEmpty()) return write()
+        // refused whoever sends it: a caller with no owner is not deduplicated, but is told its id is not one
         if (id.length > MAX_ID_LENGTH) throw InvalidRequestException("The request id is longer than $MAX_ID_LENGTH characters")
+        if (ownerKey == null) return write()
         sweep()
         val key = "$ownerKey\n$id" + (call?.let { "\n" + bounded(it) } ?: "")
         while (true) {
@@ -124,7 +126,7 @@ class IdempotentWrites(
     private fun bounded(call: String): String {
         if (call.length <= MAX_CALL_LENGTH) return call
         val digest = MessageDigest.getInstance("SHA-256").digest(call.toByteArray(Charsets.UTF_8))
-        return "sha256:" + Base64.getEncoder().encodeToString(digest)
+        return "sha256:" + HexFormat.of().formatHex(digest)
     }
 
     private fun succeeded(answer: Any?): Boolean = answer !is RestResponse || answer.status / 100 == 2

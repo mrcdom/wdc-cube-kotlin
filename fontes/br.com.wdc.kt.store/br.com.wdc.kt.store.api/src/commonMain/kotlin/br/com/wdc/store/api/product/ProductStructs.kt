@@ -12,10 +12,10 @@ object ProductStructs {
 
     /** The products' failures: `product.NOT_FOUND`, `product.INVALID_PRICE`. */
     enum class Error(override val status: Int, override val message: String) : ApiError {
-        NOT_FOUND(404, "The product does not exist"),
+        NOT_FOUND(404, "No such product."),
 
         /** A price that is not more than zero, is above the highest one, or has a fraction of a cent. */
-        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents"),
+        INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents."),
         ;
 
         override val subject: String get() = "product"
@@ -26,7 +26,7 @@ object ProductStructs {
     data class ProductItem(
         @ApiDoc("The product's id") val id: Long,
         @ApiDoc("The product's name") val name: String,
-        @ApiDoc("What one unit costs now, in dollars") val price: Double,
+        @ApiDoc("What one unit costs now, in US dollars") val price: Double,
         @ApiDoc("The product's description; absent in a list, and when it has none") val description: String? = null,
     ) {
         companion object Codec : JsonCodec<ProductItem> {

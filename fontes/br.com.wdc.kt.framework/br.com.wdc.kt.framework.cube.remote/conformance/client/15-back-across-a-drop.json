@@ -1,0 +1,36 @@
+{
+  "description": "A Back while the socket is down: the browser is at the entry the user went to, and the host's address from before the answer to it changes nothing — not the one the handshake's answer brings. The answer to the Back, once it comes, takes the place of that entry: the entry after it stays, for Forward.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "start?sign=a" } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:next", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${next}", "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "next?sign=b", "entries": 1 } },
+
+    { "closeSocket": 1006 },
+    { "back": true },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 1 } },
+
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": "${next}", "newPage": false, "protocol": 2 } },
+    { "receive": { "requestId": "${next}", "serverKey": "$serverKey", "protocol": 2, "uri": "next?sign=b" } },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 1 } },
+    { "expectSent": { "requestId": "$capture:back", "event": ["7b32e816a191:0:-2"], "7b32e816a191:0": { "p.path": "start?sign=a" } } },
+    { "receive": { "requestId": "${back}", "uri": "start?sign=a" } },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 1 } }
+  ]
+}

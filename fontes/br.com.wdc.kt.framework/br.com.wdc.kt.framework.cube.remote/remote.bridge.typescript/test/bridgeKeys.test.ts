@@ -26,7 +26,7 @@ describe("the bridge's own keys, in an empty namespace", () => {
     sessionStorage.clear()
     sessionStorage.setItem('app_id', 'the-tab-id')
     const page = new ScopeCoordinator()
-    const entries = page.decipherStorage({ session: { app_id: '', app_reloaded_for_session: '', cart: '' } })
+    const entries = page.decipherStorageDelta({ session: { app_id: '', app_reloaded_for_session: '', cart: '' } })
     expect(entries.map((entry) => entry.key)).toEqual(['cart'])
     expect(sessionStorage.getItem('app_id')).toBe('the-tab-id')
     sessionStorage.clear()

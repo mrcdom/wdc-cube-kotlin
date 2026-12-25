@@ -1,28 +1,27 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
-import br.com.wdc.framework.commons.lang.CoerceUtils
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
-import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.store.domain.exception.OfflineException
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.presentation.i18n.errorConnectionFailed
+import br.com.wdc.store.presentation.i18n.errorConnection
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
-import br.com.wdc.store.presentation.i18n.errorSessionExpired
-import br.com.wdc.store.presentation.i18n.errorTooManySignIns
-import br.com.wdc.store.presentation.i18n.errorTooManySignInsSeconds
-import br.com.wdc.store.presentation.i18n.errorUserOrPasswordNotRecognized
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
+import br.com.wdc.store.presentation.i18n.errorSigninTooMany
+import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
+import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, LoginScope>(app, LoginScope()) {
+class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, LoginScope>(app, LoginScope()) {
 
     companion object {
         private val LOG = Log.getLogger("LoginPresenter")
@@ -33,32 +32,30 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
 
     // :: Internal Instance Fields
 
-    private var ownerSlot: ScopeSlot? = null
-
     init {
-        scope.onEnter = action(1) { onEnter() }
-        scope.onSync(::sync)
+        scope.onEnter.bind { userName, password -> onEnter(userName, password) }
     }
 
     // :: Cube API
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
-        ownerSlot = LoginKeys(app, intent).parentSlot
+        val keys = LoginKeys(app, intent)
+        keys.showInParent(scope)
 
-        ownerSlot?.setScope(scope)
-
-        if (LoginKeys(app, intent).sessionExpired) {
+        if (keys.sessionExpired) {
             alertSessionExpired()
         }
 
-        return false
+        return true
     }
 
     // :: Messages
+    // The codes: 1 unrecognized, 4 database offline, 5 connection, 7 too many, 8 the Home failed,
+    // 9 session ended. 6 (access denied) is not used: the sign-in declares no `api.FORBIDDEN`.
 
     private fun alertUserOrPasswordNotRecognize() {
-        scope.error = ScopeError(1, Message.errorUserOrPasswordNotRecognized())
+        scope.error = ScopeError(1, Message.errorSigninUnrecognized())
     }
 
     private fun alertDatabaseIsOffline() {
@@ -67,15 +64,15 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
 
     private fun alertTooManyAttempts(retryAfterSeconds: Long?) {
         val message = if (retryAfterSeconds != null) {
-            Message.errorTooManySignInsSeconds(seconds = retryAfterSeconds)
+            Message.errorSigninTooManySeconds(seconds = retryAfterSeconds)
         } else {
-            Message.errorTooManySignIns()
+            Message.errorSigninTooMany()
         }
-        scope.error = ScopeError(6, message)
+        scope.error = ScopeError(7, message)
     }
 
     private fun alertSessionExpired() {
-        scope.error = ScopeError(7, Message.errorSessionExpired())
+        scope.error = ScopeError(9, Message.errorSigninSessionEnded())
     }
 
     /** The credentials were right, but the first screen could not open: the sign-in was undone, and the login says why. */
@@ -84,35 +81,31 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
     }
 
     private fun alertConnectionError(caught: Throwable) {
-        scope.error = ScopeError(5, Message.errorConnectionFailed())
+        scope.error = ScopeError(5, Message.errorConnection())
     }
 
     // :: User Actions
 
-    /**
-     * What a remote view sends before firing enter (1): what the user typed, with the password ciphered with the
-     * session's key.
-     */
-    private fun sync(formData: Map<String, Any?>) {
-        if (formData.containsKey("userName")) {
-            scope.userName = CoerceUtils.asString(formData["userName"])
-        }
-        if (formData.containsKey("password")) {
-            scope.password = app.b64Decipher(CoerceUtils.asString(formData["password"]) ?: "")
-        }
-    }
-
-    private suspend fun onEnter() {
+    private suspend fun onEnter(userName: String?, password: String) {
+        scope.userName = userName
         scope.loading = true
         scope.error = null
 
         val signedIn = try {
-            app.signIn(userName = scope.userName ?: "", password = scope.password ?: "")
+            app.signIn(userName = userName ?: "", password = password)
+        } catch (caught: CancellationException) {
+            scope.loading = false
+            throw caught
+        } catch (caught: Error) {
+            // a broken machine is not the login's to explain, but the fields are not left disabled behind it
+            scope.loading = false
+            throw caught
         } catch (caught: Exception) {
             scope.loading = false
-            when (caught) {
-                is OfflineException -> alertDatabaseIsOffline()
-                is TooManyRequestsException -> alertTooManyAttempts(caught.retryAfterSeconds)
+            when {
+                caught.hasApiError(Api.Error.UNAVAILABLE) -> alertDatabaseIsOffline()
+                caught.hasApiError(Api.Error.TOO_MANY_REQUESTS) ->
+                    alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
                 else -> {
                     LOG.error("onEnter", caught)
                     alertConnectionError(caught)
@@ -141,7 +134,7 @@ class LoginPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, 
                 try {
                     app.undoSignIn()
                 } catch (undoFailed: Exception) {
-                    caught.addSuppressed(undoFailed)
+                    if (undoFailed !== caught) caught.addSuppressed(undoFailed)
                 }
             }
             scope.loading = false

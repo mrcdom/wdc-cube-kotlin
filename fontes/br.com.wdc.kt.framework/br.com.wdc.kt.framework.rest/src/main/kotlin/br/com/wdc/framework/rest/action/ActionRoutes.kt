@@ -22,18 +22,31 @@ import kotlin.reflect.javaType
  * own presenters call —, for the caller [caller] reads from the request (its authenticated principal, as the
  * application models its user) and the client's address.
  *
- * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline, which still
- *   reads the token when there is one; the invoker answers an action that is not public without a caller with
- *   `api.SESSION_EXPIRED` (401), so every failure of an action is its body `{"code", "message", "params"}`.
- * - **A write is carried out once per call** (`X-Request-Id`), in the request's transaction: the route is
- *   `transactional` — but not a public one, which runs as it comes, in the invoker's transaction. Give the invoker the same `TransactionService` as the API's, so its transaction joins that one.
+ * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline. A public
+ *   action's reads no token: it runs as anonymous, whatever the call carries, so a database out of reach while a
+ *   token would be resolved does not fail it. Another's reads the token when there is one, and the invoker answers it
+ *   without a caller with `api.SESSION_EXPIRED` (401), so every failure of an action is its body
+ *   `{"code", "message", "params"}`.
+ * - **A write is carried out once per call** (`X-Request-Id`), a public one too: a copy from the same owner — the
+ *   user and the client's `X-Client-Id`, or the `X-Client-Id` alone, never the address — gets the first one's answer.
+ *   The route opens no transaction: the invoker opens the only one, so an implementation with `ownTransactions` runs in
+ *   none over REST as well.
  * - **The answer** is the body as JSON, the bytes (`application/octet-stream`) when the answer is bytes, or `204`
  *   when there is none; with `Server-Timing: action;dur=…` and the headers the implementation added.
  * - **Fixed segments win**: the routes go in by how few variables they have, so `/products/prices` is matched before
  *   `/products/{productId}`.
+ * - **No such route** under [prefix] ([RestApi.Routes.answerUnmatchedUnder]) is `api.NOT_FOUND`, and a route the API
+ *   has there under another method is `api.METHOD_NOT_ALLOWED` (for `GET`, `POST`, `PUT`, `PATCH` and `DELETE`),
+ *   whatever `handleUnmatched` says of the rest; a route registered later under the prefix is still reached.
  *
- * The OpenAPI description of each comes from its contract: the subject as its tag, the summary, the parameters, the
- * body and the answer, and the failures it declares grouped by status, with those of [Api.Error] it may answer.
+ * The OpenAPI description of each comes from its contract: the subject as its tag, the summary, the parameters with
+ * their bounds, the body, the answer with its `Server-Timing`, the security when it needs a session, and exactly the
+ * failures it may answer, grouped by status, each with the body `ApiErrorBody` every failure has: those it declares (an
+ * implementation answers `api.FORBIDDEN`, `api.NOT_FOUND` and `api.TOO_MANY_REQUESTS` only when declared:
+ * [Api.Error.declaredByTheAction]), and those the framework answers by itself — `api.INVALID_INPUT` when it takes a
+ * request, `api.SESSION_EXPIRED` when it is not public, `api.IN_PROGRESS` on a write that keeps its answer (a copy
+ * still being carried out), `api.TOO_MANY_REQUESTS` when the API limits each caller per minute, `api.UNAVAILABLE` and
+ * `api.INTERNAL`.
  *
  * Fails at once if [contracts] is not exactly what [invoker] does, or one is not sound.
  */
@@ -44,17 +57,20 @@ fun <P : Any> RestApi.Routes.actions(
     caller: (RestCall) -> P?,
 ) {
     invoker.requireExactly(contracts)
+    // every answer under the prefix has a code: a path no route has too
+    answerUnmatchedUnder(prefix)
     group(prefix) {
         for (contract in contracts.sortedBy { it.routeVariables.size }) {
             route(
                 method = contract.method.name,
                 path = contract.route,
                 public = true,
-                // a public write runs as it comes, in the invoker's transaction: nobody tells its copies apart, and a
-                // stored answer (a sign-in's) would go to whoever repeats the call's ids
-                transactional = contract.method.writes && !contract.public,
-                doc = { describe(contract) },
-            ) { call -> serve(contract, invoker, call, caller) }
+                // the invoker opens the transaction, not the route
+                transactional = false,
+                doc = { describe(contract, limited = root.securityConfig?.rateLimitOptions != null) },
+            ) { call -> if (contract.method.isWrite && contract.keepsAnswer) call.once { serve(contract, invoker, call, caller) } else serve(contract, invoker, call, caller) }
+                // a public action reads no token: it runs as anonymous whatever the call carries
+                .anonymous = contract.public
         }
     }
 }
@@ -63,7 +79,7 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
     // the caller first: a call that may not run is refused before its request is read
     val who = caller(call)
     if (!contract.public && who == null) {
-        throw br.com.wdc.framework.api.ApiException(Api.Error.SESSION_EXPIRED, "$contract needs a signed-in user")
+        throw br.com.wdc.framework.api.ApiException(Api.Error.SESSION_EXPIRED)
     }
     val request = ActionRequest()
     contract.routeVariables.forEach { name -> request.pathValue(name, call.path(name)) }
@@ -82,8 +98,8 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
         answer.headers + (Api.SERVER_TIMING_HEADER to ApiTiming.serverTimingOf(answer.time))
     }
     return when {
-        contract.answer.void || answer.body == null -> RestResponse(204, null, headers)
-        contract.answer.bytes -> RestResponse(200, answer.body, headers, contentType = "application/octet-stream")
+        contract.answer.isNone || answer.body == null -> RestResponse(204, null, headers)
+        contract.answer.isBytes -> RestResponse(200, answer.body, headers, contentType = "application/octet-stream")
         else -> {
             val out = JsonStreamWriter()
             @Suppress("UNCHECKED_CAST")
@@ -94,7 +110,7 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
 }
 
 @OptIn(ExperimentalStdlibApi::class)
-private fun OperationDoc.describe(contract: ActionContract<*, *, *>) {
+private fun OperationDoc.describe(contract: ActionContract<*, *, *>, limited: Boolean) {
     summary = contract.summary
     description = contract.description
     operationId = operationIdOf(contract)
@@ -102,31 +118,46 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>) {
     // public to the pipeline, the route refuses an anonymous call to an action that is not public
     requiresAuthentication = !contract.public
     for (param in contract.params) {
-        val schema: Map<String, Any?> = mapOf("type" to param.type.schemaType) + (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap())
+        val schema: Map<String, Any?> = mapOf("type" to param.type.schemaType) +
+            (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap()) +
+            (param.minimum?.let { mapOf("minimum" to it) } ?: emptyMap()) +
+            (param.maximum?.let { mapOf("maximum" to it) } ?: emptyMap())
+        // a query parameter is optional unless it says otherwise, and a list is `form`, exploded (`?id=1&id=2`), unless
+        // it says otherwise: the document says neither
         parameter(
-            mapOf(
+            linkedMapOf<String, Any?>(
                 "name" to param.name,
                 "in" to if (param.location == ParamLocation.PATH) "path" else "query",
-                "required" to param.required,
-                "description" to param.doc,
-                "schema" to if (param.many) mapOf("type" to "array", "items" to schema) else schema,
-            ) + (if (param.many) mapOf("style" to "form", "explode" to true) else emptyMap()),
+            ).apply {
+                if (param.required) put("required", true)
+                put("description", param.doc)
+                put("schema", if (param.many) mapOf("type" to "array", "items" to schema) else schema)
+            },
         )
     }
-    contract.body?.let { body(it.type.javaType) }
+    contract.body?.let { body(it.type.javaType, description = it.doc) }
+    val timed = mapOf(Api.SERVER_TIMING_HEADER to SERVER_TIMING)
     when {
-        contract.answer.void -> response(204, null, description = "Done")
-        contract.answer.bytes -> response(200, mapOf("type" to "string", "format" to "binary"), contentType = "application/octet-stream")
-        else -> response(200, contract.answer.type.javaType)
+        contract.answer.isNone -> response(204, null, description = "Done; no answer", headers = timed)
+        contract.answer.isBytes -> response(200, mapOf("type" to "string", "format" to "binary"), "The bytes", "application/octet-stream", timed)
+        else -> response(200, contract.answer.type.javaType, description = "The answer", headers = timed)
     }
+    // exactly the failures it may answer, by status, each with the body every failure has: what it declares (an
+    // action that counts its calls declares `api.TOO_MANY_REQUESTS`), a refused request only when it takes one, no
+    // session only when it needs one, a copy still being carried out on a write that keeps its answer, the API's
+    // per-minute limit when it has one, and the two any call may meet
     val failures = contract.errors.toMutableList<br.com.wdc.framework.api.ApiError>()
-    failures += Api.Error.INVALID_INPUT
-    if (!contract.public) failures += Api.Error.SESSION_EXPIRED
-    failures += Api.Error.TOO_MANY_REQUESTS
-    failures += Api.Error.UNAVAILABLE
-    failures += Api.Error.INTERNAL
+    fun addOnce(error: Api.Error) {
+        if (error !in failures) failures += error
+    }
+    if (contract.params.isNotEmpty() || contract.body != null) addOnce(Api.Error.INVALID_INPUT)
+    if (!contract.public) addOnce(Api.Error.SESSION_EXPIRED)
+    if (contract.method.isWrite && contract.keepsAnswer) addOnce(Api.Error.IN_PROGRESS)
+    if (limited) addOnce(Api.Error.TOO_MANY_REQUESTS) // the per-minute limit
+    addOnce(Api.Error.UNAVAILABLE)
+    addOnce(Api.Error.INTERNAL)
     for ((status, errors) in failures.groupBy { it.status }.toSortedMap()) {
-        response(status, ERROR_SCHEMA, description = errors.joinToString("; ") { "`${it.code}`: ${it.message}" })
+        failure(status, errors.joinToString("\n\n") { "`${it.code}`: ${it.message}" })
     }
 }
 
@@ -134,16 +165,7 @@ private fun OperationDoc.describe(contract: ActionContract<*, *, *>) {
 private fun operationIdOf(contract: ActionContract<*, *, *>): String =
     contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
 
-private val ERROR_SCHEMA: Map<String, Any?> = mapOf(
-    "type" to "object",
-    "required" to listOf("code"),
-    "properties" to mapOf(
-        "code" to mapOf("type" to "string", "description" to "The failure: its subject and its name, `purchase.INVALID_ITEM`"),
-        "message" to mapOf("type" to "string", "description" to "What went wrong, for a log"),
-        "params" to mapOf(
-            "type" to "object",
-            "additionalProperties" to mapOf("type" to "string"),
-            "description" to "Values the message may use (`seconds` to wait, on a 429)",
-        ),
-    ),
+private val SERVER_TIMING: Map<String, Any?> = mapOf(
+    "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+    "schema" to mapOf("type" to "string"),
 )

@@ -52,7 +52,7 @@ class ScopeStructEqualityTest {
     fun aListOfEqualProducts_loadedAgain_isNoChange() {
         val panel = ProductsPanelScope()
         panel.products = listOf(ProductInfo.of(product(12.5)))
-        val since = panel.stamp()
+        val since = Scope.stamp()
 
         val again = listOf(ProductInfo.of(product(12.5)))
         assertNotSame(panel.products!![0], again[0])
@@ -65,7 +65,7 @@ class ScopeStructEqualityTest {
     fun aProductWhosePriceChanged_isAChange() {
         val panel = ProductsPanelScope()
         panel.products = listOf(ProductInfo.of(product(12.5)))
-        val since = panel.stamp()
+        val since = Scope.stamp()
 
         panel.products = listOf(ProductInfo.of(product(99.0)))
 

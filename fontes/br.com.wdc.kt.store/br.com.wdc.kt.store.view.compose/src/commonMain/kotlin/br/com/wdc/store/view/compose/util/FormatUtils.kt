@@ -5,6 +5,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
+import kotlin.math.roundToLong
 
 /**
  * Returns the full URL for a product image.
@@ -13,7 +14,8 @@ import kotlin.time.Instant
 expect fun productImageUrl(productId: Long): String
 
 fun formatPrice(value: Double): String {
-    val cents = kotlin.math.round(value * 100).toLong()
+    // half up, as the presentation's priceText: 0.125 is 0.13
+    val cents = (value * 100).roundToLong()
     val sign = if (cents < 0) "-" else ""
     val abs = kotlin.math.abs(cents)
     val whole = (abs / 100).toString().reversed().chunked(3).joinToString(",").reversed()

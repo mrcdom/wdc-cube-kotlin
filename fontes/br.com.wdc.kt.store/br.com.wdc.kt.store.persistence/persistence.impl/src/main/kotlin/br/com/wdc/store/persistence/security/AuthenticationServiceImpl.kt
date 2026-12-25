@@ -1,20 +1,20 @@
 package br.com.wdc.store.persistence.security
 
-import java.security.MessageDigest
+import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
+import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.store.domain.security.AuthResult
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.JceCryptoProvider
+import br.com.wdc.framework.domain.security.AuthResult
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.security.Role
-import br.com.wdc.store.domain.security.Scram
-import br.com.wdc.store.domain.security.ScramVerifier
-import br.com.wdc.store.domain.security.SecurityContext
-import br.com.wdc.store.domain.user.User
+import br.com.wdc.framework.domain.security.SecurityContext
 import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
+import br.com.wdc.store.domain.security.IntentSignKeys
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,14 +38,11 @@ class AuthenticationServiceImpl(
     private val throttle: LoginThrottle = LoginThrottle(),
     /** How the backend instances tell each other that a session ended ([SessionEvents]). */
     sessionEvents: SessionEvents = SessionEvents.LOCAL,
-) : AuthenticationService {
+) : AuthenticationService, IntentSignKeys {
 
     companion object {
         private val LOG = Log.getLogger("AuthenticationServiceImpl")
         private const val HMAC_ALGORITHM = "HmacSHA256"
-
-        /** The width of `EN_AUTH_NONCE.USERNAME`. */
-        private const val MAX_NONCE_USER = 100
     }
 
     // before the cache: it starts hearing the other instances as it is made, and what it hears goes to these lists
@@ -53,9 +50,13 @@ class AuthenticationServiceImpl(
 
     private val missedListeners = CopyOnWriteArrayList<() -> Unit>()
 
+    /** The users' keys that sign their web clients' addresses ([IntentSignKeys]): one per user, kept. */
+    private val intentSecrets = IntentSecretStore()
+
+    override fun of(userId: Long): String = intentSecrets.getOrCreate(userId)
+
     private val cache = AccessContextCache(
         jwtSecret = jwtSecret,
-        intentSecretStore = IntentSecretStore(),
         refreshTokenTtlDays = refreshTokenTtlDays,
         events = sessionEvents,
         onUserEndedElsewhere = ::userSessionsEnded,
@@ -115,17 +116,23 @@ class AuthenticationServiceImpl(
         throttle.succeeded(userName)
 
         // null: the user's roles or login changed while the session was being made — signed in with what the user
-        // no longer is, so not signed in
-        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles))) ?: return null
+        // no longer is, so not signed in. A sign-in that ends so is refused, and counted and logged as one.
+        val session = cache.createSession(user.id!!, user.userName!!, Role.names(Role.parse(user.roles)))
+        if (session == null) {
+            SecurityMeters.refused.increment()
+            LOG.warn("Login refused: user ({}) changed while the session was being made", user.id)
+            return null
+        }
         // and so with the password: a change of it that came while the session was being made ended the sessions it
         // found, and this one — proved with the old password — was not there to be found. It ends here.
         if (UserRepositoryImpl.verifierOf(user.id!!) != user.password) {
             cache.removeBySessionId(session.sessionId)
-            LOG.info("Session of user ({}) ended as it was made: the password changed meanwhile", user.id)
+            SecurityMeters.refused.increment()
+            LOG.warn("Login refused: the password of user ({}) changed while the session was being made", user.id)
             return null
         }
         SecurityMeters.signedIn.increment()
-        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
+        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, session.expiresAt, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
         // for the user as the proof was checked against — the row read above, not the one there is now: a password
         // changed since must not get a persistent sign-in proved with the old one
@@ -134,7 +141,7 @@ class AuthenticationServiceImpl(
 
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.intentSignSecret, serverSignature, persistentToken,
+            serverSignature, persistentToken,
         )
     }
 
@@ -143,10 +150,10 @@ class AuthenticationServiceImpl(
         SecurityMeters.renewed.increment()
 
         val accessToken = JwtUtil.create(session.sessionId, session.userId!!, session.userName!!,
-            cache.accessTokenTtl, cache.jwtSecret)
+            session.expiresAt, cache.jwtSecret)
 
         // a refresh proves nothing about the password: no server signature
-        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), session.intentSignSecret, "")
+        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
     }
 
     override suspend fun loginWithPersistentToken(token: String): AuthResult? {
@@ -166,11 +173,11 @@ class AuthenticationServiceImpl(
             return null
         }
         SecurityMeters.signedIn.increment()
-        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, cache.accessTokenTtl, cache.jwtSecret)
+        val accessToken = JwtUtil.create(session.sessionId, user.id!!, user.userName!!, session.expiresAt, cache.jwtSecret)
         // nothing about the password was proved: no server signature
         return AuthResult(
             user.id!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            session.intentSignSecret, "",
+            "",
         )
     }
 
@@ -281,12 +288,7 @@ class AuthenticationServiceImpl(
      * Whom a nonce is made for: the login's key, or its digest when the key is longer than the nonce's column — a name
      * no user can have (a login that long is refused where it is written), which still gets a challenge like any other.
      */
-    private fun nonceUser(userName: String): String {
-        val key = LoginKey.of(userName)
-        if (key.length <= MAX_NONCE_USER) return key
-        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(StandardCharsets.UTF_8))
-        return "#" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-    }
+    private fun nonceUser(userName: String): String = LoginThrottle.storedName(userName)
 
     /** A made-up salt for a user that does not exist: the same for the same name, unrelated to any real one. */
     private fun decoySalt(userName: String): ByteArray =
@@ -306,10 +308,11 @@ class AuthenticationServiceImpl(
     }
 
     /**
-     * Runs [evictExpired] every [intervalSeconds] on [executor]: without it, the sessions and challenges that were
-     * never used again would only pile up. Closing the result stops it.
+     * Runs [evictExpired] on [executor], first after [firstAfterSeconds] (10 minutes) and then every [intervalSeconds]
+     * (an hour): without it, the sessions and challenges that were never used again would only pile up. Closing the
+     * result stops it.
      */
-    fun startCleanup(executor: ScheduledExecutorService, intervalSeconds: Long = 60): AutoCloseable {
+    fun startCleanup(executor: ScheduledExecutorService, firstAfterSeconds: Long = 600, intervalSeconds: Long = 3600): AutoCloseable {
         val task = executor.scheduleWithFixedDelay(
             {
                 try {
@@ -318,7 +321,7 @@ class AuthenticationServiceImpl(
                     LOG.error("Evicting expired sessions", e)
                 }
             },
-            intervalSeconds, intervalSeconds, TimeUnit.SECONDS,
+            firstAfterSeconds, intervalSeconds, TimeUnit.SECONDS,
         )
         return AutoCloseable { task.cancel(false) }
     }

@@ -1,15 +1,15 @@
 package br.com.wdc.store.view.remote.react.kotlin.views.home
 
-import br.com.wdc.store.i18n.*
-import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
+import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.home.useProductsPanelScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
 import br.com.wdc.store.view.remote.react.kotlin.theme.jsObject
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
+import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.util.productImagePath
-import br.com.wdc.store.view.remote.react.kotlin.views.useBridge
 import mui.material.Box
 import mui.material.Card
 import mui.material.CardActionArea
@@ -30,15 +30,11 @@ import react.ReactNode
 import react.dom.html.ReactHTML.img
 import web.cssom.*
 
-// :: Events of the products panel
-private const val ON_OPEN_PRODUCT = 1
-
 /** The home's products panel: the catalog as a grid of cards; a card opens its product. */
 val ProductsPanelView = FC<RemoteViewProps> { props ->
-    val bridge = useBridge()
-    val scope = bridge.useView(props.vsid)
-    // absent until the server has loaded them
-    val products = if (scope.has("products")) scope.objects("products") else null
+    val (state, send) = useProductsPanelScope(props)
+    // absent (null) until the server has loaded them
+    val products = state.products
 
     Box {
         sx { padding = Padding(StoreTokens.Spacing.Md.px, 6.px, StoreTokens.Spacing.Md.px, StoreTokens.Spacing.Md.px) }
@@ -54,7 +50,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
             Typography {
                 variant = TypographyVariant.h6
                 sx { fontWeight = FontWeight.bold }
-                +messages.productsTitle()
+                +messages.homeProducts()
             }
             if (products != null) {
                 Box {
@@ -66,7 +62,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                     Typography {
                         variant = TypographyVariant.caption
                         sx { color = StoreColors.OnPrimaryContainer.unsafeCast<Color>() }
-                        +(if (products.size == 1) messages.commonItemCountOne(products.size) else messages.commonItemCountOther(products.size))
+                        +(if (products.size == 1) messages.homeItemCountOne(products.size) else messages.homeItemCountOther(products.size))
                     }
                 }
             }
@@ -87,7 +83,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { marginTop = StoreTokens.Spacing.Md.px; color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                    +messages.productsLoading()
+                    +messages.homeLoadingProducts()
                 }
             }
 
@@ -96,7 +92,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                 Typography {
                     variant = TypographyVariant.body1
                     sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                    +messages.productsEmpty()
+                    +messages.homeNoProducts()
                 }
             }
 
@@ -107,8 +103,8 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                     gap = StoreTokens.Spacing.Md.px
                 }
                 for (product in products) {
-                    val id = product["id"]
-                    val name = product.string("name") ?: ""
+                    val id = product.id
+                    val name = product.name ?: ""
                     Card {
                         key = Key("$id")
                         elevation = 0
@@ -118,8 +114,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                         }
                         CardActionArea {
                             onClick = {
-                                bridge.setFormField(props.vsid, "p.productId", id)
-                                bridge.submit(props.vsid, ON_OPEN_PRODUCT)
+                                send.onOpenProduct(product.id)
                             }
                             img {
                                 src = productImagePath(id)
@@ -138,7 +133,7 @@ val ProductsPanelView = FC<RemoteViewProps> { props ->
                                     +name
                                 }
                                 Chip {
-                                    label = ReactNode("\$${formatPrice(product.double("price"))}")
+                                    label = ReactNode("\$${formatPrice(product.price)}")
                                     size = Size.small
                                     sx {
                                         marginTop = StoreTokens.Spacing.Md.px

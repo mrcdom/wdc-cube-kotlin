@@ -42,7 +42,7 @@ class RestCallReadsTest {
     private fun error(path: String): String {
         val response = client.get(path)
         assertEquals(400, response.status, response.body)
-        return response.json().asJsonObject["error"].asString
+        return response.json().asJsonObject["message"].asString
     }
 
     @Test
@@ -63,6 +63,8 @@ class RestCallReadsTest {
         assertEquals("Failed to convert value '9999999999' of parameter 'page' to required type 'int'", error("/int?page=9999999999"))
         assertEquals("Failed to convert value 'nope' of parameter 'key' to required type 'UUID'", error("/uuid?key=nope"))
         assertEquals("Failed to convert value 'weekly' of parameter 'kind' to required type 'Kind'", error("/enum?kind=weekly"))
+        // given twice: refused, not guessed at
+        assertEquals("id takes one value, and got 2", error("/long?id=1&id=2"))
     }
 
     private fun patch(body: String?) = client.send("PATCH", "/customer", body).json().asJsonObject

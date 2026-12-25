@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import br.com.wdc.store.i18n.Messages
 import br.com.wdc.store.nativeui.android.theme.StoreColors
 import br.com.wdc.store.nativeui.android.views.RootViewAndroid
+import kotlin.math.roundToLong
 
 object ViewUtils {
 
@@ -19,7 +20,8 @@ object ViewUtils {
     }
 
     fun formatPrice(value: Double): String {
-        val cents = kotlin.math.round(value * 100).toLong()
+        // half up, as the presentation's priceText: 0.125 is 0.13
+        val cents = (value * 100).roundToLong()
         val sign = if (cents < 0) "-" else ""
         val abs = kotlin.math.abs(cents)
         val whole = (abs / 100).toString().reversed().chunked(3).joinToString(",").reversed()

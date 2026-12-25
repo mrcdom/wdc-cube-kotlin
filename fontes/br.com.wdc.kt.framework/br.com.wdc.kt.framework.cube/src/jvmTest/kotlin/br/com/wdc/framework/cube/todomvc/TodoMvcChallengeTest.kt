@@ -206,9 +206,9 @@ class TodoMvcChallengeTest {
     // :: C6 — a push arrives during a slow navigation that fails
 
     /*
-     * The Java port also refuses a scope field set from another thread while a navigation runs. Kotlin has no such
-     * check (a field setter is not suspending, and coroutines change threads): the push goes in as an action of the
-     * presenter, which waits for the navigation, and the test checks its outcome.
+     * A scope field set from another thread while a navigation runs is not refused: a field setter is not suspending,
+     * and coroutines change threads. The push goes in as an action of the presenter, which waits for the navigation,
+     * and the test checks its outcome.
      */
     @Test
     fun c06_aPushDuringAFailedNavigation_waitsAndIsAppliedAfter() = runTest {

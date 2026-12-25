@@ -15,7 +15,6 @@ See the [architecture documentation](../../../../../docs/architecture-react.md) 
 | Parcel | 2.13.3 | Bundler |
 | Prettier | 3.10.1 | Code formatting |
 | Oxlint | 1.93.0 | Linting |
-| history | 5.3.0 | Hash-based navigation |
 
 The protocol client (coordinator, WebSocket, security handshake, view bindings) is the framework package [`wdc-cube-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/), and its React bindings (the `bridge` object, the hooks, the view base classes) are [`wdc-cube-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/); both are imported from source through aliases. This client supplies the views, the theme and the texts.
 
@@ -32,6 +31,8 @@ graph TD
     scripts --> tokens["tokens.ts<br/><small>Design tokens, generated from :store-design<br/>(./gradlew :store-scripts:generateDesignTokens)</small>"]
     scripts --> messages["messages.ts<br/><small>Text catalogs, generated from :store-i18n<br/>(./gradlew :store-scripts:generateMessages)</small>"]
     scripts --> i18n["i18n.ts<br/><small>The page's Messages, from navigator.language</small>"]
+
+    scripts --> contract["generated/contract/<br/><small>XState and XEmitter per scope, generated from the scopes<br/>(./gradlew :store-scripts:generateViewContract)</small>"]
 
     scripts --> utils["utils/ — Utilities"]
     utils --> FormatUtils["DateUtils.ts, NumberUtils.ts"]
@@ -60,27 +61,28 @@ graph TD
 1. **Bootstrap** (`index.tsx`): Creates the MUI theme, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends the serialized scopes (`scopes`) over the WebSocket → the bridge's `ScopeCoordinator.applyScopes()` updates the `ViewBinding`s → React re-renders; the ids in `releasedViews` (views the server let go of) go to its `ViewGarbageCollector`, which drops each at once, or when it unmounts if it is still on screen
-4. **Sending events**: User actions call `bridge.submit(vsid, eventId)` (values first with `bridge.setFormField(vsid, 'p.name', value)`), which sends the event over the WebSocket; on the backend the view's scope runs the action the presenter bound with that code
+4. **Sending events**: User actions call the view's emitter (`this.send.onEnter(userName, password)`), which sets the event's form values and sends its code over the WebSocket; on the backend the view's scope runs the action the presenter bound with that code
 
 ### View Pattern
 
 Each view is a class that extends the bridge's `BaseViewClass<Props, Scope>` and is turned into a Functional Component via `BaseViewClass.FC()`:
 
 ```typescript
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
+class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
+  readonly send = new LoginEmitter(this)
+
   override render({ className }: ViewProps): React.ReactNode {
     const { scope } = this
-    // ... rendering based on the scope received from the backend
+    // ... rendering based on the scope received from the backend; a click calls this.send.onEnter(...)
   }
 }
 
-export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
+export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)
 ```
 
 - The **scope** (`scope`) comes from the backend (presenter); it is not managed locally
-- **Events** are sent to the backend via `bridge.submit(vsid, eventId)`
-- **Form data** is attached via `bridge.setFormField(vsid, field, value)` before the submit; a secret (the login's password) with `bridge.setFormField(vsid, field, value, true)`, which the bridge ciphers when the request goes out
-- Each view is identified by a unique **VIEW_ID** (hash) that maps to a kind of scope on the backend (the vid each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
+- `LoginState` and `LoginEmitter` are the **view contract**, generated from the scopes ([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) into `src/scripts/generated/contract/`, one file per source file of scopes (`HomeScope.ts` holds the Home and its two panels): `XState` holds the scope's fields, typed and documented from the scope's KDoc; `XEmitter` has one method per event, which sets the event's form values (a secret, the login's password, with `setSecretFormField`, which the bridge ciphers when the request goes out) and sends its code (`submitSilent` for an event the scope marks silent: the purchases panel's capacity), and the scope's `CLASS_ID`. No Store view writes an event code or a field name by hand (the browser view is the exception: its scope is the remote layer's, and the contract holds the Store's scopes); after a scope changes, `./gradlew :store-scripts:generateViewContract` writes the contract again, and `ViewContractTest` fails while the committed files differ from the scopes
+- Each view is identified by a unique **CLASS_ID** (hash) that maps to a kind of scope on the backend (the `CLASS_ID` each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
 
 ### WebSocket Communication
 
@@ -88,9 +90,9 @@ export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 - **Keep-alive**: Automatic every 15 seconds to keep the connection alive
 - **Reconnection**: Progressive backoff (2s, 4s, 6s, ... up to 120s) with an option to reconnect right away
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
-- **When the bridge stops**: the host refused the protocol version or the session id, another tab took the session over (close code 4002), or the page has no Web Crypto (plain HTTP). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the three texts from the catalog (`browser.outdated`, `browser.takenOver`, `browser.insecure`)
+- **When the bridge stops**: the host refused the protocol version or the session id, or another tab took the session over (close code 4004). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the two texts from the catalog (`connection.outdatedPage`, `connection.replacedPage`). A page on plain HTTP works: the bridge then ciphers with its pure JavaScript cryptography, from the bridge's own `node_modules`, which `npm ci` here installs (`postinstall`)
 - **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The Store's unexpected error is not an alert: `RootView` shows the root's `errorMessage` as a toast over the screen when `errorSeq` changes, one per error
-- **Dialogs**: `RootView` draws the root's `dialogViewId` over its content, a modal: `ConfirmView` (vid `3c7f1a9d5e20`; "No" sends 2, "Yes" 1, Escape or a click outside is no) or `AlertView` (vid `a1e27b04c9d6`; "OK", Escape or a click outside sends 1), the framework's `ConfirmScope` and `AlertScope`. The title is the scope's, or the catalog's default (`dialog.confirmTitle`, `dialog.alertTitle…` by `severity`); the primary button has the focus
+- **Dialogs**: `RootView` draws the root's `dialogViewId` over its content, a modal: `ConfirmView` (vid `5d1c8e3a9f27`; "No" sends 2, "Yes" 1, Escape or a click outside is no) or `AlertView` (vid `a84f2b6c03d9`; "OK", Escape or a click outside sends 1), the framework's `ConfirmScope` and `AlertScope`. The title is the scope's, or the catalog's default (`dialog.confirmTitle`, `dialog.alertTitle…` by `severity`); the primary button has the focus
 
 ### Activity Indicator
 
@@ -99,13 +101,13 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 - `position: fixed` — does not affect the layout
 - 200ms delay — does not flicker on fast operations
 - 15s timeout — clears itself if the response never arrives
-- User actions only — keep-alive and ping are silent
+- User actions only — the keep-alive is silent
 
 ## Import Aliases
 
 - `@root/*` maps to `./src/scripts/*`.
 - `wdc-cube-remote-bridge` and `wdc-cube-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
-- `react` and `history` map to this client's `node_modules`: the bridge packages' own `node_modules` are only for building, testing and linting, and their files, outside this folder, resolve these peer dependencies here (one copy of React for both).
+- `react` maps to this client's `node_modules`: the bridge packages' files, outside this folder, resolve their peer dependency here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
 
 ```typescript
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'

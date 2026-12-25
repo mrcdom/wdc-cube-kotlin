@@ -27,6 +27,11 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
     }
 
     fun check() {
+        // a page that stopped does not come back by reconnecting: a timer armed before it stopped ends here
+        if (bridge.outdated) {
+            reset()
+            return
+        }
         if (bridge.viewMap[RemoteBridge.BROWSER_VSID] == null) {
             reset()
             return
@@ -43,7 +48,7 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
     }
 
     fun reset() {
-        bridge.viewMap[RemoteBridge.BROWSER_VSID]?.set("error", undefined)
+        clearAttempt()
         count = 0
         delay = 0
         cause = null
@@ -53,9 +58,15 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
 
     /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
     fun pause() {
-        bridge.viewMap[RemoteBridge.BROWSER_VSID]?.set("error", undefined)
+        clearAttempt()
+        delay = 0
         window.clearInterval(handler)
         handler = 0
+    }
+
+    /** Takes the attempt off the browser view, and draws it again only when one was shown. */
+    private fun clearAttempt() {
+        bridge.viewMap[RemoteBridge.BROWSER_VSID]?.remove("error")
     }
 
     fun checkNow() {

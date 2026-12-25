@@ -1,0 +1,10 @@
+{
+  "description": "A handshake whose clientKey the host cannot read (not a P-256 public key) is not answered: the host closes the socket with 4001, and the client starts over with a new session.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "bm90IGEga2V5", "protocol": 2 },
+      "expectNothing": true,
+      "expectClosed": 4001
+    }
+  ]
+}

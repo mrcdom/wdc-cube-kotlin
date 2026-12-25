@@ -1,35 +1,33 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.ScopeError
-import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.store.domain.exception.InvalidCartItemException
-import br.com.wdc.store.domain.exception.OfflineException
-import br.com.wdc.store.presentation.exception.ProductNotFoundException
+import br.com.wdc.store.api.purchase.PurchaseStructs
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.cartRemoveQuestion
+import br.com.wdc.store.presentation.i18n.errorCartEmptyPurchase
 import br.com.wdc.store.presentation.i18n.errorCartPricesChanged
-import br.com.wdc.store.presentation.i18n.errorDatabaseOfflineRetry
-import br.com.wdc.store.presentation.i18n.errorEmptyCartPurchase
-import br.com.wdc.store.presentation.i18n.errorItemQuantityBelowOne
-import br.com.wdc.store.presentation.i18n.errorMalformedProductCode
-import br.com.wdc.store.presentation.i18n.errorMalformedQuantity
-import br.com.wdc.store.presentation.i18n.errorProductNotInDatabase
-import br.com.wdc.store.presentation.i18n.errorQuantityAboveMaximum
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.i18n.errorCartProductNotFound
+import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
+import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
+import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
 import br.com.wdc.store.presentation.presenter.fetchPrices
+import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
-class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, CartScope>(app, CartScope()) {
+class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, CartScope>(app, CartScope()) {
 
     companion object {
         private val LOG = Log.getLogger("CartPresenter")
@@ -41,15 +39,14 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
     // :: Internal Instance Fields
 
     private val cart: CartManager = app.cart!!
-    private var ownerSlot: ScopeSlot? = null
     private var pendingErrorClear: Registration? = null
 
     /** The rows alive, by product: a row that stays is reused, so only what changed in it repaints. */
     private val rows = LinkedHashMap<Long, CartItemScope>()
 
     init {
-        scope.onBuy = action(1) { onBuy() }
-        scope.onOpenProducts = action(3) { onOpenProducts() }
+        scope.onBuy.bind { onBuy() }
+        scope.onOpenProducts.bind { onOpenProducts() }
     }
 
     // :: Cube API
@@ -57,9 +54,7 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         syncRows()
 
-        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         val keys = CartKeys(app, intent)
-        ownerSlot = keys.parentSlot
 
         // an attribute in transit: it comes with the navigation that added too much, and with no other
         if (keys.quantityLimited) {
@@ -67,7 +62,8 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
             LOG.info("applyParameters.alertQuantityLimited: {}", scope.error?.message)
         }
 
-        ownerSlot?.setScope(scope)
+        // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
+        keys.showInParent(scope)
 
         return true
     }
@@ -101,23 +97,17 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
     }
 
     private fun newRow(productId: Long): CartItemScope = CartItemScope().also { row ->
-        row.productId = productId
-        row.onRemove = action(1, target = row) { askToRemove(productId) }
-        row.onModifyQuantity = actionOf(2, FormParam.int("p.quantity"), target = row) { onModifyQuantity(productId, it) }
+        row.id = productId
+        row.onRemove.bind { askToRemove(productId) }
+        row.onModifyQuantity.bind { onModifyQuantity(productId, it) }
     }
 
     // :: User Actions
 
-    private fun onModifyQuantity(productId: Long?, quantity: Int?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("onModifyQuantity.errorMalformedProductId: {}", scope.error?.message)
-            return
-        }
-
+    private fun onModifyQuantity(productId: Long, quantity: Int?) {
         if (quantity == null) {
-            errorMalformedQuantity()
-            LOG.warn("onModifyQuantity.errorMalformedQuantity: {}", scope.error?.message)
+            errorCartQuantityMalformed()
+            LOG.warn("onModifyQuantity.errorCartQuantityMalformed: {}", scope.error?.message)
             return
         }
 
@@ -138,29 +128,26 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         if (kept.limited) {
             alertQuantityLimited()
             LOG.info("onModifyQuantity.alertQuantityLimited: {}", scope.error?.message)
+        } else {
+            // the change was taken as asked: an earlier message about the cart no longer applies
+            scope.error = null
+            // as the timer is swapped: once the navigation is accepted, if one runs, which a failure would undo
+            app.afterCommit {
+                pendingErrorClear?.remove()
+                pendingErrorClear = null
+            }
         }
     }
 
     /** Removing is asked first: the product leaves the cart on yes. */
-    private fun askToRemove(productId: Long?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("askToRemove: {}", scope.error?.message)
-            return
-        }
+    private fun askToRemove(productId: Long) {
         // a row a view still shows after its product left the cart: nothing to ask, nothing to remove
         val item = cart.getCartItems().firstOrNull { it.id == productId } ?: return
         val question = Message.cartRemoveQuestion(product = item.name.orEmpty())
         app.dialogs.confirm(this, question) { yes -> if (yes) onRemove(productId) }
     }
 
-    private suspend fun onRemove(productId: Long?) {
-        if (productId == null) {
-            errorMalformedProductId()
-            LOG.warn("onRemoveProduct: {}", scope.error?.message)
-            return
-        }
-
+    private suspend fun onRemove(productId: Long) {
         val modified = cart.removeProduct(productId)
         if (modified) {
             // the rows follow the cart before anything else: a navigation that fails gives the scope back as it was
@@ -198,7 +185,8 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
         val shown = cents(scope.total)
         val prices = try {
             app.fetchPrices(cart.getCartItems().map { it.id })
-        } catch (caught: OfflineException) {
+        } catch (caught: ApiException) {
+            if (!caught.hasApiError(Api.Error.UNAVAILABLE)) throw caught
             alertDatabaseOffline()
             LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
             return
@@ -218,18 +206,23 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
         val purchaseId = try {
             cart.commit(app)
-        } catch (caught: InvalidCartItemException) {
-            alertThereIsItemWhichValueIsLessThanOne()
-            LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.error?.message, caught)
-            return
-        } catch (caught: ProductNotFoundException) {
-            // removed after the prices were read: the next attempt reads them again, and the cart loses the product
-            alertProductNotFound()
-            LOG.warn("onBuy.alertProductNotFound: {}", scope.error?.message, caught)
-            return
-        } catch (caught: OfflineException) {
-            alertDatabaseOffline()
-            LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
+        } catch (caught: ApiException) {
+            when (caught.error) {
+                PurchaseStructs.Error.INVALID_ITEM -> {
+                    alertThereIsItemWhichValueIsLessThanOne()
+                    LOG.error("onBuy.alertThereIsItemWhichValueIsLessThanOne: {}", scope.error?.message, caught)
+                }
+                PurchaseStructs.Error.PRODUCT_NOT_FOUND -> {
+                    // removed after the prices were read: the next attempt reads them again, and the cart loses it
+                    alertProductNotFound()
+                    LOG.warn("onBuy.alertProductNotFound: {}", scope.error?.message, caught)
+                }
+                Api.Error.UNAVAILABLE -> {
+                    alertDatabaseOffline()
+                    LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
+                }
+                else -> throw caught
+            }
             return
         }
 
@@ -256,6 +249,8 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
      */
     private fun clearErrorAfterDelay() = app.afterCommit {
         pendingErrorClear?.remove()
+        // a navigation accepted may have left this screen behind: a released presenter schedules nothing
+        if (isReleased) return@afterCommit
         // as an action: never in the middle of a navigation, which a failure would undo along with the clearing
         pendingErrorClear = ScheduledExecutor.BEAN.get().schedule({
             app.launchAction {
@@ -265,22 +260,22 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
     }
 
     private fun alertThereIsItemWhichValueIsLessThanOne() {
-        scope.error = ScopeError(1, Message.errorItemQuantityBelowOne())
+        scope.error = ScopeError(1, Message.errorCartQuantityBelowOne())
         clearErrorAfterDelay()
     }
 
     private fun alertProductNotFound() {
-        scope.error = ScopeError(2, Message.errorProductNotInDatabase())
+        scope.error = ScopeError(2, Message.errorCartProductNotFound())
         clearErrorAfterDelay()
     }
 
     private fun alertPurchaseOfEmptyCart() {
-        scope.error = ScopeError(3, Message.errorEmptyCartPurchase())
+        scope.error = ScopeError(3, Message.errorCartEmptyPurchase())
         clearErrorAfterDelay()
     }
 
     private fun alertDatabaseOffline() {
-        scope.error = ScopeError(4, Message.errorDatabaseOfflineRetry())
+        scope.error = ScopeError(4, Message.errorDatabaseOffline())
         clearErrorAfterDelay()
     }
 
@@ -292,17 +287,12 @@ class CartPresenter(app: RootPresenter) : AbstractCubePresenter<RootPresenter, C
 
     /** Not a refusal: the quantity was kept at the most a cart takes, and the user is told which that is. */
     private fun alertQuantityLimited() {
-        scope.error = ScopeError(8, Message.errorQuantityAboveMaximum(CartManager.MAX_QUANTITY))
+        scope.error = ScopeError(8, Message.errorCartQuantityAboveMaximum(CartManager.MAX_QUANTITY))
         clearErrorAfterDelay()
     }
 
-    private fun errorMalformedProductId() {
-        scope.error = ScopeError(5, Message.errorMalformedProductCode())
-        clearErrorAfterDelay()
-    }
-
-    private fun errorMalformedQuantity() {
-        scope.error = ScopeError(6, Message.errorMalformedQuantity())
+    private fun errorCartQuantityMalformed() {
+        scope.error = ScopeError(6, Message.errorCartQuantityMalformed())
         clearErrorAfterDelay()
     }
 }

@@ -9,43 +9,23 @@ import Typography from '@mui/material/Typography'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ReceiptIcon from '@mui/icons-material/Receipt'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { ReceiptEmitter, type ReceiptState } from '@root/generated/contract/presenter/restricted/receipt/ReceiptScope'
+import type { ReceiptForm } from '@root/generated/contract/presenter/restricted/receipt/structs/ReceiptForm'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as DateUtils from '@root/utils/DateUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages } from '@root/i18n'
 
-// :: Actions
-
-const ON_OPEN_PRODUCTS = 1
-
-// :: Types
-
-type ReceiptItem = {
-  id?: number
-  description: string
-  value: number
-  quantity: number
-}
-
-type ReceiptForm = {
-  date: number
-  items: ReceiptItem[]
-  total: number
-}
-
 // :: View
 
-export type ReceiptScope = {
-  receipt: ReceiptForm
-  notifySuccess?: boolean
-}
+class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
+  readonly send = new ReceiptEmitter(this)
 
-class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
   override render() {
     const { scope } = this
-    const receipt = scope.receipt
+    const receipt: ReceiptForm = scope.receipt ?? {}
 
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: '16px 10px 16px 16px' }}>
@@ -68,7 +48,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
                     variant="subtitle1"
                     sx={{ fontWeight: StoreTokens.fontWeight.medium, color: Colors.SuccessColor }}
                   >
-                    {messages.text('receipt.purchaseCompleted')}
+                    {messages.text('receipt.completed')}
                   </Typography>
                 </Stack>
               </Paper>
@@ -95,19 +75,19 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
             {/* Items header */}
             <Stack direction="row" sx={{ justifyContent: 'space-between', px: 0.5 }}>
               <Typography variant="caption" sx={{ flex: '1 1 0', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnItem')}
+                {messages.text('receipt.item')}
               </Typography>
               <Typography variant="caption" sx={{ width: 50, textAlign: 'center', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnQty')}
+                {messages.text('receipt.quantity')}
               </Typography>
               <Typography variant="caption" sx={{ width: 100, textAlign: 'right', color: Colors.OnSurfaceVariant }}>
-                {messages.text('receipt.columnAmount')}
+                {messages.text('receipt.price')}
               </Typography>
             </Stack>
 
             {/* Items */}
             <Stack direction="column" spacing={1}>
-              {receipt.items.map((item, idx) => (
+              {(receipt.items ?? []).map((item, idx) => (
                 <Paper
                   key={item.id ?? idx}
                   elevation={0}
@@ -140,11 +120,11 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
             <Divider />
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
               <Typography variant="subtitle1" sx={{ color: Colors.OnSurfaceVariant }}>
-                {messages.text('common.total')}
+                {messages.text('cart.total')}
               </Typography>
               <Box sx={{ bgcolor: Colors.PriceBackground, borderRadius: '10px', px: 1.75, py: 0.75 }}>
                 <Typography variant="h6" sx={{ fontWeight: 'bold', fontSize: 22, color: Colors.PriceColor }}>
-                  ${NumberUtils.format(receipt.total)}
+                  ${NumberUtils.format(receipt.total ?? 0)}
                 </Typography>
               </Box>
             </Stack>
@@ -162,7 +142,7 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
                 }}
                 startIcon={<ArrowBackIcon />}
               >
-                {messages.text('common.continueShopping')}
+                {messages.text('cart.continueShopping')}
               </Button>
             </Stack>
           </Stack>
@@ -174,9 +154,8 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptScope> {
   // :: Emissors
 
   readonly emitOpenProducts = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 }
 
-export default BaseViewClass.FC(ReceiptViewClass, 'e8d0bd8ae3bc')
+export default BaseViewClass.FC(ReceiptViewClass, ReceiptEmitter.CLASS_ID)

@@ -4,49 +4,55 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractPresenter
-import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteProtocol
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
-import br.com.wdc.framework.cube.remote.WebSocketConnection
-import com.google.gson.Gson
+import br.com.wdc.framework.cube.remote.RemoteDispatcher
+import br.com.wdc.framework.cube.remote.TEST_ROOT
+import br.com.wdc.framework.cube.remote.TEST_SECURITY
+import br.com.wdc.framework.cube.remote.TestConnection
+import br.com.wdc.framework.cube.remote.newClientKey
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
-import org.junit.jupiter.api.DynamicTest
-import org.junit.jupiter.api.TestFactory
 import java.io.File
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
-import java.util.Base64
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 
 /** The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. */
-internal class ConformanceApplication(id: String) : CubeApplication(emptyList()), RemoteApplication {
+internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class CounterScope : Scope() {
-        var count: Int by field(0)
+        companion object {
+            const val CLASS_ID = "c0ffee000001"
+        }
+
+        var count: Int by prop(0)
         var rows: List<RowScope> by scopes()
-        var onIncrement: Action = Action.NOOP
-        var onAddRow: br.com.wdc.framework.cube.ActionOf<String?> = br.com.wdc.framework.cube.ActionOf.noop()
+        val onIncrement = event(1)
+        val onAddRow = eventOf(2, FormParam.asString("p.label"))
     }
 
     class RowScope : Scope() {
-        var label: String? by field(null)
-        var onRemove: Action = Action.NOOP
+        companion object {
+            const val CLASS_ID = "c0ffee000002"
+        }
+
+        var label: String? by prop(null)
+        val onRemove = event(1)
     }
 
     private class CounterPresenter(app: ConformanceApplication) : AbstractPresenter<ConformanceApplication, CounterScope>(app, CounterScope()) {
 
         init {
-            scope.onIncrement = action(1) { onIncrement() }
-            scope.onAddRow = actionOf(2, FormParam.string("p.label")) { onAddRow(it) }
+            scope.onIncrement.bind { onIncrement() }
+            scope.onAddRow.bind { onAddRow(it) }
         }
 
         private fun onIncrement() {
@@ -56,7 +62,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(emptyList())
         private fun onAddRow(label: String?) {
             val row = RowScope()
             row.label = label
-            row.onRemove = action(1, target = row) { onRemove(row) }
+            row.onRemove.bind { onRemove(row) }
             scope.rows = scope.rows + row
         }
 
@@ -70,8 +76,8 @@ internal class ConformanceApplication(id: String) : CubeApplication(emptyList())
     override val remote = RemoteApplicationSupport(
         id,
         this,
-        mapOf(CounterScope::class to "c0ffee000001", RowScope::class to "c0ffee000002"),
         content = counter.scope,
+        security = TEST_SECURITY,
     )
 
     override fun updateHistory() = remote.updateHistory()
@@ -98,24 +104,21 @@ class HostConformanceTest {
         return files.map { file -> DynamicTest.dynamicTest(file.name) { run(JsonParser.parseString(file.readText()).asJsonObject) } }
     }
 
+    /** Through the host's [RemoteDispatcher], on a connection the test holds, as a WebSocket route hands it over. */
     private fun run(fixture: JsonObject) {
-        val registry = RemoteApplicationRegistry(::ConformanceApplication)
-        val app = registry.getOrCreate("conformance-${System.nanoTime()}", emptyMap()) as ConformanceApplication
-        val sent = ArrayList<String>()
-        app.remote.wsSession = object : WebSocketConnection {
-            override fun sendText(text: String) {
-                sent += text
-            }
-        }
+        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+        val dispatcher = RemoteDispatcher(registry)
+        val appId = TEST_SECURITY.newSessionId()
+        val connection = TestConnection()
+        dispatcher.connected(appId, connection)
         val matcher = FixtureMatcher()
         try {
             fixture["steps"].asJsonArray.forEachIndexed { index, element ->
                 val step = element.asJsonObject
-                val before = sent.size
-                // as the WebSocket route does: what is no message of the protocol is discarded before the session
-                val message = toMap(withClientKey(matcher.substitute(step["send"])))
-                if (RemoteProtocol.malformed(message) == null) app.remote.sendResponse(message)
-                val answers = sent.drop(before)
+                val sentBefore = connection.sent.size
+                val closesBefore = connection.closes.size
+                dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
+                val answers = connection.sent.drop(sentBefore)
                 try {
                     when {
                         step.has("expect") -> {
@@ -124,26 +127,22 @@ class HostConformanceTest {
                         }
                         step.has("expectNothing") -> if (answers.isNotEmpty()) fail("expected no answer, got $answers")
                     }
+                    if (step.has("expectClosed")) {
+                        assertEquals(listOf(step["expectClosed"].asInt), connection.closes.drop(closesBefore), "the close codes")
+                    }
                 } catch (e: AssertionError) {
                     throw AssertionError("step ${index + 1}: ${e.message}", e)
                 }
             }
         } finally {
-            app.release()
+            registry.get(appId)?.release()
         }
     }
 
     /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
     private fun withClientKey(message: JsonElement): JsonElement {
         val obj = message.asJsonObject
-        if (obj["clientKey"]?.asString == "\$clientKey") {
-            val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-            obj.addProperty("clientKey", Base64.getEncoder().encodeToString(pair.public.encoded))
-        }
+        if (obj["clientKey"]?.asString == "\$clientKey") obj.addProperty("clientKey", newClientKey())
         return obj
     }
-
-    /** The message as the WebSocket route gives it to the session: Gson's maps, numbers as doubles. */
-    private fun toMap(message: JsonElement): Map<String, Any?> =
-        Gson().fromJson(message, object : TypeToken<Map<String, Any?>>() {}.type)
 }

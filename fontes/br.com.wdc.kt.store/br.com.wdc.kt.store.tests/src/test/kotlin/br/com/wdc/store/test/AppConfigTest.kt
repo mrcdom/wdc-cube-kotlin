@@ -72,6 +72,23 @@ class AppConfigTest {
     }
 
     @Test
+    fun singleQuotes_areTakenOffAValue_asDoubleOnesAre() {
+        val config = configOf(
+            """
+            [security]
+            jwt.secret = 'a-long-secret'
+            mixed = 'open"
+            [cluster]
+            peers = [' a:1 ', "b:2"]
+            """.trimIndent(),
+        )
+
+        assertEquals("a-long-secret", config.get("security.jwt.secret"), "the quotes are no part of the secret")
+        assertEquals("'open\"", config.get("security.mixed"), "two different quotes enclose nothing")
+        assertEquals(listOf("a:1", "b:2"), config.getList("cluster.peers"), "an item is trimmed inside its quotes too")
+    }
+
+    @Test
     fun aLineThatIsNoAssignment_isSkipped() {
         val config = configOf("[server]\n= 5\njust words\nport = 1\n")
 
@@ -106,13 +123,15 @@ class AppConfigTest {
     }
 
     @Test
-    fun aList_isReadFromOneLine_andAValueOutsideBracketsIsAListOfOne() {
+    fun aList_isReadFromOneLine_withOrWithoutBrackets_inEitherQuotes() {
         val config = configOf(
             """
             [cluster]
             peers = [ "ws://a:1/cluster", "ws://b:2/cluster" ,, "" ]
             one = "ws://only:1/cluster"
             bare = [a, b]
+            commas = "https://a.example, https://b.example"
+            single = ['x', "y"]
             none = []
             """.trimIndent(),
         )
@@ -120,6 +139,8 @@ class AppConfigTest {
         assertEquals(listOf("ws://a:1/cluster", "ws://b:2/cluster"), config.getList("cluster.peers"), "empty items are left out")
         assertEquals(listOf("ws://only:1/cluster"), config.getList("cluster.one"))
         assertEquals(listOf("a", "b"), config.getList("cluster.bare"))
+        assertEquals(listOf("https://a.example", "https://b.example"), config.getList("cluster.commas"))
+        assertEquals(listOf("x", "y"), config.getList("cluster.single"))
         assertEquals(emptyList(), config.getList("cluster.none"))
         assertEquals(emptyList(), config.getList("cluster.missing"))
     }
@@ -145,13 +166,20 @@ class AppConfigTest {
     }
 
     @Test
-    fun withoutAFile_everythingTakesItsDefault() {
+    fun withoutAFile_theConfigurationIsRefused_namingIt() {
         val missing = Files.createTempDirectory("no-config").resolve("application.toml")
 
-        val config = AppConfig.load(missing)
+        val refused = kotlin.test.assertFailsWith<IllegalStateException> { AppConfig.load(missing) }
 
-        assertEquals(8080, config.getInt("server.port", 8080))
-        assertEquals(emptyList(), config.getList("cluster.peers"))
-        assertNull(AppConfig.empty().get("server.port"))
+        assertEquals("Configuration file not found: ${missing.toAbsolutePath().normalize()}", refused.message)
+        assertNull(AppConfig.empty().get("server.port"), "a configuration made in the code still takes the defaults")
+    }
+
+    @Test
+    fun aFileThatCannotBeRead_fails_insteadOfTakingTheDefaults() {
+        // a folder where the file should be: it exists, and it cannot be read as one
+        val unreadable = Files.createDirectory(Files.createTempDirectory("bad-config").resolve("application.toml"))
+
+        kotlin.test.assertFailsWith<java.io.UncheckedIOException> { AppConfig.load(unreadable) }
     }
 }

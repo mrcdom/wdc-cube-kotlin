@@ -1,0 +1,49 @@
+{
+  "description": "A step whose progress made its entry ends when the socket drops: its request goes again, and the next step's address is a new entry, not the place of that one. Two steps the user takes before the first is answered are two: the answer to the first ends its step, and the second makes its own entry.",
+  "steps": [
+    { "start": { "hash": "opened" } },
+    { "expectSent": { "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "start?sign=a" } },
+    { "expectAddress": { "hash": "start?sign=a", "entries": 0 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:product", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${start}", "uri": "product?sign=p" } },
+    { "expectAddress": { "hash": "product?sign=p", "entries": 1 } },
+
+    { "closeSocket": 1006 },
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": "${start}", "newPage": false, "protocol": 2 } },
+    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 2, "uri": "product?sign=p" } },
+    { "expectSent": { "requestId": "${product}", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${product}", "uri": "product?sign=p" } },
+    { "expectAddress": { "hash": "product?sign=p", "entries": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:cart", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${product}", "uri": "cart?sign=c" } },
+    { "expectAddress": { "hash": "cart?sign=c", "entries": 2 } },
+    { "receive": { "requestId": "${cart}", "uri": "cart?sign=c" } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:first", "event": ["c0ffee000001:1:1"] } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 2 } },
+    { "expectSent": { "requestId": "$capture:second", "event": ["c0ffee000001:1:2"] } },
+    { "receive": { "requestId": "${first}", "uri": "first?sign=f" } },
+    { "expectAddress": { "hash": "first?sign=f", "entries": 3 } },
+    { "receive": { "requestId": "${second}", "uri": "second?sign=s" } },
+    { "expectAddress": { "hash": "second?sign=s", "entries": 4 } }
+  ]
+}

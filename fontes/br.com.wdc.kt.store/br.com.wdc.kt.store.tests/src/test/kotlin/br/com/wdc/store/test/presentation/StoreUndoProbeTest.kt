@@ -29,8 +29,7 @@ class StoreUndoProbeTest : BasePresentationTest() {
         val root = app.getRootView()!!
         val login = LoginViewMock.cast(root.contentView)
         login.scope.userName = "admin"
-        login.scope.password = "admin"
-        login.scope.onEnter()
+        login.scope.onEnter(login.scope.userName, "admin")
 
         RestrictedViewMock.cast(root.contentView).getProductsPanelScope().onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
         ProductViewMock.cast(RestrictedViewMock.cast(root.contentView).contentView).scope.onAddToCart(1)

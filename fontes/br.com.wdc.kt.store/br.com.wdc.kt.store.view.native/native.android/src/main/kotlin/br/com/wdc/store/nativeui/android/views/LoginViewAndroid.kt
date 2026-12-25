@@ -1,6 +1,6 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonAppName
+import br.com.wdc.store.i18n.appName
 import br.com.wdc.store.i18n.loginPassword
 import br.com.wdc.store.i18n.loginSignIn
 import br.com.wdc.store.i18n.loginSubtitle
@@ -17,10 +17,10 @@ import android.widget.*
 import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 
-class LoginViewAndroid(app: AndroidNativeRootPresenter, scope: LoginScope) : AbstractViewAndroid<LoginScope>("login-view", app, scope) {
+class LoginViewAndroid(app: AndroidNativeStoreApplication, scope: LoginScope) : AbstractViewAndroid<LoginScope>("login-view", app, scope) {
 
     private lateinit var userField: EditText
     private lateinit var passwordField: EditText
@@ -99,7 +99,7 @@ class LoginViewAndroid(app: AndroidNativeRootPresenter, scope: LoginScope) : Abs
                         }
                     }) {
                         textView {
-                            text = messages.commonAppName()
+                            text = messages.appName()
                             textSize = StoreTokens.FontSize.Display.toFloat()
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(StoreColors.OnSurface)
@@ -212,9 +212,7 @@ class LoginViewAndroid(app: AndroidNativeRootPresenter, scope: LoginScope) : Abs
 
     private fun performLogin() {
         safeAction("login") {
-            scope.setSilently(scope::userName, userField.text.toString())
-            scope.setSilently(scope::password, passwordField.text.toString())
-            scope.onEnter()
+            scope.onEnter(userField.text.toString(), passwordField.text.toString())
         }
     }
 }

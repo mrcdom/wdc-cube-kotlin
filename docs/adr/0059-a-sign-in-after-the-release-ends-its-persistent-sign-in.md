@@ -1,7 +1,7 @@
 # 0059. A sign-in that ends after the release ends its persistent sign-in
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0057](0057-a-released-application-ends-its-session.md) (what a sign-in that ends after the release leaves); follows the Java framework, whose `StoreSession` ends the persistent sign-in of a sign-in that ends after `close()`
+- **Status:** Accepted. Amends [0057](0057-a-released-application-ends-its-session.md) (what a sign-in that ends after the release leaves)
 
 ## Context
 
@@ -17,7 +17,7 @@ Nothing is left to use that token. In the remote view, the host can no longer se
 
 **A resume keeps the client's token.** A resume makes no persistent token (`signedIn.persistentToken` is `null`), so only its session ends, and the token it resumed with stays good on both sides, for the next run.
 
-**A server that cannot prove it holds the credentials ends the persistent sign-in too.** `StoreSession.signIn` already signed out the session of such a sign-in; it now passes its persistent token as well (`quietlySignOut(refreshToken, persistentToken)`), since the client throws both away. The Java framework does the same.
+**A server that cannot prove it holds the credentials ends the persistent sign-in too.** `StoreSession.signIn` already signed out the session of such a sign-in; it now passes its persistent token as well (`quietlySignOut(refreshToken, persistentToken)`), since the client throws both away.
 
 **The released application no longer opens the Home.** With no subject kept, the login's way to the Home stops at the guards and stays on the login: nothing reports a failed Home for a sign-in the release ended.
 
@@ -31,5 +31,5 @@ Nothing is left to use that token. In the remote view, the host can no longer se
 
 ## Rejected
 
-- **Revoke only in the remote view**, where the token cannot reach the client. The desktop and Android would keep a token made by a sign-in the user left on its way; the same rule everywhere, as in Java, is simpler.
+- **Revoke only in the remote view**, where the token cannot reach the client. The desktop and Android would keep a token made by a sign-in the user left on its way; the same rule everywhere is simpler.
 - **Keep it, as in 0057.** A token held by no one would stay good on the server for 30 days.

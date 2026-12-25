@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.fault
 
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
@@ -14,11 +15,11 @@ import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.test.hostile.HostileJson
 import br.com.wdc.store.test.util.HostErrorLog
+import br.com.wdc.store.test.util.REMOTE_APPS
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import io.javalin.Javalin
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -27,12 +28,12 @@ import io.kotest.property.arbitrary.enum
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
-import kotlin.test.fail
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
 
 /**
  * A signed-in user opens a product, adds it to the cart and buys it, while the connection drops right after a step is
@@ -44,6 +45,14 @@ import org.junit.jupiter.api.extension.RegisterExtension
 class RemoteChannelFaultProperties {
 
     companion object {
+        private val limitBefore = StoreConfig.authRequestsPerMinute
+
+        init {
+            // without the per-address limit: the remote view's sign-ins count against its client's address, and the
+            // suites of one run all sign in from this machine's
+            StoreConfig.Internals.setAuthRequestsPerMinute(0)
+        }
+
         private val env = TestEnvironment("wedocode-store-fault-remote-channel")
 
         @JvmField
@@ -56,17 +65,18 @@ class RemoteChannelFaultProperties {
         @JvmStatic
         @BeforeAll
         fun startHost() {
-            host = Javalin.create { config -> DispatcherController.configure(config, RemoteRootPresenter.REGISTRY) }.start("127.0.0.1", 0)
+            host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             // as in the backend: what changes outside a request (a load off the turn) is pushed
-            RemoteRootPresenter.REGISTRY.startFlushing()
+            REMOTE_APPS.startFlushing()
             errors.start()
         }
 
         @JvmStatic
         @AfterAll
         fun stopHost() {
+            StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             errors.stop()
-            RemoteRootPresenter.REGISTRY.stopFlushing()
+            REMOTE_APPS.stopFlushing()
             host.stop()
         }
     }
@@ -92,13 +102,13 @@ class RemoteChannelFaultProperties {
         try {
             client.hello()
             client.send("""{"requestId":0,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-            val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
-            // signed in, the session outlives its connection (an anonymous one goes with it)
-            val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}"""
+            val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
+            // signed in, the session outlives its connection (an anonymous one waits only a moment for it)
+            val signIn = """{"requestId":1,"event":["$login:1"],"$login":{"p.userName":"jdoe","p.password":"${client.cipher("jdoe")}"}}"""
             client.send(signIn)
-            client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
+            client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
             // and its products, which come off the turn after it (ADR 0050): a later push names the last request too
-            if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
+            if (!client.awaitField(ProductsPanelScope.CLASS_ID, "products")) fail("the products never came: ${errors.take()}")
             // the host ran both (the test sees it); the page is taken to have lost every answer with its socket
             client.close()
 
@@ -112,12 +122,15 @@ class RemoteChannelFaultProperties {
             // a request that runs is always answered: sent again, this one is not (the password, ciphered for the
             // socket that dropped, would not even decipher on this one)
             client.send(signIn)
-            client.answerTo(requestId = 1, seconds = 1)?.let { fail("the request ran again: $it") }
+            // what the page keeps comes again, as to a page that kept nothing (ADR 0114): that is no answer to it
+            generateSequence { client.answerTo(requestId = 1, seconds = 1) }
+                .firstOrNull { message -> message.keySet().any { it != "requestId" && it != "storage" } }
+                ?.let { fail("the request ran again: $it") }
             val logged = errors.take()
             if (logged.isNotEmpty()) fail("the host logged errors: $logged")
         } finally {
             client.close()
-            RemoteRootPresenter.REGISTRY.get(sessionId)?.release()
+            REMOTE_APPS.get(sessionId)?.release()
         }
     }
 
@@ -145,18 +158,18 @@ class RemoteChannelFaultProperties {
                     client.hello()
                     var requestId = 0L
                     client.send("""{"requestId":$requestId,"event":["$BROWSER:-1"],"$BROWSER":{"p.path":""}}""")
-                    val login = client.awaitView(LoginScope.VID) ?: fail("the login never came")
+                    val login = client.awaitView(LoginScope.CLASS_ID) ?: fail("the login never came")
                     requestId++
                     client.send(
-                        """{"requestId":$requestId,"event":["$login:1"],"$login":{"userName":"fulano","password":"${client.cipher("fulano")}"}}""",
+                        """{"requestId":$requestId,"event":["$login:1"],"$login":{"p.userName":"jdoe","p.password":"${client.cipher("jdoe")}"}}""",
                     )
-                    client.awaitView(ProductsPanelScope.VID) ?: fail("the home never came: ${errors.take()}")
-                    if (!client.awaitField(ProductsPanelScope.VID, "products")) fail("the products never came: ${errors.take()}")
+                    client.awaitView(ProductsPanelScope.CLASS_ID) ?: fail("the home never came: ${errors.take()}")
+                    if (!client.awaitField(ProductsPanelScope.CLASS_ID, "products")) fail("the products never came: ${errors.take()}")
 
                     val steps = listOf(
-                        Step("open the product", ProductsPanelScope.VID, 1, """{"p.productId":$productId}""", ProductScope.VID),
-                        Step("add $quantity to the cart", ProductScope.VID, 2, """{"p.quantity":$quantity}""", CartScope.VID),
-                        Step("buy", CartScope.VID, 1, "{}", ReceiptScope.VID),
+                        Step("open the product", ProductsPanelScope.CLASS_ID, 1, """{"p.productId":$productId}""", ProductScope.CLASS_ID),
+                        Step("add $quantity to the cart", ProductScope.CLASS_ID, 2, """{"p.quantity":$quantity}""", CartScope.CLASS_ID),
+                        Step("buy", CartScope.CLASS_ID, 1, "{}", ReceiptScope.CLASS_ID),
                     )
                     for ((i, step) in steps.withIndex()) {
                         val drop = drops[i]
@@ -198,7 +211,7 @@ class RemoteChannelFaultProperties {
                     if (problems.isNotEmpty()) fail(problems.joinToString("\n") + "\nsteps: $story")
                 } finally {
                     client.close()
-                    RemoteRootPresenter.REGISTRY.get(sessionId)?.release()
+                    REMOTE_APPS.get(sessionId)?.release()
                 }
             }
         }

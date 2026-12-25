@@ -11,7 +11,7 @@ import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseInfo
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
@@ -27,7 +27,7 @@ import kotlin.math.max
  * Uses ListSlot with PurchaseCardView sub-views for efficient recycling.
  */
 @OptIn(ExperimentalForeignApi::class)
-class PurchasesPanelViewIos(app: IosNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchases-panel-view", app, scope) {
+class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchases-panel-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var stackView: UIStackView
@@ -61,7 +61,7 @@ class PurchasesPanelViewIos(app: IosNativeRootPresenter, scope: PurchasesPanelSc
             ))
         }) {
             label {
-                text = messages.purchasesTitle()
+                text = messages.homeHistory()
                 font = UIFont.boldSystemFontOfSize(17.0)
                 textColor = StoreColors.OnSurface
                 NSLayoutConstraint.activateConstraints(listOf(
@@ -164,7 +164,7 @@ class PurchasesPanelViewIos(app: IosNativeRootPresenter, scope: PurchasesPanelSc
         }
 
         emptyLabel = label {
-            text = messages.purchasesEmpty()
+            text = messages.homeNoPurchases()
             font = UIFont.systemFontOfSize(FontSize.BodyLarge.pt)
             textColor = StoreColors.OnSurfaceVariant
             textAlignment = UIK.TextAlignCenter
@@ -224,13 +224,13 @@ class PurchasesPanelViewIos(app: IosNativeRootPresenter, scope: PurchasesPanelSc
             lastPage = page
             lastTotalCount = totalCount
             paginationContainer.hidden = totalPages <= 1
-            pageLabel.text = messages.purchasesPageOf(
+            pageLabel.text = messages.homePageOf(
                 page = page + 1,
                 pages = totalPages,
             )
             prevButton.enabled = page > 0
             nextButton.enabled = page < totalPages - 1
-            headerBadge.text = if (totalCount == 1) messages.commonItemCountOne(count = totalCount) else messages.commonItemCountOther(count = totalCount)
+            headerBadge.text = if (totalCount == 1) messages.homeItemCountOne(count = totalCount) else messages.homeItemCountOther(count = totalCount)
         }
     }
 
@@ -266,7 +266,7 @@ private class PurchasesPanelActions(private val view: PurchasesPanelViewIos) : N
 // --- Item sub-view: PurchaseCardView ---
 
 @OptIn(ExperimentalForeignApi::class)
-private class PurchaseCardView(app: IosNativeRootPresenter, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchase-card", app, scope) {
+private class PurchaseCardView(app: IosNativeStoreApplication, scope: PurchasesPanelScope) : AbstractViewIos<PurchasesPanelScope>("purchase-card", app, scope) {
 
     private lateinit var dateLabel: UILabel
     private lateinit var totalLabel: UILabel

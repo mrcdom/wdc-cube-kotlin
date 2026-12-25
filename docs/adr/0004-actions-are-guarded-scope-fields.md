@@ -1,7 +1,7 @@
 # 0004. Actions are guarded fields of the scope, run one at a time
 
 - **Date:** 2026-11-24 (actions as fields); 2026-11-25 (one at a time)
-- **Status:** Accepted; waiting for the user without holding the turn: [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md)
+- **Status:** Accepted; waiting for the user without holding the turn: [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0073](0073-events-are-declared-by-the-scope.md): the scope declares each event, with its code and values (`val onBuy = event(1)`), and the presenter binds it (`scope.onBuy.bind { onBuy() }`); the guard is unchanged
 
 ## Context
 

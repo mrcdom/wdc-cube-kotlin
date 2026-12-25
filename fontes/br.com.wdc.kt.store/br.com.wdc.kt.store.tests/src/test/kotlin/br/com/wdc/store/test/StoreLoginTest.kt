@@ -1,5 +1,8 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
@@ -31,15 +34,14 @@ class StoreLoginTest : BasePresentationTest() {
 
         var loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "unrecognized password"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "unrecognized password")
 
         // Check if it keeps bean login view
         loginView = LoginViewMock.cast(rootView.contentView)
         assertTrue(loginView.scope.error?.code == 1, "The user should not have been validated")
     }
 
-    /** A remote view sends what the user typed by sync, the password ciphered; the presenter deciphers it. */
+    /** A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers it. */
     @Test
     fun testLoginFromARemoteView() = runBlocking {
         LoginKeys(app).flip()
@@ -47,8 +49,7 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.sync(mapOf("userName" to "admin", "password" to ciphered))
-        loginView.scope.dispatch(1, emptyMap())
+        loginView.scope.dispatch(1, mapOf("p.userName" to "admin", "p.password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)
@@ -62,11 +63,32 @@ class StoreLoginTest : BasePresentationTest() {
         val rootView = app.getRootView()!!
         val loginView = LoginViewMock.cast(rootView.contentView)
         val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
-        loginView.scope.sync(mapOf("userName" to " Admin ", "password" to ciphered))
-        loginView.scope.dispatch(1, emptyMap())
+        loginView.scope.dispatch(1, mapOf("p.userName" to " Admin ", "p.password" to ciphered))
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
         assertEquals("John Smith", restrictedView.scope.nickName)
+    }
+
+    @Test
+    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runBlocking {
+        LoginKeys(app).flip()
+
+        val rootView = app.getRootView()!!
+        val loginView = LoginViewMock.cast(rootView.contentView)
+        val ciphered = Base64.getEncoder().encodeToString("admin".toByteArray())
+        // U+00A0, as a page pasted from elsewhere may carry: trimmed like any space
+        loginView.scope.dispatch(1, mapOf("p.userName" to "\u00A0Admin\u00A0", "p.password" to ciphered))
+        assertEquals("John Smith", RestrictedViewMock.cast(rootView.contentView).scope.nickName)
+    }
+
+    @Test
+    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runBlocking {
+        LoginKeys(app).flip()
+
+        val rootView = app.getRootView()!!
+        val loginView = LoginViewMock.cast(rootView.contentView)
+        loginView.scope.onEnter("\u00A0\u00A0", "admin")
+        assertEquals(1, LoginViewMock.cast(rootView.contentView).scope.error?.code, "refused before the call, as blank")
     }
 
     @Test
@@ -77,8 +99,7 @@ class StoreLoginTest : BasePresentationTest() {
 
         val loginView = LoginViewMock.cast(rootView.contentView)
         loginView.scope.userName = "admin"
-        loginView.scope.password = "admin"
-        loginView.scope.onEnter()
+        loginView.scope.onEnter(loginView.scope.userName, "admin")
 
         val restrictedView = RestrictedViewMock.cast(rootView.contentView)
 
@@ -121,9 +142,27 @@ class StoreLoginTest : BasePresentationTest() {
 
         // in name order; the description is outside the panel's projection, so it does not come (null, not "unknown")
         assertEquals(
-            listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.FLASH_DRIVE_2GB_ID, DBReset.WILSON_BALL_ID),
+            listOf(DBReset.FLASH_DRIVE_2GB_ID, DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID, DBReset.WILSON_BALL_ID),
             productsState.products!!.map { it.id },
         )
         assertTrue(productsState.products!!.all { it.description == null })
     }
+
+    @Test
+    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runBlocking {
+        LoginKeys(app).flip()
+        val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
+
+        val real = app.actions
+        app.actions = object : ActionRunner {
+            override suspend fun <O> run(action: ApiAction<O>): O =
+                if (action is SignInChallenge) throw BrokenMachine() else real.run(action)
+        }
+        assertThrows(BrokenMachine::class.java) { runBlocking { loginView.scope.onEnter("admin", "admin") } }
+
+        assertFalse(loginView.scope.loading, "the fields are enabled again")
+        assertNull(app.subject)
+    }
+
+    private class BrokenMachine : Error("broken")
 }

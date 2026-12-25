@@ -10,16 +10,12 @@ import kotlin.test.assertNull
 
 class SecurityHeadersTest {
 
-    private val noCache = mapOf(
-        "Cache-Control" to "no-cache, no-store, max-age=0, must-revalidate",
-        "Pragma" to "no-cache",
-        "Expires" to "0",
-    )
+    private val noCache = mapOf("Cache-Control" to "no-store")
 
     private val security = mapOf(
         "X-Content-Type-Options" to "nosniff",
         "X-Frame-Options" to "DENY",
-        "X-XSS-Protection" to "1; mode=block",
+        "Referrer-Policy" to "no-referrer",
     )
 
     private fun api(block: RestApi.Builder.() -> Unit) = RestApi {
@@ -86,7 +82,7 @@ class SecurityHeadersTest {
                 "OPTIONS", "/plain",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
             assertAll(preflight, all)
         }
@@ -99,8 +95,32 @@ class SecurityHeadersTest {
                 "OPTIONS", "/plain",
                 extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
             )
-            assertEquals(200, preflight.status)
+            assertEquals(204, preflight.status)
             assertAll(preflight, noCache + security)
+        }
+    }
+
+    @Test
+    fun preflight_answeredByACorsTheHostInstalled_carriesTheSix_onTheRoutesOfTheApi() {
+        // the host answers CORS for the whole server, as a backend that serves pages and an API does
+        RestTestServer(api { securityHeaders() }) { config -> Cors.install(config) { anyOrigin() } }.use { server ->
+            val preflight = server.client().send(
+                "OPTIONS", "/plain",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
+            assertAll(preflight, noCache + security)
+        }
+    }
+
+    @Test
+    fun withNoCorsAnywhere_aPreflightShapedRequestToAnUnknownPath_isAnUnknownRequest() {
+        RestTestServer(api { handleUnmatched = true; securityHeaders() }).use { server ->
+            val answer = server.client().send(
+                "OPTIONS", "/nowhere",
+                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
+            )
+            assertEquals(404, answer.status)
         }
     }
 
@@ -121,12 +141,11 @@ class SecurityHeadersTest {
     }
 
     @Test
-    fun routeWithItsOwnCacheControl_keepsIt_withoutPragmaOrExpires() {
+    fun routeWithItsOwnCacheControl_keepsIt() {
         RestTestServer(api { securityHeaders() }).use { server ->
             for ((path, value) in listOf("/cached" to "public, max-age=60", "/cached-response" to "max-age=10")) {
                 val response = server.client().get(path)
                 assertEquals(value, response.header("Cache-Control"), path)
-                assertNone(response, listOf("Pragma", "Expires"))
                 assertAll(response, security)
             }
         }
@@ -138,14 +157,14 @@ class SecurityHeadersTest {
             securityHeaders {
                 noCache = false
                 headers["X-Frame-Options"] = "SAMEORIGIN"
-                headers -= "X-XSS-Protection"
+                headers -= "Referrer-Policy"
                 headers["Strict-Transport-Security"] = "max-age=31536000"
             }
         }
         RestTestServer(api).use { server ->
             val response = server.client().get("/plain")
             assertAll(response, mapOf("X-Content-Type-Options" to "nosniff", "X-Frame-Options" to "SAMEORIGIN", "Strict-Transport-Security" to "max-age=31536000"))
-            assertNone(response, noCache.keys + "X-XSS-Protection")
+            assertNone(response, noCache.keys + "Referrer-Policy")
         }
     }
 

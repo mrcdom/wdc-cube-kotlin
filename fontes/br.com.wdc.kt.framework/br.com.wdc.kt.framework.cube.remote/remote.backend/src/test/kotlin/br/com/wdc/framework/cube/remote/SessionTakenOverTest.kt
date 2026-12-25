@@ -22,7 +22,7 @@ class SessionTakenOverTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::TestRemoteApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
 
     private val ids = mutableListOf<String>()
 
@@ -38,7 +38,7 @@ class SessionTakenOverTest {
 
         newApp("told-once")
         newApp("told-once")
-        listening.close()
+        listening.remove()
         newApp("not-told")
 
         assertEquals(listOf("told-once"), created)
@@ -55,6 +55,7 @@ class SessionTakenOverTest {
     fun aSessionWithASocket_isKept() {
         val app = newApp("connected")
         app.remote.wsSession = object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {}
         }
         assertFalse(registry.releaseIdle("connected"))
@@ -69,12 +70,16 @@ class SessionTakenOverTest {
     @Test
     fun aSessionMadeHere_isToldAsSoonAsItIsMade_andNotWhenItIsOnlyFound() {
         val created = ArrayList<String>()
-        registry.onCreated { created += it }.use {
-            newApp("told-at-once")
-            assertEquals(listOf("told-at-once"), created)
+        registry.onCreated { created += it }.let { listening ->
+            try {
+                newApp("told-at-once")
+                assertEquals(listOf("told-at-once"), created)
 
-            newApp("told-at-once")
-            assertEquals(listOf("told-at-once"), created)
+                newApp("told-at-once")
+                assertEquals(listOf("told-at-once"), created)
+                    } finally {
+                listening.remove()
+            }
         }
     }
 
@@ -95,13 +100,13 @@ class RegistryMessagesTest {
 
     @Test
     fun eachMessageHandled_isToldToTheListeners_untilTheyStop() {
-        val registry = RemoteApplicationRegistry(::TestRemoteApplication)
+        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
         val told = ArrayList<Pair<Long, Boolean>>()
         val listening = registry.onMessage { nanos, failed -> told += nanos to failed }
 
         registry.messageHandled(nanos = 5, failed = false)
         registry.messageHandled(nanos = 7, failed = true)
-        listening.close()
+        listening.remove()
         registry.messageHandled(nanos = 9, failed = false)
 
         assertEquals(listOf(5L to false, 7L to true), told)

@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.schema
 
 import br.com.wdc.store.scripts.sgbd.DBCreate
+import br.com.wdc.store.scripts.sgbd.Migration
 import br.com.wdc.store.scripts.sgbd.MigrationRunner
 import br.com.wdc.store.test.util.TestDatabase
 import java.sql.Connection
@@ -18,16 +19,20 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 /** A step that writes a row and then, when told to, fails: what a data conversion interrupted halfway looks like. */
-class Migration_Test_WritesThenFails(private val connection: Connection, var fail: Boolean) {
-    fun step01_writeARow() {
+class Migration_Test_WritesThenFails(private val connection: Connection, var fail: Boolean) : Migration {
+    override fun steps() = listOf(Migration.step("step01_writeARow") { step01_writeARow() })
+
+    private fun step01_writeARow() {
         connection.createStatement().use { it.executeUpdate("INSERT INTO T_RUNNER_PROBE (NOTE) VALUES ('converted')") }
         if (fail) throw SQLException("interrupted halfway (test)")
     }
 }
 
 /** A step that tells when it starts and waits for leave to go on, so a test can hold it while another runner arrives. */
-class Migration_Test_Held(private val connection: Connection, private val entered: AtomicInteger, private val goOn: () -> Unit) {
-    fun step01_writeARow() {
+class Migration_Test_Held(private val connection: Connection, private val entered: AtomicInteger, private val goOn: () -> Unit) : Migration {
+    override fun steps() = listOf(Migration.step("step01_writeARow") { step01_writeARow() })
+
+    private fun step01_writeARow() {
         entered.incrementAndGet()
         goOn()
         connection.createStatement().use { it.executeUpdate("INSERT INTO T_RUNNER_PROBE (NOTE) VALUES ('once')") }

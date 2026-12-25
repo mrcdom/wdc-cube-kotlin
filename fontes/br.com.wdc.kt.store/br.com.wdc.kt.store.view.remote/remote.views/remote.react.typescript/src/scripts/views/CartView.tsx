@@ -14,31 +14,22 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import RemoveIcon from '@mui/icons-material/Remove'
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart'
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import {
+  CartEmitter,
+  CartItemEmitter,
+  type CartItemState,
+  type CartState,
+} from '@root/generated/contract/presenter/restricted/cart/CartScope'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
-import { messages, translate, type ScopeError } from '@root/i18n'
-
-// :: Actions
-
-const ON_BUY = 1
-const ON_OPEN_PRODUCTS = 3
-
-// row actions, sent by each row on its own view
-const ON_REMOVE = 1
-const ON_MODIFY_QUANTITY = 2
+import { messages, translate } from '@root/i18n'
 
 // :: View
 
-export type CartScope = {
-  /** one view per row, each with its own scope */
-  rowsViewIds?: string[]
-  /** computed on the server */
-  total?: number
-  error?: ScopeError
-}
+class CartViewClass extends BaseViewClass<ViewProps, CartState> {
+  readonly send = new CartEmitter(this)
 
-class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
   override render() {
     const { scope } = this
     const rowsViewIds = scope.rowsViewIds ?? []
@@ -103,7 +94,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
               <Divider sx={{ mt: 1, mb: 1 }} />
               <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
                 <Typography variant="subtitle1" sx={{ color: Colors.OnSurfaceVariant }}>
-                  {messages.text('common.total')}
+                  {messages.text('cart.total')}
                 </Typography>
                 <Box sx={{ bgcolor: Colors.PriceBackground, borderRadius: '10px', px: 1.75, py: 0.75 }}>
                   <Typography variant="h6" sx={{ fontWeight: 'bold', fontSize: 22, color: Colors.PriceColor }}>
@@ -122,7 +113,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
               sx={{ borderRadius: toPx(StoreTokens.radius.md), height: 48, textTransform: 'none' }}
               startIcon={<ArrowBackIcon />}
             >
-              {messages.text('common.continueShopping')}
+              {messages.text('cart.continueShopping')}
             </Button>
             {rowsViewIds.length > 0 && (
               <Button
@@ -137,7 +128,7 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
                   bgcolor: Colors.PriceColor,
                 }}
               >
-                {messages.text('cart.buy')}
+                {messages.text('cart.checkout')}
               </Button>
             )}
           </Stack>
@@ -149,28 +140,21 @@ class CartViewClass extends BaseViewClass<ViewProps, CartScope> {
   // :: Emissors
 
   readonly emitClickFinalizar = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_BUY)
+    this.send.onBuy()
   }
 
   readonly emitClickVoltar = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_OPEN_PRODUCTS)
+    this.send.onOpenProducts()
   }
 }
 
-export default BaseViewClass.FC(CartViewClass, '7eb485e5f843')
+export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)
 
 // :: CartItemView: one row of the cart, a view of its own
 
-export type CartItemScope = {
-  productId: number
-  name?: string
-  price: number
-  quantity: number
-}
+class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
+  readonly send = new CartItemEmitter(this)
 
-class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   override render() {
     const { scope } = this
 
@@ -188,7 +172,7 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
                 {scope.name}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: StoreTokens.fontWeight.medium, color: Colors.PriceColor }}>
-                ${NumberUtils.format(scope.price)}
+                ${NumberUtils.format(scope.price ?? 0)}
               </Typography>
             </Box>
 
@@ -238,22 +222,19 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemScope> {
   }
 
   readonly emitRemove = () => {
-    bridge.submit(this.vsid, ON_REMOVE)
+    this.send.onRemove()
   }
 
   readonly emitIncrement = () => {
-    const { vsid, scope } = this
-    bridge.setFormField(vsid, 'p.quantity', scope.quantity + 1)
-    bridge.submit(vsid, ON_MODIFY_QUANTITY)
+    this.send.onModifyQuantity((this.scope.quantity ?? 0) + 1)
   }
 
   readonly emitDecrement = () => {
-    const { vsid, scope } = this
-    if (scope.quantity > 1) {
-      bridge.setFormField(vsid, 'p.quantity', scope.quantity - 1)
-      bridge.submit(vsid, ON_MODIFY_QUANTITY)
+    const quantity = this.scope.quantity ?? 0
+    if (quantity > 1) {
+      this.send.onModifyQuantity(quantity - 1)
     }
   }
 }
 
-export const CartItemView = BaseViewClass.FC(CartItemViewClass, '5d9e3c7a1f42')
+export const CartItemView = BaseViewClass.FC(CartItemViewClass, CartItemEmitter.CLASS_ID)

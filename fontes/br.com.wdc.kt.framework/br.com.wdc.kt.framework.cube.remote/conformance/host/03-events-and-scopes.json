@@ -2,38 +2,38 @@
   "description": "Events and form data change the scopes, and the answer carries only the views that changed. The same event twice in one message runs once. A view created while answering goes out in the same answer; a view no longer referred to goes out in releasedViews. A request with an event is answered even when its action changed nothing — with its id alone —, once: sent again, it gets no answer.",
   "steps": [
     {
-      "send": { "requestId": -1, "ping": true, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
       "expect": { "scopes": "$absent" }
     },
     {
       "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
       "expect": {
         "requestId": 0,
-        "scopes": [{ "id": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "id": "${counter}", "count": 0 }]
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
       }
     },
     {
       "send": { "requestId": 1, "event": ["${counter}:1"] },
-      "expect": { "requestId": 1, "scopes": [{ "id": "${counter}", "count": 1 }], "releasedViews": "$absent" }
+      "expect": { "requestId": 1, "scopes": [{ "#": "${counter}", "count": 1 }], "releasedViews": "$absent" }
     },
     {
       "send": { "requestId": 2, "event": ["${counter}:1", "${counter}:1"] },
-      "expect": { "requestId": 2, "scopes": [{ "id": "${counter}", "count": 2 }] }
+      "expect": { "requestId": 2, "scopes": [{ "#": "${counter}", "count": 2 }] }
     },
     {
       "send": { "requestId": 3, "event": ["${counter}:2"], "${counter}": { "p.label": "first" } },
       "expect": {
         "requestId": 3,
-        "scopes": [{ "id": "${counter}", "rowsViewIds": ["$capture:row"] }, { "id": "${row}", "label": "first" }]
+        "scopes": [{ "#": "${counter}", "rowsViewIds": ["$capture:row"] }, { "#": "${row}", "label": "first" }]
       }
     },
     {
       "send": { "requestId": 4, "event": ["${row}:1"] },
-      "expect": { "requestId": 4, "scopes": [{ "id": "${counter}", "rowsViewIds": [] }], "releasedViews": ["${row}"] }
+      "expect": { "requestId": 4, "scopes": [{ "#": "${counter}", "rowsViewIds": [] }], "releasedViews": ["${row}"] }
     },
     {
       "send": { "requestId": 5, "event": ["7b32e816a191:0:2"] },
-      "expect": { "requestId": 5, "ping": "$absent", "scopes": "$absent", "releasedViews": "$absent" }
+      "expect": { "requestId": 5, "scopes": "$absent", "releasedViews": "$absent" }
     },
     { "send": { "requestId": 5, "event": ["7b32e816a191:0:2"] }, "expectNothing": true }
   ]

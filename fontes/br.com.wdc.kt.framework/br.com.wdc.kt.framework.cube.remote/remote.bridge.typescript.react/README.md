@@ -7,7 +7,7 @@ It knows nothing about any application: which views exist, how they look and wha
 The package name is `wdc-cube-remote-bridge-react`, on npm from 0.5.0, with the framework's version:
 
 ```bash
-npm install wdc-cube-remote-bridge-react wdc-cube-remote-bridge react history
+npm install wdc-cube-remote-bridge-react wdc-cube-remote-bridge react
 ```
 
 It ships as ES modules with their types; its peers are `react` and `wdc-cube-remote-bridge`. Importing it does nothing by itself: the bridge object makes its coordinator on first use, in the browser. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below).
@@ -18,14 +18,17 @@ It ships as ES modules with their types; its peers are `react` and `wdc-cube-rem
 src/
   index.tsx        # Public entry: the bridge object, the classes and types, and what a shell needs from the client
   Bridge.tsx       # The bridge object (default export): the API views and shells call; makes the coordinator on first use
-  ReactViews.ts    # The view factories by view id, and the hooks behind bindView and holdView
+  ReactViews.ts    # The view factories by view id, and the hook behind bindView
   ViewClasses.tsx  # BaseViewClass and BasePanelClass: views and panels written as classes
   types.ts         # ViewProps, ViewComponent, IViewFactory
+test/
+  reactViews.test.ts  # bindView and the collector, with React's hooks stood in for
+vitest.config.ts   # jsdom
 ```
 
 ## Integrating it in a React shell
 
-From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`, whose own peer is `history`. All of them resolve in the shell. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
+From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-remote-bridge`. React resolves in the shell, and the protocol client's own dependencies in its folder. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
 
 `package.json` of the shell (Parcel):
 
@@ -33,8 +36,7 @@ From source (as the WDC Store client does), the package's own `node_modules` are
 "alias": {
   "wdc-cube-remote-bridge-react": "<path to this folder>/src/index.tsx",
   "wdc-cube-remote-bridge": "<path to remote.bridge.typescript>/src/index.ts",
-  "react": "./node_modules/react",
-  "history": "./node_modules/history"
+  "react": "./node_modules/react"
 }
 ```
 
@@ -44,8 +46,7 @@ From source (as the WDC Store client does), the package's own `node_modules` are
 "paths": {
   "wdc-cube-remote-bridge-react": ["<path to this folder>/src/index.tsx"],
   "wdc-cube-remote-bridge": ["<path to remote.bridge.typescript>/src/index.ts"],
-  "react": ["./node_modules/@types/react"],
-  "history": ["./node_modules/history"]
+  "react": ["./node_modules/@types/react"]
 }
 ```
 
@@ -72,8 +73,8 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
   override render({ className }: ViewProps) {
     const { scope } = this
     // ... draw the scope; on submit:
-    // bridge.setFormField(this.vsid, 'userName', userName)
-    // bridge.setFormField(this.vsid, 'password', password, true)   // a secret: ciphered when it goes out
+    // bridge.setFormField(this.vsid, 'p.userName', userName)
+    // bridge.setSecretFormField(this.vsid, 'p.password', password)   // a secret: ciphered when it goes out
     // bridge.submit(this.vsid, ON_ENTER)
   }
 }
@@ -91,25 +92,22 @@ The default export, `bridge`:
 | `registerView(viewId, factory)` | Registers a view with a factory of your own |
 | `createBrowserView()` | The root element: the browser view, instance 0 |
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
-| `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, binding }` |
-| `holdView(vsid)` | Hook: keeps a view the component does not draw from being collected |
-| `setFormField(vsid, name, value, secret?)` | Queues a value for the next event of that view. A `secret` (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
+| `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, viewBinding }` |
+| `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event of that view. A secret one (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
-| `setStorageNamespace(namespace)` | The prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default). Call it before anything else uses the bridge: the coordinator, and the page's storage, are made at the first use, and a later call throws |
-| `setOutdatedMessage(text)` | The text shown in the browser's alert when the host refuses the protocol version (English by default) |
-| `setTakenOverMessage(text)` | The text shown in the browser's alert when another tab or window took this page's session over (English by default) |
-| `setInsecureMessage(text)` | The text shown in the browser's alert when the page has no Web Crypto (plain HTTP), which the session needs (English by default) |
+| `configure(storageNamespace?, options?)` | How the page's bridge is made, before anything else uses it: the prefix of the keys this page keeps in the browser's storage for the application, apart from another page's on the same origin (`''` by default), and `BridgeOptions` — the texts of the browser's alert when the host refuses the protocol version (`outdatedMessage`), when another tab or window took this page's session over (`takenOverMessage`) and when the browser cannot make the key pair of the connection (`insecureMessage`), English by default, and the channel's cryptography (`channelCrypto`). The coordinator, and the page's storage, are made at the first use, and a later call throws |
 | `connect()` | Reconnects now, without waiting for the backoff |
-| `onStart()` / `onStop()` | Opens the session and listens to the history / stops listening |
+| `isStopped()` | Whether the page stopped (out of date, taken over, the session unknown again, no key pair): the browser's alert `-1` is then the bridge's own text; otherwise it is the host's unexpected error, whose argument is the cause's message ([ADR 0083](../../../../docs/adr/0083-details-of-the-remote-host-and-clients.md)) |
+| `onStart()` / `onStop()` | Opens the session and listens to the browser's Back and Forward (`popstate`) / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 
-Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-remote-bridge`, `BROWSER_VID`, `ViewBinding` and the type `BrowserScope`.
+Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `OUTDATED_MESSAGE`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.
 
-The three texts are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
+The three texts of `configure` are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
 
-`bindView` sets the binding's `forceUpdate` to repaint the component and tells the client's collector when the view enters and leaves the screen; `holdView` holds and releases a view through the same collector. Everything else delegates to the client's `ScopeCoordinator`, of which the bridge creates one per page.
+`bindView` sets the binding's `forceUpdate` to repaint the component and tells the client's collector when the view enters and leaves the screen. Everything else delegates to the client's `ScopeCoordinator`, of which the bridge creates one per page.
 
 ## Commands
 
-`npm ci`, then `npm run build` (compiles the client, then `src/` to `lib/`), `npm run lint` (Oxlint, with the rules of React hooks) and `npm run format:check` (Prettier). The package has no tests of its own: the protocol is tested in the client (`npm test` there), and the bindings in the browser tests of the WDC Store (`br.com.wdc.kt.store.e2e`).
+`npm ci`, then `npm run build` (compiles the client, then `src/` to `lib/`), `npm run lint` (Oxlint, with the rules of React hooks) and `npm run format:check` (Prettier). `npm test` (Vitest, in jsdom, after building the client) binds views with React's hooks stood in for: a view the host released can't be bound again, and a view released while on screen goes when it leaves it (`test/reactViews.test.ts`). The protocol is tested in the client (`npm test` there), and the bindings in a real browser by the browser tests of the WDC Store (`br.com.wdc.kt.store.e2e`).

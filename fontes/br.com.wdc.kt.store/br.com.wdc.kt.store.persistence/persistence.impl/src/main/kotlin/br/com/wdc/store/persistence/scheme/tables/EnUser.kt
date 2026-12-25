@@ -6,7 +6,7 @@ package br.com.wdc.store.persistence.scheme.tables
 
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_USER
-import br.com.wdc.store.persistence.scheme.keys.UQ_USER_USERNAME_KEY
+import br.com.wdc.store.persistence.scheme.keys.UK_USER_LOGIN
 
 import kotlin.collections.Collection
 import kotlin.collections.List
@@ -84,7 +84,7 @@ open class EnUser(
     constructor(): this(DSL.name("EN_USER"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<Record> = PK_USER
-    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UQ_USER_USERNAME_KEY)
+    override fun getUniqueKeys(): List<UniqueKey<Record>> = listOf(UK_USER_LOGIN)
     override fun `as`(alias: String): EnUser = EnUser(DSL.name(alias), this)
     override fun `as`(alias: Name): EnUser = EnUser(alias, this)
     override fun `as`(alias: Table<*>): EnUser = EnUser(alias.unqualifiedName, this)

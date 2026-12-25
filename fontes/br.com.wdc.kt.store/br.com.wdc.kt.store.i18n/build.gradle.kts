@@ -1,4 +1,4 @@
-// The WDC Store's UI texts in every language, for every view technology: generated from messages.<language>.json (see the README).
+// The WDC Store's UI texts in every language, for every view technology: generated from catalog/<language>/*.json (see the README).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
@@ -23,6 +23,10 @@ kotlin {
     iosSimulatorArm64()
 
     sourceSets {
+        commonMain.dependencies {
+            // the types of a date and a date-time argument, and the device's time zone
+            api(libs.kotlinx.datetime)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

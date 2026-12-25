@@ -13,7 +13,7 @@ import { answerDialog, signIn, USER } from './support'
  */
 const ROOT_VID = 'f2d345c4a610'
 
-type Scope = Record<string, unknown> & { id: string }
+type Scope = Record<string, unknown> & { '#': string }
 
 async function withHostLine(page: Page): Promise<{ error: (cause: string) => void; garbage: () => void }> {
   let toPage: ((message: string) => void) | null = null
@@ -31,7 +31,7 @@ async function withHostLine(page: Page): Promise<{ error: (cause: string) => voi
       if (typeof message === 'string') {
         const answer = JSON.parse(message) as { requestId?: number; scopes?: Scope[] }
         if (typeof answer.requestId === 'number') requestId = answer.requestId
-        const scope = answer.scopes?.find((it) => it.id.startsWith(`${ROOT_VID}:`))
+        const scope = answer.scopes?.find((it) => it['#'].startsWith(`${ROOT_VID}:`))
         if (scope) root = scope
       }
       ws.send(message)
@@ -66,7 +66,9 @@ for (const client of CLIENTS) {
       await signIn(page)
 
       host.error('the database is away')
-      await expect(page.getByText('Unexpected error: the database is away')).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByText('An unexpected error occurred: the database is away')).toBeVisible({
+        timeout: 10_000,
+      })
       // the screen stays as it was
       await expect(page.getByText(USER.greeting)).toBeVisible()
     })
@@ -77,7 +79,7 @@ for (const client of CLIENTS) {
       await signIn(page)
 
       host.error('the database is away')
-      const toast = page.getByText('Unexpected error: the database is away')
+      const toast = page.getByText('An unexpected error occurred: the database is away')
       await expect(toast).toBeVisible({ timeout: 10_000 })
       await page.getByRole('button', { name: /close/i }).click()
       await expect(toast).toBeHidden()
@@ -95,10 +97,10 @@ for (const client of CLIENTS) {
       host.garbage()
       await page.waitForTimeout(500)
       await expect(page.getByText('Warning!')).toBeHidden()
-      await expect(page.getByText(/Unexpected error/)).toBeHidden()
+      await expect(page.getByText(/An unexpected error occurred/)).toBeHidden()
       // and the page still talks to its session
       await page.getByRole('button', { name: 'Sign out' }).first().click()
-      await answerDialog(page, 'Yes', 'Sign out? The cart will be emptied.')
+      await answerDialog(page, 'Yes', 'Sign out? Your cart will be emptied.')
       await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 10_000 })
     })
 
@@ -111,7 +113,9 @@ for (const client of CLIENTS) {
         await signIn(page, { signIn: 'Entrar', greeting: USER.greeting.replace('Hello', 'Olá') })
 
         host.error('the database is away')
-        await expect(page.getByText('Erro inesperado: the database is away')).toBeVisible({ timeout: 10_000 })
+        await expect(page.getByText('Ocorreu um erro inesperado: the database is away')).toBeVisible({
+          timeout: 10_000,
+        })
       })
     })
   })

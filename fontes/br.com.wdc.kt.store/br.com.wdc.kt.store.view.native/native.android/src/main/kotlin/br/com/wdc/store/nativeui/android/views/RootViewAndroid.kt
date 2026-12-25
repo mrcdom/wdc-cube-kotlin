@@ -1,7 +1,7 @@
 package br.com.wdc.store.nativeui.android.views
 
 import br.com.wdc.store.design.StoreTokens
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.RootScope
 import android.content.Context
@@ -20,7 +20,7 @@ import br.com.wdc.store.nativeui.android.theme.StoreColors
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 
-class RootViewAndroid(app: AndroidNativeRootPresenter, scope: RootScope) : AbstractViewAndroid<RootScope>("root-view", app, scope) {
+class RootViewAndroid(app: AndroidNativeStoreApplication, scope: RootScope) : AbstractViewAndroid<RootScope>("root-view", app, scope) {
 
     private lateinit var contentSlot: ViewSlot
     private val handler = Handler(Looper.getMainLooper())

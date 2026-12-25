@@ -1,7 +1,7 @@
 # 0057. A released application ends its session
 
 - **Date:** 2026-12-21
-- **Status:** Accepted; amended by [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) (a sign-in that ends after the release ends its persistent sign-in too). Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) (who signs out a released application); follows the Java framework, whose `StoreApplication.release` ends the API session of a released application
+- **Status:** Accepted; amended by [0059](0059-a-sign-in-after-the-release-ends-its-persistent-sign-in.md) (a sign-in that ends after the release ends its persistent sign-in too). Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) and [0056](0056-what-the-application-keeps-on-the-client.md) (who signs out a released application)
 
 ## Context
 
@@ -9,13 +9,11 @@ Every app holds a session of the API ([0046](0046-the-sign-in-is-an-action-and-e
 
 No other host released its application. The desktop app closed its window with `exitApplication`. The native Android view's `MainActivity.onDestroy` released the root view, not the application; Compose Android released nothing, though each rotation makes it a new activity and a new application. iOS and the two web apps released nothing either. The session of an app that was closed stayed good on the server until it expired, though nothing could use it any more: its tokens live only in the app's memory.
 
-The Java framework ends the session in `StoreApplication.release`, which a closed Vaadin page and a remote session let go of reach.
-
 ## Decision
 
 **`RootPresenter.release()` ends the session, once.** When a session is open (`StoreSession.isOpen`), it starts the sign-out of its own sign-in on the server (`session.signOut()`, with no persistent token), then releases the presenters at once. The persistent token stays in the client's storage, and the server keeps it good: the next run opens a new session with it. The sign-out runs off the application's actions, which end with it, in a scope of its own (`releaseSignOutScope()`: `Dispatchers.Default` by default; the remote view gives one on `Dispatchers.IO`, since its actions run in the server, on blocking calls to the database). `releaseSignOut` is its job, `null` when the application was released with no session. A second `release()` signs nothing out again.
 
-**What a released application still does touches neither the persistent sign-in nor what the client keeps.** A release does not stop an action under way: a sign-in on its way can end after it. Its session is signed out as it opens (`startSession`). An undone sign-in only signs out its session (`undoSignIn`). A session found lost or expired is left as it is (`sessionLost`, `expireSession`), instead of revoking the persistent sign-in and removing the token from the client.
+**What a released application still does touches neither the persistent sign-in nor what the client keeps.** A release does not stop an action under way: a sign-in on its way can end after it. Its session is signed out as it opens (`startSession`). An undone sign-in only signs out its session (`undoSignIn`). A session found lost or expired is left as it is (`sessionLost`; *corrected in 2026-12: this also named `expireSession`, which had no caller and was removed by [0068](0068-the-store-takes-clearer-names.md)*), instead of revoking the persistent sign-in and removing the token from the client.
 
 **`RemoteRootPresenter.release()` no longer signs out by itself.** It stops the page's loads and releases its remote part, then, even if that failed, `RootPresenter.release()` (in a `finally`).
 

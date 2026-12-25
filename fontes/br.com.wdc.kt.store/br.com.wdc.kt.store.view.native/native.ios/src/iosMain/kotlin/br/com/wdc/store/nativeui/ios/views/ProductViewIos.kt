@@ -12,7 +12,7 @@ import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.theme.StoreIcons
 import br.com.wdc.store.nativeui.ios.theme.UIK
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
-import br.com.wdc.store.nativeui.ios.IosNativeRootPresenter
+import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import platform.UIKit.*
@@ -25,7 +25,7 @@ import platform.darwin.NSObject
  * a user who may change prices (`priceEditable`; the server checks it again).
  */
 @OptIn(ExperimentalForeignApi::class)
-class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : AbstractViewIos<ProductScope>("product-view", app, scope) {
+class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : AbstractViewIos<ProductScope>("product-view", app, scope) {
 
     private lateinit var scrollView: UIScrollView
     private lateinit var contentStack: UIStackView
@@ -136,7 +136,7 @@ class ProductViewIos(app: IosNativeRootPresenter, scope: ProductScope) : Abstrac
                         // Quantity selector
                         hStack(spacing = Spacing.Xs.pt, configure = { alignment = UIK.StackAlignCenter }) {
                             label {
-                                text = messages.productQuantity()
+                                text = messages.cartQuantity()
                                 font = UIFont.systemFontOfSize(FontSize.Body.pt)
                                 textColor = StoreColors.OnSurfaceVariant
                             }

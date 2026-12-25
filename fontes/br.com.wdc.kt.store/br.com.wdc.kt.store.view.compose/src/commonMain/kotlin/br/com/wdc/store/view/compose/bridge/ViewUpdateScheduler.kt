@@ -2,7 +2,7 @@ package br.com.wdc.store.view.compose.bridge
 
 import androidx.compose.runtime.MutableIntState
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -25,14 +25,14 @@ object ViewUpdateScheduler {
 
     private val dirtyViews = linkedSetOf<MutableIntState>()
     private var flushScheduled = false
-    private var appProvider: (() -> RootPresenter?)? = null
+    private var appProvider: (() -> StoreApplication?)? = null
 
-    private val app: RootPresenter get() = appProvider!!.invoke()!!
+    private val app: StoreApplication get() = appProvider!!.invoke()!!
 
     /** The application's serial dispatcher: each application instance has its own. */
     internal val presenterScope: CoroutineScope get() = app.presenterScope
 
-    fun initialize(appProvider: () -> RootPresenter?) {
+    fun initialize(appProvider: () -> StoreApplication?) {
         this.appProvider = appProvider
     }
 

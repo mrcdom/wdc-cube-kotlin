@@ -1,15 +1,17 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlin.concurrent.Volatile
-import kotlin.concurrent.atomics.incrementAndFetch
-import kotlin.concurrent.atomics.decrementAndFetch
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicBoolean
-import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
-import br.com.wdc.framework.commons.log.Log
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.decrementAndFetch
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -27,15 +29,14 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
 
 /**
- * The application: the presenters alive, the navigation in progress, and the root of the place tree.
+ * The application: the presenters alive and the navigation in progress, over a place tree.
  *
- * @param places every place an address can name ([flip] by address resolves names among them; an unknown name goes
- *   to [CubeTreePlace.ROOT]). Listed by hand: a place declared in a keys class is only created when that class is
- *   first used, and listing it creates it before the first navigation.
+ * @param places every place of the tree, its root ([CubeTreePlace.root]) among them: an address names one of them
+ *   ([flip] by address resolves names among them; an unknown name goes to the root). Listed by hand: a place declared
+ *   in a keys class is only created when that class is first used, and listing it creates it before the first
+ *   navigation.
  */
 @OptIn(ExperimentalAtomicApi::class)
 abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
@@ -43,13 +44,29 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /** The places an address can name. */
     val places: List<CubeTreePlace> = places.toList()
 
-    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.placeName }
+    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.name }
+
+    private val root: CubeTreePlace?
 
     init {
         require(placesByName.size == this.places.size) { "Two places with the same name: ${this.places}" }
-        require(this.places.none { it.isRoot }) { "The root is the application itself: do not list it" }
+        val roots = this.places.filter { it.isRoot }
+        require(this.places.isEmpty() || roots.size == 1) {
+            "The places have one root, and only one: ${roots.ifEmpty { "none" }}"
+        }
+        root = roots.singleOrNull()
+        val strangers = this.places.filter { it.root !== root }
+        require(strangers.isEmpty()) { "Places of another tree: $strangers" }
     }
 
+    /**
+     * The root of the place tree: the first step of every navigation, and where an unknown address goes. An
+     * application without places (one that never navigates) has none.
+     */
+    val rootPlace: CubeTreePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubeTreePlace.root)")
+
+    /** The presenters alive. A commit puts a new map in its place at once, so it is read afresh each time. */
+    @Volatile
     internal var presenterMap: MutableMap<Int, CubePresenter> = concurrentMutableMapOf()
 
     internal var lastPlace: CubePlace? = null
@@ -61,16 +78,47 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     @Volatile
     internal var navigation: CubeNavigation<*>? = null
 
+    /**
+     * A navigation is under way: from the moment it takes the slot until the effects of its commit ran, or its
+     * rollback ended. What it changes meanwhile is a screen half built, or one a failure will undo; a host that writes
+     * off the turn of the actions (an action's progress) waits for it to end.
+     */
+    val isNavigating: Boolean get() = navigation != null
+
+    /**
+     * How many navigations have started, redirects included: a host that writes off the turn reads it before and after
+     * it builds a message, and does not send a screen a navigation started on meanwhile, even one that already ended.
+     */
+    @Volatile
+    var navigationsStarted: Long = 0L
+        private set
+
     /** Completes when the running navigation (with its redirects) finishes: `true` if it committed. */
     private var navigationDone: CompletableDeferred<Boolean>? = null
 
     /** The outside request waiting for the running navigation. Only the last one waits; the earlier ones give up. */
-    internal var waitingNavigation: CubeNavigation<*>? = null
+    private var waitingNavigation: CubeNavigation<*>? = null
 
-    /** Whether the application has had its first [applyParameters]. */
-    internal var applied: Boolean = false
+    /**
+     * Guards the slot ([navigation], [navigationDone], [waitingNavigation]), the listener lists, and the start of a
+     * counted call against the [release]: navigations may be asked for from any thread, and two must not both see the
+     * slot free; a call is counted before the release, or not at all. Each section is a few assignments and never
+     * suspends, so a spin is enough. A section never calls out of this class: the lock is not reentrant.
+     */
+    private val slotLock = AtomicBoolean(false)
 
-    fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
+    private inline fun <T> withSlot(block: () -> T): T {
+        while (!slotLock.compareAndSet(false, true)) {
+            // another thread is in a section of a few assignments
+        }
+        try {
+            return block()
+        } finally {
+            slotLock.store(false)
+        }
+    }
+
+    internal fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
     /** One action at a time ([runAction]). */
     private val actionMutex = Mutex()
@@ -93,6 +141,22 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
                 block()
             }
         }
+    }
+
+    /**
+     * Runs [block] as the application's action when no other is in progress, and tells whether it ran: for a caller
+     * that must not wait for the turn and tries again later (the remote host, which computes the presenters' derived
+     * fields before a write only between two actions, and otherwise writes without them). [block] runs on the calling
+     * thread and cannot suspend: it neither waits for anything inside the turn nor starts another action.
+     */
+    fun tryRunAction(block: () -> Unit): Boolean {
+        if (!actionMutex.tryLock()) return false
+        try {
+            block()
+        } finally {
+            actionMutex.unlock()
+        }
+        return true
     }
 
     /**
@@ -156,8 +220,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private val deliverySlots = Semaphore(MAX_DELIVERIES_RUNNING)
 
     /**
-     * Where [startOffTurn] runs a call by default; cancelled by [release], after which a start runs nothing. A failure
-     * that gets past the answer's guard (an [Error]) is logged.
+     * Where [startOffTurn] runs a call by default; cancelled by [release], which also cancels a call an override
+     * launched elsewhere, and after which a call starts nothing. An answer already being applied is not cancelled. A failure that gets past the answer's guard (an
+     * [Error]) is logged.
      */
     private val offTurnScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
@@ -170,23 +235,50 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * the [pending][deliveriesPending] until then.
      */
     internal fun <T> deliver(call: suspend () -> T, answer: suspend (T?, Exception?) -> Unit, counted: Boolean = true) {
-        if (counted) deliveriesPendingCount.incrementAndFetch()
+        if (deliveriesStopped) return // released: nothing starts
         val settled = AtomicBoolean(!counted)
-        val settle = { if (settled.compareAndSet(false, true)) deliverySettled() }
+        val token = Any()
+        val settle = {
+            if (settled.compareAndSet(false, true)) {
+                settlesDue.remove(token)
+                deliverySettled()
+            }
+        }
+        if (counted) {
+            // checked and counted at once: after the release, a call neither counts nor settles
+            val started = withSlot {
+                if (deliveriesStopped) return@withSlot false
+                deliveriesPendingCount.incrementAndFetch()
+                // a call cancelled before it starts never runs its own finally: the release settles it
+                settlesDue[token] = settle
+                true
+            }
+            if (!started) return
+        }
         try {
             startOffTurn {
+                // wherever the application launched it, release stops it
+                val job = currentCoroutineContext()[Job]
+                if (job != null) callsRunning[job] = Unit
                 try {
-                    val value: T
+                    if (deliveriesStopped) return@startOffTurn
+                    var value: T? = null
+                    var failure: Exception? = null
                     try {
                         value = deliverySlots.withPermit { call() }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        answer(null, e)
-                        return@startOffTurn
+                        failure = e
+                    } finally {
+                        // release stops the call, not an answer already being applied
+                        if (job != null) callsRunning.remove(job)
                     }
-                    answer(value, null)
+                    if (deliveriesStopped) return@startOffTurn // released meanwhile: the answer is dropped
+                    // a release from here on does not cancel the answer: its guard drops it for a released owner
+                    withContext(NonCancellable) { answer(value, failure) }
                 } finally {
+                    if (job != null) callsRunning.remove(job)
                     settle()
                 }
             }
@@ -195,6 +287,16 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             throw e
         }
     }
+
+    /** Set by [release]: no call starts, and the ones started are cancelled. */
+    @Volatile
+    private var deliveriesStopped = false
+
+    /** The calls off the turn running now, in whatever scope [startOffTurn] launched them: [release] cancels them. */
+    private val callsRunning = concurrentMutableMapOf<Job, Unit>()
+
+    /** How each counted call not settled yet settles: [release] runs the ones left, for calls that never started. */
+    private val settlesDue = concurrentMutableMapOf<Any, () -> Unit>()
 
     /** How many counted calls started off the turn ([Delivery]) have not had their answer applied (nor dropped) yet. */
     private val deliveriesPendingCount = AtomicInt(0)
@@ -223,18 +325,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
      *
-     * An override must run [call] to its end, unless the application is being released: until then the call counts
-     * in [deliveriesPending], and a remote host tells its client that more is coming.
+     * An override must run [call] in a coroutine of its own (a `launch`), whose call [release] cancels (not an answer
+     * already being applied), and to its end
+     * unless the application is being released: until then the call counts in [deliveriesPending], and a remote host
+     * tells its client that more is coming.
      */
     protected open fun startOffTurn(call: suspend () -> Unit) {
         offTurnScope.launch { call() }
     }
 
-    private val releaseListeners = ArrayList<(CubePresenter) -> Unit>()
+    @Volatile
+    private var releaseListeners: List<(CubePresenter) -> Unit> = emptyList()
 
     /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
-    internal fun onPresenterReleased(listener: (CubePresenter) -> Unit) {
-        releaseListeners += listener
+    internal fun whenPresenterReleased(listener: (CubePresenter) -> Unit) {
+        withSlot { releaseListeners = releaseListeners + listener }
     }
 
     internal fun presenterReleased(presenter: CubePresenter) {
@@ -247,28 +352,32 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    private val acceptedListeners = ArrayList<() -> Unit>()
+    @Volatile
+    private var acceptedListeners: List<() -> Unit> = emptyList()
 
     /**
      * [listener] is told of each navigation accepted, once its composition took the place of the old one and before
      * its effects ([afterCommit]) run.
      */
-    internal fun onNavigationAccepted(listener: () -> Unit) {
-        acceptedListeners += listener
+    internal fun whenNavigationAccepted(listener: () -> Unit) {
+        withSlot { acceptedListeners = acceptedListeners + listener }
     }
 
-    internal fun navigationAccepted() {
+    /**
+     * A navigation was accepted: tells the listeners, in the order they came, each one whatever failed before it.
+     * Returns the first failure, the others suppressed in it; `null` when none failed.
+     */
+    internal fun navigationAccepted(): Throwable? {
+        var failure: Throwable? = null
         for (listener in acceptedListeners) {
             try {
                 listener()
-            } catch (caught: Exception) {
-                LOG.error("After a navigation: ${caught.message}")
+            } catch (listenerFailed: Throwable) {
+                failure = joined(failure, listenerFailed)
             }
         }
+        return failure
     }
-
-    /** [presenter] is one of the presenters alive: not released by a navigation nor by [release]. */
-    internal fun isLive(presenter: CubePresenter): Boolean = presenterMap.values.any { it === presenter }
 
     /** Checks, in tests, that each navigation could be undone (`UndoProbe`); `null` otherwise. */
     @Volatile
@@ -300,25 +409,16 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
-    /**
-     * The application's own part in every navigation, run before the first step: the application is the root of the
-     * place tree ([CubeTreePlace.ROOT]) — it may own the page frame (alerts, the slot of the first level) and hand it
-     * down through the intent, as a presenter does. A navigation requested from in here is a redirect.
-     *
-     * @param initialization `true` only the first time
-     * @param deepest `true` when the navigation goes to the root itself (no steps)
-     * @return `false` to stop the navigation at the root
-     */
-    open suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean = true
-
     open fun release() {
-        // a copy by toTypedArray, safe while the map changes (a navigation ending meanwhile): iterating it for a
-        // sorted list could run past its end
-        val presenterIds = presenterMap.keys.toTypedArray().sortedDescending()
+        // the application is left with none at once, as a commit does; then the ones it had are released, leaves first
+        val released = presenterMap
+        presenterMap = concurrentMutableMapOf()
+        val presenterIds = released.keys.toTypedArray().sortedDescending()
 
         for (presenterId in presenterIds) {
-            val presenter = presenterMap.remove(presenterId)
+            val presenter = released.remove(presenterId)
             if (presenter != null) {
+                (presenter as? AbstractPresenter<*, *>)?.markReleased()
                 try {
                     presenter.release()
                 } catch (caught: Exception) {
@@ -328,8 +428,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
 
-        presenterMap.clear()
+        // the calls off the turn stop, wherever they were launched, and none starts after
+        val unsettled = withSlot {
+            deliveriesStopped = true
+            settlesDue.values.toList()
+        }
+        for (job in callsRunning.keys.toList()) job.cancel()
         offTurnScope.cancel()
+        for (settle in unsettled) settle()
     }
 
     fun publishParameters(intent: CubeIntent) {
@@ -350,63 +456,105 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      *
      * What happens to a running navigation is decided in `execute`: requested from inside it (the presenter, in
      * its own `applyParameters`) it is a redirect and interrupts it; requested from outside (view action, history)
-     * it waits for it to finish.
+     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubeTreePlace.path]
+     * ([flip]), so that no guard on the way can be left out.
      */
-    fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
+    internal fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
 
     /**
      * Navigates to [place], stepping through its [path][CubeTreePlace.path] from the root, with [intent] (by default
-     * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]). To
-     * [CubeTreePlace.ROOT], only the application's [applyParameters] runs.
+     * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]).
      *
      * @return `true` if the whole path was accepted
      */
     suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean {
+        require(place.root === rootPlace) { "The place '$place' is not of this application's tree" }
         val navigation = navigate<CubeApplication>()
         for (step in place.path) navigation.step(step)
         return navigation.execute(intent)
     }
 
-    /** The place named [placeName] among [places], or [CubeTreePlace.ROOT] when none has it. */
-    fun placeOf(placeName: String?): CubeTreePlace = placesByName[placeName] ?: CubeTreePlace.ROOT
+    /** The place named [name] among [places], or [rootPlace] when none has it. */
+    fun placeOf(name: String?): CubeTreePlace = placesByName[name] ?: rootPlace
 
     /** Navigates to an address (`product?pr-id=7`): the place it names, with its parameters. See [placeOf]. */
     suspend fun flip(address: String): Boolean = flip(CubeIntent.parse(address))
 
     /** Navigates to the place [intent] names, resolved by name ([placeOf]), with its parameters. */
-    suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.placeName), intent)
+    suspend fun flip(intent: CubeIntent): Boolean = flip(placeOf(intent.place?.name), intent)
 
-    /** Navigation [nav] becomes the current one, during an idle period. */
-    internal fun startNavigation(nav: CubeNavigation<*>) {
-        // the application's own scope, a root presenter's, belongs to it like a presenter's: bound before it can change
-        (this as? PresenterBase)?.scope?.attachTo(this)
+    /** Takes the slot for [nav] if no navigation holds it: `true` when [nav] holds it now. */
+    internal fun takeSlotIfFree(nav: CubeNavigation<*>): Boolean = withSlot {
+        if (navigation != null) return@withSlot false
+        startLocked(nav)
+        true
+    }
+
+    private fun startLocked(nav: CubeNavigation<*>) {
+        navigationsStarted++
         navigation = nav
-        navigationDone = CompletableDeferred()
+        // after a probe's trial, whoever waits still holds the one the trial took: the navigation that follows ends it
+        if (navigationDone == null) navigationDone = CompletableDeferred()
     }
 
     /** A redirect takes the place of the current navigation, in the same period. */
-    internal fun replaceNavigation(nav: CubeNavigation<*>) {
+    internal fun replaceNavigation(nav: CubeNavigation<*>) = withSlot {
+        navigationsStarted++
         navigation = nav
     }
 
-    /** The current navigation finished (committed, or rolled back with [success] `false`): wakes whoever was waiting. */
-    internal fun endNavigation(success: Boolean) {
-        navigation = null
-        val done = navigationDone
-        navigationDone = null
+    /**
+     * [nav], asked for from outside while another navigation runs, waits for the slot: only the last one asked waits,
+     * the earlier ones give up. Returns `true` once [nav] holds the slot; `false` when a newer request took its place
+     * or the navigation it waited for failed.
+     */
+    internal suspend fun waitForSlot(nav: CubeNavigation<*>): Boolean {
+        withSlot { waitingNavigation = nav }
+        while (true) {
+            var done: CompletableDeferred<Boolean>? = null
+            val taken = withSlot {
+                when {
+                    waitingNavigation !== nav -> false
+                    navigation == null -> {
+                        waitingNavigation = null
+                        startLocked(nav)
+                        true
+                    }
+                    else -> {
+                        done = navigationDone
+                        null
+                    }
+                }
+            }
+            if (taken != null) return taken
+            if (done?.await() == false) {
+                withSlot { if (waitingNavigation === nav) waitingNavigation = null }
+                return false
+            }
+        }
+    }
+
+    /**
+     * The current navigation finished: committed ([success]) or rolled back as a failure; it gives the slot back and
+     * wakes whoever was waiting. A probe's [trial] gives the slot back without waking anyone: it is no end, and whoever
+     * waits goes on, or gives up, with the navigation that follows it.
+     */
+    internal fun endNavigation(success: Boolean, trial: Boolean = false) {
+        val done = withSlot {
+            navigation = null
+            if (trial) null else navigationDone.also { navigationDone = null }
+        }
         done?.complete(success)
     }
 
-    /** Waits for the current navigation to finish; `true` if it committed. */
-    internal suspend fun awaitNavigation(): Boolean = navigationDone?.await() ?: true
-
-    private val attributes: MutableMap<String, Any?> = concurrentMutableMapOf()
-
-    open fun setAttribute(name: String, value: Any?): Any? = attributes.put(name, value)
-
-    open fun getAttribute(name: String): Any? = attributes[name]
-
-    open fun removeAttribute(name: String): Any? = attributes.remove(name)
+    /**
+     * A probe's trial ended and the navigation it was made for will not run (its coroutine was cancelled): whoever
+     * waits for the slot gives up, as for a navigation that failed, unless another navigation holds the slot by now.
+     */
+    internal fun abandonTrial() {
+        val done = withSlot { if (navigation == null) navigationDone.also { navigationDone = null } else null }
+        done?.complete(false)
+    }
 
     open fun updateHistory() {}
 
@@ -433,7 +581,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         logger.error(message, e)
     }
 
-    fun forEachPresenter(action: (CubePresenter) -> Unit) {
+    /**
+     * Deciphers a value a remote client ciphered with the key of its connection ([FormParam.ciphered], a password).
+     * Only a remote host has that key: an application whose views run in the same process gets nothing ciphered, and
+     * refuses it by default.
+     */
+    open fun decipherClientValue(text: String): String =
+        // an application with no remote client never gets a ciphered value: one that does is the server's mistake
+        throw UnsupportedOperationException("This application takes no ciphered values")
+
+    /** Each live presenter; for the application and its tests, not for a screen. */
+    protected fun forEachPresenter(action: (CubePresenter) -> Unit) {
         presenterMap.values.forEach(action)
     }
 

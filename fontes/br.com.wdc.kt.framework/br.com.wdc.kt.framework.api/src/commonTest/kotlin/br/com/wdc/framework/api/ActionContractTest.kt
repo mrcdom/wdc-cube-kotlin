@@ -9,6 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 class ActionContractTest {
 
@@ -123,16 +124,27 @@ class ActionContractTest {
     }
 
     @Test
+    fun aRetryAfterThatIsNotANumberOfSeconds_namesNoWait() = runTest {
+        for (header in listOf("Wed, 21 Oct 2099 07:28:00 GMT", "1.5", "-3", "1234567890")) {
+            val runner = HttpActionRunner(FakeTransport { json(429, """{"error":"Too many"}""", mapOf("Retry-After" to header)) })
+            val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
+            assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error, header)
+            assertEquals(emptyMap(), e.params, header)
+        }
+    }
+
+    @Test
     fun aFailureWithoutACode_ofNoApiErrorStatus_isAGatewaysOrTheServersMistake() = runTest {
         for (status in listOf(502, 504)) {
             val gateway = HttpActionRunner(FakeTransport { json(status, "<html>Bad Gateway</html>") })
             assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { gateway.run(CatalogQuery()) }.error, "$status")
         }
-        // the REST pipeline's own answers, outside the action: a copy of a write still running, a body too large
-        for (status in listOf(409, 413)) {
-            val pipeline = HttpActionRunner(FakeTransport { json(status, """{"error":"refused"}""") })
-            assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { pipeline.run(CatalogQuery()) }.error, "$status")
-        }
+        // a 409 without a code is a copy of a write still running, as the framework's pipeline says with one
+        val copy = HttpActionRunner(FakeTransport { json(409, """{"error":"refused"}""") })
+        assertEquals(Api.Error.IN_PROGRESS, assertFailsWith<ApiException> { copy.run(CatalogQuery()) }.error)
+        // a body too large, from a proxy before the server: of no Api.Error status
+        val tooLarge = HttpActionRunner(FakeTransport { json(413, """{"error":"refused"}""") })
+        assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { tooLarge.run(CatalogQuery()) }.error)
         val teapot = HttpActionRunner(FakeTransport { json(418, "") })
         assertEquals(Api.Error.INTERNAL, assertFailsWith<ApiException> { teapot.run(CatalogQuery()) }.error)
     }
@@ -141,6 +153,24 @@ class ActionContractTest {
     fun anAnswerThatIsNotWhatTheActionDeclares_isTheServersFault() = runTest {
         val runner = HttpActionRunner(FakeTransport { json(200, """{"id":42}""") })
         assertIs<IllegalStateException>(assertFailsWith<RuntimeException> { runner.run(PlaceOrder(OrderStructs.Order("jane", listOf("ball")))) })
+    }
+
+    @Test
+    fun aQueryParameterOfOneValue_givenTwice_isRefused_notGuessedAt() {
+        val twice = ActionRequest().apply { queryValue("item", "pen"); queryValue("item", "ink") }
+        val refused = assertFailsWith<ApiException> { OrdersQuery.read(twice) }
+        assertEquals(Api.Error.INVALID_INPUT, refused.error)
+        assertEquals("item takes one value, and got 2", refused.message)
+        val list = ActionRequest().apply { queryValue("id", "1"); queryValue("id", "2") }
+        assertEquals(listOf(1L, 2L), OrdersQuery.read(list).ids, "a list parameter takes them all")
+    }
+
+    @Test
+    fun aNumber_isReadWithoutTheSpacesAroundIt() {
+        val spaced = ActionRequest().apply { queryValue("id", " 1"); queryValue("id", "2 ") }
+        assertEquals(listOf(1L, 2L), OrdersQuery.read(spaced).ids)
+        val inPath = ActionRequest().apply { pathValue("orderId", " 42 ") }
+        assertEquals(42L, OrderQuery.read(inPath).orderId)
     }
 
     @Test
@@ -156,6 +186,8 @@ class ActionContractTest {
     @Test
     fun theServerTiming_roundTrips() {
         assertEquals("action;dur=1.005", ApiTiming.serverTimingOf(1005.microseconds))
+        assertEquals("action;dur=2.000", ApiTiming.serverTimingOf(1_999_500.nanoseconds), "rounded to the microsecond")
+        assertEquals("action;dur=1.999", ApiTiming.serverTimingOf(1_999_499.nanoseconds))
         assertEquals(1005.microseconds, ApiTiming.serverOf("action;dur=1.005"))
         assertEquals(kotlin.time.Duration.ZERO, ApiTiming.serverOf("db;dur=3"))
     }

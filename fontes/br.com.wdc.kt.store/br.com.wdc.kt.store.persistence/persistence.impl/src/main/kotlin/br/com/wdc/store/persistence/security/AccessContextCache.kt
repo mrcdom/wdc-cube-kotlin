@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class AccessContextCache(
     val jwtSecret: String,
-    private val intentSecretStore: IntentSecretStore,
     refreshTokenTtlDays: Int = 7,
     /** The time, for the access token's expiry and the refresh token's window; a test passes its own. */
     private val clock: Clock = Clock.systemUTC(),
@@ -44,8 +43,6 @@ class AccessContextCache(
     /** How many times a copy was let go of: a read from the database holds its result only if this did not change. */
     private val dropped = AtomicLong()
 
-    val accessTokenTtl: Duration get() = ACCESS_TOKEN_TTL
-
     init {
         // a session ended on another instance stops being accepted here at once; after missed notices, nothing kept
         // in memory is trusted, and the sessions are read from the database again
@@ -59,7 +56,10 @@ class AccessContextCache(
         )
     }
 
-    /** Drops [sessionId] from memory only: it ended elsewhere, which already took it out of the database. */
+    /**
+     * Drops [sessionId] from memory only: it ended or changed elsewhere, which already stored it so; its next use
+     * reads the database.
+     */
     private fun forget(sessionId: String) {
         SecurityMeters.endedElsewhere.increment()
         drop(sessionId)
@@ -99,9 +99,7 @@ class AccessContextCache(
         val sessionId = UUID.randomUUID().toString()
         val refreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-        val intentSignSecret = intentSecretStore.getOrCreate(userId)
-
-        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken, intentSignSecret)
+        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken)
 
         hold(ctx)
         sessionStore.save(ctx)
@@ -125,8 +123,8 @@ class AccessContextCache(
     }
 
     /**
-     * Renews a session: a new one, with a new refresh token and a new key, and the user's roles and login **as stored
-     * now** — a renewal does not carry the ones signed in with. `null` if the refresh token is unknown, already spent
+     * Renews a session: the same one, with a new refresh token and a new expiry, and the user's roles and login **as
+     * stored now** — a renewal does not carry the ones signed in with. `null` if the refresh token is unknown, already spent
      * or past its window, or the user no longer exists (the session then ends).
      */
     fun refresh(refreshToken: String): AccessContext? {
@@ -139,13 +137,6 @@ class AccessContextCache(
             existing = sessionStore.findByRefreshToken(refreshToken)
             if (existing == null) return null
             sessionId = existing.sessionId
-            // Load intentSignSecret (SessionStore doesn't store it)
-            val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
-            existing = AccessContext(
-                existing.sessionId, existing.userId, existing.userName,
-                existing.roles, existing.expiresAt,
-                existing.refreshToken, intentSignSecret
-            )
         }
 
         if (existing.refreshToken != refreshToken) {
@@ -167,72 +158,52 @@ class AccessContextCache(
             return null
         }
 
-        // The new session is made and stored first, and only then is the old token spent. A failure on the way
-        // (making the key, the database) leaves the old session as it was, to be renewed again; had the token been
-        // spent first, a hiccup here signed the user out.
-        val newSessionId = UUID.randomUUID().toString()
+        // the same session, with a new refresh token: one UPDATE spends the old token and stores the renewal, so the
+        // database decides who renews when two calls with the same token arrive together, here or on two instances;
+        // the loser gets nothing (as with a token already spent). Calls under way with the access token keep working
         val newRefreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-        val intentSignSecret = intentSecretStore.getOrCreate(existing.userId!!)
-        val ctx = AccessContext(newSessionId, existing.userId, userName, roles,
-            expiresAt, newRefreshToken, intentSignSecret)
-        sessionStore.save(ctx)
-
-        // a refresh token is spent once: the database decides who spends it, even when two calls with the same token
-        // arrive together, here or on two instances; the loser gets nothing (as with a token already spent)
-        val spent = try {
-            sessionStore.consume(
-                sessionId = sessionId!!,
-                refreshToken = refreshToken,
-            )
-        } catch (failed: RuntimeException) {
-            sessionStore.deleteBySessionId(newSessionId)
-            throw failed
-        }
+        val ctx = AccessContext(sessionId!!, existing.userId, userName, roles, expiresAt, newRefreshToken)
+        val renewed = sessionStore.renew(ctx, refreshToken)
         drop(sessionId)
         refreshTokenIndex.remove(refreshToken)
-        if (!spent) {
-            sessionStore.deleteBySessionId(newSessionId)
+        if (!renewed) {
             LOG.info("Refresh token already spent for user: {} ({})", existing.userName, existing.userId)
             return null
         }
-        // the old session ends here and, through the events, on the other instances (a notice that fails is a
-        // notice missed, not a renewal that failed: the token is spent and the new session stands)
+        // the copies held on the other instances are not the stored session any more: told, they read it again (a
+        // notice that fails is a notice missed, not a renewal that failed: the token is spent and the renewal stands)
         try {
-            events.sessionEnded(sessionId)
+            events.sessionChanged(sessionId)
         } catch (failed: RuntimeException) {
-            LOG.warn("Could not tell the other instances that session {} ended: {}", sessionId, failed.message)
+            LOG.warn("Could not tell the other instances that session {} changed: {}", sessionId, failed.message)
         }
 
         hold(ctx)
         if (!stillWhatTheUserIs(ctx)) return null
 
-        LOG.info("Session refreshed for user: {} ({}) newSessionId={}", userName, existing.userId, newSessionId)
+        LOG.info("Session refreshed for user: {} ({})", userName, existing.userId)
         return ctx
     }
 
-    private fun accessExpired(ctx: AccessContext): Boolean = clock.instant().isAfter(ctx.expiresAt)
+    /** Expired from its instant on, as the token from its second on: the token never ends later than the session. */
+    private fun accessExpired(ctx: AccessContext): Boolean = !clock.instant().isBefore(ctx.expiresAt)
 
     fun getBySessionId(sessionId: String): AccessContext? {
         // Try in-memory cache first
         // An access token past its time answers for nothing, but the session stays: its refresh token is still good
-        // for its own window. (The token itself is accepted through the whole second it expires in, and the session
-        // expires at an instant inside that second: ending the session here signed out a user who called just then.)
+        // for its own window. (The token expires at the session's second, cut down, so it never outlives it.)
         var ctx = bySessionId[sessionId]
-        if (ctx != null) return ctx.takeUnless(::accessExpired)
+        if (ctx != null) {
+            if (!accessExpired(ctx)) return ctx
+            // another instance may have renewed it: this copy goes, and the database says what the session is now
+            release(ctx)
+        }
 
-        // Fall back to DB (e.g. after server restart, or a session made on another instance)
+        // Fall back to DB (e.g. after server restart, a session made on another instance, or one renewed there)
         val droppedBefore = dropped.get()
         ctx = sessionStore.findBySessionId(sessionId) ?: return null
         if (accessExpired(ctx)) return null
-
-        // Load intentSignSecret (SessionStore doesn't store it)
-        val intentSignSecret = intentSecretStore.getOrCreate(ctx.userId!!)
-        ctx = AccessContext(
-            ctx.sessionId, ctx.userId, ctx.userName,
-            ctx.roles, ctx.expiresAt,
-            ctx.refreshToken, intentSignSecret
-        )
 
         // held only if nothing was let go of since the read: an end that came meanwhile may be this session's
         if (dropped.get() == droppedBefore) {

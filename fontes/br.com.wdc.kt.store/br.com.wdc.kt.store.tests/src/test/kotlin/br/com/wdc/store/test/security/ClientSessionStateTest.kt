@@ -1,10 +1,12 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.security.CryptoProvider
+import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -15,10 +17,7 @@ import br.com.wdc.store.api.session.SessionStructs.SignedIn
 import br.com.wdc.store.api.session.SignIn
 import br.com.wdc.store.api.session.SignInChallenge
 import br.com.wdc.store.api.session.SignOut
-import br.com.wdc.store.domain.security.CryptoProvider
-import br.com.wdc.store.domain.security.JceCryptoProvider
 import br.com.wdc.store.presentation.presenter.StoreSession
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.runBlocking
 
 /**
  * The session as the client holds it: what it keeps, what it forgets, and what it refuses to keep. The server here is
@@ -83,14 +83,14 @@ class ClientSessionStateTest {
         server.answer = scripted { SignIn.Outcome(signedIn(serverSignature = "bWFkZS11cA=="), NO_TIME) }
         val session = StoreSession { server }
 
-        assertFailsWith<IllegalStateException> { session.signIn("fulano", "the-word-only-fulano-knows") }
+        assertFailsWith<IllegalStateException> { session.signIn("jdoe", "the-word-only-jdoe-knows") }
 
         assertEquals(listOf("SignInChallenge", "SignIn", "SignOut"), server.calls.map { it::class.simpleName })
-        assertEquals("refresh-1", (server.calls.last() as SignOut).token, "the impostor's session is ended")
+        assertEquals("refresh-1", (server.calls.last() as SignOut).refreshToken, "the impostor's session is ended")
         assertFalse(session.isOpen, "its tokens are not kept")
         assertNull(session.accessToken)
         assertNull(session.intentSignKey)
-        assertTrue(server.calls.none { "the-word-only-fulano-knows" in it.toString() }, "the password does not travel")
+        assertTrue(server.calls.none { "the-word-only-jdoe-knows" in it.toString() }, "the password does not travel")
     }
 
     @Test
@@ -99,11 +99,11 @@ class ClientSessionStateTest {
         val session = StoreSession { server }
 
         server.answer = scripted { throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS) }
-        assertNull(session.signIn("fulano", "wrong"))
+        assertNull(session.signIn("jdoe", "wrong"))
         assertFalse(session.isOpen)
 
         server.answer = { throw ApiException(Api.Error.TOO_MANY_REQUESTS, "Wait", mapOf("seconds" to "30")) }
-        val wait = assertFailsWith<ApiException> { session.signIn("fulano", "fulano") }
+        val wait = assertFailsWith<ApiException> { session.signIn("jdoe", "jdoe") }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, wait.error)
         assertEquals("30", wait.params["seconds"])
     }
@@ -140,7 +140,7 @@ class ClientSessionStateTest {
         server.answer = { throw ApiException(Api.Error.UNAVAILABLE) }
         session.signOut()
 
-        assertEquals("refresh-1", (server.calls.last() as SignOut).token)
+        assertEquals("refresh-1", (server.calls.last() as SignOut).refreshToken)
         assertFalse(session.isOpen)
         assertNull(session.accessToken)
         assertNull(session.intentSignKey)

@@ -66,6 +66,7 @@ val BrowserView = FC<RemoteViewProps> { props ->
                 key = Key("alert")
                 code = alert.int("id") ?: 0
                 args = alert.strings("args").toTypedArray()
+                stopped = bridge.outdated
                 onDismiss = { bridge.submit(props.vsid, ON_ALERT_OK) }
             }
         }
@@ -96,23 +97,33 @@ val BrowserView = FC<RemoteViewProps> { props ->
 private external interface AppAlertProps : Props {
     var code: Int
     var args: Array<String>
+    /** The page stopped: the alert is the bridge's own, its text in its first argument, and its OK reloads the page. */
+    var stopped: Boolean
     var onDismiss: () -> Unit
 }
+
+/** The host's alert of an unexpected error ([br.com.wdc.framework.cube.remote.RemoteBrowserPresenter]). */
+private const val ALERT_UNEXPECTED_ERROR = -1
 
 private val AppAlert = FC<AppAlertProps> { props ->
     val args = props.args
     val message: String
     var detail: String? = null
     when (props.code) {
-        -1 -> {
-            message = args.getOrNull(0) ?: ""
-            detail = args.getOrNull(1)
+        // the host's unexpected error, its argument the cause's message; or, when the page stopped, the bridge's own
+        ALERT_UNEXPECTED_ERROR -> {
+            val first = args.getOrNull(0)?.takeIf { it.isNotEmpty() }
+            message = when {
+                props.stopped -> first ?: messages.errorUnexpected()
+                first != null -> messages.errorUnexpectedWithCause(first)
+                else -> messages.errorUnexpected()
+            }
         }
         -2 -> {
-            message = messages.browserUriNotReachable(args.getOrNull(0))
+            message = messages.connectionUriNotReachable(args.getOrNull(0))
             detail = args.getOrNull(1)
         }
-        else -> message = args.getOrNull(0) ?: messages.browserUnexpectedError()
+        else -> message = args.getOrNull(0) ?: messages.errorUnexpected()
     }
 
     Alert {
@@ -122,9 +133,9 @@ private val AppAlert = FC<AppAlertProps> { props ->
             color = ButtonColor.inherit
             size = Size.small
             onClick = { props.onDismiss() }
-            +messages.commonOk()
+            +messages.alertOk()
         }
-        AlertTitle { +messages.browserWarning() }
+        AlertTitle { +messages.alertTitle() }
         +message
         if (!detail.isNullOrEmpty()) {
             Typography {
@@ -162,7 +173,7 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                 component = span
                 variant = TypographyVariant.body2
                 sx { fontWeight = FontWeight.bold }
-                +messages.browserNotConnected()
+                +messages.connectionNotConnected()
             }
             +" "
             if (props.delay > 0) {
@@ -175,7 +186,7 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                 Typography {
                     component = span
                     variant = TypographyVariant.body2
-                    +(if (minutes > 0) messages.browserConnectingInMinutes(minutes, seconds) else messages.browserConnectingInSeconds(seconds))
+                    +(if (minutes > 0) messages.connectionReconnectingInMinutes(minutes, seconds) else messages.connectionReconnectingInSeconds(seconds))
                 }
                 +" "
                 Link {
@@ -184,13 +195,13 @@ private val ConnectionAlert = FC<ConnectionAlertProps> { props ->
                     underline = LinkUnderline.always
                     onClick = { props.onReconnectNow() }
                     sx { cursor = Cursor.pointer; marginLeft = StoreTokens.Spacing.Sm.px }
-                    +messages.browserTryNow()
+                    +messages.connectionRetryNow()
                 }
             } else {
                 Typography {
                     component = span
                     variant = TypographyVariant.body2
-                    +messages.browserConnectingNow()
+                    +messages.connectionReconnectingNow()
                 }
             }
             +"."

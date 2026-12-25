@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -16,6 +17,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+/** The browser view's keep-alive (its event 2): a request, answered like any other. */
+private const val KEEP_ALIVE = "${RemoteBrowserPresenter.BROWSER_VSID}:2"
+
 /** The registry's flush: what changed outside a client message goes out, one busy session holding back no other. */
 class FlushTest {
 
@@ -24,8 +28,10 @@ class FlushTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(::TestRemoteApplication)
+    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<TestRemoteApplication>()
+    private val clients = ConcurrentHashMap<String, TestClient>()
     private val release = CountDownLatch(1)
 
     @AfterTest
@@ -35,35 +41,30 @@ class FlushTest {
         apps.forEach { it.release() }
     }
 
-    private fun newApp(id: String, socket: WebSocketConnection) =
-        (registry.getOrCreate(id, emptyMap()) as TestRemoteApplication).also {
-            apps += it
-            it.remote.wsSession = socket
-        }
+    /** A session the host has, and its client's socket [socket], opened through the host's dispatcher. */
+    private fun newApp(socket: WebSocketConnection): TestRemoteApplication {
+        val client = TestClient(registry, dispatcher = dispatcher)
+        val app = client.makeSession() as TestRemoteApplication
+        apps += app
+        clients[app.remote.id] = client
+        client.open(socket)
+        return app
+    }
 
-    private fun hello(app: TestRemoteApplication) = app.remote.sendResponse(
-        mapOf(
-            "requestId" to 0.0,
-            "ping" to true,
-            "protocol" to RemoteProtocol.VERSION,
-            "clientKey" to newClientKey(),
-        ),
-    )
-        .also {
-            // the first message after the handshake: it starts the session, with what the client kept
-            app.remote.sendResponse(mapOf("requestId" to 0.5, "event" to listOf("7b32e816a191:0:2"), "storage" to emptyMap<String, Any>()))
-        }
+    private fun clientOf(app: TestRemoteApplication) = clients.getValue(app.remote.id)
 
-    private fun newClientKey(): String {
-        val pair = java.security.KeyPairGenerator.getInstance("EC")
-            .apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        return java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
+    private fun hello(app: TestRemoteApplication) {
+        val client = clientOf(app)
+        client.hello()
+        // the first message after the handshake: it starts the session, with what the client kept
+        client.send(mapOf("requestId" to 1.0, "event" to listOf("7b32e816a191:0:2"), "storage" to emptyMap<String, Any>()))
     }
 
     @Test
     fun aSessionBusyWithAMessage_doesNotHoldBackTheFlushOfTheOthers() {
         val toB = LinkedBlockingQueue<String>()
-        val b = newApp("flush-b", object : WebSocketConnection {
+        val b = newApp(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 toB += text
             }
@@ -73,7 +74,8 @@ class FlushTest {
 
         // the session A is busy with a message: its answer waits on a socket that does not take it
         val busy = CountDownLatch(1)
-        val a = newApp("flush-a", object : WebSocketConnection {
+        val a = newApp(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 busy.countDown()
                 release.await()
@@ -93,12 +95,65 @@ class FlushTest {
     }
 
     @Test
+    fun aChangeMadeByAnActionNoMessageStarted_goesAtOnce_andThePresentersCodeWaitsForTheAction() {
+        val toA = LinkedBlockingQueue<String>()
+        val a = newApp(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
+            override fun sendText(text: String) {
+                toA += text
+            }
+        })
+        hello(a)
+        toA.clear()
+        val running = AtomicBoolean(false)
+        val besideAnAction = AtomicBoolean(false)
+        val computedAfter = CountDownLatch(1)
+        a.onCommitComputedState = {
+            if (running.get()) {
+                besideAnAction.set(true)
+            } else if (computedAfter.count > 0) {
+                // a derived field that changes: it goes in the write that computed it
+                a.page.changed()
+                computedAfter.countDown()
+            }
+        }
+        // an action of the application that no message started (a load's answer, say), that tells its status
+        val changed = CountDownLatch(1)
+        val action = thread(isDaemon = true) {
+            kotlinx.coroutines.runBlocking {
+                a.runAction {
+                    running.set(true)
+                    a.page.changed()
+                    changed.countDown()
+                    release.await()
+                    running.set(false)
+                }
+            }
+        }
+        assertTrue(changed.await(5, TimeUnit.SECONDS))
+
+        registry.startFlushing()
+        val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change goes while the action still runs")
+        assertTrue("0123456789ab:1" in flushed, flushed)
+        assertTrue(running.get())
+        toA.clear()
+
+        release.countDown()
+        action.join(5_000)
+        assertTrue(computedAfter.await(5, TimeUnit.SECONDS), "the derived fields are computed once the action ended")
+        val computed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "what they changed goes to the client")
+        assertTrue("0123456789ab:1" in computed, computed)
+        assertTrue(!besideAnAction.get(), "the presenters' code never ran beside the action")
+    }
+
+    @Test
     fun aChangeMadeWhileItsSessionWasBusy_goesOutOnceTheSessionIsFree() {
         val toA = LinkedBlockingQueue<String>()
         val busy = CountDownLatch(1)
         val firstAnswer = AtomicBoolean(true)
         // the socket does not take the first answer until told to
-        val a = newApp("flush-later", object : WebSocketConnection {
+        val a = newApp(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 if (firstAnswer.compareAndSet(true, false)) {
                     busy.countDown()
@@ -127,7 +182,8 @@ class FlushTest {
         // each session's client counts what it gets; each change waits for its own flush before the next one
         val flushes = AtomicIntegerArray(4)
         val sessions = List(4) { i ->
-            newApp("sweep-$i", object : WebSocketConnection {
+            newApp(object : WebSocketConnection {
+                override fun close(code: Int, reason: String) {}
                 override fun sendText(text: String) {
                     flushes.incrementAndGet(i)
                 }
@@ -163,7 +219,8 @@ class FlushTest {
     @Test
     fun afterAFlush_theSessionStillAnswersItsClient() {
         val toA = LinkedBlockingQueue<String>()
-        val a = newApp("flush-then-message", object : WebSocketConnection {
+        val a = newApp(object : WebSocketConnection {
+            override fun close(code: Int, reason: String) {}
             override fun sendText(text: String) {
                 toA += text
             }
@@ -176,9 +233,9 @@ class FlushTest {
         assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change went out in a flush")
 
         // the flush is over: a message of the client is not kept waiting for it
-        val answering = thread(isDaemon = true) { a.remote.sendResponse(mapOf("requestId" to 1.0, "ping" to true)) }
+        val answering = thread(isDaemon = true) { clientOf(a).send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE))) }
         answering.join(5_000)
         val answer = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the client's message was answered")
-        assertTrue("\"ping\":true" in answer, answer)
+        assertTrue("\"requestId\":2" in answer, answer)
     }
 }

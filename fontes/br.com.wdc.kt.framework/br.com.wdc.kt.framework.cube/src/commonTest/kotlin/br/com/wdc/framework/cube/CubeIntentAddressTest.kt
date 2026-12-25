@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube
 
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.ionspin.kotlin.bignum.integer.BigInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -52,7 +54,7 @@ class CubeIntentAddressTest {
             name = "n",
             value = arrayOf<Any?>(1, null, 2),
         )
-        assertEquals("place?tag=a&tag=b+c&n=1&n=2", intent.toString(), "an element that is null is left out")
+        assertEquals("place?tag=a&tag=b%20c&n=1&n=2", intent.toString(), "an element that is null is left out")
 
         val back = CubeIntent.parse(intent.toString())
         assertEquals(listOf("a", "b c"), back.getParameterValue("tag"))
@@ -73,16 +75,16 @@ class CubeIntentAddressTest {
         val intent = CubeIntent.parse("place")
         intent.setParameter(
             name = "q",
-            value = "AZaz09-_.*",
+            value = "AZaz09-_.~",
         )
-        assertEquals("place?q=AZaz09-_.*", intent.toString())
+        assertEquals("place?q=AZaz09-_.~", intent.toString())
 
         // the characters right outside each range, a space and one that takes two bytes
         intent.setParameter(
             name = "q",
-            value = "@[`{/:~ é",
+            value = "@[`{/:* é",
         )
-        assertEquals("place?q=%40%5B%60%7B%2F%3A%7E+%C3%A9", intent.toString())
+        assertEquals("place?q=%40%5B%60%7B%2F%3A%2A%20%C3%A9", intent.toString())
     }
 
     @Test
@@ -93,16 +95,19 @@ class CubeIntentAddressTest {
     }
 
     @Test
-    fun anEscapeCutShort_losesNeitherItsParameterNorTheOthers() {
+    fun aPercentNotFollowedByTwoHexDigits_standsForItself() {
+        // as in an address typed by hand or cut short
         val atTheEnd = CubeIntent.parse("place?x=1&q=100%")
         assertEquals("1", atTheEnd.getParameterValue("x"))
-        assertEquals("100", atTheEnd.getParameterValue("q"))
+        assertEquals("100%", atTheEnd.getParameterValue("q"))
 
-        val oneDigit = CubeIntent.parse("place?x=1&q=a%4")
-        assertEquals("1", oneDigit.getParameterValue("x"))
-        assertEquals("a4", oneDigit.getParameterValue("q"))
+        assertEquals("a%4", CubeIntent.parse("place?q=a%4").getParameterValue("q"))
+        assertEquals("50% off", CubeIntent.parse("place?q=50%+off").getParameterValue("q"))
+        assertEquals("%zzA", CubeIntent.parse("place?q=%zz%41").getParameterValue("q"))
+        assertEquals("caf%C", CubeIntent.parse("place?q=caf%C").getParameterValue("q"))
+        assertEquals("val", CubeIntent.parse("place?%6Bey=val").getParameterValue("key"))
 
-        // a character of two bytes whose second byte never came whole
+        // a character of two bytes whose second byte never came whole loses neither its parameter nor the others
         val halfACharacter = CubeIntent.parse("place?x=1&q=%C3%A")
         assertEquals("1", halfACharacter.getParameterValue("x"))
         assertNotNull(halfACharacter.getParameterValue("q"))
@@ -137,5 +142,39 @@ class CubeIntentAddressTest {
         assertEquals("abc", intent.removeParameter("sign"))
         assertNull(intent.removeParameter("sign"))
         assertEquals("place?x=1", intent.toString())
+    }
+
+    @Test
+    fun aRepeatedName_keepsEveryValue_andTheGettersReadTheFirst() {
+        val intent = CubeIntent.parse("place?id=7&id=9&name=a&name=b")
+        assertEquals(listOf("7", "9"), intent.getParameterValue("id"))
+        assertEquals(7L, intent.getParameterAsLong("id"))
+        assertEquals(7, intent.getParameterAsInteger("id"))
+        assertEquals(7.0, intent.getParameterAsDouble("id"))
+        assertEquals("a", intent.getParameterAsString("name"))
+        assertEquals('a', intent.getParameterAsCharacter("name"))
+        assertEquals(BigInteger.fromInt(7), intent.getParameterAsBigInteger("id"))
+        assertEquals(BigDecimal.fromInt(7), intent.getParameterAsBigDecimal("id"))
+    }
+
+    @Test
+    fun aNameSetAsAnArray_readsItsFirstValue_andAnEmptyOneTheDefault() {
+        val intent = CubeIntent()
+        intent.setParameter("name", arrayOf("a", "b"))
+        intent.setParameter("id", longArrayOf(7L, 9L))
+        intent.setParameter("flags", intArrayOf())
+        intent.setParameter("set", linkedSetOf(3, 4))
+        assertEquals("a", intent.getParameterAsString("name"))
+        assertEquals(7L, intent.getParameterAsLong("id"))
+        assertEquals(-1, intent.getParameterAsInteger("flags", -1))
+        assertEquals(3, intent.getParameterAsInteger("set"))
+    }
+
+    @Test
+    fun theQueryString_isWhatTheAddressWritesAfterItsQuestionMark() {
+        val intent = CubeIntent.parse("book?bk-id=7&q=a%20b")
+        assertEquals("bk-id=7&q=a%20b", intent.queryString)
+        assertEquals("book?" + intent.queryString, intent.toString())
+        assertEquals("", CubeIntent.parse("book").queryString)
     }
 }

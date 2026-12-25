@@ -1,11 +1,11 @@
 # 0016. The remote protocol is versioned, and specified by shared fixtures
 
 - **Date:** 2026-11-25
-- **Status:** Accepted; amended by [0028](0028-one-page-per-remote-session.md), [0032](0032-a-page-says-whether-it-is-new.md) and [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) (version 2)
+- **Status:** Accepted; amended by [0028](0028-one-page-per-remote-session.md), [0032](0032-a-page-says-whether-it-is-new.md), [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) (version 2) and [0063](0063-one-wire-for-every-host-and-client.md) (`"#"`, the socket closed after a refusal)
 
 ## Context
 
-The remote view ([0010](0010-server-driven-remote-views.md)) has two clients in this repository (TypeScript and Kotlin/JS), one host, a stress client, and versions of the same architecture in Java and C#. Nothing told a host which version of the messages a client spoke: when 0.5.0 changed the handshake ([0011](0011-remote-channel-security.md)), an old bundle still cached in a browser would simply fail, in no clear way. And the only description of the messages was each implementation's code: the tests of the Kotlin host checked the Kotlin host, and the clients had none.
+The remote view ([0010](0010-server-driven-remote-views.md)) has two clients in this repository (TypeScript and Kotlin/JS), one host and a stress client. Nothing told a host which version of the messages a client spoke: when 0.5.0 changed the handshake ([0011](0011-remote-channel-security.md)), an old bundle still cached in a browser would simply fail, in no clear way. And the only description of the messages was each implementation's code: the tests of the Kotlin host checked the Kotlin host, and the clients had none.
 
 ## Decision
 
@@ -17,7 +17,7 @@ The remote view ([0010](0010-server-driven-remote-views.md)) has two clients in 
 - **client fixtures:** messages a client receives, what the user does, and what it must send, keep and drop;
 - **matching rules** that let one fixture serve every implementation: partial objects, placeholders, captures for the ids a host makes, scopes by id, the keep-alives left out.
 
-The Kotlin host runs the host fixtures; the Kotlin client (Kotlin/JS, in a browser) and the TypeScript client (Vitest and jsdom) run the client fixtures, each with a fake WebSocket. The Java and C# versions can run the same files.
+The Kotlin host runs the host fixtures; the Kotlin client (Kotlin/JS, in a browser) and the TypeScript client (Vitest and jsdom) run the client fixtures, each with a fake WebSocket. Any other implementation can run the same files.
 
 ## Consequences
 

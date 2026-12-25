@@ -3,14 +3,13 @@ package br.com.wdc.store.backend
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
-/** The landing page says which clients can be opened, and warns when security is off. */
+/** The landing page says which clients can be opened. */
 class LandingPageTest {
 
     @Test
     fun aDeployedClient_isOpen_andOneNotDeployed_showsHowToDeployIt() {
-        val html = LandingPage(available = setOf("remote-react", "native"), keyMadeAtStartup = false).html
+        val html = LandingPage(available = setOf("remote-react", "native")).html
 
         assertContains(html, """<article class="card available">""" + "\n        <h3>React · TypeScript</h3>")
         assertContains(html, """<article class="card missing">""" + "\n        <h3>React · Kotlin</h3>")
@@ -19,9 +18,4 @@ class LandingPageTest {
         assertFalse("{{" in html, "every marker is filled")
     }
 
-    @Test
-    fun withAKeyMadeAtStartup_itWarnsOfALocalRun() {
-        assertTrue("Local run" in LandingPage(available = emptySet(), keyMadeAtStartup = true).html)
-        assertFalse("Local run" in LandingPage(available = emptySet(), keyMadeAtStartup = false).html)
-    }
 }

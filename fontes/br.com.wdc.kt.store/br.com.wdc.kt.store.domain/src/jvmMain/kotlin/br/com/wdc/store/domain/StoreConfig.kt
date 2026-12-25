@@ -55,13 +55,17 @@ object StoreConfig {
     object Internals {
 
         fun setWorkDir(path: Path) { StoreConfig.workDir = path }
-        fun setConfigDir(path: Path) { StoreConfig.configDir = path }
+        fun setConfigDir(path: Path?) { StoreConfig.configDir = path }
         fun setDataDir(path: Path) { StoreConfig.dataDir = path }
         fun setLogDir(path: Path) { StoreConfig.logDir = path }
         fun setTmpDir(path: Path) { StoreConfig.tmpDir = path }
         fun setDeploymentDir(path: Path) { StoreConfig.deploymentDir = path }
         fun setJwtSecret(secret: String?) { StoreConfig.jwtSecret = secret }
-        fun setRefreshTokenTtlDays(days: Int) { StoreConfig.refreshTokenTtlDays = days }
+        /** Refuses a life of less than a day: a refresh token that does not outlive its access token renews nothing. */
+        fun setRefreshTokenTtlDays(days: Int) {
+            check(days >= 1) { "security.refresh.token.ttl.days must be at least 1, not $days" }
+            StoreConfig.refreshTokenTtlDays = days
+        }
         fun setAuthRequestsPerMinute(limit: Int) { StoreConfig.authRequestsPerMinute = limit }
 
         /**
@@ -89,7 +93,8 @@ object StoreConfig {
         fun loadConfig(): AppConfig {
             val configDir = StoreConfig.configDir ?: throw IllegalStateException("Work directory not given")
             val config = AppConfig.load(configDir.resolve(CONFIG_FILE_NAME))
-            setJwtSecret(config.get("security.jwt.secret"))
+            // trimmed, as the generated key file is read: spaces around it are not part of the secret
+            setJwtSecret(config.get("security.jwt.secret")?.trim())
             setRefreshTokenTtlDays(config.getInt("security.refresh.token.ttl.days", 7))
             setAuthRequestsPerMinute(config.getInt("security.auth.requestsPerMinute", 60))
             return config

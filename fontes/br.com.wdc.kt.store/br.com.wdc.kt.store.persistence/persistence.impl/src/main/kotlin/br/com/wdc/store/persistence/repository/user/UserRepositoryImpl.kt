@@ -1,15 +1,15 @@
 package br.com.wdc.store.persistence.repository.user
 
-import br.com.wdc.store.domain.user.LoginKey
-import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
-import br.com.wdc.store.domain.security.AuthenticationService
-import br.com.wdc.store.domain.security.ScramVerifier
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.store.domain.user.LoginKey
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
@@ -17,10 +17,10 @@ import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.repository.BaseRepositoryImpl
 import br.com.wdc.store.persistence.scheme.sequences.SQ_USER
 import br.com.wdc.store.persistence.scheme.tables.EnUser
+import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
@@ -36,8 +36,8 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
      * letters make longer than the login itself: it has to fit too.
      */
     private fun requireLoginThatSignsIn(userName: String?) {
-        if (userName != null && (userName.length > MAX_LOGIN_LENGTH || LoginKey.of(userName).length > MAX_LOGIN_LENGTH)) {
-            throw InvalidRequestException("The login is longer than $MAX_LOGIN_LENGTH characters")
+        if (userName != null && (userName.length > LoginKey.MAX_LENGTH || LoginKey.of(userName).length > LoginKey.MAX_LENGTH)) {
+            throw InvalidRequestException("The login is longer than ${LoginKey.MAX_LENGTH} characters")
         }
     }
 
@@ -50,7 +50,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
-        val id = newBean.id ?: throw InvalidRequestException("user update requires the id")
+        val id = newBean.id ?: throw InvalidRequestException("update of User without the key (id)")
         // without a projection, the password too: a field with a value is written, as through the API (the default
         // projection of a read leaves the password out, but an update that carries one means to write it)
         val prj = projection ?: ownFieldsProjection().apply { password = ProjectionValues.str }
@@ -117,9 +117,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun delete(criteria: UserCriteria): Int {
-        if (criteria.criterions().none { it.isSet() }) {
-            throw InvalidRequestException("user delete requires at least one criteria field set")
-        }
+        requireFilter(criteria, "User")
         // what belongs to the user goes with it: the sessions, the persistent sign-ins and the intent signing secret
         // refer to its row. The sessions are ended first, as on a change ([endSessionsOf]): the copies held in memory
         // and the remote views signed in as the user go too, not only the rows
@@ -157,9 +155,6 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
-        /** The width of the login in the tables a sign-in writes it to (`EN_USER_SESSION`, `EN_AUTH_NONCE`). */
-        const val MAX_LOGIN_LENGTH = 100
-
         private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)

@@ -10,7 +10,7 @@ import java.util.Locale
  * authentication, rule, handler, commit and serialization), also on error responses, preceded by the measurements
  * the route records ([RestCall.timing], [RestCall.timed]):
  * ```
- * Server-Timing: action;dur=12.3, total;dur=15.8
+ * Server-Timing: action;dur=12.345, total;dur=15.802
  * ```
  */
 class ServerTimingOptions {
@@ -40,7 +40,8 @@ internal class ServerTiming(private val startNanos: Long, private val names: Boo
     }
 
     private fun metric(name: String, nanos: Long, desc: String?): String {
-        val duration = String.format(Locale.ROOT, "%.1f", nanos / 1_000_000.0)
+        // to the microsecond, as the client reads the action's time
+        val duration = String.format(Locale.ROOT, "%.3f", nanos / 1_000_000.0)
         return if (names && desc != null) "$name;desc=${quote(desc)};dur=$duration" else "$name;dur=$duration"
     }
 

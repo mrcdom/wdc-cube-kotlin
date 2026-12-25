@@ -1,7 +1,9 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.framework.rest.error.ExceptionMapping
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
+import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -9,13 +11,13 @@ import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
 import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.store.backend.supports.LoggingSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
 import br.com.wdc.store.api.rest.StoreApiRoutes
-import br.com.wdc.store.view.remote.RemoteRootPresenter
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
@@ -33,8 +35,42 @@ import java.time.Duration
 class JavalinApplication(
     config: AppConfig,
     private val port: Int = DEFAULT_PORT,
-    private val corsAllowAll: Boolean = false,
+    private val cors: CorsSettings = CorsSettings.DEFAULT,
 ) {
+
+    /**
+     * The CORS policy (`server.cors.*`). With [allowAll], any origin may read the answers (`*`, for development), and
+     * none with credentials: a page of any site could otherwise act as the user, so the two together stop the start.
+     * Otherwise only [allowedHosts] get the CORS headers.
+     */
+    data class CorsSettings(val allowAll: Boolean, val allowedHosts: List<String>, val allowCredentials: Boolean) {
+        init {
+            require(!(allowAll && allowCredentials)) {
+                "server.cors.allowAll does not combine with server.cors.allowCredentials: any site's page could act as the user"
+            }
+            // refused here, naming the key, before the server says which origins it allows
+            for (host in allowedHosts) {
+                Cors.refusalOf(host)?.let { throw IllegalArgumentException("server.cors.allowedHosts: $it") }
+            }
+        }
+
+        companion object {
+            /** A desktop shell's three origins and the local development hosts. */
+            val DEFAULT_ALLOWED_HOSTS = listOf(
+                "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
+                "http://localhost:8080", "http://store-wdc.localhost:8080",
+            )
+
+            val DEFAULT = CorsSettings(allowAll = false, allowedHosts = DEFAULT_ALLOWED_HOSTS, allowCredentials = true)
+
+            /** Reads `server.cors.allowAll`, `allowedHosts` (the defaults when none) and `allowCredentials`. */
+            fun of(config: AppConfig): CorsSettings {
+                val allowAll = config.getBoolean("server.cors.allowAll", false)
+                val hosts = config.getList("server.cors.allowedHosts").ifEmpty { DEFAULT_ALLOWED_HOSTS }
+                return CorsSettings(allowAll, hosts, config.getBoolean("server.cors.allowCredentials", !allowAll))
+            }
+        }
+    }
 
     companion object {
         private val LOG: Log
@@ -132,12 +168,14 @@ class JavalinApplication(
 
             LOG.info("Starting the WDC Store backend on port {}", port)
 
-            val corsAllowAll = config.getBoolean("server.cors.allowAll", false)
-            if (corsAllowAll) {
-                LOG.info("CORS: allowing any origin (development mode)")
+            val cors = CorsSettings.of(config)
+            if (cors.allowAll) {
+                LOG.info("CORS: any origin, without credentials (server.cors.allowAll = true)")
+            } else {
+                LOG.info("CORS: allowed origins {}", cors.allowedHosts)
             }
 
-            val server = JavalinApplication(config, port, corsAllowAll)
+            val server = JavalinApplication(config, port, cors)
 
             Runtime.getRuntime().addShutdownHook(Thread {
                 LOG.info("Shutdown signal received")
@@ -158,6 +196,12 @@ class JavalinApplication(
     private data class StaticFilesSettings(val directory: String, val location: Location)
 
     private val businessContext = BusinessContext(config)
+
+    /**
+     * The proxies in front whose `X-Real-IP` names the client (`server.trustedProxies`: addresses and CIDR ranges),
+     * for the REST and the remote view alike; none by default, and then the connection's address is the client's.
+     */
+    private val trustedProxies = TrustedProxies(config.getList("server.trustedProxies"))
     private val staticFilesSettings = resolveStaticFilesSettings()
     private val deployedContexts: List<String>
     private val app: Javalin
@@ -217,6 +261,8 @@ class JavalinApplication(
         return Javalin.create { config ->
             config.jsonMapper(gsonMapper)
             config.concurrency.useVirtualThreads = true
+            // what ctx.ip() answers, and so what the sign-in's limit counts: the client, also behind a proxy
+            ClientAddress.install(config, trustedProxies)
 
             config.jetty.modifyWebSocketServletFactory { wsFactory ->
                 wsFactory.idleTimeout = Duration.ofMinutes(2)
@@ -235,15 +281,12 @@ class JavalinApplication(
             Cors.install(config) {
                 // an action's answer says what the server took: unless exposed, a page on another origin cannot read it
                 exposedHeaders += Api.SERVER_TIMING_HEADER
-                if (corsAllowAll) {
+                maxAge = 600
+                if (cors.allowAll) {
                     anyOrigin()
                 } else {
-                    allowOrigins(
-                        "tauri://localhost", "https://tauri.localhost",
-                        "http://tauri.localhost",
-                        "http://localhost:8080", "http://store-wdc.localhost:8080",
-                    )
-                    allowCredentials = true
+                    allowOrigins(*cors.allowedHosts.toTypedArray())
+                    allowCredentials = cors.allowCredentials
                 }
             }
 
@@ -275,10 +318,20 @@ class JavalinApplication(
     private fun configureRoutes(config: JavalinConfig) {
         config.routes.exception(Exception::class.java) { e, ctx ->
             LOG.error("Unhandled exception in request processing", e)
-            ctx.status(500).json(mapOf("error" to "Internal server error"))
+            // the same body the API answers with, so every failure of the server has its code
+            ctx.status(500).contentType("application/json").result(ExceptionMapping.apiErrorBodyOf(500, null).json)
         }
 
         config.routes.before { ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()) }
+
+        // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
+        // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
+        SessionInitController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
+
+        // the actions, the products' images and the document under each deployed context too, so its pages reach them
+        // by a relative address: after the session's id, whose route the API's own answer for an unknown path under
+        // /<context>/api would take, and before the context's files, whose route would take theirs
+        for (context in deployedContexts) StoreApiRoutes.configure(config, context)
 
         // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
         for (context in deployedContexts) {
@@ -320,7 +373,7 @@ class JavalinApplication(
                     val gzFile = File(contextBaseDir, "$requestedPath.gz")
                     if (gzFile.isFile) {
                         ctx.header("Content-Encoding", "gzip")
-                        ctx.header("Vary", "Accept-Encoding")
+                        Cors.addVary(ctx, "Accept-Encoding")
                         ctx.result(gzFile.inputStream())
                         LOG.debug("Serving pre-compressed: /{}/{}", context, requestedPath)
                         return@get
@@ -337,7 +390,7 @@ class JavalinApplication(
         StoreApiRoutes.configure(config)
 
         // the landing page: what the demo is, and which client to open
-        val landing = LandingPage(availableClients(), keyMadeAtStartup = businessContext.keyMadeAtStartup)
+        val landing = LandingPage(availableClients())
         config.routes.get("/") { ctx -> ctx.html(landing.html) }
 
         // Deployed frontend context routes: /{context} and /{context}/ → /{context}/index.html
@@ -346,13 +399,17 @@ class JavalinApplication(
             config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
         }
 
-        DispatcherController.configure(config, RemoteRootPresenter.REGISTRY)
+        // the remote clients' socket and session id, at the root and under the Kotlin client's context
+        DispatcherController.configure(
+            config,
+            businessContext.remoteApps,
+            REMOTE_KOTLIN_CONTEXT,
+            trustedProxies = trustedProxies,
+        )
         // the other instances' connections, with cluster.peers
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context
         IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
-        // the id each tab asks for before it opens the socket
-        SessionInitController.configure(config)
 
         config.routes.before { ctx ->
             val path = ctx.path()
@@ -360,6 +417,8 @@ class JavalinApplication(
                 && !path.startsWith("/health")
                 && path != "/metrics"
                 && !path.startsWith("/dispatcher")
+                && !path.startsWith("/$REMOTE_KOTLIN_CONTEXT/dispatcher")
+                && path != "/$REMOTE_KOTLIN_CONTEXT${SessionInitController.PATH}"
                 && path != "/index.html"
                 && path != "/"
                 && !isStaticResource(path)
@@ -373,7 +432,7 @@ class JavalinApplication(
 
     fun start() {
         try {
-            RemoteRootPresenter.REGISTRY.startFlushing()
+            businessContext.remoteApps.startFlushing()
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
@@ -393,7 +452,7 @@ class JavalinApplication(
      */
     fun stop() {
         stopEach(
-            "remote views" to { RemoteRootPresenter.REGISTRY.stopFlushing() },
+            "remote views" to { businessContext.remoteApps.stopFlushing() },
             "HTTP server" to {
                 app.stop()
                 LOG.info("Javalin server stopped")

@@ -17,10 +17,10 @@
     "@root/*": "./src/scripts/$1",
     "wdc-cube-remote-bridge-react": "../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/src/index.tsx",
     "wdc-cube-remote-bridge": "../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/src/index.ts",
-    "react": "./node_modules/react",
-    "history": "./node_modules/history"
+    "react": "./node_modules/react"
   },
   "scripts": {
+    "postinstall": "test -d ../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/node_modules || npm ci --prefix ../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript --no-audit --no-fund",
     "start": "parcel watch --public-url ./",
     "watch": "parcel watch --public-url ./",
     "clean:watch": "rm -rf .parcel-cache && find ../../remote.host/src/main/resources/META-INF/resources -maxdepth 1 -type f -delete && parcel watch --public-url ./",
@@ -43,7 +43,6 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.0.0",
-    "history": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

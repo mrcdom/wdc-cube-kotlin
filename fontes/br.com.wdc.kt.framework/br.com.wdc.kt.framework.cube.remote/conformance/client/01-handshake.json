@@ -4,7 +4,6 @@
     { "start": { "hash": "" } },
     {
       "expectSent": {
-        "ping": true,
         "requestId": -1,
         "newPage": true,
         "clientKey": "$string",
@@ -16,13 +15,12 @@
     {
       "receive": {
         "requestId": -1,
-        "ping": true,
         "serverKey": "$serverKey",
         "protocol": 2,
         "uri": "start?sign=abc",
         "scopes": [
-          { "id": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
-          { "id": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
         ]
       }
     },

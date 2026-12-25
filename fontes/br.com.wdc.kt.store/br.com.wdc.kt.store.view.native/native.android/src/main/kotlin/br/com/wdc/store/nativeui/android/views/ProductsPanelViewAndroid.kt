@@ -1,10 +1,10 @@
 package br.com.wdc.store.nativeui.android.views
 
-import br.com.wdc.store.i18n.commonItemCountOne
-import br.com.wdc.store.i18n.commonItemCountOther
-import br.com.wdc.store.i18n.productsEmpty
-import br.com.wdc.store.i18n.productsLoading
-import br.com.wdc.store.i18n.productsTitle
+import br.com.wdc.store.i18n.homeItemCountOne
+import br.com.wdc.store.i18n.homeItemCountOther
+import br.com.wdc.store.i18n.homeNoProducts
+import br.com.wdc.store.i18n.homeLoadingProducts
+import br.com.wdc.store.i18n.homeProducts
 import br.com.wdc.store.design.StoreTokens
 import android.graphics.Typeface
 import android.view.Gravity
@@ -18,11 +18,11 @@ import br.com.wdc.store.nativeui.android.theme.*
 import br.com.wdc.store.nativeui.android.toolkit.AbstractViewAndroid
 import br.com.wdc.store.nativeui.android.toolkit.AndroidDom
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
-import br.com.wdc.store.nativeui.android.AndroidNativeRootPresenter
+import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.home.ProductsPanelScope
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 
-class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsPanelScope) : AbstractViewAndroid<ProductsPanelScope>("products-panel-view", app, scope) {
+class ProductsPanelViewAndroid(app: AndroidNativeStoreApplication, scope: ProductsPanelScope) : AbstractViewAndroid<ProductsPanelScope>("products-panel-view", app, scope) {
 
     private lateinit var scrollView: ScrollView
     private lateinit var stackView: FlowLayout
@@ -48,7 +48,7 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
                     setPadding((Dimens.spacingLg * density).toInt(), (Dimens.spacingMd * density).toInt(), (Dimens.spacingLg * density).toInt(), (Dimens.spacingXs * density).toInt())
                 }) {
                     textView {
-                        text = messages.productsTitle()
+                        text = messages.homeProducts()
                         textSize = 17f
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(StoreColors.OnSurface)
@@ -106,7 +106,7 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
 
             // Empty label (centered)
             emptyLabel = textView {
-                text = messages.productsEmpty()
+                text = messages.homeNoProducts()
                 textSize = StoreTokens.FontSize.BodyLarge.toFloat()
                 setTextColor(StoreColors.OnSurfaceVariant)
                 gravity = Gravity.CENTER
@@ -129,13 +129,13 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
 
         if (products.isNullOrEmpty()) {
             // no list yet: the products are still coming
-            emptyLabel.text = if (products == null) messages.productsLoading() else messages.productsEmpty()
+            emptyLabel.text = if (products == null) messages.homeLoadingProducts() else messages.homeNoProducts()
             emptyLabel.visibility = View.VISIBLE
             scrollView.visibility = View.GONE
             productsSlot.sync(emptyList())
             if (lastCount != 0) {
                 lastCount = 0
-                headerBadge.text = messages.commonItemCountOther(0)
+                headerBadge.text = messages.homeItemCountOther(0)
             }
         } else {
             emptyLabel.visibility = View.GONE
@@ -154,7 +154,7 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
             val count = products.size
             if (count != lastCount) {
                 lastCount = count
-                headerBadge.text = if (count == 1) messages.commonItemCountOne(count) else messages.commonItemCountOther(count)
+                headerBadge.text = if (count == 1) messages.homeItemCountOne(count) else messages.homeItemCountOther(count)
             }
         }
     }
@@ -162,7 +162,7 @@ class ProductsPanelViewAndroid(app: AndroidNativeRootPresenter, scope: ProductsP
 
 // --- Product Card sub-view ---
 
-private class ProductCardView(app: AndroidNativeRootPresenter, scope: ProductsPanelScope) : AbstractViewAndroid<ProductsPanelScope>("product-card", app, scope) {
+private class ProductCardView(app: AndroidNativeStoreApplication, scope: ProductsPanelScope) : AbstractViewAndroid<ProductsPanelScope>("product-card", app, scope) {
 
     private lateinit var imageView: ImageView
     private lateinit var nameLabel: TextView

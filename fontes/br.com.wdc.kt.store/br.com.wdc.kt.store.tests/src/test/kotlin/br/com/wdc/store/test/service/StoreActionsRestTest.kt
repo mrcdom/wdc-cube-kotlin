@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductQuery
@@ -56,31 +57,31 @@ class StoreActionsRestTest {
 
     @Test
     fun theShoppingWorkflow_overHttp() = runBlocking {
-        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = env.actionsAs("admin"), other = env.actionsAs("fulano"))
+        StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = env.actionsAs("admin"), other = env.actionsAs("jdoe"))
     }
 
     @Test
     fun aDeclaredError_arrivesAsItself() {
-        val fulano = env.actionsAs("fulano")
-        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(fulano, ProductQuery(987_654L)))
+        val jdoe = env.actionsAs("jdoe")
+        assertSame(ProductStructs.Error.NOT_FOUND, errorOf(jdoe, ProductQuery(987_654L)))
         assertSame(
             PurchaseStructs.Error.INVALID_ITEM,
-            errorOf(fulano, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))))),
+            errorOf(jdoe, PurchaseCreate(Checkout("c1", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 0))))),
         )
     }
 
     /** The answer of a checkout is lost and the client sends it again: over HTTP too, one purchase. */
     @Test
     fun theSameCheckoutTwice_isOnePurchase() = runBlocking {
-        val fulano = env.actionsAs("fulano")
+        val jdoe = env.actionsAs("jdoe")
         val checkout = PurchaseCreate(Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
-        val first = fulano.run(checkout).purchaseId
-        assertEquals(first, fulano.run(checkout).purchaseId)
+        val first = jdoe.run(checkout).purchaseId
+        assertEquals(first, jdoe.run(checkout).purchaseId)
     }
 
     @Test
     fun theOutcome_carriesTheServersTime_andTheWholeCall() = runBlocking {
-        val timing = env.actionsAs("fulano").run(ProductListQuery()).timing
+        val timing = env.actionsAs("jdoe").run(ProductListQuery()).timing
         assertTrue(timing.server > Duration.ZERO, "$timing: the server says its time (Server-Timing)")
         assertTrue(timing.total >= timing.server, "$timing: the whole call takes at least what the server took")
     }
@@ -100,11 +101,11 @@ class StoreActionsRestTest {
     fun aPrice_isChangedByAnAdmin_andRefusedToACustomer() = runBlocking {
         val changed = env.actionsAs("admin").run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 49.90)).product
         assertEquals(49.90, changed.price, 1e-9)
-        assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("fulano"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
+        assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("jdoe"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
         assertSame(Api.Error.SESSION_EXPIRED, errorOf(env.anonymousActions(), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
 
         // what any HTTP client sees: the route, and 403 with the error's code
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val refused = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}/api/products/${DBReset.WILSON_BALL_ID}/price"))
                 .header("Authorization", "Bearer ${env.session!!.accessToken}")
@@ -115,7 +116,47 @@ class StoreActionsRestTest {
         env.logout()
         assertEquals(403, refused.statusCode())
         assertTrue(refused.body().contains("\"code\":\"api.FORBIDDEN\""), refused.body())
-        assertEquals(49.90, env.actionsAs("fulano").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
+        assertEquals(49.90, env.actionsAs("jdoe").run(ProductQuery(DBReset.WILSON_BALL_ID)).product.price, 1e-9)
+    }
+
+    /** A value past the bound its contract declares is refused before the action runs, with the bound in the text. */
+    @Test
+    fun aLimitPastItsBound_isRefused_withItsCode() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        val none = get("/api/products?limit=0", token)
+        val tooMany = get("/api/products?limit=1001", token)
+        env.logout()
+        for (refused in listOf(none, tooMany)) {
+            assertEquals(400, refused.statusCode(), refused.body())
+            assertTrue(refused.body().contains("\"code\":\"api.INVALID_INPUT\""), refused.body())
+            assertTrue(refused.body().contains("limit is at"), refused.body())
+        }
+    }
+
+    /**
+     * The purchases' page and page size past their bounds are refused too, not brought into them; at the server's cap
+     * ([RowCap.MAX_ROWS]) a list and a page are answered.
+     */
+    @Test
+    fun aPagePastItsBound_isRefused_andTheServersCapIsTheContracts() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        val refused = mapOf(
+            "/api/purchases?page=-1" to "page is at least 0",
+            "/api/purchases?pageSize=0" to "pageSize is at least 1",
+            "/api/purchases?pageSize=${RowCap.MAX_ROWS + 1}" to "pageSize is at most ${RowCap.MAX_ROWS}",
+        ).mapValues { (path, detail) -> get(path, token) to detail }
+        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=0&pageSize=${RowCap.MAX_ROWS}")
+            .associateWith { get(it, token) }
+        env.logout()
+        for ((path, answer) in refused) {
+            val (response, detail) = answer
+            assertEquals(400, response.statusCode(), "$path: ${response.body()}")
+            assertTrue(response.body().contains("\"code\":\"api.INVALID_INPUT\""), response.body())
+            assertTrue(response.body().contains(detail), "$path: ${response.body()}")
+        }
+        for ((path, response) in atTheCap) assertEquals(200, response.statusCode(), "$path: ${response.body()}")
     }
 
     /** What any HTTP client sees: the action's own route, and an error body with the error's code. */
@@ -125,14 +166,16 @@ class StoreActionsRestTest {
         assertEquals(401, refused.statusCode())
         assertTrue(refused.body().contains("\"code\":\"api.SESSION_EXPIRED\""), refused.body())
 
-        env.loginAs("fulano")
+        env.loginAs("jdoe")
         val missing = get("/api/products/987654", env.session!!.accessToken)
         env.logout()
         assertEquals(404, missing.statusCode())
         assertTrue(missing.body().contains("\"code\":\"product.NOT_FOUND\""), missing.body())
 
         val spec = get("/openapi.json").body()
-        for (route in listOf("/api/products/{productId}", "/api/products/prices", "/api/purchases", "/api/purchases/{purchaseId}/receipt", "/api/products/{productId}/price")) {
+        // under the document's server, /api
+        assertTrue(Regex("\"url\"\\s*:\\s*\"/api\"").containsMatchIn(spec), "the actions answer under /api")
+        for (route in listOf("/products/{productId}", "/products/prices", "/purchases", "/purchases/{purchaseId}/receipt", "/products/{productId}/price")) {
             assertTrue(spec.contains("\"$route\""), "the API describes $route")
         }
     }

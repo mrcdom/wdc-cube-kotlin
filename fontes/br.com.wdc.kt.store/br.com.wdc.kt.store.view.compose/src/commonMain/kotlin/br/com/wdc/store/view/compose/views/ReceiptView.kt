@@ -58,7 +58,7 @@ fun ReceiptView(scope: ReceiptScope) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(32.dp), tint = SuccessColor)
                             Spacer(Modifier.height(StoreTokens.Spacing.Sm.dp))
                             Text(
-                                messages.receiptPurchaseCompleted(),
+                                messages.receiptCompleted(),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = SuccessColor,
@@ -108,20 +108,20 @@ fun ReceiptView(scope: ReceiptScope) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                messages.receiptColumnItem(),
+                                messages.receiptItem(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                messages.receiptColumnQty(),
+                                messages.receiptQuantity(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(50.dp)
                             )
                             Text(
-                                messages.receiptColumnAmount(),
+                                messages.receiptPrice(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,
@@ -177,7 +177,7 @@ fun ReceiptView(scope: ReceiptScope) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            messages.commonTotal() + " ",
+                            messages.cartTotal() + " ",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -213,7 +213,7 @@ fun ReceiptView(scope: ReceiptScope) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(
-                                messages.commonContinueShopping(),
+                                messages.cartContinueShopping(),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }

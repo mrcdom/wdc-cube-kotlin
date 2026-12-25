@@ -1,6 +1,6 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
-import br.com.wdc.store.presentation.presenter.RootPresenter
+import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.checkout
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
@@ -197,8 +197,8 @@ class CartManager {
      * purchase, whether or not the server had made it.
      */
     @OptIn(ExperimentalUuidApi::class)
-    suspend fun commit(app: RootPresenter): Long {
-        val id = checkoutId ?: Uuid.random().toHexString().also { checkoutId = it }
+    suspend fun commit(app: StoreApplication): Long {
+        val id = checkoutId ?: Uuid.random().toString().also { checkoutId = it }
         val purchaseId = app.checkout(id, cart.map { it.copy() })
         clear()
 

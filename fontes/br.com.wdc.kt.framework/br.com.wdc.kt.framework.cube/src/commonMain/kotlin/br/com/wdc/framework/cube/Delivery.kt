@@ -6,7 +6,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
 
 /**
  * A call that runs off the turn of the actions — a load from the server — and whose answer comes back in a turn of its
- * own, to the presenter that started it. Made by the presenter ([AbstractCubePresenter.delivery]), once, in a field,
+ * own, to the presenter that started it. Made by the presenter ([AbstractPresenter.delivery]), once, in a field,
  * and started as often as the screen needs: `purchasesLoad.start { app.fetchPurchases(page, size) }`.
  *
  * While the call runs, the screen keeps answering: the other actions, Back, another start. The answer is applied as
@@ -32,7 +32,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
  */
 @OptIn(ExperimentalAtomicApi::class)
 class Delivery<T> internal constructor(
-    private val owner: AbstractCubePresenter<*, *>,
+    private val owner: AbstractPresenter<*, *>,
     private val done: suspend (T) -> Unit,
     private val failed: suspend (Exception) -> Unit,
 ) {
@@ -68,7 +68,7 @@ class Delivery<T> internal constructor(
 
     /** Waits for a turn of the actions; applies the answer only if it is still wanted. */
     private suspend fun answer(token: Long, value: T?, failure: Exception?) = owner.app.runAction {
-        if (token != lastStart.load() || !owner.app.isLive(owner)) return@runAction
+        if (token != lastStart.load() || owner.isReleased) return@runAction
         owner.guard {
             @Suppress("UNCHECKED_CAST")
             if (failure == null) done(value as T) else failed(failure)

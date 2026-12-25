@@ -18,7 +18,7 @@ enum class HttpMethod {
     ;
 
     /** Whether it changes data. */
-    val writes: Boolean get() = this != GET
+    val isWrite: Boolean get() = this != GET
 }
 
 /**
@@ -78,8 +78,14 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     val public: Boolean = false,
     /** More about it, for the API's description. */
     val description: String? = null,
+    /**
+     * Whether a copy of a write gets the first one's answer, kept by the server, instead of being carried out again
+     * (`X-Request-Id`). `false` for a write whose answer must never be given twice — one that gives credentials (a
+     * sign-in, a renewal): a copy of it, captured or not, runs again, and its own one-time checks refuse it.
+     */
+    val keepsAnswer: Boolean = true,
 ) {
-    /** The failures the action declares, besides [Api.Error]'s. */
+    /** The failures the action declares; of [Api.Error]'s, those the framework answers by itself need no declaring. */
     val errors: List<ApiError> = errors.toList()
 
     private val declared = ArrayList<ActionParam<*>>()
@@ -130,8 +136,18 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     /** The route's variables, in order. */
     val routeVariables: List<String> get() = VARIABLE.findAll(route).map { it.groupValues[1] }.toList()
 
-    /** Fails if the contract is not sound: the server checks each at start, a client before its first call. */
+    /**
+     * Set once [validate] passed: a contract does not change, and is checked once. A plain field: a thread that does
+     * not see it yet checks the contract again, which gives the same answer.
+     */
+    private var valid = false
+
+    /**
+     * Fails if the contract is not sound: the server checks each at start, a client before each call. Once it
+     * passed, it returns at once.
+     */
     fun validate() {
+        if (valid) return
         require(ROUTE.matches(route)) { "$this: a route is /segment[/segment…], a segment of letters, digits, - and _, or {name}" }
         val pathNames = declared.filter { it.location == ParamLocation.PATH }.map { it.name }
         require(routeVariables.sorted() == pathNames.sorted()) {
@@ -140,6 +156,7 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
         require(method != HttpMethod.GET || body == null) { "$this: a GET has no body" }
         val codes = errors.map { it.code }
         require(codes.size == codes.toSet().size) { "$this declares the same error twice: $codes" }
+        valid = true
     }
 
     override fun toString(): String = "$method $route"
@@ -153,17 +170,19 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
 /** The answer of an action: its codec, and its type for the API's description. */
 class ActionAnswer<B>(val codec: JsonCodec<B>, val type: KType) {
     /** Bytes ([Codecs.BYTES]), not JSON. */
-    val bytes: Boolean get() = codec === Codecs.BYTES
+    val isBytes: Boolean get() = codec === Codecs.BYTES
 
     /** No body ([Codecs.VOID]): `204 No Content`. */
-    val void: Boolean get() = codec === Codecs.VOID
+    val isNone: Boolean get() = codec === Codecs.VOID
+
+    companion object {
+        /** No body: the action answers `204`. */
+        fun none(): ActionAnswer<Unit> = ActionAnswer(Codecs.VOID, typeOf<Unit>())
+    }
 }
 
 /** The answer an action's [codec] writes and reads, of type [B]. */
 inline fun <reified B> answer(codec: JsonCodec<B>): ActionAnswer<B> = ActionAnswer(codec, typeOf<B>())
-
-/** No body: the action answers `204`. */
-fun noAnswer(): ActionAnswer<Unit> = ActionAnswer(Codecs.VOID, typeOf<Unit>())
 
 /** The body of an action. */
 class ActionBody<T>(val codec: JsonCodec<T>, val type: KType, val doc: String?)
@@ -179,6 +198,38 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
     /** Whether it is sent once per value. */
     open val many: Boolean get() = false
 
+    /** The least value it takes, for a number; `null` = any. A value under it is [Api.Error.INVALID_INPUT]. */
+    var minimum: Number? = null
+        private set
+
+    /** The greatest value it takes, for a number; `null` = any. A value over it is [Api.Error.INVALID_INPUT]. */
+    var maximum: Number? = null
+        private set
+
+    /**
+     * Takes no number under [least]: the OpenAPI document says so, and a request with one is refused. Only for a
+     * parameter of a number type (anything else is refused here). Read through [ActionContract.read]: an in-process
+     * call that skips the codecs relies on the implementation's own checks.
+     */
+    fun atLeast(least: Number): ActionParam<T> = apply { requireNumber(); minimum = least }
+
+    /** Takes no number over [most]: the OpenAPI document says so, and a request with one is refused. */
+    fun atMost(most: Number): ActionParam<T> = apply { requireNumber(); maximum = most }
+
+    private fun requireNumber() =
+        require(type.schemaType == "integer" || type.schemaType == "number") { "$name is not a number: it takes no bounds" }
+
+    /**
+     * [value] read, refused when out of [minimum]..[maximum]. Compared as a `Double`: a bound past 2^53 is not exact,
+     * and bounds are for counts and sizes, not for ids.
+     */
+    internal fun <V> bounded(value: V): V {
+        val number = (value as? Number)?.toDouble() ?: return value
+        minimum?.let { if (number < it.toDouble()) throw invalid("$name is at least $it: $value") }
+        maximum?.let { if (number > it.toDouble()) throw invalid("$name is at most $it: $value") }
+        return value
+    }
+
     internal abstract fun write(request: ActionRequest, value: T)
 
     internal abstract fun read(request: ActionRequest): T
@@ -187,7 +238,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
         ActionParam<T>(name, location, parse, doc) {
         override fun write(request: ActionRequest, value: T) = request.put(this, parse.format(value))
 
-        override fun read(request: ActionRequest): T = parse.parseOf(name, request.single(this) ?: throw invalid("$name is required"))
+        override fun read(request: ActionRequest): T = bounded(parse.parseOf(name, request.single(this) ?: throw invalid("$name is required")))
     }
 
     internal class Optional<T : Any>(name: String, private val parse: ParamType<T>, doc: String) :
@@ -198,7 +249,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
             if (value != null) request.put(this, parse.format(value))
         }
 
-        override fun read(request: ActionRequest): T? = request.single(this)?.let { parse.parseOf(name, it) }
+        override fun read(request: ActionRequest): T? = request.single(this)?.let { bounded(parse.parseOf(name, it)) }
     }
 
     internal class Many<T : Any>(name: String, private val parse: ParamType<T>, doc: String) :
@@ -208,7 +259,7 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
 
         override fun write(request: ActionRequest, value: List<T>) = value.forEach { request.put(this, parse.format(it)) }
 
-        override fun read(request: ActionRequest): List<T> = request.all(this).map { parse.parseOf(name, it) }
+        override fun read(request: ActionRequest): List<T> = request.all(this).map { bounded(parse.parseOf(name, it)) }
     }
 }
 
@@ -228,9 +279,10 @@ class ParamType<T : Any>(
 
     companion object {
         val STRING = ParamType<String>("string", null, { it }, { it })
-        val LONG = ParamType("integer", "int64", Long::toString, String::toLongOrNull)
-        val INT = ParamType("integer", "int32", Int::toString, String::toIntOrNull)
-        val DOUBLE = ParamType("number", "double", Double::toString, String::toDoubleOrNull)
+        // a number is read without the spaces around it (`?limit=%205`): they say nothing about the number
+        val LONG = ParamType("integer", "int64", Long::toString) { it.trim().toLongOrNull() }
+        val INT = ParamType("integer", "int32", Int::toString) { it.trim().toIntOrNull() }
+        val DOUBLE = ParamType("number", "double", Double::toString) { it.trim().toDoubleOrNull() }
         val BOOLEAN = ParamType("boolean", null, Boolean::toString) { it.toBooleanStrictOrNull() }
     }
 }
@@ -289,8 +341,15 @@ class ActionRequest {
         if (param.location == ParamLocation.PATH) pathValues[param.name] = value else queryValues += param.name to value
     }
 
-    internal fun single(param: ActionParam<*>): String? =
-        if (param.location == ParamLocation.PATH) pathValues[param.name] else queryValues.lastOrNull { it.first == param.name }?.second
+    /** The one value of [param]; a query parameter of one value given more than once is refused, not guessed at. */
+    internal fun single(param: ActionParam<*>): String? {
+        if (param.location == ParamLocation.PATH) return pathValues[param.name]
+        val values = all(param)
+        if (values.size > 1) {
+            throw ApiException(Api.Error.INVALID_INPUT, "${param.name} takes one value, and got ${values.size}")
+        }
+        return values.firstOrNull()
+    }
 
     internal fun all(param: ActionParam<*>): List<String> = queryValues.filter { it.first == param.name }.map { it.second }
 

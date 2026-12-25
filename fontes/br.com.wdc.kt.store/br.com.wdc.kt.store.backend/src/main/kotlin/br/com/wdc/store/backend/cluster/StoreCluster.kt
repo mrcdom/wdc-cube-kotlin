@@ -36,6 +36,9 @@ class StoreCluster(val mesh: ClusterMesh) {
         const val SESSION_ENDED = "session-ended"
         const val USER_SESSIONS_ENDED = "user-sessions-ended"
         const val IMAGE_CHANGED = "image-changed"
+
+        /** The [IMAGE_CHANGED] of every image: what a reset of the database tells. */
+        const val ALL_IMAGES = "*"
         const val REMOTE_SESSION_MADE = "remote-session-made"
 
         private val LOG = Log.getLogger("StoreCluster")
@@ -56,9 +59,15 @@ class StoreCluster(val mesh: ClusterMesh) {
 
     /** Passes on the product images that change here, and drops the ones that change elsewhere. Closing stops it. */
     fun shareImageChanges(): AutoCloseable {
-        mesh.on(IMAGE_CHANGED) { id -> id.toLongOrNull()?.let(ProductImageCache::evict) }
+        mesh.on(IMAGE_CHANGED) { id ->
+            when (val productId = id.toLongOrNull()) {
+                null if id == ALL_IMAGES -> ProductImageCache.clear()
+                null -> LOG.warn("Image change of an unknown id: {}", id)
+                else -> ProductImageCache.evict(productId)
+            }
+        }
         mesh.onMissed(ProductImageCache::clear)
-        return ProductImageCache.onChanged { mesh.publish(IMAGE_CHANGED, it.toString()) }
+        return ProductImageCache.onChanged { mesh.publish(IMAGE_CHANGED, it?.toString() ?: ALL_IMAGES) }
     }
 
     /** Tells the remote view sessions made here, and lets go of the ones made elsewhere. Closing stops it. */
@@ -66,6 +75,7 @@ class StoreCluster(val mesh: ClusterMesh) {
         mesh.on(REMOTE_SESSION_MADE) { id ->
             if (registry.releaseIdle(id)) LOG.debug("Remote session {} moved to another instance: released here", RemoteAppSecurity.logName(id))
         }
-        return registry.onCreated { mesh.publish(REMOTE_SESSION_MADE, it) }
+        val listening = registry.onCreated { mesh.publish(REMOTE_SESSION_MADE, it) }
+        return AutoCloseable { listening.remove() }
     }
 }

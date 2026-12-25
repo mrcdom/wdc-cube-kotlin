@@ -21,10 +21,9 @@ import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.view.compose.bridge.safeCall
 import br.com.wdc.store.view.compose.bridge.useScope
 import br.com.wdc.store.view.compose.i18n.LocalMessages
-import br.com.wdc.store.view.compose.i18n.text
 import br.com.wdc.store.view.compose.theme.SuccessColor
 
-/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.presenter.RootPresenter.dialogs]). */
+/** The Store's dialogs carry its messages ([br.com.wdc.store.presentation.StoreApplication.dialogs]). */
 private fun Messages.textOf(message: Any?): String? = (message as Message?)?.let { text(it) }
 
 /**
@@ -98,7 +97,7 @@ fun AlertView(scope: AlertScope<*>) {
                 onClick = { safeCall { scope.onClose() } },
                 shape = RoundedCornerShape(StoreTokens.Radius.Md.dp),
             ) {
-                Text(messages.commonOk(), fontWeight = FontWeight.Bold)
+                Text(messages.alertOk(), fontWeight = FontWeight.Bold)
             }
         },
     )

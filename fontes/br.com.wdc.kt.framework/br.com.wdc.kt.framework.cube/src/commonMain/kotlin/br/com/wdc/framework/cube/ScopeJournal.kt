@@ -17,7 +17,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * Undoing gives back only what the navigation still holds: a field that no longer has the last value written was
  * written since by someone else — the view, with [Scope.setSilently], mirroring what the user types — and keeps that
  * value. The others get their first value back, in the reverse order of their first changes, and a repaint where it
- * differs from the current one. A kept field ([Scope.keptField]) never comes here.
+ * differs from the current one. A kept field ([Scope.keptProp]) never comes here.
  *
  * What a navigation changes in a presenter it reuses, and what a slot does, has to be in a scope field to be undone:
  * a presenter's private field is not, and neither is a change inside an object already assigned (a field of a nested
@@ -68,7 +68,7 @@ internal class ScopeJournal {
             try {
                 if (entry.field.current == entry.written) entry.field.restore(entry.before)
             } catch (e: Throwable) {
-                if (failure == null) failure = e else failure.addSuppressed(e)
+                failure = joined(failure, e)
             }
         }
         failure?.let { throw it }

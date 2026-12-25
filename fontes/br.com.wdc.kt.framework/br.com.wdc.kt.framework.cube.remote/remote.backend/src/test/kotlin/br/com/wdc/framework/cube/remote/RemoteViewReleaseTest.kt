@@ -16,17 +16,17 @@ import kotlin.test.assertTrue
 class RemoteViewReleaseTest {
 
     private class PageScope : Scope() {
-        var content: Scope? by field(null)
+        var content: Scope? by prop(null)
         var rows: List<RowScope> by scopes()
     }
 
     private class PanelScope : Scope() {
-        var page: Int by field(0)
-        var inner: Scope? by field(null)
+        var page: Int by prop(0)
+        var inner: Scope? by prop(null)
     }
 
     private class RowScope : Scope() {
-        var name: String? by field(null)
+        var name: String? by prop(null)
     }
 
     /** The session, with only what a view uses: the views it made, the dirty ones and the released ids. */

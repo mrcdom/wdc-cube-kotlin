@@ -1,5 +1,7 @@
 package br.com.wdc.framework.commons.storage
 
+import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
+
 /**
  * What an application keeps on the client's side, by key: text values, `null` for none.
  *
@@ -35,12 +37,12 @@ interface ClientStorage {
 }
 
 /**
- * A storage kept in memory: gone with the application. It is its own [secure] view: nothing of it is at rest. Used
- * from the application's turn, as its presenters are: it does not lock.
+ * A storage kept in memory: gone with the application. It is its own [secure] view: nothing of it is at rest. It is
+ * read and written from the turn of the actions and off it (a release, a sign-out): its map is concurrent.
  */
 class InMemoryClientStorage : ClientStorage {
 
-    private val map = HashMap<String, String>()
+    private val map = concurrentMutableMapOf<String, String>()
 
     override fun get(key: String): String? = map[key]
 

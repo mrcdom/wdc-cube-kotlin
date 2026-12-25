@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.log.Log
+import kotlinx.coroutines.CancellationException
+
 /** How an alert reads: the views pick its icon and colour from it. */
 enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
 
@@ -8,15 +11,23 @@ enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
  * [ScopeError]. A remote view sends event 1 for yes and 2 for no; closing it any other way is no.
  */
 class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope() {
-    var title: M? by field(title)
+    companion object {
+        /**
+         * The id of the client component that draws a confirmation: the framework's own, the same in every application.
+         */
+        const val CLASS_ID = "5d1c8e3a9f27"
+    }
+
+    var title: M? by prop(title)
         internal set
-    var message: M by field(message)
+    var message: M by prop(message)
         internal set
 
-    var onYes: Action = Action.NOOP
-        internal set
-    var onNo: Action = Action.NOOP
-        internal set
+    /** Yes: bound by [Dialogs], and by nobody else. */
+    val onYes: Event = event(1)
+
+    /** No: bound by [Dialogs], and by nobody else. */
+    val onNo: Event = event(2)
 }
 
 /**
@@ -24,15 +35,22 @@ class ConfirmScope<M : Any> internal constructor(message: M, title: M?) : Scope(
  * remote view sends event 1 when it is closed, by its button or any other way.
  */
 class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message: M, title: M?) : Scope() {
-    var severity: AlertSeverity by field(severity)
+    companion object {
+        /**
+         * The id of the client component that draws an alert: the framework's own, the same in every application.
+         */
+        const val CLASS_ID = "a84f2b6c03d9"
+    }
+
+    var severity: AlertSeverity by prop(severity)
         internal set
-    var title: M? by field(title)
+    var title: M? by prop(title)
         internal set
-    var message: M by field(message)
+    var message: M by prop(message)
         internal set
 
-    var onClose: Action = Action.NOOP
-        internal set
+    /** Closed: bound by [Dialogs], and by nobody else. */
+    val onClose: Event = event(1)
 }
 
 /**
@@ -41,15 +59,15 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  * through it:
  *
  * ```kotlin
- * var dialog: Scope? by keptField(null)                                // in the root scope
- * val dialogs = Dialogs<Message>(this) { scope.dialog = it }           // in the application
+ * var dialog: Scope? by keptProp(null)                                // in the root scope
+ * val dialogs = Dialogs<Message>(this) { rootScope.dialog = it }       // in the application
  *
  * app.dialogs.confirm(this, Message.removeItemQuestion(name)) { yes ->  // in a presenter
  *     if (yes) remove(itemId)
  * }
  * ```
  *
- * The field is kept ([Scope.keptField]): the dialogs are not part of what a failed navigation gives back. A dialog asked
+ * The field is kept ([Scope.keptProp]): the dialogs are not part of what a failed navigation gives back. A dialog asked
  * inside a navigation comes once the navigation is accepted ([CubeApplication.afterCommit]); one that fails asks
  * nothing. Ask from an action or a navigation of the presenter, in the turn of the actions.
  *
@@ -65,13 +83,13 @@ class AlertScope<M : Any> internal constructor(severity: AlertSeverity, message:
  */
 class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scope?) -> Unit) {
 
-    private class Entry(val owner: AbstractCubePresenter<*, *>, val scope: Scope)
+    private class Entry(val owner: AbstractPresenter<*, *>, val scope: Scope)
 
     private val queue = ArrayDeque<Entry>()
 
     init {
-        app.onPresenterReleased { released -> dropAll(released) }
-        app.onNavigationAccepted { dropAll() }
+        app.whenPresenterReleased { released -> dropAll(released) }
+        app.whenNavigationAccepted { dropAll() }
     }
 
     /** The dialog on screen, if any. */
@@ -84,19 +102,17 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
      * Asks [owner]'s question: [answer] gets `true` for yes, `false` for no (closed any other way included). [title]
      * left out, the view uses its own.
      */
-    fun confirm(owner: AbstractCubePresenter<*, *>, message: M, title: M? = null, answer: suspend (Boolean) -> Unit) {
+    fun confirm(owner: AbstractPresenter<*, *>, message: M, title: M? = null, answer: suspend (Boolean) -> Unit) {
         val scope = ConfirmScope(message, title)
         val entry = Entry(owner, scope)
-        scope.onYes = Action { answered(entry) { answer(true) } }
-        scope.onNo = Action { answered(entry) { answer(false) } }
-        scope.onEvent(1) { scope.onYes() }
-        scope.onEvent(2) { scope.onNo() }
+        scope.onYes.bindBody { answered(entry) { answer(true) } }
+        scope.onNo.bindBody { answered(entry) { answer(false) } }
         enqueue(entry)
     }
 
     /** Shows [owner]'s notice; [closed] runs when the user closes it. */
     fun alert(
-        owner: AbstractCubePresenter<*, *>,
+        owner: AbstractPresenter<*, *>,
         severity: AlertSeverity,
         message: M,
         title: M? = null,
@@ -104,24 +120,43 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
     ) {
         val scope = AlertScope(severity, message, title)
         val entry = Entry(owner, scope)
-        scope.onClose = Action { answered(entry) { closed() } }
-        scope.onEvent(1) { scope.onClose() }
+        scope.onClose.bindBody { answered(entry) { closed() } }
         enqueue(entry)
     }
 
     /** Inside a navigation, once it is accepted: one that fails asks nothing, as it starts no load. */
     private fun enqueue(entry: Entry) = app.afterCommit {
-        if (!app.isLive(entry.owner)) return@afterCommit
+        if (entry.owner.isReleased) return@afterCommit
         queue.addLast(entry)
         if (queue.size == 1) show(entry.scope)
     }
 
-    /** The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer. */
+    /**
+     * The dialog on screen was answered: it leaves, the next one comes, and then its owner gets the answer, guarded as
+     * its action. If the next one cannot come up, that is the application's unexpected error and the queue is
+     * emptied, so no dialog is left on screen that answers nothing; the user's answer still reaches its owner. The
+     * address is published again either way.
+     */
     private suspend fun answered(entry: Entry, answer: suspend () -> Unit) = app.runAction {
-        if (queue.firstOrNull() !== entry) return@runAction
+        if (queue.firstOrNull() !== entry) {
+            app.updateHistory()
+            return@runAction
+        }
         queue.removeFirst()
-        show(queue.firstOrNull()?.scope)
-        if (app.isLive(entry.owner)) entry.owner.guard(answer)
+        try {
+            show(queue.firstOrNull()?.scope)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            app.alertUnexpectedError(LOG, "Showing the next dialog", e)
+            queue.clear()
+            try {
+                show(null)
+            } catch (cleared: Exception) {
+                joined(e, cleared)
+            }
+        }
+        if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)
     }
 
     private fun dropAll(owner: CubePresenter) {
@@ -136,5 +171,9 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
         if (queue.isEmpty()) return
         queue.clear()
         show(null)
+    }
+
+    private companion object {
+        val LOG = Log.getLogger("Dialogs")
     }
 }

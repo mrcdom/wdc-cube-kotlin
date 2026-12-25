@@ -5,7 +5,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The key that signs the remote view's session ids and addresses (`RemoteAppSecurity.useKey`), derived from the JWT
+ * The key that signs the remote view's session ids and addresses (the key of the remote host's `RemoteAppSecurity`), derived from the JWT
  * secret: every instance with the same configuration signs with the same key, so a page served by one instance and its
  * socket on another accept each other's session id. HMAC-SHA256 of a label of its own under the secret, so this key
  * reveals nothing about the secret, and no other key derived from it is this one.
