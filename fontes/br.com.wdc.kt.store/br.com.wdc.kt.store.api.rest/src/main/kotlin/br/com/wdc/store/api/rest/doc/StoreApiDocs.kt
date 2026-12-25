@@ -11,7 +11,7 @@ object StoreApiDocs {
     private val DESCRIPTION = """
         The WDC Store's actions: each a use case, at a route of its own under `/api`
         (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —
-        the apps over HTTP, the remote view inside the server — and nothing else reaches the data.
+        the apps over HTTP, the presentations inside the server — and nothing else reaches the data.
 
         **Errors.** Every failure answers its status with `{"code", "message", "params"}`
         (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones
