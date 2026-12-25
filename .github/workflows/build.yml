@@ -98,9 +98,9 @@ jobs:
         run: |
           npm run format:check
           for bridge in remote.bridge.typescript remote.bridge.typescript.react scripts; do
-            (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/$bridge" && npx -y prettier@3.8.2 --check .)
+            (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/$bridge" && npx -y prettier@3.10.2 --check .)
           done
-          (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e" && npx -y prettier@3.8.2 --check .)
+          (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e" && npx -y prettier@3.10.2 --check .)
 
       - name: Lint (the client)
         run: npm run lint

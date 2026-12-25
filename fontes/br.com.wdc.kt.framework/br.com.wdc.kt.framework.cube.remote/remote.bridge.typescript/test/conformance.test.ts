@@ -216,7 +216,7 @@ class ClientRunner {
       this.current().hostSend(this.hostMessage(step.receive))
       // the client handles what came before the next step looks
       const exchanger = this.client().contextExchanger
-      for (let idle = exchanger.whenIdle(); ; ) {
+      for (let idle = exchanger.whenIdle(); ;) {
         await idle
         const next = exchanger.whenIdle()
         if (next === idle) break
