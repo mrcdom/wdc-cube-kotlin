@@ -13,6 +13,8 @@ export type CartState = {
 /** Sends the events of CartScope for the view it is bound to. */
 export class CartEmitter {
   static readonly CLASS_ID = '7eb485e5f843'
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: CartState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}
@@ -41,6 +43,8 @@ export type CartItemState = {
 /** Sends the events of CartItemScope for the view it is bound to. */
 export class CartItemEmitter {
   static readonly CLASS_ID = 'c8a1f0e2b7d4'
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: CartItemState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}

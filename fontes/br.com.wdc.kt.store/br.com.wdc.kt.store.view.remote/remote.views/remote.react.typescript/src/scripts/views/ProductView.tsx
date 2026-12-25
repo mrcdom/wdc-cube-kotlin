@@ -13,7 +13,7 @@ import AddIcon from '@mui/icons-material/Add'
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import RemoveIcon from '@mui/icons-material/Remove'
-import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
 import { ProductEmitter, type ProductState } from '@root/generated/contract/presenter/restricted/products/ProductScope'
 import type { ProductInfo } from '@root/generated/contract/presenter/restricted/products/structs/ProductInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
@@ -50,9 +50,7 @@ function stripHtml(html: string): string {
     .trim()
 }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
-  readonly send = new ProductEmitter(this)
-
+export default class ProductView extends BaseViewClass<ProductEmitter, ProductViewState> {
   /** The price being typed: client-side state, sent as `p.price` with "Change price". */
   private newPrice = ''
 
@@ -262,5 +260,3 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
     }
   }
 }
-
-export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

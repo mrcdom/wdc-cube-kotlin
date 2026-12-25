@@ -3,7 +3,7 @@ import * as ReactDOM from 'react-dom/client'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 
-import bridge from 'wdc-cube-kotlin-remote-bridge-react'
+import bridge, { BrowserEmitter } from 'wdc-cube-kotlin-remote-bridge-react'
 
 import { Colors, FontFamily } from './theme'
 import { StoreTokens } from './tokens'
@@ -19,6 +19,17 @@ import ProductView from './views/ProductView'
 import ProductsPanel from './views/home/ProductsPanel'
 import PurchasesPanel from './views/home/PurchasesPanel'
 import { AlertView, ConfirmView } from './views/DialogViews'
+import { RootEmitter } from './generated/contract/presenter/RootScope'
+import { LoginEmitter } from './generated/contract/presenter/open/login/LoginScope'
+import {
+  HomeEmitter,
+  ProductsPanelEmitter,
+  PurchasesPanelEmitter,
+} from './generated/contract/presenter/restricted/home/HomeScope'
+import { CartEmitter, CartItemEmitter } from './generated/contract/presenter/restricted/cart/CartScope'
+import { ReceiptEmitter } from './generated/contract/presenter/restricted/receipt/ReceiptScope'
+import { ProductEmitter } from './generated/contract/presenter/restricted/products/ProductScope'
+import { AlertEmitter, ConfirmEmitter } from './generated/contract/br/com/wdc/framework/cube/Dialogs'
 
 // what this page keeps in the browser for the application, apart from the other pages of the same origin, and the
 // bridge's own alerts (a page older than the host, a session taken over by another tab, a page that cannot make the
@@ -29,20 +40,19 @@ bridge.configure('store.react:', {
   insecureMessage: messages.text('connection.insecurePage'),
 })
 
-bridge.registerComponents(
-  BrowserView,
-  RootView,
-  LoginView,
-  RestrictedView,
-  CartView,
-  CartItemView,
-  ReceiptView,
-  ProductView,
-  ProductsPanel,
-  PurchasesPanel,
-  ConfirmView,
-  AlertView,
-)
+// each view under its scope's emitter, which names the scope and gives the view its state and events
+bridge.register(BrowserEmitter, BrowserView)
+bridge.register(RootEmitter, RootView)
+bridge.register(LoginEmitter, LoginView)
+bridge.register(HomeEmitter, RestrictedView)
+bridge.register(CartEmitter, CartView)
+bridge.register(CartItemEmitter, CartItemView)
+bridge.register(ReceiptEmitter, ReceiptView)
+bridge.register(ProductEmitter, ProductView)
+bridge.register(ProductsPanelEmitter, ProductsPanel)
+bridge.register(PurchasesPanelEmitter, PurchasesPanel)
+bridge.register(ConfirmEmitter, ConfirmView)
+bridge.register(AlertEmitter, AlertView)
 
 const theme = createTheme({
   palette: {

@@ -13,6 +13,8 @@ export type ProductState = {
 /** Sends the events of ProductScope for the view it is bound to. */
 export class ProductEmitter {
   static readonly CLASS_ID = '48b693f67410'
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: ProductState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}

@@ -20,7 +20,7 @@ src/
   Bridge.tsx       # The bridge object (default export): the API views and shells call; makes the coordinator on first use
   ReactViews.ts    # The view factories by view id, and the hook behind bindView
   ViewClasses.tsx  # BaseViewClass and BasePanelClass: views and panels written as classes
-  types.ts         # ViewProps, ViewComponent, IViewFactory
+  types.ts         # ViewProps, IViewFactory
 test/
   reactViews.test.ts  # bindView and the collector, with React's hooks stood in for
 vitest.config.ts   # jsdom
@@ -52,35 +52,35 @@ From source (as the WDC Store client does), the package's own `node_modules` are
 
 The peer aliases also make sure the bindings and the shell share one copy of React. The shell imports only `wdc-cube-kotlin-remote-bridge-react`: it re-exports what a shell needs from the client.
 
-Bootstrap: register the shell's views and render the browser view, the root of every screen.
+Bootstrap: register each view by the emitter of the scope it draws, and render the browser view, the root of every screen.
 
 ```tsx
-import bridge from 'wdc-cube-kotlin-remote-bridge-react'
+import bridge, { BrowserEmitter } from 'wdc-cube-kotlin-remote-bridge-react'
 
-bridge.registerComponents(BrowserView, LoginView, CartView /* , ... */)
+bridge.register(BrowserEmitter, BrowserView)
+bridge.register(LoginEmitter, LoginView)
+bridge.register(CartEmitter, CartView) /* , ... */
 
 root.render(bridge.createBrowserView())
 ```
 
-The shell supplies the browser view itself (registered under `BROWSER_VID`): it calls `bridge.onStart()` when mounted and `bridge.onStop()` when unmounted, draws `scope.contentViewId`, and shows the alert, the reconnection state (`scope.error`) and the activity indicator (`scope.submitting`) as it likes.
+The shell supplies the browser view itself (registered with `BrowserEmitter`, whose `CLASS_ID` is `BROWSER_VID` and whose `onAlertOk()` answers the alert): it calls `bridge.onStart()` when mounted and `bridge.onStop()` when unmounted, draws `scope.contentViewId`, and shows the alert, the reconnection state (`scope.error`) and the activity indicator (`scope.submitting`) as it likes.
 
-A view is a class turned into a function component, registered under the view id of the scope it draws on the server:
+A view is a class typed by the emitter of the scope it draws. An emitter is a class with the scope's `CLASS_ID`, one method per event, and the type of the scope's state (`declare readonly state: LoginState`); a generated view contract supplies them. The bridge gives the view its scope, typed by that state, and `this.send`, the emitter bound to the view. A view class registered with another scope's emitter does not compile:
 
 ```tsx
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 
-class LoginViewClass extends BaseViewClass<ViewProps, LoginScope> {
+export default class LoginView extends BaseViewClass<LoginEmitter> {
   override render({ className }: ViewProps) {
-    const { scope } = this
+    const { scope } = this // LoginState
     // ... draw the scope; on submit:
-    // bridge.setFormField(this.vsid, 'p.userName', userName)
-    // bridge.setSecretFormField(this.vsid, 'p.password', password)   // a secret: ciphered when it goes out
-    // bridge.submit(this.vsid, ON_ENTER)
+    // this.send.onEnter(userName, password)
   }
 }
-
-export default BaseViewClass.FC(LoginViewClass, 'c677cda52d14')
 ```
+
+A function component binds itself the same way: `const { scope, send } = bridge.bindView(props, LoginEmitter)`. A panel, a piece of a view drawn with its parent's scope, is a `BasePanelClass` turned into a component with `BasePanelClass.FC`; it is not registered.
 
 ## API
 
@@ -88,11 +88,11 @@ The default export, `bridge`:
 
 | Method | What it does |
 |---|---|
-| `registerComponents(...components)` / `registerComponent(component)` | Registers views by their `VIEW_ID`, memoized: a parent's repaint does not repaint its children |
+| `register(Emitter, View)` / `register(viewId, View)` | Registers a view, a class or a function component, under the `CLASS_ID` of its emitter (or a view id of its own, for a function component), memoized: a parent's repaint does not repaint its children |
 | `registerView(viewId, factory)` | Registers a view with a factory of your own |
 | `createBrowserView()` | The root element: the browser view, instance 0 |
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
-| `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, viewBinding }` |
+| `bindView(props, Emitter)` / `bindView<T>(vsid)` | Hook: binds a function component to its scope; returns `{ scope, viewBinding }`, and with the emitter also `send`, the emitter bound to the view, with `scope` typed by its state |
 | `setFormField(vsid, name, value)` / `setSecretFormField(vsid, name, value)` | Queues a value for the next event of that view. A secret one (a password) goes ciphered with the key of the socket it is sent on (ECDH handshake, AES-GCM, Base64, a new random IV per value): ciphered when its request goes out, so a request sent again after a reconnection is ciphered with the new key |
 | `submit(vsid, eventId)` | Sends an event; shows the activity indicator if it takes long |
 | `submitSilent(vsid, eventId)` | Sends an event without the activity indicator |
@@ -102,7 +102,7 @@ The default export, `bridge`:
 | `onStart()` / `onStop()` | Opens the session and listens to the browser's Back and Forward (`popstate`) / stops listening |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 
-Also exported: `BaseViewClass`, `BasePanelClass` and the types `ViewProps`, `ViewComponent` and `IViewFactory`; and, re-exported from `wdc-cube-kotlin-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `OUTDATED_MESSAGE`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.
+Also exported: `BaseViewClass`, `BasePanelClass`, `BrowserEmitter` and the types `ViewProps`, `IViewFactory`, `EmitterClass` and `StateOf`; and, re-exported from `wdc-cube-kotlin-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `OUTDATED_MESSAGE`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.
 
 The three texts of `configure` are the ones the bridge shows when it stops — nothing more is sent, and the alert's OK reloads the page; a shell that translates its texts sets them before it renders. The protocol's close codes and what the client does on each are in the [client's README](../remote.bridge.typescript/README.md#protocol).
 

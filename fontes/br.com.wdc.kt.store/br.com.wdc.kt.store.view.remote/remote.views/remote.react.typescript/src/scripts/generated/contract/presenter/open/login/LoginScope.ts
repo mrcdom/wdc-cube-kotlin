@@ -11,6 +11,8 @@ export type LoginState = {
 /** Sends the events of LoginScope for the view it is bound to. */
 export class LoginEmitter {
   static readonly CLASS_ID = 'c677cda52d14'
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: LoginState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}

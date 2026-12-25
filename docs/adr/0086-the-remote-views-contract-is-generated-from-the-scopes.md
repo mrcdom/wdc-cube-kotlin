@@ -1,7 +1,7 @@
 # 0086. The remote views' contract is generated from the scopes
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Amends [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md), [0073](0073-events-are-declared-by-the-scope.md)
+- **Status:** Accepted. Amends [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md), [0073](0073-events-are-declared-by-the-scope.md); amended by [0127](0127-a-view-is-registered-and-bound-by-its-scopes-emitter.md) (the emitter declares its scope's state)
 
 ## Context
 

@@ -11,16 +11,14 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import LocalMallIcon from '@mui/icons-material/LocalMall'
 import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
-import { LoginEmitter, type LoginState } from '@root/generated/contract/presenter/open/login/LoginScope'
+import { LoginEmitter } from '@root/generated/contract/presenter/open/login/LoginScope'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages, translate } from '@root/i18n'
 
 // :: View
 
-class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
-  readonly send = new LoginEmitter(this)
-
+export default class LoginView extends BaseViewClass<LoginEmitter> {
   // :: Render
 
   override render({ className }: ViewProps): React.ReactNode {
@@ -168,5 +166,3 @@ class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
     }
   }
 }
-
-export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)

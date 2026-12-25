@@ -9,23 +9,21 @@ import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
 import bridge, {
   BaseViewClass,
+  BrowserEmitter,
   type ViewProps,
-  BROWSER_VID,
-  type BrowserScope,
   CLIENT_ALERT_ID,
-  ON_ALERT_OK,
 } from 'wdc-cube-kotlin-remote-bridge-react'
 import { messages } from '@root/i18n'
 
 // :: View
 
-class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
+export default class BrowserView extends BaseViewClass<BrowserEmitter> {
   // :: Renderes
 
   override render({ className }: ViewProps) {
     const { scope } = this
 
-    // render() runs as the body of the view's function component (BaseViewClass.FC): hooks are allowed here
+    // render() runs as the body of the view's function component: hooks are allowed here
     // oxlint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
       bridge.onStart()
@@ -84,17 +82,12 @@ class BrowserViewClass extends BaseViewClass<ViewProps, BrowserScope> {
 
   // :: Emissores
 
-  readonly emitAlertOk = () => {
-    const { vsid } = this
-    bridge.submit(vsid, ON_ALERT_OK)
-  }
+  readonly emitAlertOk = () => this.send.onAlertOk()
 
   readonly onRecconectNow = () => {
     bridge.connect()
   }
 }
-
-export default BaseViewClass.FC(BrowserViewClass, BROWSER_VID)
 
 // :: Internal - AppAlert
 

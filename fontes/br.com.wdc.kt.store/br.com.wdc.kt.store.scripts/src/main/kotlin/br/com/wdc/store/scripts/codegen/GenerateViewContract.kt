@@ -36,7 +36,9 @@ import kotlin.streams.toList
  * - one sender per event, named after its property and typed by it (`EventOf<Int?>`), that sets the form data the
  *   event reads (ciphered where the scope says so, `FormParam.ciphered`) and submits its code, silently where the scope
  *   says so (`ScopeEvent.silent`). The code and the names are written in it, so a view never names them;
- * - its `CLASS_ID`, under which a view registers.
+ * - its `CLASS_ID`, under which a view registers; in TypeScript the emitter also declares its scope's state
+ *   (`declare readonly state: CartState`, a type with no value), so that registering and binding a view by its emitter
+ *   gives it both.
  *
  * The structures those fields carry ([ScopeValue] classes) get a type of their own, with their KDoc. Their shape is
  * the properties of the class: those of the primary constructor for a data class, the public ones otherwise. Each
@@ -417,7 +419,9 @@ object GenerateViewContract {
                 body.append("}\n\n")
                 body.append("/** Sends the events of ${scope.type.simpleName} for the view it is bound to. */\n")
                 body.append("export class ${name}Emitter {\n")
-                body.append("  static readonly CLASS_ID = '${scope.classId}'\n\n")
+                body.append("  static readonly CLASS_ID = '${scope.classId}'\n")
+                body.append("  /** The state of the scope it sends for: a type the bridge reads, with no value. */\n")
+                body.append("  declare readonly state: ${name}State\n\n")
                 body.append("  /** @param view the view whose scope the events go to; its vsid is read at each send */\n")
                 body.append("  constructor(private readonly view: { readonly vsid: string }) {}\n")
                 for (event in scope.events) {

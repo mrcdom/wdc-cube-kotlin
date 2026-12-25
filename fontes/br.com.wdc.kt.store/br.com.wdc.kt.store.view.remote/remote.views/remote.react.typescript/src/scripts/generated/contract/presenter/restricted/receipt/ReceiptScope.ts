@@ -10,6 +10,8 @@ export type ReceiptState = {
 /** Sends the events of ReceiptScope for the view it is bound to. */
 export class ReceiptEmitter {
   static readonly CLASS_ID = 'e8d0bd8ae3bc'
+  /** The state of the scope it sends for: a type the bridge reads, with no value. */
+  declare readonly state: ReceiptState
 
   /** @param view the view whose scope the events go to; its vsid is read at each send */
   constructor(private readonly view: { readonly vsid: string }) {}

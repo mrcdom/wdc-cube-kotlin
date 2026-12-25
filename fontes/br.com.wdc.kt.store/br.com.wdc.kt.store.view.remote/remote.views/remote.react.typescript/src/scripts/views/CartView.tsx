@@ -13,13 +13,8 @@ import AddIcon from '@mui/icons-material/Add'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import RemoveIcon from '@mui/icons-material/Remove'
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
-import {
-  CartEmitter,
-  CartItemEmitter,
-  type CartItemState,
-  type CartState,
-} from '@root/generated/contract/presenter/restricted/cart/CartScope'
+import bridge, { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
+import { CartEmitter, CartItemEmitter } from '@root/generated/contract/presenter/restricted/cart/CartScope'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
@@ -27,9 +22,7 @@ import { messages, translate } from '@root/i18n'
 
 // :: View
 
-class CartViewClass extends BaseViewClass<ViewProps, CartState> {
-  readonly send = new CartEmitter(this)
-
+export default class CartView extends BaseViewClass<CartEmitter> {
   override render() {
     const { scope } = this
     const rowsViewIds = scope.rowsViewIds ?? []
@@ -148,13 +141,9 @@ class CartViewClass extends BaseViewClass<ViewProps, CartState> {
   }
 }
 
-export default BaseViewClass.FC(CartViewClass, CartEmitter.CLASS_ID)
-
 // :: CartItemView: one row of the cart, a view of its own
 
-class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
-  readonly send = new CartItemEmitter(this)
-
+export class CartItemView extends BaseViewClass<CartItemEmitter> {
   override render() {
     const { scope } = this
 
@@ -236,5 +225,3 @@ class CartItemViewClass extends BaseViewClass<ViewProps, CartItemState> {
     }
   }
 }
-
-export const CartItemView = BaseViewClass.FC(CartItemViewClass, CartItemEmitter.CLASS_ID)

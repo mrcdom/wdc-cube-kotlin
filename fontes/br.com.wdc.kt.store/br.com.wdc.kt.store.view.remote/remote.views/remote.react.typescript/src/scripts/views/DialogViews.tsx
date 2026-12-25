@@ -10,13 +10,8 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ErrorIcon from '@mui/icons-material/Error'
 import InfoIcon from '@mui/icons-material/Info'
 import WarningIcon from '@mui/icons-material/Warning'
-import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
-import {
-  AlertEmitter,
-  ConfirmEmitter,
-  type AlertState,
-  type ConfirmState,
-} from '@root/generated/contract/br/com/wdc/framework/cube/Dialogs'
+import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
+import { AlertEmitter, ConfirmEmitter } from '@root/generated/contract/br/com/wdc/framework/cube/Dialogs'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages, translate } from '@root/i18n'
@@ -33,9 +28,7 @@ const paperSx = { borderRadius: toPx(StoreTokens.radius.md), minWidth: 320 }
  * A question over the screen: "No" and "Yes", the answer the user gives being an event of its view. Closing it any
  * other way (Escape, a click outside) is no.
  */
-class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmState> {
-  readonly send = new ConfirmEmitter(this)
-
+export class ConfirmView extends BaseViewClass<ConfirmEmitter> {
   override render() {
     const { scope } = this
     return (
@@ -71,8 +64,6 @@ class ConfirmViewClass extends BaseViewClass<ViewProps, ConfirmState> {
   }
 }
 
-export const ConfirmView = BaseViewClass.FC(ConfirmViewClass, ConfirmEmitter.CLASS_ID)
-
 // :: Alert
 
 /** The framework's `AlertSeverity`, by its name. */
@@ -87,9 +78,7 @@ const SEVERITIES: Record<AlertSeverity, { Icon: typeof InfoIcon; color: string; 
 }
 
 /** A notice over the screen, with its severity's icon and colour, closed by "OK" or any other way. */
-class AlertViewClass extends BaseViewClass<ViewProps, AlertState> {
-  readonly send = new AlertEmitter(this)
-
+export class AlertView extends BaseViewClass<AlertEmitter> {
   override render() {
     const { scope } = this
     // the contract types the severity as a string: a name this view does not know reads as INFO
@@ -131,5 +120,3 @@ class AlertViewClass extends BaseViewClass<ViewProps, AlertState> {
     this.send.onClose()
   }
 }
-
-export const AlertView = BaseViewClass.FC(AlertViewClass, AlertEmitter.CLASS_ID)

@@ -9,8 +9,8 @@ import Typography from '@mui/material/Typography'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ReceiptIcon from '@mui/icons-material/Receipt'
-import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
-import { ReceiptEmitter, type ReceiptState } from '@root/generated/contract/presenter/restricted/receipt/ReceiptScope'
+import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
+import { ReceiptEmitter } from '@root/generated/contract/presenter/restricted/receipt/ReceiptScope'
 import type { ReceiptForm } from '@root/generated/contract/presenter/restricted/receipt/structs/ReceiptForm'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as DateUtils from '@root/utils/DateUtils'
@@ -20,9 +20,7 @@ import { messages } from '@root/i18n'
 
 // :: View
 
-class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
-  readonly send = new ReceiptEmitter(this)
-
+export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
   override render() {
     const { scope } = this
     const receipt: ReceiptForm = scope.receipt ?? {}
@@ -157,5 +155,3 @@ class ReceiptViewClass extends BaseViewClass<ViewProps, ReceiptState> {
     this.send.onOpenProducts()
   }
 }
-
-export default BaseViewClass.FC(ReceiptViewClass, ReceiptEmitter.CLASS_ID)
