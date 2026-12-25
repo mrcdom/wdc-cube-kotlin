@@ -181,7 +181,7 @@ class ActionTest {
             scope.onAdd.bind { removed += "add" }
         }
 
-        fun letGo() = markReleased()
+        fun letGo() = leave()
     }
 
     @Test

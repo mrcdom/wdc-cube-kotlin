@@ -23,6 +23,7 @@ public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/f
 	public final fun isReleased ()Z
 	protected fun onActionFailure (Ljava/lang/Exception;)V
 	public fun release ()V
+	protected final fun releaseChild (Lbr/com/wdc/framework/cube/ChildPresenter;)V
 }
 
 public abstract interface class br/com/wdc/framework/cube/Action {
@@ -81,6 +82,11 @@ public final class br/com/wdc/framework/cube/AlertSeverity : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/AlertSeverity;
 	public static fun values ()[Lbr/com/wdc/framework/cube/AlertSeverity;
+}
+
+public abstract class br/com/wdc/framework/cube/ChildPresenter : br/com/wdc/framework/cube/AbstractPresenter {
+	public fun <init> (Lbr/com/wdc/framework/cube/AbstractPresenter;Lbr/com/wdc/framework/cube/Scope;)V
+	public final fun getOwner ()Lbr/com/wdc/framework/cube/AbstractPresenter;
 }
 
 public final class br/com/wdc/framework/cube/ClientInputException : java/lang/IllegalArgumentException {

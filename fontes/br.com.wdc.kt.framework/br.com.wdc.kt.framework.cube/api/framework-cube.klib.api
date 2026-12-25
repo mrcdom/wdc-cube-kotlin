@@ -84,6 +84,13 @@ abstract interface br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.frame
     open fun release() // br.com.wdc.framework.cube/PresenterBase.release|release(){}[0]
 }
 
+abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.framework.cube/AbstractPresenter<#A, *>, #C: br.com.wdc.framework.cube/Scope> br.com.wdc.framework.cube/ChildPresenter : br.com.wdc.framework.cube/AbstractPresenter<#A, #C> { // br.com.wdc.framework.cube/ChildPresenter|null[0]
+    constructor <init>(#B, #C) // br.com.wdc.framework.cube/ChildPresenter.<init>|<init>(1:1;1:2){}[0]
+
+    final val owner // br.com.wdc.framework.cube/ChildPresenter.owner|{}owner[0]
+        final fun <get-owner>(): #B // br.com.wdc.framework.cube/ChildPresenter.owner.<get-owner>|<get-owner>(){}[0]
+}
+
 abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.framework.cube/Scope> br.com.wdc.framework.cube/AbstractPresenter : br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.framework.cube/AbstractPresenter|null[0]
     constructor <init>(#A, #B) // br.com.wdc.framework.cube/AbstractPresenter.<init>|<init>(1:0;1:1){}[0]
 
@@ -105,6 +112,7 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.fr
     final fun <#A1: kotlin/Any?> actionOf(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/ActionOf<#A1> // br.com.wdc.framework.cube/AbstractPresenter.actionOf|actionOf(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> delivery(kotlin.coroutines/SuspendFunction1<kotlin/Exception, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/Delivery<#A1> // br.com.wdc.framework.cube/AbstractPresenter.delivery|delivery(kotlin.coroutines.SuspendFunction1<kotlin.Exception,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     final fun action(kotlin.coroutines/SuspendFunction0<kotlin/Unit>): br.com.wdc.framework.cube/Action // br.com.wdc.framework.cube/AbstractPresenter.action|action(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun releaseChild(br.com.wdc.framework.cube/ChildPresenter<*, *, *>) // br.com.wdc.framework.cube/AbstractPresenter.releaseChild|releaseChild(br.com.wdc.framework.cube.ChildPresenter<*,*,*>){}[0]
     open fun onActionFailure(kotlin/Exception) // br.com.wdc.framework.cube/AbstractPresenter.onActionFailure|onActionFailure(kotlin.Exception){}[0]
     open fun release() // br.com.wdc.framework.cube/AbstractPresenter.release|release(){}[0]
 }

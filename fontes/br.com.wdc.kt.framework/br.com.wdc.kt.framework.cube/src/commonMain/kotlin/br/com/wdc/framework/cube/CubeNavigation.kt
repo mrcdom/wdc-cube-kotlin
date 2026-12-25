@@ -311,8 +311,10 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
             for (presenterId in presenterIds) {
                 val presenter = presenterMap.remove(presenterId)
-                if (presenter != null) {
-                    (presenter as? AbstractPresenter<*, *>)?.markReleased()
+                if (presenter is AbstractPresenter<*, *>) {
+                    // its children first, then itself
+                    presenter.leave()
+                } else if (presenter != null) {
                     try {
                         presenter.release()
                     } catch (caught: Exception) {

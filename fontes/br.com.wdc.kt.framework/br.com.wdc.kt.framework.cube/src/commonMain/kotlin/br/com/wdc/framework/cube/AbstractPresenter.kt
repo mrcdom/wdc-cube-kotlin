@@ -2,6 +2,8 @@ package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.log.Log
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -18,7 +20,11 @@ import kotlinx.coroutines.CancellationException
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
  * An event of a scope inside the presenter's (a segment, a row) is bound the same way: `row.onRemove.bind { … }`. A
  * released presenter unbinds what it bound, so a scope that outlives it takes the next presenter's.
+ *
+ * A presenter may make children ([ChildPresenter]): presenters with no place, each taking care of a piece of its
+ * screen with state of its own. They are released with it, their own children first.
  */
+@OptIn(ExperimentalAtomicApi::class)
 abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     override val app: A,
     /** The scope this presenter shows, given when it is made. */
@@ -33,18 +39,110 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     private val log by lazy { Log.getLogger(this::class.simpleName ?: "Presenter") }
 
     /**
-     * Whether a navigation, or the application's [release][CubeApplication.release], let go of this presenter: an
-     * answer that comes after it (a [Delivery], a dialog) is not applied.
+     * Whether a navigation, the application's [release][CubeApplication.release], or for a child its owner or the
+     * undo of a failed navigation, let go of this presenter: an answer that comes after it (a [Delivery], a dialog) is
+     * not applied.
      */
     @Volatile
     var isReleased: Boolean = false
         private set
 
-    /** Marks the presenter released and unbinds the events it bound. */
-    internal fun markReleased() {
-        isReleased = true
+    // :: Children
+
+    /**
+     * The children alive ([ChildPresenter]), in the order they were made: made with the first child, so a presenter
+     * with none pays for no list, no lock and no copy. Read and changed holding [childLock].
+     */
+    @Volatile
+    private var childList: MutableList<ChildPresenter<*, *, *>>? = null
+
+    /**
+     * Guards [isReleased] against [childList]: a child is taken by an owner not yet released, or refused. Each section
+     * is a few assignments and calls out of nothing, so a spin is enough.
+     */
+    private val childLock = AtomicBoolean(false)
+
+    private inline fun <T> withChildLock(block: () -> T): T {
+        while (!childLock.compareAndSet(false, true)) {
+            // another thread is in a section of a few assignments
+        }
+        try {
+            return block()
+        } finally {
+            childLock.store(false)
+        }
+    }
+
+    /** [child] was made under this presenter: it is released with it, unless let go first. */
+    internal fun adopt(child: ChildPresenter<*, *, *>) {
+        withChildLock {
+            check(!isReleased) { "${this::class.simpleName} was released: it takes no child ${child::class.simpleName}" }
+            (childList ?: ArrayList<ChildPresenter<*, *, *>>().also { childList = it }).add(child)
+        }
+    }
+
+    /** The children alive, in the order they were made; empty for a presenter that never made one. */
+    internal fun children(): List<ChildPresenter<*, *, *>> =
+        if (childList == null) emptyList() else withChildLock { childList.orEmpty().toList() }
+
+    private fun forget(child: ChildPresenter<*, *, *>) {
+        withChildLock { childList?.remove(child) }
+    }
+
+    /**
+     * Lets go of [child], one this presenter made and no longer shows (a tab the user left, a panel closed): it is
+     * released with the children it made in turn, and nothing it bound runs again. Inside a navigation it is let go
+     * once the navigation is accepted ([CubeApplication.afterCommit]), so a navigation that fails finds it as it was;
+     * at once otherwise. A child is released without this call too, when this presenter is. It is not
+     * `child.release()`, the hook a presenter overrides to free what it holds, which marks nothing released.
+     *
+     * @throws IllegalArgumentException for a child of another presenter
+     */
+    protected fun releaseChild(child: ChildPresenter<*, *, *>) {
+        require(child.owner === this) { "${child::class.simpleName} is not a child of ${this::class.simpleName}" }
+        app.afterCommit { child.leave() }
+    }
+
+    /**
+     * This presenter leaves, whoever let it go (a navigation, the application's release, its owner, the undo of a
+     * failed navigation): it is marked released and the events it bound are let go, its children leave, last made
+     * first, then its own [release] runs, and the application is told ([Dialogs] takes away what it asked). Once
+     * only; a failure of `release()` is logged, and the others still leave.
+     */
+    internal fun leave() {
+        val wasReleased = withChildLock {
+            val was = isReleased
+            isReleased = true
+            was
+        }
+        if (wasReleased) return
         unbinders.forEach { it() }
         unbinders.clear()
+        if (this is ChildPresenter<*, *, *>) owner.forget(this)
+        val leaving = children()
+        for (child in leaving.asReversed()) child.leave()
+        try {
+            release()
+        } catch (caught: Exception) {
+            log.error("Releasing ${this::class.simpleName}: ${caught.message}")
+        }
+        app.presenterReleased(this)
+    }
+
+    /**
+     * The derived state of this presenter's children, each with its own children first, then its own: an owner that
+     * computes from what its children computed finds it done. A failure of one is logged, and the others still
+     * compute.
+     */
+    internal fun commitComputedStateWithChildren() {
+        if (childList != null) {
+            for (child in children()) child.commitComputedStateWithChildren()
+        }
+        try {
+            commitComputedState()
+        } catch (caught: Exception) {
+            log.error("commitComputedState of ${this::class.simpleName}: ${caught.message}")
+        }
     }
 
     /** How to unbind each event of its own scope this presenter bound, when it is released. */

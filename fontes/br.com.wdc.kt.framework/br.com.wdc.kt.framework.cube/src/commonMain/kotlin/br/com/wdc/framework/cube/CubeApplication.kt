@@ -335,14 +335,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     @Volatile
-    private var releaseListeners: List<(CubePresenter) -> Unit> = emptyList()
+    private var releaseListeners: List<(PresenterBase) -> Unit> = emptyList()
 
-    /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
-    internal fun whenPresenterReleased(listener: (CubePresenter) -> Unit) {
+    /**
+     * [listener] is told of each presenter released, by a navigation, by [release] or, for a child ([ChildPresenter]),
+     * by its owner or a failed navigation's undo, after its own `release()`.
+     */
+    internal fun whenPresenterReleased(listener: (PresenterBase) -> Unit) {
         withSlot { releaseListeners = releaseListeners + listener }
     }
 
-    internal fun presenterReleased(presenter: CubePresenter) {
+    internal fun presenterReleased(presenter: PresenterBase) {
         for (listener in releaseListeners) {
             try {
                 listener(presenter)
@@ -401,6 +404,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     open fun commitComputedState() {
         for (presenter in presenterMap.values) {
+            if (presenter is AbstractPresenter<*, *>) {
+                // its children's first (ChildPresenter), then its own
+                presenter.commitComputedStateWithChildren()
+                continue
+            }
             try {
                 presenter.commitComputedState()
             } catch (caught: Exception) {
@@ -417,8 +425,10 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
         for (presenterId in presenterIds) {
             val presenter = released.remove(presenterId)
-            if (presenter != null) {
-                (presenter as? AbstractPresenter<*, *>)?.markReleased()
+            if (presenter is AbstractPresenter<*, *>) {
+                // its children first, then itself
+                presenter.leave()
+            } else if (presenter != null) {
                 try {
                     presenter.release()
                 } catch (caught: Exception) {

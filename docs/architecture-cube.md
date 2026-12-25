@@ -12,6 +12,7 @@
   - [Actions](#actions)
   - [Dialogs](#dialogs)
   - [Segments](#segments)
+  - [Child presenters](#child-presenters)
   - [Keys classes](#keys-classes)
   - [The views and their lifecycle](#the-views-and-their-lifecycle)
   - [CubeApplication](#cubeapplication)
@@ -260,6 +261,29 @@ init {
 ```
 
 A change in a segment repaints its own view, not the owner's. A segment that leaves the screen (a cart row whose product was removed) is just taken out of the field or list; the rendering technology notices it when it redraws the owner's view. See [Segments — Panels without a Presenter](#segments--panels-without-a-presenter).
+
+### Child presenters
+
+**A piece with state of its own is a child presenter.** A segment has no state of its own: the owner fills it and binds its events. A tab with its own load, a picker several screens host or a card of a dashboard has state, loads and dialogs that do not belong in the owner, and is no destination either: switching tabs must not change the face. It is a `ChildPresenter` ([ADR 0128](adr/0128-a-child-presenter-takes-care-of-a-piece-with-state-of-its-own.md)), made by its owner, the presenter of a place or another child:
+
+```kotlin
+class RecordPresenter(app: MyApp) : AbstractCubePresenter<MyApp, RecordScope>(app, RecordScope()) {
+    private var history: HistoryTab? = null
+
+    override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+        val tab = history?.takeUnless { it.isReleased } ?: HistoryTab(this).also { history = it } // its own scope, events and loads
+        tab.show(intent.getParameterAsString("record")) // the tab's own method: it hands the child its part
+        scope.tab = tab.scope
+        // ...
+    }
+}
+
+class HistoryTab(owner: RecordPresenter) : ChildPresenter<MyApp, RecordPresenter, HistoryScope>(owner, HistoryScope()) {
+    fun show(recordId: String?) { /* starts its own load, a Delivery of its own */ }
+}
+```
+
+The owner decides which children exist and which one is shown, and hands each its part; the view draws the child's scope as it draws a segment's. A child is released with its owner, its own children first, last made first, or earlier when the owner calls `releaseChild(child)` (after the commit, inside a navigation). The undo of a failed navigation releases the children it made, so an owner that keeps one in a field makes it again when it `isReleased`. A child's derived state is computed before its owner's, each with its own children first. A presenter with no children pays nothing for them: the list is made with the first one.
 
 ### Keys classes
 
@@ -673,7 +697,7 @@ private fun releasePresenters(presenterMap: MutableMap<Int, CubePresenter>) {
 }
 ```
 
-This guarantees that children (leaves, higher IDs) are released before parents (root, lower IDs), respecting the dependency hierarchy. A child presenter may depend on the parent's resources, so the parent must be the last to be released.
+This guarantees that children (leaves, higher IDs) are released before parents (root, lower IDs), respecting the dependency hierarchy. A child presenter may depend on the parent's resources, so the parent must be the last to be released. Each presenter released this way first releases its own child presenters ([Child presenters](#child-presenters)), last made first.
 
 **Example:** If the active route was `RESTRICTED(3) → HOME(4) → PRODUCT(6)` and a new navigation goes to `OPEN(1) → LOGIN(2)` (the user signed out), the `RESTRICTED(3)`, `HOME(4)` and `PRODUCT(6)` presenters must be released. The order is: `PRODUCT(6)` first, then `HOME(4)`, then `RESTRICTED(3)`.
 
