@@ -1452,7 +1452,7 @@
       },
       "PurchaseLine": {
         "type": "object",
-        "description": "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded.",
+        "description": "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded",
         "properties": {
           "productId": {
             "type": "integer",
@@ -1479,7 +1479,7 @@
       },
       "Challenge": {
         "type": "object",
-        "description": "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time.",
+        "description": "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time",
         "properties": {
           "nonce": {
             "type": "string",

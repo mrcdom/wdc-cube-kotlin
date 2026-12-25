@@ -44,7 +44,7 @@ data class SignInChallenge(val userName: String) : ApiAction<SignInChallenge.Out
     /** The challenge: a nonce for one attempt, and how the password is salted and stretched. */
     @ApiDoc(
         "The server's challenge for a user's SCRAM-SHA-256 sign-in: a single-use nonce and the parameters of the user's " +
-            "verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time.",
+            "verifier, so the client derives the same key. An unknown user gets made-up parameters, the same every time",
     )
     data class Challenge(
         @ApiDoc("The nonce of this attempt, good once and for a minute") val nonce: String,
