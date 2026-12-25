@@ -134,9 +134,12 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         return route.public || security.isPublic(route.method, route.path.replace(Regex("\\{[^}]+}"), "x").replace(Regex("<[^>]+>"), "x"))
     }
 
-    private fun parameter(p: ParameterDoc): Map<String, Any?> = linkedMapOf<String, Any?>(
-        "name" to p.name, "in" to p.location, "required" to p.required, "schema" to schemas.schemaOf(p.type),
-    ).apply { p.description?.let { put("description", it) } }
+    /** A parameter; `required` only when it is, false being the specification's default. */
+    private fun parameter(p: ParameterDoc): Map<String, Any?> = linkedMapOf<String, Any?>("name" to p.name, "in" to p.location).apply {
+        if (p.required) put("required", true)
+        put("schema", schemas.schemaOf(p.type))
+        p.description?.let { put("description", it) }
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun schema(value: Any): Any? = when (value) {

@@ -1255,7 +1255,6 @@
           {
             "name": "size",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -1265,7 +1264,6 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "required": false,
             "schema": {
               "type": "string"
             },
