@@ -60,7 +60,7 @@ internal object ProductImageRoute {
     }
 
     private suspend fun fetchImage(call: RestCall): Any? {
-        val id = call.path("productId").toLongOrNull() ?: throw InvalidRequestException("The address names no product number")
+        val id = call.path("productId").trim().toLongOrNull() ?: throw InvalidRequestException("The address names no product number")
         // a size that is not a number is refused (400); one outside 16..1024 is brought into it
         val size = call.query("size")?.takeIf { it.isNotBlank() }?.let {
             (it.trim().toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)

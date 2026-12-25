@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * A text a request must have — missing, `null` or blank — is refused by its codec, reading and writing, as
+ * A text a request must have — missing, `null` or blank — and a number it must have — missing or `null` — are refused by its codec, reading and writing, as
  * "The field '…' of … is required"; one of another kind says what it must be.
  */
 class RequiredFieldsTest {
@@ -57,6 +57,22 @@ class RequiredFieldsTest {
         assertEquals(
             "The field 'checkoutId' of the checkout is required",
             refusalOfReading(PurchaseCreate.Checkout, """{"lines":[]}"""),
+        )
+    }
+
+    @Test
+    fun aLineOfTheCheckoutMissingANumber_saysItIsRequired_andOneOfAnotherKind_whatItMustBe() {
+        assertEquals(
+            "The field 'productId' of a line of the checkout is required",
+            refusalOfReading(PurchaseCreate.PurchaseLine, """{"quantity":1}"""),
+        )
+        assertEquals(
+            "The field 'quantity' of a line of the checkout is required",
+            refusalOfReading(PurchaseCreate.PurchaseLine, """{"productId":1,"quantity":null}"""),
+        )
+        assertEquals(
+            "The field 'quantity' of a line of the checkout must be a whole number",
+            refusalOfReading(PurchaseCreate.PurchaseLine, """{"productId":1,"quantity":"two"}"""),
         )
     }
 }

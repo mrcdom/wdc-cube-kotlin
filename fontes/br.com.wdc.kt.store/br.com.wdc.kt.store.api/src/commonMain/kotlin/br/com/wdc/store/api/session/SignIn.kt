@@ -31,7 +31,7 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
     /** The proof of a sign-in. */
     @ApiDoc("A user's answer to the challenge: the proof that they know the password, which itself never leaves the client")
     data class Credentials(
-        @ApiDoc("The user's login, as sent to the challenge") val userName: String,
+        @ApiDoc("Who signs in: the login, as sent to the challenge") val userName: String,
         @ApiDoc("The SCRAM client proof (Base64)") val proof: String,
         @ApiDoc("The nonce of the challenge made for `userName`") val nonce: String,
     ) {
@@ -64,7 +64,7 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
             "`session.INVALID_CREDENTIALS`. After five failures in a row on a user, each attempt waits, from 30 seconds " +
             "up to 15 minutes, whatever the password (429).",
     ) {
-        private val credentials = body(Credentials, typeOf<Credentials>(), "The proof")
+        private val credentials = body(Credentials, typeOf<Credentials>(), "The answer to the challenge: the proof that the client knows the password")
 
         override fun write(request: ActionRequest, action: SignIn) = request.body(credentials, action.credentials)
 

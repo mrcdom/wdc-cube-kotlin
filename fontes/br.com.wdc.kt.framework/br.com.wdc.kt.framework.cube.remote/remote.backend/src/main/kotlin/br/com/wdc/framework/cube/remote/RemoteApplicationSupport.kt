@@ -114,7 +114,7 @@ class RemoteApplicationSupport(
      * What the session keeps in the user's browser: changed here, it goes to the client in the next message; the
      * client gives it back in its first message after a handshake, to a session being made.
      */
-    val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { registry?.enqueueDirty(this) } }
+    val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { changed() } }
 
     /** The next client message is the first after a handshake: the one that brings what the client kept. */
     private var storageDue = false
@@ -365,6 +365,11 @@ class RemoteApplicationSupport(
     override fun markDirty(view: RemoteViewImpl<*>) {
         if (view.released) return
         dirtyViewMap[view.instanceId] = view
+        changed()
+    }
+
+    /** A view or the client's storage changed: the next write carries it. */
+    private fun changed() {
         registry?.enqueueDirty(this)
         // while a message's events run, what they change goes at once: the user sees the action's progress
         if (dispatching) registry?.flushSoon(this)

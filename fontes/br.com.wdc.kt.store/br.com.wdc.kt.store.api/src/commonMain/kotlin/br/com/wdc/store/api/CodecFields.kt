@@ -8,8 +8,9 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.SerializationToken
 
 /**
- * The fields of one JSON object, read whole, for the codecs of the actions' structures: a field missing, or of another
- * kind than the structure says, is [Api.Error.INVALID_INPUT], named by [what]. A field the structure does not know is
+ * The fields of one JSON object, read whole, for the codecs of the actions' structures: a whole number missing or
+ * `null` is required, and a field of another kind than the structure says must be of that kind; either is
+ * [Api.Error.INVALID_INPUT], named by [what]. A field the structure does not know is
  * skipped. The fields that hold objects or arrays are read by the codec [nested] gives for their name.
  */
 internal class CodecFields(
@@ -42,7 +43,7 @@ internal class CodecFields(
     }
 
     fun long(name: String): Long {
-        val number = values[name] as? Number ?: throw missing(name, "a whole number")
+        val number = present(name) as? Number ?: throw missing(name, "a whole number")
         val value = number.toLong()
         if (value.toDouble() != number.toDouble()) throw missing(name, "a whole number")
         return value
@@ -54,7 +55,7 @@ internal class CodecFields(
         return value.toInt()
     }
 
-    fun double(name: String): Double = (values[name] as? Number)?.toDouble() ?: throw missing(name, "a number")
+    fun double(name: String): Double = (present(name) as? Number)?.toDouble() ?: throw missing(name, "a number")
 
     fun string(name: String): String = values[name] as? String ?: throw missing(name, "a text")
 
@@ -71,6 +72,10 @@ internal class CodecFields(
         if (name !in values) throw missing(name, "present")
         return values[name] as T
     }
+
+    /** The value of [name]; absent or `null`, the field is required ([Codecs.required]'s words). */
+    private fun present(name: String): Any =
+        values[name] ?: throw ApiException(Api.Error.INVALID_INPUT, "The field '$name' of $what is required")
 
     private fun missing(name: String, kind: String) =
         ApiException(Api.Error.INVALID_INPUT, "The field '$name' of $what must be $kind")

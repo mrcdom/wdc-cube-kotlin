@@ -77,7 +77,7 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
             }
 
             override fun read(input: ExtensibleObjectInput): PurchaseLine {
-                val fields = CodecFields(input, "a purchase line")
+                val fields = CodecFields(input, "a line of the checkout")
                 return PurchaseLine(fields.long("productId"), fields.int("quantity"))
             }
         }
@@ -89,7 +89,7 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
         answer = answer(Codecs.LONG),
         errors = listOf(PurchaseStructs.Error.INVALID_ITEM, PurchaseStructs.Error.PRODUCT_NOT_FOUND),
     ) {
-        private val checkout = body(Checkout, typeOf<Checkout>(), "What to buy, under the checkout's id")
+        private val checkout = body(Checkout, typeOf<Checkout>(), "The checkout: its id and the lines to buy")
 
         override fun write(request: ActionRequest, action: PurchaseCreate) = request.body(checkout, action.checkout)
 

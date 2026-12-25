@@ -36,6 +36,7 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
         val onLoad = event(2)
         val onNavigate = event(3)
         val onFlip = event(4)
+        val onRemember = event(5)
     }
 
     class SlowPresenter(app: SlowApplication) : AbstractCubePresenter<SlowApplication, SlowScope>(app, app.page) {
@@ -48,6 +49,13 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
             scope.onLoad.bind { startLoad() }
             scope.onNavigate.bind { navigateAndLoad() }
             scope.onFlip.bind { flipAndWait() }
+            scope.onRemember.bind { remember() }
+        }
+
+        /** Only the client's storage changes, and then the action waits. */
+        private suspend fun remember() {
+            app.remote.clientStorage.session().set("remembered", "yes")
+            app.server.await()
         }
 
         /** A real navigation, which stops halfway ([SlowApplication.midway]) and then starts its screen's load. */
@@ -334,6 +342,23 @@ class ProgressFlushTest {
         }
         assertNotNull(sent.poll(2, TimeUnit.SECONDS), "the progress")
         assertTrue(app.remote.lastFlushSoonNanos != before, "the change asked for a flush at once, not only the sweep")
+
+        app.server.complete(Unit)
+        running.join(5_000)
+    }
+
+    @Test
+    fun aStorageThatChangesWhileAMessageRuns_asksForAFlushAtOnce() {
+        val sent = connect()
+        val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
+        registry.startFlushing()
+        val before = app.remote.lastFlushSoonNanos
+
+        val running = thread(isDaemon = true) {
+            client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:5")))
+        }
+        assertNotNull(sent.poll(2, TimeUnit.SECONDS), "the storage, before the action ends")
+        assertTrue(app.remote.lastFlushSoonNanos != before, "a change of the storage asks for a flush at once, as a view's")
 
         app.server.complete(Unit)
         running.join(5_000)

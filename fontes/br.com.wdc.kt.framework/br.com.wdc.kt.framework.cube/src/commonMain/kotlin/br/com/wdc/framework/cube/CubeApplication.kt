@@ -100,8 +100,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private var waitingNavigation: CubeNavigation<*>? = null
 
     /**
-     * Guards the slot ([navigation], [navigationDone], [waitingNavigation]) and the listener lists: navigations may be
-     * asked for from any thread, and two must not both see the slot free. Each section is a few assignments and never
+     * Guards the slot ([navigation], [navigationDone], [waitingNavigation]), the listener lists, and the start of a
+     * counted call against the [release]: navigations may be asked for from any thread, and two must not both see the
+     * slot free; a call is counted before the release, or not at all. Each section is a few assignments and never
      * suspends, so a spin is enough. A section never calls out of this class: the lock is not reentrant.
      */
     private val slotLock = AtomicBoolean(false)
@@ -244,13 +245,15 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
         if (counted) {
-            deliveriesPendingCount.incrementAndFetch()
-            // a call cancelled before it starts never runs its own finally: the release settles it
-            settlesDue[token] = settle
-            if (deliveriesStopped) {
-                settle()
-                return
+            // checked and counted at once: after the release, a call neither counts nor settles
+            val started = withSlot {
+                if (deliveriesStopped) return@withSlot false
+                deliveriesPendingCount.incrementAndFetch()
+                // a call cancelled before it starts never runs its own finally: the release settles it
+                settlesDue[token] = settle
+                true
             }
+            if (!started) return
         }
         try {
             startOffTurn {
@@ -426,10 +429,13 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
 
         // the calls off the turn stop, wherever they were launched, and none starts after
-        deliveriesStopped = true
+        val unsettled = withSlot {
+            deliveriesStopped = true
+            settlesDue.values.toList()
+        }
         for (job in callsRunning.keys.toList()) job.cancel()
         offTurnScope.cancel()
-        for (settle in settlesDue.values.toList()) settle()
+        for (settle in unsettled) settle()
     }
 
     fun publishParameters(intent: CubeIntent) {
@@ -487,7 +493,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     private fun startLocked(nav: CubeNavigation<*>) {
         navigationsStarted++
         navigation = nav
-        navigationDone = CompletableDeferred()
+        // after a probe's trial, whoever waits still holds the one the trial took: the navigation that follows ends it
+        if (navigationDone == null) navigationDone = CompletableDeferred()
     }
 
     /** A redirect takes the place of the current navigation, in the same period. */
@@ -528,15 +535,25 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     /**
-     * The current navigation finished: committed ([success]), rolled back as a failure, or a probe's trial undone on
-     * purpose, which also counts as [success] for whoever waits. Wakes whoever was waiting.
+     * The current navigation finished: committed ([success]) or rolled back as a failure; it gives the slot back and
+     * wakes whoever was waiting. A probe's [trial] gives the slot back without waking anyone: it is no end, and whoever
+     * waits goes on, or gives up, with the navigation that follows it.
      */
-    internal fun endNavigation(success: Boolean) {
+    internal fun endNavigation(success: Boolean, trial: Boolean = false) {
         val done = withSlot {
             navigation = null
-            navigationDone.also { navigationDone = null }
+            if (trial) null else navigationDone.also { navigationDone = null }
         }
         done?.complete(success)
+    }
+
+    /**
+     * A probe's trial ended and the navigation it was made for will not run (its coroutine was cancelled): whoever
+     * waits for the slot gives up, as for a navigation that failed, unless another navigation holds the slot by now.
+     */
+    internal fun abandonTrial() {
+        val done = withSlot { if (navigation == null) navigationDone.also { navigationDone = null } else null }
+        done?.complete(false)
     }
 
     open fun updateHistory() {}

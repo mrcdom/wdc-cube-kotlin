@@ -73,7 +73,7 @@ object SessionStructs {
     @ApiDoc("A session opened or renewed: who it is for, and its tokens")
     data class SignedIn(
         @ApiDoc("Who the session is for") val user: SessionUser,
-        @ApiDoc("The token each call carries, as `Authorization: Bearer`") val accessToken: String,
+        @ApiDoc("The token each action carries, as `Authorization: Bearer`, until it expires") val accessToken: String,
         @ApiDoc("The token that renews the session; replaced at each renewal") val refreshToken: String,
         @ApiDoc("When the access token expires (ISO-8601, UTC)") val expiresAt: String,
         @ApiDoc("The key that signs the web client's addresses for this user") val intentSignKey: String,

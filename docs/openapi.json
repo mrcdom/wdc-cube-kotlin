@@ -310,7 +310,7 @@
         "operationId": "PurchaseCreate",
         "requestBody": {
           "required": true,
-          "description": "What to buy, under the checkout's id",
+          "description": "The checkout: its id and the lines to buy",
           "content": {
             "application/json": {
               "schema": {
@@ -508,7 +508,7 @@
         "operationId": "SignIn",
         "requestBody": {
           "required": true,
-          "description": "The proof",
+          "description": "The answer to the challenge: the proof that the client knows the password",
           "content": {
             "application/json": {
               "schema": {
@@ -1506,7 +1506,7 @@
         "properties": {
           "userName": {
             "type": "string",
-            "description": "The user's login, as sent to the challenge"
+            "description": "Who signs in: the login, as sent to the challenge"
           },
           "proof": {
             "type": "string",
@@ -1532,7 +1532,7 @@
           },
           "accessToken": {
             "type": "string",
-            "description": "The token each call carries, as `Authorization: Bearer`"
+            "description": "The token each action carries, as `Authorization: Bearer`, until it expires"
           },
           "refreshToken": {
             "type": "string",
@@ -1654,7 +1654,7 @@
           },
           "productName": {
             "type": "string",
-            "description": "The product's name; absent when the product is gone"
+            "description": "The product's name; absent when it has none"
           },
           "price": {
             "type": "number",
@@ -1677,7 +1677,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The failure: its subject and its name, `purchase.INVALID_ITEM`"
+            "description": "The failure: its subject and its name, `subject.NAME` (`purchase.INVALID_ITEM`)"
           },
           "message": {
             "type": "string",
@@ -1688,7 +1688,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Values the message may use (`seconds` to wait, on a 429)"
+            "description": "The values the message speaks of, by name (`seconds` to wait, on a 429)"
           }
         }
       }

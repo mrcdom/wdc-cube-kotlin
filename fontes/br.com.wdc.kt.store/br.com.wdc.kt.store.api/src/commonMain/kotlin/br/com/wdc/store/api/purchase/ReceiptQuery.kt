@@ -53,7 +53,7 @@ data class ReceiptQuery(val purchaseId: Long) : ApiAction<ReceiptQuery.Outcome> 
     @ApiDoc("A line of a receipt: what was bought, at what it cost then")
     data class ReceiptLine(
         @ApiDoc("The line's id") val id: Long,
-        @ApiDoc("The product's name; absent when the product is gone") val productName: String?,
+        @ApiDoc("The product's name; absent when it has none") val productName: String?,
         @ApiDoc("What one unit cost, in US dollars") val price: Double,
         @ApiDoc("How many units") val quantity: Int,
     ) {

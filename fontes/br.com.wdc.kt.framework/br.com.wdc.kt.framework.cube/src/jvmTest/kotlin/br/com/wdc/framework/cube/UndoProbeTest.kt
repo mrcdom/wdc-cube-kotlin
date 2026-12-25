@@ -77,7 +77,7 @@ class UndoProbeTest {
     private val App.page: Page get() = getPresenter(PAGE.id) as Page
 
     @Test
-    fun aRequestThatWaitsWhileATrialRuns_goesOnOnceTheTrialIsUndone() = runTest {
+    fun aRequestThatWaitsWhileATrialRuns_goesOnAfterTheNavigationThatFollowsIt() = runTest {
         val app = App()
         UndoProbe.install(app)
         assertTrue(app.go("a"))
@@ -95,7 +95,7 @@ class UndoProbeTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(true, first)
-        assertEquals(true, second, "an undone trial is no failure: the waiting request goes on")
+        assertEquals(true, second, "the waiting request goes on after the navigation that follows the trial")
         assertEquals("c", app.page.scope.shown)
     }
 

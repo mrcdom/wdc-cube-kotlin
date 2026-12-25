@@ -130,5 +130,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0122](0122-what-a-request-must-have-is-said-alike.md) | What a request must have is said alike | Accepted |
 | [0123](0123-one-handshake-path-the-one-a-socket-takes.md) | One handshake path, the one a socket takes | Accepted |
 | [0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md) | A repository refuses only a delete that names no row, and one limit says how long a login is | Accepted |
+| [0125](0125-a-trial-ends-nothing-and-a-call-counts-before-the-release.md) | A probe's trial ends nothing, and a call counts before the release or not at all | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

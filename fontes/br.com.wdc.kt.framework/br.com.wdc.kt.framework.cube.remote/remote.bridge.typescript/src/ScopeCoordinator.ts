@@ -22,6 +22,7 @@ import {
   type ClientStorage,
   LocalStorageClientStorage,
   RELOADED_KEY,
+  SECURE_KEY_PREFIX,
   SESSION_ID_KEY,
   WebClientStorage,
   SessionStorageClientStorage,
@@ -413,7 +414,11 @@ export class ScopeCoordinator {
       if (!scope || typeof scope !== 'object') return
       for (const [key, ciphered] of Object.entries(scope as Record<string, unknown>)) {
         if (store instanceof WebClientStorage && store.reserves(key)) {
-          console.warn('Remote bridge: the host kept a reserved key in a plain storage', key)
+          console.warn(
+            key.startsWith(SECURE_KEY_PREFIX)
+              ? `Remote bridge: a plain scope's key may not start with ${SECURE_KEY_PREFIX}: ${key}`
+              : `Remote bridge: the host may not write the bridge's own key: ${key}`,
+          )
           continue
         }
         entries.push({

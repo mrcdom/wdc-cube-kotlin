@@ -128,7 +128,7 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
      * builds the filter from a screen, but would silently erase an `EQ NULL` that the other side sent.
      *
      * **Rejects a malformed request** with [InvalidRequestException] (400 in the API): a number of values the
-     * operator doesn't accept (`BETWEEN` with one, `EQ` with none) and `null` in an ordering comparison, `LIKE`
+     * operator does not accept (`BETWEEN` with one, `EQ` with none) and `null` in an ordering comparison, `LIKE`
      * or `BETWEEN`; and `LIKE`/`ILIKE` on a field that is not text (a [TextCriterion]). If accepted, such a request would count as a provided filter and vanish from the SQL — a
      * `delete` "with criteria" would wipe the whole table. `EQ`/`NE` with `null` are valid
      * (`IS NULL`/`IS NOT NULL`).
@@ -136,10 +136,10 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
     fun restore(operator: Operator, values: List<T?>?) {
         val list = values ?: emptyList()
         if (!operator.accepts(list.size)) {
-            throw InvalidRequestException("criterion '$name': $operator doesn't accept ${list.size} value(s)")
+            throw InvalidRequestException("criterion '$name': $operator does not accept ${list.size} value(s)")
         }
         if (operator in NOT_NULL_OPERANDS && list.any { it == null }) {
-            throw InvalidRequestException("criterion '$name': $operator doesn't accept a null value")
+            throw InvalidRequestException("criterion '$name': $operator does not accept a null value")
         }
         if ((operator == Operator.LIKE || operator == Operator.ILIKE) && this !is TextCriterion<*>) {
             throw InvalidRequestException("criterion '$name': $operator only applies to text")

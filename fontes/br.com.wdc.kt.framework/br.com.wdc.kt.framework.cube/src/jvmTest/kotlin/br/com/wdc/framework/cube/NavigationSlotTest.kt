@@ -1,9 +1,13 @@
 package br.com.wdc.framework.cube
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The navigation slot is taken by one navigation at a time, whichever threads ask for it at once. */
 class NavigationSlotTest {
@@ -33,5 +37,37 @@ class NavigationSlotTest {
             assertEquals(1, taken.get(), "round $round")
             app.endNavigation(success = true)
         }
+    }
+
+    @Test
+    fun theEndOfAProbesTrial_wakesNoOne_theNavigationThatFollowsItDoes() = runTest {
+        val app = App()
+        assertTrue(app.takeSlotIfFree(app.navigate<App>()))
+        var took: Boolean? = null
+        launch { took = app.waitForSlot(app.navigate<App>()) }
+        testScheduler.runCurrent()
+
+        app.endNavigation(success = false, trial = true)
+        testScheduler.runCurrent()
+        assertNull(took, "a trial's end is no end: the request still waits")
+
+        assertTrue(app.takeSlotIfFree(app.navigate<App>()), "the navigation that follows the trial takes the slot first")
+        app.endNavigation(success = true)
+        testScheduler.runCurrent()
+        assertEquals(true, took)
+    }
+
+    @Test
+    fun aTrialWhoseNavigationWillNotFollow_letsWhoeverWaitsGiveUp() = runTest {
+        val app = App()
+        assertTrue(app.takeSlotIfFree(app.navigate<App>()))
+        var took: Boolean? = null
+        launch { took = app.waitForSlot(app.navigate<App>()) }
+        testScheduler.runCurrent()
+
+        app.endNavigation(success = false, trial = true)
+        app.abandonTrial()
+        testScheduler.runCurrent()
+        assertEquals(false, took, "no navigation follows: the request gives up instead of waiting for ever")
     }
 }

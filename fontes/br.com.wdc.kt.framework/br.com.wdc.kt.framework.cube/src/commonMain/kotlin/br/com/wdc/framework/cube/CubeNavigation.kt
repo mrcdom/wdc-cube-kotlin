@@ -1,9 +1,11 @@
 package br.com.wdc.framework.cube
 
+
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
@@ -58,7 +60,13 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
     suspend fun execute(targetIntent: CubeIntent): Boolean {
         val probe = app.probe
         if (probe != null && !trial && app.navigation == null) {
-            probe.beforeNavigation(app, steps.toList(), targetIntent)
+            try {
+                probe.beforeNavigation(app, steps.toList(), targetIntent)
+            } catch (e: CancellationException) {
+                // the navigation the trial was made for will not follow it: whoever waits for it gives up
+                app.abandonTrial()
+                throw e
+            }
         }
         if (!join(targetIntent)) {
             return false
@@ -226,8 +234,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             } catch (historyFailed: Throwable) {
                 joined(caught, historyFailed)
             } finally {
-                // a probe's trial undone on purpose is no failure for whoever waits
-                app.endNavigation(success = caught is TrialEnd)
+                // a probe's trial is no end: whoever waits for the slot waits for the navigation that follows it
+                app.endNavigation(success = false, trial = trial)
             }
         }
     }

@@ -230,7 +230,11 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
             if (values == null || values == undefined || jsTypeOf(values) != "object") continue
             for (key in js("Object.keys")(values).unsafeCast<Array<String>>()) {
                 if (reserved(scope, key)) {
-                    console.warn("Remote bridge: the host kept a reserved key in a plain storage", key)
+                    val prefix = BrowserClientStorage.SECURE_PREFIX
+                    console.warn(
+                        if (key.startsWith(prefix)) "Remote bridge: a plain scope's key may not start with $prefix: $key"
+                        else "Remote bridge: the host may not write the bridge's own key: $key",
+                    )
                     continue
                 }
                 val ciphered = values[key]

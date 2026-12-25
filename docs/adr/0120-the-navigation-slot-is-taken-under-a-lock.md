@@ -1,7 +1,7 @@
 # 0120. The navigation slot is taken under a lock
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; the rule for a probe's trial is replaced by [ADR 0125](0125-a-trial-ends-nothing-and-a-call-counts-before-the-release.md)
 
 ## Context
 
@@ -27,4 +27,4 @@ A review of 2026-12-24 found, in the core:
 
 - Two navigations cannot both take the slot, whichever threads ask for them. That is all the lock gives: what a navigation does once it holds the slot (its journal, its effects, the presenters it makes) and what an action changes are still serialized by the turn of the actions, not by this lock, so changing state off the turn stays unserialized, as before. The WDC Store's single-thread dispatcher remains its choice.
 - The lock is not reentrant: a section that called out of the application could hang. No section does.
-- `NavigationSlotTest` (eight threads at once, 300 rounds), `UndoProbeTest.aRequestThatWaitsWhileATrialRuns_goesOnOnceTheTrialIsUndone` (which fails without the change), `QueryStringParserTest` (a name already held, as a value, a list, an array; 500 repeated values) and `DeferTest.actionsPushedFromManyThreads_allRun` cover it.
+- `NavigationSlotTest` (eight threads at once, 300 rounds), `UndoProbeTest.aRequestThatWaitsWhileATrialRuns_goesOnAfterTheNavigationThatFollowsIt` (which fails without the change), `QueryStringParserTest` (a name already held, as a value, a list, an array; 500 repeated values) and `DeferTest.actionsPushedFromManyThreads_allRun` cover it.
