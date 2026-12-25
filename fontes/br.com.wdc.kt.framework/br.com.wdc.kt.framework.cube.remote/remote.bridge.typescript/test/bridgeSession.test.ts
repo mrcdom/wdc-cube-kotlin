@@ -239,6 +239,23 @@ test('a session taken clears the guard: a later 4001 reloads again', async () =>
   expect(reload).toHaveBeenCalledTimes(1)
 })
 
+test("a refused session (4001) ends the page's busy state, as any other ending of the connection does", async () => {
+  const reload = vi.fn()
+  const app = newApp()
+  app.reloadPage = reload
+  app.onStart()
+  const socket = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, socket)
+  await waitFor(() => sentAfterHandshake(socket).length > 0)
+
+  app.submit('aaaaaaaaaaaa:1', 3) // a request of the user's, never answered: the page shows it is busy
+  await waitFor(() => (browserScope(app) as BrowserScope).submitting === true, 2000)
+
+  socket.hostClose(4001)
+  expect(reload).toHaveBeenCalledTimes(1)
+  expect((browserScope(app) as BrowserScope).submitting).toBe(false)
+})
+
 // overlaps the client fixture 06-session-taken-over.json
 test('a session another tab took over (4004) stops this page, says so, and does not reconnect', async () => {
   const app = newApp()

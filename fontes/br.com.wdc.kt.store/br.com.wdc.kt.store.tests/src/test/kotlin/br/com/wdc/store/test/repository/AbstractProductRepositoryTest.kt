@@ -537,6 +537,15 @@ abstract class AbstractProductRepositoryTest {
         assertEquals(4, repo().count(ProductCriteria()))
     }
 
+    /** A field set and then cleared filters nothing, and alternative groups alone do not count: the delete is refused. */
+    @Test
+    fun delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() = runBlocking {
+        val criteria = ProductCriteria().withName("Coffee").withAnyOf(ProductCriteria().withProductId(coffeeMaker))
+        criteria.name.clear()
+        val refusal = assertThrows(BusinessException::class.java) { runBlocking { repo().delete(criteria) } }
+        assertEquals("delete of Product without any criterion", refusal.message)
+        assertEquals(4, repo().count(ProductCriteria()))
+    }
 
     @Test
     fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runBlocking {
