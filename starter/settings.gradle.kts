@@ -16,7 +16,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("kotlinWrappers") {
-            from("org.jetbrains.kotlin-wrappers:kotlin-wrappers-catalog:2026.11.5")
+            from("org.jetbrains.kotlin-wrappers:kotlin-wrappers-catalog:2026.12.1")
         }
     }
 }
