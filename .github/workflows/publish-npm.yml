@@ -1,9 +1,10 @@
-# Publishes the remote bridge's two TypeScript packages to npmjs.com: wdc-cube-kotlin-remote-bridge and
-# wdc-cube-kotlin-remote-bridge-react. Runs on a version tag (the framework's, vX.Y.Z), or by hand.
+# Publishes the remote bridge's three TypeScript packages to npmjs.com: wdc-cube-kotlin-remote-bridge,
+# wdc-cube-kotlin-remote-bridge-react and wdc-cube-kotlin-remote-bridge-solid. Runs on a version tag (the framework's,
+# vX.Y.Z), or by hand.
 #
 # No token. npm's trusted publishing exchanges GitHub's OIDC identity for a short-lived credential: each package names
 # this repository and this file (publish-npm.yml) on npmjs.com under Trusted Publisher, so renaming the file breaks
-# publishing until both are updated. Provenance comes with it, automatically, for a public package from a public
+# publishing until all are updated. Provenance comes with it, automatically, for a public package from a public
 # repository.
 name: Publish npm
 
@@ -39,15 +40,17 @@ jobs:
         run: |
           (cd remote.bridge.typescript && npm ci && npm test && npm run build)
           (cd remote.bridge.typescript.react && npm ci && npm run build)
+          (cd remote.bridge.typescript.solid && npm ci && npm test && npm run build)
 
       # before publishing: the packed packages, installed into a project that is not this one
       - run: node scripts/verify-npm.mjs
 
-      # the core first: the React package names it as a peer
+      # the core first: the React and the Solid packages name it as a peer
       - name: Publish
         run: |
           (cd remote.bridge.typescript && npm publish --access public)
           (cd remote.bridge.typescript.react && npm publish --access public)
+          (cd remote.bridge.typescript.solid && npm publish --access public)
 
-      # a green publish is not a release: ask the registry until both versions are there
+      # a green publish is not a release: ask the registry until the three versions are there
       - run: node scripts/check-published.mjs

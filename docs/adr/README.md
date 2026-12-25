@@ -134,5 +134,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0126](0126-the-typescript-bridges-packages-are-named-for-this-project.md) | The TypeScript bridge's packages are named for this project | Accepted |
 | [0127](0127-a-view-is-registered-and-bound-by-its-scopes-emitter.md) | A view is registered and bound by its scope's emitter | Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) and [0097](0097-the-typescript-bridges-names-are-the-clearest.md) |
 | [0128](0128-a-child-presenter-takes-care-of-a-piece-with-state-of-its-own.md) | A child presenter takes care of a piece with state of its own | Accepted |
+| [0129](0129-the-typescript-bridge-has-a-solid-side.md) | The TypeScript bridge has a Solid side | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

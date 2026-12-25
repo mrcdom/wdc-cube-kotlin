@@ -97,7 +97,7 @@ jobs:
       - name: Formatting
         run: |
           npm run format:check
-          for bridge in remote.bridge.typescript remote.bridge.typescript.react scripts; do
+          for bridge in remote.bridge.typescript remote.bridge.typescript.react remote.bridge.typescript.solid scripts; do
             (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/$bridge" && npx -y prettier@3.10.2 --check .)
           done
           (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e" && npx -y prettier@3.10.2 --check .)
@@ -116,11 +116,12 @@ jobs:
           npm run lint
           npm test
 
-      # the two npm packages as they would be published: packed, installed into another project, type-checked, imported
+      # the three npm packages as they would be published: packed, installed into another project, type-checked, imported
       - name: npm packages (packed and installed elsewhere)
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote
         run: |
           (cd remote.bridge.typescript.react && npm ci && npm run lint && npm test)
+          (cd remote.bridge.typescript.solid && npm ci && npm run lint && npm test)
           node scripts/verify-npm.mjs
 
   starter:

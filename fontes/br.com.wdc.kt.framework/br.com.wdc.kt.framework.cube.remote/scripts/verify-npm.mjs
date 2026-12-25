@@ -1,10 +1,10 @@
-// Before publishing: the two packages as npm would ship them, installed into a project that is not this one.
+// Before publishing: the three packages as npm would ship them, installed into a project that is not this one.
 // Everything else here resolves the bridges from their sources; this is the first place their packed form is used.
 //
 //   node scripts/verify-npm.mjs
 //
-// Packs both, installs the tarballs (with their peer dependencies) into a new folder outside the repository,
-// type-checks a consumer against the published types (strict, NodeNext, no skipLibCheck) and imports both in Node.
+// Packs the three, installs the tarballs (with their peer dependencies) into a new folder outside the repository,
+// type-checks a consumer against the published types (strict, NodeNext, no skipLibCheck) and imports them in Node.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,7 +18,7 @@ const work = mkdtempSync(join(tmpdir(), 'wdc-bridge-verify-'))
 try {
   const packs = join(work, 'packs')
   mkdirSync(packs)
-  for (const dir of ['remote.bridge.typescript', 'remote.bridge.typescript.react']) {
+  for (const dir of ['remote.bridge.typescript', 'remote.bridge.typescript.react', 'remote.bridge.typescript.solid']) {
     run('npm', ['pack', '--pack-destination', packs], join(here, dir))
   }
   const tarballs = readdirSync(packs).map((name) => join(packs, name))
@@ -28,7 +28,7 @@ try {
   writeFileSync(join(consumer, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }))
   run(
     'npm',
-    ['install', '--no-audit', '--no-fund', ...tarballs, 'react@19', 'react-dom@19'].concat([
+    ['install', '--no-audit', '--no-fund', ...tarballs, 'react@19', 'react-dom@19', 'solid-js@2'].concat([
       'typescript@7.0.2',
       '@types/react@19',
     ]),
@@ -53,11 +53,13 @@ try {
     join(consumer, 'app.tsx'),
     `import { ScopeCoordinator, BROWSER_VSID, PROTOCOL_VERSION, type BrowserScope } from 'wdc-cube-kotlin-remote-bridge'
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import solidBridge, { BrowserEmitter, type ViewProps as SolidViewProps } from 'wdc-cube-kotlin-remote-bridge-solid'
 
 export function Hello({ vsid }: ViewProps) {
   return <div>{vsid}</div>
 }
-export const used: unknown[] = [PROTOCOL_VERSION, BROWSER_VSID, ScopeCoordinator, bridge, BaseViewClass]
+export const used: unknown[] = [PROTOCOL_VERSION, BROWSER_VSID, ScopeCoordinator, bridge, BaseViewClass, solidBridge, BrowserEmitter]
+export type SolidProps = SolidViewProps
 export type Alert = BrowserScope['alertMessage']
 `,
   )
@@ -67,7 +69,7 @@ export type Alert = BrowserScope['alertMessage']
     [
       '--input-type=module',
       '-e',
-      "await import('wdc-cube-kotlin-remote-bridge'); await import('wdc-cube-kotlin-remote-bridge-react'); console.log('both import')",
+      "await import('wdc-cube-kotlin-remote-bridge'); await import('wdc-cube-kotlin-remote-bridge-react'); await import('wdc-cube-kotlin-remote-bridge-solid'); console.log('all three import')",
     ],
     consumer,
   )

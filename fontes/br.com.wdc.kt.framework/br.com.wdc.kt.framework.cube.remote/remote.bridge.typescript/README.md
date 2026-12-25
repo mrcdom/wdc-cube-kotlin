@@ -38,6 +38,7 @@ src/
 test/
   browserGlobals.ts       # The few browser globals the bridge reads, for running it in Node
   remoteHost.ts           # The host's end of a fake connection, and its half of the cryptography
+  ClientRunner.ts         # Runs a client fixture's steps against a page's bridge; the Solid bindings' test runs one too
   conformance.test.ts     # The shared client fixtures, with each channel cryptography
   coreWithoutReact.test.ts # The entry and what it imports import no React
 ```
