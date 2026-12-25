@@ -1,7 +1,7 @@
 import React from 'react'
 import bridge from './Bridge.js'
 import type { ViewProps } from './types.js'
-import type { ViewBinding } from 'wdc-cube-remote-bridge'
+import type { ViewBinding } from 'wdc-cube-kotlin-remote-bridge'
 
 const ZERO_DEPS: React.DependencyList = []
 

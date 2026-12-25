@@ -1,5 +1,5 @@
-# Publishes the remote bridge's two TypeScript packages to npmjs.com: wdc-cube-remote-bridge and
-# wdc-cube-remote-bridge-react. Runs on a version tag (the framework's, vX.Y.Z), or by hand.
+# Publishes the remote bridge's two TypeScript packages to npmjs.com: wdc-cube-kotlin-remote-bridge and
+# wdc-cube-kotlin-remote-bridge-react. Runs on a version tag (the framework's, vX.Y.Z), or by hand.
 #
 # No token. npm's trusted publishing exchanges GitHub's OIDC identity for a short-lived credential: each package names
 # this repository and this file (publish-npm.yml) on npmjs.com under Trusted Publisher, so renaming the file breaks

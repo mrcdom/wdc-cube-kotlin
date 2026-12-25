@@ -2,7 +2,7 @@ import React from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Snackbar from '@mui/material/Snackbar'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import { RootEmitter, type RootState } from '@root/generated/contract/presenter/RootScope'
 import { messages, translate } from '@root/i18n'
 

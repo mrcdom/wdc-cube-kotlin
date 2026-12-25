@@ -51,8 +51,8 @@ try {
   )
   writeFileSync(
     join(consumer, 'app.tsx'),
-    `import { ScopeCoordinator, BROWSER_VSID, PROTOCOL_VERSION, type BrowserScope } from 'wdc-cube-remote-bridge'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+    `import { ScopeCoordinator, BROWSER_VSID, PROTOCOL_VERSION, type BrowserScope } from 'wdc-cube-kotlin-remote-bridge'
+import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 
 export function Hello({ vsid }: ViewProps) {
   return <div>{vsid}</div>
@@ -67,7 +67,7 @@ export type Alert = BrowserScope['alertMessage']
     [
       '--input-type=module',
       '-e',
-      "await import('wdc-cube-remote-bridge'); await import('wdc-cube-remote-bridge-react'); console.log('both import')",
+      "await import('wdc-cube-kotlin-remote-bridge'); await import('wdc-cube-kotlin-remote-bridge-react'); console.log('both import')",
     ],
     consumer,
   )

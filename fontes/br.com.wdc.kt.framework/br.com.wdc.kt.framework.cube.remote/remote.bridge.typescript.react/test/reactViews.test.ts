@@ -16,7 +16,7 @@ vi.mock('react', () => ({
   },
 }))
 
-import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-remote-bridge'
+import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-kotlin-remote-bridge'
 import { ReactViews } from '../src/ReactViews.js'
 
 const unmountAll = () => cleanups.splice(0).forEach((cleanup) => cleanup())

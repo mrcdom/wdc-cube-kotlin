@@ -1,4 +1,4 @@
-// Public entry of wdc-cube-remote-bridge: the remote Cube protocol's client, with no UI technology.
+// Public entry of wdc-cube-kotlin-remote-bridge: the remote Cube protocol's client, with no UI technology.
 export { ScopeCoordinator } from './ScopeCoordinator.js'
 export type { BridgeOptions, DecipheredStorageEntry, StopReason } from './ScopeCoordinator.js'
 export { PATCH, ViewBinding } from './ViewBinding.js'

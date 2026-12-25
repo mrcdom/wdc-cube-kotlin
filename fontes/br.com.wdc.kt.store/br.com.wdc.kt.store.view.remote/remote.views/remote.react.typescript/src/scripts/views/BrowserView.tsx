@@ -14,7 +14,7 @@ import bridge, {
   type BrowserScope,
   CLIENT_ALERT_ID,
   ON_ALERT_OK,
-} from 'wdc-cube-remote-bridge-react'
+} from 'wdc-cube-kotlin-remote-bridge-react'
 import { messages } from '@root/i18n'
 
 // :: View

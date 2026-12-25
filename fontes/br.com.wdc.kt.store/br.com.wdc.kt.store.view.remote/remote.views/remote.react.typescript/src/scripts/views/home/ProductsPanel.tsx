@@ -8,7 +8,7 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import {
   ProductsPanelEmitter,
   type ProductsPanelState,

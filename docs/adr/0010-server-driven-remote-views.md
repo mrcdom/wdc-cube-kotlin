@@ -1,7 +1,7 @@
 # 0010. Server-driven remote views, independent of UI and server technology
 
 - **Date:** 2026-11-25
-- **Status:** Accepted; amended by [0077](0077-each-scope-declares-the-id-of-its-client-component.md) (there is no catalog: the host reads each scope's `CLASS_ID`).
+- **Status:** Accepted; amended by [0077](0077-each-scope-declares-the-id-of-its-client-component.md) (there is no catalog: the host reads each scope's `CLASS_ID`), and by [0126](0126-the-typescript-bridges-packages-are-named-for-this-project.md) (the npm packages are `wdc-cube-kotlin-remote-bridge` and `wdc-cube-kotlin-remote-bridge-react`).
 
 ## Context
 

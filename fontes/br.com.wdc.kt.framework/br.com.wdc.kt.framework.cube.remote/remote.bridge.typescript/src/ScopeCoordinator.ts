@@ -60,7 +60,7 @@ const SESSION_ID_TIMEOUT_MS = 10_000
  * The client side of one remote application: the session id, the security handshake, the WebSocket exchange, the
  * history and the bindings of the views the server publishes.
  *
- * It knows no UI technology. A technology binding (such as `wdc-cube-remote-bridge-react`) creates one coordinator, draws
+ * It knows no UI technology. A technology binding (such as `wdc-cube-kotlin-remote-bridge-react`) creates one coordinator, draws
  * each view from its binding (`viewBinding`, `findView`), sets `ViewBinding.forceUpdate` to repaint it, and tells the
  * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`unmount`).
  */

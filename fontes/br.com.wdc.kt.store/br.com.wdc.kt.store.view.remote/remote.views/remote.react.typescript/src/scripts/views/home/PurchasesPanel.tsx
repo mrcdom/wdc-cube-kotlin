@@ -11,7 +11,7 @@ import Typography from '@mui/material/Typography'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
-import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import {
   PurchasesPanelEmitter,
   type PurchasesPanelState,

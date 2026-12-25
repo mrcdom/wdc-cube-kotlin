@@ -1,7 +1,7 @@
 # 0097. The TypeScript bridge's names are the clearest
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) (how a page gives the bridge its texts), [0083](0083-details-of-the-remote-host-and-clients.md) and [0096](0096-the-core-and-the-remote-view-take-the-better-form.md) (how the page stops), and [0089](0089-the-host-says-which-views-exist.md) (what the collector hears); amended by [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) (`PATCH` is a constant of the package, no longer `ViewBinding.PATCH`)
+- **Status:** Accepted; amends [0022](0022-remote-alerts-in-the-users-language.md) (how a page gives the bridge its texts), [0083](0083-details-of-the-remote-host-and-clients.md) and [0096](0096-the-core-and-the-remote-view-take-the-better-form.md) (how the page stops), and [0089](0089-the-host-says-which-views-exist.md) (what the collector hears); amended by [0104](0104-a-sessions-life-is-the-registrys-and-the-host-fixtures-run-over-the-socket.md) (`PATCH` is a constant of the package, no longer `ViewBinding.PATCH`) and by [0126](0126-the-typescript-bridges-packages-are-named-for-this-project.md) (the packages' npm names)
 
 ## Context
 

@@ -10,7 +10,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ErrorIcon from '@mui/icons-material/Error'
 import InfoIcon from '@mui/icons-material/Info'
 import WarningIcon from '@mui/icons-material/Warning'
-import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import {
   AlertEmitter,
   ConfirmEmitter,

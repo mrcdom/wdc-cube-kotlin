@@ -1,5 +1,5 @@
 import React from 'react'
-import { type BridgeOptions, ScopeCoordinator, BROWSER_VSID } from 'wdc-cube-remote-bridge'
+import { type BridgeOptions, ScopeCoordinator, BROWSER_VSID } from 'wdc-cube-kotlin-remote-bridge'
 import { ReactViews } from './ReactViews.js'
 import type { IViewFactory, ViewComponent } from './types.js'
 

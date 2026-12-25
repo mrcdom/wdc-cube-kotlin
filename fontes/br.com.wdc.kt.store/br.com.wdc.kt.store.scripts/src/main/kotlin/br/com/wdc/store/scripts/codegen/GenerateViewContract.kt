@@ -436,7 +436,7 @@ object GenerateViewContract {
                 body.append("}\n")
             }
             val head = StringBuilder("// $GENERATED\n")
-            if (scopes.any { it.events.isNotEmpty() }) head.append("import bridge from 'wdc-cube-remote-bridge-react'\n")
+            if (scopes.any { it.events.isNotEmpty() }) head.append("import bridge from 'wdc-cube-kotlin-remote-bridge-react'\n")
             for ((name, from) in imports) head.append("import type { $name } from '$from'\n")
             return head.append('\n').append(body).toString()
         }

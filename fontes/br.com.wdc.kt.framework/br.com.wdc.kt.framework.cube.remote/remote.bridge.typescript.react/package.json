@@ -1,5 +1,5 @@
 {
-  "name": "wdc-cube-remote-bridge-react",
+  "name": "wdc-cube-kotlin-remote-bridge-react",
   "version": "0.5.0",
   "description": "React bindings for the client of the remote Cube MVP protocol",
   "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
@@ -50,7 +50,7 @@
   },
   "peerDependencies": {
     "react": "^19.0.0",
-    "wdc-cube-remote-bridge": "^0.5.0"
+    "wdc-cube-kotlin-remote-bridge": "^0.5.0"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
@@ -60,6 +60,6 @@
     "react": "19.3.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wdc-cube-remote-bridge": "file:../remote.bridge.typescript"
+    "wdc-cube-kotlin-remote-bridge": "file:../remote.bridge.typescript"
   }
 }

@@ -2,12 +2,12 @@
 
 TypeScript client of the **remote Cube MVP** protocol: the browser side of the remote backend ([`framework-cube-remote-backend`](../remote.backend/)). The presenters run on the server; this package connects to it over WebSocket, does the security handshake, keeps the scopes the server publishes (each presenter's view state, serialized), follows the history, and sends the views' events and form fields back.
 
-It depends on no UI technology: it never draws anything. Painting a scope is the job of a technology binding on top of it — [`wdc-cube-remote-bridge-react`](../remote.bridge.typescript.react/) for React — or of a shell that talks to it directly. It knows nothing about any application either: which views exist and how they look belong to the shell (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The same protocol has a Kotlin/JS client, [`framework-cube-remote-bridge`](../remote.bridge.kotlin/).
+It depends on no UI technology: it never draws anything. Painting a scope is the job of a technology binding on top of it — [`wdc-cube-kotlin-remote-bridge-react`](../remote.bridge.typescript.react/) for React — or of a shell that talks to it directly. It knows nothing about any application either: which views exist and how they look belong to the shell (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The same protocol has a Kotlin/JS client, [`framework-cube-remote-bridge`](../remote.bridge.kotlin/).
 
-The package name is `wdc-cube-remote-bridge`, on npm from 0.5.0, with the framework's version (it speaks to that version's remote backend):
+The package name is `wdc-cube-kotlin-remote-bridge`, on npm from 0.6.0 (up to 0.5.0 it was `wdc-cube-remote-bridge`), with the framework's version (it speaks to that version's remote backend):
 
 ```bash
-npm install wdc-cube-remote-bridge
+npm install wdc-cube-kotlin-remote-bridge
 ```
 
 It ships as ES modules with their types (`lib/`, built from `src/` by `npm run build`). Its only dependencies are the `@noble` packages: it follows the browser's Back and Forward through the browser's `popstate`, with no history library. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
@@ -50,7 +50,7 @@ It has no peer dependency. Its only runtime dependencies, the `@noble` packages,
 
 ```json
 "alias": {
-  "wdc-cube-remote-bridge": "<path to this folder>/src/index.ts"
+  "wdc-cube-kotlin-remote-bridge": "<path to this folder>/src/index.ts"
 }
 ```
 
@@ -58,18 +58,18 @@ It has no peer dependency. Its only runtime dependencies, the `@noble` packages,
 
 ```jsonc
 "paths": {
-  "wdc-cube-remote-bridge": ["<path to this folder>/src/index.ts"]
+  "wdc-cube-kotlin-remote-bridge": ["<path to this folder>/src/index.ts"]
 }
 ```
 
-A shell that uses a technology binding declares this package's alias too: the binding imports it as `wdc-cube-remote-bridge`.
+A shell that uses a technology binding declares this package's alias too: the binding imports it as `wdc-cube-kotlin-remote-bridge`.
 
 ## Writing a binding for a UI library
 
 A binding (or a shell) creates **one** `ScopeCoordinator` per page and drives it:
 
 ```ts
-import { ScopeCoordinator, BROWSER_VSID, type BrowserScope } from 'wdc-cube-remote-bridge'
+import { ScopeCoordinator, BROWSER_VSID, type BrowserScope } from 'wdc-cube-kotlin-remote-bridge'
 
 // What the page keeps for the application goes under this prefix, apart from another page's on the same origin.
 const coordinator = new ScopeCoordinator('my-app:')

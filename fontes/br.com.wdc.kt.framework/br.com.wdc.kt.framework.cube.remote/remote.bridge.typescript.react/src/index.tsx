@@ -1,4 +1,4 @@
-// Public entry of wdc-cube-remote-bridge-react: the React bindings of wdc-cube-remote-bridge.
+// Public entry of wdc-cube-kotlin-remote-bridge-react: the React bindings of wdc-cube-kotlin-remote-bridge.
 export { default } from './Bridge.js'
 export type { IViewFactory, ViewComponent, ViewProps } from './types.js'
 export { BaseViewClass, BasePanelClass } from './ViewClasses.js'
@@ -11,5 +11,5 @@ export {
   ON_ALERT_OK,
   OUTDATED_MESSAGE,
   ViewBinding,
-} from 'wdc-cube-remote-bridge'
-export type { BridgeOptions, BrowserAlert, BrowserScope } from 'wdc-cube-remote-bridge'
+} from 'wdc-cube-kotlin-remote-bridge'
+export type { BridgeOptions, BrowserAlert, BrowserScope } from 'wdc-cube-kotlin-remote-bridge'
