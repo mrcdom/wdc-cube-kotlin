@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.web
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,7 +50,16 @@ private class ComposeStoreApplication(
     private val persistentStore: ClientStorage,
 ) : StoreApplication() {
 
+    /**
+     * The address of a step back the app asked the browser for and the browser has not made yet (`history.back()`
+     * goes later): until it lands, the address is that one, though the location still shows the entry being left.
+     */
+    var steppingBackTo: String? = null
+
     override fun updateHistory() {
+        // asked for once per publication, whether the address changed or not, and before the address is read: a
+        // read that fails does not leave the mark to a later address
+        val replace = takeHistoryReplace()
         val intent = CubeIntent()
         intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
@@ -60,8 +70,8 @@ private class ComposeStoreApplication(
 
         val newFragment = intent.toString()
         fragment = newFragment
-        if (newFragment == getLocationHash()) return
-        jsSetLocationHash(newFragment.toJsString())
+        if (newFragment == (steppingBackTo ?: getLocationHash())) return
+        steppingBackTo = if (jsShowAddress(newFragment.toJsString(), replace)) newFragment else null
     }
 
     suspend fun safeGo(path: String?) {
@@ -91,7 +101,7 @@ private class ComposeStoreApplication(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -99,7 +109,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session, locale)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -116,7 +126,7 @@ fun main() {
 private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
     lateinit var app: ComposeStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     app = ComposeStoreApplication(actions, session, persistent)
     signingSession = app.session
@@ -125,6 +135,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
     // Then the initial path from the URL hash, its signature verified; the root without one.
     app.launchNavigation {
+        app.useDeviceLocale(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
         app.resumeSession()
         val hash = getLocationHash()
         if (hash.isNotBlank()) {
@@ -140,6 +151,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     jsOnHashChange {
         app.launchNavigation {
             val newHash = getLocationHash()
+            if (newHash == app.steppingBackTo) app.steppingBackTo = null
             if (newHash != app.fragment) {
                 if (newHash.isNotBlank()) {
                     app.safeGo(newHash)
@@ -178,8 +190,24 @@ private fun getLocationHash(): String {
     return jsGetLocationHash().toString()
 }
 
-@JsFun("(hash) => { window.location.hash = '#' + hash; }")
-private external fun jsSetLocationHash(hash: JsString)
+/**
+ * Shows the fragment as the page's address: a new entry, which keeps the address of the entry before it (`before`),
+ * or, when the application asked (`replace`), the current entry's place — or a step back, when the address is the
+ * entry before (a dialog closed back to its screen). Neither `pushState` nor `replaceState` tells `hashchange`; the
+ * step back does, later, and its `hashchange` finds the address the app wrote, and does nothing. Whether it stepped
+ * back.
+ */
+@JsFun(
+    """(fragment, replace) => {
+        const hash = '#' + fragment;
+        const state = history.state;
+        if (!replace) history.pushState({ before: location.hash }, '', hash);
+        else if (state && state.before === hash) { history.back(); return true; }
+        else history.replaceState(state, '', hash);
+        return false;
+    }""",
+)
+private external fun jsShowAddress(fragment: JsString, replace: Boolean): Boolean
 
 @JsFun("(callback) => { window.addEventListener('hashchange', () => callback()); }")
 private external fun jsOnHashChange(callback: () -> Unit)

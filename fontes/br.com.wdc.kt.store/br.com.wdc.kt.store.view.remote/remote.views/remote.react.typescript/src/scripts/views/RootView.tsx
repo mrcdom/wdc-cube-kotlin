@@ -2,8 +2,8 @@ import React from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Snackbar from '@mui/material/Snackbar'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
-import { RootEmitter, type RootState } from '@root/generated/contract/presenter/RootScope'
+import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { RootEmitter } from '@root/generated/contract/presenter/RootScope'
 import { messages, translate } from '@root/i18n'
 
 /** How long the toast of an unexpected error stays. */
@@ -14,15 +14,15 @@ const TOAST_MILLIS = 6000
  * errors changes (`errorSeq`), not when the root is drawn again for another reason; the same message twice is two
  * toasts. The screen stays as it was: the action failed and nothing changed.
  */
-class RootViewClass extends BaseViewClass<ViewProps, RootState> {
+export default class RootView extends BaseViewClass<RootEmitter> {
   override render({ className }: ViewProps) {
     const { scope } = this
     const seq = scope.errorSeq ?? 0
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of BaseViewClass.FC
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of the view's function component
     const seen = React.useRef(seq)
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of BaseViewClass.FC
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of the view's function component
     const [toast, setToast] = React.useState<{ seq: number; text: string } | null>(null)
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of BaseViewClass.FC
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- render() runs as the body of the view's function component
     React.useEffect(() => {
       if (seq !== seen.current) {
         seen.current = seq
@@ -59,5 +59,3 @@ class RootViewClass extends BaseViewClass<ViewProps, RootState> {
     )
   }
 }
-
-export default BaseViewClass.FC(RootViewClass, RootEmitter.CLASS_ID)

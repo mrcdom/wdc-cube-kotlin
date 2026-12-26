@@ -17,6 +17,7 @@ export type MessageKey =
   | 'apiError.api.sessionExpired'
   | 'apiError.api.tooManyRequests'
   | 'apiError.api.unavailable'
+  | 'apiError.product.invalidImage'
   | 'apiError.product.invalidPrice'
   | 'apiError.product.notFound'
   | 'apiError.purchase.invalidItem'
@@ -74,6 +75,7 @@ export type MessageKey =
   | 'error.home.receiptNotFound'
   | 'error.home.receiptRequired'
   | 'error.notANumber'
+  | 'error.product.imageInvalid'
   | 'error.product.priceMalformed'
   | 'error.signin.sessionEnded'
   | 'error.signin.tooMany'
@@ -115,8 +117,12 @@ export type MessageKey =
   | 'login.welcome'
   | 'product.addToCart'
   | 'product.back'
+  | 'product.changeImage'
   | 'product.changePrice'
   | 'product.changePriceQuestion'
+  | 'product.imageChanged'
+  | 'product.imageReading'
+  | 'product.imageSaving'
   | 'product.loading'
   | 'product.newPrice'
   | 'product.noDescription'
@@ -126,6 +132,8 @@ export type MessageKey =
   | 'receipt.backToProducts'
   | 'receipt.completed'
   | 'receipt.date'
+  | 'receipt.download'
+  | 'receipt.fileTitle'
   | 'receipt.item'
   | 'receipt.price'
   | 'receipt.quantity'
@@ -146,6 +154,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'apiError.api.sessionExpired': 'Your session ended. Sign in again to continue.',
     'apiError.api.tooManyRequests': 'Too many requests. Wait a moment and try again.',
     'apiError.api.unavailable': 'The service is unavailable now. Try again in a moment.',
+    'apiError.product.invalidImage': 'The image must be a PNG or a JPEG of at most 2 MB.',
     'apiError.product.invalidPrice': 'The price must be more than zero, at most one million dollars, in whole cents.',
     'apiError.product.notFound': 'This product does not exist.',
     'apiError.purchase.invalidItem': 'A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.',
@@ -203,6 +212,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.home.receiptNotFound': 'Receipt code not found.',
     'error.home.receiptRequired': 'Receipt code is a required argument.',
     'error.notANumber': 'The given value is not a number!',
+    'error.product.imageInvalid': 'Choose a PNG or a JPEG image of at most 2 MB.',
     'error.product.priceMalformed': 'Enter the price as a number, such as 19.99.',
     'error.signin.sessionEnded': 'Your session ended. Sign in again to continue.',
     'error.signin.tooMany': 'Too many failed sign-ins. Try again later.',
@@ -244,8 +254,12 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.welcome': 'Welcome',
     'product.addToCart': 'Add to Cart',
     'product.back': 'Back',
+    'product.changeImage': 'Replace image',
     'product.changePrice': 'Change price',
     'product.changePriceQuestion': 'Change the price of {product} from {from} to {to}?',
+    'product.imageChanged': 'The image of {product} was replaced.',
+    'product.imageReading': 'Reading the image...',
+    'product.imageSaving': 'Saving the image...',
     'product.loading': 'Loading product...',
     'product.newPrice': 'New price',
     'product.noDescription': 'No description.',
@@ -255,6 +269,8 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.backToProducts': 'Back to products',
     'receipt.completed': 'Purchase completed successfully!',
     'receipt.date': 'Date:',
+    'receipt.download': 'Download receipt',
+    'receipt.fileTitle': 'Receipt of purchase {id,number}',
     'receipt.item': 'ITEM',
     'receipt.price': 'PRICE',
     'receipt.quantity': 'QTY',
@@ -274,6 +290,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
     'apiError.api.tooManyRequests': 'Muitas requisições. Aguarde um instante e tente de novo.',
     'apiError.api.unavailable': 'O serviço está indisponível agora. Tente de novo em instantes.',
+    'apiError.product.invalidImage': 'A imagem deve ser um PNG ou um JPEG de até 2 MB.',
     'apiError.product.invalidPrice': 'O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.',
     'apiError.product.notFound': 'Este produto não existe.',
     'apiError.purchase.invalidItem': 'Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.',
@@ -331,6 +348,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.home.receiptNotFound': 'Código de recibo não encontrado.',
     'error.home.receiptRequired': 'O código do recibo é obrigatório.',
     'error.notANumber': 'O valor informado não é um número!',
+    'error.product.imageInvalid': 'Escolha uma imagem PNG ou JPEG de até 2 MB.',
     'error.product.priceMalformed': 'Informe o preço como número, por exemplo 19.99.',
     'error.signin.sessionEnded': 'Sua sessão terminou. Entre de novo para continuar.',
     'error.signin.tooMany': 'Muitas tentativas de entrada sem sucesso. Tente mais tarde.',
@@ -372,8 +390,12 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.welcome': 'Boas-vindas',
     'product.addToCart': 'Adicionar ao carrinho',
     'product.back': 'Voltar',
+    'product.changeImage': 'Trocar imagem',
     'product.changePrice': 'Alterar preço',
     'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
+    'product.imageChanged': 'A imagem de {product} foi trocada.',
+    'product.imageReading': 'Lendo a imagem...',
+    'product.imageSaving': 'Salvando a imagem...',
     'product.loading': 'Carregando produto...',
     'product.newPrice': 'Novo preço',
     'product.noDescription': 'Sem descrição.',
@@ -383,6 +405,8 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.backToProducts': 'Voltar aos produtos',
     'receipt.completed': 'Compra concluída com sucesso!',
     'receipt.date': 'Data:',
+    'receipt.download': 'Baixar recibo',
+    'receipt.fileTitle': 'Recibo da compra {id,number}',
     'receipt.item': 'ITEM',
     'receipt.price': 'PREÇO',
     'receipt.quantity': 'QTD.',
@@ -412,26 +436,30 @@ export interface CatalogMessage {
 /** The value of a placeholder: a number, a date and a date-time travel as text; a message as a message. */
 export type MessageArg = string | number | CatalogMessage | null | undefined
 
-const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\}/g
-
 /**
  * The UI texts in one language: each key's text, each placeholder replaced by its argument, formatted by the type it
  * declares: `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}` an ISO
  * date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the browser's time zone,
- * `{name,message}` a message of its own in the same language. A value that does not read as its type shows as it
- * is; a placeholder without an argument stays as it is; an argument given as `null` shows as nothing.
+ * `{name,message}` a message of its own in the same language. `{n, plural, =0 {…} one {…} other {…}}` shows the
+ * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
+ * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
+ * does not read as its type shows as it is; a placeholder without an argument stays as it is; an argument given as
+ * `null` shows as nothing.
  */
 export class Messages {
-  constructor(readonly language: Language) {}
+  // a field and an assignment, not a parameter property: Node runs this file by stripping its types
+  readonly language: Language
+
+  constructor(language: Language) {
+    this.language = language
+  }
 
   private raw(key: string): string {
     return (CATALOGS[this.language] as Record<string, string>)[key] ?? (CATALOGS[DEFAULT_LANGUAGE] as Record<string, string>)[key] ?? key
   }
 
   text(key: MessageKey | string, args: Record<string, MessageArg> = {}): string {
-    return this.raw(key).replace(PLACEHOLDER, (whole, name: string, type: string | undefined) =>
-      name in args ? this.argument(type, args[name]) : whole,
-    )
+    return this.render(this.raw(key), args, undefined)
   }
 
   /** The text of a presenter's message, its nested messages alike; empty for none. */
@@ -470,6 +498,54 @@ export class Messages {
     const date = new Date(value)
     if (isNaN(date.getTime())) return value
     return this.pattern(this.raw('format.dateTime'), date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds())
+  }
+
+  /** The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in this language; `other` for anything else. */
+  pluralCategory(value: string): string {
+    if (!/^-?\d+(?:\.\d+)?$/.test(value)) return 'other'
+    const rules = (PLURAL_RULES[this.language] ??= new Intl.PluralRules(this.language))
+    return rules.select(Math.abs(Number(value)))
+  }
+
+  /** `text` with the placeholders replaced; `#` is the number of the plural it is in, when it is in one. */
+  private render(text: string, args: Record<string, MessageArg>, pound: string | undefined): string {
+    let out = ''
+    let i = 0
+    while (i < text.length) {
+      const c = text[i]
+      if (c === '#' && pound !== undefined) {
+        out += pound
+        i++
+        continue
+      }
+      const close = c === '{' ? closing(text, i) : -1
+      if (close > i) {
+        out += this.placeholder(text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1)
+        i = close + 1
+        continue
+      }
+      out += c
+      i++
+    }
+    return out
+  }
+
+  /** A placeholder's text, from what is inside its braces; `undefined` when it has no argument. */
+  private placeholder(inner: string, args: Record<string, MessageArg>, pound: string | undefined): string | undefined {
+    const comma = inner.indexOf(',')
+    const name = (comma < 0 ? inner : inner.substring(0, comma)).trim()
+    if (!(name in args)) return undefined
+    const value = args[name]
+    if (comma < 0) return this.argument(undefined, value)
+    const rest = inner.substring(comma + 1)
+    const second = rest.indexOf(',')
+    const type = (second < 0 ? rest : rest.substring(0, second)).trim()
+    if (second < 0 || (type !== 'plural' && type !== 'select')) return this.argument(type, value)
+    const branches = branchesOf(rest.substring(second + 1))
+    const plain = value === null || value === undefined ? '' : typeof value === 'number' ? plainNumber(value) : String(value)
+    if (type === 'select') return this.render(branches[plain] ?? branches['other'] ?? '', args, pound)
+    const branch = branches['=' + trimZeros(plain)] ?? branches[this.pluralCategory(plain)] ?? branches['other']
+    return this.render(branch ?? '', args, this.numberText(plain))
   }
 
   private argument(type: string | undefined, value: MessageArg): string {
@@ -514,6 +590,44 @@ export class Messages {
       }
     })
   }
+}
+
+const PLURAL_RULES: Partial<Record<Language, Intl.PluralRules>> = {}
+
+/** The index of the brace that closes the one at `open`; -1 when none does. */
+function closing(text: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return i
+  }
+  return -1
+}
+
+/** The branches of a plural or a select: selector → text. */
+function branchesOf(spec: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  let i = 0
+  while (i < spec.length) {
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const start = i
+    while (i < spec.length && spec[i] !== '{' && !/\s/.test(spec[i])) i++
+    const selector = spec.substring(start, i)
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const close = i < spec.length && spec[i] === '{' ? closing(spec, i) : -1
+    if (close < 0) break
+    out[selector] = spec.substring(i + 1, close)
+    i = close + 1
+  }
+  return out
+}
+
+/** A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`). */
+function trimZeros(value: string): string {
+  const dot = value.indexOf('.')
+  if (dot < 0) return value
+  const trimmed = value.replace(/0+$/, '')
+  return trimmed.length === dot + 1 ? value.substring(0, dot) : trimmed
 }
 
 /**

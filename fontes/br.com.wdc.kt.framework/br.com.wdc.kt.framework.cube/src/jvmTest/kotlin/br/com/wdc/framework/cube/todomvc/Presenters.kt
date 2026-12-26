@@ -24,7 +24,7 @@ class LoginPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, LoginScope>(
     }
 
     private suspend fun signIn(user: String) {
-        app.session.signIn(user, app.clock.now)
+        app.session.signIn(user, app.fakeClock.now)
         val next = scope.next
         if (next != null) app.flip(next) else ListsKeys(app).flip()
     }
@@ -44,7 +44,7 @@ class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(
     }
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-        if (!app.session.isValid(app.clock.now)) {
+        if (!app.session.isValid(app.fakeClock.now)) {
             LoginKeys(app, intent).apply { next = app.targetAddress(intent) }.flip()
             return false
         }

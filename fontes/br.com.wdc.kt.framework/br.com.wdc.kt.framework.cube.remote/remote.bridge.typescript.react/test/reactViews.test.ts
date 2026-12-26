@@ -9,6 +9,7 @@ const cleanups: (() => void)[] = []
 vi.mock('react', () => ({
   default: {
     useState: (initial: unknown) => [initial, () => undefined],
+    useMemo: (make: () => unknown) => make(),
     useEffect: (effect: () => (() => void) | void) => {
       const cleanup = effect()
       if (cleanup) cleanups.push(cleanup)
@@ -16,8 +17,9 @@ vi.mock('react', () => ({
   },
 }))
 
-import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-remote-bridge'
+import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-kotlin-remote-bridge'
 import { ReactViews } from '../src/ReactViews.js'
+import { BaseViewClass, classComponent } from '../src/ViewClasses.js'
 
 const unmountAll = () => cleanups.splice(0).forEach((cleanup) => cleanup())
 
@@ -52,4 +54,28 @@ test("a view released while on screen goes when it leaves the screen; the browse
   unmountAll()
   expect(app.findView('aaaaaaaaaaaa:1')).toBeNull()
   expect(app.findView(BROWSER_VSID)).not.toBeNull()
+})
+
+test("a view class is drawn with its scope's state and its emitter, bound to the view", () => {
+  class CardEmitter {
+    static readonly CLASS_ID = 'dddddddddddd'
+    declare readonly state: { title?: string }
+    constructor(readonly view: { readonly vsid: string }) {}
+  }
+  class CardView extends BaseViewClass<CardEmitter> {
+    render() {
+      return [this.scope.title, this.send] as never
+    }
+  }
+  const app = new ScopeCoordinator()
+  const views = new ReactViews(app)
+  app.applyScopes([{ '#': 'dddddddddddd:1', title: 'A' }])
+
+  const View = classComponent(CardView, CardEmitter, (vsid) => views.bindView(vsid))
+  const [title, send] = View({ vsid: 'dddddddddddd:1' }) as unknown as [string, CardEmitter]
+
+  expect(title).toBe('A')
+  expect(send).toBeInstanceOf(CardEmitter)
+  expect(send.view.vsid).toBe('dddddddddddd:1')
+  unmountAll()
 })

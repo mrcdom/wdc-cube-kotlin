@@ -11,9 +11,10 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
 import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart'
+import ImageIcon from '@mui/icons-material/Image'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import RemoveIcon from '@mui/icons-material/Remove'
-import { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
 import { ProductEmitter, type ProductState } from '@root/generated/contract/presenter/restricted/products/ProductScope'
 import type { ProductInfo } from '@root/generated/contract/presenter/restricted/products/structs/ProductInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
@@ -50,9 +51,7 @@ function stripHtml(html: string): string {
     .trim()
 }
 
-class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
-  readonly send = new ProductEmitter(this)
-
+export default class ProductView extends BaseViewClass<ProductEmitter, ProductViewState> {
   /** The price being typed: client-side state, sent as `p.price` with "Change price". */
   private newPrice = ''
 
@@ -73,6 +72,7 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
     }
 
     const cleanDesc = product.description ? stripHtml(product.description) : ''
+    const imagePath = EndpointUtils.productImagePath(product.id)
 
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: '16px 10px 16px 16px' }}>
@@ -180,23 +180,43 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
                 </Stack>
               </Stack>
 
-              {/* Product image */}
-              <Box
-                sx={{
-                  width: 120,
-                  height: 120,
-                  borderRadius: toPx(StoreTokens.radius.md),
-                  overflow: 'hidden',
-                  bgcolor: Colors.SurfaceVariant,
-                }}
-              >
+              {/* Product image, and its replacement: offered only to a user who may replace it */}
+              <Stack direction="column" spacing={1} sx={{ alignItems: 'center' }}>
                 <Box
-                  component="img"
-                  src={EndpointUtils.productImagePath(product.id)}
-                  alt={product.name}
-                  sx={{ width: 120, height: 120, objectFit: 'contain' }}
-                />
-              </Box>
+                  sx={{
+                    width: 120,
+                    height: 120,
+                    borderRadius: toPx(StoreTokens.radius.md),
+                    overflow: 'hidden',
+                    bgcolor: Colors.SurfaceVariant,
+                  }}
+                >
+                  <Box
+                    component="img"
+                    src={scope.imageVersion ? `${imagePath}?v=${scope.imageVersion}` : imagePath}
+                    alt={product.name}
+                    sx={{ width: 120, height: 120, objectFit: 'contain' }}
+                  />
+                </Box>
+                {scope.imageProgress ? (
+                  <Typography id="product-image-progress" variant="body2" sx={{ color: Colors.OnSurfaceVariant }}>
+                    {translate(scope.imageProgress)}
+                  </Typography>
+                ) : (
+                  scope.imageEditable && (
+                    <Button component="label" size="small" startIcon={<ImageIcon />} sx={{ textTransform: 'none' }}>
+                      {messages.text('product.changeImage')}
+                      <input
+                        id="product-change-image"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        hidden
+                        onChange={this.emitChangeImage}
+                      />
+                    </Button>
+                  )
+                )}
+              </Stack>
             </Stack>
 
             {/* Action buttons */}
@@ -243,6 +263,14 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
     this.send.onChangePrice(this.newPrice)
   }
 
+  readonly emitChangeImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = '' // the same file may be chosen again
+    if (file) {
+      this.send.onChangeImage(file)
+    }
+  }
+
   readonly emitGoHome = () => {
     this.send.onOpenProducts()
   }
@@ -262,5 +290,3 @@ class ProductViewClass extends BaseViewClass<ViewProps, ProductViewState> {
     }
   }
 }
-
-export default BaseViewClass.FC(ProductViewClass, ProductEmitter.CLASS_ID)

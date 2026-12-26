@@ -1,8 +1,8 @@
 package br.com.wdc.store.test.schema
 
+import br.com.wdc.framework.migration.Migration
+import br.com.wdc.framework.migration.MigrationRunner
 import br.com.wdc.store.scripts.sgbd.DBCreate
-import br.com.wdc.store.scripts.sgbd.Migration
-import br.com.wdc.store.scripts.sgbd.MigrationRunner
 import br.com.wdc.store.test.util.TestDatabase
 import java.sql.Connection
 import java.sql.SQLException

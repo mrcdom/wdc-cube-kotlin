@@ -31,4 +31,13 @@ abstract class CubeKeys<A : CubeApplication>(
 
     /** Navigates to [place], with what was set on [intent]. */
     open suspend fun flip(): Boolean = app.flip(place, intent)
+
+    /**
+     * [flip], its address taking the place of the history's current entry instead of adding one
+     * ([CubeApplication.replaceHistoryEntry]): a form that saves and opens the record it made, a dialog closed.
+     */
+    suspend fun flipReplacing(): Boolean {
+        app.replaceHistoryEntry()
+        return flip()
+    }
 }

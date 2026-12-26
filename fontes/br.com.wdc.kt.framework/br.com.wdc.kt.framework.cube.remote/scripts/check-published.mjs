@@ -1,11 +1,11 @@
-// After publishing: asks the registry until both packages are visible at the version just published. A green publish
+// After publishing: asks the registry until the three packages are visible at the version just published. A green publish
 // step is not a release — the registry can take minutes to show a new version.
 //
 //   node scripts/check-published.mjs
 import { readFileSync } from 'node:fs'
 
-const packages = ['remote.bridge.typescript', 'remote.bridge.typescript.react'].map((dir) =>
-  JSON.parse(readFileSync(new URL(`../${dir}/package.json`, import.meta.url), 'utf8')),
+const packages = ['remote.bridge.typescript', 'remote.bridge.typescript.react', 'remote.bridge.typescript.solid'].map(
+  (dir) => JSON.parse(readFileSync(new URL(`../${dir}/package.json`, import.meta.url), 'utf8')),
 )
 const deadline = Date.now() + 20 * 60 * 1000
 

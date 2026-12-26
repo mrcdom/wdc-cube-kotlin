@@ -1,0 +1,7 @@
+{
+  "pets.count": "{n, plural, =0 {No pets} one {# pet} other {# pets}}",
+  "pets.exactOne": "{n, plural, =1 {Just one} other {# of them}}",
+  "pets.plain": "{n, plural, one {# pet} other {# pets}}",
+  "pets.owner": "{g, select, female {Her pets} male {His pets} other {Their pets}}",
+  "pets.summary": "{g, select, female {She has {n, plural, one {# pet} other {# pets}}} other {They have {n, plural, one {# pet} other {# pets}}}}, {name}"
+}

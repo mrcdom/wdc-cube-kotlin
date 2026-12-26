@@ -2,6 +2,7 @@ package br.com.wdc.store.view.compose.views
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.store.presentation.StoreApplication
@@ -32,10 +33,15 @@ val storeViews: ScopeComposables = ScopeComposables()
     .register<ConfirmScope<*>> { ConfirmView(it) }
     .register<AlertScope<*>> { AlertView(it) }
 
+/** The application the views draw: a view reaches it to keep a file the user chose ([StoreApplication.keepClientFile]). */
+val LocalStoreApp = staticCompositionLocalOf<StoreApplication> {
+    error("No StoreApplication provided: draw the views inside StoreApp")
+}
+
 /** The whole application: its root scope, drawn with [storeViews]. Every Compose entry point (web, desktop, Android, iOS) shows it. */
 @Composable
 fun StoreApp(app: StoreApplication) {
-    CompositionLocalProvider(LocalScopeComposables provides storeViews) {
+    CompositionLocalProvider(LocalScopeComposables provides storeViews, LocalStoreApp provides app) {
         RenderSlot(app.rootScope)
     }
 }

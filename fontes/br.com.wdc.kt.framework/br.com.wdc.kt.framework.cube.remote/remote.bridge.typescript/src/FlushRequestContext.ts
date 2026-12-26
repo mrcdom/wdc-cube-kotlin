@@ -1,4 +1,4 @@
-import type { DecipheredStorageEntry, ScopeCoordinator } from './ScopeCoordinator.js'
+import type { ClientLocale, DecipheredStorageEntry, ScopeCoordinator } from './ScopeCoordinator.js'
 import type { BrowserScope, FormMapType } from './types.js'
 import {
   BROWSER_VSID,
@@ -11,14 +11,22 @@ import {
   PROTOCOL_VERSION,
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
+import type { FileRequest } from './ClientFiles.js'
+
+/** A timer's handle, or 0 when none is armed. */
+type Timer = ReturnType<typeof globalThis.setTimeout> | 0
 
 /** What the host sends that a page draws (the rest of a message is the channel's). */
 type HostMessage = {
   requestId?: number
   uri?: string
+  /** The address takes the place of the history's current entry, as the application asked. */
+  uriReplace?: boolean
   pending?: boolean
   scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
   storage?: Record<string, unknown>
+  /** The files the host reads: the client answers each in binary frames, at once, also while a hold keeps the rest. */
+  fileRequests?: FileRequest[]
   releasedViews?: string[]
   /** Sent once after a reconnect: every view the host still has. */
   activeViews?: string[]
@@ -48,10 +56,15 @@ export class FlushRequestContext {
   lastSentRequestId = -1
   requestCount = 0
   lastProcessedId = -1
-  keepAliveHandler = 0
-  pendingKeepAlive = 0
-  private submittingTimer = 0
-  private submittingTimeout = 0
+  /**
+   * The language and time zone the last message told, as `language|timeZone`, on this connection; `null` before the
+   * first message after the handshake, which always tells them.
+   */
+  private localeSent: string | null = null
+  keepAliveHandler: Timer = 0
+  pendingKeepAlive: Timer = 0
+  private submittingTimer: Timer = 0
+  private submittingTimeout: Timer = 0
   private readonly userRequestIds = new Set<number>()
   /**
    * The step of the user's each message came in: `in` while one runs (an action's progress), `ends` for the message
@@ -86,7 +99,7 @@ export class FlushRequestContext {
    */
   private held: HostMessage[] | null = null
   /** Ends the hold when the message that says the loads are answered does not come in time. */
-  private holdTimer = 0
+  private holdTimer: Timer = 0
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -189,13 +202,37 @@ export class FlushRequestContext {
     this.lastSentRequestId = requestObj.requestId as number
     if (this.firstMessageDue) {
       this.firstMessageDue = false
+      this.localeSent = null
       if (storage) {
         requestObj.storage = storage
       }
     }
+    this.addLocale(requestObj)
     socket.send(JSON.stringify(requestObj))
     if (this.userRequestIds.size > 0) {
       this.startSubmitting()
+    }
+  }
+
+  /**
+   * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+   * changed since the last message told them; values the page does not know are left out, and so is the field.
+   */
+  private addLocale(requestObj: Record<string, unknown>) {
+    let told: ClientLocale = {}
+    try {
+      told = this.app.locale() ?? {}
+    } catch (error) {
+      CAUTHED(error)
+    }
+    const locale: Record<string, string> = {}
+    if (typeof told.language === 'string' && told.language.trim() !== '') locale.language = told.language
+    if (typeof told.timeZone === 'string' && told.timeZone.trim() !== '') locale.timeZone = told.timeZone
+    const key = (locale.language ?? '') + '|' + (locale.timeZone ?? '')
+    if (key === this.localeSent) return
+    this.localeSent = key
+    if (key !== '|') {
+      requestObj.locale = locale
     }
   }
 
@@ -425,6 +462,19 @@ export class FlushRequestContext {
       app.reconnectController.reset()
     }
 
+    if (Array.isArray(response.fileRequests) && response.fileRequests.length > 0) {
+      // the presenter waits for these, and its answer for it: they go now, not when the message is drawn
+      app.clientFiles
+        .answer(response.fileRequests, (frame) => {
+          if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) {
+            return false
+          }
+          socket.send(frame)
+          return true
+        })
+        .catch(CAUTHED)
+    }
+
     if (this.userRequestIds.size > 0 && typeof response.requestId === 'number') {
       this.steps.set(response, Math.min(...this.userRequestIds) <= response.requestId ? 'ends' : 'in')
     }
@@ -514,9 +564,11 @@ export class FlushRequestContext {
       app.path = response.uri
       // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
       // address of a step after the one that made its entry (an action's progress, and then its answer): one entry
-      // per step of the user's
-      const replace = back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
-      if (showAddress(response.uri, replace) && step !== undefined) {
+      // per step of the user's; and so does an address the application said replaces the entry, which goes back to the
+      // entry before when it is that address (a dialog opened from a record and closed)
+      const asked = response.uriReplace === true && back === null
+      const replace = asked || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
       app.firstAddressDue = false
@@ -640,16 +692,28 @@ export class FlushRequestContext {
   }
 }
 
+/** What the bridge keeps in each entry it makes: the address of the entry before it. */
+type EntryState = { before?: string }
+
 /**
  * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place of
  * the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at, which
- * Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new entry; the
- * address the page is at already, none. Whether the address changed.
+ * Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new entry, which
+ * keeps the address of the entry before it; the address the page is at already, none. An address that replaces the
+ * entry as the application asked ([stepBack]) and is the entry before goes back to it instead, so Back from there
+ * does not come to the entry left; the `popstate` of that Back tells the host nothing, since the page is at that
+ * address already. Whether the address changed.
  */
-function showAddress(uri: string, replace: boolean): boolean {
+function showAddress(uri: string, replace: boolean, stepBack: boolean): boolean {
   const hash = `#${uri}`
   if (globalThis.location.hash === hash) return false
-  if (replace) globalThis.history.replaceState(null, '', hash)
-  else globalThis.history.pushState(null, '', hash)
+  if (replace) {
+    const state = globalThis.history.state as EntryState | null
+    if (stepBack && state?.before === hash) globalThis.history.back()
+    else globalThis.history.replaceState(state, '', hash)
+  } else {
+    const state: EntryState = { before: globalThis.location.hash }
+    globalThis.history.pushState(state, '', hash)
+  }
   return true
 }

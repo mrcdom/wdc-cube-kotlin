@@ -8,5 +8,3 @@ export type ViewProps = {
   className?: string
   style?: React.CSSProperties
 }
-
-export type ViewComponent = React.ComponentType<ViewProps> & { VIEW_ID: string }

@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android.views
 
+import br.com.wdc.store.i18n.productChangeImage
 import br.com.wdc.store.i18n.productAddToCart
 import br.com.wdc.store.i18n.productBack
 import br.com.wdc.store.i18n.productChangePrice
@@ -19,6 +20,7 @@ import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
+import br.com.wdc.store.nativeui.android.toolkit.AndroidFiles
 
 class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope) : AbstractViewAndroid<ProductScope>("product-view", app, scope) {
 
@@ -32,11 +34,14 @@ class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope
     private lateinit var errorLabel: TextView
     private lateinit var priceEditor: LinearLayout
     private lateinit var newPriceField: EditText
+    private lateinit var imageProgressLabel: TextView
+    private lateinit var changeImageButton: Button
 
     private var lastProductId: Long = -1
     private var lastPrice: Double? = null
     private var lastError: Message? = null
     private var quantity = 1
+    private var imageVersion = 0
 
     override fun createView(): View {
         val ctx = RootViewAndroid.appContext
@@ -201,14 +206,40 @@ class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope
                             }
                         }
 
-                        // Right side: product image
-                        imageView = imageView {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            setBackgroundColor(StoreColors.SurfaceVariant)
+                        // Right side: product image, and its replacement (offered only to a user who may replace
+                        // it; the server checks it again)
+                        vStack(spacing = (Dimens.spacingSm * density).toInt(), configure = {
+                            gravity = Gravity.CENTER_HORIZONTAL
                             (layoutParams as LinearLayout.LayoutParams).apply {
-                                width = (160 * density).toInt()
-                                height = (160 * density).toInt()
+                                width = ViewGroup.LayoutParams.WRAP_CONTENT
                                 marginStart = (Dimens.spacingLg * density).toInt()
+                            }
+                        }) {
+                            imageView = imageView {
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                setBackgroundColor(StoreColors.SurfaceVariant)
+                                (layoutParams as LinearLayout.LayoutParams).apply {
+                                    width = (160 * density).toInt()
+                                    height = (160 * density).toInt()
+                                }
+                            }
+                            imageProgressLabel = textView {
+                                textSize = 13f
+                                setTextColor(StoreColors.OnSurfaceVariant)
+                                gravity = Gravity.CENTER
+                                visibility = View.GONE
+                            }
+                            changeImageButton = button(messages.productChangeImage()) {
+                                textSize = 13f
+                                setTextColor(StoreColors.Primary)
+                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                visibility = View.GONE
+                                (layoutParams as LinearLayout.LayoutParams).width = ViewGroup.LayoutParams.WRAP_CONTENT
+                                setOnClickListener {
+                                    AndroidFiles.pick(app, listOf("image/png", "image/jpeg")) { file ->
+                                        safeAction("changeImage") { scope.onChangeImage(file) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -275,11 +306,22 @@ class ProductViewAndroid(app: AndroidNativeStoreApplication, scope: ProductScope
         }
         priceEditor.visibility = if (scope.priceEditable) View.VISIBLE else View.GONE
 
+        val step = scope.imageProgress
+        imageProgressLabel.text = translate(step) ?: ""
+        imageProgressLabel.visibility = if (step != null) View.VISIBLE else View.GONE
+        changeImageButton.visibility = if (step == null && scope.imageEditable) View.VISIBLE else View.GONE
+        // an image replaced here is fetched again: its address stays the same
+        val replaced = scope.imageVersion != imageVersion
+        imageVersion = scope.imageVersion
+
         val product = scope.product ?: return
         if (product.price != lastPrice) {
             // a price changed here keeps the product: painted on its own
             lastPrice = product.price
             priceLabel.text = "\$${ViewUtils.formatPrice(product.price)}"
+        }
+        if (replaced) {
+            ViewUtils.loadImageAsync(imageView, ViewUtils.productImageUrl(product.id) + "?v=$imageVersion")
         }
         if (product.id == lastProductId) return
         lastProductId = product.id

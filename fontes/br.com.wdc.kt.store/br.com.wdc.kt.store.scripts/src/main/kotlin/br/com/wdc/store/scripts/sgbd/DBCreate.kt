@@ -1,6 +1,8 @@
 package br.com.wdc.store.scripts.sgbd
 
 import br.com.wdc.framework.jooq.JsonDialect
+import br.com.wdc.framework.migration.MigrationLog
+import br.com.wdc.framework.migration.MigrationRunner
 import br.com.wdc.store.domain.user.LoginKey
 import java.sql.Connection
 import java.sql.SQLException
@@ -10,8 +12,9 @@ import org.jooq.SQLDialect
  * Creates the database schema and runs the pending migrations.
  *
  * **The DDL here is the source of truth of the schema.** The jOOQ classes of `:store-persistence`
- * (`…persistence.scheme`) are generated from it, by `GenerateJooqSchema`. When changing a table: change it
- * here, write the migration that brings existing databases to the same result and regenerate the classes.
+ * (`…persistence.scheme`) are generated from it, by `framework-codegen`'s `GenerateJooqSchema`, configured in
+ * `StoreCodegen`. When changing a table: change it here, write the migration that brings existing databases to
+ * the same result and regenerate the classes.
  */
 class DBCreate {
     private var connection: Connection? = null
@@ -45,21 +48,8 @@ class DBCreate {
 
         val existing = loadExistingTables(conn)
 
-        // two instances that start together on an empty database may both come here
-        if ("EN_MIGRATION_LOG" !in existing) {
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS EN_MIGRATION_LOG (
-                    ID BIGINT NOT NULL,
-                    SCRIPT_NAME VARCHAR(255) NOT NULL,
-                    STEP_NAME VARCHAR(255) NOT NULL,
-                    EXECUTED_AT TIMESTAMP NOT NULL,
-                    CONSTRAINT PK_MIGRATION_LOG PRIMARY KEY (ID),
-                    CONSTRAINT UK_MIGRATION_LOG_STEP UNIQUE (SCRIPT_NAME, STEP_NAME)
-                )""",
-                "CREATE SEQUENCE IF NOT EXISTS SQ_MIGRATION_LOG START WITH 1 INCREMENT BY 1",
-            )
-        }
+        // two instances that start together on an empty database may both come here: the log is made unless there
+        MigrationLog.DEFAULT.create(conn)
 
         if ("EN_USER" !in existing) {
             // USERNAME_KEY is the login as a sign-in compares it (LoginKey), written by whoever writes USERNAME: the

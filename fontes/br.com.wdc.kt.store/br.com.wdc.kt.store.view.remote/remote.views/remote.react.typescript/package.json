@@ -7,36 +7,25 @@
     "url": "https://github.com/mrcdom/wdc-cube-kotlin.git",
     "directory": "fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript"
   },
-  "source": "src/index.html",
-  "targets": {
-    "default": {
-      "distDir": "../../remote.host/src/main/resources/META-INF/resources"
-    }
-  },
-  "alias": {
-    "@root/*": "./src/scripts/$1",
-    "wdc-cube-remote-bridge-react": "../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/src/index.tsx",
-    "wdc-cube-remote-bridge": "../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/src/index.ts",
-    "react": "./node_modules/react"
-  },
   "scripts": {
-    "postinstall": "test -d ../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/node_modules || npm ci --prefix ../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript --no-audit --no-fund",
-    "start": "parcel watch --public-url ./",
-    "watch": "parcel watch --public-url ./",
-    "clean:watch": "rm -rf .parcel-cache && find ../../remote.host/src/main/resources/META-INF/resources -maxdepth 1 -type f -delete && parcel watch --public-url ./",
-    "build": "parcel build --public-url ./",
-    "clean:build": "rm -rf .parcel-cache && find ../../remote.host/src/main/resources/META-INF/resources -maxdepth 1 -type f -delete && parcel build --public-url ./",
+    "clean": "rm -rf ../../remote.host/src/main/resources/META-INF/resources/assets && find ../../remote.host/src/main/resources/META-INF/resources -maxdepth 1 -type f -delete",
+    "watch": "vite build --watch",
+    "build": "vite build",
+    "build:clean": "pnpm run clean && vite build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "oxlint --deny-warnings"
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "oxlint": "1.97.0",
-    "parcel": "^2.13.3",
     "prettier": "^3.10.2",
-    "process": "^0.11.10"
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "wdc-cube-kotlin-remote-bridge": "workspace:*",
+    "wdc-cube-kotlin-remote-bridge-react": "workspace:*"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

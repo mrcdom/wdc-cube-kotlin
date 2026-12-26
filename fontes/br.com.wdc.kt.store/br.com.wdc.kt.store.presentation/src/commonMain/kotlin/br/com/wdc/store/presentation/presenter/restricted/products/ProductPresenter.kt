@@ -5,8 +5,11 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
+import br.com.wdc.framework.cube.ChosenFile
+import br.com.wdc.framework.cube.ClientFileException
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
+import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.presentation.StoreApplication
@@ -15,9 +18,14 @@ import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorCartQuantityAtLeastOne
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
+import br.com.wdc.store.presentation.i18n.errorProductImageInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
+import br.com.wdc.store.presentation.i18n.productImageChanged
+import br.com.wdc.store.presentation.i18n.productImageReading
+import br.com.wdc.store.presentation.i18n.productImageSaving
 import br.com.wdc.store.presentation.i18n.productPriceChanged
+import br.com.wdc.store.presentation.presenter.changeImage
 import br.com.wdc.store.presentation.presenter.changePrice
 import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
@@ -35,10 +43,18 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     // :: Internal Instance Fields
 
+    /**
+     * The image being sent: read from the client and saved off the turn of the actions, its steps and its answer
+     * applied in turns of their own. `null` when a later start made it stale.
+     */
+    private val imageUpload = delivery<ProductImageUpdate?>(failed = { imageRefused(it) }) { imageReplaced(it) }
+        .reporting<Message> { step -> scope.imageProgress = step }
+
     init {
         scope.onOpenProducts.bind { onOpenProducts() }
         scope.onAddToCart.bind { onAddToCart(it) }
         scope.onChangePrice.bind { onChangePrice(it) }
+        scope.onChangeImage.bind { onChangeImage(it) }
     }
 
     // :: Cube API
@@ -65,6 +81,7 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         }
         // read on every call too: what the user may do is what the session says now
         scope.priceEditable = app.subject?.holdsAny(ProductPriceUpdate.ROLES) == true
+        scope.imageEditable = app.subject?.holdsAny(ProductImageUpdate.ROLES) == true
 
         // read on every call: a reused presenter goes where its parent puts it now, not where it was first put
         keys.showInParent(scope)
@@ -155,6 +172,57 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         }
     }
 
+    /**
+     * Replaces the product's image with the file the user chose. What the client says of it (its size, its type) only
+     * spares a read that would be refused: the bytes are read up to the largest image, and the server judges them.
+     */
+    private fun onChangeImage(file: ChosenFile) {
+        val product = scope.product ?: return
+        if (file.size > ProductImageUpdate.MAX_IMAGE || !(file.isOfType("image/png") || file.isOfType("image/jpeg"))) {
+            errorImageInvalid()
+            LOG.warn("onChangeImage.errorImageInvalid: {} ({}, {} bytes)", file.name, file.type, file.size)
+            return
+        }
+        scope.error = null
+        val productId = product.id
+        val read = app.clientFile(file, ProductImageUpdate.MAX_IMAGE.toLong())
+        imageUpload.start { progress ->
+            progress.report(Message.productImageReading())
+            val image = read()
+            if (!progress.wanted) return@start null
+            progress.report(Message.productImageSaving())
+            app.changeImage(productId, image)
+            ProductImageUpdate(productId, image)
+        }
+    }
+
+    /** The image was saved: says so, if that product is still on screen. */
+    private suspend fun imageReplaced(update: ProductImageUpdate?) {
+        scope.imageProgress = null
+        val shown = scope.product ?: return
+        if (update == null || shown.id != update.productId) return
+        scope.imageVersion++
+        app.dialogs.alert(this, AlertSeverity.SUCCESS, Message.productImageChanged(product = shown.name.orEmpty()))
+    }
+
+    private fun imageRefused(failure: Exception) {
+        scope.imageProgress = null
+        if (failure is ClientFileException) {
+            errorImageInvalid()
+            LOG.warn("imageRefused.errorImageInvalid: {}", failure.message)
+            return
+        }
+        if (failure !is ApiException) throw failure
+        when (failure.error) {
+            // the server says the user does not hold the role: the screen stops offering it
+            Api.Error.FORBIDDEN -> scope.imageEditable = false
+            ProductStructs.Error.INVALID_IMAGE, ProductStructs.Error.NOT_FOUND, Api.Error.UNAVAILABLE -> {}
+            else -> throw failure
+        }
+        scope.error = ScopeError(7, ApiErrorMessages.of(failure))
+        LOG.warn("imageRefused: {}", failure.error.code)
+    }
+
     /** The price the user typed; `null` when it is not a number, or not a finite one ("NaN", "Infinity", "1e400"). */
     private fun priceOf(typed: String?): Double? =
         typed?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() }
@@ -167,6 +235,10 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     private fun errorPriceMalformed() {
         scope.error = ScopeError(4, Message.errorProductPriceMalformed())
+    }
+
+    private fun errorImageInvalid() {
+        scope.error = ScopeError(6, Message.errorProductImageInvalid())
     }
 
     private fun errorPriceRefused(message: Message) {

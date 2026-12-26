@@ -2,8 +2,8 @@
 package br.com.wdc.store.design
 
 /**
- * The WDC Store's design tokens, the same for every view technology. Colors are `0xAARRGGBB` (see [TokenColors]);
- * dimensions are in the platform's unit (dp, pt, px); font weights are CSS weights.
+ * The WDC Store's design tokens, the same for every view technology. Colors are `0xAARRGGBB`; dimensions are in the
+ * platform's unit (dp, pt, px); font weights are CSS weights.
  */
 object StoreTokens {
     object Color {

@@ -28,6 +28,8 @@ import {
   SessionStorageClientStorage,
 } from './ClientStorage.js'
 import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
+import { ClientFiles } from './ClientFiles.js'
+import type { ChosenFile, DownloadValue, FileProgress } from './ClientFiles.js'
 
 /** What a page may give its coordinator, besides the namespace of its storage. */
 export type BridgeOptions = {
@@ -45,6 +47,26 @@ export type BridgeOptions = {
    * conformance runs each fixture with both).
    */
   channelCrypto?: ChannelCrypto
+  /**
+   * The language and time zone the page tells the host, read before each message; by default the browser's
+   * (`navigator.language`, `Intl.DateTimeFormat().resolvedOptions().timeZone`).
+   */
+  locale?: () => ClientLocale
+}
+
+/** The client's language (a BCP 47 tag) and time zone (an IANA zone); a value the page does not know is left out. */
+export type ClientLocale = { language?: string; timeZone?: string }
+
+/** The browser's language and time zone. */
+export function browserLocale(): ClientLocale {
+  const language = typeof navigator !== 'undefined' ? navigator.language : undefined
+  let timeZone: string | undefined
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    timeZone = undefined
+  }
+  return { language: language || undefined, timeZone: timeZone || undefined }
 }
 
 /** Why a page stopped: the host refused its version, another tab took its session over, or it cannot be secured. */
@@ -60,7 +82,7 @@ const SESSION_ID_TIMEOUT_MS = 10_000
  * The client side of one remote application: the session id, the security handshake, the WebSocket exchange, the
  * history and the bindings of the views the server publishes.
  *
- * It knows no UI technology. A technology binding (such as `wdc-cube-remote-bridge-react`) creates one coordinator, draws
+ * It knows no UI technology. A technology binding (such as `wdc-cube-kotlin-remote-bridge-react`) creates one coordinator, draws
  * each view from its binding (`viewBinding`, `findView`), sets `ViewBinding.forceUpdate` to repaint it, and tells the
  * collector when a view enters and leaves the screen (`viewGarbageCollector.mount`/`unmount`).
  */
@@ -102,6 +124,9 @@ export class ScopeCoordinator {
   readonly reconnectController: ReconnectController
   /** Public: the technology binding reports views entering and leaving the screen. */
   readonly viewGarbageCollector: ViewGarbageCollector
+  /** The files the user chose, until the host reads them. */
+  readonly clientFiles = new ClientFiles()
+  private readonly saved = new Set<string>()
 
   /** What the page keeps for the application while the tab lives (`sessionStorage`). */
   readonly sessionStore: ClientStorage
@@ -115,6 +140,8 @@ export class ScopeCoordinator {
   private readonly outdatedMessage: string
   private readonly takenOverMessage: string
   private readonly insecureMessage: string
+  /** The language and time zone the page tells the host ({@link BridgeOptions.locale}). */
+  readonly locale: () => ClientLocale
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
@@ -126,6 +153,7 @@ export class ScopeCoordinator {
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
     this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
     this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
+    this.locale = options.locale ?? browserLocale
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
     // each storage's secure view ciphers its values where it keeps them
@@ -269,7 +297,7 @@ export class ScopeCoordinator {
     this.submit(BROWSER_VSID, ON_KEEP_ALIVE)
   }
 
-  applyScopes(scopeList: { '#': string }[]) {
+  applyScopes(scopeList: { '#': string; '~'?: boolean; [field: string]: unknown }[]) {
     for (let i = 0, ilen = scopeList.length; i < ilen; i++) {
       const scope = scopeList[i]
       if (!scope || !scope['#']) {
@@ -364,6 +392,52 @@ export class ScopeCoordinator {
    */
   setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
     this.formDataOf(vsid)[fieldName] = new SecretValue(fieldValue)
+  }
+
+  /**
+   * Keeps the files the user chose, for the host to read when its presenter asks for them, and tells what an event
+   * sends of them (each one's id, name, size and type); a generated emitter sends them so.
+   */
+  chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    return this.clientFiles.choose(files)
+  }
+
+  /** Tells `listener` how each file the host reads goes out; returns what stops telling it. */
+  onFileProgress(listener: (progress: FileProgress) => void): () => void {
+    return this.clientFiles.onProgress(listener)
+  }
+
+  /** The address a download is fetched at, or `null` for one with none. */
+  downloadUrl(download: DownloadValue | null | undefined): string | null {
+    if (!download?.url) {
+      return null
+    }
+    const base = this.reconnectController.url.replace(/^ws/, 'http') + '/'
+    return new URL(download.url, base).href
+  }
+
+  /**
+   * Saves a download, or opens it when it is `inline`, once: a view that draws the same download again saves nothing
+   * more (the host takes it out of its field once it is fetched).
+   */
+  saveDownload(download: DownloadValue | null | undefined) {
+    const url = this.downloadUrl(download)
+    if (!url || !download || this.saved.has(url)) {
+      return
+    }
+    this.saved.add(url)
+    const link = document.createElement('a')
+    link.href = url
+    if (download.inline) {
+      link.target = '_blank'
+      link.rel = 'noopener'
+    } else {
+      link.download = download.name ?? ''
+    }
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   }
 
   private formDataOf(vsid: string): Record<string, unknown> {

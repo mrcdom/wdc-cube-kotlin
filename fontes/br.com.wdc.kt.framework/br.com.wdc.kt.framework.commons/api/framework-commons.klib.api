@@ -109,6 +109,31 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.commons.concurrent/ThreadLoca
     final fun set(#A?) // br.com.wdc.framework.commons.concurrent/ThreadLocalRef.set|set(1:0?){}[0]
 }
 
+final class br.com.wdc.framework.commons.locale/ClientLocale { // br.com.wdc.framework.commons.locale/ClientLocale|null[0]
+    constructor <init>(kotlin/String?, kotlin/String?) // br.com.wdc.framework.commons.locale/ClientLocale.<init>|<init>(kotlin.String?;kotlin.String?){}[0]
+
+    final val language // br.com.wdc.framework.commons.locale/ClientLocale.language|{}language[0]
+        final fun <get-language>(): kotlin/String? // br.com.wdc.framework.commons.locale/ClientLocale.language.<get-language>|<get-language>(){}[0]
+    final val timeZone // br.com.wdc.framework.commons.locale/ClientLocale.timeZone|{}timeZone[0]
+        final fun <get-timeZone>(): kotlin/String? // br.com.wdc.framework.commons.locale/ClientLocale.timeZone.<get-timeZone>|<get-timeZone>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.commons.locale/ClientLocale.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.commons.locale/ClientLocale.hashCode|hashCode(){}[0]
+    final fun or(br.com.wdc.framework.commons.locale/ClientLocale): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.commons.locale/ClientLocale.or|or(br.com.wdc.framework.commons.locale.ClientLocale){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.commons.locale/ClientLocale.toString|toString(){}[0]
+    final fun withLanguage(kotlin/String?): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.commons.locale/ClientLocale.withLanguage|withLanguage(kotlin.String?){}[0]
+    final fun withTimeZone(kotlin/String?): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.commons.locale/ClientLocale.withTimeZone|withTimeZone(kotlin.String?){}[0]
+    final fun zoneOr(kotlinx.datetime/TimeZone): kotlinx.datetime/TimeZone // br.com.wdc.framework.commons.locale/ClientLocale.zoneOr|zoneOr(kotlinx.datetime.TimeZone){}[0]
+
+    final object Companion { // br.com.wdc.framework.commons.locale/ClientLocale.Companion|null[0]
+        final const val MAX_LENGTH // br.com.wdc.framework.commons.locale/ClientLocale.Companion.MAX_LENGTH|{}MAX_LENGTH[0]
+            final fun <get-MAX_LENGTH>(): kotlin/Int // br.com.wdc.framework.commons.locale/ClientLocale.Companion.MAX_LENGTH.<get-MAX_LENGTH>|<get-MAX_LENGTH>(){}[0]
+
+        final val UNKNOWN // br.com.wdc.framework.commons.locale/ClientLocale.Companion.UNKNOWN|{}UNKNOWN[0]
+            final fun <get-UNKNOWN>(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.commons.locale/ClientLocale.Companion.UNKNOWN.<get-UNKNOWN>|<get-UNKNOWN>(){}[0]
+    }
+}
+
 final class br.com.wdc.framework.commons.log/Log { // br.com.wdc.framework.commons.log/Log|null[0]
     constructor <init>(kotlin/String) // br.com.wdc.framework.commons.log/Log.<init>|<init>(kotlin.String){}[0]
 

@@ -1,7 +1,9 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
+import kotlinx.browser.document
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.CompletableDeferred
@@ -13,7 +15,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.await
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.w3c.dom.HTMLAnchorElement
 import org.w3c.fetch.RequestInit
+import org.w3c.files.Blob
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -114,6 +118,10 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     internal var firstAddressDue = true
 
     internal val collector = ViewGarbageCollector(this)
+
+    /** The files the user chose, until the host reads them. */
+    val clientFiles = ClientFiles()
+    private val saved = HashSet<String>()
     internal val channel: RequestChannel
     internal val reconnect: ReconnectController
 
@@ -352,6 +360,45 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
         formDataOf(vsid)[fieldName] = SecretValue(fieldValue)
     }
 
+    // :: Files
+
+    /**
+     * Keeps the files the user chose (a `File` or a `Blob` each), for the host to read when its presenter asks for
+     * them, and tells what an event sends of them (each one's id, name, size and type); a generated sender sends them so.
+     */
+    fun chooseFiles(files: List<Blob>): Array<ChosenFile> = clientFiles.choose(files)
+
+    /** Tells [listener] how each file the host reads goes out; returns what stops telling it. */
+    fun onFileProgress(listener: (FileProgress) -> Unit): () -> Unit = clientFiles.onProgress(listener)
+
+    /** The address a download in a scope (`{name, type, url, inline?}`) is fetched at, or `null` for one with none. */
+    fun downloadUrl(download: RemoteScope?): String? {
+        val url = download?.string("url") ?: return null
+        val base = reconnect.url.replaceFirst(Regex("^ws"), "http") + "/"
+        return js("new URL(url, base)").href as String
+    }
+
+    /**
+     * Saves a download, or opens it when it is `inline`, once: a view that draws the same download again saves nothing
+     * more (the host takes it out of its field once it is fetched).
+     */
+    fun saveDownload(download: RemoteScope?) {
+        val url = downloadUrl(download) ?: return
+        if (!saved.add(url)) return
+        val link = document.createElement("a") as HTMLAnchorElement
+        link.href = url
+        if (download?.boolean("inline") == true) {
+            link.target = "_blank"
+            link.rel = "noopener"
+        } else {
+            link.download = download?.string("name") ?: ""
+        }
+        link.style.display = "none"
+        document.body?.appendChild(link)
+        link.click()
+        link.remove()
+    }
+
     private fun formDataOf(vsid: String): dynamic {
         if (formMap[vsid] == undefined) formMap[vsid] = js("({})")
         return formMap[vsid]
@@ -391,6 +438,12 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
      * [INSECURE_MESSAGE] (English) unless the application gives it in the user's language.
      */
     var insecureMessage: String = INSECURE_MESSAGE
+
+    /**
+     * The language and time zone the page tells the host, read before each message: by default the browser's
+     * ([browserLocale]).
+     */
+    var locale: () -> ClientLocale = ::browserLocale
 
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
     internal fun markOutdated() = stop(outdatedMessage)
@@ -470,4 +523,15 @@ internal class BridgeKeysGuard(private val store: ClientStorage, private val nam
     override fun all(): Map<String, String> = store.all().filterKeys { namespace + it !in RemoteBridge.BRIDGE_KEYS }
 
     override fun secure(): ClientStorage = store.secure()
+}
+
+/** The browser's language (`navigator.language`) and time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`). */
+fun browserLocale(): ClientLocale {
+    val language = js("typeof navigator !== 'undefined' ? navigator.language : undefined") as String?
+    val timeZone = try {
+        js("Intl.DateTimeFormat().resolvedOptions().timeZone") as String?
+    } catch (e: Throwable) {
+        null
+    }
+    return ClientLocale(language, timeZone)
 }

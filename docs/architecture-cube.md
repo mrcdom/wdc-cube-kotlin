@@ -12,6 +12,7 @@
   - [Actions](#actions)
   - [Dialogs](#dialogs)
   - [Segments](#segments)
+  - [Child presenters](#child-presenters)
   - [Keys classes](#keys-classes)
   - [The views and their lifecycle](#the-views-and-their-lifecycle)
   - [CubeApplication](#cubeapplication)
@@ -261,6 +262,29 @@ init {
 
 A change in a segment repaints its own view, not the owner's. A segment that leaves the screen (a cart row whose product was removed) is just taken out of the field or list; the rendering technology notices it when it redraws the owner's view. See [Segments — Panels without a Presenter](#segments--panels-without-a-presenter).
 
+### Child presenters
+
+**A piece with state of its own is a child presenter.** A segment has no state of its own: the owner fills it and binds its events. A tab with its own load, a picker several screens host or a card of a dashboard has state, loads and dialogs that do not belong in the owner, and is no destination either: switching tabs must not change the face. It is a `ChildPresenter` ([ADR 0128](adr/0128-a-child-presenter-takes-care-of-a-piece-with-state-of-its-own.md)), made by its owner, the presenter of a place or another child:
+
+```kotlin
+class RecordPresenter(app: MyApp) : AbstractCubePresenter<MyApp, RecordScope>(app, RecordScope()) {
+    private var history: HistoryTab? = null
+
+    override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+        val tab = history?.takeUnless { it.isReleased } ?: HistoryTab(this).also { history = it } // its own scope, events and loads
+        tab.show(intent.getParameterAsString("record")) // the tab's own method: it hands the child its part
+        scope.tab = tab.scope
+        // ...
+    }
+}
+
+class HistoryTab(owner: RecordPresenter) : ChildPresenter<MyApp, RecordPresenter, HistoryScope>(owner, HistoryScope()) {
+    fun show(recordId: String?) { /* starts its own load, a Delivery of its own */ }
+}
+```
+
+The owner decides which children exist and which one is shown, and hands each its part; the view draws the child's scope as it draws a segment's. A child is released with its owner, its own children first, last made first, or earlier when the owner calls `releaseChild(child)` (after the commit, inside a navigation). The undo of a failed navigation releases the children it made, so an owner that keeps one in a field makes it again when it `isReleased`. A child's derived state is computed before its owner's, each with its own children first. A presenter with no children pays nothing for them: the list is made with the first one.
+
 ### Keys classes
 
 The names a place reads from and writes to the `CubeIntent` live in **one keys class per place**, named after it (`RootKeys`, `OpenKeys`, `LoginKeys`, `RestrictedKeys`, `HomeKeys`, `CartKeys`, `ProductKeys`, `ReceiptKeys`), with typed properties, on the framework's `CubeKeys` (the application, the intent and `flip()`). **The keys class declares its place**: presenters never use a literal name, and navigate through the keys of the destination (`CartKeys(app).flip()`). A place with no names of its own still has its keys (`OpenKeys`, `RestrictedKeys`): they declare the place, read its slot and navigate to it, and they are where its names will go.
@@ -274,6 +298,7 @@ The names a place reads from and writes to the `CubeIntent` live in **one keys c
 - **Validation is in the getter, which never throws.** The address is input from outside, so a getter returns a usable value or `null`: an id must be positive. A setter given the default or `null` removes the name from the address.
 - **The address follows the state through `publishParameters`.** Each presenter publishes what it shows — the product publishes `pr-id`, the home publishes the purchases page (`hm-page`, left out when it is the first page) — and the address is rebuilt from them at the end of every navigation. A change that is not a navigation, such as turning a page, calls `app.updateHistory()` so the address follows it; `applyParameters` reads the value back from the address.
 - **Navigating starts from the state.** Without an intent, the keys start from `app.newIntent()`, which asks every live presenter what it shows: `ProductKeys(app).apply { productId = id }.flip()`.
+- **An address may take the place of the current history entry.** `flipReplacing()` navigates as `flip()` does, and marks the address it publishes to replace the browser's current entry instead of adding one (`CubeApplication.replaceHistoryEntry()`, which a presenter that only changes a parameter it publishes, such as a tab, calls in its event). It suits a form that saves and opens the record it made, a dialog closed, a tab switched. The host that writes the address takes the mark once per publication (`takeHistoryReplace()`); a host with no history ignores it. In the WDC Store, the receipt after a purchase takes the place of the cart. See [ADR 0132](adr/0132-an-address-may-take-the-place-of-the-current-history-entry.md).
 - **Redirecting from inside `applyParameters` uses the intent in transit**, as in `HomeKeys(app, intent).flip(); return false`, not a new intent: the presenter is not accepted yet, and a new intent would lose what the address brought. The WDC Store does this when an address has no usable id: it goes to the home.
 
 ```kotlin
@@ -327,6 +352,8 @@ Abstract base class that holds the global application state:
 - **`await(answer)`**: inside an action, waits for an answer another action gives, without holding the turn meanwhile
 - **`afterCommit(effect)`**: runs an effect once the navigation in progress is accepted (at once when none runs); a navigation that fails never runs it (see Rollback)
 - **`startOffTurn(call)`**: where the call of a `Delivery` runs, off the turn of the actions (a coroutine of the application's own on `Dispatchers.Default` by default; overridable); at most `MAX_DELIVERIES_RUNNING` (4) run at once (see Rollback)
+- **`clientLocale`** and **`setClientLocale(told)`**: the language and the time zone of the application's client (`ClientLocale`, from `framework-commons`), unknown until told — a remote view's from its browser (the message's `locale`), a local view's from the device (the WDC Store's `useDeviceLocale`). A value told alone keeps the other; a change runs `clientLocaleChanged(previous)` as an action. The actions are sent with them, for what they show, never for what the client may do ([ADR 0133](adr/0133-the-client-tells-its-language-and-time-zone.md))
+- **`clock`**, **`timeZone`** and **`today()`**: the application's "now", in its client's zone (the system's while the client tells none); `setClock(clock, timeZone)` fixes them in a test
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
 - **`clientSessionStore()`** and **`clientPersistentStore()`**: what the application keeps on the client (`ClientStorage`, from `framework-commons`) — the session's, gone when the client closes (the browser's tab, the app's process), and the persistent one, kept across runs, whose `secure()` view is for what must be ciphered at rest. Both open, and in memory unless the application gives others: each platform's entry point gives what fits it, and a remote view's are kept in the user's browser ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The WDC Store keeps the persistent sign-in's token in `clientPersistentStore().secure()` and the cart in `clientSessionStore()`
 
@@ -468,6 +495,8 @@ flowchart TD
 **What lives outside the fields waits for the commit.** A navigation that starts or stops something outside the scope fields — a timer, a subscription, a load whose answer comes later — does it with `app.afterCommit { … }`. The effect runs once the navigation is accepted: after the presenters left out are released and the history is written, in the order they were asked for, before the slot is given back (a waiting navigation starts after them); nothing they set is undone, and an effect asked for by an effect runs at once. A navigation that fails never runs them; a redirect inherits them; a release on the way back runs its effects at once. A failure of an effect does not stop the others and reaches the caller with the composition kept. In the Store, the cart swaps its message timer this way. Other rules stay: the token of a load comes from a counter that never goes back; an action that resumes after `await` rereads what it depends on.
 
 **A load can run off the turn: a `Delivery`.** A load inside an action or a navigation holds the turn: the other actions, Back and the end of the navigation wait for it. A presenter (`AbstractPresenter`) makes a `Delivery<T>` once, in a field, with what to do with the answer and, optionally, with a failure (`delivery(failed) { done }`), and starts it as often as the screen needs (`purchasesLoad.start { app.fetchPurchases(page, size) }`). The call runs off the turn of the actions (`CubeApplication.startOffTurn`, overridable; by default a coroutine of the application's own on `Dispatchers.Default`, cancelled by `release()`), at most `CubeApplication.MAX_DELIVERIES_RUNNING` (4) of one application at once. Its answer then waits for a turn of its own and is applied as an action is — guarded (by default a failure goes to `onActionFailure`), the address republished — and only when it is still wanted: a start inside a navigation runs once the navigation is accepted (`afterCommit`), so a failed navigation starts nothing; a later start, or `cancel()`, makes the earlier answers stale (a counter that only goes up); no answer is applied once the presenter is released (`AbstractPresenter.isReleased`, set by the navigation or the application that lets it go). What the call needs of the screen is read when it is started, not inside the call. In the Store, the Home loads its products and its pages of purchases this way; `StoreApplication` runs the calls on `presenterScope`, the remote host (`RemoteStoreApplication`) on `Dispatchers.IO`, and the tests' application (`StoreApplicationMock`) at once. The application counts the calls on their way (`deliveriesPending`) and calls `deliveriesSettled()` when none is left, which a remote host uses to tell its client that more of the screen is coming, so the client holds the screen until they come ([ADR 0051](adr/0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). A load that only completes the screen is marked where it is made (`delivery { … }.complementary()`) and is not counted: the screen is drawn without waiting for it. The Home's purchase history is complementary; its products are not ([ADR 0055](adr/0055-a-load-the-screen-does-not-need-is-complementary.md)). See [ADR 0050](adr/0050-a-load-runs-off-the-turn-of-the-actions.md).
+
+**A long load can report how far it got.** A delivery made with `reporting` (`delivery<String> { … }.reporting<Int> { scope.rowsDone = it }`) answers a `Delivery.Reporting`, whose call gets a `Delivery.Progress`: `report(value)` hands the value to the presenter in a turn of its own, guarded as the answer is — not for a start no longer the last, not after the answer, not for a released presenter. Reports that come faster than their turns are merged, the newest wins: at most one turn waits for a call's reports at a time. `progress.wanted` turns `false` once the call is stale (a later start, even one whose navigation then fails, `cancel()`, the answer, the release), so a long call can stop early. A report settles nothing: a counted delivery stays pending until its answer, and the last report may come after it and not be shown, so a screen shows the end from the answer. See [ADR 0131](adr/0131-a-load-reports-how-far-it-got.md).
 
 **The undo probe** (`UndoProbe`, JVM, for tests) checks these rules on the normal path: installed on an application, it tries each navigation that starts with no other one running, fails it at its last moment, and compares by reflection what the live presenters hold before and after — their fields, the scopes' fields (kept ones left out), collections, objects of the application's own classes. What did not come back is reported (`differences`, `assertUndoable()`): a private field a reused presenter changed, a value changed in place, a timer stopped outside `afterCommit`. Each navigation runs twice, so use it with services that allow it.
 
@@ -673,7 +702,7 @@ private fun releasePresenters(presenterMap: MutableMap<Int, CubePresenter>) {
 }
 ```
 
-This guarantees that children (leaves, higher IDs) are released before parents (root, lower IDs), respecting the dependency hierarchy. A child presenter may depend on the parent's resources, so the parent must be the last to be released.
+This guarantees that children (leaves, higher IDs) are released before parents (root, lower IDs), respecting the dependency hierarchy. A child presenter may depend on the parent's resources, so the parent must be the last to be released. Each presenter released this way first releases its own child presenters ([Child presenters](#child-presenters)), last made first.
 
 **Example:** If the active route was `RESTRICTED(3) → HOME(4) → PRODUCT(6)` and a new navigation goes to `OPEN(1) → LOGIN(2)` (the user signed out), the `RESTRICTED(3)`, `HOME(4)` and `PRODUCT(6)` presenters must be released. The order is: `PRODUCT(6)` first, then `HOME(4)`, then `RESTRICTED(3)`.
 

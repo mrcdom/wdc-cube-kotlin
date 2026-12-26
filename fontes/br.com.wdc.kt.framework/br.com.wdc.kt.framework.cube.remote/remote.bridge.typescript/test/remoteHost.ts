@@ -33,11 +33,11 @@ export class FakeWebSocket {
     return FakeWebSocket.instances.at(-1)
   }
 
-  send(data: string) {
+  send(data: string | ArrayBuffer) {
     if (this.readyState !== FakeWebSocket.OPEN) {
       throw new Error('send on a socket that is not open')
     }
-    this.sent.push(JSON.parse(data))
+    this.sent.push(typeof data === 'string' ? JSON.parse(data) : { binary: binaryFrame(data) })
   }
 
   close() {
@@ -95,6 +95,18 @@ export function hostDecipher(key: Buffer, value: string) {
 
 /** The browser view's keep-alive event, which a client may send at any time, alone or with other requests. */
 export const KEEP_ALIVE_EVENT = `${BROWSER_VSID}:2`
+
+/**
+ * A file's piece as the host reads it: `{header, base64}`, the header parsed and the bytes in Base64 (none when it
+ * carries no bytes).
+ */
+export function binaryFrame(data: ArrayBuffer): { header: unknown; base64?: string } {
+  const bytes = new Uint8Array(data)
+  const length = new DataView(data).getUint32(0)
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length)))
+  const piece = bytes.subarray(4 + length)
+  return piece.length === 0 ? { header } : { header, base64: Buffer.from(piece).toString('base64') }
+}
 
 /** The message without its keep-alive events; `null` when nothing is left but its `requestId`. */
 export function withoutKeepAlives(message: Record<string, unknown>): Record<string, unknown> | null {

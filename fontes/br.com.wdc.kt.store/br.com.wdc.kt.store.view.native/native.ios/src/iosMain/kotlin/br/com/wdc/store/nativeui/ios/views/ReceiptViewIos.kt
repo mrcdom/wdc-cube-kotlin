@@ -6,6 +6,7 @@ import br.com.wdc.store.design.StoreTokens.Radius
 import br.com.wdc.store.design.StoreTokens.Spacing
 import br.com.wdc.store.nativeui.ios.theme.pt
 import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
+import br.com.wdc.store.nativeui.ios.toolkit.IosFiles
 import br.com.wdc.store.nativeui.ios.toolkit.UIKitDom
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
@@ -16,6 +17,8 @@ import br.com.wdc.store.nativeui.ios.IosNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import platform.UIKit.*
 import platform.objc.sel_registerName
 import platform.darwin.NSObject
@@ -151,8 +154,20 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
                 }
 
                 // Back button
-                hStack(spacing = 0.0) {
+                hStack(spacing = Spacing.Md.pt) {
                     flexSpacer()
+                    button(messages.receiptDownload()) {
+                        setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
+                        titleLabel?.font = UIFont.systemFontOfSize(15.0, UIFontWeightMedium)
+                        layer.borderWidth = 1.0
+                        layer.borderColor = StoreColors.Primary.CGColor
+                        layer.cornerRadius = Radius.Md.pt
+                        contentEdgeInsets = UIEdgeInsetsMake(Spacing.Sm.pt, 20.0, Spacing.Sm.pt, 20.0)
+                        addTarget(actions, action = sel_registerName("onDownload"), forControlEvents = UIControlEventTouchUpInside)
+                        NSLayoutConstraint.activateConstraints(listOf(
+                            heightAnchor.constraintEqualToConstant(48.0)
+                        ))
+                    }
                     backButton = button(messages.cartContinueShopping()) {
                         setTitleColor(UIColor.whiteColor, forState = UIControlStateNormal)
                         backgroundColor = StoreColors.Primary
@@ -180,6 +195,14 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
 
     override fun doUpdate() {
         val receipt = scope.receipt
+
+        // The receipt file, taken while drawing (a one-time notice) and saved
+        val download = scope.download
+        // emptied only while it holds what was read: one the presenter offers meanwhile is saved at the next drawing
+        if (download != null && scope.download === download) {
+            scope.setSilently(scope::download, null)
+            app.presenterScope.launch(Dispatchers.Default) { safeAction("download") { IosFiles.save(backButton, download) } }
+        }
 
         // Success banner
         if (scope.notifySuccess && !successShown) {
@@ -245,6 +268,10 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
         ))
     }
 
+    internal fun download() {
+        safeAction("download") { scope.onDownload() }
+    }
+
     internal fun goBack() {
         safeAction("back") { scope.onOpenProducts() }
     }
@@ -252,6 +279,11 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
 
 @OptIn(ExperimentalForeignApi::class)
 private class ReceiptActions(private val view: ReceiptViewIos) : NSObject() {
+
+    @ObjCAction
+    fun onDownload() {
+        view.download()
+    }
 
     @ObjCAction
     fun onBack() {

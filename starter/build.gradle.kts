@@ -14,7 +14,7 @@ allprojects {
 extra["cube"] = "0.5.0"
 extra["coroutines"] = "1.11.0"
 extra["serialization"] = "1.13.0"
-extra["h2"] = "2.5.252"
+extra["h2"] = "2.6.260"
 extra["agroal"] = "3.3"
 
 // The npm packages of the JS side (React, webpack…) are pinned in a yarn.lock, which the build checks. They are the

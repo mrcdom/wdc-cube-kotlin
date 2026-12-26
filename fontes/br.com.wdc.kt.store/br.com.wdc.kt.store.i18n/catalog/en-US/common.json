@@ -111,5 +111,13 @@
   "cart.removeQuestion": "Remove {product} from the cart?",
   "home.signOutQuestion": "Sign out? Your cart will be emptied.",
   "product.changePriceQuestion": "Change the price of {product} from {from} to {to}?",
-  "product.priceChanged": "The price of {product} is now {price}."
+  "product.priceChanged": "The price of {product} is now {price}.",
+  "product.changeImage": "Replace image",
+  "product.imageChanged": "The image of {product} was replaced.",
+  "product.imageReading": "Reading the image...",
+  "product.imageSaving": "Saving the image...",
+  "error.product.imageInvalid": "Choose a PNG or a JPEG image of at most 2 MB.",
+  "apiError.product.invalidImage": "The image must be a PNG or a JPEG of at most 2 MB.",
+  "receipt.download": "Download receipt",
+  "receipt.fileTitle": "Receipt of purchase {id,number}"
 }

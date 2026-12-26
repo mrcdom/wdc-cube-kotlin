@@ -6,6 +6,7 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import io.javalin.config.JavalinConfig
+import io.javalin.websocket.WsBinaryMessageContext
 import io.javalin.websocket.WsCloseContext
 import io.javalin.websocket.WsConnectContext
 import io.javalin.websocket.WsErrorContext
@@ -43,6 +44,7 @@ class DispatcherController(
                 config.routes.ws("$path/dispatcher/{id}") { ws ->
                     ws.onConnect { ctx -> controller.onConnect(ctx) }
                     ws.onMessage { ctx -> controller.onMessage(ctx) }
+                    ws.onBinaryMessage { ctx -> controller.onBinaryMessage(ctx) }
                     ws.onClose { ctx -> controller.onClose(ctx) }
                     ws.onError { ctx -> controller.onError(ctx) }
                 }
@@ -78,6 +80,16 @@ class DispatcherController(
             dispatcher.received(ctx.pathParam("id"), connection, ctx.message())
         } catch (e: Exception) {
             LOG.error("Error during WebSocket message", e)
+        }
+    }
+
+    /** A piece of a file the session asked its client for. */
+    private fun onBinaryMessage(ctx: WsBinaryMessageContext) {
+        try {
+            val connection = connections[ctx.sessionId()] ?: return
+            dispatcher.receivedBinary(ctx.pathParam("id"), connection, ctx.data())
+        } catch (e: Exception) {
+            LOG.error("Error during WebSocket binary message", e)
         }
     }
 

@@ -22,7 +22,7 @@ cd fontes
 - **Browser tests** of the web clients against a real backend: see [the e2e README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e/README.md).
 - **Going deeper than the build does** ([the tests' README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.tests/README.md)): the generated tests (contract, hostile input, injected faults) take `-PpropertyTries=2000` to try more cases, and `mutation.sh` runs mutation testing (PIT) over the framework's and the Store's classes. Neither is part of the build.
 - **Two instances behind nginx**, with PostgreSQL and Prometheus, checked end to end: see [the Docker README](fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.docker/README.md).
-- **The TypeScript client:** `npm ci`, then `npx -y -p typescript@7.0.2 tsc --noEmit -p tsconfig.json`, `npm run format:check` and `npm run lint` in its folder; the two bridges also have `npm run lint` (Oxlint).
+- **The TypeScript projects** (the client, the three bridge packages and the browser checks) are one pnpm workspace: in `fontes/`, `pnpm install`, then `pnpm -r run typecheck`, `pnpm -r run format:check` and `pnpm -r run lint` (Oxlint), as the CI does.
 - **The starter:** `./gradlew build` in [starter/](starter/README.md).
 
 `./gradlew test` does not compile the targets outside the JVM; before calling a change done, run `./gradlew build`.

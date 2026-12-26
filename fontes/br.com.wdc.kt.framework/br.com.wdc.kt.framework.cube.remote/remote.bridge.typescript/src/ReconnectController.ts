@@ -5,7 +5,7 @@ import { BROWSER_VSID } from './constants.js'
 export class ReconnectController {
   app: ScopeCoordinator
   count = 0
-  reconnectHandler = 0
+  reconnectHandler: ReturnType<typeof globalThis.setInterval> | 0 = 0
   delay = 0
   cause: unknown
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,7 @@ import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.view.compose.bridge.useScope
 import br.com.wdc.store.view.compose.bridge.safeCall
+import br.com.wdc.store.view.compose.files.SaveDownload
 import br.com.wdc.store.view.compose.theme.PriceColor
 import br.com.wdc.store.view.compose.theme.SuccessColor
 import br.com.wdc.store.view.compose.theme.SuccessContainer
@@ -35,6 +37,7 @@ fun ReceiptView(scope: ReceiptScope) {
     useScope(scope)
 
     val receipt = scope.receipt
+    SaveDownload(scope, scope::download)
 
     Box(
         modifier = Modifier.fillMaxSize().padding(StoreTokens.Spacing.Lg.dp),
@@ -203,8 +206,20 @@ fun ReceiptView(scope: ReceiptScope) {
                 // Action
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(StoreTokens.Spacing.Md.dp, Alignment.End)
                 ) {
+                    if (receipt != null) {
+                        OutlinedButton(
+                            onClick = { safeCall { scope.onDownload() } },
+                            shape = RoundedCornerShape(StoreTokens.Radius.Md.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(messages.receiptDownload(), fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
                     Button(
                         onClick = { safeCall { scope.onOpenProducts() } },
                         shape = RoundedCornerShape(StoreTokens.Radius.Md.dp),

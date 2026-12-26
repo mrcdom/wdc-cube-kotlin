@@ -3,4 +3,3 @@
 /kotlin-js-store/
 **/build/
 **/node_modules/
-**/.parcel-cache/

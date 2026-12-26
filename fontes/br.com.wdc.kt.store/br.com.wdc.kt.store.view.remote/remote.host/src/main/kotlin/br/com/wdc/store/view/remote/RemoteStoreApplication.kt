@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
@@ -54,11 +55,13 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
      * Inside the server: each action runs here, for the user the session's access token names — as it would over
      * HTTP: an expired token is refused the same way, and the runner renews the session the same way, once. The
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
+     * Each runs in the language and time zone the browser told ([clientLocale]).
      */
     override val actions = LocalActionRunner(
         StoreApiImpls.invoker,
         session = { session },
         clientAddress = { remote.clientAddress },
+        locale = { clientLocale },
     ) { token ->
         StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
     }
@@ -89,6 +92,10 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     override fun decipherClientValue(text: String): String = remote.dataSecurity.b64Decipher(text)
 
     override fun updateHistory() = remote.updateHistory()
+
+    /** A file the user chose is in the browser: the host asks the page for it over the socket. */
+    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
+        remote.requestClientFile(file, limit, head)
 
     /**
      * The loads off the turn of this page: on the IO threads, since the server's actions run in-process here and

@@ -9,14 +9,14 @@ See the [architecture documentation](../../../../../docs/architecture-react.md) 
 | Technology | Version | Purpose |
 |-----------|--------|------------|
 | React | 19 | Reactive UI |
-| TypeScript | ES2024 target | Static typing (no `typescript` dependency: Parcel compiles it) |
+| TypeScript | 7.1 (ES2024 target) | Static typing; `tsc` checks the types (`pnpm run typecheck`), Vite compiles |
 | MUI (Material UI) | 9 | Visual components |
 | Emotion | 11 | CSS-in-JS (MUI engine) |
-| Parcel | 2.13.3 | Bundler |
-| Prettier | 3.10.1 | Code formatting |
-| Oxlint | 1.93.0 | Linting |
+| Vite | 8.4 | Bundler (`vite.config.mts`) |
+| Prettier | 3.10 | Code formatting |
+| Oxlint | 1.97 | Linting |
 
-The protocol client (coordinator, WebSocket, security handshake, view bindings) is the framework package [`wdc-cube-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/), and its React bindings (the `bridge` object, the hooks, the view base classes) are [`wdc-cube-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/); both are imported from source through aliases. This client supplies the views, the theme and the texts.
+The protocol client (coordinator, WebSocket, security handshake, view bindings) is the framework package [`wdc-cube-kotlin-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/), and its React bindings (the `bridge` object, the hooks, the view base classes) are [`wdc-cube-kotlin-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/); both are imported from source through aliases. This client supplies the views, the theme and the texts.
 
 ## Project Structure
 
@@ -49,7 +49,7 @@ graph TD
     views --> ReceiptView["ReceiptView.tsx"]
     views --> home["home/<br/><small>HeaderPanel,<br/>ProductsPanel, PurchasesPanel</small>"]
 
-    bridgeFw["wdc-cube-remote-bridge-react (framework)<br/><small>bridge, ScopeCoordinator, FlushRequestContext, ReconnectController,<br/>DataSecurity, ViewBinding, ViewGarbageCollector, BaseViewClass</small>"]
+    bridgeFw["wdc-cube-kotlin-remote-bridge-react (framework)<br/><small>bridge, ScopeCoordinator, FlushRequestContext, ReconnectController,<br/>DataSecurity, ViewBinding, ViewGarbageCollector, BaseViewClass</small>"]
     views --> bridgeFw
     indexTsx --> bridgeFw
 ```
@@ -58,30 +58,28 @@ graph TD
 
 ### Lifecycle
 
-1. **Bootstrap** (`index.tsx`): Creates the MUI theme, registers all views with `bridge.registerComponents(...)` and renders `bridge.createBrowserView()`
+1. **Bootstrap** (`index.tsx`): Creates the MUI theme, registers each view by the emitter of its scope (`bridge.register(LoginEmitter, LoginView)`) and renders `bridge.createBrowserView()`
 2. **Connection** (`BrowserView`): On mount, calls `bridge.onStart()`, which opens the WebSocket
 3. **Receiving scopes**: The backend sends the serialized scopes (`scopes`) over the WebSocket → the bridge's `ScopeCoordinator.applyScopes()` updates the `ViewBinding`s → React re-renders; the ids in `releasedViews` (views the server let go of) go to its `ViewGarbageCollector`, which drops each at once, or when it unmounts if it is still on screen
 4. **Sending events**: User actions call the view's emitter (`this.send.onEnter(userName, password)`), which sets the event's form values and sends its code over the WebSocket; on the backend the view's scope runs the action the presenter bound with that code
 
 ### View Pattern
 
-Each view is a class that extends the bridge's `BaseViewClass<Props, Scope>` and is turned into a Functional Component via `BaseViewClass.FC()`:
+Each view is a class that extends the bridge's `BaseViewClass`, typed by the emitter of the scope it draws, and is registered with that emitter in `index.tsx`:
 
 ```typescript
-class LoginViewClass extends BaseViewClass<ViewProps, LoginState> {
-  readonly send = new LoginEmitter(this)
-
+export default class LoginView extends BaseViewClass<LoginEmitter> {
   override render({ className }: ViewProps): React.ReactNode {
-    const { scope } = this
+    const { scope } = this // LoginState
     // ... rendering based on the scope received from the backend; a click calls this.send.onEnter(...)
   }
 }
-
-export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)
 ```
 
+The bridge gives the view `this.send`, the emitter bound to it; registering a view with another scope's emitter does not compile. The panels of the Home (`HeaderPanel`, the product cards, the purchase rows) are `BasePanelClass`es drawn with their parent's scope, and make their own emitter.
+
 - The **scope** (`scope`) comes from the backend (presenter); it is not managed locally
-- `LoginState` and `LoginEmitter` are the **view contract**, generated from the scopes ([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) into `src/scripts/generated/contract/`, one file per source file of scopes (`HomeScope.ts` holds the Home and its two panels): `XState` holds the scope's fields, typed and documented from the scope's KDoc; `XEmitter` has one method per event, which sets the event's form values (a secret, the login's password, with `setSecretFormField`, which the bridge ciphers when the request goes out) and sends its code (`submitSilent` for an event the scope marks silent: the purchases panel's capacity), and the scope's `CLASS_ID`. No Store view writes an event code or a field name by hand (the browser view is the exception: its scope is the remote layer's, and the contract holds the Store's scopes); after a scope changes, `./gradlew :store-scripts:generateViewContract` writes the contract again, and `ViewContractTest` fails while the committed files differ from the scopes
+- `LoginState` and `LoginEmitter` are the **view contract**, generated from the scopes ([ADR 0086](../../../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) into `src/scripts/generated/contract/`, one file per source file of scopes (`HomeScope.ts` holds the Home and its two panels): `XState` holds the scope's fields, typed and documented from the scope's KDoc; `XEmitter` has one method per event and the type of the scope's state (`declare readonly state: XState`), which sets the event's form values (a secret, the login's password, with `setSecretFormField`, which the bridge ciphers when the request goes out) and sends its code (`submitSilent` for an event the scope marks silent: the purchases panel's capacity), and the scope's `CLASS_ID`. No Store view writes an event code or a field name by hand (the browser view is the exception: its scope is the remote layer's, and the contract holds the Store's scopes); after a scope changes, `./gradlew :store-scripts:generateViewContract` writes the contract again, and `ViewContractTest` fails while the committed files differ from the scopes
 - Each view is identified by a unique **CLASS_ID** (hash) that maps to a kind of scope on the backend (the `CLASS_ID` each scope declares, read by the remote host). A list of child views arrives as `<name>ViewIds` (the cart rows, `rowsViewIds`, each painted by `CartItemView`)
 
 ### WebSocket Communication
@@ -90,7 +88,7 @@ export default BaseViewClass.FC(LoginViewClass, LoginEmitter.CLASS_ID)
 - **Keep-alive**: Automatic every 15 seconds to keep the connection alive
 - **Reconnection**: Progressive backoff (2s, 4s, 6s, ... up to 120s) with an option to reconnect right away
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
-- **When the bridge stops**: the host refused the protocol version or the session id, or another tab took the session over (close code 4004). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the two texts from the catalog (`connection.outdatedPage`, `connection.replacedPage`). A page on plain HTTP works: the bridge then ciphers with its pure JavaScript cryptography, from the bridge's own `node_modules`, which `npm ci` here installs (`postinstall`)
+- **When the bridge stops**: the host refused the protocol version or the session id, or another tab took the session over (close code 4004). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the two texts from the catalog (`connection.outdatedPage`, `connection.replacedPage`). A page on plain HTTP works: the bridge then ciphers with its pure JavaScript cryptography, from the bridge's own `node_modules`, which the workspace's install puts in its folder
 - **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The Store's unexpected error is not an alert: `RootView` shows the root's `errorMessage` as a toast over the screen when `errorSeq` changes, one per error
 - **Dialogs**: `RootView` draws the root's `dialogViewId` over its content, a modal: `ConfirmView` (vid `5d1c8e3a9f27`; "No" sends 2, "Yes" 1, Escape or a click outside is no) or `AlertView` (vid `a84f2b6c03d9`; "OK", Escape or a click outside sends 1), the framework's `ConfirmScope` and `AlertScope`. The title is the scope's, or the catalog's default (`dialog.confirmTitle`, `dialog.alertTitle…` by `severity`); the primary button has the focus
 
@@ -106,44 +104,51 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 ## Import Aliases
 
 - `@root/*` maps to `./src/scripts/*`.
-- `wdc-cube-remote-bridge` and `wdc-cube-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
-- `react` maps to this client's `node_modules`: the bridge packages' files, outside this folder, resolve their peer dependency here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
+- `wdc-cube-kotlin-remote-bridge` and `wdc-cube-kotlin-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
+- `react` and `react-dom` resolve from this client's `node_modules` (Vite's `dedupe`): the bridge packages' files, outside this folder, take their peer dependency from here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the workspace's install.
 
 ```typescript
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
+import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import * as NumberUtils from '@root/utils/NumberUtils'
 ```
 
-Configured in `package.json` (Parcel `alias`) and `tsconfig.json` (`paths`, for TypeScript and the IDE).
+Configured in `vite.config.mts` (`resolve.alias`) and `tsconfig.json` (`paths`, for TypeScript and the IDE).
 
 ## Build Output
 
-The compiled assets are written straight into the `remote.host` module:
+The page and its bundle (`index.html`, `assets/`) are written straight into the `remote.host` module, next to the backend's `images/`, which the build leaves alone:
 
 ```
 ../../remote.host/src/main/resources/META-INF/resources/
 ```
 
-This lets the Javalin server serve the static files automatically from the classpath. The bundle is generated, not versioned (the host's `.gitignore` excludes it): run `npm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without the React view.
+This lets the Javalin server serve the static files automatically from the classpath. The bundle is generated, not versioned (the host's `.gitignore` excludes it): run `pnpm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without the React view.
 
 ## Commands
 
-```bash
-# Install dependencies
-npm install
+The client is part of the repository's pnpm workspace (`fontes/pnpm-workspace.yaml`), with the bridge's packages
+(`workspace:*`): one install, in `fontes/`, installs them all.
 
-# Development (watch mode with hot reload)
-npm run watch
+```bash
+# Install dependencies (in fontes/)
+pnpm install
+
+# Development: builds again into the host's resources on each change (reload the page)
+pnpm run watch
 
 # Production build
-npm run build
+pnpm run build
+
+# Remove what the build wrote (index.html, assets/ and older bundles; images/ stays)
+pnpm run clean
 
 # Format code
-npm run format
+pnpm run format
 
 # Check formatting
-npm run format:check
-npm run lint                # Oxlint: the TypeScript rules and the rules of React hooks
+pnpm run format:check
+pnpm run lint               # Oxlint: the TypeScript rules and the rules of React hooks
+pnpm run typecheck          # tsc, strict; the bundler does not check types
 ```
 
 The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-toast.spec.ts`, `portuguese.spec.ts`).

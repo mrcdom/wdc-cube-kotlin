@@ -1,5 +1,5 @@
 import React from 'react'
-import type { ScopeCoordinator } from 'wdc-cube-remote-bridge'
+import type { ScopeCoordinator } from 'wdc-cube-kotlin-remote-bridge'
 import type { IViewFactory } from './types.js'
 
 /**

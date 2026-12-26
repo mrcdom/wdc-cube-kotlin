@@ -27,7 +27,7 @@ defaults:
 jobs:
   build:
     name: Build and test (JVM, Android, JS, Wasm, PostgreSQL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -47,9 +47,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/package-lock.json
+          node-version: "26"
 
       # gradle.properties and local.properties point at a developer's machine: the runner's JDK goes in the user's
       # gradle.properties (which wins over the project's, for every Gradle call), and its Android SDK in local.properties
@@ -75,57 +73,55 @@ jobs:
 
   typescript:
     name: TypeScript client and bridges
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript
+        working-directory: fontes
     steps:
       - uses: actions/checkout@v7
 
+      # the TypeScript projects are one pnpm workspace (fontes/pnpm-workspace.yaml), its version in fontes/package.json
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: fontes/package.json
+
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/package-lock.json
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: fontes/pnpm-lock.yaml
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
 
-      - name: Type check (the client and, through its aliases, both bridge packages)
-        run: npx -y -p typescript@7.0.2 tsc --noEmit -p tsconfig.json
+      # tsc checks the types, which the bundler and the test runners do not
+      - name: Type check
+        run: pnpm -r --if-present run typecheck
 
+      # each project with the Prettier it declares, resolved by the lockfile; the npm scripts with the protocol bridge's
       - name: Formatting
         run: |
-          npm run format:check
-          for bridge in remote.bridge.typescript remote.bridge.typescript.react scripts; do
-            (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/$bridge" && npx -y prettier@3.10.2 --check .)
-          done
-          (cd "$GITHUB_WORKSPACE/fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e" && npx -y prettier@3.10.2 --check .)
+          pnpm -r --if-present run format:check
+          pnpm --filter wdc-cube-kotlin-remote-bridge exec prettier --check ../scripts
 
-      - name: Lint (the client)
-        run: npm run lint
+      - name: Lint
+        run: pnpm -r --if-present run lint
 
-      - name: Bundle
-        run: npm run build
+      - name: Bundle (the client)
+        run: pnpm --filter wdc-store-react run build
 
-      # the TypeScript bridge runs the shared conformance fixtures of the remote protocol (vitest, in Node)
-      - name: Bridge lint and conformance tests
-        working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript
-        run: |
-          npm ci
-          npm run lint
-          npm test
+      # the TypeScript bridge runs the shared conformance fixtures of the remote protocol (vitest, in Node); its React
+      # and Solid sides link it (workspace:*)
+      - name: Bridge tests
+        run: pnpm -r --filter 'wdc-cube-kotlin-remote-bridge*' run test
 
-      # the two npm packages as they would be published: packed, installed into another project, type-checked, imported
+      # the three npm packages as they would be published: packed, installed into another project, type-checked, imported
       - name: npm packages (packed and installed elsewhere)
-        working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote
-        run: |
-          (cd remote.bridge.typescript.react && npm ci && npm run lint && npm test)
-          node scripts/verify-npm.mjs
+        run: node br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/scripts/verify-npm.mjs
 
   starter:
     name: Starter project (presenter tests, browser bundle)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     defaults:
       run:
@@ -146,7 +142,7 @@ jobs:
 
   browser:
     name: Browser tests (the four web clients against a real backend)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -162,9 +158,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: fontes/package.json
+
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: fontes/pnpm-lock.yaml
 
       - name: Use the runner's JDK and Android SDK
         run: |
@@ -182,12 +184,12 @@ jobs:
       - name: Install Playwright
         working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          pnpm install --frozen-lockfile --filter wdc-store-e2e
+          pnpm exec playwright install --with-deps chromium
 
       - name: Browser tests
         working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
-        run: npx playwright test
+        run: pnpm exec playwright test
 
       - name: Browser test report
         if: failure()
@@ -202,7 +204,7 @@ jobs:
 
   docker:
     name: Docker compose (two instances, mesh, nginx, Prometheus)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -218,9 +220,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: fontes/package.json
+
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: fontes/pnpm-lock.yaml
 
       - name: Use the runner's JDK and Android SDK
         run: |
@@ -249,13 +257,13 @@ jobs:
       - name: Install Playwright
         working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          pnpm install --frozen-lockfile --filter wdc-store-e2e
+          pnpm exec playwright install --with-deps chromium
 
       # the browser tests against nginx, in front of the two instances (E2E_REUSE: use the server already up)
       - name: Browser tests through nginx
         working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
-        run: E2E_PORT=8080 E2E_REUSE=1 npx playwright test
+        run: E2E_PORT=8080 E2E_REUSE=1 pnpm exec playwright test
 
       - name: Compose logs
         if: failure()

@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.CloseEvent
@@ -94,6 +95,12 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
      */
     private var firstMessageDue = false
 
+    /**
+     * The language and time zone the last message told, as `language|timeZone`, on this connection; `null` before the
+     * first message after the handshake, which always tells them.
+     */
+    private var localeSent: String? = null
+
     /** The last incoming message being handled: each is handled after the one before it. */
     private var inbox: Job? = null
 
@@ -184,10 +191,33 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         lastSentRequestId = (message.requestId as Number).toInt()
         if (firstMessageDue) {
             firstMessageDue = false
+            localeSent = null
             if (storage != null && storage != undefined) message.storage = storage
         }
+        addLocale(message)
         ws.send(JSON.stringify(message))
         if (userRequestIds.isNotEmpty()) startSubmitting()
+    }
+
+    /**
+     * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+     * changed since the last message told them; values the page does not know are left out, and so is the field.
+     */
+    private fun addLocale(message: dynamic) {
+        val told = try {
+            bridge.locale()
+        } catch (e: Throwable) {
+            console.error("Remote bridge: the page's locale could not be read", e)
+            ClientLocale.UNKNOWN
+        }
+        val key = (told.language ?: "") + "|" + (told.timeZone ?: "")
+        if (key == localeSent) return
+        localeSent = key
+        if (key == "|") return
+        val locale: dynamic = js("({})")
+        told.language?.let { locale.language = it }
+        told.timeZone?.let { locale.timeZone = it }
+        message.locale = locale
     }
 
     /** Ciphers, in place, each secret value of the message's form data with the current connection's key. */
@@ -380,6 +410,22 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.reconnect.reset()
         }
 
+        val fileRequests = response.fileRequests
+        if (fileRequests != null && fileRequests != undefined && js("Array").isArray(fileRequests) == true) {
+            // the presenter waits for these, and its answer for it: they go now, not when the message is drawn
+            val requests = fileRequests.unsafeCast<Array<dynamic>>().toList()
+            if (requests.isNotEmpty()) {
+                bridge.clientFiles.answer(requests) { frame ->
+                    if (socket !== ws || ws.readyState != WebSocket.OPEN) {
+                        false
+                    } else {
+                        ws.send(frame)
+                        true
+                    }
+                }
+            }
+        }
+
         if (userRequestIds.isNotEmpty() && jsTypeOf(response.requestId) == "number") {
             steps.set(response, if (userRequestIds.min() <= (response.requestId as Number).toInt()) "ends" else "in")
         }
@@ -458,12 +504,23 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
      * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place
      * of the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at,
      * which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new
-     * entry; the address the page is at already, none. Whether the address changed.
+     * entry, which keeps the address of the entry before it (`before`); the address the page is at already, none. An
+     * address that replaces the entry as the application asked ([stepBack]) and is the entry before goes back to it
+     * instead, so Back from there does not come to the entry left; the `popstate` of that Back tells the host
+     * nothing, since the page is at that address already. Whether the address changed.
      */
-    private fun showAddress(uri: String, replace: Boolean): Boolean {
+    private fun showAddress(uri: String, replace: Boolean, stepBack: Boolean): Boolean {
         val hash = "#$uri"
         if (window.location.hash == hash) return false
-        if (replace) window.history.replaceState(null, "", hash) else window.history.pushState(null, "", hash)
+        if (replace) {
+            val state = window.history.state
+            val before = state?.asDynamic()?.before
+            if (stepBack && before == hash) window.history.back() else window.history.replaceState(state, "", hash)
+        } else {
+            val state = js("({})")
+            state.before = window.location.hash
+            window.history.pushState(state, "", hash)
+        }
         return true
     }
 
@@ -480,9 +537,11 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.path = uri as String
             // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
             // address of a step after the one that made its entry (an action's progress, and then its answer): one
-            // entry per step of the user's
-            val replace = back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
-            if (showAddress(uri, replace) && step != null) stepAddressShown = true
+            // entry per step of the user's; and so does an address the application said replaces the entry, which goes
+            // back to the entry before when it is that address (a dialog opened from a record and closed)
+            val asked = response.uriReplace == true && back == null
+            val replace = asked || back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
+            if (showAddress(uri, replace, asked) && step != null) stepAddressShown = true
             bridge.firstAddressDue = false
             historyRequestId = null
         }

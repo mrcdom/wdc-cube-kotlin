@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.ios
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,7 @@ private class IosStoreApplication(override val actions: ActionRunner) : StoreApp
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     // Configure platform base URL for image loading
     PlatformConfig.baseUrl = baseUrl
 
@@ -47,7 +48,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session, locale)
 }
 
 /**
@@ -56,13 +57,16 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
  */
 fun MainViewController(baseUrl: String): UIViewController {
     lateinit var app: IosStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     app = IosStoreApplication(actions)
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
-    app.launchNavigation { RootKeys(app).flip() }
+    app.launchNavigation {
+        app.useDeviceLocale(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
+        RootKeys(app).flip()
+    }
 
     return ComposeUIViewController {
         StoreTheme {

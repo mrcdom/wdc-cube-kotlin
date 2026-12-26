@@ -40,8 +40,8 @@ object StoreApiDocs {
         // the actions are tagged by their subject
         config.tag(
             "product",
-            "The catalog, as the presentation reads it, the products' images, and the change of a price, which only " +
-                "the roles ADMIN and MANAGER may make.",
+            "The catalog, as the presentation reads it, the products' images, and the change of a price or of an " +
+                "image, which only the roles ADMIN and MANAGER may make.",
         )
         config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")

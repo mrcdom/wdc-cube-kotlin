@@ -1,7 +1,21 @@
 import React from 'react'
-import { type BridgeOptions, ScopeCoordinator, BROWSER_VSID } from 'wdc-cube-remote-bridge'
+import {
+  type BridgeOptions,
+  BROWSER_VID,
+  BROWSER_VSID,
+  type BrowserScope,
+  type ChosenFile,
+  type DownloadValue,
+  type EmitterClass,
+  type FileProgress,
+  ON_ALERT_OK,
+  ScopeCoordinator,
+  type StateOf,
+  type ViewBinding,
+} from 'wdc-cube-kotlin-remote-bridge'
 import { ReactViews } from './ReactViews.js'
-import type { IViewFactory, ViewComponent } from './types.js'
+import type { IViewFactory, ViewProps } from './types.js'
+import { type ViewClass, classComponent, isViewClass } from './ViewClasses.js'
 
 let instance: { coordinator: ScopeCoordinator; views: ReactViews } | null = null
 let configuration: { storageNamespace: string; options: BridgeOptions } = { storageNamespace: '', options: {} }
@@ -74,21 +88,48 @@ const bridge = new (class {
     coordinator().setSecretFormField(vsid, fieldName, fieldValue)
   }
 
+  /** Keeps the files the user chose and tells what an event sends of them (the generated emitters call it). */
+  chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    return coordinator().chooseFiles(files)
+  }
+
+  /** Tells `listener` how each file the host reads goes out; returns what stops telling it. */
+  onFileProgress(listener: (progress: FileProgress) => void): () => void {
+    return coordinator().onFileProgress(listener)
+  }
+
+  /** The address a download is fetched at, or `null` for none (for a link). */
+  downloadUrl(download: DownloadValue | null | undefined): string | null {
+    return coordinator().downloadUrl(download)
+  }
+
+  /** Saves a download (opens it, when inline) once, however often the view draws it. */
+  saveDownload(download: DownloadValue | null | undefined) {
+    coordinator().saveDownload(download)
+  }
+
   registerView(viewId: string, factory: IViewFactory) {
     views().registerView(viewId, factory)
   }
 
-  registerComponent(Component: ViewComponent) {
-    // Memoized: a parent repaint does not repaint the child views(). Cube views are independent; each one repaints
-    // itself when its own state arrives (bindView's forceUpdate), and a parent only repaints a child it swaps.
-    const View = React.memo(Component)
-    views().registerView(Component.VIEW_ID, (vsid, props) => <View vsid={vsid} {...props} />)
-  }
-
-  registerComponents(...components: ViewComponent[]) {
-    for (const Component of components) {
-      this.registerComponent(Component)
+  /**
+   * Registers what draws the views of a scope: under its emitter (`CartEmitter`, whose `CLASS_ID` names them), or under
+   * the view id itself for a scope with none. A view class is bound with that emitter. Each view is memoized: a parent
+   * drawn again does not draw its children again; each view draws itself when its own scope arrives (bindView), and a
+   * parent draws a child again only when it swaps it.
+   */
+  register<E>(Emitter: EmitterClass<E>, View: React.ComponentType<ViewProps> | ViewClass<E>): void
+  register(viewId: string, View: React.ComponentType<ViewProps>): void
+  register(scope: EmitterClass<unknown> | string, View: React.ComponentType<ViewProps> | ViewClass) {
+    const viewId = typeof scope === 'string' ? scope : scope.CLASS_ID
+    if (isViewClass(View)) {
+      if (typeof scope === 'string') {
+        throw new Error(`The view class ${View.name} is registered under its emitter, not the view id ${scope}`)
+      }
+      View = classComponent(View, scope, (vsid) => views().bindView(vsid))
     }
+    const Memo = React.memo(View as React.ComponentType<ViewProps>)
+    views().registerView(viewId, (vsid, props) => <Memo vsid={vsid} {...props} />)
   }
 
   createView(vsid: string | null | undefined, props?: Record<string, unknown>) {
@@ -102,8 +143,22 @@ const bridge = new (class {
     return views().createView(BROWSER_VSID)
   }
 
-  bindView<T>(vsid: string) {
-    return views().bindView<T>(vsid)
+  /**
+   * Binds the calling function component to its view's scope (a hook): `scope` is its state, and `send` the scope's
+   * emitter, bound to the view (`const { scope, send } = bridge.bindView(props, CartEmitter)`). With a vsid alone it
+   * gives the scope, typed by the caller.
+   */
+  bindView<E>(view: { readonly vsid: string }, Emitter: EmitterClass<E>): BoundView<StateOf<E>> & { send: E }
+  bindView<T>(vsid: string): BoundView<T>
+  bindView(view: string | { readonly vsid: string }, Emitter?: EmitterClass<unknown>) {
+    if (typeof view === 'string') {
+      return views().bindView(view)
+    }
+    const bound = views().bindView(view.vsid)
+    // one emitter for the component's whole life: bindView is a hook, called from function components only
+    // oxlint-disable-next-line react-hooks/rules-of-hooks, react-hooks/exhaustive-deps
+    const send = React.useMemo(() => new Emitter!(view), [])
+    return { ...bound, send }
   }
 
   onStart() {
@@ -116,3 +171,17 @@ const bridge = new (class {
 })()
 
 export default bridge
+
+/** A view bound to its scope. */
+type BoundView<T> = { scope: T; viewBinding: ViewBinding }
+
+/** The events of the browser's view, which no generated contract holds: the view drawn under it is the page's own. */
+export class BrowserEmitter {
+  static readonly CLASS_ID = BROWSER_VID
+  declare readonly state: BrowserScope
+
+  constructor(private readonly view: { readonly vsid: string }) {}
+
+  /** The alert's OK: a page that stopped reloads. */
+  readonly onAlertOk = () => bridge.submit(this.view.vsid, ON_ALERT_OK)
+}

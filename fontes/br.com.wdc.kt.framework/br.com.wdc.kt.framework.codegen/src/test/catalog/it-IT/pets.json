@@ -1,0 +1,7 @@
+{
+  "pets.count": "{n, plural, =0 {Nessun animale} one {# animale} many {# di animali} other {# animali}}",
+  "pets.exactOne": "{n, plural, =1 {Solo uno} other {# di loro}}",
+  "pets.plain": "{n, plural, one {# animale} other {# animali}}",
+  "pets.owner": "{g, select, female {I suoi animali} male {I suoi animali} other {I loro animali}}",
+  "pets.summary": "{g, select, female {Ha {n, plural, one {# animale} many {# di animali} other {# animali}}} other {Hanno {n, plural, one {# animale} many {# di animali} other {# animali}}}}, {name}"
+}

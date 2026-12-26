@@ -67,6 +67,13 @@ internal class CodecFields(
         return value as? String ?: throw missing(name, "a text")
     }
 
+    /** The bytes of [name], written as Base64 text; absent, or of another kind, it is refused so. */
+    fun bytes(name: String): ByteArray = try {
+        kotlin.io.encoding.Base64.decode(string(name))
+    } catch (_: IllegalArgumentException) {
+        throw missing(name, "Base64")
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun <T> nested(name: String): T {
         if (name !in values) throw missing(name, "present")

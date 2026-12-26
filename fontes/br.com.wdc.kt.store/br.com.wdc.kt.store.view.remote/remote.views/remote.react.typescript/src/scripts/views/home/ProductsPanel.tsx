@@ -8,11 +8,8 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
-import {
-  ProductsPanelEmitter,
-  type ProductsPanelState,
-} from '@root/generated/contract/presenter/restricted/home/HomeScope'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { ProductsPanelEmitter } from '@root/generated/contract/presenter/restricted/home/HomeScope'
 import type { ProductInfo } from '@root/generated/contract/presenter/restricted/products/structs/ProductInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as EndpointUtils from '@root/utils/EndpointUtils'
@@ -22,7 +19,7 @@ import { messages } from '@root/i18n'
 
 // :: View
 
-class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
+export default class ProductsPanel extends BaseViewClass<ProductsPanelEmitter> {
   override render({ className }: ViewProps): React.ReactNode {
     const { vsid, scope } = this
     const products = scope.products
@@ -81,7 +78,6 @@ class ProductPanelClass extends BaseViewClass<ViewProps, ProductsPanelState> {
     )
   }
 }
-export default BaseViewClass.FC(ProductPanelClass, ProductsPanelEmitter.CLASS_ID)
 
 // :: Internal - CardProduto
 

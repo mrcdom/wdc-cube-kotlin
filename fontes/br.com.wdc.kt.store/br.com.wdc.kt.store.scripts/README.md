@@ -1,6 +1,6 @@
 # store-scripts
 
-Scripts for creating, seeding and migrating the database (H2 and PostgreSQL), the jOOQ class generator, and the generators of design tokens and UI texts.
+Scripts for creating, seeding and migrating the database (H2 and PostgreSQL), and the configuration of the generators of the jOOQ classes, the design tokens, the UI texts and the remote views' contract. The generators and the migration runner are the framework's (`framework-codegen` and `framework-migration`, [ADR 0134](../../../docs/adr/0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md)); this module gives them the WDC Store's folders and names.
 
 ## Overview
 
@@ -16,12 +16,8 @@ This module is responsible for the whole lifecycle of the database schema:
 |-------|----------------|
 | `DBCreate` | Orchestrates table creation and migration execution |
 | `DBReset` | Empties the tables and inserts sample data (seed) |
-| `MigrationRunner` | Runs migration scripts, recording the steps already executed |
-| `Migration_NNNN_*` | Individual migration scripts with numbered steps |
-| `GenerateJooqSchema` | Generates the jOOQ classes of `:store-persistence` from the `DBCreate` DDL |
-| `GenerateDesignTokens` | `:store-design`'s `tokens.json` → `StoreTokens.kt`, the TypeScript client's `tokens.ts` and the landing page's `tokens.css` (`./gradlew :store-scripts:generateDesignTokens`; `DesignTokensTest` fails while they are stale) |
-| `GenerateMessages` | `:store-i18n`'s `catalog/<language>/` → `StoreMessages.kt`, the presentation's `StoreMessageFactories.kt` and the TypeScript client's `messages.ts` (`./gradlew :store-scripts:generateMessages`; `MessagesCatalogTest` fails while they are stale) |
-| `GenerateViewContract` | the presentation's scopes → the remote views' contract, for the React clients in TypeScript (`remote.react.typescript/src/scripts/generated/contract/`) and Kotlin/JS (`remote.react.kotlin/…/contract/`): each scope's state typed, a sender per event, its `CLASS_ID`, and the structures it carries, with their KDoc (`./gradlew :store-scripts:generateViewContract`; `ViewContractTest` fails while they are stale) ([ADR 0086](../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)) |
+| `Migration_NNNN_*` | Individual migration scripts with numbered steps, run by `framework-migration`'s `MigrationRunner` |
+| `StoreCodegen` | Configures and runs `framework-codegen`'s generators for the WDC Store, one Gradle task each (from `fontes/`): `./gradlew :store-scripts:generateJooqSchema` (the jOOQ classes of `:store-persistence`, from the `DBCreate` DDL), `generateDesignTokens` (`:store-design`'s `tokens.json` → `StoreTokens.kt`, the TypeScript client's `tokens.ts` and the landing page's `tokens.css`), `generateMessages` (`:store-i18n`'s `catalog/<language>/` → the Kotlin runtime `Messages.kt`, `StoreMessages.kt`, the presentation's `StoreMessageFactories.kt` and the TypeScript client's `messages.ts`) and `generateViewContract` (the presentation's scopes → the remote views' contract for both React clients, [ADR 0086](../../../docs/adr/0086-the-remote-views-contract-is-generated-from-the-scopes.md)). `StoreCodegen.openApi(api)` is the API document's configuration, which `OpenApiSpecTest` uses |
 
 ## How It Works
 
@@ -29,7 +25,7 @@ This module is responsible for the whole lifecycle of the database schema:
 
 Entry point, and **source of truth of the schema**: the DDL is written here, with the type variants of each database. It queries the JDBC metadata to find out which tables exist and creates the missing ones, with their sequences and indexes.
 
-Then it runs the pending migrations (`MigrationRunner`) and, last, if any table was created or if `withReset()` was called, loads the demo data (`DBReset`) — unless `withSkipReset()` was called, as the jOOQ class generator does. The seed comes after the migrations because it already writes in the current format.
+Then it runs the pending migrations (`MigrationRunner`, from `framework-migration`, with its log `MigrationLog.DEFAULT`) and, last, if any table was created or if `withReset()` was called, loads the demo data (`DBReset`) — unless `withSkipReset()` was called, as the jOOQ class generator does. The seed comes after the migrations because it already writes in the current format.
 
 ```kotlin
 // At backend startup (BusinessContext)
@@ -58,7 +54,7 @@ Passwords are stored as SCRAM-SHA-256 verifiers with a random salt per user (`Pa
 
 ### MigrationRunner
 
-Each migration lists its steps (`Migration.steps()`):
+`framework-migration`'s runner (its [README](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.migration/README.md)). Each migration lists its steps (`Migration.steps()`):
 
 1. Receives a migration (e.g. `Migration_0001_AddUserRoles`), which lists its steps, each with the name the log records
 2. For each step, in the order listed, checks in the control table `EN_MIGRATION_LOG` whether it was already executed
@@ -148,10 +144,12 @@ Rules for steps:
 
 ## Tests
 
-`DesignTokensTest` and `MessagesCatalogTest` (in this module) fail while a generated file is stale, or while a message catalog lacks a key or disagrees on a placeholder: run the generator and commit what it writes. The schema is covered in `:store-tests` (`schema/`): `JooqSchemaTest` fails when the generated jOOQ classes differ from the `DBCreate` DDL, `SchemaMigrationTest` compares a migrated old database with a new one, and `MigrationRunnerTest` covers the runner.
+`StoreCodegenTest` (in this module) fails while the design tokens or the texts' generated files are stale, or while a message catalog lacks a key or disagrees on a placeholder: run the generator and commit what it writes. `ViewContractTest`, `OpenApiSpecTest` and `PlaceKeysTest` (in `:store-tests`) do the same for the contract, the API document and the places' keys. The schema is covered in `:store-tests` (`schema/`): `JooqSchemaTest` fails when the generated jOOQ classes differ from the `DBCreate` DDL, `SchemaMigrationTest` compares a migrated old database with a new one, and `MigrationRunnerTest` covers the runner.
 
 ## Dependencies
 
 - `store-persistence` — target of the generated jOOQ classes (and, through it, jOOQ and `framework-jooq`)
-- `jooq-codegen` — the class generator
+- `framework-migration` — the migrations' runner and log
+- `framework-codegen` — the generators (it brings `jooq-codegen`)
+- `store-presentation` — the scopes the contract is generated from
 - `h2` — database used by the class generator

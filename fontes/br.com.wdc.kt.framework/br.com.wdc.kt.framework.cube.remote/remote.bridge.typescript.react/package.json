@@ -1,5 +1,5 @@
 {
-  "name": "wdc-cube-remote-bridge-react",
+  "name": "wdc-cube-kotlin-remote-bridge-react",
   "version": "0.5.0",
   "description": "React bindings for the client of the remote Cube MVP protocol",
   "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
@@ -41,25 +41,27 @@
     "node": ">=20.19.0"
   },
   "scripts": {
-    "build": "npm --prefix ../remote.bridge.typescript run build && tsc -p tsconfig.build.json",
-    "prepack": "npm run build && node ../scripts/copy-license.mjs",
+    "build": "pnpm --filter wdc-cube-kotlin-remote-bridge run build && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build && node ../scripts/copy-license.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint --deny-warnings",
-    "test": "npm --prefix ../remote.bridge.typescript run build && vitest run"
+    "test": "pnpm --filter wdc-cube-kotlin-remote-bridge run build && vitest run",
+    "typecheck": "tsc --noEmit -p . && tsc -p test"
   },
   "peerDependencies": {
     "react": "^19.0.0",
-    "wdc-cube-remote-bridge": "^0.5.0"
+    "wdc-cube-kotlin-remote-bridge": "^0.5.0"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "jsdom": "31.2.0",
     "oxlint": "1.97.0",
     "prettier": "^3.10.2",
     "react": "19.3.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wdc-cube-remote-bridge": "file:../remote.bridge.typescript"
+    "wdc-cube-kotlin-remote-bridge": "workspace:*"
   }
 }

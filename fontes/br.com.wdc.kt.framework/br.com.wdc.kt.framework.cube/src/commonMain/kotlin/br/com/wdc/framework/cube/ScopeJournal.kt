@@ -23,6 +23,9 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * a presenter's private field is not, and neither is a change inside an object already assigned (a field of a nested
  * object; a list, a set or a map is copied when assigned, so it cannot be changed in place). What a navigation starts
  * or stops outside the fields — a timer, a subscription, a load — goes through [CubeApplication.afterCommit].
+ *
+ * The children made while the navigation runs ([ChildPresenter]) are kept too: undoing releases them, so the owners'
+ * children are those from before the navigation.
  */
 @OptIn(ExperimentalAtomicApi::class)
 internal class ScopeJournal {
@@ -43,6 +46,17 @@ internal class ScopeJournal {
      */
     private val entries = AtomicReference<List<Entry>>(emptyList())
 
+    /** The children made meanwhile ([ChildPresenter]), in the order they were made. */
+    private val childrenMade = AtomicReference<List<ChildPresenter<*, *, *>>>(emptyList())
+
+    /** [child] was made while the navigation runs: undoing releases it. */
+    fun childMade(child: ChildPresenter<*, *, *>) {
+        while (true) {
+            val now = childrenMade.load()
+            if (childrenMade.compareAndSet(now, now + child)) return
+        }
+    }
+
     /** [field] changes from [before] to [written]: its first value is kept, and the last one written. */
     fun record(field: Journaled, before: Any?, written: Any?) {
         while (true) {
@@ -58,12 +72,20 @@ internal class ScopeJournal {
     }
 
     /**
-     * Gives every field changed meanwhile its first value back, the last first changed first, unless it no longer
-     * holds what the navigation wrote. Throws the first failure.
+     * Releases the children made meanwhile, last made first, then gives every field changed meanwhile its first value
+     * back, the last first changed first, unless it no longer holds what the navigation wrote: what a child's release
+     * changes is undone too. Throws the first failure.
      */
     fun undo() {
-        val changed = entries.exchange(emptyList())
         var failure: Throwable? = null
+        for (child in childrenMade.exchange(emptyList()).asReversed()) {
+            try {
+                child.leave()
+            } catch (e: Throwable) {
+                failure = joined(failure, e)
+            }
+        }
+        val changed = entries.exchange(emptyList())
         for (entry in changed.asReversed()) {
             try {
                 if (entry.field.current == entry.written) entry.field.restore(entry.before)

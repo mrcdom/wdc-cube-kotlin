@@ -93,6 +93,7 @@ public final class br/com/wdc/framework/api/Api {
 	public static final field INSTANCE Lbr/com/wdc/framework/api/Api;
 	public static final field REQUEST_ID_HEADER Ljava/lang/String;
 	public static final field SERVER_TIMING_HEADER Ljava/lang/String;
+	public static final field TIME_ZONE_HEADER Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/Api$Error : java/lang/Enum, br/com/wdc/framework/api/ApiError {
@@ -136,11 +137,12 @@ public final class br/com/wdc/framework/api/ApiAnswer {
 }
 
 public final class br/com/wdc/framework/api/ApiCall {
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAcceptsBytes ()Z
 	public final fun getAccessToken ()Ljava/lang/String;
 	public final fun getBody ()Ljava/lang/String;
+	public final fun getLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getPublic ()Z
 	public final fun getRequestId ()Ljava/lang/String;
@@ -256,8 +258,8 @@ public final class br/com/wdc/framework/api/Codecs {
 public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framework/api/ActionRunner {
 	public static final field Companion Lbr/com/wdc/framework/api/HttpActionRunner$Companion;
 	public static final field DEFAULT_BASE_PATH Ljava/lang/String;
-	public fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

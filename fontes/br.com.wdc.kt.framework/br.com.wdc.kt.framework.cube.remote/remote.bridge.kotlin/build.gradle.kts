@@ -14,7 +14,8 @@ kotlin {
 
     sourceSets {
         jsMain.dependencies {
-            implementation(project(":framework-commons"))
+            // api: the bridge's locale reader answers its ClientLocale
+            api(project(":framework-commons"))
             implementation(libs.kotlinx.coroutines.core)
             // the pure JavaScript cryptography of a page on plain HTTP, which has no Web Crypto: the same packages and
             // versions as the TypeScript bridge's

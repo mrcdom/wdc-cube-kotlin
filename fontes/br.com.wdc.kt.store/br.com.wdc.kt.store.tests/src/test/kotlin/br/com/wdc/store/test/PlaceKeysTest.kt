@@ -1,5 +1,6 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.codegen.PlaceKeysCheck
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
@@ -16,14 +17,13 @@ import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
 import java.io.File
-import java.lang.reflect.Modifier
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 /**
- * The keys classes: unique prefixes, one keys class per place with the class tree as the place tree, getters that
- * never trust the address, and what a bad address leads to.
+ * The keys classes: sound by [PlaceKeysCheck] (unique prefixes, one keys class per place with the class tree as the
+ * place tree), each going to its place, getters that never trust the address, and what a bad address leads to.
  */
 class PlaceKeysTest : BasePresentationTest() {
 
@@ -31,63 +31,16 @@ class PlaceKeysTest : BasePresentationTest() {
     private val presentationSources = File("../br.com.wdc.kt.store.presentation/src/commonMain/kotlin/br/com/wdc/store/presentation/presenter")
 
     @Test
-    fun prefixes_areTwoLetters_uniqueAcrossTheApplication_andEveryNameStartsWithItsOwn() {
-        val keysFiles = presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith("Keys.kt") }.toList()
-        assertTrue(keysFiles.size >= 4, "keys files not found under ${presentationSources.absolutePath}")
-
-        val prefixes = keysFiles.associateWith { file ->
-            val prefix = Regex("""const val PREFIX = "([^"]*)"""").find(file.readText())?.groupValues?.get(1)
-            assertNotNull(prefix, "${file.name} declares no PREFIX")
-            assertTrue(Regex("[a-z]{2}").matches(prefix!!), "${file.name}: the prefix must be two lowercase letters, was '$prefix'")
-            prefix
-        }
-        val repeated = prefixes.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-        assertTrue(repeated.isEmpty(), "prefixes used by more than one keys class: $repeated")
-
-        // every name a keys class declares starts with its own prefix
-        for (file in keysFiles) {
-            val names = Regex("""const val [A-Z_]+ = "([^"]*)"""").findAll(file.readText()).map { it.groupValues[1] }
-                .filter { it != prefixes[file] }
-            for (name in names) assertTrue(name.startsWith("\$PREFIX-"), "${file.name}: '$name' does not start with \$PREFIX-")
-        }
+    fun theKeysClasses_areSound() {
+        // prefixes, names, who reads the intent, and the tree of the places: see PlaceKeysCheck
+        PlaceKeysCheck.assertSound(presentationSources.toPath(), StoreApplication.PLACES)
     }
 
     @Test
-    fun aKeysClass_neverDeclaresTheSameNameTwice_amongItsParameters_norAmongItsAttributes() {
-        // found by reflection, so a new keys class or a new name is checked without touching this test: Kotlin
-        // compiles `private object P` and `private object A` as nested classes, each name a static field
+    fun eachKeysClass_goesToThePlaceItDeclares() {
         val keysClasses = keysClasses()
-        var names = 0
-        for (keys in keysClasses) {
-            for (table in listOf("P", "A")) {
-                val declared = keys.declaredClasses.firstOrNull { it.simpleName == table } ?: continue
-                val values = declared.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
-                    .associate { field -> field.name to field.apply { isAccessible = true }.get(null) as String }
-                names += values.size
-                // a parameter and an attribute may share a name: the intent keeps them apart
-                val repeated = values.entries.groupBy({ it.value }, { it.key }).filterValues { it.size > 1 }
-                assertTrue(repeated.isEmpty(), "${keys.simpleName}.$table: names declared more than once: $repeated")
-            }
-        }
-        assertTrue(names >= 6, "the names of the keys were not found (${keysClasses.map { it.simpleName }})")
-    }
-
-    @Test
-    fun theIntentIsReadAndWritten_onlyByTheKeys_andOnlyByTheirTables() {
-        val access = Regex("""\.((?:get|set|remove)(Parameter|Attribute|ScopeSlot)\w*)\(\s*([^,)]*)""")
-        val sources = presentationSources.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
-        var calls = 0
-        for (file in sources) {
-            for (match in access.findAll(file.readText())) {
-                val (method, kind, name) = match.destructured
-                assertTrue(file.name.endsWith("Keys.kt"), "${file.name}: $method(${name.trim()}): only the keys read or write the intent by name")
-                // a parameter by a name of P, an attribute (a slot is one) by a name of A: never a literal
-                val table = if (kind == "Parameter") "P" else "A"
-                assertTrue(Regex("""$table\.[A-Z][A-Z0-9_]*""").matches(name.trim()), "${file.name}: $method(${name.trim()}): the name must be one of $table")
-                calls++
-            }
-        }
-        assertTrue(calls >= 10, "the keys' reads and writes were not found under ${presentationSources.absolutePath}")
+        assertTrue(keysClasses.size >= 4, "keys files not found under ${presentationSources.absolutePath}")
+        for (keys in keysClasses) assertEquals(placeOf(keys), keysOf(keys).place, "${keys.simpleName}: its instances go to the place it declares")
     }
 
     /** The keys classes, by the source files: CubeKeys is in another module, so a scan of the classpath would not do. */
@@ -96,25 +49,6 @@ class PlaceKeysTest : BasePresentationTest() {
             val pkg = Regex("""^package ([\w.]+)""", RegexOption.MULTILINE).find(file.readText())!!.groupValues[1]
             Class.forName("$pkg.${file.nameWithoutExtension}")
         }.toList()
-
-    @Test
-    fun eachPlace_isDeclaredByOneKeysClass_childOfTheKeysOfItsParent() {
-        val keysClasses = keysClasses()
-        keysClasses.forEach { assertTrue(CubeKeys::class.java.isAssignableFrom(it), "${it.simpleName} does not extend CubeKeys") }
-
-        val placeOf = keysClasses.associateWith(::placeOf)
-        assertEquals(placeOf.size, placeOf.values.toSet().size, "a place declared by more than one keys class")
-        assertEquals(StoreApplication.PLACES.toSet(), placeOf.values.toSet(), "the places of the keys are the places of the application")
-
-        for ((keys, place) in placeOf) {
-            if (keys == RootKeys::class.java) {
-                assertTrue(place.isRoot, "the root keys declare the root of the tree")
-            } else {
-                assertSame(placeOf(keys.superclass), place.parent, "${keys.simpleName}: its place must be a child of the place of the keys it extends")
-            }
-            assertEquals(place, keysOf(keys).place, "${keys.simpleName}: its instances go to the place it declares")
-        }
-    }
 
     /** The `PLACE` a keys class declares in its companion (Kotlin keeps it in a static field of the class). */
     private fun placeOf(keys: Class<*>): CubeTreePlace =

@@ -50,6 +50,12 @@ object Api {
     /** The longest [CLIENT_ID_HEADER] a server takes. */
     const val CLIENT_ID_MAX_LENGTH = 64
 
+    /**
+     * The header of the client's time zone, an IANA id (`America/Sao_Paulo`) or an offset (`-03:00`), sent with
+     * `Accept-Language`: what the action shows, its "today", is in the client's.
+     */
+    const val TIME_ZONE_HEADER = "X-Time-Zone"
+
     /** The header with the time the server took to carry the action out: `action;dur=12.345` (milliseconds). */
     const val SERVER_TIMING_HEADER = "Server-Timing"
 

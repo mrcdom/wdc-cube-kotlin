@@ -2,18 +2,21 @@ package br.com.wdc.store.test
 
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.Download
+import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.store.presentation.i18n.Message
-import br.com.wdc.store.scripts.codegen.GenerateViewContract
-import br.com.wdc.store.scripts.codegen.GenerateViewContract.AnyMap
-import br.com.wdc.store.scripts.codegen.GenerateViewContract.ListOf
-import br.com.wdc.store.scripts.codegen.GenerateViewContract.Scalar
-import br.com.wdc.store.scripts.codegen.GenerateViewContract.StructRef
-import br.com.wdc.store.scripts.codegen.GenerateViewContract.WireType
+import br.com.wdc.framework.codegen.GenerateViewContract
+import br.com.wdc.framework.codegen.GenerateViewContract.AnyMap
+import br.com.wdc.framework.codegen.GenerateViewContract.FileRef
+import br.com.wdc.framework.codegen.GenerateViewContract.ListOf
+import br.com.wdc.framework.codegen.GenerateViewContract.Scalar
+import br.com.wdc.framework.codegen.GenerateViewContract.StructRef
+import br.com.wdc.framework.codegen.GenerateViewContract.WireType
+import br.com.wdc.framework.codegen.ScopeChecks
+import br.com.wdc.store.scripts.codegen.StoreCodegen
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.reflect.KClass
 import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KType
@@ -29,8 +32,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The remote views' contract (`GenerateViewContract`) is what the presentation's scopes are now, and what the scopes
- * send is what the contract says.
+ * The remote views' contract (`GenerateViewContract`, as `StoreCodegen` configures it) is what the presentation's scopes
+ * are now, what the scopes send is what the contract says, and what they carry is equal by value.
  */
 class ViewContractTest {
 
@@ -38,34 +41,25 @@ class ViewContractTest {
         JsonOutputFactory.installCommon()
     }
 
-    private val fontes: Path = Path.of("../..").toAbsolutePath().normalize()
+    private val config = StoreCodegen.viewContract()
 
     @Test
     fun theCommittedContract_isWhatTheScopesAre() {
-        val expected = GenerateViewContract.files(fontes)
-        val roots = listOf(GenerateViewContract.TS_ROOT, GenerateViewContract.KT_ROOT)
-        val existing = roots.flatMap { GenerateViewContract.existing(fontes, it) }.toSet()
-        val problems = mutableListOf<String>()
-        for ((path, text) in expected) {
-            val file = fontes.resolve(path)
-            when {
-                !Files.isRegularFile(file) -> problems += "missing: $path"
-                Files.readString(file) != text -> problems += "stale: $path"
-            }
-        }
-        for (path in existing - expected.keys) problems += "left over: $path"
-        assertTrue(
-            problems.isEmpty(),
-            "the view contract differs from the scopes; run ./gradlew :store-scripts:generateViewContract and commit:\n" +
-                problems.joinToString("\n"),
-        )
+        GenerateViewContract.render(config).assertFresh()
+    }
+
+    @Test
+    fun everyStructureAScopeCarries_isEqualByValue() {
+        // a field compares a new value with the one it holds: a list of equal items loaded again is no change
+        ScopeChecks.assertStructsEqualByValue(GenerateViewContract.model(config))
     }
 
     @Test
     fun eachStructure_writesExactlyTheFieldsOfTheContract() {
-        val model = GenerateViewContract.model(fontes)
+        val model = GenerateViewContract.model(config)
         assertTrue(model.structs.size >= 5, "the scopes carry structures: ${model.structs.keys}")
         for (struct in model.structs.values) {
+            if (struct.type == Download::class) continue // written by the scope that holds it: the test below
             val written = JsonParser.parseString(json(sample(struct.type) as ScopeValue)).asJsonObject
             val name = struct.type.simpleName
             assertEquals(
@@ -79,10 +73,11 @@ class ViewContractTest {
     }
 
     @Test
-    fun aNullFieldOfAStructure_isLeftOut_asInJava() {
+    fun aNullFieldOfAStructure_isLeftOut() {
         // a structure arrives whole and replaces the one before, so a null in it has no use: it is not written
-        val model = GenerateViewContract.model(fontes)
+        val model = GenerateViewContract.model(config)
         for (struct in model.structs.values) {
+            if (struct.type == Download::class) continue
             val constructor = struct.type.primaryConstructor ?: continue
             val nullable = constructor.parameters.filter { it.type.isMarkedNullable }
             if (nullable.isEmpty()) continue
@@ -95,6 +90,27 @@ class ViewContractTest {
             }
             assertTrue(written.entrySet().none { it.value.isJsonNull }, "$name writes a null: $written")
         }
+    }
+
+    @Test
+    fun aDownload_writesTheFieldsOfTheContract_andLeavesOutWhatIsFalseOrAbsent() {
+        val download = GenerateViewContract.model(config).structs.getValue(Download::class)
+        val scope = object : Scope() {
+            var file by downloadProp()
+        }
+        fun written(urlOf: (Download) -> String?): com.google.gson.JsonObject {
+            val out = JsonOutputFactory.createStringOutput()
+            Scope.writingDownloads(urlOf) { scope.write("1:1", out.output) }
+            return JsonParser.parseString(out.resultString()).asJsonObject.getAsJsonObject("file")
+        }
+
+        scope.file = Download.of("receipt.txt", "text/plain", "hello".encodeToByteArray()).inline()
+        val full = written { "download/1?exp=1&sig=s" }
+        assertEquals(download.fields.map { it.name }.toSet(), full.keySet(), "a download writes other fields: $full")
+        for (field in download.fields) check(full.get(field.name), field.type, "Download.${field.name}")
+
+        scope.file = Download.of("receipt.txt", "text/plain", "hello".encodeToByteArray())
+        assertEquals(setOf("name", "type"), written { null }.keySet(), "without an address nor inline")
     }
 
     private fun check(value: JsonElement, type: WireType, where: String) {
@@ -110,6 +126,7 @@ class ViewContractTest {
             }
             AnyMap -> assertTrue(value.isJsonObject, "$where is no object: $value")
             is StructRef -> assertTrue(value.isJsonObject, "$where is no object: $value")
+            FileRef -> fail("$where: a chosen file is an event value, never a field")
         }
     }
 

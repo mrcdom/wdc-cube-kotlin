@@ -37,6 +37,9 @@ fun Message.Companion.apiErrorApiTooManyRequests(): Message = Message(MessageKey
 /** The service is unavailable now. Try again in a moment. */
 fun Message.Companion.apiErrorApiUnavailable(): Message = Message(MessageKeys.ApiErrorApiUnavailable)
 
+/** The image must be a PNG or a JPEG of at most 2 MB. */
+fun Message.Companion.apiErrorProductInvalidImage(): Message = Message(MessageKeys.ApiErrorProductInvalidImage)
+
 /** The price must be more than zero, at most one million dollars, in whole cents. */
 fun Message.Companion.apiErrorProductInvalidPrice(): Message = Message(MessageKeys.ApiErrorProductInvalidPrice)
 
@@ -208,6 +211,9 @@ fun Message.Companion.errorHomeReceiptRequired(): Message = Message(MessageKeys.
 /** The given value is not a number! */
 fun Message.Companion.errorNotANumber(): Message = Message(MessageKeys.ErrorNotANumber)
 
+/** Choose a PNG or a JPEG image of at most 2 MB. */
+fun Message.Companion.errorProductImageInvalid(): Message = Message(MessageKeys.ErrorProductImageInvalid)
+
 /** Enter the price as a number, such as 19.99. */
 fun Message.Companion.errorProductPriceMalformed(): Message = Message(MessageKeys.ErrorProductPriceMalformed)
 
@@ -331,11 +337,23 @@ fun Message.Companion.productAddToCart(): Message = Message(MessageKeys.ProductA
 /** Back */
 fun Message.Companion.productBack(): Message = Message(MessageKeys.ProductBack)
 
+/** Replace image */
+fun Message.Companion.productChangeImage(): Message = Message(MessageKeys.ProductChangeImage)
+
 /** Change price */
 fun Message.Companion.productChangePrice(): Message = Message(MessageKeys.ProductChangePrice)
 
 /** Change the price of {product} from {from} to {to}? */
 fun Message.Companion.productChangePriceQuestion(product: Any, from: Any, to: Any): Message = Message(MessageKeys.ProductChangePriceQuestion, mapOf("product" to (product as? Message ?: product.toString()), "from" to (from as? Message ?: from.toString()), "to" to (to as? Message ?: to.toString())))
+
+/** The image of {product} was replaced. */
+fun Message.Companion.productImageChanged(product: Any): Message = Message(MessageKeys.ProductImageChanged, mapOf("product" to (product as? Message ?: product.toString())))
+
+/** Reading the image... */
+fun Message.Companion.productImageReading(): Message = Message(MessageKeys.ProductImageReading)
+
+/** Saving the image... */
+fun Message.Companion.productImageSaving(): Message = Message(MessageKeys.ProductImageSaving)
 
 /** Loading product... */
 fun Message.Companion.productLoading(): Message = Message(MessageKeys.ProductLoading)
@@ -363,6 +381,12 @@ fun Message.Companion.receiptCompleted(): Message = Message(MessageKeys.ReceiptC
 
 /** Date: */
 fun Message.Companion.receiptDate(): Message = Message(MessageKeys.ReceiptDate)
+
+/** Download receipt */
+fun Message.Companion.receiptDownload(): Message = Message(MessageKeys.ReceiptDownload)
+
+/** Receipt of purchase {id,number} */
+fun Message.Companion.receiptFileTitle(id: Number): Message = Message(MessageKeys.ReceiptFileTitle, mapOf("id" to MessageArgs.number(id)))
 
 /** ITEM */
 fun Message.Companion.receiptItem(): Message = Message(MessageKeys.ReceiptItem)

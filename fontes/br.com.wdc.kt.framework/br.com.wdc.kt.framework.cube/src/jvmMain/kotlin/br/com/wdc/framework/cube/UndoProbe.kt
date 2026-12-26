@@ -16,13 +16,16 @@ import kotlin.reflect.KClass
  * `applyParameters`, a value changed in place inside a scope field, a timer stopped outside
  * [CubeApplication.afterCommit]. Then the navigation runs for real.
  *
- * The picture walks, from each live presenter, its fields and what they hold: scopes and their fields, collections,
- * maps, arrays, and objects of the application's own classes, field by field. It does not walk into the application,
+ * The picture walks, from each live presenter and each of its children ([ChildPresenter]), its fields and what they
+ * hold: scopes and their fields, collections, maps, arrays, and objects of the application's own classes, field by
+ * field. It does not walk into the application,
  * another presenter, a thread, an atomic or a lock (a counter meant not to come back, such as the one that gives the
  * tokens of the loads), the classes of the JDK, Kotlin and kotlinx other than collections, nor what [stopAt] names
  * (a service a presenter holds in a field): those it compares by identity. A lambda is compared by where it was
  * written and by the identity of what it captured, so the same method reference made again is the same. A kept field
- * ([Scope.keptProp]) is left out: a failed navigation leaves it on purpose.
+ * ([Scope.keptProp]) is left out: a failed navigation leaves it on purpose. A field that holds a released child counts
+ * as one that holds none: the undo of a failed navigation releases the children it made, and their owner makes them
+ * again.
  *
  * Each navigation runs twice, the trial included: what it does outside the scopes (a call to a server, a fault armed
  * to fire once) happens twice. Use it with services that allow it. Not for production: it reads private fields by
@@ -93,13 +96,28 @@ class UndoProbe private constructor(private val app: CubeApplication) {
         val presenters = TreeMap(app.presenterMap)
         out["presenters"] = presenters.keys.toString()
         for ((id, presenter) in presenters) {
-            val path = "${presenter::class.java.simpleName}($id)"
-            out[path] = describe(presenter, ids)
-            walked[presenter] = true
-            walkFields(path, presenter, out, walked, ids)
+            pictureOf("${presenter::class.java.simpleName}($id)", presenter, out, walked, ids)
         }
         for ((name, root) in watched) walk(name, root(), out, walked, ids)
         return out
+    }
+
+    /** A presenter and what it holds, then each of its children ([ChildPresenter]) the same way. */
+    private fun pictureOf(
+        path: String,
+        presenter: Any,
+        out: MutableMap<String, String>,
+        walked: IdentityHashMap<Any, Boolean>,
+        ids: IdentityHashMap<Any, Int>,
+    ) {
+        out[path] = describe(presenter, ids)
+        walked[presenter] = true
+        walkFields(path, presenter, out, walked, ids)
+        if (presenter is AbstractPresenter<*, *>) {
+            presenter.children().forEachIndexed { i, child ->
+                pictureOf("$path/${child::class.java.simpleName}[$i]", child, out, walked, ids)
+            }
+        }
     }
 
     private fun walk(
@@ -109,6 +127,8 @@ class UndoProbe private constructor(private val app: CubeApplication) {
         walked: IdentityHashMap<Any, Boolean>,
         ids: IdentityHashMap<Any, Int>,
     ) {
+        // a released child is no child: its owner makes it again (ChildPresenter)
+        val value = if (value is ChildPresenter<*, *, *> && value.isReleased) null else value
         if (value == null || isValue(value)) {
             out[path] = value.toString()
             return
@@ -174,7 +194,7 @@ class UndoProbe private constructor(private val app: CubeApplication) {
     }
 
     private fun isStop(value: Any): Boolean {
-        if (value is CubeApplication || value is CubePresenter || value is Thread) return true
+        if (value is CubeApplication || value is PresenterBase || value is Thread) return true
         val name = value.javaClass.name
         if (name.startsWith("java.util.concurrent.atomic.") || name.startsWith("java.util.concurrent.locks.")) return true
         return stops.any { it.isInstance(value) }

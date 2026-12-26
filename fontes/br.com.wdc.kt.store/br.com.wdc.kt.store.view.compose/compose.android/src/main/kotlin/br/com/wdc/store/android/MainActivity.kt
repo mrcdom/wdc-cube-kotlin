@@ -1,5 +1,6 @@
 package br.com.wdc.store.android
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -38,14 +39,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val baseUrl = BuildConfig.BASE_URL
-        val actions = initializePlatform(baseUrl) { app.session }
+        val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidStoreApplication(AndroidKeystoreClientStorage(prefs), actions)
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
-        app.launchNavigation { RootKeys(app).flip() }
+        app.launchNavigation {
+            app.useDeviceLocale(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
+            RootKeys(app).flip()
+        }
 
         setContent {
             StoreTheme {
@@ -78,12 +82,12 @@ private class AndroidStoreApplication(
     override fun clientPersistentStore(): ClientStorage = persistentStorage
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session, locale)
 }

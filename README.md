@@ -45,7 +45,7 @@ wdc-cube-kotlin/
 cd fontes
 
 # React client bundle, served by the backend (not versioned: build it once, and again after changing the client)
-(cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript && npm install && npm run build)
+pnpm install && pnpm --filter wdc-store-react run build
 
 # Configuration, once: without security.jwt.secret, the first start makes a key and keeps it in work/config/jwt.secret
 cp work/config/application.example.toml work/config/application.toml   # for several instances, set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
@@ -68,7 +68,7 @@ cp work/config/application.example.toml work/config/application.toml   # for sev
 ./gradlew test
 
 # Browser tests of the web clients against a real backend (see br.com.wdc.kt.store.e2e/README.md)
-(cd br.com.wdc.kt.store/br.com.wdc.kt.store.e2e && ./prepare.sh && npm ci && npx playwright install chromium && npx playwright test)
+(cd br.com.wdc.kt.store/br.com.wdc.kt.store.e2e && ./prepare.sh && pnpm exec playwright install chromium && pnpm exec playwright test)
 
 # Two instances behind nginx, with PostgreSQL and Prometheus: prepare.sh, a .env with three secrets,
 # docker compose up (the steps are in br.com.wdc.kt.store.docker/README.md)

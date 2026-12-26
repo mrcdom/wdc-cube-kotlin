@@ -1,0 +1,55 @@
+# framework-codegen — the generators of committed code
+
+`io.github.mrcdom.wdc.kt:framework-codegen` (JVM) writes the code an application commits and keeps it fresh: the remote views' contract, the UI texts, the design tokens, the API document and the jOOQ schema ([ADR 0134](../../../docs/adr/0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md)). An application calls it from a scripts module of its own, and from its tests.
+
+## The shape of every generator
+
+Each generator takes a `Config`, built with `withXxx(…)` from the application's base folder, and answers a `GeneratedFiles`: the files it makes, with their content, and the folders it owns.
+
+```kotlin
+val files = GenerateDesignTokens.render(
+    GenerateDesignTokens.Config(base)
+        .withSource(Path.of("design/tokens.json"))          // paths relative to the base, as the notices name them
+        .withPrefix("pets")
+        .withKotlin(Path.of("design/src/commonMain/kotlin/com/example/pets/design"), "com.example.pets.design")
+        .withCss(Path.of("backend/src/main/resources/landing/tokens.css"))
+        .withCommand("./gradlew :pets-scripts:generateDesignTokens"),
+)
+files.write()          // writes the files that changed; under the folders it owns, deletes what nothing makes any more
+files.assertFresh()    // in a test: fails naming each file missing, stale or left over, and the command that fixes it
+```
+
+`problems()` gives the same list as text. A generated file starts with a notice that names its source and its command.
+
+## The generators
+
+| Generator | From | Writes | The application gives |
+|---|---|---|---|
+| `GenerateViewContract` | the presentation's scopes, read by reflection, with the KDoc of their sources | for each React client, one file per source file of scopes: the state typed, a sender per event with its code, the `CLASS_ID`, and the structures the scopes carry; for the Kotlin/JS client, a hook `useXScope(props)` too | the application's class (its package and below are read), the message type, the source folders, each client's folder and package |
+| `GenerateMessages` | a catalog: one folder per language, with JSON files of keys and texts | the Kotlin runtime (`Messages.kt`), the catalogs and one accessor per key (`<Prefix>Messages.kt`), the presenters' factories (`<Prefix>MessageFactories.kt`), the TypeScript runtime | the catalog, the default language, the prefix, each output |
+| `GenerateDesignTokens` | `tokens.json`, and `tokens.<mode>.json` for each mode | a Kotlin object, a TypeScript module, CSS custom properties (each mode under its selector) | the prefix, the object's name, the title, each output, the modes |
+| `GenerateOpenApi` | a `RestApi` (`framework-rest`) | the OpenAPI document it serves | the API, the target |
+| `GenerateJooqSchema` | a database: H2 in memory unless a JDBC URL is given (`jdbc:h2:` or `jdbc:postgresql:`) | the jOOQ classes of the schema | the database, the schema, what to include and exclude, a preparation run on the connection first (the application's DDL), the target folder and package |
+
+`GenerateMessages.read` and `check` read a catalog and list what is wrong with it: a language that misses a key or has one too many, a key with other placeholders or types in another language, two keys that make the same Kotlin name, a language with no plural rules, a language without the `format.*` keys the formatting reads.
+
+## The texts
+
+A text fills placeholders: `{name}`, `{n,number}`, `{d,date}`, `{t,datetime}` and `{m,message}`. It may also hold a plural and a select, in the ICU form:
+
+- `{n, plural, =0 {No pets} one {# pet} other {# pets}}` shows the branch of the exact number (`=0`, `=1`, …), else the branch of the number's plural category in the language (`zero`, `one`, `two`, `few`, `many`), else `other`. `#` inside it is the number, formatted as `{n,number}`.
+- `{g, select, female {She} male {He} other {They}}` shows the branch named by the value, else `other`.
+- A branch holds text, placeholders, and plurals and selects of its own. `other` is required in both.
+
+The TypeScript runtime asks `Intl.PluralRules` for the category. The Kotlin runtime has no CLDR of its own on every target: the generator writes the rules of the catalog's languages into the catalog file, from its table (`PluralRules`: English, German, Italian, Spanish, French, Portuguese and European Portuguese). A catalog in a language the table lacks is refused.
+
+The accessor and the factory of a key take a `Number` for a plural and a `String` for a select.
+
+## The checks
+
+- `ScopeChecks.assertStructsEqualByValue(model)` fails for a structure a scope carries that is not equal by value: the scope would not see that it changed.
+- `PlaceKeysCheck.assertSound(sources, places)` reads the keys classes of the places: their prefixes and names, the tables of parameters and attributes, the intent read only in a keys class, each `PLACE` once, the places the same as the application's, and the parent tree.
+
+## Dependencies
+
+`framework-cube`, `framework-cube-remote-backend` and `framework-rest` (the scopes and the API it reads), `jooq-codegen`, Gson and `kotlin-reflect`.

@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube
 
 import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 
@@ -27,6 +28,12 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * up — data that only completes it — is [complementary]: it is not counted, the navigation is drawn at once, and its
  * answer comes after, as any change does. It starts as any other, only once the navigation is accepted.
  *
+ * A long call can tell how far it got: a delivery made with [reporting] hands its call a [Progress], whose reports go
+ * to the presenter as the answer does, each in a turn of the actions, guarded the same way — none for a released
+ * presenter, for a start no longer the last, or after the answer. Reports that come faster than their turns are merged:
+ * the newest wins. [Progress.wanted] tells the call whether its answer is still wanted, so it can stop early. A report
+ * changes nothing in what a navigation waits for: a counted delivery is pending until its answer.
+ *
  * The calls of one application run at most [CubeApplication.MAX_DELIVERIES_RUNNING] at a time; the others wait off
  * the turn. Where a call runs is the application's choice ([CubeApplication.startOffTurn]).
  */
@@ -40,8 +47,14 @@ class Delivery<T> internal constructor(
     /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
     private val lastStart = AtomicLong(0)
 
+    /** The token of the last start whose answer came: its reports are no longer applied. */
+    private val lastAnswered = AtomicLong(0)
+
     /** Not counted among the loads a navigation waits for. */
     private var complementary = false
+
+    /** What gets the call's reports ([reporting]); `null` for a delivery that reports nothing. */
+    private var progressed: (suspend (Any?) -> Unit)? = null
 
     /**
      * Marks the load as one the screen does not wait for: a remote client draws the navigation at once, and the answer
@@ -52,9 +65,20 @@ class Delivery<T> internal constructor(
         return this
     }
 
+    /**
+     * Makes the delivery one whose call reports how far it got: [progressed] gets each report, in a turn of the actions,
+     * as `done` gets the answer. Called once, where the delivery is made; started through the [Reporting] it answers.
+     */
+    fun <P> reporting(progressed: suspend (P) -> Unit): Reporting<T, P> {
+        @Suppress("UNCHECKED_CAST")
+        this.progressed = progressed as suspend (Any?) -> Unit
+        return Reporting(this)
+    }
+
     /** Starts [call]; the answer of any earlier start is no longer applied. */
-    fun start(call: suspend () -> T) {
-        val token = lastStart.incrementAndFetch()
+    fun start(call: suspend () -> T) = run(lastStart.incrementAndFetch(), call)
+
+    private fun run(token: Long, call: suspend () -> T) {
         val counted = !complementary
         owner.app.afterCommit {
             owner.app.deliver(call, { value, failure -> answer(token, value, failure) }, counted)
@@ -68,10 +92,86 @@ class Delivery<T> internal constructor(
 
     /** Waits for a turn of the actions; applies the answer only if it is still wanted. */
     private suspend fun answer(token: Long, value: T?, failure: Exception?) = owner.app.runAction {
-        if (token != lastStart.load() || owner.isReleased) return@runAction
+        if (token != lastStart.load()) return@runAction
+        lastAnswered.store(token)
+        if (owner.isReleased) return@runAction
         owner.guard {
             @Suppress("UNCHECKED_CAST")
             if (failure == null) done(value as T) else failed(failure)
         }
     }
+
+    /** Whether a call started with [token] is still wanted: the last start, unanswered, its presenter alive. */
+    private fun wanted(token: Long): Boolean =
+        token == lastStart.load() && token != lastAnswered.load() && !owner.isReleased
+
+    /**
+     * A delivery whose call reports how far it got ([Delivery.reporting]): made once, in a field, and started as often
+     * as the screen needs.
+     *
+     * @param T the answer
+     * @param P what the call reports
+     */
+    class Reporting<T, P> internal constructor(private val delivery: Delivery<T>) {
+
+        /** As [Delivery.complementary]. */
+        fun complementary(): Reporting<T, P> {
+            delivery.complementary()
+            return this
+        }
+
+        /** Starts [call], which reports through the [Progress] it gets; earlier starts are no longer wanted. */
+        fun start(call: suspend (Progress<P>) -> T) {
+            val token = delivery.lastStart.incrementAndFetch()
+            val progress = Progress<P>(delivery, token)
+            delivery.run(token) { call(progress) }
+        }
+
+        /** As [Delivery.cancel]: no answer and no report of the starts so far is applied. */
+        fun cancel() = delivery.cancel()
+    }
+
+    /**
+     * Where a call reports how far it got. A report is applied in a turn of the actions, guarded as the answer is;
+     * reports that come before their turn are merged, the newest wins. Safe to use from any thread.
+     *
+     * @param P what the call reports
+     */
+    class Progress<P> internal constructor(private val delivery: Delivery<*>, private val token: Long) {
+
+        /** The newest report not yet applied; set while a turn to apply it is on its way. */
+        private val latest = AtomicReference<Report<P>?>(null)
+
+        /**
+         * Whether the answer is still wanted: `false` once a later start (even one whose navigation then fails),
+         * [Delivery.cancel], the answer or the presenter's release made it stale. A long call checks it and stops early.
+         */
+        val wanted: Boolean get() = delivery.wanted(token)
+
+        /** Reports [value]; it replaces a report not yet applied. Nothing is reported once the call is not wanted. */
+        fun report(value: P) {
+            if (!wanted) return
+            // a turn is on its way while a report waits: only a report that finds the box empty asks for one
+            if (latest.exchange(Report(value)) != null) return
+            try {
+                delivery.owner.app.deliverReport(::apply)
+            } catch (e: Throwable) {
+                latest.store(null) // no turn is on its way: the next report asks for one
+                throw e
+            }
+        }
+
+        /** Called in a turn of the actions. */
+        private suspend fun apply() {
+            val report = latest.exchange(null) ?: return
+            if (token != delivery.lastStart.load() || token == delivery.lastAnswered.load()) return
+            val owner = delivery.owner
+            if (owner.isReleased) return
+            val progressed = delivery.progressed ?: return
+            owner.guard { progressed(report.value) }
+        }
+    }
+
+    /** A report waiting for its turn: a box, so that a `null` report is told from none. */
+    private class Report<P>(val value: P)
 }

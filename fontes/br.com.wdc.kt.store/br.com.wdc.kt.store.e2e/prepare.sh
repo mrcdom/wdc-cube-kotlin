@@ -8,7 +8,8 @@ E2E_DIR="$(cd "$(dirname "$0")" && pwd)"
 STORE_DIR="$(cd "$E2E_DIR/.." && pwd)"
 FONTES_DIR="$(cd "$STORE_DIR/.." && pwd)"
 
-(cd "$STORE_DIR/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript" && npm ci && npm run build)
+(cd "$FONTES_DIR" && pnpm install --frozen-lockfile)
+(cd "$STORE_DIR/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript" && pnpm run build)
 "$STORE_DIR/br.com.wdc.kt.store.view.native/native.web/deploy.sh"
 "$STORE_DIR/br.com.wdc.kt.store.view.compose/compose.web/deploy.sh"
 "$STORE_DIR/br.com.wdc.kt.store.view.remote/remote.views/remote.react.kotlin/deploy.sh"

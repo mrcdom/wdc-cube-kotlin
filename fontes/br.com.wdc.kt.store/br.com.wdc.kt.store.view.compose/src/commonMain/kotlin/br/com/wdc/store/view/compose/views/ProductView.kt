@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.*
@@ -26,6 +27,7 @@ import br.com.wdc.store.view.compose.bridge.useScope
 import br.com.wdc.store.view.compose.bridge.safeCall
 import br.com.wdc.store.view.compose.components.AsyncImage
 import br.com.wdc.store.view.compose.components.verticalScrollbar
+import br.com.wdc.store.view.compose.files.rememberFilePicker
 import br.com.wdc.store.view.compose.theme.PriceColor
 import br.com.wdc.store.view.compose.util.formatPrice
 import br.com.wdc.store.view.compose.util.productImageUrl
@@ -41,6 +43,12 @@ fun ProductView(scope: ProductScope) {
     val product = scope.product
     var quantity by remember { mutableIntStateOf(1) }
     var newPrice by remember { mutableStateOf("") }
+
+    val app = LocalStoreApp.current
+    val chooseImage = rememberFilePicker(listOf("image/png", "image/jpeg")) { file ->
+        val chosen = app.keepClientFile(file.name, file.type, file.size, file.read)
+        safeCall { scope.onChangeImage(chosen) }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize().padding(StoreTokens.Spacing.Lg.dp),
@@ -192,8 +200,14 @@ fun ProductView(scope: ProductScope) {
                         }
 
                         // Right: product image
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(StoreTokens.Spacing.Sm.dp)
+                        ) {
+                        // an image replaced here is fetched again: its address stays the same
+                        val imageUrl = productImageUrl(product.id)
                         AsyncImage(
-                            url = productImageUrl(product.id),
+                            url = if (scope.imageVersion > 0) "$imageUrl?v=${scope.imageVersion}" else imageUrl,
                             contentDescription = product.name,
                             modifier = Modifier
                                 .size(120.dp)
@@ -212,6 +226,23 @@ fun ProductView(scope: ProductScope) {
                                 }
                             }
                         )
+
+                        // Image replacement: offered only to a user who may replace it; the server checks it again
+                        val progress = scope.imageProgress
+                        if (progress != null) {
+                            Text(
+                                messages.text(progress),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (scope.imageEditable) {
+                            TextButton(onClick = chooseImage) {
+                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(messages.productChangeImage())
+                            }
+                        }
+                        }
                     }
 
                     Spacer(Modifier.height(StoreTokens.Spacing.Sm.dp))

@@ -159,7 +159,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
         if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)
     }
 
-    private fun dropAll(owner: CubePresenter) {
+    private fun dropAll(owner: PresenterBase) {
         val shown = queue.firstOrNull()
         if (!queue.removeAll { it.owner === owner }) return
         val next = queue.firstOrNull()

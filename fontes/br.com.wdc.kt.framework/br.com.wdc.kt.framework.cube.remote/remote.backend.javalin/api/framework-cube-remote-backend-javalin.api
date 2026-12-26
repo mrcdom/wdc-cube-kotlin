@@ -9,6 +9,11 @@ public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController
 	public static synthetic fun configure$default (Lbr/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;ILjava/lang/Object;)V
 }
 
+public final class br/com/wdc/framework/cube/remote/javalin/DownloadController {
+	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/javalin/DownloadController;
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
+}
+
 public final class br/com/wdc/framework/cube/remote/javalin/IndexHtmlController {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/javalin/IndexHtmlController;
 	public final fun configure (Lio/javalin/config/JavalinConfig;[Ljava/lang/String;)V

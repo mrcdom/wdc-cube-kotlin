@@ -8,6 +8,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.framework.cube.remote.javalin.DownloadController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
 import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
@@ -322,7 +323,10 @@ class JavalinApplication(
             ctx.status(500).contentType("application/json").result(ExceptionMapping.apiErrorBodyOf(500, null).json)
         }
 
-        config.routes.before { ctx -> LOG.debug("HTTP {} {}", ctx.method(), ctx.path()) }
+        // a download's path carries the session id, which lets whoever has it take the session: it is not logged
+        config.routes.before { ctx ->
+            if ("/dispatcher/" !in ctx.path()) LOG.debug("HTTP {} {}", ctx.method(), ctx.path())
+        }
 
         // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
         // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
@@ -406,6 +410,8 @@ class JavalinApplication(
             REMOTE_KOTLIN_CONTEXT,
             trustedProxies = trustedProxies,
         )
+        // the files the sessions offer their clients, by the signed addresses they wrote
+        DownloadController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
         // the other instances' connections, with cluster.peers
         businessContext.cluster?.mesh?.configure(config)
         // the TypeScript client at the root, the Kotlin one under its context

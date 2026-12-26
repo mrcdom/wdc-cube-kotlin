@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import kotlin.time.TimeSource
 
@@ -30,6 +31,11 @@ class ApiCall(
      * after a renewal is the same call. `null`: the transport makes one.
      */
     val requestId: String? = null,
+    /**
+     * The language and time zone the call goes with, to send as `Accept-Language` and [Api.TIME_ZONE_HEADER] when it
+     * tells them.
+     */
+    val locale: ClientLocale = ClientLocale.UNKNOWN,
 )
 
 /** What a call answered: its status, its body as bytes and its headers. */
@@ -46,7 +52,8 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 
 /**
  * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one,
- * [ApiCall.requestId] as `X-Request-Id` on a write, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
+ * [ApiCall.requestId] as `X-Request-Id` on a write, [ApiCall.locale] as `Accept-Language` and `X-Time-Zone` when it
+ * tells them, and throws when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
  */
 interface ActionTransport {
     suspend fun send(call: ApiCall): ApiAnswer
@@ -74,6 +81,11 @@ class HttpActionRunner(
     private val basePath: String = DEFAULT_BASE_PATH,
     /** The application's session, asked at each call: its holder may make it after the runner. */
     private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
+    /**
+     * The language and time zone each call goes with, asked at each call: the client's (`app::clientLocale`) or the
+     * user's stored preference, as the application decides.
+     */
+    private val locale: () -> ClientLocale = { ClientLocale.UNKNOWN },
 ) : ActionRunner {
 
     override suspend fun <O> run(action: ApiAction<O>): O {
@@ -85,7 +97,9 @@ class HttpActionRunner(
         val uri = basePath + request.uri(contract.route)
         // one id for the call, the one sent again after a renewal too: the server carries a write out once
         val requestId = if (contract.method.isWrite) newRequestId() else null
-        fun callWith(token: String?) = ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.isBytes, token, requestId)
+        val told = locale()
+        fun callWith(token: String?) =
+            ApiCall(contract.method, uri, request.bodyJson, contract.public, contract.answer.isBytes, token, requestId, told)
         val start = TimeSource.Monotonic.markNow()
         val current = session()
         val token = if (contract.public) null else current.accessToken

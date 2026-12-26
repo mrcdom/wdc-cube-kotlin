@@ -1,6 +1,7 @@
 package br.com.wdc.store.api.impl
 
 import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.api.server.ApiLocales
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.product.ProductApiImpls
@@ -9,6 +10,7 @@ import br.com.wdc.store.api.impl.session.AddressRateLimit
 import br.com.wdc.store.api.impl.session.SessionApiImpls
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
+import br.com.wdc.store.i18n.Language
 
 /**
  * The implementations of every action of [StoreApi], none missing and none more. The caller is the signed-in user's
@@ -33,7 +35,10 @@ object StoreApiImpls {
      * the persistence's [StoreTransactions], the only one it runs in — the REST route opens none —, so an action called
      * over REST and one called inside the server are one and the same. It reads the service on each write.
      */
-    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.get() }
+    fun newInvoker(): ApiInvoker<StoreCaller> = ApiInvoker(registry()) { StoreTransactions.BEAN.get() }.apply {
+        // an action reads the client's language among the catalog's, and its time zone, or the server's defaults
+        locales = ApiLocales.of(Language.Default.tag, *Language.entries.map { it.tag }.toTypedArray())
+    }
 
     /**
      * The server's invoker, one for the process: the REST API and the remote views call the actions through it, so a

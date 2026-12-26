@@ -6,8 +6,8 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
-import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
-import { HomeEmitter, type HomeState } from '@root/generated/contract/presenter/restricted/home/HomeScope'
+import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { HomeEmitter } from '@root/generated/contract/presenter/restricted/home/HomeScope'
 import { COMPACT_BREAKPOINT, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import HeaderPanel from './home/HeaderPanel'
@@ -15,7 +15,7 @@ import { messages, translate } from '@root/i18n'
 
 // :: View
 
-class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
+export default class HomeView extends BaseViewClass<HomeEmitter> {
   private selectedTab = 0
   private isCompact = window.innerWidth < COMPACT_BREAKPOINT
   private resizeHandler: (() => void) | null = null
@@ -123,5 +123,3 @@ class HomeViewClass extends BaseViewClass<ViewProps, HomeState> {
     this.forceUpdate()
   }
 }
-
-export default BaseViewClass.FC(HomeViewClass, HomeEmitter.CLASS_ID)

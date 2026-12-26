@@ -10,6 +10,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import kotlin.time.TimeSource
@@ -40,6 +41,11 @@ class LocalActionRunner<P : Any>(
      * elsewhere.
      */
     private val clientAddress: () -> String? = { null },
+    /**
+     * The language and time zone the application's client told, asked at each call ([ApiInvoker.locales] makes the
+     * call's of them): an application gives its own. Unknown, the default, for the server's.
+     */
+    private val locale: () -> ClientLocale = { ClientLocale.UNKNOWN },
     /** Who the token names (`null` for none, or for one that names no one): asked only for an action that is not public. */
     private val caller: (token: String?) -> P?,
 ) : ActionRunner {
@@ -54,11 +60,13 @@ class LocalActionRunner<P : Any>(
         val received = if (throughCodecs) received(contract, request) else action
         val current = session()
         val token = if (contract.public) null else current.accessToken
+        val address = clientAddress()
+        val told = locale()
         val answer = try {
-            invoker.invoke(contract, received, callerOf(contract, token), clientAddress())
+            invoker.invoke(contract, received, callerOf(contract, token), address, told)
         } catch (refused: ApiException) {
             if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
-            invoker.invoke(contract, received, callerOf(contract, current.accessToken), clientAddress())
+            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told)
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's

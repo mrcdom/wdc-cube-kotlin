@@ -6,6 +6,7 @@ import br.com.wdc.store.design.StoreTokens.Radius
 import br.com.wdc.store.design.StoreTokens.Spacing
 import br.com.wdc.store.nativeui.ios.theme.pt
 import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
+import br.com.wdc.store.nativeui.ios.toolkit.IosFiles
 import br.com.wdc.store.nativeui.ios.toolkit.UIKitDom
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.ios.theme.StoreColors
@@ -42,6 +43,8 @@ class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : Abst
     private lateinit var errorLabel: UILabel
     private lateinit var priceEditor: UIStackView
     private lateinit var newPriceField: UITextField
+    private lateinit var imageProgressLabel: UILabel
+    private lateinit var changeImageButton: UIButton
 
     private var quantity = 1
     private val actions = ProductActions(this).also { retainForGC(it) }
@@ -178,15 +181,31 @@ class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : Abst
                             }
                         }
                     }
-                    // Product image on the right
-                    imageView = imageView {
-                        backgroundColor = StoreColors.SurfaceVariant
-                        layer.cornerRadius = Radius.Md.pt
-                        contentMode = UIK.ContentModeScaleAspectFill
-                        NSLayoutConstraint.activateConstraints(listOf(
-                            widthAnchor.constraintEqualToConstant(120.0),
-                            heightAnchor.constraintEqualToConstant(120.0)
-                        ))
+                    // Product image on the right, and its replacement (offered only to a user who may replace it;
+                    // the server checks it again)
+                    vStack(spacing = Spacing.Sm.pt, configure = { alignment = UIK.StackAlignCenter }) {
+                        imageView = imageView {
+                            backgroundColor = StoreColors.SurfaceVariant
+                            layer.cornerRadius = Radius.Md.pt
+                            contentMode = UIK.ContentModeScaleAspectFill
+                            NSLayoutConstraint.activateConstraints(listOf(
+                                widthAnchor.constraintEqualToConstant(120.0),
+                                heightAnchor.constraintEqualToConstant(120.0)
+                            ))
+                        }
+                        imageProgressLabel = label {
+                            font = UIFont.systemFontOfSize(13.0)
+                            textColor = StoreColors.OnSurfaceVariant
+                            textAlignment = UIK.TextAlignCenter
+                            numberOfLines = 0
+                            hidden = true
+                        }
+                        changeImageButton = button(messages.productChangeImage()) {
+                            setTitleColor(StoreColors.Primary, forState = UIControlStateNormal)
+                            titleLabel?.font = UIFont.systemFontOfSize(13.0)
+                            hidden = true
+                            addGestureRecognizer(UITapGestureRecognizer(target = actions, action = sel_registerName("onChangeImage")))
+                        }
                     }
                 }
 
@@ -250,8 +269,14 @@ class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : Abst
             priceLabel.text = "\$${ViewUtils.formatPrice(product.price)}"
 
             val imageUrl = ViewUtils.productImageUrl(product.id)
-            ViewUtils.loadImageAsync(imageView, imageUrl)
+            // an image replaced here is fetched again: its address stays the same
+            val version = scope.imageVersion
+            ViewUtils.loadImageAsync(imageView, if (version > 0) "$imageUrl?v=$version" else imageUrl)
         }
+        val step = scope.imageProgress
+        imageProgressLabel.text = step?.let(::textOf) ?: ""
+        imageProgressLabel.hidden = step == null
+        changeImageButton.hidden = step != null || !scope.imageEditable
 
         priceEditor.hidden = !scope.priceEditable
 
@@ -289,6 +314,12 @@ class ProductViewIos(app: IosNativeStoreApplication, scope: ProductScope) : Abst
         safeAction("changePrice") { scope.onChangePrice(typed) }
     }
 
+    internal fun chooseImage() {
+        IosFiles.pick(app, changeImageButton, listOf("image/png", "image/jpeg")) { file ->
+            safeAction("changeImage") { scope.onChangeImage(file) }
+        }
+    }
+
     internal fun goBack() {
         safeAction("back") { scope.onOpenProducts() }
     }
@@ -315,6 +346,11 @@ private class ProductActions(private val view: ProductViewIos) : NSObject() {
     @ObjCAction
     fun onChangePrice() {
         view.changePrice()
+    }
+
+    @ObjCAction
+    fun onChangeImage() {
+        view.chooseImage()
     }
 
     @ObjCAction

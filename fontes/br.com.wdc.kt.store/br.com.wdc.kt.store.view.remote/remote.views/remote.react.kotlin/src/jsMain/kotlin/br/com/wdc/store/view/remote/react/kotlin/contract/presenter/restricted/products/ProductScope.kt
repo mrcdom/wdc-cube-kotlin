@@ -7,7 +7,9 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.ScopeError
+import br.com.wdc.store.view.remote.react.kotlin.contract.i18n.Message
 import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.products.structs.ProductInfo
+import org.w3c.files.Blob
 import react.useRequired
 
 class ProductState(val scope: RemoteScope) {
@@ -15,6 +17,12 @@ class ProductState(val scope: RemoteScope) {
     val error: ScopeError? get() = scope.obj("error")?.let(::ScopeError)
     /** Whether the signed-in user may change the price: the screen offers it; the server checks it again. */
     val priceEditable: Boolean get() = scope.boolean("priceEditable")
+    /** Whether the signed-in user may replace the image: the screen offers it; the server checks it again. */
+    val imageEditable: Boolean get() = scope.boolean("imageEditable")
+    /** The step the image being sent is at (reading it, saving it); `null` when none is being sent. */
+    val imageProgress: Message? get() = scope.obj("imageProgress")?.let(::Message)
+    /** How many times the image was replaced here: the image's address stays the same, so a view fetches it again when this changes (`?v=` of its own, which the image route ignores). */
+    val imageVersion: Int? get() = scope.int("imageVersion")
 }
 
 /** Sends the events of ProductScope for the view it is bound to. */
@@ -36,6 +44,12 @@ class ProductEmitter(private val bridge: RemoteBridge, private val vsid: String)
     fun onChangePrice(price: String) {
         bridge.setFormField(vsid, "p.price", price)
         bridge.submit(vsid, 3)
+    }
+
+    /** Replaces the image with the file the user chose. */
+    fun onChangeImage(image: Blob) {
+        bridge.setFormField(vsid, "p.image", bridge.chooseFiles(listOf(image)))
+        bridge.submit(vsid, 4)
     }
 }
 

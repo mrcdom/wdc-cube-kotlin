@@ -1,0 +1,47 @@
+{
+  "description": "The client tells its language and time zone (\"locale\") in the first message after each handshake, never in the handshake, and again in the next message after either one changes; a message in between does not carry them.",
+  "steps": [
+    { "start": { "hash": "", "locale": { "language": "pt-BR", "timeZone": "America/Sao_Paulo" } } },
+    { "expectSent": { "requestId": -1, "protocol": 2, "locale": "$absent" } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    {
+      "expectSent": {
+        "requestId": "$capture:start",
+        "event": ["7b32e816a191:0:-1"],
+        "locale": { "language": "pt-BR", "timeZone": "America/Sao_Paulo" }
+      }
+    },
+    { "receive": { "requestId": "${start}" } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:first", "event": ["c0ffee000001:1:1"], "locale": "$absent" } },
+    { "receive": { "requestId": "${first}" } },
+
+    { "setLocale": { "language": "it-IT", "timeZone": "Europe/Rome" } },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    {
+      "expectSent": {
+        "requestId": "$capture:second",
+        "event": ["c0ffee000001:1:1"],
+        "locale": { "language": "it-IT", "timeZone": "Europe/Rome" }
+      }
+    },
+    { "receive": { "requestId": "${second}" } },
+
+    { "closeSocket": 1006 },
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": "${second}", "clientKey": "$string", "locale": "$absent" } },
+    { "receive": { "requestId": "${second}", "serverKey": "$serverKey", "protocol": 2 } },
+    { "expectSent": { "locale": { "language": "it-IT", "timeZone": "Europe/Rome" } } }
+  ]
+}

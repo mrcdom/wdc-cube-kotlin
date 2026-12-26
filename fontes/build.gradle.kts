@@ -41,6 +41,25 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstall
     usesService(npmInstallSlot)
 }
 
+// The Kotlin/JS and Kotlin/Wasm npm projects (build/js, build/wasm) sit under this folder, whose package.json is the
+// pnpm workspace's ("packageManager": "pnpm@…"). Yarn 1.22 looks up for the nearest "packageManager" and refuses to
+// run under another tool's; each generated root package.json names the yarn the Kotlin plugin runs, so the search
+// stops there.
+plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
+    val yarnVersion = extensions.getByType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec>().version
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.RootPackageJsonTask>().configureEach {
+        val packageJson = rootPackageJsonFile
+        val packageManager = yarnVersion.map { "yarn@$it" }
+        doLast {
+            val file = packageJson.get().asFile
+            @Suppress("UNCHECKED_CAST")
+            val json = groovy.json.JsonSlurper().parse(file) as MutableMap<String, Any?>
+            json["packageManager"] = packageManager.get()
+            file.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + "\n")
+        }
+    }
+}
+
 // KMP modules handle their own plugin configuration
 val kmpModules = setOf("framework-commons", "framework-api", "framework-cube", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-api", "store-domain", "store-presentation", "store-api-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
 
@@ -94,6 +113,8 @@ val publishedModules = mapOf(
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection and transactions",
     "framework-persistence" to "JDBC transactions with propagation, coroutine-aware",
     "framework-jooq" to "Declarative jOOQ queries that load an object graph in one statement, for H2 and PostgreSQL",
+    "framework-migration" to "Schema migrations over JDBC: each step once, in order, recorded in a log, one runner at a time",
+    "framework-codegen" to "Generators of committed code: the remote views' contract, the UI texts, the design tokens, the API document and the jOOQ schema",
     "framework-rest" to "REST APIs on Javalin: resource routes, pluggable security, exception mapping, per-request context and transactions, OpenAPI",
     "framework-cube-remote-backend" to "Remote Cube MVP host: presenters on the server, views in a client over the remote protocol (sessions, views, dispatch, signed history)",
     "framework-cube-remote-backend-javalin" to "The remote Cube MVP host on Javalin: the WebSocket route and the session cookies of the client page",

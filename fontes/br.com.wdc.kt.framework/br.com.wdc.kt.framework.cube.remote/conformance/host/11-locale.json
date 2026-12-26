@@ -1,0 +1,33 @@
+{
+  "description": "The client's language and time zone: the first message after the handshake tells them (\"locale\"), and the application has them from then on — event 3 of the root scope copies them into its field locale, \"<language> <timeZone>\". A later message tells them again only when they change; one value told alone changes that one and keeps the other.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": {
+        "requestId": 0,
+        "event": ["7b32e816a191:0:2"],
+        "storage": {},
+        "locale": { "language": "pt-BR", "timeZone": "America/Sao_Paulo" }
+      },
+      "expect": {
+        "requestId": 0,
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
+      }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:3"] },
+      "expect": { "requestId": 1, "scopes": [{ "#": "${counter}", "locale": "pt-BR America/Sao_Paulo" }] }
+    },
+    {
+      "send": { "requestId": 2, "event": ["${counter}:3"], "locale": { "language": "it-IT", "timeZone": "Europe/Rome" } },
+      "expect": { "requestId": 2, "scopes": [{ "#": "${counter}", "locale": "it-IT Europe/Rome" }] }
+    },
+    {
+      "send": { "requestId": 3, "event": ["${counter}:3"], "locale": { "language": "en-US" } },
+      "expect": { "requestId": 3, "scopes": [{ "#": "${counter}", "locale": "en-US Europe/Rome" }] }
+    }
+  ]
+}

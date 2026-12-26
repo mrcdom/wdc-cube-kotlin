@@ -1,12 +1,14 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
@@ -29,6 +31,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /**
  * The application: the presenters alive and the navigation in progress, over a place tree.
@@ -288,6 +294,19 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
+    /**
+     * Applies a report of a call off the turn ([Delivery.Progress.report]) in a turn of the actions: [apply] waits for
+     * the turn from off it ([startOffTurn]), as an answer does. A report counts in nothing a navigation waits for, and
+     * none is applied once the application is released.
+     */
+    internal fun deliverReport(apply: suspend () -> Unit) {
+        if (deliveriesStopped) return
+        startOffTurn {
+            if (deliveriesStopped) return@startOffTurn
+            runAction { apply() }
+        }
+    }
+
     /** Set by [release]: no call starts, and the ones started are cancelled. */
     @Volatile
     private var deliveriesStopped = false
@@ -335,14 +354,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     @Volatile
-    private var releaseListeners: List<(CubePresenter) -> Unit> = emptyList()
+    private var releaseListeners: List<(PresenterBase) -> Unit> = emptyList()
 
-    /** [listener] is told of each presenter released, by a navigation or by [release], after its own `release()`. */
-    internal fun whenPresenterReleased(listener: (CubePresenter) -> Unit) {
+    /**
+     * [listener] is told of each presenter released, by a navigation, by [release] or, for a child ([ChildPresenter]),
+     * by its owner or a failed navigation's undo, after its own `release()`.
+     */
+    internal fun whenPresenterReleased(listener: (PresenterBase) -> Unit) {
         withSlot { releaseListeners = releaseListeners + listener }
     }
 
-    internal fun presenterReleased(presenter: CubePresenter) {
+    internal fun presenterReleased(presenter: PresenterBase) {
         for (listener in releaseListeners) {
             try {
                 listener(presenter)
@@ -401,6 +423,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     open fun commitComputedState() {
         for (presenter in presenterMap.values) {
+            if (presenter is AbstractPresenter<*, *>) {
+                // its children's first (ChildPresenter), then its own
+                presenter.commitComputedStateWithChildren()
+                continue
+            }
             try {
                 presenter.commitComputedState()
             } catch (caught: Exception) {
@@ -417,8 +444,10 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
         for (presenterId in presenterIds) {
             val presenter = released.remove(presenterId)
-            if (presenter != null) {
-                (presenter as? AbstractPresenter<*, *>)?.markReleased()
+            if (presenter is AbstractPresenter<*, *>) {
+                // its children first, then itself
+                presenter.leave()
+            } else if (presenter != null) {
                 try {
                     presenter.release()
                 } catch (caught: Exception) {
@@ -428,12 +457,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
 
-        // the calls off the turn stop, wherever they were launched, and none starts after
+        // the calls off the turn stop, wherever they were launched, and none starts after. The maps are copied by
+        // walking them: a call that settles or ends meanwhile removes its entry without the slot, and `toList()`
+        // reads the size first, then fails when the entry it counted is gone
         val unsettled = withSlot {
             deliveriesStopped = true
-            settlesDue.values.toList()
+            settlesDue.values.toCollection(ArrayList())
         }
-        for (job in callsRunning.keys.toList()) job.cancel()
+        for (job in callsRunning.keys.toCollection(ArrayList())) job.cancel()
         offTurnScope.cancel()
         for (settle in unsettled) settle()
     }
@@ -558,6 +589,84 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     open fun updateHistory() {}
 
+    /** The next address published takes the place of the history's current entry; see [replaceHistoryEntry]. */
+    @Volatile
+    private var historyReplace = false
+
+    /**
+     * The next address the application publishes takes the place of the current entry of the history, instead of
+     * adding one: a form that saves and goes elsewhere, a dialog closed, a tab switched. A presenter calls it in an
+     * action before the address changes ([CubeKeys.flipReplacing] for a navigation); the address is published at the
+     * end of the action or of the navigation, a redirect inside it included. Where the host keeps no history, nothing.
+     */
+    fun replaceHistoryEntry() {
+        historyReplace = true
+    }
+
+    /**
+     * Whether the address being published takes the place of the current entry ([replaceHistoryEntry]), and forgets
+     * it: the host's [updateHistory] asks once per publication, whether the address changed or not.
+     */
+    fun takeHistoryReplace(): Boolean {
+        val replace = historyReplace
+        historyReplace = false
+        return replace
+    }
+
+    /**
+     * The language and the time zone the client told: a remote view's browser, the device of a local view.
+     * [ClientLocale.UNKNOWN] until it tells them. They are the client's input, for what it is shown.
+     */
+    @Volatile
+    var clientLocale: ClientLocale = ClientLocale.UNKNOWN
+        private set
+
+    /**
+     * What the client tells of its language and time zone (each value it leaves out is kept): when it changes,
+     * [clientLocaleChanged] runs. The value is compared, changed and told in one action of the application, so an
+     * action in progress never sees it change under it.
+     */
+    suspend fun setClientLocale(told: ClientLocale) {
+        runAction {
+            val previous = clientLocale
+            val next = told.or(previous)
+            if (next != previous) {
+                clientLocale = next
+                clientLocaleChanged(previous)
+            }
+        }
+    }
+
+    /** The client's language or time zone changed from [previous]: by default nothing happens. */
+    protected open suspend fun clientLocaleChanged(previous: ClientLocale) {}
+
+    @Volatile
+    private var fixedClock: Clock? = null
+
+    @Volatile
+    private var fixedTimeZone: TimeZone? = null
+
+    /** The clock of "now" for the presentation: the one [setClock] fixed, else the system's. */
+    val clock: Clock get() = fixedClock ?: Clock.System
+
+    /**
+     * The time zone of "today" for the presentation: the one [setClock] fixed, else the client's, or the system's when
+     * the client told none or one that is no zone.
+     */
+    val timeZone: TimeZone get() = fixedTimeZone ?: clientLocale.zoneOr(TimeZone.currentSystemDefault())
+
+    /** The day it is for the client: [clock]'s now, in [timeZone]. */
+    fun today(): LocalDate = clock.todayIn(timeZone)
+
+    /**
+     * Fixes the clock, and with it the time zone when given (a test's fixed instant and zone); `null` gives back the
+     * system's clock and the client's zone.
+     */
+    fun setClock(clock: Clock?, timeZone: TimeZone? = null) {
+        fixedClock = clock
+        fixedTimeZone = if (clock == null) null else timeZone
+    }
+
     private val inMemorySession by lazy { InMemoryClientStorage() }
     private val inMemoryPersistent by lazy { InMemoryClientStorage() }
 
@@ -579,6 +688,88 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     open fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         logger.error(message, e)
+    }
+
+    // :: The client's files
+
+    private class KeptFile(val file: ChosenFile, val content: suspend () -> ByteArray)
+
+    /** The files a local view kept for a presenter to read ([keepClientFile]), by their id. */
+    private val keptFiles = concurrentMutableMapOf<String, KeptFile>()
+
+    private val keptFileIds = AtomicLong(0L)
+
+    /**
+     * Keeps a file the user chose in a local view (Compose, a native view), for a presenter to read: the view sends
+     * the [ChosenFile] this answers in its event, as a remote client sends the ones it keeps. A file read whole is
+     * forgotten; one never read goes with the application.
+     */
+    fun keepClientFile(name: String, type: String?, size: Long, content: suspend () -> ByteArray): ChosenFile {
+        val file = ChosenFile("k${keptFileIds.incrementAndFetch()}", name, size, type ?: "")
+        keptFiles[file.id] = KeptFile(file, content)
+        return file
+    }
+
+    /**
+     * Asks for the content of a file the user chose ([ChosenFile]), at most [limit] bytes, and answers the call that
+     * waits for it: what a [Delivery] starts with, `photo.start(app.clientFile(file, max))`. The request goes at once
+     * — a remote client is asked in the answer to the message whose action asked — and the call, off the turn of the
+     * actions, waits for the content to come (a remote client sends it in pieces on its connection). The client
+     * forgets the file once it was read whole.
+     *
+     * The call fails with a [ClientFileException]: the file is larger than [limit] (by the size the client told, then
+     * by what it sends), the client cannot read it or no longer holds it, or this host takes no files.
+     */
+    fun clientFile(file: ChosenFile, limit: Long): suspend () -> ByteArray {
+        if (file.size > limit) {
+            return { throw ClientFileException(ClientFileException.Reason.TOO_LARGE, "${file.name}: ${file.size} bytes, more than $limit") }
+        }
+        val call = requestClientFile(file, limit, head = false)
+        return {
+            requireOffTurn()
+            val content = call()
+            if (content.size > limit) {
+                throw ClientFileException(ClientFileException.Reason.TOO_LARGE, "${file.name}: more than $limit bytes")
+            }
+            content
+        }
+    }
+
+    /**
+     * Asks for the first [bytes] bytes of a file the user chose, or all of it when it is shorter — to check what it is
+     * by its content before reading it whole — as [clientFile] asks for the whole. The client keeps the file.
+     */
+    fun clientFileHead(file: ChosenFile, bytes: Int): suspend () -> ByteArray {
+        val call = requestClientFile(file, bytes.toLong(), head = true)
+        return {
+            requireOffTurn()
+            val content = call()
+            if (content.size > bytes) content.copyOf(bytes) else content
+        }
+    }
+
+    /**
+     * Asks for the content of a file the user chose — at most [limit] bytes, or the first [limit] with [head] — and
+     * answers the call that waits for it; a file read whole is forgotten. By default, from the files a local view kept
+     * ([keepClientFile]); a remote host asks its client.
+     */
+    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray = {
+        val kept = (if (head) keptFiles[file.id] else keptFiles.remove(file.id))
+            ?: throw ClientFileException(ClientFileException.Reason.GONE, "${file.name}: not held")
+        try {
+            kept.content()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ClientFileException(ClientFileException.Reason.UNREADABLE, "${file.name}: ${e.message}")
+        }
+    }
+
+    private suspend fun requireOffTurn() {
+        val mark = currentCoroutineContext()[ActionInProgress]
+        check(mark?.app !== this || !mark.holdsTurn) {
+            "A client's file is waited for off the turn of the actions, in a Delivery"
+        }
     }
 
     /**

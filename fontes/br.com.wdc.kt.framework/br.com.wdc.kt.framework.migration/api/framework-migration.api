@@ -1,0 +1,56 @@
+public abstract interface class br/com/wdc/framework/migration/Migration {
+	public static final field Companion Lbr/com/wdc/framework/migration/Migration$Companion;
+	public fun getName ()Ljava/lang/String;
+	public abstract fun steps ()Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/migration/Migration$Companion {
+	public final fun step (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/migration/Migration$Step;
+}
+
+public final class br/com/wdc/framework/migration/Migration$DefaultImpls {
+	public static fun getName (Lbr/com/wdc/framework/migration/Migration;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/migration/Migration$Step {
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getWork ()Lkotlin/jvm/functions/Function0;
+}
+
+public final class br/com/wdc/framework/migration/MigrationLog {
+	public static final field Companion Lbr/com/wdc/framework/migration/MigrationLog$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/migration/MigrationLog;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/migration/MigrationLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/migration/MigrationLog;
+	public final fun create (Ljava/sql/Connection;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPrimaryKey ()Ljava/lang/String;
+	public final fun getSequence ()Ljava/lang/String;
+	public final fun getTable ()Ljava/lang/String;
+	public final fun getUniqueStep ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/migration/MigrationLog$Companion {
+	public final fun getDEFAULT ()Lbr/com/wdc/framework/migration/MigrationLog;
+	public final fun named (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/migration/MigrationLog;
+}
+
+public final class br/com/wdc/framework/migration/MigrationRunner {
+	public static final field Companion Lbr/com/wdc/framework/migration/MigrationRunner$Companion;
+	public fun <init> (Ljava/sql/Connection;Lbr/com/wdc/framework/migration/MigrationLog;)V
+	public synthetic fun <init> (Ljava/sql/Connection;Lbr/com/wdc/framework/migration/MigrationLog;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun executedSteps (Ljava/lang/String;)Ljava/util/Set;
+	public final fun run (Lbr/com/wdc/framework/migration/Migration;)Lbr/com/wdc/framework/migration/MigrationRunner;
+	public final fun run (Ljava/util/List;)Lbr/com/wdc/framework/migration/MigrationRunner;
+}
+
+public final class br/com/wdc/framework/migration/MigrationRunner$Companion {
+}
+

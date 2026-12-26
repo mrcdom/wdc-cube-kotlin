@@ -1,0 +1,65 @@
+{
+  "name": "wdc-cube-kotlin-remote-bridge-solid",
+  "version": "0.5.0",
+  "description": "Solid bindings for the client of the remote Cube MVP protocol",
+  "author": "Marcelo Domingos <WeDoCode Consultoria LTDA>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrcdom/wdc-cube-kotlin.git",
+    "directory": "fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.solid"
+  },
+  "homepage": "https://github.com/mrcdom/wdc-cube-kotlin/tree/main/fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.solid#readme",
+  "bugs": {
+    "url": "https://github.com/mrcdom/wdc-cube-kotlin/issues"
+  },
+  "keywords": [
+    "cube",
+    "wdc-cube",
+    "remote",
+    "solid",
+    "presenter",
+    "bridge"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter wdc-cube-kotlin-remote-bridge run build && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build && node ../scripts/copy-license.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings",
+    "test": "pnpm --filter wdc-cube-kotlin-remote-bridge run build && vitest run",
+    "typecheck": "tsc --noEmit -p . && tsc -p test"
+  },
+  "peerDependencies": {
+    "solid-js": "^2.0.5",
+    "wdc-cube-kotlin-remote-bridge": "^0.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxlint": "1.97.0",
+    "prettier": "^3.10.2",
+    "solid-js": "2.0.6",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wdc-cube-kotlin-remote-bridge": "workspace:*"
+  }
+}

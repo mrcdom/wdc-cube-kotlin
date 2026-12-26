@@ -11,11 +11,8 @@ import Typography from '@mui/material/Typography'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
-import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-remote-bridge-react'
-import {
-  PurchasesPanelEmitter,
-  type PurchasesPanelState,
-} from '@root/generated/contract/presenter/restricted/home/HomeScope'
+import { BaseViewClass, BasePanelClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { PurchasesPanelEmitter } from '@root/generated/contract/presenter/restricted/home/HomeScope'
 import type { PurchaseInfo } from '@root/generated/contract/presenter/restricted/home/structs/PurchaseInfo'
 import * as NumberUtils from '@root/utils/NumberUtils'
 import * as DateUtils from '@root/utils/DateUtils'
@@ -27,8 +24,7 @@ const ITEM_HEIGHT_PX = 76
 
 // :: View
 
-class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> {
-  readonly send = new PurchasesPanelEmitter(this)
+export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter> {
   totalPages!: number
   private resizeHandler: (() => void) | null = null
   private resizeTimer: number | null = null
@@ -141,8 +137,6 @@ class PurchasesPanelClass extends BaseViewClass<ViewProps, PurchasesPanelState> 
     this.emitPageChange((this.scope.page ?? 0) - 1)
   }
 }
-
-export default BaseViewClass.FC(PurchasesPanelClass, PurchasesPanelEmitter.CLASS_ID)
 
 // :: Internal - PurchaseItemRow
 

@@ -13,7 +13,7 @@
   "tags": [
     {
       "name": "product",
-      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
+      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price or of an image, which only the roles ADMIN and MANAGER may make."
     },
     {
       "name": "purchase",
@@ -1132,6 +1132,126 @@
         ]
       }
     },
+    "/products/{productId}/image": {
+      "put": {
+        "tags": [
+          "product"
+        ],
+        "summary": "Replaces the image of a product (roles ADMIN or MANAGER)",
+        "operationId": "ProductImageUpdate",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "description": "The product",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The new image",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done; no answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`product.INVALID_IMAGE`: The image must be a PNG or a JPEG of at most 2 MB.\n\n`api.INVALID_INPUT`: The request has an invalid value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`api.FORBIDDEN`: You may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`product.NOT_FOUND`: No such product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Something went wrong on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/purchases/{purchaseId}/receipt": {
       "get": {
         "tags": [
@@ -1610,6 +1730,17 @@
             "description": "In US dollars: more than zero, at most 1000000, in whole cents",
             "minimum": 0.01,
             "maximum": 1000000
+          }
+        }
+      },
+      "NewImage": {
+        "type": "object",
+        "description": "A product's new image",
+        "properties": {
+          "image": {
+            "type": "string",
+            "format": "byte",
+            "description": "A PNG or a JPEG of at most 2 MB (Base64)"
           }
         }
       },

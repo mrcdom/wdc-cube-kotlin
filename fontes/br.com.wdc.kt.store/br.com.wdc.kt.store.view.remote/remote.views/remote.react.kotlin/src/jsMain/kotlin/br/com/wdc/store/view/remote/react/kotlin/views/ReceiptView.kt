@@ -1,6 +1,7 @@
 package br.com.wdc.store.view.remote.react.kotlin.views
 
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
+import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
@@ -11,6 +12,7 @@ import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import mui.icons.material.ArrowBack
 import mui.icons.material.CheckCircle
+import mui.icons.material.Download
 import mui.icons.material.Receipt
 import mui.material.Box
 import mui.material.Button
@@ -30,12 +32,16 @@ import react.FC
 import react.Key
 import react.ReactNode
 import react.create
+import react.useRequired
 import web.cssom.*
+import web.dom.ElementId
 
 /** A purchase's receipt; right after buying, with the success banner (`notifySuccess`). */
 val ReceiptView = FC<RemoteViewProps> { props ->
     val (state, send) = useReceiptScope(props)
     val receipt = state.receipt
+    // once per file: a receipt asked for is saved
+    useRequired(RemoteViewsContext).bridge.saveDownload(state.download?.scope)
     val muted = StoreColors.OnSurfaceVariant.unsafeCast<Color>()
     val priceColor = StoreColors.PriceColor.unsafeCast<Color>()
     val medium = integer(StoreTokens.FontWeight.Medium).unsafeCast<FontWeight>()
@@ -200,7 +206,15 @@ val ReceiptView = FC<RemoteViewProps> { props ->
 
                 Stack {
                     direction = responsive(StackDirection.row)
-                    sx { justifyContent = JustifyContent.flexEnd }
+                    sx { justifyContent = JustifyContent.spaceBetween }
+                    Button {
+                        id = ElementId("receipt-download")
+                        variant = ButtonVariant.outlined
+                        startIcon = Download.create()
+                        onClick = { send.onDownload() }
+                        sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
+                        +messages.receiptDownload()
+                    }
                     Button {
                         variant = ButtonVariant.contained
                         startIcon = ArrowBack.create()

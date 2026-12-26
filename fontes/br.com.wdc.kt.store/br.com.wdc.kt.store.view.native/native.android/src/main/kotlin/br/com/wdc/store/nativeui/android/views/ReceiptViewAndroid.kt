@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android.views
 
+import br.com.wdc.store.i18n.receiptDownload
 import br.com.wdc.store.i18n.cartContinueShopping
 import br.com.wdc.store.i18n.cartTotal
 import br.com.wdc.store.i18n.receiptPrice
@@ -21,6 +22,9 @@ import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
+import br.com.wdc.store.nativeui.android.toolkit.AndroidFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope) : AbstractViewAndroid<ReceiptScope>("receipt-view", app, scope) {
 
@@ -167,6 +171,20 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
                     // Back button (right-aligned)
                     hStack {
                         flexSpacer()
+                        button(messages.receiptDownload()) {
+                            textSize = 15f
+                            setTextColor(StoreColors.Primary)
+                            background = StoreStyles.borderPill(StoreColors.Primary, Dimens.radiusMd * density)
+                            val padH = (20 * density).toInt()
+                            val padV = (Dimens.spacingSm * density).toInt()
+                            setPadding(padH, padV, padH, padV)
+                            (layoutParams as LinearLayout.LayoutParams).apply {
+                                width = ViewGroup.LayoutParams.WRAP_CONTENT
+                                height = (48 * density).toInt()
+                                marginEnd = (Dimens.spacingMd * density).toInt()
+                            }
+                            setOnClickListener { safeAction("download") { scope.onDownload() } }
+                        }
                         button(messages.cartContinueShopping()) {
                             textSize = 15f
                             setTextColor(android.graphics.Color.WHITE)
@@ -192,6 +210,14 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
 
     override fun doUpdate() {
         val receipt = scope.receipt
+
+        // The receipt file, taken while drawing (a one-time notice) and saved
+        val download = scope.download
+        // emptied only while it holds what was read: one the presenter offers meanwhile is saved at the next drawing
+        if (download != null && scope.download === download) {
+            scope.setSilently(scope::download, null)
+            app.presenterScope.launch(Dispatchers.Default) { safeAction("download") { AndroidFiles.save(download) } }
+        }
 
         // Success banner
         if (scope.notifySuccess && !successShown) {

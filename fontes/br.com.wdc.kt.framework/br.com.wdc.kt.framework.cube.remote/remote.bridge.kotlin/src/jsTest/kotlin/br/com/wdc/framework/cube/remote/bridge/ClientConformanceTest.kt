@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.browser.window
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -38,7 +39,23 @@ class ClientConformanceTest {
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
-            FakeWebSocket.prototype.send = function (text) { this.sent.push(text); };
+            // a file's piece goes as {binary: {header, base64}}: the header parsed, the bytes in Base64 (none when it
+            // carries no bytes)
+            FakeWebSocket.prototype.send = function (data) {
+                if (typeof data !== 'string') {
+                    var bytes = new Uint8Array(data);
+                    var length = new DataView(data).getUint32(0);
+                    var frame = { header: JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length))) };
+                    var piece = bytes.subarray(4 + length);
+                    if (piece.length > 0) {
+                        var text = '';
+                        for (var i = 0; i < piece.length; i++) text += String.fromCharCode(piece[i]);
+                        frame.base64 = btoa(text);
+                    }
+                    data = JSON.stringify({ binary: frame });
+                }
+                this.sent.push(data);
+            };
             FakeWebSocket.prototype.close = function () {
                 var me = this;
                 if (this.readyState === 3) return;
@@ -119,14 +136,33 @@ class ClientConformanceTest {
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
 
+    /**
+     * A browser does not say which of its entries it is at: the page counts them itself, one more for each new entry
+     * (`pushState`, or an address set), one less for each Back. Installed once.
+     */
+    private fun countHistoryMoves() {
+        js(
+            "(function () { if (window.__historyIndex !== undefined) return; window.__historyIndex = 0;" +
+                " var h = window.history; var push = h.pushState.bind(h); var back = h.back.bind(h);" +
+                " h.pushState = function (s, u, url) { window.__historyIndex++; return push(s, u, url) };" +
+                " h.back = function () { window.__historyIndex--; return back() } })()",
+        )
+    }
+
+    private fun historyIndex(): Int = (js("window.__historyIndex") as Number).toInt()
+
     private suspend fun runFixture(fixture: dynamic) {
         val matcher = FixtureMatcher()
         var bridge: RemoteBridge? = null
         var seen = 0
         var reloaded = false
 
-        // the browser's entries when the fixture's page started
+        // the browser's entries when the fixture's page started, and the one it was at
         var historyBase = 0
+        var historyIndexBase = 0
+        // the browser's language and time zone, as the fixture gives them
+        var localeNow = ClientLocale.UNKNOWN
+        countHistoryMoves()
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
         js("localStorage.clear()")
@@ -150,8 +186,12 @@ class ClientConformanceTest {
                         val channelCrypto = if (step.start.keyPairFails != true) crypto else object : ChannelCrypto by crypto {
                             override suspend fun newKeyAgreement(): KeyAgreement = throw IllegalStateException("no key pair")
                         }
+                        // the browser's language and time zone: none, unless the fixture gives them
+                        val told = step.start.locale
+                        localeNow = if (told == undefined) ClientLocale.UNKNOWN else ClientLocale(told.language as String?, told.timeZone as String?)
                         bridge = RemoteBridge("", channelCrypto).also {
                             it.reloadPage = { reloaded = true }
+                            it.locale = { localeNow }
                             // what the page kept before it started
                             val kept = step.start.kept
                             if (kept != undefined) {
@@ -170,6 +210,7 @@ class ClientConformanceTest {
                         if (socketCount() == before) fail("the client opened no socket")
                         seen = 0
                         historyBase = window.history.length
+                        historyIndexBase = historyIndex()
                     }
                     step.expectSent != undefined -> {
                         val message = storagePlain(bridge!!, nextSent(seen) { seen = it })
@@ -203,6 +244,21 @@ class ClientConformanceTest {
                         fieldName = step.setField.name as String,
                         fieldValue = step.setField.value,
                     )
+                    step.chooseFiles != undefined -> {
+                        // the user chooses files: the page keeps them and the event's form data tells the host what
+                        // they are
+                        val files = step.chooseFiles.files.unsafeCast<Array<dynamic>>().map { file ->
+                            val name = file.name
+                            val type = file.type ?: ""
+                            val bytes = Base64.decode(file.base64 as String)
+                            js("new File([new Uint8Array(bytes)], name, { type: type })").unsafeCast<org.w3c.files.Blob>()
+                        }
+                        bridge!!.setFormField(
+                            vsid = matcher.substitute(step.chooseFiles.vsid) as String,
+                            fieldName = step.chooseFiles.name as String,
+                            fieldValue = bridge!!.chooseFiles(files),
+                        )
+                    }
                     step.fire != undefined -> bridge!!.submit(step.fire.vsid as String, (step.fire.event as Number).toInt())
                     step.expectScope != undefined -> {
                         val vsid = matcher.substitute(step.expectScope.vsid) as String
@@ -246,6 +302,13 @@ class ClientConformanceTest {
                         if (entries != (step.expectAddress.entries as Number).toInt()) {
                             fail("expected ${step.expectAddress.entries} entries added, were $entries")
                         }
+                        val at = step.expectAddress.at
+                        if (at != undefined && historyIndex() - historyIndexBase != (at as Number).toInt()) {
+                            fail("expected the entry ${step.expectAddress.at}, was ${historyIndex() - historyIndexBase}")
+                        }
+                    }
+                    step.setLocale != undefined -> {
+                        localeNow = ClientLocale(step.setLocale.language as String?, step.setLocale.timeZone as String?)
                     }
                     step.back != undefined -> {
                         val from = window.location.hash

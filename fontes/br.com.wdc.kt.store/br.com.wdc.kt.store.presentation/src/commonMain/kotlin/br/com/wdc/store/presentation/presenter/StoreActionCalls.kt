@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -57,6 +58,15 @@ suspend fun StoreApplication.changePrice(productId: Long, price: Double): Produc
         throw caught
     }
     return ProductInfo.of(outcome.product)
+}
+
+/**
+ * Replaces the image of a product with [image]. Only a user holding one of [ProductImageUpdate.ROLES] may: anyone
+ * else is refused with an [ApiException] `api.FORBIDDEN`. The server judges the bytes (`product.INVALID_IMAGE`), and a
+ * product that does not exist is `product.NOT_FOUND`.
+ */
+suspend fun StoreApplication.changeImage(productId: Long, image: ByteArray) {
+    call(ProductImageUpdate(productId, image))
 }
 
 /** The products by name, without their descriptions. */

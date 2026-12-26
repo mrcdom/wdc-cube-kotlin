@@ -3,6 +3,7 @@ package br.com.wdc.framework.api.server
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
@@ -44,16 +45,30 @@ class ApiInvoker<P : Any>(
     /** [ApiRegistry.requireExactly] of the registry: what is served is what is done. */
     fun requireExactly(declared: Collection<ActionContract<*, *, *>>) = registry.requireExactly(declared)
 
+    /** What makes the language and the time zone of each call from what its client tells: [ApiLocales.DEFAULT] until set. */
+    @Volatile
+    var locales: ApiLocales = ApiLocales.DEFAULT
+
     /** What an action answered: its body, the headers its implementation added, and the time it took. */
     class Answer(val body: Any?, val headers: Map<String, String>, val time: Duration)
 
-    suspend fun invoke(contract: ActionContract<*, *, *>, action: Any?, caller: P?, clientAddress: String?): Answer {
+    /**
+     * Does [action] for [caller]. [told] is the language and time zone the client told (`Accept-Language` and
+     * [Api.TIME_ZONE_HEADER] over REST); [locales] makes the call's of them.
+     */
+    suspend fun invoke(
+        contract: ActionContract<*, *, *>,
+        action: Any?,
+        caller: P?,
+        clientAddress: String?,
+        told: ClientLocale = ClientLocale.UNKNOWN,
+    ): Answer {
         val entry = registry.entry(contract)
         val start = TimeSource.Monotonic.markNow()
         if (!contract.public && caller == null) {
             throw ApiException(Api.Error.SESSION_EXPIRED)
         }
-        val context = ApiContext(if (contract.public) null else caller, clientAddress)
+        val context = ApiContext(if (contract.public) null else caller, clientAddress, locales, told)
         val body = try {
             // the service read here, inside: one that cannot be had is a failure of the call like any other
             val service = if (contract.method.isWrite && !entry.ownTransactions) transactions() else null

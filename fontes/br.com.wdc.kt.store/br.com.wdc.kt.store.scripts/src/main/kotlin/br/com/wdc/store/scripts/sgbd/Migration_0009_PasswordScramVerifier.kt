@@ -1,5 +1,6 @@
 package br.com.wdc.store.scripts.sgbd
 
+import br.com.wdc.framework.migration.Migration
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.api.security.ScramVerifier
 import java.sql.Connection

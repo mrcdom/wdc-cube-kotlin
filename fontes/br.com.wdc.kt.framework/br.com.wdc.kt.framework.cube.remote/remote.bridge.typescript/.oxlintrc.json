@@ -8,7 +8,7 @@
     "browser": true,
     "es2024": true
   },
-  "ignorePatterns": ["lib/", "dist/", "node_modules/", ".parcel-cache/", "coverage/"],
+  "ignorePatterns": ["lib/", "dist/", "node_modules/", "coverage/"],
   "rules": {
     "prefer-const": "error",
     "no-var": "error",

@@ -2,15 +2,15 @@
 
 TypeScript client of the **remote Cube MVP** protocol: the browser side of the remote backend ([`framework-cube-remote-backend`](../remote.backend/)). The presenters run on the server; this package connects to it over WebSocket, does the security handshake, keeps the scopes the server publishes (each presenter's view state, serialized), follows the history, and sends the views' events and form fields back.
 
-It depends on no UI technology: it never draws anything. Painting a scope is the job of a technology binding on top of it — [`wdc-cube-remote-bridge-react`](../remote.bridge.typescript.react/) for React — or of a shell that talks to it directly. It knows nothing about any application either: which views exist and how they look belong to the shell (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The same protocol has a Kotlin/JS client, [`framework-cube-remote-bridge`](../remote.bridge.kotlin/).
+It depends on no UI technology: it never draws anything. Painting a scope is the job of a technology binding on top of it — [`wdc-cube-kotlin-remote-bridge-react`](../remote.bridge.typescript.react/) for React — or of a shell that talks to it directly. It knows nothing about any application either: which views exist and how they look belong to the shell (in this repository, the WDC Store client, [`remote.react.typescript`](../../../br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/)). The same protocol has a Kotlin/JS client, [`framework-cube-remote-bridge`](../remote.bridge.kotlin/).
 
-The package name is `wdc-cube-remote-bridge`, on npm from 0.5.0, with the framework's version (it speaks to that version's remote backend):
+The package name is `wdc-cube-kotlin-remote-bridge`, on npm from 0.6.0 (up to 0.5.0 it was `wdc-cube-remote-bridge`), with the framework's version (it speaks to that version's remote backend):
 
 ```bash
-npm install wdc-cube-remote-bridge
+npm install wdc-cube-kotlin-remote-bridge
 ```
 
-It ships as ES modules with their types (`lib/`, built from `src/` by `npm run build`). Its only dependencies are the `@noble` packages: it follows the browser's Back and Forward through the browser's `popstate`, with no history library. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
+It ships as ES modules with their types (`lib/`, built from `src/` by `pnpm run build`). Its only dependencies are the `@noble` packages: it follows the browser's Back and Forward through the browser's `popstate`, with no history library. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
 
 ## Structure
 
@@ -38,19 +38,20 @@ src/
 test/
   browserGlobals.ts       # The few browser globals the bridge reads, for running it in Node
   remoteHost.ts           # The host's end of a fake connection, and its half of the cryptography
+  ClientRunner.ts         # Runs a client fixture's steps against a page's bridge; the Solid bindings' test runs one too
   conformance.test.ts     # The shared client fixtures, with each channel cryptography
   coreWithoutReact.test.ts # The entry and what it imports import no React
 ```
 
 ## Integrating it
 
-It has no peer dependency. Its only runtime dependencies, the `@noble` packages, resolve from its own `node_modules` (`npm ci` in its folder), which also hold its tools for building, testing and linting. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it.
+It has no peer dependency. Its only runtime dependencies, the `@noble` packages, resolve from its own `node_modules` (the workspace's install, `pnpm install` in `fontes/`), which also hold its tools for building, testing and linting. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it.
 
-`package.json` of the shell (Parcel):
+`vite.config.mts` of the shell (Vite):
 
-```json
-"alias": {
-  "wdc-cube-remote-bridge": "<path to this folder>/src/index.ts"
+```ts
+resolve: {
+  alias: [{ find: /^wdc-cube-kotlin-remote-bridge$/, replacement: '<path to this folder>/src/index.ts' }],
 }
 ```
 
@@ -58,18 +59,18 @@ It has no peer dependency. Its only runtime dependencies, the `@noble` packages,
 
 ```jsonc
 "paths": {
-  "wdc-cube-remote-bridge": ["<path to this folder>/src/index.ts"]
+  "wdc-cube-kotlin-remote-bridge": ["<path to this folder>/src/index.ts"]
 }
 ```
 
-A shell that uses a technology binding declares this package's alias too: the binding imports it as `wdc-cube-remote-bridge`.
+A shell that uses a technology binding declares this package's alias too: the binding imports it as `wdc-cube-kotlin-remote-bridge`.
 
 ## Writing a binding for a UI library
 
 A binding (or a shell) creates **one** `ScopeCoordinator` per page and drives it:
 
 ```ts
-import { ScopeCoordinator, BROWSER_VSID, type BrowserScope } from 'wdc-cube-remote-bridge'
+import { ScopeCoordinator, BROWSER_VSID, type BrowserScope } from 'wdc-cube-kotlin-remote-bridge'
 
 // What the page keeps for the application goes under this prefix, apart from another page's on the same origin.
 const coordinator = new ScopeCoordinator('my-app:')
@@ -114,9 +115,11 @@ The view's lifecycle on the client:
 | `baseWebSocketUrl` | The WebSocket base URL |
 | `outdated` | Whether the page stopped: the host refused its protocol version (or, twice, its session id), another connection took the session over, or the browser cannot make the key pair. Nothing more is sent, and the alert's OK reloads the page |
 | `stop(reason)` | Stops the page (`StopReason`: `'outdated'`, `'takenOver'` or `'insecure'`): no more requests, no reconnection, and the browser's alert shows the text of that reason |
+| `chooseFiles(files)` / `onFileProgress(listener)` | Keeps the files the user chose (`File` or `Blob`) and returns what an event sends of them (`ChosenFile`: `{id, name, size, type}`) / tells how each file the host reads goes out (`FileProgress`), returning what stops telling it. The React and Solid bindings expose both |
+| `downloadUrl(download)` / `saveDownload(download)` | The address a download in a scope is fetched at, or `null` / saves it, or opens it when it is `inline`, once however often the view draws it |
 | `decipherStorageDelta(delta)` / `storeDeciphered(entries)` / `applyStorageDelta(delta)` | What the host changed in the page's storage: deciphered with the key of the socket it came on (`DecipheredStorageEntry`), then kept in order; or both at once |
 
-Also exported: `ViewBinding` (`getId()`, `getScope()`, `setScope(scope)`, `forceUpdate`), `PATCH` (the field `"~"` that marks a scope as a patch), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), the browser view's event codes `ON_START`, `ON_HISTORY_CHANGE`, `ON_ALERT_OK` and `ON_KEEP_ALIVE`, `CLIENT_ALERT_ID`, `PROTOCOL_VERSION`, the default texts `OUTDATED_MESSAGE`, `TAKEN_OVER_MESSAGE` and `INSECURE_MESSAGE`, the bridge's own keys of `sessionStorage` (`SESSION_ID_KEY`, `RELOADED_KEY`, `BRIDGE_SESSION_KEYS`), and the types `BridgeOptions`, `StopReason`, `DecipheredStorageEntry`, `BrowserAlert`, `BrowserScope`, `FormMapType`, `ViewGarbageCollector` and `ClientStorage`.
+Also exported: `ViewBinding` (`getId()`, `getScope()`, `setScope(scope)`, `forceUpdate`), `PATCH` (the field `"~"` that marks a scope as a patch), `DataSecurity`, `BROWSER_VID` and `BROWSER_VSID` (the browser view, instance 0, root of every screen), the browser view's event codes `ON_START`, `ON_HISTORY_CHANGE`, `ON_ALERT_OK` and `ON_KEEP_ALIVE`, `CLIENT_ALERT_ID`, `PROTOCOL_VERSION`, the default texts `OUTDATED_MESSAGE`, `TAKEN_OVER_MESSAGE` and `INSECURE_MESSAGE`, the bridge's own keys of `sessionStorage` (`SESSION_ID_KEY`, `RELOADED_KEY`, `BRIDGE_SESSION_KEYS`), and the types `BridgeOptions`, `StopReason`, `DecipheredStorageEntry`, `BrowserAlert`, `BrowserScope`, `FormMapType`, `ViewGarbageCollector` and `ClientStorage`; for files, `ClientFiles`, `FILE_PIECE`, `fileFrame` and the types `ChosenFile`, `FileRequest`, `FileProgress` and `DownloadValue`.
 
 ## Protocol
 
@@ -126,6 +129,7 @@ Also exported: `ViewBinding` (`getId()`, `getScope()`, `setScope(scope)`, `force
 - Each response carries the last processed `requestId` and, once the host has an address, the current `uri` (written to the hash), the `scopes` (one per view, by id) and the `releasedViews` (views the server let go of, applied after the scopes).
 - A response with `pending: true` (a load the screen waits for is still on its way) and a `uri` (it follows a step of the user's) is held, with the ones after it, and the page stays busy (`submitting`); they are drawn together, in order, when one without `pending: true` comes, after `PENDING_HOLD_MS` (1 s), or when the socket fails or closes. A load that only completes the screen is complementary and makes the host say nothing, so its response is drawn at once (ADR 0055). The request ids, the queue and the handshake are dealt with as each response arrives, held or not.
 - **What the page keeps** goes to the host in the first message after each handshake — the requests that waited, or a keep-alive when none did, so that it always goes — as `storage`: `{"session": {…}, "persistent": {…}, "persistent-secure": {…}}`, the entries of `sessionStore`, `persistentStore` and `persistentStore.secure`, each value ciphered with the key of the socket it goes on; a scope with nothing kept is left out, and the field too when nothing is kept. Never in the hello. The host starts the session with that message: the answer to a session's first hello brings only its key and version, and the answer to the first message brings the address and the screen. A response may carry a `storage` of the same shape, what the host changed: each value is deciphered with the key of the socket it came on and kept, in order; `null` removes the key, and a value that does not decipher is refused (with a warning in the console).
+- **Files.** A view hands the files the user chose to its emitter's sender (a `File` or a `Blob`): the coordinator keeps them (`chooseFiles`), and the event's form data says what they are, `{"id", "name", "size", "type"}`. When the host asks for one (`"fileRequests"`: `{"request", "id", "limit", "head"?}`), the coordinator answers at once, also while it holds a message, in binary frames on the same socket: four bytes (big-endian) with the length of a JSON header, the header (`{"request", "last"}`, or `{"request", "failed"}` with `tooLarge`, `unreadable` or `gone`), then a piece of at most 32 KiB (`FILE_PIECE`). A file sent whole is forgotten. A download in a scope (`{"name", "type", "url", "inline"?}`) is fetched at its `url`, relative to the session's dispatcher address (`downloadUrl`), for an hour.
 - A scope field ending in `ViewId` references a child view, and one ending in `ViewIds` a list of them. A view goes only when the server releases it, and, if it is on screen, once it leaves the screen.
 - Browser view events: `-1` start (with `p.path`, `ON_START`), `-2` history change (`ON_HISTORY_CHANGE`), `2` keep-alive (every 15 s, and when the page becomes visible again; `ON_KEEP_ALIVE`), and `1` the alert's OK (`ON_ALERT_OK`), which the shell sends; a stopped page reloads on it. The other events of the browser view are the shell's.
 - The browser scope (`BrowserScope`) carries the content view (`contentViewId`), the alert, the reconnection state (`error`) and the activity flag (`submitting`); the client updates the last two itself.
@@ -142,9 +146,9 @@ The full specification, and the shared fixtures, are in [conformance/](../confor
 
 ## Tests
 
-`npm ci && npm test` runs, in Node (Vitest, with the few browser globals the bridge reads, `browserGlobals.ts`, and a fake WebSocket), the shared client fixtures of [conformance/client](../conformance/client/) against this client, once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only). It also runs the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`), the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`), and a check that the entry and what it imports import no React (`coreWithoutReact`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
+In this repository the package is part of the pnpm workspace (`fontes/pnpm-workspace.yaml`; `pnpm install` in `fontes/` installs it). `pnpm test` runs, in Node (Vitest, with the few browser globals the bridge reads, `browserGlobals.ts`, and a fake WebSocket), the shared client fixtures of [conformance/client](../conformance/client/) against this client, once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only). It also runs the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`), the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`), and a check that the entry and what it imports import no React (`coreWithoutReact`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
 
-Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run lint` (Oxlint), `npm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and the React bindings, installs them in a folder outside the repository, type-checks a consumer against the published types and imports both in Node.
+Other commands: `pnpm run build` (compiles `src/` to `lib/`), `pnpm run typecheck` (`tsc` over `src/`, then over the tests with Node's types, `test/tsconfig.json`), `pnpm run lint` (Oxlint), `pnpm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and its React and Solid bindings with pnpm, installs them with npm in a folder outside the repository, type-checks a consumer against the published types and imports the three in Node.
 
 ## Security
 

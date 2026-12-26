@@ -7,19 +7,29 @@ public final class br/com/wdc/framework/api/server/ApiCallerKt {
 }
 
 public final class br/com/wdc/framework/api/server/ApiContext {
-	public fun <init> (Ljava/lang/Object;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/api/server/ApiLocales;Lbr/com/wdc/framework/commons/locale/ClientLocale;)V
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAnswerHeaders ()Ljava/util/Map;
 	public final fun getCaller ()Ljava/lang/Object;
 	public final fun getClientAddress ()Ljava/lang/String;
+	public final fun getClock ()Lkotlin/time/Clock;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun getZone ()Lkotlinx/datetime/TimeZone;
 	public final fun header (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun requireCaller ()Ljava/lang/Object;
+	public final fun today ()Lkotlinx/datetime/LocalDate;
 }
 
 public final class br/com/wdc/framework/api/server/ApiInvoker {
 	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
 	public final fun getContracts ()Ljava/util/List;
-	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getLocales ()Lbr/com/wdc/framework/api/server/ApiLocales;
+	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lbr/com/wdc/framework/api/server/ApiInvoker;Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun requireExactly (Ljava/util/Collection;)V
+	public final fun setLocales (Lbr/com/wdc/framework/api/server/ApiLocales;)V
 }
 
 public final class br/com/wdc/framework/api/server/ApiInvoker$Answer {
@@ -27,6 +37,22 @@ public final class br/com/wdc/framework/api/server/ApiInvoker$Answer {
 	public final fun getBody ()Ljava/lang/Object;
 	public final fun getHeaders ()Ljava/util/Map;
 	public final fun getTime-UwyO8pc ()J
+}
+
+public final class br/com/wdc/framework/api/server/ApiLocales {
+	public static final field Companion Lbr/com/wdc/framework/api/server/ApiLocales$Companion;
+	public final fun getClock ()Lkotlin/time/Clock;
+	public final fun getDefaultZone ()Lkotlinx/datetime/TimeZone;
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun resolve (Lbr/com/wdc/framework/commons/locale/ClientLocale;)Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun withClock (Lkotlin/time/Clock;)Lbr/com/wdc/framework/api/server/ApiLocales;
+	public final fun withTimeZone (Lkotlinx/datetime/TimeZone;)Lbr/com/wdc/framework/api/server/ApiLocales;
+}
+
+public final class br/com/wdc/framework/api/server/ApiLocales$Companion {
+	public final fun getDEFAULT ()Lbr/com/wdc/framework/api/server/ApiLocales;
+	public final fun of (Ljava/lang/String;[Ljava/lang/String;)Lbr/com/wdc/framework/api/server/ApiLocales;
+	public final fun parseAcceptLanguage (Ljava/lang/String;)Ljava/util/List;
 }
 
 public final class br/com/wdc/framework/api/server/ApiRegistry {
@@ -43,8 +69,8 @@ public final class br/com/wdc/framework/api/server/DatabaseOutage {
 }
 
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

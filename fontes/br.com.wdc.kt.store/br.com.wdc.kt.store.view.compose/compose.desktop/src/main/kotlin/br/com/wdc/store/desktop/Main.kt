@@ -1,5 +1,6 @@
 package br.com.wdc.store.desktop
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,7 +37,7 @@ fun main() {
 
     val baseUrl = System.getProperty("baseUrl", "http://localhost:8080")
     lateinit var app: DesktopStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     // Set macOS Dock icon
     try {
@@ -53,7 +54,10 @@ fun main() {
     ViewUpdateScheduler.initialize { app }
     // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
     // and the window, shown right away, repaints when it arrives
-    app.launchNavigation { RootKeys(app).flip() }
+    app.launchNavigation {
+        app.useDeviceLocale(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
+        RootKeys(app).flip()
+    }
 
     // however the process ends (the window closed, Cmd+Q, a signal), the application is released, its session ends on
     // the server (the persistent sign-in stays for the next run), and the process waits a little for that sign-out
@@ -88,12 +92,12 @@ private class DesktopStoreApplication(override val actions: ActionRunner) : Stor
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     PlatformConfig.baseUrl = baseUrl
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(DesktopScheduledExecutor())
 
     val transport = OkHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, JceCryptoProvider(), session)
+    return StoreApiClient.connect(transport, JceCryptoProvider(), session, locale)
 }
