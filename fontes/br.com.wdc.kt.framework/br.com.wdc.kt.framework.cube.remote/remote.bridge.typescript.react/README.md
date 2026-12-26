@@ -30,13 +30,16 @@ vitest.config.ts   # jsdom
 
 From source (as the WDC Store client does), the package's own `node_modules` are only for building and linting it. Its runtime dependencies are **peer dependencies**: `react`, and the protocol client `wdc-cube-kotlin-remote-bridge`. React resolves in the shell, and the protocol client's own dependencies in its folder. Because the packages' files live outside the shell's folder, both the bundler and TypeScript must be told where to find them and where their peer dependencies are.
 
-`package.json` of the shell (Parcel):
+`vite.config.mts` of the shell (Vite):
 
-```json
-"alias": {
-  "wdc-cube-kotlin-remote-bridge-react": "<path to this folder>/src/index.tsx",
-  "wdc-cube-kotlin-remote-bridge": "<path to remote.bridge.typescript>/src/index.ts",
-  "react": "./node_modules/react"
+```ts
+resolve: {
+  alias: [
+    { find: /^wdc-cube-kotlin-remote-bridge-react$/, replacement: '<path to this folder>/src/index.tsx' },
+    { find: /^wdc-cube-kotlin-remote-bridge$/, replacement: '<path to remote.bridge.typescript>/src/index.ts' },
+  ],
+  // React from the shell's node_modules, one copy in the bundle
+  dedupe: ['react', 'react-dom'],
 }
 ```
 

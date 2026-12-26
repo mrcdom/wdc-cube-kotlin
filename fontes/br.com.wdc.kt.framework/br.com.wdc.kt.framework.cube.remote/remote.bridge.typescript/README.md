@@ -47,11 +47,11 @@ test/
 
 It has no peer dependency. Its only runtime dependencies, the `@noble` packages, resolve from its own `node_modules` (`npm ci` in its folder), which also hold its tools for building, testing and linting. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it.
 
-`package.json` of the shell (Parcel):
+`vite.config.mts` of the shell (Vite):
 
-```json
-"alias": {
-  "wdc-cube-kotlin-remote-bridge": "<path to this folder>/src/index.ts"
+```ts
+resolve: {
+  alias: [{ find: /^wdc-cube-kotlin-remote-bridge$/, replacement: '<path to this folder>/src/index.ts' }],
 }
 ```
 

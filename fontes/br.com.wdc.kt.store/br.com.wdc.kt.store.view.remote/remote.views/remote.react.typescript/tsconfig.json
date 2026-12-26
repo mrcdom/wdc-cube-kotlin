@@ -17,9 +17,10 @@
       "wdc-cube-kotlin-remote-bridge": [
         "../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/src/index.ts"
       ],
-      // The bridge packages' peer dependencies resolve to this client's (the bridge's own node_modules, which postinstall
-      // makes, holds only its @noble packages and its tools).
+      // The bridge packages' peer dependencies resolve to this client's (the bridge's own node_modules holds only its
+      // @noble packages and its tools); the same aliases as Vite's (vite.config.mts).
       "react": ["./node_modules/@types/react"]
     }
-  }
+  },
+  "include": ["src"]
 }

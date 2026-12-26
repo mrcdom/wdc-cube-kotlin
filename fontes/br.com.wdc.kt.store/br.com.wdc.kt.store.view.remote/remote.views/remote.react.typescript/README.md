@@ -9,12 +9,12 @@ See the [architecture documentation](../../../../../docs/architecture-react.md) 
 | Technology | Version | Purpose |
 |-----------|--------|------------|
 | React | 19 | Reactive UI |
-| TypeScript | ES2024 target | Static typing (no `typescript` dependency: Parcel compiles it) |
+| TypeScript | 7.1 (ES2024 target) | Static typing; `tsc` checks the types (`npm run typecheck`), Vite compiles |
 | MUI (Material UI) | 9 | Visual components |
 | Emotion | 11 | CSS-in-JS (MUI engine) |
-| Parcel | 2.13.3 | Bundler |
-| Prettier | 3.10.1 | Code formatting |
-| Oxlint | 1.93.0 | Linting |
+| Vite | 8.4 | Bundler (`vite.config.mts`) |
+| Prettier | 3.10 | Code formatting |
+| Oxlint | 1.97 | Linting |
 
 The protocol client (coordinator, WebSocket, security handshake, view bindings) is the framework package [`wdc-cube-kotlin-remote-bridge`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript/), and its React bindings (the `bridge` object, the hooks, the view base classes) are [`wdc-cube-kotlin-remote-bridge-react`](../../../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react/); both are imported from source through aliases. This client supplies the views, the theme and the texts.
 
@@ -105,18 +105,18 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 
 - `@root/*` maps to `./src/scripts/*`.
 - `wdc-cube-kotlin-remote-bridge` and `wdc-cube-kotlin-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
-- `react` maps to this client's `node_modules`: the bridge packages' files, outside this folder, resolve their peer dependency here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
+- `react` and `react-dom` resolve from this client's `node_modules` (Vite's `dedupe`): the bridge packages' files, outside this folder, take their peer dependency from here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
 
 ```typescript
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import * as NumberUtils from '@root/utils/NumberUtils'
 ```
 
-Configured in `package.json` (Parcel `alias`) and `tsconfig.json` (`paths`, for TypeScript and the IDE).
+Configured in `vite.config.mts` (`resolve.alias`) and `tsconfig.json` (`paths`, for TypeScript and the IDE).
 
 ## Build Output
 
-The compiled assets are written straight into the `remote.host` module:
+The page and its bundle (`index.html`, `assets/`) are written straight into the `remote.host` module, next to the backend's `images/`, which the build leaves alone:
 
 ```
 ../../remote.host/src/main/resources/META-INF/resources/
@@ -130,11 +130,14 @@ This lets the Javalin server serve the static files automatically from the class
 # Install dependencies
 npm install
 
-# Development (watch mode with hot reload)
+# Development: builds again into the host's resources on each change (reload the page)
 npm run watch
 
 # Production build
 npm run build
+
+# Remove what the build wrote (index.html, assets/ and older bundles; images/ stays)
+npm run clean
 
 # Format code
 npm run format

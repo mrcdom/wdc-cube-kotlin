@@ -93,7 +93,7 @@ graph LR
 ```mermaid
 graph TB
     subgraph "Client (TypeScript)"
-        RC["remote.react.typescript<br/>React + MUI + Parcel"]
+        RC["remote.react.typescript<br/>React + MUI + Vite"]
         BRG["wdc-cube-kotlin-remote-bridge(-react)<br/>Protocol client + React bindings (framework)"]
     end
 
@@ -132,7 +132,7 @@ graph TB
 
 | Module | Role |
 |--------|-------|
-| **remote.react.typescript** (npm) | The Store's views in React/TypeScript with Material UI, registered by vid with the bridge. Bundled with Parcel (`npm run build`) into the host's resources (`remote.host`). |
+| **remote.react.typescript** (npm) | The Store's views in React/TypeScript with Material UI, registered by vid with the bridge. Bundled with Vite (`npm run build`) into the host's resources (`remote.host`). |
 | **TypeScript bridge** (`wdc-cube-kotlin-remote-bridge` + `wdc-cube-kotlin-remote-bridge-react` + `wdc-cube-kotlin-remote-bridge-solid`, framework, `br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript`, `.react`, `.solid`) | The client side of the protocol, with no UI technology: the WebSocket session and reconnection, the security handshake and cipher, the scopes of the views (`ViewBinding`), event delivery, the release of views (`ViewGarbageCollector`). Its React bindings (the default `bridge`, `register(Emitter, View)`, the hooks, `BaseViewClass`, typed by the scope's emitter: [ADR 0127](adr/0127-a-view-is-registered-and-bound-by-its-scopes-emitter.md)) are a package of their own; its Solid bindings, with the same API and each scope a store drawn again field by field ([ADR 0129](adr/0129-the-typescript-bridge-has-a-solid-side.md)), are a third, which the Store does not use. Imported from source by Parcel aliases (and tsconfig `paths`); the peer dependency, React, comes from the shell's `node_modules`. |
 | **remote.react.kotlin** (`:view-remote-react-kotlin`) | A second client of the same server, written in Kotlin with React and MUI (kotlin-wrappers) and compiled to JS by the Kotlin toolchain: the same `CLASS_ID`s, fields and event codes as the TypeScript client, from the same generated view contract. Deployed by its `deploy.sh` to the `remote-kotlin` context (`/remote-kotlin/`). |
 | **Kotlin bridge** (`:framework-cube-remote-bridge` + `:framework-cube-remote-bridge-react`, framework) | The client side of the protocol in Kotlin/JS, with no UI technology: `RemoteBridge` (session, handshake, WebSocket, history, events), `RemoteScope` (a scope read by name). Its React bindings (`RemoteViews`, `useView`, `remoteView`, with kotlin-wrappers) are a module of their own. |
