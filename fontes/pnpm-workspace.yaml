@@ -1,0 +1,11 @@
+# The TypeScript projects of the repository: one install, one lockfile (pnpm-lock.yaml)
+packages:
+  - br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript
+  - br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react
+  - br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.solid
+  - br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript
+  - br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
+# solid-js ships agent skills, which nothing here installs
+permissions:
+  solid-js:
+    skills: false

@@ -9,7 +9,7 @@ See the [architecture documentation](../../../../../docs/architecture-react.md) 
 | Technology | Version | Purpose |
 |-----------|--------|------------|
 | React | 19 | Reactive UI |
-| TypeScript | 7.1 (ES2024 target) | Static typing; `tsc` checks the types (`npm run typecheck`), Vite compiles |
+| TypeScript | 7.1 (ES2024 target) | Static typing; `tsc` checks the types (`pnpm run typecheck`), Vite compiles |
 | MUI (Material UI) | 9 | Visual components |
 | Emotion | 11 | CSS-in-JS (MUI engine) |
 | Vite | 8.4 | Bundler (`vite.config.mts`) |
@@ -88,7 +88,7 @@ The bridge gives the view `this.send`, the emitter bound to it; registering a vi
 - **Keep-alive**: Automatic every 15 seconds to keep the connection alive
 - **Reconnection**: Progressive backoff (2s, 4s, 6s, ... up to 120s) with an option to reconnect right away
 - **Security**: Sensitive data encrypted with AES-256-GCM, with a key agreed on each connection by ECDH P-256 (see the bridge's README)
-- **When the bridge stops**: the host refused the protocol version or the session id, or another tab took the session over (close code 4004). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the two texts from the catalog (`connection.outdatedPage`, `connection.replacedPage`). A page on plain HTTP works: the bridge then ciphers with its pure JavaScript cryptography, from the bridge's own `node_modules`, which `npm ci` here installs (`postinstall`)
+- **When the bridge stops**: the host refused the protocol version or the session id, or another tab took the session over (close code 4004). The bridge shows why in the browser's alert, whose OK reloads the page; `index.tsx` gives it the two texts from the catalog (`connection.outdatedPage`, `connection.replacedPage`). A page on plain HTTP works: the bridge then ciphers with its pure JavaScript cryptography, from the bridge's own `node_modules`, which the workspace's install puts in its folder
 - **Alerts**: `BrowserView` shows the server's alert by its code: `-1` a text, `-2` an address that could not be reached. The Store's unexpected error is not an alert: `RootView` shows the root's `errorMessage` as a toast over the screen when `errorSeq` changes, one per error
 - **Dialogs**: `RootView` draws the root's `dialogViewId` over its content, a modal: `ConfirmView` (vid `5d1c8e3a9f27`; "No" sends 2, "Yes" 1, Escape or a click outside is no) or `AlertView` (vid `a84f2b6c03d9`; "OK", Escape or a click outside sends 1), the framework's `ConfirmScope` and `AlertScope`. The title is the scope's, or the catalog's default (`dialog.confirmTitle`, `dialog.alertTitle…` by `severity`); the primary button has the focus
 
@@ -105,7 +105,7 @@ The bridge sets `submitting` on the browser scope, and `BrowserView` shows a `Li
 
 - `@root/*` maps to `./src/scripts/*`.
 - `wdc-cube-kotlin-remote-bridge` and `wdc-cube-kotlin-remote-bridge-react` map to the source entries of the two framework packages (`src/index.ts`, `src/index.tsx`).
-- `react` and `react-dom` resolve from this client's `node_modules` (Vite's `dedupe`): the bridge packages' files, outside this folder, take their peer dependency from here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the `postinstall`.
+- `react` and `react-dom` resolve from this client's `node_modules` (Vite's `dedupe`): the bridge packages' files, outside this folder, take their peer dependency from here (one copy of React for both). The bridge's own `node_modules` (its `@noble` packages and its tools) come from the workspace's install.
 
 ```typescript
 import bridge, { BaseViewClass, type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
@@ -122,30 +122,33 @@ The page and its bundle (`index.html`, `assets/`) are written straight into the 
 ../../remote.host/src/main/resources/META-INF/resources/
 ```
 
-This lets the Javalin server serve the static files automatically from the classpath. The bundle is generated, not versioned (the host's `.gitignore` excludes it): run `npm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without the React view.
+This lets the Javalin server serve the static files automatically from the classpath. The bundle is generated, not versioned (the host's `.gitignore` excludes it): run `pnpm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without the React view.
 
 ## Commands
 
+The client is part of the repository's pnpm workspace (`fontes/pnpm-workspace.yaml`), with the bridge's packages
+(`workspace:*`): one install, in `fontes/`, installs them all.
+
 ```bash
-# Install dependencies
-npm install
+# Install dependencies (in fontes/)
+pnpm install
 
 # Development: builds again into the host's resources on each change (reload the page)
-npm run watch
+pnpm run watch
 
 # Production build
-npm run build
+pnpm run build
 
 # Remove what the build wrote (index.html, assets/ and older bundles; images/ stays)
-npm run clean
+pnpm run clean
 
 # Format code
-npm run format
+pnpm run format
 
 # Check formatting
-npm run format:check
-npm run lint                # Oxlint: the TypeScript rules and the rules of React hooks
-npm run typecheck           # tsc, strict; the bundler does not check types
+pnpm run format:check
+pnpm run lint               # Oxlint: the TypeScript rules and the rules of React hooks
+pnpm run typecheck          # tsc, strict; the bundler does not check types
 ```
 
 The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-toast.spec.ts`, `portuguese.spec.ts`).

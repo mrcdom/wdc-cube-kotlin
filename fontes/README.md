@@ -22,7 +22,7 @@ Root Gradle project containing all modules of the WDC Store application.
 ./gradlew test
 
 # Build the React client bundle the backend serves (not versioned; again after changing the client)
-(cd br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript && npm install && npm run build)
+pnpm install && pnpm --filter wdc-store-react run build
 
 # Run backend — once before: copy work/config/application.example.toml to work/config/application.toml; without
 # security.jwt.secret in it, the first start makes a key and keeps it in work/config/jwt.secret

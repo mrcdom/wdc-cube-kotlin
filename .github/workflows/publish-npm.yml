@@ -28,29 +28,41 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # the TypeScript projects are one pnpm workspace (fontes/pnpm-workspace.yaml), its version in fontes/package.json
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: fontes/package.json
+
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
           registry-url: 'https://registry.npmjs.org'
+          cache: pnpm
+          cache-dependency-path: fontes/pnpm-lock.yaml
 
       # trusted publishing needs npm 11.5.1 or later; an older one falls back to asking for a token
       - run: npm install --global npm@latest
 
       - name: Install, test, build
         run: |
-          (cd remote.bridge.typescript && npm ci && npm test && npm run build)
-          (cd remote.bridge.typescript.react && npm ci && npm run build)
-          (cd remote.bridge.typescript.solid && npm ci && npm test && npm run build)
+          pnpm install --frozen-lockfile
+          pnpm -r --filter 'wdc-cube-kotlin-remote-bridge*' run test
+          pnpm -r --filter 'wdc-cube-kotlin-remote-bridge*' run build
 
       # before publishing: the packed packages, installed into a project that is not this one
       - run: node scripts/verify-npm.mjs
 
-      # the core first: the React and the Solid packages name it as a peer
+      # pnpm packs (it writes the core's version in place of the workspace:* link), npm publishes the tarball (trusted
+      # publishing and provenance); the core first: the React and the Solid packages name it as a peer
       - name: Publish
         run: |
-          (cd remote.bridge.typescript && npm publish --access public)
-          (cd remote.bridge.typescript.react && npm publish --access public)
-          (cd remote.bridge.typescript.solid && npm publish --access public)
+          mkdir -p packs
+          for dir in remote.bridge.typescript remote.bridge.typescript.react remote.bridge.typescript.solid; do
+            (cd "$dir" && pnpm pack --pack-destination ../packs)
+          done
+          npm publish --access public packs/wdc-cube-kotlin-remote-bridge-[0-9]*.tgz
+          npm publish --access public packs/wdc-cube-kotlin-remote-bridge-react-*.tgz
+          npm publish --access public packs/wdc-cube-kotlin-remote-bridge-solid-*.tgz
 
       # a green publish is not a release: ask the registry until the three versions are there
       - run: node scripts/check-published.mjs

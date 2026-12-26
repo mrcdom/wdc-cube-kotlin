@@ -10,11 +10,11 @@ front of two instances (job "Docker compose", with `E2E_PORT=8080 E2E_REUSE=1`).
 
 ```bash
 cd fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
-./prepare.sh                          # builds the TypeScript bundle, deploys native, compose and remote-kotlin, builds the backend
-npm ci
-npx playwright install chromium
-npm run typecheck                     # tsc over the tests, strict; Playwright does not check types
-npx playwright test                   # starts the backend on port 8091 (E2E_PORT to change it) and stops it at the end
+./prepare.sh                          # installs the pnpm workspace, builds the TypeScript bundle, deploys native, compose
+                                      # and remote-kotlin, builds the backend
+pnpm exec playwright install chromium
+pnpm run typecheck                    # tsc over the tests, strict; Playwright does not check types
+pnpm exec playwright test             # starts the backend on port 8091 (E2E_PORT to change it) and stops it at the end
 ```
 
 | Test | What it proves |

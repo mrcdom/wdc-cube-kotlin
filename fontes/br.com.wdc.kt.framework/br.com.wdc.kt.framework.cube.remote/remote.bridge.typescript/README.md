@@ -10,7 +10,7 @@ The package name is `wdc-cube-kotlin-remote-bridge`, on npm from 0.6.0 (up to 0.
 npm install wdc-cube-kotlin-remote-bridge
 ```
 
-It ships as ES modules with their types (`lib/`, built from `src/` by `npm run build`). Its only dependencies are the `@noble` packages: it follows the browser's Back and Forward through the browser's `popstate`, with no history library. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
+It ships as ES modules with their types (`lib/`, built from `src/` by `pnpm run build`). Its only dependencies are the `@noble` packages: it follows the browser's Back and Forward through the browser's `popstate`, with no history library. In this repository, the WDC Store client imports it from source instead, through a bundler alias (below), so a change to the bridge shows at once.
 
 ## Structure
 
@@ -45,7 +45,7 @@ test/
 
 ## Integrating it
 
-It has no peer dependency. Its only runtime dependencies, the `@noble` packages, resolve from its own `node_modules` (`npm ci` in its folder), which also hold its tools for building, testing and linting. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it.
+It has no peer dependency. Its only runtime dependencies, the `@noble` packages, resolve from its own `node_modules` (the workspace's install, `pnpm install` in `fontes/`), which also hold its tools for building, testing and linting. Because its files live outside the shell's folder, both the bundler and TypeScript must be told where to find it.
 
 `vite.config.mts` of the shell (Vite):
 
@@ -143,9 +143,9 @@ The full specification, and the shared fixtures, are in [conformance/](../confor
 
 ## Tests
 
-`npm ci && npm test` runs, in Node (Vitest, with the few browser globals the bridge reads, `browserGlobals.ts`, and a fake WebSocket), the shared client fixtures of [conformance/client](../conformance/client/) against this client, once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only). It also runs the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`), the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`), and a check that the entry and what it imports import no React (`coreWithoutReact`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
+In this repository the package is part of the pnpm workspace (`fontes/pnpm-workspace.yaml`; `pnpm install` in `fontes/` installs it). `pnpm test` runs, in Node (Vitest, with the few browser globals the bridge reads, `browserGlobals.ts`, and a fake WebSocket), the shared client fixtures of [conformance/client](../conformance/client/) against this client, once with each channel cryptography (Web Crypto, and the pure JavaScript one; a fixture of a page without Web Crypto runs with the latter only). It also runs the tests of `ViewBinding`, of Base64 and of the channel's two cryptographies against each other (`channelCrypto.test.ts`), the reconnection (`reconnectController`), the handshakes (`dataSecurity`), the key kept at rest (`encryptedLocalStorage`, with `fake-indexeddb`), the connection's life around the handshake (`bridgeSession`, with the fake host of `remoteHost.ts`), and a check that the entry and what it imports import no React (`coreWithoutReact`). Its one runtime dependency is the `@noble` packages, the cryptography of a page on plain HTTP; the rest it installs is for building, testing and linting, and a shell still gives the bridge its peer dependencies.
 
-Other commands: `npm run build` (compiles `src/` to `lib/`), `npm run typecheck` (`tsc` over `src/`, then over the tests with Node's types, `test/tsconfig.json`), `npm run lint` (Oxlint), `npm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and the React bindings, installs them in a folder outside the repository, type-checks a consumer against the published types and imports both in Node.
+Other commands: `pnpm run build` (compiles `src/` to `lib/`), `pnpm run typecheck` (`tsc` over `src/`, then over the tests with Node's types, `test/tsconfig.json`), `pnpm run lint` (Oxlint), `pnpm run format:check` (Prettier). `node ../scripts/verify-npm.mjs` packs this package and its React and Solid bindings with pnpm, installs them with npm in a folder outside the repository, type-checks a consumer against the published types and imports the three in Node.
 
 ## Security
 

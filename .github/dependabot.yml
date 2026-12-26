@@ -16,12 +16,9 @@ updates:
       gradle-minor-and-patch:
         update-types: [minor, patch]
 
+  # the TypeScript projects are one pnpm workspace (fontes/pnpm-workspace.yaml, one lockfile): its root covers them all
   - package-ecosystem: npm
-    directories:
-      - /fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript
-      - /fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript.react
-      - /fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript
-      - /fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
+    directory: /fontes
     schedule:
       interval: weekly
     cooldown:

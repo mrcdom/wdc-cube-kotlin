@@ -1,0 +1,6 @@
+{
+  "name": "wdc-cube-kotlin-workspace",
+  "private": true,
+  "description": "The workspace of the repository's TypeScript projects",
+  "packageManager": "pnpm@12.30.1"
+}

@@ -1,10 +1,11 @@
-// Before publishing: the three packages as npm would ship them, installed into a project that is not this one.
+// Before publishing: the three packages as they would ship, installed by npm into a project that is not this one.
 // Everything else here resolves the bridges from their sources; this is the first place their packed form is used.
 //
 //   node scripts/verify-npm.mjs
 //
-// Packs the three, installs the tarballs (with their peer dependencies) into a new folder outside the repository,
-// type-checks a consumer against the published types (strict, NodeNext, no skipLibCheck) and imports them in Node.
+// Packs the three with pnpm, which writes the version in place of a workspace:* link, installs the tarballs (with
+// their peer dependencies) into a new folder outside the repository, type-checks a consumer against the published types
+// (strict, NodeNext, no skipLibCheck) and imports them in Node.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,7 +20,7 @@ try {
   const packs = join(work, 'packs')
   mkdirSync(packs)
   for (const dir of ['remote.bridge.typescript', 'remote.bridge.typescript.react', 'remote.bridge.typescript.solid']) {
-    run('npm', ['pack', '--pack-destination', packs], join(here, dir))
+    run('pnpm', ['pack', '--pack-destination', packs], join(here, dir))
   }
   const tarballs = readdirSync(packs).map((name) => join(packs, name))
 
@@ -29,7 +30,7 @@ try {
   run(
     'npm',
     ['install', '--no-audit', '--no-fund', ...tarballs, 'react@19', 'react-dom@19', 'solid-js@2'].concat([
-      'typescript@7.0.2',
+      'typescript@7.1.2',
       '@types/react@19',
     ]),
     consumer,

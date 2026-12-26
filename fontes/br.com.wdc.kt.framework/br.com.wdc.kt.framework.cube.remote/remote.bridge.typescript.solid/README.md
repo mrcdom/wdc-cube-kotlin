@@ -57,17 +57,17 @@ The bridge is made on its first use, not on import or `configure`: a module that
 
 ## Consuming it from sources
 
-An application that takes the bridge from its sources aliases the two packages to their entries — `wdc-cube-kotlin-remote-bridge` → `../remote.bridge.typescript/src/index.ts`, `wdc-cube-kotlin-remote-bridge-solid` → `src/index.ts` — and gives this package's imports (`solid-js`, the protocol's `@noble/*`) its own resolution: `solid-js` must be the application's one copy, and the protocol's dependencies come from `remote.bridge.typescript/node_modules` (`npm ci` there first). Its Solid compiler handles the application's JSX; this package has none.
+An application that takes the bridge from its sources aliases the two packages to their entries — `wdc-cube-kotlin-remote-bridge` → `../remote.bridge.typescript/src/index.ts`, `wdc-cube-kotlin-remote-bridge-solid` → `src/index.ts` — and gives this package's imports (`solid-js`, the protocol's `@noble/*`) its own resolution: `solid-js` must be the application's one copy, and the protocol's dependencies come from `remote.bridge.typescript/node_modules` (the workspace's install, `pnpm install` in `fontes/`). Its Solid compiler handles the application's JSX; this package has none.
 
 ## Tests
 
-The package links the protocol's client (`file:../remote.bridge.typescript`, a dev dependency): install that one first.
+The package links the protocol's client (`workspace:*`, a dev dependency): both are part of the repository's pnpm
+workspace (`fontes/pnpm-workspace.yaml`), and one install, in `fontes/`, installs them.
 
 ```bash
-(cd ../remote.bridge.typescript && npm ci)
-npm ci
-npm run typecheck   # tsc over src/ and over the tests
-npm run lint
-npm test        # Vitest, Solid's reactive core with no DOM (the client build: under Node, solid-js resolves to its server one)
-npm run build   # lib/, what npm gets
+pnpm install         # in fontes/
+pnpm run typecheck   # tsc over src/ and over the tests
+pnpm run lint
+pnpm test            # Vitest, Solid's reactive core with no DOM (the client build: under Node, solid-js resolves to its server one)
+pnpm run build       # lib/, what npm gets
 ```

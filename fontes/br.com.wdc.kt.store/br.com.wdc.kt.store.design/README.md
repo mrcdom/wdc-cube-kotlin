@@ -35,6 +35,6 @@ The generated files are committed. `DesignTokensTest` (in `:store-scripts`) fail
 
 Each technology keeps its own theme file (`StoreColors`, `Dimens`, `StoreTheme`…) with the names its views already use, and that file takes its values from the tokens. The views use the tokens directly for spacing, radii and type sizes **that are on the scale**; off-scale values and the sizes of things (images, icons, control heights, borders, breakpoints) are written as they are. Breakpoints stay per technology on purpose (iOS 700 pt, web 518 px, Android 480 dp).
 
-Changing a value in `tokens.json` changes it everywhere, after the task runs and each client is rebuilt (the `deploy.sh` of each web view, `npm run build` for the TypeScript client).
+Changing a value in `tokens.json` changes it everywhere, after the task runs and each client is rebuilt (the `deploy.sh` of each web view, `pnpm run build` for the TypeScript client).
 
 The decision is in [ADR 0020](../../../docs/adr/0020-design-tokens.md).
