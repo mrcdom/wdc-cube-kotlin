@@ -12,6 +12,9 @@ import {
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
 
+/** A timer's handle, or 0 when none is armed. */
+type Timer = ReturnType<typeof globalThis.setTimeout> | 0
+
 /** What the host sends that a page draws (the rest of a message is the channel's). */
 type HostMessage = {
   requestId?: number
@@ -48,10 +51,10 @@ export class FlushRequestContext {
   lastSentRequestId = -1
   requestCount = 0
   lastProcessedId = -1
-  keepAliveHandler = 0
-  pendingKeepAlive = 0
-  private submittingTimer = 0
-  private submittingTimeout = 0
+  keepAliveHandler: Timer = 0
+  pendingKeepAlive: Timer = 0
+  private submittingTimer: Timer = 0
+  private submittingTimeout: Timer = 0
   private readonly userRequestIds = new Set<number>()
   /**
    * The step of the user's each message came in: `in` while one runs (an action's progress), `ends` for the message
@@ -86,7 +89,7 @@ export class FlushRequestContext {
    */
   private held: HostMessage[] | null = null
   /** Ends the hold when the message that says the loads are answered does not come in time. */
-  private holdTimer = 0
+  private holdTimer: Timer = 0
 
   constructor(app: ScopeCoordinator) {
     this.app = app

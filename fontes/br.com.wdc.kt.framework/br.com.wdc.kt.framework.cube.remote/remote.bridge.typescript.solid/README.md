@@ -66,6 +66,7 @@ The package links the protocol's client (`file:../remote.bridge.typescript`, a d
 ```bash
 (cd ../remote.bridge.typescript && npm ci)
 npm ci
+npm run typecheck   # tsc over src/ and over the tests
 npm run lint
 npm test        # Vitest, Solid's reactive core with no DOM (the client build: under Node, solid-js resolves to its server one)
 npm run build   # lib/, what npm gets

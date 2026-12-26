@@ -1,11 +1,13 @@
 {
   "compilerOptions": {
+    "skipLibCheck": true,
     "target": "ES2024",
     "lib": ["ES2024", "DOM"],
     "moduleResolution": "bundler",
     "jsx": "react",
     "experimentalDecorators": true,
     "isolatedModules": true,
+    "strict": true,
     //"jsxImportSource": "preact"
     "paths": {
       "@root/*": ["./src/scripts/*"],

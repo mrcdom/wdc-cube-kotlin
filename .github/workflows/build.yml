@@ -91,8 +91,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Type check (the client and, through its aliases, both bridge packages)
-        run: npx -y -p typescript@7.0.2 tsc --noEmit -p tsconfig.json
+      - name: Type check (the client)
+        run: npm run typecheck
 
       - name: Formatting
         run: |
@@ -105,6 +105,12 @@ jobs:
       - name: Lint (the client)
         run: npm run lint
 
+      - name: Type check (the browser checks)
+        working-directory: fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
+        run: |
+          npm ci
+          npm run typecheck
+
       - name: Bundle
         run: npm run build
 
@@ -113,6 +119,7 @@ jobs:
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote/remote.bridge.typescript
         run: |
           npm ci
+          npm run typecheck
           npm run lint
           npm test
 
@@ -120,8 +127,8 @@ jobs:
       - name: npm packages (packed and installed elsewhere)
         working-directory: fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.remote
         run: |
-          (cd remote.bridge.typescript.react && npm ci && npm run lint && npm test)
-          (cd remote.bridge.typescript.solid && npm ci && npm run lint && npm test)
+          (cd remote.bridge.typescript.react && npm ci && npm run typecheck && npm run lint && npm test)
+          (cd remote.bridge.typescript.solid && npm ci && npm run typecheck && npm run lint && npm test)
           node scripts/verify-npm.mjs
 
   starter:

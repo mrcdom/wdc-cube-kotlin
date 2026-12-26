@@ -142,6 +142,7 @@ npm run format
 # Check formatting
 npm run format:check
 npm run lint                # Oxlint: the TypeScript rules and the rules of React hooks
+npm run typecheck           # tsc, strict; the bundler does not check types
 ```
 
 The client has no unit tests of its own: it is tested in a browser, with the other web clients, by the Playwright tests of [`br.com.wdc.kt.store.e2e`](../../../br.com.wdc.kt.store.e2e/) (`remote-typescript.spec.ts`, `remote-toast.spec.ts`, `portuguese.spec.ts`).

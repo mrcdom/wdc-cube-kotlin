@@ -13,6 +13,7 @@ cd fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.e2e
 ./prepare.sh                          # builds the TypeScript bundle, deploys native, compose and remote-kotlin, builds the backend
 npm ci
 npx playwright install chromium
+npm run typecheck                     # tsc over the tests, strict; Playwright does not check types
 npx playwright test                   # starts the backend on port 8091 (E2E_PORT to change it) and stops it at the end
 ```
 

@@ -70,7 +70,7 @@ export class DataSecurity {
     if (this.__key) {
       return this.__key
     }
-    let timer = 0
+    let timer: ReturnType<typeof globalThis.setTimeout> | undefined
     const timeout = new Promise<never>((_, reject) => {
       timer = globalThis.setTimeout(
         () => reject(new Error('No secure session with the server: the key handshake did not complete')),

@@ -269,7 +269,7 @@ export class ScopeCoordinator {
     this.submit(BROWSER_VSID, ON_KEEP_ALIVE)
   }
 
-  applyScopes(scopeList: { '#': string }[]) {
+  applyScopes(scopeList: { '#': string; '~'?: boolean; [field: string]: unknown }[]) {
     for (let i = 0, ilen = scopeList.length; i < ilen; i++) {
       const scope = scopeList[i]
       if (!scope || !scope['#']) {
