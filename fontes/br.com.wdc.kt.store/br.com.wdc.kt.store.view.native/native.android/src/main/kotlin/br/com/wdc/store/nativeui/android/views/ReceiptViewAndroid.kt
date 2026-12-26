@@ -22,7 +22,6 @@ import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.AndroidNativeStoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
-import br.com.wdc.framework.cube.Download
 import br.com.wdc.store.nativeui.android.toolkit.AndroidFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,7 +34,6 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
     private lateinit var totalLabel: TextView
 
     private var successShown = false
-    private var savedDownload: Download? = null
 
     override fun createView(): View {
         val ctx = RootViewAndroid.appContext
@@ -213,17 +211,12 @@ class ReceiptViewAndroid(app: AndroidNativeStoreApplication, scope: ReceiptScope
     override fun doUpdate() {
         val receipt = scope.receipt
 
-        // The receipt file, saved once the presenter offers it; the field empties once it was fetched
+        // The receipt file, taken while drawing (a one-time notice) and saved
         val download = scope.download
-        if (download != null && download !== savedDownload) {
-            savedDownload = download
-            app.presenterScope.launch(Dispatchers.Default) {
-                try {
-                    AndroidFiles.save(download)
-                } finally {
-                    safeAction("downloaded") { app.runAction { download.fetched() } }
-                }
-            }
+        // emptied only while it holds what was read: one the presenter offers meanwhile is saved at the next drawing
+        if (download != null && scope.download === download) {
+            scope.setSilently(scope::download, null)
+            app.presenterScope.launch(Dispatchers.Default) { safeAction("download") { AndroidFiles.save(download) } }
         }
 
         // Success banner

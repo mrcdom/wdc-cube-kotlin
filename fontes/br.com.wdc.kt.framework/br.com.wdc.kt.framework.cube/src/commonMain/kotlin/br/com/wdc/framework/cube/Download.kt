@@ -42,8 +42,9 @@ class Download private constructor(
     }
 
     /**
-     * The file was fetched: what waits for it runs (a [Scope.downloadProp] empties). Called by what served it, in a
-     * turn of the actions of the application whose scope holds it.
+     * The file was fetched: what waits for it runs (a [Scope.downloadProp] empties). Called by a host that serves the
+     * file at an address, once it wrote the whole body, in a turn of the actions of the application whose scope holds
+     * it. A local view never calls it: it takes the file while drawing, with [Scope.setSilently].
      */
     fun fetched() {
         fetchedListeners.exchange(emptyList()).forEach { it() }

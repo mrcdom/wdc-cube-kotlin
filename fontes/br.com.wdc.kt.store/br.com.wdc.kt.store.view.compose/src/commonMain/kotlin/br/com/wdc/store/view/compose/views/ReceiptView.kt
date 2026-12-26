@@ -37,7 +37,7 @@ fun ReceiptView(scope: ReceiptScope) {
     useScope(scope)
 
     val receipt = scope.receipt
-    SaveDownload(LocalStoreApp.current, scope.download)
+    SaveDownload(scope, scope::download)
 
     Box(
         modifier = Modifier.fillMaxSize().padding(StoreTokens.Spacing.Lg.dp),

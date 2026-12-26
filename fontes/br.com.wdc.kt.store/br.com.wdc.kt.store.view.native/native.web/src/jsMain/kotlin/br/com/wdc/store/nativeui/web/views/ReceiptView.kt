@@ -46,9 +46,14 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
 
     val receipt = scope.receipt
 
-    // The receipt file, saved once the presenter offers it
+    // The receipt file, taken while drawing (a one-time notice) and saved
     val download = scope.download
-    useEffect(download) { download?.let(::saveDownload) }
+    useEffect(download) {
+        if (download != null) {
+            scope.setSilently(scope::download, null)
+            saveDownload(download)
+        }
+    }
 
     Box {
         sx {

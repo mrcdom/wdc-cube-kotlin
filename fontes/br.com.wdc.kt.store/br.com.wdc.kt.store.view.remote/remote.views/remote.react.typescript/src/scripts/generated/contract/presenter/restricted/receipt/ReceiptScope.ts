@@ -6,7 +6,7 @@ import type { ReceiptForm } from './structs/ReceiptForm'
 export type ReceiptState = {
   notifySuccess?: boolean
   receipt?: ReceiptForm
-  /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
+  /** The receipt as a file, once the user asks for it: a one-time notice the view saves (see downloadProp). */
   download?: Download
 }
 

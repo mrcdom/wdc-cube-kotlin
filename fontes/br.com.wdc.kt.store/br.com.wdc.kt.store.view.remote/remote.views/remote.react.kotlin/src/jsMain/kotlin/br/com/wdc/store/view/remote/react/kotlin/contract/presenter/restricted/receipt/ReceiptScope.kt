@@ -13,7 +13,7 @@ import react.useRequired
 class ReceiptState(val scope: RemoteScope) {
     val notifySuccess: Boolean get() = scope.boolean("notifySuccess")
     val receipt: ReceiptForm? get() = scope.obj("receipt")?.let(::ReceiptForm)
-    /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
+    /** The receipt as a file, once the user asks for it: a one-time notice the view saves (see downloadProp). */
     val download: Download? get() = scope.obj("download")?.let(::Download)
 }
 

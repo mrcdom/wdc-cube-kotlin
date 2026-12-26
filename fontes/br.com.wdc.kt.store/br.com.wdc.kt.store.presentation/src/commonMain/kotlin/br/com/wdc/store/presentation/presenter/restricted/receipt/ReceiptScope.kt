@@ -15,7 +15,7 @@ class ReceiptScope : Scope() {
     var notifySuccess: Boolean by prop(false)
     var receipt: ReceiptForm? by prop(null)
 
-    /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
+    /** The receipt as a file, once the user asks for it: a one-time notice the view saves (see [downloadProp]). */
     var download: Download? by downloadProp()
 
     val onOpenProducts: Event = event(1)

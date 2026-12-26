@@ -2,9 +2,14 @@ package br.com.wdc.store.view.compose.files
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import br.com.wdc.framework.cube.CubeApplication
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import br.com.wdc.framework.cube.Download
-import br.com.wdc.store.view.compose.bridge.safeCall
+import br.com.wdc.framework.cube.Scope
+import kotlin.reflect.KMutableProperty0
 
 /**
  * A file the user picked with the platform's chooser: its name, its media type (`null` when the platform knows none),
@@ -28,18 +33,29 @@ expect fun rememberFilePicker(types: List<String>, onPicked: (PickedFile) -> Uni
 internal expect fun rememberFileSaver(): suspend (name: String, type: String, content: ByteArray) -> Boolean
 
 /**
- * Saves a [Download] a scope offers ([br.com.wdc.framework.cube.Scope.downloadProp]) once it appears, then tells it
- * was fetched, in a turn of [app]'s actions, so the field empties; also when the user saves it nowhere.
+ * Saves a [Download] a scope offers in [field] ([br.com.wdc.framework.cube.Scope.downloadProp]) once it appears. The
+ * view takes it in its drawing, with [Scope.setSilently]: the field empties at once, a later drawing does not save it
+ * twice, and [Download.fetched] is left to the hosts that serve a file at an address. It empties the field only while
+ * the field still holds what it read, so a download offered meanwhile is saved at the next drawing; one offered while
+ * another saves is saved too.
  */
 @Composable
-fun SaveDownload(app: CubeApplication, download: Download?) {
+fun SaveDownload(scope: Scope, field: KMutableProperty0<Download?>) {
     val save = rememberFileSaver()
-    LaunchedEffect(download) {
-        if (download == null) return@LaunchedEffect
+    var taken by remember { mutableStateOf<Download?>(null) }
+    val offered = field.get()
+    if (offered != null) {
+        SideEffect {
+            if (field.get() === offered) scope.setSilently(field, null)
+            taken = offered
+        }
+    }
+    LaunchedEffect(taken) {
+        val download = taken ?: return@LaunchedEffect
         try {
             save(download.name, download.type, download.content())
         } finally {
-            safeCall { app.runAction { download.fetched() } }
+            if (taken === download) taken = null
         }
     }
 }

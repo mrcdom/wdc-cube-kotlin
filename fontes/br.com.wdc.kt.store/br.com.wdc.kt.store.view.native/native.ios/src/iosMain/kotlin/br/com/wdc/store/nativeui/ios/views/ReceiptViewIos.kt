@@ -5,7 +5,6 @@ import br.com.wdc.store.design.StoreTokens.FontSize
 import br.com.wdc.store.design.StoreTokens.Radius
 import br.com.wdc.store.design.StoreTokens.Spacing
 import br.com.wdc.store.nativeui.ios.theme.pt
-import br.com.wdc.framework.cube.Download
 import br.com.wdc.store.nativeui.ios.toolkit.AbstractViewIos
 import br.com.wdc.store.nativeui.ios.toolkit.IosFiles
 import br.com.wdc.store.nativeui.ios.toolkit.UIKitDom
@@ -40,7 +39,6 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
 
     private val actions = ReceiptActions(this)
     private var successShown = false
-    private var savedDownload: Download? = null
 
     override fun createView(): UIView = UIKitDom.build {
         val root = parent()
@@ -198,17 +196,12 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
     override fun doUpdate() {
         val receipt = scope.receipt
 
-        // The receipt file, exported once the presenter offers it; the field empties once it was fetched
+        // The receipt file, taken while drawing (a one-time notice) and saved
         val download = scope.download
-        if (download != null && download !== savedDownload) {
-            savedDownload = download
-            app.presenterScope.launch(Dispatchers.Default) {
-                try {
-                    IosFiles.save(backButton, download)
-                } finally {
-                    safeAction("downloaded") { app.runAction { download.fetched() } }
-                }
-            }
+        // emptied only while it holds what was read: one the presenter offers meanwhile is saved at the next drawing
+        if (download != null && scope.download === download) {
+            scope.setSilently(scope::download, null)
+            app.presenterScope.launch(Dispatchers.Default) { safeAction("download") { IosFiles.save(backButton, download) } }
         }
 
         // Success banner

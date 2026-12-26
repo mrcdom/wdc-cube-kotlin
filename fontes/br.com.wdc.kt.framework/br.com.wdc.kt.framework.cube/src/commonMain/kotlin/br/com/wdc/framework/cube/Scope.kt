@@ -339,7 +339,7 @@ abstract class Scope {
 
     /**
      * A file the view saves at once ([Download]): a one-time notice, which empties when the file is fetched — a remote
-     * host empties it when the client fetched its address, a local view once it saved the file ([Download.fetched]).
+     * host empties it when the client fetched its address, a local view takes it with [setSilently] while drawing.
      * Sent again after a reconnection, a download not fetched yet is saved then; one fetched already is gone, and is
      * not saved twice. None to begin with.
      */

@@ -33,7 +33,7 @@ Two things decide the design:
 **Download: the presenter offers a file, and the host gives it a short-lived signed address.**
 
 - `Download.of(name, type, bytes)` holds a file the presenter builds. `Download.of(name, type, content)` holds a stored one, read only when it is fetched. `.inline()` makes it open in place of being saved.
-- A plain `prop<Download?>` (or a list of them) is a link the user follows. A `downloadProp()` is a file to save at once: it empties once its file was fetched (`Download.fetched()`, in a turn of the actions), so it is never saved twice, also after a reconnection. The remote host empties it once it wrote the file whole to the socket; a transfer that fails while it writes leaves it offered.
+- A plain `prop<Download?>` (or a list of them) is a link the user follows. A `downloadProp()` is a file to save at once: it empties once its file was fetched (`Download.fetched()`, in a turn of the actions), so it is never saved twice, also after a reconnection. The remote host empties it once it wrote the file whole to the socket; a transfer that fails while it writes leaves it offered. `fetched()` is for a host that serves the file at an address: a local view never calls it, but takes the file while drawing, with `setSilently(null)`, as the framework allows for a one-time notice; it empties the field only while it still holds the download it read, so one the presenter offers meanwhile is saved at the next drawing. Calling `fetched()` once saved would leave the field full meanwhile, and each view would have to remember which download it already started, or a redraw would save it twice. A download taken from a view that goes away before its save ends (the receipt left, an Android configuration change while the creator is open) is not saved, as with any notice the view took.
 - **The remote host:**
   - writes a download as `{"name", "type", "url", "inline"?}`;
   - the url is relative to the session's dispatcher address: `download/<id>?exp=<s>&sig=<hmac>`;
@@ -44,7 +44,7 @@ Two things decide the design:
 
 **The bridges and the view contract.** Both browser bridges send the files a view chose (`bridge.chooseFiles`), answer the host's requests, report how far each file went (`onFileProgress`), and turn a download into an address (`downloadUrl`) or save it once (`saveDownload`). The view contract types an upload by each client's file: `File` in TypeScript and `Blob` in Kotlin/JS. A download is a structure of its own, with its fields documented.
 
-**Local views.** Each turns a file the user picks into `keepClientFile`, and a download into what the platform saves:
+**Local views.** Each turns a file the user picks into `keepClientFile`, and a download it took while drawing into what the platform saves:
 
 | View | Picks with | Saves with |
 |---|---|---|

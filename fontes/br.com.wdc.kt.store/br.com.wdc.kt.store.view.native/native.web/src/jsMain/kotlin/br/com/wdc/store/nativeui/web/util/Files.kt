@@ -29,13 +29,13 @@ fun keepChosenFile(file: web.file.File): ChosenFile {
 }
 
 /**
- * Saves a [Download] a scope offers: the browser downloads its content, then the scope is told it was fetched, in a
- * turn of the actions, so the field empties.
+ * Saves a [Download] the view took from its scope while drawing ([br.com.wdc.framework.cube.Scope.setSilently]): the
+ * browser downloads its content.
  */
 @OptIn(DelicateCoroutinesApi::class)
 fun saveDownload(download: Download) {
     GlobalScope.launch {
-        try {
+        safeCall {
             val content = download.content()
             val url = URL.createObjectURL(Blob(arrayOf(content), BlobPropertyBag(type = download.type)))
             val anchor = document.createElement("a") as HTMLAnchorElement
@@ -46,8 +46,6 @@ fun saveDownload(download: Download) {
             anchor.click()
             anchor.remove()
             kotlinx.browser.window.setTimeout({ URL.revokeObjectURL(url) }, 0)
-        } finally {
-            safeCall { ViewUpdateScheduler.app.runAction { download.fetched() } }
         }
     }
 }

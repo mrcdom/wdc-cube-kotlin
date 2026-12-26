@@ -46,7 +46,7 @@ object AndroidFiles {
         picker?.launch(types.toTypedArray())
     }
 
-    /** Saves [download] where the user says, then tells it was fetched; answers whether it was saved. */
+    /** Saves [download], which the view took from its scope, where the user says; answers whether it was saved. */
     suspend fun save(download: Download): Boolean {
         val ctx = context ?: return false
         val place = CompletableDeferred<Uri?>()
