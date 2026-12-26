@@ -227,12 +227,13 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
 
         // The purchase is made. From here on nothing may tell the user to try again: the rows follow the cart, now
-        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert).
+        // empty, even if the receipt cannot be shown (that failure is the application's unexpected-error alert). The
+        // receipt takes the place of the cart in the history: Back from it does not return to the cart just bought.
         try {
             ReceiptKeys(app).apply {
                 this.purchaseId = purchaseId
                 purchaseMade = true
-            }.flip()
+            }.flipReplacing()
         } finally {
             syncRows()
         }

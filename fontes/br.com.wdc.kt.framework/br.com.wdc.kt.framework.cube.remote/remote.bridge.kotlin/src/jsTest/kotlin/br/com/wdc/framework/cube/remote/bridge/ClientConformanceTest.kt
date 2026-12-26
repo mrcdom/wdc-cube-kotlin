@@ -119,14 +119,31 @@ class ClientConformanceTest {
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
 
+    /**
+     * A browser does not say which of its entries it is at: the page counts them itself, one more for each new entry
+     * (`pushState`, or an address set), one less for each Back. Installed once.
+     */
+    private fun countHistoryMoves() {
+        js(
+            "(function () { if (window.__historyIndex !== undefined) return; window.__historyIndex = 0;" +
+                " var h = window.history; var push = h.pushState.bind(h); var back = h.back.bind(h);" +
+                " h.pushState = function (s, u, url) { window.__historyIndex++; return push(s, u, url) };" +
+                " h.back = function () { window.__historyIndex--; return back() } })()",
+        )
+    }
+
+    private fun historyIndex(): Int = (js("window.__historyIndex") as Number).toInt()
+
     private suspend fun runFixture(fixture: dynamic) {
         val matcher = FixtureMatcher()
         var bridge: RemoteBridge? = null
         var seen = 0
         var reloaded = false
 
-        // the browser's entries when the fixture's page started
+        // the browser's entries when the fixture's page started, and the one it was at
         var historyBase = 0
+        var historyIndexBase = 0
+        countHistoryMoves()
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
         js("localStorage.clear()")
@@ -170,6 +187,7 @@ class ClientConformanceTest {
                         if (socketCount() == before) fail("the client opened no socket")
                         seen = 0
                         historyBase = window.history.length
+                        historyIndexBase = historyIndex()
                     }
                     step.expectSent != undefined -> {
                         val message = storagePlain(bridge!!, nextSent(seen) { seen = it })
@@ -245,6 +263,10 @@ class ClientConformanceTest {
                         val entries = window.history.length - historyBase
                         if (entries != (step.expectAddress.entries as Number).toInt()) {
                             fail("expected ${step.expectAddress.entries} entries added, were $entries")
+                        }
+                        val at = step.expectAddress.at
+                        if (at != undefined && historyIndex() - historyIndexBase != (at as Number).toInt()) {
+                            fail("expected the entry ${step.expectAddress.at}, was ${historyIndex() - historyIndexBase}")
                         }
                     }
                     step.back != undefined -> {

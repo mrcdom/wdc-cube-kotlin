@@ -458,12 +458,23 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
      * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place
      * of the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at,
      * which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new
-     * entry; the address the page is at already, none. Whether the address changed.
+     * entry, which keeps the address of the entry before it (`before`); the address the page is at already, none. An
+     * address that replaces the entry as the application asked ([stepBack]) and is the entry before goes back to it
+     * instead, so Back from there does not come to the entry left; the `popstate` of that Back tells the host
+     * nothing, since the page is at that address already. Whether the address changed.
      */
-    private fun showAddress(uri: String, replace: Boolean): Boolean {
+    private fun showAddress(uri: String, replace: Boolean, stepBack: Boolean): Boolean {
         val hash = "#$uri"
         if (window.location.hash == hash) return false
-        if (replace) window.history.replaceState(null, "", hash) else window.history.pushState(null, "", hash)
+        if (replace) {
+            val state = window.history.state
+            val before = state?.asDynamic()?.before
+            if (stepBack && before == hash) window.history.back() else window.history.replaceState(state, "", hash)
+        } else {
+            val state = js("({})")
+            state.before = window.location.hash
+            window.history.pushState(state, "", hash)
+        }
         return true
     }
 
@@ -480,9 +491,11 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.path = uri as String
             // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
             // address of a step after the one that made its entry (an action's progress, and then its answer): one
-            // entry per step of the user's
-            val replace = back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
-            if (showAddress(uri, replace) && step != null) stepAddressShown = true
+            // entry per step of the user's; and so does an address the application said replaces the entry, which goes
+            // back to the entry before when it is that address (a dialog opened from a record and closed)
+            val asked = response.uriReplace == true && back == null
+            val replace = asked || back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
+            if (showAddress(uri, replace, asked) && step != null) stepAddressShown = true
             bridge.firstAddressDue = false
             historyRequestId = null
         }

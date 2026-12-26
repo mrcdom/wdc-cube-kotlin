@@ -54,6 +54,8 @@ export class ClientRunner {
   private reloaded = false
   /** The history's length when the page started. */
   private historyBase = 0
+  /** The entry the browser was at when the page started. */
+  private historyIndexBase = 0
 
   constructor(private readonly makeCrypto: (noWebCrypto: boolean) => ChannelCrypto | null) {}
 
@@ -187,6 +189,7 @@ export class ClientRunner {
       this.socket = await waitFor(() => FakeWebSocket.latest() !== before && FakeWebSocket.latest())
       this.consumed = 0
       this.historyBase = history().length
+      this.historyIndexBase = history().index
       this.socket.hostOpen()
     } else if ('expectSent' in step) {
       const message = await waitFor(() => this.nextSent())
@@ -265,9 +268,12 @@ export class ClientRunner {
         }
       }, 1000)
     } else if ('expectAddress' in step) {
-      const { hash, entries } = step.expectAddress as { hash: string; entries: number }
+      const { hash, entries, at } = step.expectAddress as { hash: string; entries: number; at?: number }
       expect(globalThis.location.hash).toBe(`#${this.matcher.substitute(hash)}`)
       expect(history().length - this.historyBase, 'the entries added').toBe(entries)
+      if (at !== undefined) {
+        expect(history().index - this.historyIndexBase, 'the entry the browser is at').toBe(at)
+      }
     } else if ('back' in step) {
       const from = globalThis.location.hash
       history().back()

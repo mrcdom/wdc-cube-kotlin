@@ -53,7 +53,16 @@ private class JsStoreApplication(
     private val persistentStore: ClientStorage,
 ) : StoreApplication() {
 
+    /**
+     * The address of a step back the app asked the browser for and the browser has not made yet (`history.back()`
+     * goes later): until it lands, the address is that one, though the location still shows the entry being left.
+     */
+    var steppingBackTo: String? = null
+
     override fun updateHistory() {
+        // asked for once per publication, whether the address changed or not, and before the address is read: a
+        // read that fails does not leave the mark to a later address
+        val replace = takeHistoryReplace()
         val intent = CubeIntent()
         intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
@@ -64,8 +73,8 @@ private class JsStoreApplication(
 
         val newFragment = intent.toString()
         fragment = newFragment
-        if (newFragment == getLocationHash()) return
-        window.location.hash = "#$newFragment"
+        if (newFragment == (steppingBackTo ?: getLocationHash())) return
+        steppingBackTo = if (showAddress(newFragment, replace)) newFragment else null
     }
 
     suspend fun safeGo(path: String?) {
@@ -157,6 +166,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     window.addEventListener("hashchange", {
         app.launchNavigation {
             val newHash = getLocationHash()
+            if (newHash == app.steppingBackTo) app.steppingBackTo = null
             if (newHash != app.fragment) {
                 if (newHash.isNotBlank()) {
                     app.safeGo(newHash)
@@ -183,6 +193,30 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     }
 
     createRoot(container).render(rootComponent.create())
+}
+
+/**
+ * Shows [fragment] as the page's address: a new entry, which keeps the address of the entry before it (`before`), or,
+ * when the application asked ([replace]), the current entry's place — or a step back, when the address is the entry
+ * before (a dialog closed back to its screen). Neither `pushState` nor `replaceState` tells `hashchange`; the step
+ * back does, later, and its `hashchange` finds the address the app wrote, and does nothing. Whether it stepped back.
+ */
+private fun showAddress(fragment: String, replace: Boolean): Boolean {
+    val hash = "#$fragment"
+    val history = window.history
+    if (replace) {
+        val state = history.state
+        if (state?.asDynamic()?.before == hash) {
+            history.back()
+            return true
+        }
+        history.replaceState(state, "", hash)
+    } else {
+        val state = js("({})")
+        state.before = window.location.hash
+        history.pushState(state, "", hash)
+    }
+    return false
 }
 
 private fun getLocationHash(): String {

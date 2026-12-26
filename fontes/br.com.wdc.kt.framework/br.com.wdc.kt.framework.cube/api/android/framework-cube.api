@@ -136,9 +136,11 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public fun release ()V
+	public final fun replaceHistoryEntry ()V
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun setFragment (Ljava/lang/String;)V
 	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public final fun takeHistoryReplace ()Z
 	public final fun tryRunAction (Lkotlin/jvm/functions/Function0;)Z
 	public fun updateHistory ()V
 }
@@ -196,6 +198,7 @@ public final class br/com/wdc/framework/cube/CubeIntentJvmKt {
 public abstract class br/com/wdc/framework/cube/CubeKeys {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeIntent;Lbr/com/wdc/framework/cube/CubeTreePlace;)V
 	public fun flip (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun flipReplacing (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;

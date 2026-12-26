@@ -581,6 +581,30 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     open fun updateHistory() {}
 
+    /** The next address published takes the place of the history's current entry; see [replaceHistoryEntry]. */
+    @Volatile
+    private var historyReplace = false
+
+    /**
+     * The next address the application publishes takes the place of the current entry of the history, instead of
+     * adding one: a form that saves and goes elsewhere, a dialog closed, a tab switched. A presenter calls it in an
+     * action before the address changes ([CubeKeys.flipReplacing] for a navigation); the address is published at the
+     * end of the action or of the navigation, a redirect inside it included. Where the host keeps no history, nothing.
+     */
+    fun replaceHistoryEntry() {
+        historyReplace = true
+    }
+
+    /**
+     * Whether the address being published takes the place of the current entry ([replaceHistoryEntry]), and forgets
+     * it: the host's [updateHistory] asks once per publication, whether the address changed or not.
+     */
+    fun takeHistoryReplace(): Boolean {
+        val replace = historyReplace
+        historyReplace = false
+        return replace
+    }
+
     private val inMemorySession by lazy { InMemoryClientStorage() }
     private val inMemoryPersistent by lazy { InMemoryClientStorage() }
 

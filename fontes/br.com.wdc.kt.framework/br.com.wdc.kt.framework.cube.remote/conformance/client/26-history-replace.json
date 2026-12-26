@@ -1,0 +1,52 @@
+{
+  "description": "An address with \"uriReplace\": true takes the place of the history's current entry instead of adding one: a form that saves and opens the record it made, a tab switched. When that address is the entry before (a dialog opened from the record and closed), the client goes back to it instead, and tells the host nothing of that Back: Back from there goes to the entry before the record, never to the dialog.",
+  "steps": [
+    { "start": { "hash": "opened" } },
+    { "expectSent": { "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "list?sign=a" } },
+    { "expectAddress": { "hash": "list?sign=a", "entries": 0, "at": 0 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:form", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${form}", "uri": "new?sign=b" } },
+    { "expectAddress": { "hash": "new?sign=b", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:save", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${save}", "uri": "record?sign=c", "uriReplace": true } },
+    { "expectAddress": { "hash": "record?sign=c", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:tab", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${tab}", "uri": "record?tab=2&sign=d", "uriReplace": true } },
+    { "expectAddress": { "hash": "record?tab=2&sign=d", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:open", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${open}", "uri": "dialog?sign=e" } },
+    { "expectAddress": { "hash": "dialog?sign=e", "entries": 2, "at": 2 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:close", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${close}", "uri": "record?tab=2&sign=d", "uriReplace": true } },
+    { "expectAddress": { "hash": "record?tab=2&sign=d", "entries": 2, "at": 1 } },
+    { "expectNothingSent": true },
+
+    { "back": true },
+    { "expectSent": { "requestId": "$capture:back", "event": ["7b32e816a191:0:-2"], "7b32e816a191:0": { "p.path": "list?sign=a" } } },
+    { "receive": { "requestId": "${back}", "uri": "list?sign=a" } },
+    { "expectAddress": { "hash": "list?sign=a", "entries": 2, "at": 0 } }
+  ]
+}

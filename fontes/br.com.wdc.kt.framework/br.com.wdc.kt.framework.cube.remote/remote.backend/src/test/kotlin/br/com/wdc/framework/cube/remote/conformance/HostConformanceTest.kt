@@ -4,14 +4,18 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractPresenter
+import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.CubeKeys
+import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
-import br.com.wdc.framework.cube.remote.TEST_ROOT
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.TestConnection
 import br.com.wdc.framework.cube.remote.newClientKey
@@ -25,8 +29,26 @@ import kotlin.test.fail
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 
-/** The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. */
-internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+/**
+ * The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. Events `4`
+ * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
+ * tab `moved` goes on to `there`.
+ */
+internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)), RemoteApplication {
+
+    companion object {
+        /** The application's one place: its presenter reads and publishes the tab the counter shows. */
+        val ROOT = CubeTreePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+    }
+
+    /** The counter's place and its one name, the tab it shows (`ct-tab`). */
+    class CounterKeys(app: ConformanceApplication, intent: CubeIntent? = null) : CubeKeys<ConformanceApplication>(app, intent, ROOT) {
+        var tab: String?
+            get() = intent.getParameterAsString("ct-tab")
+            set(value) {
+                intent.setParameter("ct-tab", value)
+            }
+    }
 
     class CounterScope : Scope() {
         companion object {
@@ -35,8 +57,11 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
 
         var count: Int by prop(0)
         var rows: List<RowScope> by scopes()
+        var tab: String? by prop(null)
         val onIncrement = event(1)
         val onAddRow = eventOf(2, FormParam.asString("p.label"))
+        val onOpenTab = eventOf(4, FormParam.asString("p.tab"))
+        val onReplaceTab = eventOf(5, FormParam.asString("p.tab"))
     }
 
     class RowScope : Scope() {
@@ -53,6 +78,8 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
         init {
             scope.onIncrement.bind { onIncrement() }
             scope.onAddRow.bind { onAddRow(it) }
+            scope.onOpenTab.bind { CounterKeys(app).apply { tab = it }.flip() }
+            scope.onReplaceTab.bind { CounterKeys(app).apply { tab = it }.flipReplacing() }
         }
 
         private fun onIncrement() {
@@ -72,6 +99,27 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(TEST_
     }
 
     private val counter = CounterPresenter(this)
+
+    /** Reads the tab from the address, and writes it back. */
+    private class TabPresenter(app: ConformanceApplication) : AbstractCubePresenter<ConformanceApplication, EmptyScope>(app, EmptyScope()) {
+
+        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+            val keys = CounterKeys(app, intent)
+            if (keys.tab == "moved") {
+                // a tab that moved: the navigation goes on to where it is now
+                keys.tab = "there"
+                keys.flip()
+                return false
+            }
+            app.counter.scope.tab = keys.tab
+            return true
+        }
+
+        override fun publishParameters(intent: CubeIntent) {
+            val tab = app.counter.scope.tab ?: return
+            CounterKeys(app, intent).tab = tab
+        }
+    }
 
     override val remote = RemoteApplicationSupport(
         id,

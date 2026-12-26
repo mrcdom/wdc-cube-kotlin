@@ -1,0 +1,36 @@
+{
+  "description": "An address the application publishes in the place of the history's current entry comes with \"uriReplace\": true, in the message that carries it; a later address does not, unless it replaces too. Event 4 of the root scope goes to the tab p.tab (its field tab), event 5 does the same in the place of the current entry; the tab \"moved\" goes on to \"there\" inside its navigation, which still replaces.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
+      }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:4"], "${counter}": { "p.tab": "a" } },
+      "expect": { "requestId": 1, "uri": "$string", "uriReplace": "$absent", "scopes": [{ "#": "${counter}", "tab": "a" }] }
+    },
+    {
+      "send": { "requestId": 2, "event": ["${counter}:5"], "${counter}": { "p.tab": "b" } },
+      "expect": { "requestId": 2, "uri": "$string", "uriReplace": true, "scopes": [{ "#": "${counter}", "tab": "b" }] }
+    },
+    {
+      "send": { "requestId": 3, "event": ["${counter}:1"] },
+      "expect": { "requestId": 3, "uri": "$string", "uriReplace": "$absent" }
+    },
+    {
+      "send": { "requestId": 4, "event": ["${counter}:5"], "${counter}": { "p.tab": "moved" } },
+      "expect": { "requestId": 4, "uri": "$string", "uriReplace": true, "scopes": [{ "#": "${counter}", "tab": "there" }] }
+    },
+    {
+      "send": { "requestId": 5, "event": ["${counter}:4"], "${counter}": { "p.tab": "c" } },
+      "expect": { "requestId": 5, "uri": "$string", "uriReplace": "$absent", "scopes": [{ "#": "${counter}", "tab": "c" }] }
+    }
+  ]
+}

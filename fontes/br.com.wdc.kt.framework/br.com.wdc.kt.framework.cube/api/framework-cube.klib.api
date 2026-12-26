@@ -127,6 +127,7 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framew
     final val place // br.com.wdc.framework.cube/CubeKeys.place|{}place[0]
         final fun <get-place>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeKeys.place.<get-place>|<get-place>(){}[0]
 
+    final suspend fun flipReplacing(): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flipReplacing|flipReplacing(){}[0]
     open suspend fun flip(): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flip|flip(){}[0]
 }
 
@@ -154,6 +155,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
     final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
+    final fun replaceHistoryEntry() // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntry|replaceHistoryEntry(){}[0]
+    final fun takeHistoryReplace(): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.takeHistoryReplace|takeHistoryReplace(){}[0]
     final fun tryRunAction(kotlin/Function0<kotlin/Unit>): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.tryRunAction|tryRunAction(kotlin.Function0<kotlin.Unit>){}[0]
     final suspend fun <#A1: kotlin/Any?> await(kotlinx.coroutines/Deferred<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.await|await(kotlinx.coroutines.Deferred<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> runAction(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.runAction|runAction(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]

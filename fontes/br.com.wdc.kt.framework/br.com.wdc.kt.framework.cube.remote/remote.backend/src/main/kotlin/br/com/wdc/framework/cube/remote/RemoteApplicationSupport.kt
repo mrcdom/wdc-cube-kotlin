@@ -265,6 +265,14 @@ class RemoteApplicationSupport(
     /** The publications the last message that carried the address had seen. */
     private var sentPublications = 0L
 
+    /**
+     * The last publication whose address takes the place of the history's current entry
+     * ([CubeApplication.replaceHistoryEntry]): a message that carries a publication up to it, and after the one the
+     * last message carried, says so (`uriReplace`).
+     */
+    @Volatile
+    private var replacingPublication = 0L
+
     /** The address the last message carried; `null` after a handshake, so that the new connection gets it. */
     private var lastSentUri: String? = null
     private var instanceIdGen: Int = 1
@@ -399,6 +407,8 @@ class RemoteApplicationSupport(
      * off the turn only takes what was read. An address that cannot be read keeps the one before.
      */
     fun updateHistory() {
+        // taken before the address is read: a read that fails does not leave the mark to a later address
+        val replace = app.takeHistoryReplace()
         val address = try {
             val intent = app.newIntent()
             if (intent.place == null) intent.place = rootOfTheApp()
@@ -409,7 +419,10 @@ class RemoteApplicationSupport(
             return
         }
         uri = address
-        publications++
+        // one writer: the turn of the actions
+        val publication = publications + 1
+        if (replace) replacingPublication = publication
+        publications = publication
     }
 
     /** The root of the application's places, where an address that names none goes; `null` for one without places. */
@@ -559,6 +572,8 @@ class RemoteApplicationSupport(
         // and holds the screen while the loads it started are on their way (`pending`)
         val published = publications
         val address = if (screen) uri?.takeIf { published != sentPublications || it != lastSentUri } else null
+        val replacing = replacingPublication
+        val replaces = address != null && replacing > sentPublications && replacing <= published
         val announced = pendingAnnounced
         // not in the answer to the handshake of a session not started: the views it lists are the ones the start
         // answer brings, under ids a session made anew hands out again — listed before them, the client would take
@@ -578,6 +593,7 @@ class RemoteApplicationSupport(
                 serverKey = serverKey,
                 protocol = protocol,
                 address = address,
+                replaces = replaces,
                 released = released,
                 taken = taken,
                 storage = storage,
@@ -987,6 +1003,7 @@ class RemoteApplicationSupport(
         serverKey: String?,
         protocol: Boolean,
         address: String?,
+        replaces: Boolean,
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
@@ -1015,7 +1032,10 @@ class RemoteApplicationSupport(
                 }
                 json.endObject()
             }
-            if (address != null) json.name("uri").value(address)
+            if (address != null) {
+                json.name("uri").value(address)
+                if (replaces) json.name("uriReplace").value(true)
+            }
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
             // Recorded as written, and put back by [send] when the answer does not go
             if (app.deliveriesPending > 0) {

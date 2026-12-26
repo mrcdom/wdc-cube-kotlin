@@ -80,37 +80,46 @@ function hashOf(url: string | URL | null | undefined) {
 
 /** The tab's history: its entries are hashes, the location shows the current one, and Back tells `popstate`. */
 export class FakeHistory {
-  private entries = ['']
-  private index = 0
+  private entries: { hash: string; state: unknown }[] = [{ hash: '', state: null }]
+  private at = 0
 
   get length() {
     return this.entries.length
   }
 
+  /** The entry the browser is at, counted from the first. */
+  get index() {
+    return this.at
+  }
+
+  get state() {
+    return this.entries[this.at].state
+  }
+
   /** A new page, opened at that hash: one entry. */
   reset(hash: string) {
-    this.entries = [hash ? `#${hash}` : '']
-    this.index = 0
+    this.entries = [{ hash: hash ? `#${hash}` : '', state: null }]
+    this.at = 0
     this.show()
   }
 
-  pushState(_state: unknown, _unused: string, url?: string | URL | null) {
-    this.entries.splice(this.index + 1)
-    this.entries.push(hashOf(url))
-    this.index++
+  pushState(state: unknown, _unused: string, url?: string | URL | null) {
+    this.entries.splice(this.at + 1)
+    this.entries.push({ hash: hashOf(url), state: structuredClone(state) })
+    this.at++
     this.show()
   }
 
-  replaceState(_state: unknown, _unused: string, url?: string | URL | null) {
-    this.entries[this.index] = hashOf(url)
+  replaceState(state: unknown, _unused: string, url?: string | URL | null) {
+    this.entries[this.at] = { hash: hashOf(url), state: structuredClone(state) }
     this.show()
   }
 
   back() {
-    if (this.index === 0) {
+    if (this.at === 0) {
       return
     }
-    this.index--
+    this.at--
     this.show()
     setTimeout(() => {
       for (const listener of [...(listeners.get('popstate') ?? [])]) {
@@ -120,7 +129,7 @@ export class FakeHistory {
   }
 
   private show() {
-    ;(globalThis.location as { hash: string }).hash = this.entries[this.index]
+    ;(globalThis.location as { hash: string }).hash = this.entries[this.at].hash
   }
 }
 
