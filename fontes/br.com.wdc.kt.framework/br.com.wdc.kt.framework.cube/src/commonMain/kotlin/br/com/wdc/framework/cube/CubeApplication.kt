@@ -288,6 +288,19 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         }
     }
 
+    /**
+     * Applies a report of a call off the turn ([Delivery.Progress.report]) in a turn of the actions: [apply] waits for
+     * the turn from off it ([startOffTurn]), as an answer does. A report counts in nothing a navigation waits for, and
+     * none is applied once the application is released.
+     */
+    internal fun deliverReport(apply: suspend () -> Unit) {
+        if (deliveriesStopped) return
+        startOffTurn {
+            if (deliveriesStopped) return@startOffTurn
+            runAction { apply() }
+        }
+    }
+
     /** Set by [release]: no call starts, and the ones started are cancelled. */
     @Volatile
     private var deliveriesStopped = false

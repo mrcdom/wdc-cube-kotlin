@@ -239,7 +239,19 @@ public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
 public final class br/com/wdc/framework/cube/Delivery {
 	public final fun cancel ()V
 	public final fun complementary ()Lbr/com/wdc/framework/cube/Delivery;
+	public final fun reporting (Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Delivery$Reporting;
 	public final fun start (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class br/com/wdc/framework/cube/Delivery$Progress {
+	public final fun getWanted ()Z
+	public final fun report (Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/cube/Delivery$Reporting {
+	public final fun cancel ()V
+	public final fun complementary ()Lbr/com/wdc/framework/cube/Delivery$Reporting;
+	public final fun start (Lkotlin/jvm/functions/Function2;)V
 }
 
 public final class br/com/wdc/framework/cube/Dialogs {

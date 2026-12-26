@@ -273,9 +273,23 @@ final class <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.cube/EventOf
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.cube/Delivery { // br.com.wdc.framework.cube/Delivery|null[0]
+    final fun <#A1: kotlin/Any?> reporting(kotlin.coroutines/SuspendFunction1<#A1, kotlin/Unit>): br.com.wdc.framework.cube/Delivery.Reporting<#A, #A1> // br.com.wdc.framework.cube/Delivery.reporting|reporting(kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
     final fun cancel() // br.com.wdc.framework.cube/Delivery.cancel|cancel(){}[0]
     final fun complementary(): br.com.wdc.framework.cube/Delivery<#A> // br.com.wdc.framework.cube/Delivery.complementary|complementary(){}[0]
     final fun start(kotlin.coroutines/SuspendFunction0<#A>) // br.com.wdc.framework.cube/Delivery.start|start(kotlin.coroutines.SuspendFunction0<1:0>){}[0]
+
+    final class <#A1: kotlin/Any?, #B1: kotlin/Any?> Reporting { // br.com.wdc.framework.cube/Delivery.Reporting|null[0]
+        final fun cancel() // br.com.wdc.framework.cube/Delivery.Reporting.cancel|cancel(){}[0]
+        final fun complementary(): br.com.wdc.framework.cube/Delivery.Reporting<#A1, #B1> // br.com.wdc.framework.cube/Delivery.Reporting.complementary|complementary(){}[0]
+        final fun start(kotlin.coroutines/SuspendFunction1<br.com.wdc.framework.cube/Delivery.Progress<#B1>, #A1>) // br.com.wdc.framework.cube/Delivery.Reporting.start|start(kotlin.coroutines.SuspendFunction1<br.com.wdc.framework.cube.Delivery.Progress<1:1>,1:0>){}[0]
+    }
+
+    final class <#A1: kotlin/Any?> Progress { // br.com.wdc.framework.cube/Delivery.Progress|null[0]
+        final val wanted // br.com.wdc.framework.cube/Delivery.Progress.wanted|{}wanted[0]
+            final fun <get-wanted>(): kotlin/Boolean // br.com.wdc.framework.cube/Delivery.Progress.wanted.<get-wanted>|<get-wanted>(){}[0]
+
+        final fun report(#A1) // br.com.wdc.framework.cube/Delivery.Progress.report|report(1:0){}[0]
+    }
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.cube/EventOf : br.com.wdc.framework.cube/ActionOf<#A>, br.com.wdc.framework.cube/ScopeEvent { // br.com.wdc.framework.cube/EventOf|null[0]

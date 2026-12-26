@@ -136,5 +136,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0128](0128-a-child-presenter-takes-care-of-a-piece-with-state-of-its-own.md) | A child presenter takes care of a piece with state of its own | Accepted |
 | [0129](0129-the-typescript-bridge-has-a-solid-side.md) | The TypeScript bridge has a Solid side | Accepted |
 | [0130](0130-the-typescript-projects-are-one-pnpm-workspace.md) | The TypeScript projects are one pnpm workspace | Accepted |
+| [0131](0131-a-load-reports-how-far-it-got.md) | A load reports how far it got | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

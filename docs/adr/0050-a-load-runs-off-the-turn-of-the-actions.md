@@ -1,7 +1,7 @@
 # 0050. A load runs off the turn of the actions, and its answer comes in a turn of its own
 
 - **Date:** 2026-12-20
-- **Status:** Accepted (the remote client's notice that more is coming is a decision of its own, [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). Builds on [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0055](0055-a-load-the-screen-does-not-need-is-complementary.md): a complementary load is not counted among the pending ones; and by [0064](0064-a-navigation-walks-the-whole-path-and-the-presenters-change-at-once.md): a presenter is known to be released by its own flag (`AbstractPresenter.isReleased`), not by its absence from the live ones
+- **Status:** Accepted (the remote client's notice that more is coming is a decision of its own, [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md)). Builds on [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md); amended by [0055](0055-a-load-the-screen-does-not-need-is-complementary.md): a complementary load is not counted among the pending ones; and by [0064](0064-a-navigation-walks-the-whole-path-and-the-presenters-change-at-once.md): a presenter is known to be released by its own flag (`AbstractPresenter.isReleased`), not by its absence from the live ones; and by [0131](0131-a-load-reports-how-far-it-got.md): a load can report how far it got (`Delivery.reporting`)
 
 ## Context
 
