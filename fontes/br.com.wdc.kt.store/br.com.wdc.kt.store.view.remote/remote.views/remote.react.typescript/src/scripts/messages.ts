@@ -447,7 +447,12 @@ export type MessageArg = string | number | CatalogMessage | null | undefined
  * `null` shows as nothing.
  */
 export class Messages {
-  constructor(readonly language: Language) {}
+  // a field and an assignment, not a parameter property: Node runs this file by stripping its types
+  readonly language: Language
+
+  constructor(language: Language) {
+    this.language = language
+  }
 
   private raw(key: string): string {
     return (CATALOGS[this.language] as Record<string, string>)[key] ?? (CATALOGS[DEFAULT_LANGUAGE] as Record<string, string>)[key] ?? key

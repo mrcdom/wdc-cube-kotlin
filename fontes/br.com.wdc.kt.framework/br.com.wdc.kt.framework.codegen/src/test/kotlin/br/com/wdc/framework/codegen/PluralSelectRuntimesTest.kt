@@ -115,7 +115,7 @@ class PluralSelectRuntimesTest {
             console.log(JSON.stringify(cases.map((c: any) => new Messages(languageOf(c.language)).text(c.key, c.args))))
             """.trimIndent(),
         )
-        assertShown(run(node!!, "--experimental-transform-types", "--disable-warning=ExperimentalWarning", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dir.resolve("run.ts").toString(), dir.resolve("cases.json").toString()))
+        assertShown(run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dir.resolve("run.ts").toString(), dir.resolve("cases.json").toString()))
     }
 
     private fun assertShown(shown: List<String>) {
