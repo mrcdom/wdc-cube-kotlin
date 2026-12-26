@@ -25,22 +25,30 @@ A placeholder is `{name}`, shown as it is, or `{name,type}`, formatted by the vi
 
 A value that does not read as its type shows as it is.
 
+A text may also hold a plural and a select, in the ICU form ([ADR 0134](../../../docs/adr/0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md)):
+
+- `{n, plural, =0 {No items} one {# item} other {# items}}` shows the branch of the exact number, else the branch of the number's plural category in the language, else `other`; `#` is the number, formatted as `{n,number}`.
+- `{g, select, female {She} male {He} other {They}}` shows the branch named by the value, else `other`.
+
+A branch holds text, placeholders and plurals and selects of its own, and `other` is required. The accessor and the factory take a `Number` for a plural and a `String` for a select.
+
 ## What is generated
 
-`./gradlew :store-scripts:generateMessages` (from `fontes/`) writes, from the catalog:
+`./gradlew :store-scripts:generateMessages` (from `fontes/`) runs `framework-codegen`'s `GenerateMessages` and writes, from the catalog:
 
 | File | For |
 |---|---|
+| `src/commonMain/kotlin/br/com/wdc/store/i18n/Messages.kt` | the Kotlin runtime: `Messages` formats a text, `CatalogMessage`, `MessageArgs` |
 | `src/commonMain/kotlin/br/com/wdc/store/i18n/StoreMessages.kt` | every Kotlin view: `Language`, `MessageKeys`, the catalogs, and one accessor per key on `Messages` (`messages.homeGreeting(name)`), with a parameter per placeholder, typed by it (`Number`, `LocalDate`, `Instant`, `CatalogMessage`) |
 | `br.com.wdc.kt.store.presentation/…/presentation/i18n/StoreMessageFactories.kt` | the presenters: one factory of `Message` per key (`Message.errorSigninTooManySeconds(seconds)`), with a parameter per placeholder, typed by it, so a missing or misspelled argument, or one of another type, does not compile (`Message`'s constructor is internal to the presentation) |
 | `remote.react.typescript/src/scripts/messages.ts` | the TypeScript remote client: `languageOf`, `Messages`, `MessageKey`, `CatalogMessage` |
 
-`Messages` (hand-written, next to the generated file) does the formatting; the TypeScript `Messages` does the same. The generated files are committed. `MessagesCatalogTest` (in `:store-scripts`) fails while a language misses a key, a key has other placeholders or types in another language, a placeholder has a type not known, two keys make the same Kotlin name (`a.bC` and `aB.c`), or the generated files do not match the catalog.
+The Kotlin and the TypeScript `Messages` do the same formatting; the plural categories come from `Intl.PluralRules` in TypeScript and, in Kotlin, from the rules the generator writes into `StoreMessages.kt`. The generated files are committed. `StoreCodegenTest` (in `:store-scripts`) fails while a language misses a key, a key has other placeholders or types in another language, a placeholder has a type not known, two keys make the same Kotlin name (`a.bC` and `aB.c`), or the generated files do not match the catalog.
 
 ## Adding a text or a language
 
 - **A text:** add the key to the same file of every language (`common.json` if every technology shows it, `kotlin.json` if only the Kotlin views do), run the task, commit the catalog and the generated files.
-- **A language:** add `catalog/<tag>/` with every key (the test says which are missing), run the task. `Language.of` picks it for the platforms' tags of that language (`pt-BR`, `pt_BR`, `pt`).
+- **A language:** add `catalog/<tag>/` with every key (the test says which are missing), run the task. A language whose plural rules `framework-codegen`'s `PluralRules` lacks is refused: its CLDR rules go there first. `Language.of` picks it for the platforms' tags of that language (`pt-BR`, `pt_BR`, `pt`).
 
 ## Who translates
 

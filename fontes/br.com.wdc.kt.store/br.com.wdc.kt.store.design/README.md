@@ -19,7 +19,7 @@ Dimensions are numbers in each platform's own unit: dp on Android and in Compose
 
 ## What is generated
 
-`./gradlew :store-scripts:generateDesignTokens` (from `fontes/`) writes, from `tokens.json`:
+`./gradlew :store-scripts:generateDesignTokens` (from `fontes/`) runs `framework-codegen`'s `GenerateDesignTokens` and writes, from `tokens.json`:
 
 | File | For |
 |---|---|
@@ -27,7 +27,7 @@ Dimensions are numbers in each platform's own unit: dp on Android and in Compose
 | `br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/src/scripts/tokens.ts` | the TypeScript remote client: `StoreTokens.color.primary` (CSS), `StoreTokens.spacing.md`, … |
 | `br.com.wdc.kt.store.backend/src/main/resources/landing/tokens.css` | the landing page: `--store-color-primary`, `--store-spacing-md`, … |
 
-The generated files are committed. `DesignTokensTest` (in `:store-scripts`) fails while they don't match `tokens.json`: change the JSON, run the task, commit both.
+The generated files are committed. `StoreCodegenTest` (in `:store-scripts`) fails while they don't match `tokens.json`: change the JSON, run the task, commit both.
 
 `TokenColors` (hand-written, next to `StoreTokens`) reads a color token the way each platform needs it: `argbInt` for Android, the channels for `UIColor`, `css` for the web.
 

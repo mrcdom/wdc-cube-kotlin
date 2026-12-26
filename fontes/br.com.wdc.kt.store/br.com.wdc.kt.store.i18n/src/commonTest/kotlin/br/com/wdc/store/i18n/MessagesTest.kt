@@ -96,4 +96,21 @@ class MessagesTest {
         assertEquals("03/07/2026", Messages(Language.EnUs).date(2026, 3, 7))
         assertEquals("07/03/2026", Messages(Language.PtBr).date(2026, 3, 7))
     }
+
+    @Test
+    fun aPluralAndASelect_chooseTheirBranch_inEveryLanguage() {
+        // a key the catalog lacks is its own text, so a pattern can be tried on every platform
+        val items = "{n, plural, =0 {no items} one {# item} many {# of items} other {# items}}"
+        val en = Messages(Language.EnUs)
+        val pt = Messages(Language.PtBr)
+        assertEquals("no items", en.text(items, "n" to 0))
+        assertEquals("1 item", en.text(items, "n" to 1))
+        assertEquals("1.5 items", en.text(items, "n" to 1.5))
+        assertEquals("1,000,000 items", en.text(items, "n" to 1_000_000))
+        assertEquals("1,5 item", pt.text(items, "n" to 1.5), "in Portuguese, one is 0 and 1, fractions included")
+        assertEquals("1.000.000 of items", pt.text(items, "n" to 1_000_000), "and the millions are many")
+        val owner = "{g, select, female {Her {n, plural, one {pet} other {# pets}}} other {Their pets}}"
+        assertEquals("Her 2 pets", en.text(owner, "g" to "female", "n" to 2))
+        assertEquals("Their pets", en.text(owner, "g" to "x", "n" to 2))
+    }
 }

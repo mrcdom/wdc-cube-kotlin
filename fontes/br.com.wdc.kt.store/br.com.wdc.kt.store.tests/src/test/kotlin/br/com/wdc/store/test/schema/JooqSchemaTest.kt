@@ -6,15 +6,11 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PURCHASEITEM
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
-import br.com.wdc.store.scripts.codegen.GenerateJooqSchema
+import br.com.wdc.framework.codegen.GenerateJooqSchema
+import br.com.wdc.store.scripts.codegen.StoreCodegen
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
-import kotlin.io.path.readText
-import kotlin.io.path.relativeTo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,7 +18,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.extension.RegisterExtension
-import org.junit.jupiter.api.io.TempDir
 
 /** The versioned jOOQ classes match the schema, and the module's `DSLContext` works with them. */
 class JooqSchemaTest {
@@ -35,27 +30,9 @@ class JooqSchemaTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun kotlinFiles(root: Path): Map<String, String> =
-        Files.walk(root).use { paths ->
-            paths.filter { Files.isRegularFile(it) }.toList().associate { it.relativeTo(root).toString() to it.readText() }
-        }
-
     @Test
-    fun versionedClasses_matchWhatTheGeneratorProducesFromDBCreate(@TempDir tempDir: Path) {
-        GenerateJooqSchema.generate(tempDir)
-
-        val packagePath = GenerateJooqSchema.PACKAGE_NAME.replace('.', '/')
-        val generated = kotlinFiles(tempDir.resolve(packagePath))
-        // the test runs with the :store-tests module directory as the current one
-        val versioned = kotlinFiles(
-            Paths.get("../br.com.wdc.kt.store.persistence/persistence.impl/src/main/kotlin").resolve(packagePath).toAbsolutePath().normalize()
-        )
-
-        val hint = "schema and jOOQ classes diverged — run ./gradlew :store-scripts:generateJooqSchema and commit"
-        assertEquals(generated.keys.sorted(), versioned.keys.sorted(), hint)
-        for ((file, content) in generated) {
-            assertEquals(content, versioned[file], "$file: $hint")
-        }
+    fun versionedClasses_matchWhatTheGeneratorProducesFromDBCreate() {
+        GenerateJooqSchema.render(StoreCodegen.jooqSchema()).assertFresh()
     }
 
     @Test

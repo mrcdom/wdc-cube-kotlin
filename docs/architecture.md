@@ -169,6 +169,8 @@ graph TB
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) |
 | `:framework-jooq` | Criteria and projections translated to SQL by jOOQ (`JsonQuery`) |
 | `:framework-rest` | REST APIs over Javalin — the request pipeline, the actions' routes, writes carried out once, CORS, OpenAPI |
+| `:framework-codegen` | Generators of committed code, configured by the application — the remote views' contract, the UI texts (with plural and select), the design tokens, the OpenAPI document, the jOOQ schema — and the guard checks that keep them fresh |
+| `:framework-migration` | Schema migrations over JDBC — each step run once and recorded in a log table |
 | `:store-presentation` | Presenters and their scopes — pure presentation logic (no UI) |
 | `:store-design` | The design tokens (colors, spacing, radii, type), the same for every view technology; generated from `tokens.json` |
 | `:store-i18n` | The UI texts in every language (en-US, pt-BR), for every view technology; generated from `catalog/<language>/` |
@@ -193,7 +195,7 @@ graph TB
 | `:view-remote-stress` | Load test of the remote view: virtual clients that speak the protocol to a running backend |
 | `:backend` | Javalin server — HTTP API, the remote view's WebSocket, the web clients and the landing page, metrics and health checks, the mesh between instances; H2 or PostgreSQL |
 | `:store-tests` | Integration tests — the repositories, the actions in process and over HTTP, the presenters' workflows, sessions and security; generated tests of hostile input and of injected faults; the mutation testing script |
-| `:store-scripts` | Database creation (`DBCreate`), migrations, jOOQ schema generation and design tokens and UI texts generation |
+| `:store-scripts` | Database creation (`DBCreate`), the Store's migrations, and `StoreCodegen`, the Store's configuration of the framework's generators (jOOQ schema, design tokens, UI texts, the remote views' contract) |
 
 ---
 

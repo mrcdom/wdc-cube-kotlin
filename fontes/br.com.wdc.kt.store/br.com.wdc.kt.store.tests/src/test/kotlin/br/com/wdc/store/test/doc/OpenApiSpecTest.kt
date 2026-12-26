@@ -1,14 +1,14 @@
 package br.com.wdc.store.test.doc
 
+import br.com.wdc.framework.codegen.GenerateOpenApi
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.rest.StoreApiRoutes
+import br.com.wdc.store.scripts.codegen.StoreCodegen
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.net.URI
-import java.nio.file.Files
-import java.nio.file.Path
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -65,17 +65,8 @@ class OpenApiSpecTest {
      */
     @Test
     fun theCommittedContract_matchesTheCode() {
-        val committed = Path.of("../../../docs/openapi.json").toAbsolutePath().normalize()
-        val described = json() + "\n"
-        if (System.getProperty("store.test.openapi.accept") == "true") {
-            Files.writeString(committed, described)
-            return
-        }
-        assertTrue(Files.exists(committed), "$committed is missing: write it with -PacceptOpenApi")
-        assertEquals(
-            described, Files.readString(committed),
-            "$committed differs from what the code describes: the API changed. Review the change, and accept it with -PacceptOpenApi",
-        )
+        val document = GenerateOpenApi.render(StoreCodegen.openApi(StoreApiRoutes.create()))
+        if (System.getProperty("store.test.openapi.accept") == "true") document.write() else document.assertFresh()
     }
 
     @Test

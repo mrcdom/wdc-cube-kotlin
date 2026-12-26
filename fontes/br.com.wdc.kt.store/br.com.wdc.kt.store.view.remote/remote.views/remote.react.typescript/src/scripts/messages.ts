@@ -412,14 +412,15 @@ export interface CatalogMessage {
 /** The value of a placeholder: a number, a date and a date-time travel as text; a message as a message. */
 export type MessageArg = string | number | CatalogMessage | null | undefined
 
-const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\}/g
-
 /**
  * The UI texts in one language: each key's text, each placeholder replaced by its argument, formatted by the type it
  * declares: `{name}` as it is, `{name,number}` a plain decimal with the language's separators, `{name,date}` an ISO
  * date with `format.date`, `{name,datetime}` an ISO instant with `format.dateTime` in the browser's time zone,
- * `{name,message}` a message of its own in the same language. A value that does not read as its type shows as it
- * is; a placeholder without an argument stays as it is; an argument given as `null` shows as nothing.
+ * `{name,message}` a message of its own in the same language. `{n, plural, =0 {…} one {…} other {…}}` shows the
+ * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
+ * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
+ * does not read as its type shows as it is; a placeholder without an argument stays as it is; an argument given as
+ * `null` shows as nothing.
  */
 export class Messages {
   constructor(readonly language: Language) {}
@@ -429,9 +430,7 @@ export class Messages {
   }
 
   text(key: MessageKey | string, args: Record<string, MessageArg> = {}): string {
-    return this.raw(key).replace(PLACEHOLDER, (whole, name: string, type: string | undefined) =>
-      name in args ? this.argument(type, args[name]) : whole,
-    )
+    return this.render(this.raw(key), args, undefined)
   }
 
   /** The text of a presenter's message, its nested messages alike; empty for none. */
@@ -470,6 +469,54 @@ export class Messages {
     const date = new Date(value)
     if (isNaN(date.getTime())) return value
     return this.pattern(this.raw('format.dateTime'), date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds())
+  }
+
+  /** The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in this language; `other` for anything else. */
+  pluralCategory(value: string): string {
+    if (!/^-?\d+(?:\.\d+)?$/.test(value)) return 'other'
+    const rules = (PLURAL_RULES[this.language] ??= new Intl.PluralRules(this.language))
+    return rules.select(Math.abs(Number(value)))
+  }
+
+  /** `text` with the placeholders replaced; `#` is the number of the plural it is in, when it is in one. */
+  private render(text: string, args: Record<string, MessageArg>, pound: string | undefined): string {
+    let out = ''
+    let i = 0
+    while (i < text.length) {
+      const c = text[i]
+      if (c === '#' && pound !== undefined) {
+        out += pound
+        i++
+        continue
+      }
+      const close = c === '{' ? closing(text, i) : -1
+      if (close > i) {
+        out += this.placeholder(text.substring(i + 1, close), args, pound) ?? text.substring(i, close + 1)
+        i = close + 1
+        continue
+      }
+      out += c
+      i++
+    }
+    return out
+  }
+
+  /** A placeholder's text, from what is inside its braces; `undefined` when it has no argument. */
+  private placeholder(inner: string, args: Record<string, MessageArg>, pound: string | undefined): string | undefined {
+    const comma = inner.indexOf(',')
+    const name = (comma < 0 ? inner : inner.substring(0, comma)).trim()
+    if (!(name in args)) return undefined
+    const value = args[name]
+    if (comma < 0) return this.argument(undefined, value)
+    const rest = inner.substring(comma + 1)
+    const second = rest.indexOf(',')
+    const type = (second < 0 ? rest : rest.substring(0, second)).trim()
+    if (second < 0 || (type !== 'plural' && type !== 'select')) return this.argument(type, value)
+    const branches = branchesOf(rest.substring(second + 1))
+    const plain = value === null || value === undefined ? '' : typeof value === 'number' ? plainNumber(value) : String(value)
+    if (type === 'select') return this.render(branches[plain] ?? branches['other'] ?? '', args, pound)
+    const branch = branches['=' + trimZeros(plain)] ?? branches[this.pluralCategory(plain)] ?? branches['other']
+    return this.render(branch ?? '', args, this.numberText(plain))
   }
 
   private argument(type: string | undefined, value: MessageArg): string {
@@ -514,6 +561,44 @@ export class Messages {
       }
     })
   }
+}
+
+const PLURAL_RULES: Partial<Record<Language, Intl.PluralRules>> = {}
+
+/** The index of the brace that closes the one at `open`; -1 when none does. */
+function closing(text: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    else if (text[i] === '}' && --depth === 0) return i
+  }
+  return -1
+}
+
+/** The branches of a plural or a select: selector → text. */
+function branchesOf(spec: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  let i = 0
+  while (i < spec.length) {
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const start = i
+    while (i < spec.length && spec[i] !== '{' && !/\s/.test(spec[i])) i++
+    const selector = spec.substring(start, i)
+    while (i < spec.length && /\s/.test(spec[i])) i++
+    const close = i < spec.length && spec[i] === '{' ? closing(spec, i) : -1
+    if (close < 0) break
+    out[selector] = spec.substring(i + 1, close)
+    i = close + 1
+  }
+  return out
+}
+
+/** A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`). */
+function trimZeros(value: string): string {
+  const dot = value.indexOf('.')
+  if (dot < 0) return value
+  const trimmed = value.replace(/0+$/, '')
+  return trimmed.length === dot + 1 ? value.substring(0, dot) : trimmed
 }
 
 /**

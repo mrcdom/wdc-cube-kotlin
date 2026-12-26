@@ -81,7 +81,7 @@ Three ideas underpin the design:
 | `:store-persistence` | JVM | `XxxRepositoryImpl`, generated jOOQ classes, authentication, the products' image cache, bootstrap |
 | `:store-api-rest` | JVM | The WDC Store API on `framework-rest` (`StoreApiRoutes`): the actions, the products' images, `/openapi.json` |
 | `:store-api-client` | KMP | `StoreApiClient.connect`, the per-platform HTTP transports of the actions |
-| `:store-scripts` | JVM | `DBCreate`, `DBReset`, migrations, jOOQ class generator |
+| `:store-scripts` | JVM | `DBCreate`, `DBReset`, migrations, and `StoreCodegen`, the configuration of `framework-codegen`'s generators (the jOOQ classes among them) |
 | `:store-tests` | JVM | The tests of all of it: each repository, the actions in process and over HTTP, the image route, transactions, sessions, the schema, and the generated properties (hostile input, fault injection) |
 
 The jOOQ implementation lives under the `br.com.wdc.kt.store.persistence/` directory, as `persistence.impl` (`:store-persistence`); the API modules are `br.com.wdc.kt.store.api` (`:store-api`), `….api.impl`, `….api.rest` and `….api.client`.

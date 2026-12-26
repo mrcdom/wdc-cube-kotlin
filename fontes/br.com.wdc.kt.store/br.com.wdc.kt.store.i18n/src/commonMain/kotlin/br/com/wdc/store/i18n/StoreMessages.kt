@@ -533,6 +533,20 @@ internal fun catalogOf(language: Language): Map<String, String> = when (language
     Language.PtBr -> PtBrCatalog
 }
 
+/** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */
+@Suppress("UNUSED_PARAMETER")
+internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): String = when (language) {
+    Language.EnUs -> when {
+        i == 1L && v == 0 -> "one"
+        else -> "other"
+    }
+    Language.PtBr -> when {
+        i == 0L || i == 1L -> "one"
+        i != 0L && i % 1000000L == 0L && v == 0 -> "many"
+        else -> "other"
+    }
+}
+
 private val EnUsCatalog: Map<String, String> = mapOf(
     "alert.ok" to "OK",
     "alert.title" to "Warning!",

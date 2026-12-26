@@ -139,5 +139,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0131](0131-a-load-reports-how-far-it-got.md) | A load reports how far it got | Accepted |
 | [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
 | [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted |
+| [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a text has plural and select | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

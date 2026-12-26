@@ -94,6 +94,8 @@ val publishedModules = mapOf(
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection and transactions",
     "framework-persistence" to "JDBC transactions with propagation, coroutine-aware",
     "framework-jooq" to "Declarative jOOQ queries that load an object graph in one statement, for H2 and PostgreSQL",
+    "framework-migration" to "Schema migrations over JDBC: each step once, in order, recorded in a log, one runner at a time",
+    "framework-codegen" to "Generators of committed code: the remote views' contract, the UI texts, the design tokens, the API document and the jOOQ schema",
     "framework-rest" to "REST APIs on Javalin: resource routes, pluggable security, exception mapping, per-request context and transactions, OpenAPI",
     "framework-cube-remote-backend" to "Remote Cube MVP host: presenters on the server, views in a client over the remote protocol (sessions, views, dispatch, signed history)",
     "framework-cube-remote-backend-javalin" to "The remote Cube MVP host on Javalin: the WebSocket route and the session cookies of the client page",

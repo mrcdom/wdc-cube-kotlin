@@ -1,3 +1,4 @@
+// Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 package br.com.wdc.store.i18n
 
 import kotlin.time.Instant
@@ -17,7 +18,8 @@ interface CatalogMessage {
 
 /**
  * How a number, a date and a date-time travel as the argument of a message: as text, which the view formats in the
- * user's language by the type the placeholder declares (`{max,number}`, `{day,date}`, `{at,datetime}`).
+ * user's language by the type the placeholder declares (`{max,number}`, `{day,date}`, `{at,datetime}`,
+ * `{n, plural, …}`).
  */
 object MessageArgs {
 
@@ -61,15 +63,22 @@ object MessageArgs {
 }
 
 /**
- * The UI texts in one [language]: each key of the catalog (the files of `catalog/<language>`), with its placeholders
- * filled. A key missing in the language falls back to the default language's text, and then to the key itself. The
- * typed accessors (`messages.cartTitle()`, one per key) are generated next to this class.
+ * The UI texts in one [language]: each key of the catalog, with its placeholders filled. A key missing in the
+ * language falls back to the default language's text, and then to the key itself. The typed accessors
+ * (`messages.cartTitle()`, one per key) are generated next to this class.
  *
  * A placeholder is `{name}`, shown as it is, or `{name,type}`, formatted by its type: `number`, a plain decimal with
  * the language's separators (`format.groupSeparator`, `format.decimalSeparator`); `date`, an ISO date with
  * `format.date`; `datetime`, an ISO instant with `format.dateTime`, in the device's time zone; `message`, a message
- * of its own ([CatalogMessage]) in the same language. A value that does not read as its type shows as it is; a
- * placeholder without an argument stays as it is; an argument given as `null` shows as nothing.
+ * of its own ([CatalogMessage]) in the same language. Two choose a text of their own:
+ * - `{n, plural, =0 {no pets} one {# pet} other {# pets}}`: a plain decimal; the branch of an exact match (`=0`,
+ *   `=1`) first, then of the number's CLDR plural category in the language, then `other`; `#` in the branch is the
+ *   number, with the language's separators;
+ * - `{x, select, dog {a dog} cat {a cat} other {a pet}}`: a text, such as an enum's name; its branch, else `other`.
+ *
+ * A branch is a text of its own, with placeholders, another plural or select among them. A value that does not read
+ * as its type shows as it is; a placeholder without an argument stays as it is; an argument given as `null` shows as
+ * nothing.
  */
 class Messages(val language: Language) {
 
@@ -77,11 +86,48 @@ class Messages(val language: Language) {
         /** The texts for a language tag as a platform gives it (`pt-BR`, `pt_BR`, `en`…): see [Language.of]. */
         fun of(tag: String?): Messages = Messages(Language.of(tag))
 
-        private val PLACEHOLDER = Regex("\\{([A-Za-z][A-Za-z0-9]*)(?:,([a-z]+))?\\}")
         private val PLAIN_DECIMAL = Regex("^(-?)(\\d+)(?:\\.(\\d+))?$")
         private val ISO_DATE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
         private val ISO_INSTANT = Regex("^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2})(:\\d{2}(?:\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$")
         private val RUN = Regex("(.)\\1*")
+
+        /** The index of the brace that closes the one at [open]; -1 when none does. */
+        private fun closing(text: String, open: Int): Int {
+            var depth = 0
+            for (i in open until text.length) {
+                when (text[i]) {
+                    '{' -> depth++
+                    '}' -> if (--depth == 0) return i
+                }
+            }
+            return -1
+        }
+
+        /** The branches of a plural or a select: selector → text. */
+        private fun branches(spec: String): Map<String, String> {
+            val out = HashMap<String, String>()
+            var i = 0
+            while (i < spec.length) {
+                while (i < spec.length && spec[i].isWhitespace()) i++
+                val start = i
+                while (i < spec.length && spec[i] != '{' && !spec[i].isWhitespace()) i++
+                val selector = spec.substring(start, i)
+                while (i < spec.length && spec[i].isWhitespace()) i++
+                val close = if (i < spec.length && spec[i] == '{') closing(spec, i) else -1
+                if (close < 0) break
+                out[selector] = spec.substring(i + 1, close)
+                i = close + 1
+            }
+            return out
+        }
+
+        /** A plain decimal without the zeros that end its fraction (`1.50` → `1.5`, `2.0` → `2`). */
+        private fun trimZeros(value: String): String {
+            val dot = value.indexOf('.')
+            if (dot < 0) return value
+            val end = value.trimEnd('0').length
+            return value.substring(0, if (end == dot + 1) dot else end)
+        }
     }
 
     private val catalog = catalogOf(language)
@@ -92,10 +138,7 @@ class Messages(val language: Language) {
     fun text(key: String, args: Map<String, Any?> = emptyMap()): String {
         val pattern = raw(key)
         if (args.isEmpty()) return pattern
-        return PLACEHOLDER.replace(pattern) { match ->
-            val name = match.groupValues[1]
-            if (args.containsKey(name)) argument(match.groupValues[2], args[name]) else match.value
-        }
+        return render(pattern, args, null)
     }
 
     fun text(key: String, vararg args: Pair<String, Any?>): String = text(key, args.toMap())
@@ -141,15 +184,70 @@ class Messages(val language: Language) {
         return pattern(raw(MessageKeys.FormatDateTime), local.year, local.month.ordinal + 1, local.day, local.hour, local.minute, local.second)
     }
 
+    /** The CLDR plural category (`one`, `many`, `other`…) of a plain decimal in this language; `other` for anything else. */
+    fun pluralCategory(value: String): String {
+        val plain = trimZeros(value.removePrefix("-"))
+        val dot = plain.indexOf('.')
+        val whole = if (dot < 0) plain else plain.substring(0, dot)
+        val fraction = if (dot < 0) "" else plain.substring(dot + 1)
+        val digits = Regex("\\d+")
+        if (!digits.matches(whole) || dot >= 0 && !digits.matches(fraction) || whole.length > 18) return "other"
+        return pluralCategoryOf(language, whole.toLong(), fraction.length, plain.toDouble())
+    }
+
+    /** [text] with the placeholders replaced; `#` is the number of the plural it is in, when it is in one. */
+    private fun render(text: String, args: Map<String, Any?>, pound: String?): String {
+        val out = StringBuilder(text.length + 16)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '#' && pound != null) {
+                out.append(pound)
+                i++
+                continue
+            }
+            val close = if (c == '{') closing(text, i) else -1
+            if (close > i) {
+                out.append(placeholder(text.substring(i + 1, close), args, pound) ?: text.substring(i, close + 1))
+                i = close + 1
+                continue
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
+    /** A placeholder's text, from what is inside its braces; `null` when it has no argument. */
+    private fun placeholder(inner: String, args: Map<String, Any?>, pound: String?): String? {
+        val comma = inner.indexOf(',')
+        val name = (if (comma < 0) inner else inner.substring(0, comma)).trim()
+        if (!args.containsKey(name)) return null
+        val value = args[name]
+        if (comma < 0) return argument("", value)
+        val rest = inner.substring(comma + 1)
+        val second = rest.indexOf(',')
+        val type = (if (second < 0) rest else rest.substring(0, second)).trim()
+        if (second < 0 || type != "plural" && type != "select") return argument(type, value)
+        val branches = branches(rest.substring(second + 1))
+        val plain = plainOf(value)
+        if (type == "select") return render(branches[plain] ?: branches["other"] ?: "", args, pound)
+        val branch = branches["=" + trimZeros(plain)] ?: branches[pluralCategory(plain)] ?: branches["other"]
+        return render(branch ?: "", args, numberText(plain))
+    }
+
+    private fun plainOf(value: Any?): String = when (value) {
+        null -> ""
+        is Number -> MessageArgs.number(value)
+        is LocalDate -> MessageArgs.date(value)
+        is Instant -> MessageArgs.dateTime(value)
+        else -> value.toString()
+    }
+
     private fun argument(type: String, value: Any?): String {
         if (value == null) return ""
         if (value is CatalogMessage) return text(value)
-        val plain = when (value) {
-            is Number -> MessageArgs.number(value)
-            is LocalDate -> MessageArgs.date(value)
-            is Instant -> MessageArgs.dateTime(value)
-            else -> value.toString()
-        }
+        val plain = plainOf(value)
         return when (type) {
             "number" -> numberText(plain)
             "date" -> dateText(plain)

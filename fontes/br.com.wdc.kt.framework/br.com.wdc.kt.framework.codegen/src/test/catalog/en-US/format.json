@@ -1,0 +1,6 @@
+{
+  "format.groupSeparator": ",",
+  "format.decimalSeparator": ".",
+  "format.date": "MM/dd/yyyy",
+  "format.dateTime": "MM/dd/yyyy h:mm a"
+}

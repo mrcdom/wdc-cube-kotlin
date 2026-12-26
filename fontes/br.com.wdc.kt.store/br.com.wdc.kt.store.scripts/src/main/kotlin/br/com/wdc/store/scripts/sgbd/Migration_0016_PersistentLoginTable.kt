@@ -1,5 +1,6 @@
 package br.com.wdc.store.scripts.sgbd
 
+import br.com.wdc.framework.migration.Migration
 import java.sql.Connection
 import java.sql.SQLException
 

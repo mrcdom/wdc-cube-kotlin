@@ -1,4 +1,4 @@
-package br.com.wdc.store.scripts.sgbd
+package br.com.wdc.framework.migration
 
 import br.com.wdc.framework.commons.log.Log
 import java.sql.Connection
@@ -7,10 +7,11 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import org.jooq.SQLDialect
 
 /**
- * Runs the steps of each migration ([Migration]) the database has not run yet, in the order listed, each one once.
+ * Runs the steps of each migration ([Migration]) the database has not run yet, in the order listed, each one once, and
+ * records each in the [log] ([MigrationLog.DEFAULT], `EN_MIGRATION_LOG`, unless told another): which migration, which
+ * step, and when (UTC). The log is made with [MigrationLog.create].
  *
  * **A step and its record are one transaction.** A step that fails halfway leaves nothing behind — neither part of its
  * changes nor its record —, so the next run starts it over from the state it expects; and a step is never left done but
@@ -19,19 +20,19 @@ import org.jooq.SQLDialect
  *
  * **One runner at a time** takes a step: two instances of the application starting together against the same
  * database would both find it not yet run. The second waits for the first and then finds the step recorded. Inside
- * one JVM a lock does it; between processes, on PostgreSQL, a lock on the migration log, held until the step commits.
+ * one JVM a lock does it; between processes, on PostgreSQL, a lock on the migration log, held until the step commits;
+ * and the log keeps a step once (its unique constraint), so a second record of it fails its transaction.
  *
  * With a connection that is already inside a transaction (not in autocommit), the steps run in it, and the commit is
  * the caller's.
  */
-class MigrationRunner(private val connection: Connection) {
+class MigrationRunner(private val connection: Connection, private val log: MigrationLog = MigrationLog.DEFAULT) {
 
-    private val postgres = DBCreate.detectDialect(connection) == SQLDialect.POSTGRES
+    private val postgres = connection.metaData.databaseProductName.contains("PostgreSQL", ignoreCase = true)
 
     private val nextIdSql =
-        if (postgres) "SELECT nextval('sq_migration_log')"
-        else "SELECT NEXT VALUE FOR SQ_MIGRATION_LOG"
-
+        if (postgres) "SELECT nextval('${log.sequence.lowercase()}')"
+        else "SELECT NEXT VALUE FOR ${log.sequence}"
 
     /** Runs [migrations] in the order given. */
     @Throws(SQLException::class)
@@ -106,12 +107,15 @@ class MigrationRunner(private val connection: Connection) {
     /** Keeps the other processes' runners out until this transaction ends (PostgreSQL; readers are not held). */
     private fun lockTheLog() {
         if (!postgres) return
-        connection.createStatement().use { it.execute("LOCK TABLE EN_MIGRATION_LOG IN EXCLUSIVE MODE") }
+        connection.createStatement().use { it.execute("LOCK TABLE ${log.table} IN EXCLUSIVE MODE") }
     }
+
+    /** The steps of [scriptName] the log holds. */
+    fun executedSteps(scriptName: String): Set<String> = loadExecutedSteps(scriptName)
 
     private fun loadExecutedSteps(scriptName: String): Set<String> {
         val steps = mutableSetOf<String>()
-        connection.prepareStatement("SELECT STEP_NAME FROM EN_MIGRATION_LOG WHERE SCRIPT_NAME = ?").use { ps ->
+        connection.prepareStatement("SELECT STEP_NAME FROM ${log.table} WHERE SCRIPT_NAME = ?").use { ps ->
             ps.setString(1, scriptName)
             ps.executeQuery().use { rs ->
                 while (rs.next()) {
@@ -130,7 +134,7 @@ class MigrationRunner(private val connection: Connection) {
             }
         }
         connection.prepareStatement(
-            "INSERT INTO EN_MIGRATION_LOG (ID, SCRIPT_NAME, STEP_NAME, EXECUTED_AT) VALUES (?, ?, ?, ?)"
+            "INSERT INTO ${log.table} (ID, SCRIPT_NAME, STEP_NAME, EXECUTED_AT) VALUES (?, ?, ?, ?)"
         ).use { ps ->
             ps.setLong(1, nextId)
             ps.setString(2, scriptName)
