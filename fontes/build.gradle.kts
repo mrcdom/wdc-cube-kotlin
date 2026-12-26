@@ -41,6 +41,25 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstall
     usesService(npmInstallSlot)
 }
 
+// The Kotlin/JS and Kotlin/Wasm npm projects (build/js, build/wasm) sit under this folder, whose package.json is the
+// pnpm workspace's ("packageManager": "pnpm@…"). Yarn 1.22 looks up for the nearest "packageManager" and refuses to
+// run under another tool's; each generated root package.json names the yarn the Kotlin plugin runs, so the search
+// stops there.
+plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
+    val yarnVersion = extensions.getByType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec>().version
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.RootPackageJsonTask>().configureEach {
+        val packageJson = rootPackageJsonFile
+        val packageManager = yarnVersion.map { "yarn@$it" }
+        doLast {
+            val file = packageJson.get().asFile
+            @Suppress("UNCHECKED_CAST")
+            val json = groovy.json.JsonSlurper().parse(file) as MutableMap<String, Any?>
+            json["packageManager"] = packageManager.get()
+            file.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + "\n")
+        }
+    }
+}
+
 // KMP modules handle their own plugin configuration
 val kmpModules = setOf("framework-commons", "framework-api", "framework-cube", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-api", "store-domain", "store-presentation", "store-api-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
 
