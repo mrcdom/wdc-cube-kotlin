@@ -8,6 +8,7 @@ import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
@@ -687,6 +688,88 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      */
     open fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
         logger.error(message, e)
+    }
+
+    // :: The client's files
+
+    private class KeptFile(val file: ChosenFile, val content: suspend () -> ByteArray)
+
+    /** The files a local view kept for a presenter to read ([keepClientFile]), by their id. */
+    private val keptFiles = concurrentMutableMapOf<String, KeptFile>()
+
+    private val keptFileIds = AtomicLong(0L)
+
+    /**
+     * Keeps a file the user chose in a local view (Compose, a native view), for a presenter to read: the view sends
+     * the [ChosenFile] this answers in its event, as a remote client sends the ones it keeps. A file read whole is
+     * forgotten; one never read goes with the application.
+     */
+    fun keepClientFile(name: String, type: String?, size: Long, content: suspend () -> ByteArray): ChosenFile {
+        val file = ChosenFile("k${keptFileIds.incrementAndFetch()}", name, size, type ?: "")
+        keptFiles[file.id] = KeptFile(file, content)
+        return file
+    }
+
+    /**
+     * Asks for the content of a file the user chose ([ChosenFile]), at most [limit] bytes, and answers the call that
+     * waits for it: what a [Delivery] starts with, `photo.start(app.clientFile(file, max))`. The request goes at once
+     * — a remote client is asked in the answer to the message whose action asked — and the call, off the turn of the
+     * actions, waits for the content to come (a remote client sends it in pieces on its connection). The client
+     * forgets the file once it was read whole.
+     *
+     * The call fails with a [ClientFileException]: the file is larger than [limit] (by the size the client told, then
+     * by what it sends), the client cannot read it or no longer holds it, or this host takes no files.
+     */
+    fun clientFile(file: ChosenFile, limit: Long): suspend () -> ByteArray {
+        if (file.size > limit) {
+            return { throw ClientFileException(ClientFileException.Reason.TOO_LARGE, "${file.name}: ${file.size} bytes, more than $limit") }
+        }
+        val call = requestClientFile(file, limit, head = false)
+        return {
+            requireOffTurn()
+            val content = call()
+            if (content.size > limit) {
+                throw ClientFileException(ClientFileException.Reason.TOO_LARGE, "${file.name}: more than $limit bytes")
+            }
+            content
+        }
+    }
+
+    /**
+     * Asks for the first [bytes] bytes of a file the user chose, or all of it when it is shorter — to check what it is
+     * by its content before reading it whole — as [clientFile] asks for the whole. The client keeps the file.
+     */
+    fun clientFileHead(file: ChosenFile, bytes: Int): suspend () -> ByteArray {
+        val call = requestClientFile(file, bytes.toLong(), head = true)
+        return {
+            requireOffTurn()
+            val content = call()
+            if (content.size > bytes) content.copyOf(bytes) else content
+        }
+    }
+
+    /**
+     * Asks for the content of a file the user chose — at most [limit] bytes, or the first [limit] with [head] — and
+     * answers the call that waits for it; a file read whole is forgotten. By default, from the files a local view kept
+     * ([keepClientFile]); a remote host asks its client.
+     */
+    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray = {
+        val kept = (if (head) keptFiles[file.id] else keptFiles.remove(file.id))
+            ?: throw ClientFileException(ClientFileException.Reason.GONE, "${file.name}: not held")
+        try {
+            kept.content()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ClientFileException(ClientFileException.Reason.UNREADABLE, "${file.name}: ${e.message}")
+        }
+    }
+
+    private suspend fun requireOffTurn() {
+        val mark = currentCoroutineContext()[ActionInProgress]
+        check(mark?.app !== this || !mark.holdsTurn) {
+            "A client's file is waited for off the turn of the actions, in a Delivery"
+        }
     }
 
     /**

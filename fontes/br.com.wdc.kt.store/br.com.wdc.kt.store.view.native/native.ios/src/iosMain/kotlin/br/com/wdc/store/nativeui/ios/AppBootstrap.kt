@@ -15,6 +15,8 @@ import br.com.wdc.store.nativeui.ios.theme.StoreColors
 import br.com.wdc.store.nativeui.ios.toolkit.ViewUtils
 import br.com.wdc.store.presentation.presenter.RootKeys
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSLocale
+import platform.Foundation.preferredLanguages
 import platform.UIKit.*
 
 /**
@@ -52,7 +54,7 @@ fun createRootViewController(baseUrl: String): UIViewController {
     // the first navigation runs in the presenters' scope: the network is waited for without blocking the main thread,
     // and the root view, mounted right away, repaints when it arrives
     app.launchNavigation {
-        app.useDeviceLocale(platform.Foundation.NSLocale.preferredLanguages.firstOrNull() as String?)
+        app.useDeviceLocale(NSLocale.preferredLanguages.firstOrNull() as String?)
         RootKeys(app).flip()
     }
 

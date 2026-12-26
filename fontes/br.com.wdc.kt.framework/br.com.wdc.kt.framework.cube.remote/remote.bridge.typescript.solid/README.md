@@ -49,6 +49,8 @@ bridge.register(CartEmitter, CartView)
 
 `bridge.bindView(props, Emitter)` gives the view's scope as a **store**, and the emitter bound to the view (`bridge.bindView<T>(vsid)` gives the store alone). The client changes the scope in place and calls the binding's one `forceUpdate`, and the store is reconciled with a copy of the scope then, so a patch that changes one field draws again only what reads that field (deeper too: a struct whose one field changed notifies only that field's readers). Every component bound to the same vsid reads the same store, so a view drawn in two places follows its scope in both. The store is a copy: what the view writes into it never reaches the scope the client keeps.
 
+The bridge also has the React side's file methods ([ADR 0135](../../../../docs/adr/0135-files-go-over-the-remote-channel.md)): `chooseFiles(files)`, which the generated emitter calls for an event that carries files, `onFileProgress(listener)`, `downloadUrl(download)` and `saveDownload(download)`.
+
 The view is on screen from `bindView` until its component is disposed (`onCleanup`), counted per vsid: a view drawn in two places leaves the screen when the last one goes. A view the host released has no scope: binding it throws, since its parent drew a view its own scope no longer names. The browser's view (`createBrowserView()`, `BROWSER_VSID`) is never dropped. `bridge.isStopped()` tells a view that the browser view's alert is the bridge's own (the page stopped).
 
 `bridge.createView(vsid)` draws the component registered for the vsid's vid; called in JSX with the vsid read from the scope, a new vsid makes a new view and the same one keeps the view it has. It gives nothing for no vsid.

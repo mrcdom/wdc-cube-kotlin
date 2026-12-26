@@ -4,7 +4,10 @@ import {
   BROWSER_VID,
   BROWSER_VSID,
   type BrowserScope,
+  type ChosenFile,
+  type DownloadValue,
   type EmitterClass,
+  type FileProgress,
   ON_ALERT_OK,
   ScopeCoordinator,
   type StateOf,
@@ -81,6 +84,26 @@ const publicApp = new (class {
 
   setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
     coordinator().setFormField(vsid, fieldName, fieldValue)
+  }
+
+  /** Keeps the files the user chose and tells what an event sends of them (the generated emitters call it). */
+  chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    return coordinator().chooseFiles(files)
+  }
+
+  /** Tells `listener` how each file the host reads goes out; returns what stops telling it. */
+  onFileProgress(listener: (progress: FileProgress) => void): () => void {
+    return coordinator().onFileProgress(listener)
+  }
+
+  /** The address a download is fetched at, or `null` for none (for a link). */
+  downloadUrl(download: DownloadValue | null | undefined): string | null {
+    return coordinator().downloadUrl(download)
+  }
+
+  /** Saves a download (opens it, when inline) once, however often the view draws it. */
+  saveDownload(download: DownloadValue | null | undefined) {
+    coordinator().saveDownload(download)
   }
 
   registerView(viewId: string, factory: IViewFactory) {

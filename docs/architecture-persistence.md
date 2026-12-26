@@ -276,6 +276,7 @@ The implementation is `TransactionServiceImpl` (`framework-persistence`): a JDBC
 | `ProductQuery` | `GET /api/products/{productId}` | One product, with its description; `product.NOT_FOUND` |
 | `ProductPricesQuery` | `GET /api/products/prices?productId=…` | What the products cost now |
 | `ProductPriceUpdate` | `PUT /api/products/{productId}/price` (body `{"price"}`) | The product with its new price; for the roles `ADMIN` and `MANAGER` only, `api.FORBIDDEN` (403) to anyone else; `product.INVALID_PRICE` (400), `product.NOT_FOUND` |
+| `ProductImageUpdate` | `PUT /api/products/{productId}/image` (body `{"image"}`, Base64) | Nothing; for the roles `ADMIN` and `MANAGER` only, `api.FORBIDDEN` (403) to anyone else; bytes that are no PNG or JPEG of at most 2 MB `product.INVALID_IMAGE` (400), `product.NOT_FOUND`. The image route then serves the new bytes, with a new `ETag` |
 | `PurchasesPageQuery` | `GET /api/purchases?page&pageSize` | One page of the caller's purchases |
 | `ReceiptQuery` | `GET /api/purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases; `purchase.NOT_FOUND` |
 | `PurchaseCreate` | `POST /api/purchases` | The purchase id; `purchase.INVALID_ITEM` (400) for an empty cart or a quantity out of range, `api.INVALID_INPUT` (400) for a malformed checkout id, `purchase.PRODUCT_NOT_FOUND` (404) |

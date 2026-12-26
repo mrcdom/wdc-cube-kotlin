@@ -28,6 +28,8 @@ import {
   SessionStorageClientStorage,
 } from './ClientStorage.js'
 import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
+import { ClientFiles } from './ClientFiles.js'
+import type { ChosenFile, DownloadValue, FileProgress } from './ClientFiles.js'
 
 /** What a page may give its coordinator, besides the namespace of its storage. */
 export type BridgeOptions = {
@@ -122,6 +124,9 @@ export class ScopeCoordinator {
   readonly reconnectController: ReconnectController
   /** Public: the technology binding reports views entering and leaving the screen. */
   readonly viewGarbageCollector: ViewGarbageCollector
+  /** The files the user chose, until the host reads them. */
+  readonly clientFiles = new ClientFiles()
+  private readonly saved = new Set<string>()
 
   /** What the page keeps for the application while the tab lives (`sessionStorage`). */
   readonly sessionStore: ClientStorage
@@ -387,6 +392,52 @@ export class ScopeCoordinator {
    */
   setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
     this.formDataOf(vsid)[fieldName] = new SecretValue(fieldValue)
+  }
+
+  /**
+   * Keeps the files the user chose, for the host to read when its presenter asks for them, and tells what an event
+   * sends of them (each one's id, name, size and type); a generated emitter sends them so.
+   */
+  chooseFiles(files: Iterable<Blob & { name?: string }> | ArrayLike<Blob & { name?: string }>): ChosenFile[] {
+    return this.clientFiles.choose(files)
+  }
+
+  /** Tells `listener` how each file the host reads goes out; returns what stops telling it. */
+  onFileProgress(listener: (progress: FileProgress) => void): () => void {
+    return this.clientFiles.onProgress(listener)
+  }
+
+  /** The address a download is fetched at, or `null` for one with none. */
+  downloadUrl(download: DownloadValue | null | undefined): string | null {
+    if (!download?.url) {
+      return null
+    }
+    const base = this.reconnectController.url.replace(/^ws/, 'http') + '/'
+    return new URL(download.url, base).href
+  }
+
+  /**
+   * Saves a download, or opens it when it is `inline`, once: a view that draws the same download again saves nothing
+   * more (the host takes it out of its field once it is fetched).
+   */
+  saveDownload(download: DownloadValue | null | undefined) {
+    const url = this.downloadUrl(download)
+    if (!url || !download || this.saved.has(url)) {
+      return
+    }
+    this.saved.add(url)
+    const link = document.createElement('a')
+    link.href = url
+    if (download.inline) {
+      link.target = '_blank'
+      link.rel = 'noopener'
+    } else {
+      link.download = download.name ?? ''
+    }
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   }
 
   private formDataOf(vsid: string): Record<string, unknown> {

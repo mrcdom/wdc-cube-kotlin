@@ -9,12 +9,14 @@ import br.com.wdc.store.nativeui.web.bridge.safeCall
 import br.com.wdc.store.nativeui.web.bridge.useScope
 import br.com.wdc.store.nativeui.web.theme.StoreColors
 import br.com.wdc.store.nativeui.web.util.formatPrice
+import br.com.wdc.store.nativeui.web.util.keepChosenFile
 import br.com.wdc.store.nativeui.web.util.productImageUrl
 import br.com.wdc.store.nativeui.web.util.stripHtml
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductScope
 import mui.icons.material.Add
 import mui.icons.material.AddShoppingCart
 import mui.icons.material.ArrowBack
+import mui.icons.material.Image
 import mui.icons.material.Remove
 import mui.icons.material.ShoppingBag
 import mui.material.Alert
@@ -39,7 +41,10 @@ import mui.system.responsive
 import mui.system.sx
 import react.FC
 import react.ReactNode
+import react.create
 import react.dom.html.ReactHTML.img
+import react.dom.html.ReactHTML.input
+import web.dom.ElementId
 import react.dom.events.MouseEventHandler
 import react.useRef
 import react.useState
@@ -228,6 +233,10 @@ val ProductView = FC<ScopeProps<ProductScope>> { props ->
                             }
                         }
 
+                        Stack {
+                        direction = responsive(StackDirection.column)
+                        spacing = responsive(1)
+                        sx { alignItems = AlignItems.center }
                         Box {
                             sx {
                                 width = 120.px
@@ -237,10 +246,46 @@ val ProductView = FC<ScopeProps<ProductScope>> { props ->
                                 backgroundColor = StoreColors.SurfaceVariant.unsafeCast<BackgroundColor>()
                             }
                             img {
-                                src = productImageUrl(product.id)
+                                // an image replaced here is fetched again: its address stays the same
+                                val url = productImageUrl(product.id)
+                                src = if (scope.imageVersion > 0) "$url?v=${scope.imageVersion}" else url
                                 alt = product.name ?: ""
                                 style = js("({width: '120px', height: '120px', objectFit: 'contain'})").unsafeCast<react.CSSProperties>()
                             }
+                        }
+
+                        // Image replacement: offered only to a user who may replace it; the server checks it again
+                        val step = scope.imageProgress?.let(messages::show)
+                        if (step != null) {
+                            Typography {
+                                id = ElementId("product-image-progress")
+                                variant = TypographyVariant.body2
+                                sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
+                                +step
+                            }
+                        } else if (scope.imageEditable) {
+                            Button {
+                                asDynamic().component = "label"
+                                size = mui.material.Size.small
+                                startIcon = Image.create()
+                                sx { textTransform = None.none }
+                                +messages.productChangeImage()
+                                input {
+                                    id = ElementId("product-change-image")
+                                    asDynamic().type = "file"
+                                    asDynamic().hidden = true
+                                    accept = "image/png,image/jpeg"
+                                    onChange = { event ->
+                                        val chosen = event.target.files?.item(0)
+                                        event.target.value = "" // the same file may be chosen again
+                                        if (chosen != null) {
+                                            val file = keepChosenFile(chosen)
+                                            safeCall { scope.onChangeImage(file) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         }
                     }
 

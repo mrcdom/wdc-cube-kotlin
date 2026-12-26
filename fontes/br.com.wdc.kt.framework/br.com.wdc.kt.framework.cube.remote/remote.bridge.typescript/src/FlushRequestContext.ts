@@ -11,6 +11,7 @@ import {
   PROTOCOL_VERSION,
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
+import type { FileRequest } from './ClientFiles.js'
 
 /** A timer's handle, or 0 when none is armed. */
 type Timer = ReturnType<typeof globalThis.setTimeout> | 0
@@ -24,6 +25,8 @@ type HostMessage = {
   pending?: boolean
   scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
   storage?: Record<string, unknown>
+  /** The files the host reads: the client answers each in binary frames, at once, also while a hold keeps the rest. */
+  fileRequests?: FileRequest[]
   releasedViews?: string[]
   /** Sent once after a reconnect: every view the host still has. */
   activeViews?: string[]
@@ -457,6 +460,19 @@ export class FlushRequestContext {
       // the connection is back once the host answers past the handshake: a session it could not make closes the
       // socket right after the handshake's answer (1011), and the next attempt waits longer
       app.reconnectController.reset()
+    }
+
+    if (Array.isArray(response.fileRequests) && response.fileRequests.length > 0) {
+      // the presenter waits for these, and its answer for it: they go now, not when the message is drawn
+      app.clientFiles
+        .answer(response.fileRequests, (frame) => {
+          if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) {
+            return false
+          }
+          socket.send(frame)
+          return true
+        })
+        .catch(CAUTHED)
     }
 
     if (this.userRequestIds.size > 0 && typeof response.requestId === 'number') {

@@ -6,12 +6,16 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
+import br.com.wdc.framework.cube.remote.javalin.DownloadController
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.javalin.Javalin
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.net.http.WebSocket
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
@@ -46,7 +50,10 @@ class HostConformanceOverWebSocketTest {
     fun start() {
         JsonOutputFactory.installCommon()
         JsonInputFactory.installCommon()
-        server = Javalin.create { config -> DispatcherController.configure(config, registry) }.start("127.0.0.1", 0)
+        server = Javalin.create { config ->
+            DispatcherController.configure(config, registry)
+            DownloadController.configure(config, registry)
+        }.start("127.0.0.1", 0)
     }
 
     @AfterAll
@@ -88,7 +95,7 @@ class HostConformanceOverWebSocketTest {
         }
     }
 
-    private fun run(fixture: com.google.gson.JsonObject) {
+    private fun run(fixture: JsonObject) {
         val appId = TEST_SECURITY.newSessionId()
         val uri = URI("ws://127.0.0.1:${server.port()}/dispatcher/$appId")
         val http = HttpClient.newHttpClient()
@@ -102,7 +109,14 @@ class HostConformanceOverWebSocketTest {
                     listener = Listener()
                     socket = http.newWebSocketBuilder().buildAsync(uri, listener!!).get(WAIT_SECONDS, TimeUnit.SECONDS)
                 }
-                socket!!.sendText(withClientKey(matcher.substitute(step["send"])).toString(), true).get(WAIT_SECONDS, TimeUnit.SECONDS)
+                var fetched: JsonObject? = null
+                when {
+                    step.has("send") ->
+                        socket!!.sendText(withClientKey(matcher.substitute(step["send"])).toString(), true).get(WAIT_SECONDS, TimeUnit.SECONDS)
+                    step.has("sendBinary") ->
+                        socket!!.sendBinary(frameOf(matcher.substitute(step["sendBinary"]).asJsonObject), true).get(WAIT_SECONDS, TimeUnit.SECONDS)
+                    step.has("fetch") -> fetched = fetch(http, appId, matcher.substitute(step["fetch"]).asString)
+                }
                 try {
                     var refused = false
                     when {
@@ -114,6 +128,19 @@ class HostConformanceOverWebSocketTest {
                         step.has("expectNothing") ->
                             assertNull(listener!!.messages.poll(QUIET_MILLIS, TimeUnit.MILLISECONDS), "an answer where none was expected")
                     }
+                    if (step.has("expectPushed")) {
+                        // a message the host sends on its own (a load answered): its flush, which the registry's loop
+                        // runs on a host, is run here until it comes
+                        val deadline = System.currentTimeMillis() + WAIT_SECONDS * 1000
+                        var text: String? = null
+                        while (text == null && System.currentTimeMillis() < deadline) {
+                            registry.get(appId)?.remote?.flushDirtyViews()
+                            text = listener!!.messages.poll(10, TimeUnit.MILLISECONDS)
+                        }
+                        assertNotNull(text, "no message pushed")
+                        matcher.match(step["expectPushed"], JsonParser.parseString(text))
+                    }
+                    if (step.has("expectFetched")) matcher.match(step["expectFetched"], fetched!!)
                     if (step.has("expectClosed")) {
                         assertEquals(step["expectClosed"].asInt, listener!!.closed.get(WAIT_SECONDS, TimeUnit.SECONDS), "the close code")
                     } else if (refused) {
@@ -127,6 +154,25 @@ class HostConformanceOverWebSocketTest {
         } finally {
             if (listener?.closed?.isDone == false) socket?.sendClose(WebSocket.NORMAL_CLOSURE, "")
             registry.get(appId)?.release()
+        }
+    }
+
+    /** Fetches a download's address over HTTP, relative to the session's dispatcher address. */
+    private fun fetch(http: HttpClient, appId: String, url: String): JsonObject {
+        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}/dispatcher/$appId/$url")).GET().build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofByteArray())
+        return JsonObject().apply {
+            addProperty("status", response.statusCode())
+            if (response.statusCode() == 200) {
+                // what a download is answered with: never sniffed, never cached, sandboxed, and named
+                val headers = response.headers()
+                assertEquals("nosniff", headers.firstValue("X-Content-Type-Options").orElse(null))
+                assertEquals("sandbox; default-src 'none'", headers.firstValue("Content-Security-Policy").orElse(null))
+                assertTrue(headers.firstValue("Cache-Control").orElse("").contains("no-store"))
+                assertTrue(headers.firstValue("Content-Disposition").orElse("").startsWith("attachment;"))
+                addProperty("type", headers.firstValue("Content-Type").orElse("").substringBefore(';'))
+                addProperty("base64", Base64.getEncoder().encodeToString(response.body()))
+            }
         }
     }
 

@@ -7,9 +7,10 @@ import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import DownloadIcon from '@mui/icons-material/Download'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ReceiptIcon from '@mui/icons-material/Receipt'
-import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
+import bridge, { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
 import { ReceiptEmitter } from '@root/generated/contract/presenter/restricted/receipt/ReceiptScope'
 import type { ReceiptForm } from '@root/generated/contract/presenter/restricted/receipt/structs/ReceiptForm'
 import * as NumberUtils from '@root/utils/NumberUtils'
@@ -24,6 +25,7 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
   override render() {
     const { scope } = this
     const receipt: ReceiptForm = scope.receipt ?? {}
+    bridge.saveDownload(scope.download) // once per file: a receipt asked for is saved
 
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: '16px 10px 16px 16px' }}>
@@ -127,8 +129,17 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
               </Box>
             </Stack>
 
-            {/* Action button */}
-            <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+            {/* Action buttons */}
+            <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+              <Button
+                id="receipt-download"
+                variant="outlined"
+                onClick={this.emitDownload}
+                sx={{ borderRadius: toPx(StoreTokens.radius.md), height: 48, textTransform: 'none' }}
+                startIcon={<DownloadIcon />}
+              >
+                {messages.text('receipt.download')}
+              </Button>
               <Button
                 variant="contained"
                 onClick={this.emitOpenProducts}
@@ -153,5 +164,9 @@ export default class ReceiptView extends BaseViewClass<ReceiptEmitter> {
 
   readonly emitOpenProducts = () => {
     this.send.onOpenProducts()
+  }
+
+  readonly emitDownload = () => {
+    this.send.onDownload()
   }
 }

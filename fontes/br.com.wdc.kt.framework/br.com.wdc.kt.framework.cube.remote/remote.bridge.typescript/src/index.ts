@@ -21,3 +21,5 @@ export {
 } from './constants.js'
 export type { BrowserAlert, BrowserScope, FormMapType } from './types.js'
 export type { EmitterClass, StateOf } from './Emitter.js'
+export { ClientFiles, FILE_PIECE, fileFrame } from './ClientFiles.js'
+export type { ChosenFile, DownloadValue, FileProgress, FileRequest } from './ClientFiles.js'

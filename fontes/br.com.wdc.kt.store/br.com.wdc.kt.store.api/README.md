@@ -12,6 +12,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
 | `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
 | `ProductPriceUpdate(productId, price)` | `PUT /products/{productId}/price` (body `{"price"}`) | The product with its new price; **roles `ADMIN` or `MANAGER`** (`ROLES`). The price is more than zero, at most `MAX_PRICE` (1,000,000), in whole cents (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_PRICE` |
+| `ProductImageUpdate(productId, image)` | `PUT /products/{productId}/image` (body `{"image"}`, Base64) | Nothing; **roles `ADMIN` or `MANAGER`** (`ROLES`). The image is a PNG or a JPEG, by its first bytes, of at most `MAX_IMAGE` (2 MB) (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_IMAGE` |
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
@@ -22,7 +23,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `SignOut(refreshToken)` | `POST /auth/logout` (body `{"refreshToken", "persistentToken"}`) | Nothing; **public** | — |
 | `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
 
-A product's image is not an action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
+A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
 
 `StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
 
@@ -40,10 +41,11 @@ src/commonMain/kotlin/br/com/wdc/store/api/
 ├── StoreApi.kt                # StoreApi.ALL: every contract
 ├── CodecFields.kt             # The fields of one JSON object, for the codecs
 ├── product/
-│   ├── ProductStructs.kt      # product.NOT_FOUND, INVALID_PRICE, ProductItem
+│   ├── ProductStructs.kt      # product.NOT_FOUND, INVALID_PRICE, INVALID_IMAGE, ProductItem
 │   ├── ProductListQuery.kt
 │   ├── ProductQuery.kt
 │   ├── ProductPricesQuery.kt  # with ProductPrice
+│   ├── ProductImageUpdate.kt  # with NewImage; ROLES, MAX_IMAGE, isValid
 │   └── ProductPriceUpdate.kt  # with NewPrice; ROLES, MAX_PRICE, isValid
 └── purchase/
     ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND

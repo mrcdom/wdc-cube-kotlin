@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.Scope
 
 /**
@@ -25,4 +26,7 @@ interface RemoteViewHost {
 
     /** The view's scope changed: the client needs it again. */
     fun markDirty(view: RemoteViewImpl<*>)
+
+    /** The address, relative to the session's, of a download a scope offers; `null`: it goes with none. */
+    fun downloadUrlOf(download: Download): String? = null
 }

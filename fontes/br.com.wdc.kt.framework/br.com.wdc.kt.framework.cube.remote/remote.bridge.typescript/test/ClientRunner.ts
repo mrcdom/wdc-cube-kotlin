@@ -221,6 +221,17 @@ export class ClientRunner {
     } else if ('setField' in step) {
       const { vsid, name, value } = step.setField as { vsid: string; name: string; value: unknown }
       this.client().setFormField(this.matcher.substitute(vsid) as string, name, value)
+    } else if ('chooseFiles' in step) {
+      // the user chooses files: the page keeps them and the event's form data tells the host what they are
+      const { vsid, name, files } = step.chooseFiles as {
+        vsid: string
+        name: string
+        files: { name: string; type?: string; base64: string }[]
+      }
+      const chosen = this.client().chooseFiles(
+        files.map((file) => new File([Buffer.from(file.base64, 'base64')], file.name, { type: file.type ?? '' })),
+      )
+      this.client().setFormField(this.matcher.substitute(vsid) as string, name, chosen)
     } else if ('fire' in step) {
       const { vsid, event } = step.fire as { vsid: string; event: number }
       this.client().submit(this.matcher.substitute(vsid) as string, event)

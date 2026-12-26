@@ -44,6 +44,38 @@ class FormParam<T> private constructor(
         fun asInt(name: String): FormParam<Int?> = of(name) { CoerceUtils.asInteger(it) }
         fun asString(name: String): FormParam<String?> = of(name) { CoerceUtils.asString(it) }
 
+        /**
+         * The files the user chose in one gesture, as the client tells them ([ChosenFile]): a list of
+         * `{"id", "name", "size", "type"}`. The content stays with the client until a presenter reads it.
+         */
+        fun files(name: String): FormParam<List<ChosenFile>> = of(name, ::chosenFiles)
+
+        /** One file the user chose ([files]); a list with more than one does not convert. */
+        fun file(name: String): FormParam<ChosenFile> = of(name) { value ->
+            val files = chosenFiles(value)
+            require(files.size == 1) { "one file expected, ${files.size} sent" }
+            files[0]
+        }
+
+        /** At most this many files in one gesture. */
+        const val MAX_FILES = 100
+
+        private fun chosenFiles(value: Any?): List<ChosenFile> {
+            require(value is List<*>) { "a list of files expected" }
+            require(value.size <= MAX_FILES) { "${value.size} files, more than $MAX_FILES" }
+            return value.map { item ->
+                val file = item as? Map<*, *>
+                val id = file?.get("id") as? String
+                val fileName = file?.get("name") as? String
+                val size = file?.get("size") as? Number
+                require(id != null && id.isNotBlank() && id.length <= 64 && fileName != null && fileName.length <= 255 && size != null) {
+                    "a file is {id, name, size, type}"
+                }
+                val type = (file["type"] as? String)?.takeIf { it.length <= 255 } ?: ""
+                ChosenFile(id, fileName, size.toLong(), type)
+            }
+        }
+
         /** A value with its own conversion. */
         fun <T> of(name: String, decode: (Any?) -> T): FormParam<T> = FormParam(name, false) { _, value -> decode(value) }
 

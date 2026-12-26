@@ -6,12 +6,15 @@ import br.com.wdc.framework.cube.remote.bridge.RemoteScope
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewsContext
 import br.com.wdc.framework.cube.remote.bridge.react.useView
+import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.Download
 import br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.receipt.structs.ReceiptForm
 import react.useRequired
 
 class ReceiptState(val scope: RemoteScope) {
     val notifySuccess: Boolean get() = scope.boolean("notifySuccess")
     val receipt: ReceiptForm? get() = scope.obj("receipt")?.let(::ReceiptForm)
+    /** The receipt as a file, once the user asks for it: the view saves it, and it empties once fetched. */
+    val download: Download? get() = scope.obj("download")?.let(::Download)
 }
 
 /** Sends the events of ReceiptScope for the view it is bound to. */
@@ -22,6 +25,11 @@ class ReceiptEmitter(private val bridge: RemoteBridge, private val vsid: String)
 
     fun onOpenProducts() {
         bridge.submit(vsid, 1)
+    }
+
+    /** Offers the receipt on screen as a text file, in the user's language. */
+    fun onDownload() {
+        bridge.submit(vsid, 2)
     }
 }
 

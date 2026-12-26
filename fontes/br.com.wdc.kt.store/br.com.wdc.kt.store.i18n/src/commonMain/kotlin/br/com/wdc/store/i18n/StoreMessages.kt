@@ -33,6 +33,7 @@ object MessageKeys {
     const val ApiErrorApiSessionExpired = "apiError.api.sessionExpired"
     const val ApiErrorApiTooManyRequests = "apiError.api.tooManyRequests"
     const val ApiErrorApiUnavailable = "apiError.api.unavailable"
+    const val ApiErrorProductInvalidImage = "apiError.product.invalidImage"
     const val ApiErrorProductInvalidPrice = "apiError.product.invalidPrice"
     const val ApiErrorProductNotFound = "apiError.product.notFound"
     const val ApiErrorPurchaseInvalidItem = "apiError.purchase.invalidItem"
@@ -90,6 +91,7 @@ object MessageKeys {
     const val ErrorHomeReceiptNotFound = "error.home.receiptNotFound"
     const val ErrorHomeReceiptRequired = "error.home.receiptRequired"
     const val ErrorNotANumber = "error.notANumber"
+    const val ErrorProductImageInvalid = "error.product.imageInvalid"
     const val ErrorProductPriceMalformed = "error.product.priceMalformed"
     const val ErrorSigninSessionEnded = "error.signin.sessionEnded"
     const val ErrorSigninTooMany = "error.signin.tooMany"
@@ -131,8 +133,12 @@ object MessageKeys {
     const val LoginWelcome = "login.welcome"
     const val ProductAddToCart = "product.addToCart"
     const val ProductBack = "product.back"
+    const val ProductChangeImage = "product.changeImage"
     const val ProductChangePrice = "product.changePrice"
     const val ProductChangePriceQuestion = "product.changePriceQuestion"
+    const val ProductImageChanged = "product.imageChanged"
+    const val ProductImageReading = "product.imageReading"
+    const val ProductImageSaving = "product.imageSaving"
     const val ProductLoading = "product.loading"
     const val ProductNewPrice = "product.newPrice"
     const val ProductNoDescription = "product.noDescription"
@@ -142,6 +148,8 @@ object MessageKeys {
     const val ReceiptBackToProducts = "receipt.backToProducts"
     const val ReceiptCompleted = "receipt.completed"
     const val ReceiptDate = "receipt.date"
+    const val ReceiptDownload = "receipt.download"
+    const val ReceiptFileTitle = "receipt.fileTitle"
     const val ReceiptItem = "receipt.item"
     const val ReceiptPrice = "receipt.price"
     const val ReceiptQuantity = "receipt.quantity"
@@ -182,6 +190,9 @@ fun Messages.apiErrorApiTooManyRequests(): String = text(MessageKeys.ApiErrorApi
 
 /** The service is unavailable now. Try again in a moment. */
 fun Messages.apiErrorApiUnavailable(): String = text(MessageKeys.ApiErrorApiUnavailable)
+
+/** The image must be a PNG or a JPEG of at most 2 MB. */
+fun Messages.apiErrorProductInvalidImage(): String = text(MessageKeys.ApiErrorProductInvalidImage)
 
 /** The price must be more than zero, at most one million dollars, in whole cents. */
 fun Messages.apiErrorProductInvalidPrice(): String = text(MessageKeys.ApiErrorProductInvalidPrice)
@@ -354,6 +365,9 @@ fun Messages.errorHomeReceiptRequired(): String = text(MessageKeys.ErrorHomeRece
 /** The given value is not a number! */
 fun Messages.errorNotANumber(): String = text(MessageKeys.ErrorNotANumber)
 
+/** Choose a PNG or a JPEG image of at most 2 MB. */
+fun Messages.errorProductImageInvalid(): String = text(MessageKeys.ErrorProductImageInvalid)
+
 /** Enter the price as a number, such as 19.99. */
 fun Messages.errorProductPriceMalformed(): String = text(MessageKeys.ErrorProductPriceMalformed)
 
@@ -477,11 +491,23 @@ fun Messages.productAddToCart(): String = text(MessageKeys.ProductAddToCart)
 /** Back */
 fun Messages.productBack(): String = text(MessageKeys.ProductBack)
 
+/** Replace image */
+fun Messages.productChangeImage(): String = text(MessageKeys.ProductChangeImage)
+
 /** Change price */
 fun Messages.productChangePrice(): String = text(MessageKeys.ProductChangePrice)
 
 /** Change the price of {product} from {from} to {to}? */
 fun Messages.productChangePriceQuestion(product: Any?, from: Any?, to: Any?): String = text(MessageKeys.ProductChangePriceQuestion, "product" to product, "from" to from, "to" to to)
+
+/** The image of {product} was replaced. */
+fun Messages.productImageChanged(product: Any?): String = text(MessageKeys.ProductImageChanged, "product" to product)
+
+/** Reading the image... */
+fun Messages.productImageReading(): String = text(MessageKeys.ProductImageReading)
+
+/** Saving the image... */
+fun Messages.productImageSaving(): String = text(MessageKeys.ProductImageSaving)
 
 /** Loading product... */
 fun Messages.productLoading(): String = text(MessageKeys.ProductLoading)
@@ -509,6 +535,12 @@ fun Messages.receiptCompleted(): String = text(MessageKeys.ReceiptCompleted)
 
 /** Date: */
 fun Messages.receiptDate(): String = text(MessageKeys.ReceiptDate)
+
+/** Download receipt */
+fun Messages.receiptDownload(): String = text(MessageKeys.ReceiptDownload)
+
+/** Receipt of purchase {id,number} */
+fun Messages.receiptFileTitle(id: Number): String = text(MessageKeys.ReceiptFileTitle, "id" to id)
 
 /** ITEM */
 fun Messages.receiptItem(): String = text(MessageKeys.ReceiptItem)
@@ -559,6 +591,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "apiError.api.sessionExpired" to "Your session ended. Sign in again to continue.",
     "apiError.api.tooManyRequests" to "Too many requests. Wait a moment and try again.",
     "apiError.api.unavailable" to "The service is unavailable now. Try again in a moment.",
+    "apiError.product.invalidImage" to "The image must be a PNG or a JPEG of at most 2 MB.",
     "apiError.product.invalidPrice" to "The price must be more than zero, at most one million dollars, in whole cents.",
     "apiError.product.notFound" to "This product does not exist.",
     "apiError.purchase.invalidItem" to "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.",
@@ -616,6 +649,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "error.home.receiptNotFound" to "Receipt code not found.",
     "error.home.receiptRequired" to "Receipt code is a required argument.",
     "error.notANumber" to "The given value is not a number!",
+    "error.product.imageInvalid" to "Choose a PNG or a JPEG image of at most 2 MB.",
     "error.product.priceMalformed" to "Enter the price as a number, such as 19.99.",
     "error.signin.sessionEnded" to "Your session ended. Sign in again to continue.",
     "error.signin.tooMany" to "Too many failed sign-ins. Try again later.",
@@ -657,8 +691,12 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "login.welcome" to "Welcome",
     "product.addToCart" to "Add to Cart",
     "product.back" to "Back",
+    "product.changeImage" to "Replace image",
     "product.changePrice" to "Change price",
     "product.changePriceQuestion" to "Change the price of {product} from {from} to {to}?",
+    "product.imageChanged" to "The image of {product} was replaced.",
+    "product.imageReading" to "Reading the image...",
+    "product.imageSaving" to "Saving the image...",
     "product.loading" to "Loading product...",
     "product.newPrice" to "New price",
     "product.noDescription" to "No description.",
@@ -668,6 +706,8 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "receipt.backToProducts" to "Back to products",
     "receipt.completed" to "Purchase completed successfully!",
     "receipt.date" to "Date:",
+    "receipt.download" to "Download receipt",
+    "receipt.fileTitle" to "Receipt of purchase {id,number}",
     "receipt.item" to "ITEM",
     "receipt.price" to "PRICE",
     "receipt.quantity" to "QTY",
@@ -688,6 +728,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "apiError.api.sessionExpired" to "Sua sessão terminou. Entre de novo para continuar.",
     "apiError.api.tooManyRequests" to "Muitas requisições. Aguarde um instante e tente de novo.",
     "apiError.api.unavailable" to "O serviço está indisponível agora. Tente de novo em instantes.",
+    "apiError.product.invalidImage" to "A imagem deve ser um PNG ou um JPEG de até 2 MB.",
     "apiError.product.invalidPrice" to "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
     "apiError.product.notFound" to "Este produto não existe.",
     "apiError.purchase.invalidItem" to "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
@@ -745,6 +786,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "error.home.receiptNotFound" to "Código de recibo não encontrado.",
     "error.home.receiptRequired" to "O código do recibo é obrigatório.",
     "error.notANumber" to "O valor informado não é um número!",
+    "error.product.imageInvalid" to "Escolha uma imagem PNG ou JPEG de até 2 MB.",
     "error.product.priceMalformed" to "Informe o preço como número, por exemplo 19.99.",
     "error.signin.sessionEnded" to "Sua sessão terminou. Entre de novo para continuar.",
     "error.signin.tooMany" to "Muitas tentativas de entrada sem sucesso. Tente mais tarde.",
@@ -786,8 +828,12 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "login.welcome" to "Boas-vindas",
     "product.addToCart" to "Adicionar ao carrinho",
     "product.back" to "Voltar",
+    "product.changeImage" to "Trocar imagem",
     "product.changePrice" to "Alterar preço",
     "product.changePriceQuestion" to "Mudar o preço de {product} de {from} para {to}?",
+    "product.imageChanged" to "A imagem de {product} foi trocada.",
+    "product.imageReading" to "Lendo a imagem...",
+    "product.imageSaving" to "Salvando a imagem...",
     "product.loading" to "Carregando produto...",
     "product.newPrice" to "Novo preço",
     "product.noDescription" to "Sem descrição.",
@@ -797,6 +843,8 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "receipt.backToProducts" to "Voltar aos produtos",
     "receipt.completed" to "Compra concluída com sucesso!",
     "receipt.date" to "Data:",
+    "receipt.download" to "Baixar recibo",
+    "receipt.fileTitle" to "Recibo da compra {id,number}",
     "receipt.item" to "ITEM",
     "receipt.price" to "PREÇO",
     "receipt.quantity" to "QTD.",

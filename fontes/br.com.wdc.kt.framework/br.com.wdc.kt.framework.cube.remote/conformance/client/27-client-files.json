@@ -1,0 +1,113 @@
+{
+  "description": "The files the user chose: the page keeps them, and the event's form data tells the host what they are (an id the page made, the name, the size and the type). When the host asks for one (\"fileRequests\"), the page answers in binary frames — four bytes (big-endian) with the length of a JSON header, the header, then the bytes — at once, also while the message that asks is held: all of the file, its last piece with \"last\": true; with \"head\", only its first bytes; \"failed\": \"tooLarge\" for a file larger than the limit, which it still keeps, and \"failed\": \"gone\" for one it no longer has, as after it sent it whole.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    {
+      "expectSent": {
+        "requestId": "$capture:start",
+        "event": ["7b32e816a191:0:-1"]
+      }
+    },
+    { "receive": { "requestId": "${start}" } },
+
+    {
+      "chooseFiles": {
+        "vsid": "c0ffee000001:1",
+        "name": "p.files",
+        "files": [
+          { "name": "a.txt", "type": "text/plain", "base64": "aGVsbG8=" },
+          { "name": "big.txt", "type": "text/plain", "base64": "MTIzNDU2Nzg5" }
+        ]
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 6 } },
+    {
+      "expectSent": {
+        "requestId": "$capture:read",
+        "event": ["c0ffee000001:1:6"],
+        "c0ffee000001:1": {
+          "p.files": [
+            {
+              "id": "$capture:a",
+              "name": "a.txt",
+              "size": 5,
+              "type": "text/plain"
+            },
+            {
+              "id": "$capture:big",
+              "name": "big.txt",
+              "size": 9,
+              "type": "text/plain"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "receive": {
+        "requestId": "${read}",
+        "uri": "counter",
+        "pending": true,
+        "fileRequests": [
+          { "request": 1, "id": "${a}", "limit": 8 },
+          { "request": 2, "id": "${big}", "limit": 8 }
+        ]
+      }
+    },
+    {
+      "expectSent": {
+        "binary": {
+          "header": { "request": 1, "last": true },
+          "base64": "aGVsbG8="
+        }
+      }
+    },
+    {
+      "expectSent": {
+        "binary": {
+          "header": { "request": 2, "failed": "tooLarge" },
+          "base64": "$absent"
+        }
+      }
+    },
+
+    {
+      "receive": {
+        "requestId": "${read}",
+        "fileRequests": [
+          { "request": 3, "id": "${big}", "limit": 2, "head": true }
+        ]
+      }
+    },
+    {
+      "expectSent": {
+        "binary": { "header": { "request": 3, "last": true }, "base64": "MTI=" }
+      }
+    },
+
+    {
+      "receive": {
+        "requestId": "${read}",
+        "fileRequests": [{ "request": 4, "id": "${a}", "limit": 8 }]
+      }
+    },
+    {
+      "expectSent": {
+        "binary": { "header": { "request": 4, "failed": "gone" } }
+      }
+    },
+    { "receive": { "requestId": "${read}", "pending": false } }
+  ]
+}

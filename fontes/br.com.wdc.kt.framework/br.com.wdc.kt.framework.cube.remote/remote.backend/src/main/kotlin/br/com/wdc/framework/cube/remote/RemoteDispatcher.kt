@@ -6,6 +6,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.ToNumberPolicy
 import com.google.gson.reflect.TypeToken
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -84,6 +85,14 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
         endpoints[appId]?.onMessage(connection, text)
     }
 
+    /**
+     * A binary frame of session [appId] came on [connection]: a piece of a file the session asked its client for
+     * (`"fileRequests"`). One before the connection's handshake, or on a connection replaced, is dropped.
+     */
+    fun receivedBinary(appId: String, connection: WebSocketConnection, frame: ByteBuffer) {
+        endpoints[appId]?.onBinary(connection, frame)
+    }
+
     /** The socket [connection] of session [appId] closed. */
     fun closed(appId: String, connection: WebSocketConnection) {
         endpoints[appId]?.onClose(connection)
@@ -141,6 +150,11 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
          * not carried out — unreadable, refused (no handshake, a protocol or key the host does not take), no room for
          * its session, or an error while answering it. A connection that dropped or was replaced meanwhile is routine.
          */
+        fun onBinary(from: WebSocketConnection, frame: ByteBuffer) {
+            if (!hasHandshake(from)) return
+            registry.get(appId)?.takeIf { it.remote.isAttached(from) }?.remote?.receiveFile(frame)
+        }
+
         fun onMessage(from: WebSocketConnection, text: String) {
             if (!isCurrent(from)) return // a connection a newer one replaced
             val started = System.nanoTime()

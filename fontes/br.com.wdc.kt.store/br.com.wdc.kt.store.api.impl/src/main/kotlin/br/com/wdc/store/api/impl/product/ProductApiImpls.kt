@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.requireRole
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductPricesQuery.ProductPrice
@@ -52,6 +53,13 @@ object ProductApiImpls {
             )
             if (!changed) throw ApiException(ProductStructs.Error.NOT_FOUND)
             productOf(action.productId)
+        }
+        register(ProductImageUpdate) { action ->
+            // the role first: a user who may not change images learns nothing about the products either; the image is
+            // judged by its bytes, never by a name or a type the client gives
+            requireRole(ProductImageUpdate.ROLES)
+            if (!ProductImageUpdate.isValid(action.image)) throw ApiException(ProductStructs.Error.INVALID_IMAGE)
+            if (!products.updateImage(action.productId, action.image)) throw ApiException(ProductStructs.Error.NOT_FOUND)
         }
         register(ProductPricesQuery) { action ->
             val ids = action.productIds.toSet()

@@ -11,6 +11,7 @@ import br.com.wdc.store.view.remote.react.kotlin.util.messages
 import br.com.wdc.store.view.remote.react.kotlin.util.productImagePath
 import br.com.wdc.store.view.remote.react.kotlin.util.stripHtml
 import br.com.wdc.store.view.remote.react.kotlin.util.text
+import mui.icons.material.Image
 import mui.icons.material.Add
 import mui.icons.material.AddShoppingCart
 import mui.icons.material.ArrowBack
@@ -35,11 +36,13 @@ import react.FC
 import react.ReactNode
 import react.create
 import react.dom.html.ReactHTML.img
+import react.dom.html.ReactHTML.input
 import react.useEffect
 import react.useRef
 import react.useState
 import web.cssom.*
 import web.html.HTMLInputElement
+import web.dom.ElementId
 
 /**
  * A product: name, description, price and image, with a quantity chosen here (client-side state, starting at 1) that
@@ -214,19 +217,56 @@ val ProductView = FC<RemoteViewProps> { props ->
                         }
                     }
 
-                    Box {
-                        sx {
-                            width = 120.px
-                            height = 120.px
-                            borderRadius = StoreTokens.Radius.Md.px
-                            overflow = Overflow.hidden
-                            backgroundColor = StoreColors.SurfaceVariant.unsafeCast<BackgroundColor>()
+                    // the image, and its replacement: offered only to a user who may replace it
+                    Stack {
+                        direction = responsive(StackDirection.column)
+                        spacing = responsive(1)
+                        sx { alignItems = AlignItems.center }
+                        Box {
+                            sx {
+                                width = 120.px
+                                height = 120.px
+                                borderRadius = StoreTokens.Radius.Md.px
+                                overflow = Overflow.hidden
+                                backgroundColor = StoreColors.SurfaceVariant.unsafeCast<BackgroundColor>()
+                            }
+                            img {
+                                val path = productImagePath(productId)
+                                // an image replaced here is fetched again: its address stays the same
+                                val version = state.imageVersion ?: 0
+                                src = if (version > 0) "$path?v=$version" else path
+                                alt = name
+                                style = js("({width: '120px', height: '120px', objectFit: 'contain'})")
+                                    .unsafeCast<react.CSSProperties>()
+                            }
                         }
-                        img {
-                            src = productImagePath(productId)
-                            alt = name
-                            style = js("({width: '120px', height: '120px', objectFit: 'contain'})")
-                                .unsafeCast<react.CSSProperties>()
+                        val step = state.imageProgress?.text()
+                        if (step != null) {
+                            Typography {
+                                id = ElementId("product-image-progress")
+                                variant = TypographyVariant.body2
+                                sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
+                                +step
+                            }
+                        } else if (state.imageEditable) {
+                            Button {
+                                asDynamic().component = "label"
+                                size = Size.small
+                                startIcon = Image.create()
+                                sx { textTransform = None.none }
+                                +messages.productChangeImage()
+                                input {
+                                    id = ElementId("product-change-image")
+                                    asDynamic().type = "file"
+                                    asDynamic().hidden = true
+                                    accept = "image/png,image/jpeg"
+                                    onChange = { event ->
+                                        val chosen = event.target.files?.item(0)
+                                        event.target.value = "" // the same file may be chosen again
+                                        if (chosen != null) send.onChangeImage(chosen.unsafeCast<org.w3c.files.Blob>())
+                                    }
+                                }
+                            }
                         }
                     }
                 }

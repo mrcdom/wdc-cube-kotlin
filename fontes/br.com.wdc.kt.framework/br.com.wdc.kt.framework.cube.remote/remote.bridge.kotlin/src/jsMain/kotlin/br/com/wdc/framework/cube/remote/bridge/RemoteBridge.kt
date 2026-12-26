@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube.remote.bridge
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
+import kotlinx.browser.document
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.CompletableDeferred
@@ -14,7 +15,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.await
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.w3c.dom.HTMLAnchorElement
 import org.w3c.fetch.RequestInit
+import org.w3c.files.Blob
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -115,6 +118,10 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     internal var firstAddressDue = true
 
     internal val collector = ViewGarbageCollector(this)
+
+    /** The files the user chose, until the host reads them. */
+    val clientFiles = ClientFiles()
+    private val saved = HashSet<String>()
     internal val channel: RequestChannel
     internal val reconnect: ReconnectController
 
@@ -351,6 +358,45 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
      */
     fun setSecretFormField(vsid: String, fieldName: String, fieldValue: String) {
         formDataOf(vsid)[fieldName] = SecretValue(fieldValue)
+    }
+
+    // :: Files
+
+    /**
+     * Keeps the files the user chose (a `File` or a `Blob` each), for the host to read when its presenter asks for
+     * them, and tells what an event sends of them (each one's id, name, size and type); a generated sender sends them so.
+     */
+    fun chooseFiles(files: List<Blob>): Array<ChosenFile> = clientFiles.choose(files)
+
+    /** Tells [listener] how each file the host reads goes out; returns what stops telling it. */
+    fun onFileProgress(listener: (FileProgress) -> Unit): () -> Unit = clientFiles.onProgress(listener)
+
+    /** The address a download in a scope (`{name, type, url, inline?}`) is fetched at, or `null` for one with none. */
+    fun downloadUrl(download: RemoteScope?): String? {
+        val url = download?.string("url") ?: return null
+        val base = reconnect.url.replaceFirst(Regex("^ws"), "http") + "/"
+        return js("new URL(url, base)").href as String
+    }
+
+    /**
+     * Saves a download, or opens it when it is `inline`, once: a view that draws the same download again saves nothing
+     * more (the host takes it out of its field once it is fetched).
+     */
+    fun saveDownload(download: RemoteScope?) {
+        val url = downloadUrl(download) ?: return
+        if (!saved.add(url)) return
+        val link = document.createElement("a") as HTMLAnchorElement
+        link.href = url
+        if (download?.boolean("inline") == true) {
+            link.target = "_blank"
+            link.rel = "noopener"
+        } else {
+            link.download = download?.string("name") ?: ""
+        }
+        link.style.display = "none"
+        document.body?.appendChild(link)
+        link.click()
+        link.remove()
     }
 
     private fun formDataOf(vsid: String): dynamic {

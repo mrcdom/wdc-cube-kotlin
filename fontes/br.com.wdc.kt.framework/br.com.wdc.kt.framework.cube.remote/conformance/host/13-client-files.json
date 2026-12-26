@@ -1,0 +1,136 @@
+{
+  "description": "The client's files: an event tells what the user chose (\"p.files\", each with its id, name, size and type), and the presenter reads what it wants of them. The host asks for each read in its next message (\"fileRequests\": the request's number, the file's id, the most bytes it takes, and \"head\" for only the first bytes), and the client answers in binary frames: four bytes (big-endian) with the length of a JSON header ({\"request\", \"last\"} or {\"request\", \"failed\"}), the header, then the piece. Event 6 of the counter reads files of at most 8 bytes and event 7 the first 2 bytes of one; what they read goes in its field files, \"<name>=<content>\", \"<name>^<head>\" or \"<name>:<reason>\". A file larger than the limit is refused without asking for it, a file that turns out larger fails when its pieces pass the limit, a client that cannot read the file says so, and a frame of a request the host did not make is dropped.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "#": "${counter}", "count": 0 }
+        ]
+      }
+    },
+    {
+      "send": {
+        "requestId": 1,
+        "event": ["${counter}:6"],
+        "${counter}": {
+          "p.files": [
+            { "id": "f1", "name": "a.txt", "size": 5, "type": "text/plain" },
+            { "id": "f2", "name": "big.txt", "size": 9, "type": "text/plain" }
+          ]
+        }
+      },
+      "expect": {
+        "requestId": 1,
+        "fileRequests": [
+          {
+            "request": "$capture:r1",
+            "id": "f1",
+            "limit": 8,
+            "head": "$absent"
+          }
+        ]
+      }
+    },
+    {
+      "sendBinary": {
+        "header": { "request": "${r1}", "last": false },
+        "base64": "aGVs"
+      },
+      "expectNothing": true
+    },
+    {
+      "sendBinary": {
+        "header": { "request": "${r1}", "last": true },
+        "base64": "bG8="
+      },
+      "expectPushed": {
+        "scopes": [
+          { "#": "${counter}", "files": "a.txt=hello,big.txt:TOO_LARGE" }
+        ]
+      }
+    },
+    {
+      "send": {
+        "requestId": 2,
+        "event": ["${counter}:7"],
+        "${counter}": {
+          "p.file": [{ "id": "f3", "name": "c.txt", "size": 20, "type": "" }]
+        }
+      },
+      "expect": {
+        "requestId": 2,
+        "fileRequests": [
+          { "request": "$capture:r2", "id": "f3", "limit": 2, "head": true }
+        ]
+      }
+    },
+    {
+      "sendBinary": {
+        "header": { "request": "${r2}", "last": false },
+        "base64": "YWJjZA=="
+      },
+      "expectPushed": { "scopes": [{ "#": "${counter}", "files": "c.txt^ab" }] }
+    },
+    {
+      "send": {
+        "requestId": 3,
+        "event": ["${counter}:6"],
+        "${counter}": {
+          "p.files": [
+            { "id": "f4", "name": "d.txt", "size": 3, "type": "text/plain" }
+          ]
+        }
+      },
+      "expect": {
+        "requestId": 3,
+        "fileRequests": [{ "request": "$capture:r3", "id": "f4", "limit": 8 }]
+      }
+    },
+    {
+      "sendBinary": {
+        "header": { "request": "${r3}", "failed": "unreadable" }
+      },
+      "expectPushed": {
+        "scopes": [{ "#": "${counter}", "files": "d.txt:UNREADABLE" }]
+      }
+    },
+    {
+      "send": {
+        "requestId": 4,
+        "event": ["${counter}:6"],
+        "${counter}": {
+          "p.files": [
+            { "id": "f5", "name": "e.txt", "size": 3, "type": "text/plain" }
+          ]
+        }
+      },
+      "expect": {
+        "requestId": 4,
+        "fileRequests": [{ "request": "$capture:r4", "id": "f5", "limit": 8 }]
+      }
+    },
+    {
+      "sendBinary": {
+        "header": { "request": "${r4}", "last": true },
+        "base64": "MTIzNDU2Nzg5"
+      },
+      "expectPushed": {
+        "scopes": [{ "#": "${counter}", "files": "e.txt:TOO_LARGE" }]
+      }
+    },
+    {
+      "sendBinary": {
+        "header": { "request": 999999, "last": true },
+        "base64": "aGVsbG8="
+      },
+      "expectNothing": true
+    }
+  ]
+}

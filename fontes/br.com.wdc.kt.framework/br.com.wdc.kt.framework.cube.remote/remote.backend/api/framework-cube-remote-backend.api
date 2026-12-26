@@ -34,7 +34,9 @@ public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 	public final fun isSessionId (Ljava/lang/String;)Z
 	public final fun newSessionId ()Ljava/lang/String;
 	public final fun signAddress (Ljava/lang/String;)Ljava/lang/String;
+	public final fun signDownload (Ljava/lang/String;Ljava/lang/String;J)Ljava/lang/String;
 	public final fun verifyAddress (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun verifyDownload (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;)Z
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion {
@@ -93,7 +95,11 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public final fun claimIfIdle ()Z
 	public final fun deliveriesSettled ()V
 	public final fun detach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
+	public final fun downloadContent (Lbr/com/wdc/framework/cube/Download;)[B
+	public final fun downloadFetched (Lbr/com/wdc/framework/cube/Download;)V
+	public fun downloadUrlOf (Lbr/com/wdc/framework/cube/Download;)Ljava/lang/String;
 	public final fun extendLife ()V
+	public final fun findDownload (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/cube/Download;
 	public final fun flushDirtyViews ()V
 	public fun forgetView (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public final fun getBrowser ()Lbr/com/wdc/framework/cube/remote/RemoteBrowserPresenter;
@@ -111,8 +117,10 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun markDirty (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public fun nextInstanceId ()I
 	public final fun receive (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/util/Map;)Z
+	public final fun receiveFile (Ljava/nio/ByteBuffer;)V
 	public final fun release ()V
 	public fun removeView (Ljava/lang/String;)V
+	public final fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public final fun safeGo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendResponse (Ljava/util/Map;)V
 	public final fun setWsSession (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
@@ -172,6 +180,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteDispatcher {
 	public final fun closed (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
 	public final fun connected (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)V
 	public final fun received (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/lang/String;)V
+	public final fun receivedBinary (Ljava/lang/String;Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/nio/ByteBuffer;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteDispatcher$Companion {
@@ -199,11 +208,16 @@ public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/RemoteViewHost {
+	public fun downloadUrlOf (Lbr/com/wdc/framework/cube/Download;)Ljava/lang/String;
 	public abstract fun forgetView (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public abstract fun markDirty (Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;)V
 	public abstract fun nextInstanceId ()I
 	public abstract fun removeView (Ljava/lang/String;)V
 	public abstract fun viewOf (Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/remote/RemoteViewImpl;
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteViewHost$DefaultImpls {
+	public static fun downloadUrlOf (Lbr/com/wdc/framework/cube/remote/RemoteViewHost;Lbr/com/wdc/framework/cube/Download;)Ljava/lang/String;
 }
 
 public class br/com/wdc/framework/cube/remote/RemoteViewImpl {

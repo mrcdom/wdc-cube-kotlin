@@ -30,6 +30,7 @@ class RemoteAppSecurity(secret: ByteArray) {
         /** What a session id's signature is for, and an address's: in front of what the key signs, with a newline. */
         private const val SESSION_ID_PURPOSE = "session-id"
         private const val ADDRESS_PURPOSE = "address"
+        private const val DOWNLOAD_PURPOSE = "download"
 
         /** The bytes of the HMAC a signature keeps: 128 bits, as many as a forgery would have to guess. */
         private const val SIGNATURE_BYTES = 16
@@ -61,6 +62,17 @@ class RemoteAppSecurity(secret: ByteArray) {
 
     /** Whether [signature] is this host's signature of the address [text] ([signAddress]), compared in constant time. */
     fun verifyAddress(text: String, signature: String): Boolean = same(signAddress(text), signature)
+
+    /**
+     * The signature of a download's address: the session, the download's id in it and when the address expires (epoch
+     * seconds). An address is good only for the session that offered it, and only until then.
+     */
+    fun signDownload(sessionId: String, downloadId: String, expiresAt: Long): String =
+        signature(DOWNLOAD_PURPOSE, "$sessionId\n$downloadId\n$expiresAt")
+
+    /** Whether [signature] is the signature of the download's address ([signDownload]), compared in constant time. */
+    fun verifyDownload(sessionId: String, downloadId: String, expiresAt: Long, signature: String): Boolean =
+        same(signDownload(sessionId, downloadId, expiresAt), signature)
 
     /** A new session id: a random part and its signature, `<random>.<signature>`, both Base62. */
     fun newSessionId(): String {

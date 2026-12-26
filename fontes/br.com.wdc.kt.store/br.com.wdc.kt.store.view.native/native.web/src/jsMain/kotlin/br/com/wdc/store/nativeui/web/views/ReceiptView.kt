@@ -10,9 +10,11 @@ import br.com.wdc.store.nativeui.web.theme.StoreColors
 import br.com.wdc.store.nativeui.web.theme.StoreStyles
 import br.com.wdc.store.nativeui.web.util.formatDate
 import br.com.wdc.store.nativeui.web.util.formatPrice
+import br.com.wdc.store.nativeui.web.util.saveDownload
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import mui.icons.material.ArrowBack
 import mui.icons.material.CheckCircle
+import mui.icons.material.Download
 import mui.icons.material.Receipt
 import mui.material.Alert
 import mui.material.AlertColor
@@ -31,6 +33,8 @@ import mui.system.sx
 import react.FC
 import react.Key
 import react.ReactNode
+import react.useEffect
+import web.dom.ElementId
 import react.dom.events.MouseEventHandler
 import web.cssom.*
 import web.html.HTMLButtonElement
@@ -41,6 +45,10 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
     val onOpenProducts: MouseEventHandler<HTMLButtonElement> = { safeCall { scope.onOpenProducts() } }
 
     val receipt = scope.receipt
+
+    // The receipt file, saved once the presenter offers it
+    val download = scope.download
+    useEffect(download) { download?.let(::saveDownload) }
 
     Box {
         sx {
@@ -224,7 +232,19 @@ val ReceiptView = FC<ScopeProps<ReceiptScope>> { props ->
                 // Action button
                 Stack {
                     direction = responsive(StackDirection.row)
+                    spacing = responsive(2)
                     sx { justifyContent = JustifyContent.flexEnd }
+
+                    if (receipt != null) {
+                        Button {
+                            id = ElementId("receipt-download")
+                            variant = ButtonVariant.outlined
+                            onClick = { safeCall { scope.onDownload() } }
+                            sx { borderRadius = StoreTokens.Radius.Md.px; height = 48.px; textTransform = None.none }
+                            Download { sx { marginRight = 6.px; fontSize = 18.px } }
+                            +messages.receiptDownload()
+                        }
+                    }
 
                     Button {
                         variant = ButtonVariant.contained

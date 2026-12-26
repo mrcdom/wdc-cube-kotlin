@@ -156,8 +156,11 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <get-navigationsStarted>(): kotlin/Long // br.com.wdc.framework.cube/CubeApplication.navigationsStarted.<get-navigationsStarted>|<get-navigationsStarted>(){}[0]
 
     final fun afterCommit(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.afterCommit|afterCommit(kotlin.Function0<kotlin.Unit>){}[0]
+    final fun clientFile(br.com.wdc.framework.cube/ChosenFile, kotlin/Long): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube/CubeApplication.clientFile|clientFile(br.com.wdc.framework.cube.ChosenFile;kotlin.Long){}[0]
+    final fun clientFileHead(br.com.wdc.framework.cube/ChosenFile, kotlin/Int): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube/CubeApplication.clientFileHead|clientFileHead(br.com.wdc.framework.cube.ChosenFile;kotlin.Int){}[0]
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
+    final fun keepClientFile(kotlin/String, kotlin/String?, kotlin/Long, kotlin.coroutines/SuspendFunction0<kotlin/ByteArray>): br.com.wdc.framework.cube/ChosenFile // br.com.wdc.framework.cube/CubeApplication.keepClientFile|keepClientFile(kotlin.String;kotlin.String?;kotlin.Long;kotlin.coroutines.SuspendFunction0<kotlin.ByteArray>){}[0]
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
     final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
@@ -179,6 +182,7 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     open fun decipherClientValue(kotlin/String): kotlin/String // br.com.wdc.framework.cube/CubeApplication.decipherClientValue|decipherClientValue(kotlin.String){}[0]
     open fun deliveriesSettled() // br.com.wdc.framework.cube/CubeApplication.deliveriesSettled|deliveriesSettled(){}[0]
     open fun release() // br.com.wdc.framework.cube/CubeApplication.release|release(){}[0]
+    open fun requestClientFile(br.com.wdc.framework.cube/ChosenFile, kotlin/Long, kotlin/Boolean): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube/CubeApplication.requestClientFile|requestClientFile(br.com.wdc.framework.cube.ChosenFile;kotlin.Long;kotlin.Boolean){}[0]
     open fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     open fun updateHistory() // br.com.wdc.framework.cube/CubeApplication.updateHistory|updateHistory(){}[0]
     open suspend fun clientLocaleChanged(br.com.wdc.framework.commons.locale/ClientLocale) // br.com.wdc.framework.cube/CubeApplication.clientLocaleChanged|clientLocaleChanged(br.com.wdc.framework.commons.locale.ClientLocale){}[0]
@@ -201,6 +205,7 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     final fun <#A1: kotlin/Any?> setSilently(kotlin.reflect/KMutableProperty0<#A1>, #A1) // br.com.wdc.framework.cube/Scope.setSilently|setSilently(kotlin.reflect.KMutableProperty0<0:0>;0:0){0§<kotlin.Any?>}[0]
     final fun changed() // br.com.wdc.framework.cube/Scope.changed|changed(){}[0]
     final fun clearUpdater(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube/Scope.clearUpdater|clearUpdater(kotlin.Function0<kotlin.Unit>){}[0]
+    final fun downloadProp(): kotlin.properties/PropertyDelegateProvider<br.com.wdc.framework.cube/Scope, kotlin.properties/ReadWriteProperty<br.com.wdc.framework.cube/Scope, br.com.wdc.framework.cube/Download?>> // br.com.wdc.framework.cube/Scope.downloadProp|downloadProp(){}[0]
     final fun event(kotlin/Int, kotlin/Boolean = ...): br.com.wdc.framework.cube/Event // br.com.wdc.framework.cube/Scope.event|event(kotlin.Int;kotlin.Boolean){}[0]
     final fun onSync(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin/Unit>) // br.com.wdc.framework.cube/Scope.onSync|onSync(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.Any?>,kotlin.Unit>){}[0]
     final fun setUpdater(kotlin/Function0<kotlin/Unit>?) // br.com.wdc.framework.cube/Scope.setUpdater|setUpdater(kotlin.Function0<kotlin.Unit>?){}[0]
@@ -221,6 +226,7 @@ abstract class br.com.wdc.framework.cube/Scope { // br.com.wdc.framework.cube/Sc
     }
 
     final object Companion { // br.com.wdc.framework.cube/Scope.Companion|null[0]
+        final fun <#A2: kotlin/Any?> writingDownloads(kotlin/Function1<br.com.wdc.framework.cube/Download, kotlin/String?>, kotlin/Function0<#A2>): #A2 // br.com.wdc.framework.cube/Scope.Companion.writingDownloads|writingDownloads(kotlin.Function1<br.com.wdc.framework.cube.Download,kotlin.String?>;kotlin.Function0<0:0>){0§<kotlin.Any?>}[0]
         final fun stamp(): kotlin/Long // br.com.wdc.framework.cube/Scope.Companion.stamp|stamp(){}[0]
     }
 }
@@ -321,11 +327,16 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
     final fun read(kotlin.collections/Map<kotlin/String, kotlin/Any?>, br.com.wdc.framework.cube/CubeApplication? = ...): #A // br.com.wdc.framework.cube/FormParam.read|read(kotlin.collections.Map<kotlin.String,kotlin.Any?>;br.com.wdc.framework.cube.CubeApplication?){}[0]
 
     final object Companion { // br.com.wdc.framework.cube/FormParam.Companion|null[0]
+        final const val MAX_FILES // br.com.wdc.framework.cube/FormParam.Companion.MAX_FILES|{}MAX_FILES[0]
+            final fun <get-MAX_FILES>(): kotlin/Int // br.com.wdc.framework.cube/FormParam.Companion.MAX_FILES.<get-MAX_FILES>|<get-MAX_FILES>(){}[0]
+
         final fun <#A2: kotlin/Any?> of(kotlin/String, kotlin/Function1<kotlin/Any?, #A2>): br.com.wdc.framework.cube/FormParam<#A2> // br.com.wdc.framework.cube/FormParam.Companion.of|of(kotlin.String;kotlin.Function1<kotlin.Any?,0:0>){0§<kotlin.Any?>}[0]
         final fun asInt(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/Int?> // br.com.wdc.framework.cube/FormParam.Companion.asInt|asInt(kotlin.String){}[0]
         final fun asLong(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/Long?> // br.com.wdc.framework.cube/FormParam.Companion.asLong|asLong(kotlin.String){}[0]
         final fun asString(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/String?> // br.com.wdc.framework.cube/FormParam.Companion.asString|asString(kotlin.String){}[0]
         final fun ciphered(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/String> // br.com.wdc.framework.cube/FormParam.Companion.ciphered|ciphered(kotlin.String){}[0]
+        final fun file(kotlin/String): br.com.wdc.framework.cube/FormParam<br.com.wdc.framework.cube/ChosenFile> // br.com.wdc.framework.cube/FormParam.Companion.file|file(kotlin.String){}[0]
+        final fun files(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin.collections/List<br.com.wdc.framework.cube/ChosenFile>> // br.com.wdc.framework.cube/FormParam.Companion.files|files(kotlin.String){}[0]
     }
 }
 
@@ -353,6 +364,49 @@ final class br.com.wdc.framework.cube.util/QueryStringBuilder { // br.com.wdc.fr
     final fun toString(): kotlin/String // br.com.wdc.framework.cube.util/QueryStringBuilder.toString|toString(){}[0]
 
     final object Companion // br.com.wdc.framework.cube.util/QueryStringBuilder.Companion|null[0]
+}
+
+final class br.com.wdc.framework.cube/ChosenFile { // br.com.wdc.framework.cube/ChosenFile|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Long, kotlin/String) // br.com.wdc.framework.cube/ChosenFile.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long;kotlin.String){}[0]
+
+    final val id // br.com.wdc.framework.cube/ChosenFile.id|{}id[0]
+        final fun <get-id>(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.id.<get-id>|<get-id>(){}[0]
+    final val name // br.com.wdc.framework.cube/ChosenFile.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.name.<get-name>|<get-name>(){}[0]
+    final val size // br.com.wdc.framework.cube/ChosenFile.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // br.com.wdc.framework.cube/ChosenFile.size.<get-size>|<get-size>(){}[0]
+    final val type // br.com.wdc.framework.cube/ChosenFile.type|{}type[0]
+        final fun <get-type>(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.type.<get-type>|<get-type>(){}[0]
+
+    final fun component1(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.component1|component1(){}[0]
+    final fun component2(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // br.com.wdc.framework.cube/ChosenFile.component3|component3(){}[0]
+    final fun component4(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ...): br.com.wdc.framework.cube/ChosenFile // br.com.wdc.framework.cube/ChosenFile.copy|copy(kotlin.String;kotlin.String;kotlin.Long;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.cube/ChosenFile.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.cube/ChosenFile.hashCode|hashCode(){}[0]
+    final fun isOfType(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube/ChosenFile.isOfType|isOfType(kotlin.String){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.cube/ChosenFile.toString|toString(){}[0]
+}
+
+final class br.com.wdc.framework.cube/ClientFileException : kotlin/Exception { // br.com.wdc.framework.cube/ClientFileException|null[0]
+    constructor <init>(br.com.wdc.framework.cube/ClientFileException.Reason, kotlin/String) // br.com.wdc.framework.cube/ClientFileException.<init>|<init>(br.com.wdc.framework.cube.ClientFileException.Reason;kotlin.String){}[0]
+
+    final val reason // br.com.wdc.framework.cube/ClientFileException.reason|{}reason[0]
+        final fun <get-reason>(): br.com.wdc.framework.cube/ClientFileException.Reason // br.com.wdc.framework.cube/ClientFileException.reason.<get-reason>|<get-reason>(){}[0]
+
+    final enum class Reason : kotlin/Enum<br.com.wdc.framework.cube/ClientFileException.Reason> { // br.com.wdc.framework.cube/ClientFileException.Reason|null[0]
+        enum entry GONE // br.com.wdc.framework.cube/ClientFileException.Reason.GONE|null[0]
+        enum entry TOO_LARGE // br.com.wdc.framework.cube/ClientFileException.Reason.TOO_LARGE|null[0]
+        enum entry UNREADABLE // br.com.wdc.framework.cube/ClientFileException.Reason.UNREADABLE|null[0]
+        enum entry UNSUPPORTED // br.com.wdc.framework.cube/ClientFileException.Reason.UNSUPPORTED|null[0]
+
+        final val entries // br.com.wdc.framework.cube/ClientFileException.Reason.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.cube/ClientFileException.Reason> // br.com.wdc.framework.cube/ClientFileException.Reason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): br.com.wdc.framework.cube/ClientFileException.Reason // br.com.wdc.framework.cube/ClientFileException.Reason.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<br.com.wdc.framework.cube/ClientFileException.Reason> // br.com.wdc.framework.cube/ClientFileException.Reason.values|values#static(){}[0]
+    }
 }
 
 final class br.com.wdc.framework.cube/ClientInputException : kotlin/IllegalArgumentException { // br.com.wdc.framework.cube/ClientInputException|null[0]
@@ -415,6 +469,24 @@ final class br.com.wdc.framework.cube/CubeTreePlace : br.com.wdc.framework.cube/
 
     final object Companion { // br.com.wdc.framework.cube/CubeTreePlace.Companion|null[0]
         final fun <#A2: br.com.wdc.framework.cube/CubeApplication> root(kotlin/String, kotlin/Function1<#A2, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.Companion.root|root(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
+    }
+}
+
+final class br.com.wdc.framework.cube/Download { // br.com.wdc.framework.cube/Download|null[0]
+    final val isInline // br.com.wdc.framework.cube/Download.isInline|{}isInline[0]
+        final fun <get-isInline>(): kotlin/Boolean // br.com.wdc.framework.cube/Download.isInline.<get-isInline>|<get-isInline>(){}[0]
+    final val name // br.com.wdc.framework.cube/Download.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/Download.name.<get-name>|<get-name>(){}[0]
+    final val type // br.com.wdc.framework.cube/Download.type|{}type[0]
+        final fun <get-type>(): kotlin/String // br.com.wdc.framework.cube/Download.type.<get-type>|<get-type>(){}[0]
+
+    final fun fetched() // br.com.wdc.framework.cube/Download.fetched|fetched(){}[0]
+    final fun inline(): br.com.wdc.framework.cube/Download // br.com.wdc.framework.cube/Download.inline|inline(){}[0]
+    final suspend fun content(): kotlin/ByteArray // br.com.wdc.framework.cube/Download.content|content(){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/Download.Companion|null[0]
+        final fun of(kotlin/String, kotlin/String, kotlin.coroutines/SuspendFunction0<kotlin/ByteArray>): br.com.wdc.framework.cube/Download // br.com.wdc.framework.cube/Download.Companion.of|of(kotlin.String;kotlin.String;kotlin.coroutines.SuspendFunction0<kotlin.ByteArray>){}[0]
+        final fun of(kotlin/String, kotlin/String, kotlin/ByteArray): br.com.wdc.framework.cube/Download // br.com.wdc.framework.cube/Download.Companion.of|of(kotlin.String;kotlin.String;kotlin.ByteArray){}[0]
     }
 }
 

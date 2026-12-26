@@ -4,15 +4,18 @@ import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ClientInputException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.stream.JsonWriter
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.io.StringWriter
+import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -117,6 +120,12 @@ class RemoteApplicationSupport(
      */
     val clientStorage = RemoteClientStorage(dataSecurity).also { it.onChange = { changed() } }
 
+    /** The files the application reads from its client, asked in the next message. */
+    private val clientFiles = RemoteClientFiles { changed() }
+
+    /** The downloads the session's scopes offered its client. */
+    private val downloads = RemoteDownloads(id, security)
+
     /** The next client message is the first after a handshake: the one that brings what the client kept. */
     private var storageDue = false
 
@@ -177,11 +186,15 @@ class RemoteApplicationSupport(
      * was let go of meanwhile ([claimIfIdle]) — the caller then makes the session anew.
      */
     fun attach(connection: WebSocketConnection): Boolean {
+        val replaced: Boolean
         synchronized(connectionLock) {
             if (claimed) return false
+            replaced = this.connection.let { it != null && it !== connection }
             this.connection = connection
             connection.clientIp?.let { lastClientAddress = it }
         }
+        // a file a read was waiting for came on the connection replaced: it will not come
+        if (replaced) clientFiles.failAll("the connection was replaced")
         // what changed while there was no connection goes out at the next flush
         if (dirtyViewMap.isNotEmpty()) registry?.enqueueDirty(this)
         return true
@@ -193,10 +206,13 @@ class RemoteApplicationSupport(
      *
      * @return whether it was attached, and now none is
      */
-    fun detach(connection: WebSocketConnection): Boolean = synchronized(connectionLock) {
-        if (this.connection !== connection) return false
-        this.connection = null
-        true
+    fun detach(connection: WebSocketConnection): Boolean {
+        synchronized(connectionLock) {
+            if (this.connection !== connection) return false
+            this.connection = null
+        }
+        clientFiles.failAll("the connection ended")
+        return true
     }
 
     /**
@@ -315,6 +331,7 @@ class RemoteApplicationSupport(
     /** Releases the browser's view (and with it every view), the browser, and leaves the registry. */
     fun release() {
         try {
+            clientFiles.failAll("the session was released")
             browserView.release()
             browser.release()
         } finally {
@@ -387,6 +404,35 @@ class RemoteApplicationSupport(
     /** When the registry last flushed this session at once ([RemoteApplicationRegistry.flushSoon]). */
     @Volatile
     internal var lastFlushSoonNanos: Long = System.nanoTime() - RemoteApplicationRegistry.FLUSH_SOON_GAP_NANOS
+
+    // :: The client's files
+
+    /**
+     * Asks the client for a file the user chose, in the next message, and answers the call that waits for it: the
+     * application's `requestClientFile` hands its requests here.
+     */
+    fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
+        clientFiles.request(file, limit, head)
+
+    /** A binary frame of the client's: a piece of a file asked for ([RemoteClientFiles]). */
+    fun receiveFile(frame: ByteBuffer) = clientFiles.receive(frame)
+
+    // :: Downloads
+
+    /** The address, relative to the session's, of a download a scope offers ([RemoteDownloads]). */
+    override fun downloadUrlOf(download: Download): String = downloads.urlOf(download, System.currentTimeMillis() / 1000)
+
+    /** The download an address of this session's names, while it has not expired; `null` otherwise. */
+    fun findDownload(downloadId: String, expiresAt: String, signature: String): Download? =
+        downloads.find(downloadId, expiresAt, signature, System.currentTimeMillis() / 1000)
+
+    /** The content of a download being fetched, read on the caller's thread (a request's), off the turn of the actions. */
+    fun downloadContent(download: Download): ByteArray = runBlocking { download.content() }
+
+    /** The download was fetched: what waits for it ([br.com.wdc.framework.cube.Scope.downloadProp]) runs, as an action. */
+    fun downloadFetched(download: Download) {
+        runBlocking { app.runAction { download.fetched() } }
+    }
 
     /** A snapshot of the views alive, for what applies to all of them. */
     fun liveViews(): List<RemoteViewImpl<*>> = synchronized(scopeViews) { scopeViews.values.toList() }
@@ -587,6 +633,8 @@ class RemoteApplicationSupport(
         val taken = ArrayList<RemoteViewImpl<*>>(views)
         // what changed in the client's storage; not in the handshake's answer, which gives the client the key it needs
         val storage = if (serverKey == null) clientStorage.takeChanges() else null
+        // the files the application reads, each asked once; not in the handshake's answer either
+        val files = if (serverKey == null) clientFiles.takeDue() else emptyList()
         try {
             val text = answer(
                 requestId = requestId,
@@ -598,17 +646,20 @@ class RemoteApplicationSupport(
                 released = released,
                 taken = taken,
                 storage = storage,
+                files = files,
                 activeViews = active,
                 screen = screen,
             )
             if (screen && (app.isNavigating || app.navigationsStarted != navigations)) {
                 putBack(taken, released, active, storage, announced)
+                clientFiles.putBack(files)
                 registry?.enqueueDirty(this)
                 return false
             }
             ws.sendText(text)
         } catch (e: Exception) {
             putBack(taken, released, active, storage, announced)
+            clientFiles.putBack(files)
             throw e
         }
         if (pendingServerKey == serverKey) pendingServerKey = null
@@ -684,13 +735,13 @@ class RemoteApplicationSupport(
         }
         val settle = !progress && settleDue()
         val owed = computed && computedDue
-        if (dirtyViewMap.isEmpty() && !settle && !clientStorage.hasChanges() && !owed) return true
+        if (dirtyViewMap.isEmpty() && !settle && !clientStorage.hasChanges() && !clientFiles.hasRequestsDue() && !owed) return true
         val ws = wsSession ?: return false
 
         // in the turn, the derived fields first: what they change goes in this write
         if (computed) commitComputedState()
         val views = takeDirtyViews()
-        if (views.isEmpty() && !settle && !clientStorage.hasChanges()) return true
+        if (views.isEmpty() && !settle && !clientStorage.hasChanges() && !clientFiles.hasRequestsDue()) return true
 
         send(
             ws = ws,
@@ -966,7 +1017,7 @@ class RemoteApplicationSupport(
 
         // outside a request of the client's, a new address alone waits for the next answer
         val nothingToSay = views.isEmpty() && (!screen || releasedViews.isEmpty() && !activeViewsDue) &&
-            pendingServerKey == null && !pendingProtocol && !clientStorage.hasChanges()
+            pendingServerKey == null && !pendingProtocol && !clientStorage.hasChanges() && !clientFiles.hasRequestsDue()
         val started = creationAnswerDue
         creationAnswerDue = false
         if (!ranEvents && !started && nothingToSay) return screen
@@ -1022,6 +1073,7 @@ class RemoteApplicationSupport(
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
+        files: List<RemoteClientFiles.Read>,
         activeViews: Boolean,
         screen: Boolean,
     ): String {
@@ -1047,6 +1099,7 @@ class RemoteApplicationSupport(
                 }
                 json.endObject()
             }
+            clientFiles.write(json, files)
             if (address != null) {
                 json.name("uri").value(address)
                 if (replaces) json.name("uriReplace").value(true)

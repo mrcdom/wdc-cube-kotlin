@@ -1,9 +1,11 @@
 package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.cube.AlertScope
+import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.DeclaredEvents
 import br.com.wdc.framework.cube.DeclaredProps
+import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.cube.remote.BrowserScope
@@ -141,11 +143,25 @@ object GenerateViewContract {
 
     data class StructRef(val type: KClass<*>) : WireType
 
+    /**
+     * A file the user chose ([ChosenFile]), of the client's own kind (a browser's `File`): an event value only. The
+     * client's bridge keeps the file, and the event sends what the bridge tells of it.
+     */
+    data object FileRef : WireType
+
     /** One field as the wire carries it: its name there, its type, whether it is always there, and its KDoc owner. */
-    data class WireField(val name: String, val property: String, val type: WireType, val required: Boolean, val nullable: Boolean = false)
+    data class WireField(
+        val name: String,
+        val property: String,
+        val type: WireType,
+        val required: Boolean,
+        val nullable: Boolean = false,
+        /** Its text, when no KDoc tells it (a field the wire has and the class does not). */
+        val doc: String? = null,
+    )
 
     /** One value an event reads: its form name, its type, and whether the client ciphers it. */
-    data class WireParam(val formName: String, val type: Scalar, val ciphered: Boolean) {
+    data class WireParam(val formName: String, val type: WireType, val ciphered: Boolean) {
         /** The argument's name in a sender: the form name without its `p.`. */
         val argument: String get() = formName.substringAfterLast('.')
     }
@@ -157,7 +173,7 @@ object GenerateViewContract {
 
     data class ScopeDef(val type: KClass<out Scope>, val classId: String, val fields: List<WireField>, val events: List<EventDef>)
 
-    data class Struct(val type: KClass<*>, val fields: List<WireField>)
+    data class Struct(val type: KClass<*>, val fields: List<WireField>, val doc: String? = null)
 
     class Model(
         val units: Map<String, List<ScopeDef>>,
@@ -247,7 +263,9 @@ object GenerateViewContract {
                     }
                     EventDef(declared.field, declared.code, declared.params.mapIndexed { i, name ->
                         val wire = wireOf(arguments[i], "${type.simpleName}.${declared.field}", message)
-                        check(wire is Scalar) { "${type.simpleName}.${declared.field}: the value $name is not a scalar" }
+                        check(wire is Scalar || wire == FileRef || wire == ListOf(FileRef)) {
+                            "${type.simpleName}.${declared.field}: the value $name is not a scalar nor a chosen file"
+                        }
                         WireParam(name, wire, name in declared.ciphered)
                     }, declared.silent)
                 }
@@ -264,6 +282,7 @@ object GenerateViewContract {
             private fun isScope(classifier: KClassifier?): Boolean = classifier is KClass<*> && classifier.isSubclassOf(Scope::class)
 
             private fun structOf(type: KClass<*>, message: KClass<*>): Struct {
+                if (type == Download::class) return DOWNLOAD
                 val properties = type.memberProperties.associateBy { it.name }
                 val names = type.primaryConstructor?.parameters?.mapNotNull { it.name }?.takeIf { type.isData }
                     ?: type.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { it.name.removeSuffix("\$delegate") }
@@ -285,6 +304,8 @@ object GenerateViewContract {
                     classifier == Long::class -> Scalar(Scalar.Kind.LONG)
                     classifier == Double::class || classifier == Float::class -> Scalar(Scalar.Kind.DOUBLE)
                     classifier == Boolean::class -> Scalar(Scalar.Kind.BOOLEAN)
+                    classifier == ChosenFile::class -> FileRef
+                    classifier == Download::class -> StructRef(Download::class)
                     classifier.java.isEnum -> Scalar(Scalar.Kind.STRING)
                     classifier.isSubclassOf(Collection::class) -> ListOf(wireOf(type.arguments.single().type!!, where, message))
                     classifier.isSubclassOf(Map::class) -> AnyMap
@@ -292,6 +313,21 @@ object GenerateViewContract {
                     else -> throw IllegalStateException("$where: a ${classifier.simpleName} does not go to a remote view")
                 }
             }
+
+            /** A download goes out as what the client fetches it by: its name, its type, its address, and whether inline. */
+            private val DOWNLOAD = Struct(
+                Download::class,
+                listOf(
+                    WireField("name", "name", Scalar(Scalar.Kind.STRING), false, doc = "The name the file is saved under."),
+                    WireField("type", "type", Scalar(Scalar.Kind.STRING), false, doc = "Its media type."),
+                    WireField(
+                        "url", "url", Scalar(Scalar.Kind.STRING), false,
+                        doc = "Its address, relative to the session's dispatcher address; good for a while.",
+                    ),
+                    WireField("inline", "inline", Scalar(Scalar.Kind.BOOLEAN), false, doc = "To open rather than save; absent when false."),
+                ),
+                doc = "A file the host offers, fetched at its address; once fetched, the host takes it out of its field.",
+            )
 
             /** Every scope class compiled with the presentation, and the framework's dialogs. */
             @Suppress("UNCHECKED_CAST")
@@ -427,12 +463,12 @@ object GenerateViewContract {
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "  ", docs.of(scope.type, event.property))
-                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${scalar(it.type)}" }
+                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it.type)}" }
                     body.append("  readonly ${event.property} = ($arguments): void => {\n")
                     body.append("    const { vsid } = this.view\n")
                     for (param in event.params) {
                         val set = if (param.ciphered) "setSecretFormField" else "setFormField"
-                        body.append("    bridge.$set(vsid, '${param.formName}', ${param.argument})\n")
+                        body.append("    bridge.$set(vsid, '${param.formName}', ${formValue(param)})\n")
                     }
                     body.append("    bridge.${event.submit}(vsid, ${event.code})\n")
                     body.append("  }\n")
@@ -449,10 +485,10 @@ object GenerateViewContract {
             val here = model.pathOf(struct.type)
             val imports = sortedMapOf<String, String>()
             val body = StringBuilder()
-            doc(body, "", docs.of(struct.type))
+            doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("export type ${struct.type.simpleName} = {\n")
             for (field in struct.fields) {
-                doc(body, "  ", docs.of(struct.type, field.property))
+                doc(body, "  ", field.doc ?: docs.of(struct.type, field.property))
                 body.append("  ${field.name}${if (field.required) "" else "?"}: ${type(field.type, here, imports)}\n")
             }
             body.append("}\n")
@@ -470,6 +506,21 @@ object GenerateViewContract {
                 imports[name] = relative(here, model.pathOf(type.type))
                 name
             }
+            FileRef -> "File"
+        }
+
+        /** An event value's type: a file the user chose is the browser's own. */
+        private fun paramType(type: WireType): String = when (type) {
+            is Scalar -> scalar(type)
+            FileRef -> "File"
+            else -> "ArrayLike<File> | Iterable<File>"
+        }
+
+        /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
+        private fun formValue(param: WireParam): String = when (param.type) {
+            FileRef -> "bridge.chooseFiles([${param.argument}])"
+            is ListOf -> "bridge.chooseFiles(${param.argument})"
+            else -> param.argument
         }
 
         private fun scalar(type: Scalar): String = when (type.kind) {
@@ -522,12 +573,18 @@ object GenerateViewContract {
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "    ", docs.of(scope.type, event.property))
-                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${scalar(it.type)}" }
+                    if (event.params.any { it.type !is Scalar }) imports += "org.w3c.files.Blob"
+                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it.type)}" }
                     body.append("    fun ${event.property}($arguments) {\n")
                     for (param in event.params) {
                         val set = if (param.ciphered) "setSecretFormField" else "setFormField"
-                        // a Kotlin/JS Long is an object, not a JS number: it goes as one
-                        val value = if (param.type.kind == Scalar.Kind.LONG) "${param.argument}.toDouble()" else param.argument
+                        val value = when (val type = param.type) {
+                            // a Kotlin/JS Long is an object, not a JS number: it goes as one
+                            is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}.toDouble()" else param.argument
+                            // the files the user chose go as what the bridge, which keeps them, tells
+                            FileRef -> "bridge.chooseFiles(listOf(${param.argument}))"
+                            else -> "bridge.chooseFiles(${param.argument})"
+                        }
                         body.append("        bridge.$set(vsid, \"${param.formName}\", $value)\n")
                     }
                     body.append("        bridge.${event.submit}(vsid, ${event.code})\n")
@@ -552,10 +609,10 @@ object GenerateViewContract {
             val pkg = model.ktPackageOf(struct.type.java.packageName)
             val imports = sortedSetOf("br.com.wdc.framework.cube.remote.bridge.RemoteScope")
             val body = StringBuilder("\n")
-            doc(body, "", docs.of(struct.type))
+            doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("class ${struct.type.simpleName}(val scope: RemoteScope) {\n")
             for (field in struct.fields) {
-                doc(body, "    ", docs.of(struct.type, field.property))
+                doc(body, "    ", field.doc ?: docs.of(struct.type, field.property))
                 body.append("    val ${field.name}: ${reader(field, pkg, imports)}\n")
             }
             body.append("}\n")
@@ -600,7 +657,15 @@ object GenerateViewContract {
                     imports += importOf(type.type, pkg)
                     "${type.type.simpleName}? get() = scope.obj(\"$name\")?.let(::${type.type.simpleName})"
                 }
+                FileRef -> throw IllegalStateException("$name: a chosen file is an event value, not a field")
             }
+        }
+
+        /** An event value's type: a file the user chose is the browser's own. */
+        private fun paramType(type: WireType): String = when (type) {
+            is Scalar -> scalar(type)
+            FileRef -> "Blob"
+            else -> "List<Blob>"
         }
 
         private fun importOf(type: KClass<*>, pkg: String): String {

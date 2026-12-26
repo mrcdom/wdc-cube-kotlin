@@ -22,6 +22,7 @@ import br.com.wdc.store.nativeui.android.toolkit.ViewUpdateScheduler
 import br.com.wdc.store.nativeui.android.toolkit.ViewUtils
 import br.com.wdc.store.nativeui.android.views.RootViewAndroid
 import br.com.wdc.store.presentation.presenter.RootKeys
+import br.com.wdc.store.nativeui.android.toolkit.AndroidFiles
 
 class MainActivity : AppCompatActivity() {
 
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
         ViewUtils.baseUrl = baseUrl
         RootViewAndroid.appContext = this
+        AndroidFiles.install(this)
 
         val prefs = getSharedPreferences("wdc_session", MODE_PRIVATE)
         app = AndroidNativeStoreApplication(AndroidKeystoreClientStorage(prefs), actions)

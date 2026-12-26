@@ -17,6 +17,7 @@ export type MessageKey =
   | 'apiError.api.sessionExpired'
   | 'apiError.api.tooManyRequests'
   | 'apiError.api.unavailable'
+  | 'apiError.product.invalidImage'
   | 'apiError.product.invalidPrice'
   | 'apiError.product.notFound'
   | 'apiError.purchase.invalidItem'
@@ -74,6 +75,7 @@ export type MessageKey =
   | 'error.home.receiptNotFound'
   | 'error.home.receiptRequired'
   | 'error.notANumber'
+  | 'error.product.imageInvalid'
   | 'error.product.priceMalformed'
   | 'error.signin.sessionEnded'
   | 'error.signin.tooMany'
@@ -115,8 +117,12 @@ export type MessageKey =
   | 'login.welcome'
   | 'product.addToCart'
   | 'product.back'
+  | 'product.changeImage'
   | 'product.changePrice'
   | 'product.changePriceQuestion'
+  | 'product.imageChanged'
+  | 'product.imageReading'
+  | 'product.imageSaving'
   | 'product.loading'
   | 'product.newPrice'
   | 'product.noDescription'
@@ -126,6 +132,8 @@ export type MessageKey =
   | 'receipt.backToProducts'
   | 'receipt.completed'
   | 'receipt.date'
+  | 'receipt.download'
+  | 'receipt.fileTitle'
   | 'receipt.item'
   | 'receipt.price'
   | 'receipt.quantity'
@@ -146,6 +154,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'apiError.api.sessionExpired': 'Your session ended. Sign in again to continue.',
     'apiError.api.tooManyRequests': 'Too many requests. Wait a moment and try again.',
     'apiError.api.unavailable': 'The service is unavailable now. Try again in a moment.',
+    'apiError.product.invalidImage': 'The image must be a PNG or a JPEG of at most 2 MB.',
     'apiError.product.invalidPrice': 'The price must be more than zero, at most one million dollars, in whole cents.',
     'apiError.product.notFound': 'This product does not exist.',
     'apiError.purchase.invalidItem': 'A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.',
@@ -203,6 +212,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.home.receiptNotFound': 'Receipt code not found.',
     'error.home.receiptRequired': 'Receipt code is a required argument.',
     'error.notANumber': 'The given value is not a number!',
+    'error.product.imageInvalid': 'Choose a PNG or a JPEG image of at most 2 MB.',
     'error.product.priceMalformed': 'Enter the price as a number, such as 19.99.',
     'error.signin.sessionEnded': 'Your session ended. Sign in again to continue.',
     'error.signin.tooMany': 'Too many failed sign-ins. Try again later.',
@@ -244,8 +254,12 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.welcome': 'Welcome',
     'product.addToCart': 'Add to Cart',
     'product.back': 'Back',
+    'product.changeImage': 'Replace image',
     'product.changePrice': 'Change price',
     'product.changePriceQuestion': 'Change the price of {product} from {from} to {to}?',
+    'product.imageChanged': 'The image of {product} was replaced.',
+    'product.imageReading': 'Reading the image...',
+    'product.imageSaving': 'Saving the image...',
     'product.loading': 'Loading product...',
     'product.newPrice': 'New price',
     'product.noDescription': 'No description.',
@@ -255,6 +269,8 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.backToProducts': 'Back to products',
     'receipt.completed': 'Purchase completed successfully!',
     'receipt.date': 'Date:',
+    'receipt.download': 'Download receipt',
+    'receipt.fileTitle': 'Receipt of purchase {id,number}',
     'receipt.item': 'ITEM',
     'receipt.price': 'PRICE',
     'receipt.quantity': 'QTY',
@@ -274,6 +290,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
     'apiError.api.tooManyRequests': 'Muitas requisições. Aguarde um instante e tente de novo.',
     'apiError.api.unavailable': 'O serviço está indisponível agora. Tente de novo em instantes.',
+    'apiError.product.invalidImage': 'A imagem deve ser um PNG ou um JPEG de até 2 MB.',
     'apiError.product.invalidPrice': 'O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.',
     'apiError.product.notFound': 'Este produto não existe.',
     'apiError.purchase.invalidItem': 'Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.',
@@ -331,6 +348,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'error.home.receiptNotFound': 'Código de recibo não encontrado.',
     'error.home.receiptRequired': 'O código do recibo é obrigatório.',
     'error.notANumber': 'O valor informado não é um número!',
+    'error.product.imageInvalid': 'Escolha uma imagem PNG ou JPEG de até 2 MB.',
     'error.product.priceMalformed': 'Informe o preço como número, por exemplo 19.99.',
     'error.signin.sessionEnded': 'Sua sessão terminou. Entre de novo para continuar.',
     'error.signin.tooMany': 'Muitas tentativas de entrada sem sucesso. Tente mais tarde.',
@@ -372,8 +390,12 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'login.welcome': 'Boas-vindas',
     'product.addToCart': 'Adicionar ao carrinho',
     'product.back': 'Voltar',
+    'product.changeImage': 'Trocar imagem',
     'product.changePrice': 'Alterar preço',
     'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
+    'product.imageChanged': 'A imagem de {product} foi trocada.',
+    'product.imageReading': 'Lendo a imagem...',
+    'product.imageSaving': 'Salvando a imagem...',
     'product.loading': 'Carregando produto...',
     'product.newPrice': 'Novo preço',
     'product.noDescription': 'Sem descrição.',
@@ -383,6 +405,8 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.backToProducts': 'Voltar aos produtos',
     'receipt.completed': 'Compra concluída com sucesso!',
     'receipt.date': 'Data:',
+    'receipt.download': 'Baixar recibo',
+    'receipt.fileTitle': 'Recibo da compra {id,number}',
     'receipt.item': 'ITEM',
     'receipt.price': 'PREÇO',
     'receipt.quantity': 'QTD.',

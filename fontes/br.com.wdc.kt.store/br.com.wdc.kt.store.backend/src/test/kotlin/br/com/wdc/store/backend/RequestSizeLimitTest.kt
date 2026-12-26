@@ -3,6 +3,8 @@ package br.com.wdc.store.backend
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.store.api.product.ProductImageUpdate
+import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import java.net.ServerSocket
 import java.net.URI
@@ -11,6 +13,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -65,11 +68,27 @@ class RequestSizeLimitTest {
     @Test
     fun aRequestTooLarge_isA413() {
         HttpClient.newHttpClient().use { http ->
-            val tooLarge = challenge(http, """{"userName":"${"y".repeat(2 * 1024 * 1024)}"}""")
+            val tooLarge = challenge(http, """{"userName":"${"y".repeat(StoreApiRoutes.MAX_REQUEST_SIZE.toInt())}"}""")
             assertEquals(413, tooLarge.statusCode(), tooLarge.body())
             // and a request that fits is answered as usual
             val fits = challenge(http, """{"userName":"jdoe"}""")
             assertEquals(200, fits.statusCode(), fits.body())
+        }
+    }
+
+    @Test
+    fun theLargestImage_inBase64_fits() {
+        HttpClient.newHttpClient().use { http ->
+            val image = Base64.getEncoder().encodeToString(ByteArray(ProductImageUpdate.MAX_IMAGE))
+            val answer = http.send(
+                HttpRequest.newBuilder(URI("http://localhost:$port/api/products/1/image"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("""{"image":"$image"}"""))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            // read whole and then refused for want of a session, not as too large
+            assertEquals(401, answer.statusCode(), answer.body())
         }
     }
 }

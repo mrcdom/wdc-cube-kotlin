@@ -40,6 +40,9 @@ kotlin {
             implementation(project(":store-i18n"))
             implementation(project(":store-api-client"))
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation("org.jetbrains.compose.ui:ui-test:${libs.versions.compose.multiplatform.get()}")

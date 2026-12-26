@@ -337,6 +337,17 @@ abstract class Scope {
             Field<List<S>>(scope, property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
         }
 
+    /**
+     * A file the view saves at once ([Download]): a one-time notice, which empties when the file is fetched — a remote
+     * host empties it when the client fetched its address, a local view once it saved the file ([Download.fetched]).
+     * Sent again after a reconnection, a download not fetched yet is saved then; one fetched already is gone, and is
+     * not saved twice. None to begin with.
+     */
+    protected fun downloadProp(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, Download?>> =
+        PropertyDelegateProvider { scope, property ->
+            Field<Download?>(scope, property.name, null, sent = true, download = true).also { scope.fields += it }
+        }
+
     // :: What a navigation that fails gives back
 
     /**
@@ -379,6 +390,8 @@ abstract class Scope {
         val scopes: Boolean = false,
         /** A failed navigation leaves it as it was set ([keptProp]). */
         val kept: Boolean = false,
+        /** It empties once the download it holds is fetched ([downloadProp]). */
+        val download: Boolean = false,
     ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
 
         @Volatile
@@ -413,7 +426,9 @@ abstract class Scope {
             return value
         }
 
-        override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) {
+        override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) = assign(value)
+
+        private fun assign(value: T) {
             if (this.value == value) return
             val previous = this.value
             val next = frozen(checked(value))
@@ -421,6 +436,10 @@ abstract class Scope {
             stamped(next)
             owner.adopt(next, scopes)
             owner.tellUpdater()
+            if (download && next is Download) {
+                @Suppress("UNCHECKED_CAST")
+                next.whenFetched { if (this.value === next) assign(null as T) }
+            }
         }
 
         /**
@@ -460,6 +479,24 @@ abstract class Scope {
         /** The probe of [fieldOf] on each thread, and how many run: a field's read looks for one only while some do. */
         private val PROBE = ThreadLocalRef<Probe>()
         private val PROBING = AtomicInt(0)
+
+        /** What gives a [Download] its address while a scope is written on this thread ([writingDownloads]). */
+        private val DOWNLOAD_URLS = ThreadLocalRef<(Download) -> String?>()
+
+        /**
+         * Runs [block], in which a [Download] a scope writes, on this thread, carries the address [urlOf] gives it:
+         * `{"name", "type", "url"}`, with `"inline": true` for one to show. Without it, a download goes with no address.
+         * What serves the views (a remote host) writes its scopes in it; the content never goes in the message.
+         */
+        fun <T> writingDownloads(urlOf: (Download) -> String?, block: () -> T): T {
+            val outer = DOWNLOAD_URLS.get()
+            DOWNLOAD_URLS.set(urlOf)
+            try {
+                return block()
+            } finally {
+                DOWNLOAD_URLS.set(outer)
+            }
+        }
 
         /** The clock of changes, shared by every scope ([stamp]). */
         private val CLOCK = AtomicLong(0L)
@@ -508,6 +545,14 @@ abstract class Scope {
                 is Short -> json.value(value.toLong())
                 is Byte -> json.value(value.toLong())
                 is Enum<*> -> json.value(value.name)
+                is Download -> {
+                    json.beginObject()
+                    json.name("name").value(value.name)
+                    json.name("type").value(value.type)
+                    DOWNLOAD_URLS.get()?.invoke(value)?.let { json.name("url").value(it) }
+                    if (value.isInline) json.name("inline").value(true)
+                    json.endObject()
+                }
                 is ScopeValue -> value.writeJson(json)
                 is Externalizable -> value.writeExternal(json)
                 is Iterable<*> -> {

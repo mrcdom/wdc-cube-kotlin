@@ -6,6 +6,25 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-cube-remote-bridge>
+abstract interface br.com.wdc.framework.cube.remote.bridge/ChosenFile { // br.com.wdc.framework.cube.remote.bridge/ChosenFile|null[0]
+    abstract val id // br.com.wdc.framework.cube.remote.bridge/ChosenFile.id|{}id[0]
+        abstract fun <get-id>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/ChosenFile.id.<get-id>|<get-id>(){}[0]
+    abstract val name // br.com.wdc.framework.cube.remote.bridge/ChosenFile.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/ChosenFile.name.<get-name>|<get-name>(){}[0]
+    abstract val size // br.com.wdc.framework.cube.remote.bridge/ChosenFile.size|{}size[0]
+        abstract fun <get-size>(): kotlin/Number // br.com.wdc.framework.cube.remote.bridge/ChosenFile.size.<get-size>|<get-size>(){}[0]
+    abstract val type // br.com.wdc.framework.cube.remote.bridge/ChosenFile.type|{}type[0]
+        abstract fun <get-type>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/ChosenFile.type.<get-type>|<get-type>(){}[0]
+}
+
+final class br.com.wdc.framework.cube.remote.bridge/ClientFiles { // br.com.wdc.framework.cube.remote.bridge/ClientFiles|null[0]
+    constructor <init>() // br.com.wdc.framework.cube.remote.bridge/ClientFiles.<init>|<init>(){}[0]
+
+    final fun choose(kotlin.collections/List<org.w3c.files/Blob>): kotlin/Array<br.com.wdc.framework.cube.remote.bridge/ChosenFile> // br.com.wdc.framework.cube.remote.bridge/ClientFiles.choose|choose(kotlin.collections.List<org.w3c.files.Blob>){}[0]
+    final fun clear() // br.com.wdc.framework.cube.remote.bridge/ClientFiles.clear|clear(){}[0]
+    final fun onProgress(kotlin/Function1<br.com.wdc.framework.cube.remote.bridge/FileProgress, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // br.com.wdc.framework.cube.remote.bridge/ClientFiles.onProgress|onProgress(kotlin.Function1<br.com.wdc.framework.cube.remote.bridge.FileProgress,kotlin.Unit>){}[0]
+}
+
 final class br.com.wdc.framework.cube.remote.bridge/DataSecurity { // br.com.wdc.framework.cube.remote.bridge/DataSecurity|null[0]
     constructor <init>() // br.com.wdc.framework.cube.remote.bridge/DataSecurity.<init>|<init>(){}[0]
 
@@ -20,9 +39,36 @@ final class br.com.wdc.framework.cube.remote.bridge/DataSecurity { // br.com.wdc
     }
 }
 
+final class br.com.wdc.framework.cube.remote.bridge/FileProgress { // br.com.wdc.framework.cube.remote.bridge/FileProgress|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Int, kotlin/Int, kotlin/Boolean) // br.com.wdc.framework.cube.remote.bridge/FileProgress.<init>|<init>(kotlin.String;kotlin.String;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
+
+    final val done // br.com.wdc.framework.cube.remote.bridge/FileProgress.done|{}done[0]
+        final fun <get-done>(): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/FileProgress.done.<get-done>|<get-done>(){}[0]
+    final val id // br.com.wdc.framework.cube.remote.bridge/FileProgress.id|{}id[0]
+        final fun <get-id>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/FileProgress.id.<get-id>|<get-id>(){}[0]
+    final val name // br.com.wdc.framework.cube.remote.bridge/FileProgress.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/FileProgress.name.<get-name>|<get-name>(){}[0]
+    final val sent // br.com.wdc.framework.cube.remote.bridge/FileProgress.sent|{}sent[0]
+        final fun <get-sent>(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FileProgress.sent.<get-sent>|<get-sent>(){}[0]
+    final val total // br.com.wdc.framework.cube.remote.bridge/FileProgress.total|{}total[0]
+        final fun <get-total>(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FileProgress.total.<get-total>|<get-total>(){}[0]
+
+    final fun component1(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/FileProgress.component1|component1(){}[0]
+    final fun component2(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/FileProgress.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FileProgress.component3|component3(){}[0]
+    final fun component4(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FileProgress.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/FileProgress.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...): br.com.wdc.framework.cube.remote.bridge/FileProgress // br.com.wdc.framework.cube.remote.bridge/FileProgress.copy|copy(kotlin.String;kotlin.String;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/FileProgress.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FileProgress.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/FileProgress.toString|toString(){}[0]
+}
+
 final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc.framework.cube.remote.bridge/RemoteBridge|null[0]
     constructor <init>(kotlin/String = ...) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.<init>|<init>(kotlin.String){}[0]
 
+    final val clientFiles // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.clientFiles|{}clientFiles[0]
+        final fun <get-clientFiles>(): br.com.wdc.framework.cube.remote.bridge/ClientFiles // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.clientFiles.<get-clientFiles>|<get-clientFiles>(){}[0]
     final val dataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity|{}dataSecurity[0]
         final fun <get-dataSecurity>(): br.com.wdc.framework.cube.remote.bridge/DataSecurity // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.dataSecurity.<get-dataSecurity>|<get-dataSecurity>(){}[0]
 
@@ -46,8 +92,12 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
         final fun <set-takenOverMessage>(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.takenOverMessage.<set-takenOverMessage>|<set-takenOverMessage>(kotlin.String){}[0]
 
     final fun bindingOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/ViewBinding // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.bindingOf|bindingOf(kotlin.String){}[0]
+    final fun chooseFiles(kotlin.collections/List<org.w3c.files/Blob>): kotlin/Array<br.com.wdc.framework.cube.remote.bridge/ChosenFile> // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.chooseFiles|chooseFiles(kotlin.collections.List<org.w3c.files.Blob>){}[0]
     final fun connect() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.connect|connect(){}[0]
+    final fun downloadUrl(br.com.wdc.framework.cube.remote.bridge/RemoteScope?): kotlin/String? // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.downloadUrl|downloadUrl(br.com.wdc.framework.cube.remote.bridge.RemoteScope?){}[0]
     final fun mounted(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.mounted|mounted(kotlin.String){}[0]
+    final fun onFileProgress(kotlin/Function1<br.com.wdc.framework.cube.remote.bridge/FileProgress, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.onFileProgress|onFileProgress(kotlin.Function1<br.com.wdc.framework.cube.remote.bridge.FileProgress,kotlin.Unit>){}[0]
+    final fun saveDownload(br.com.wdc.framework.cube.remote.bridge/RemoteScope?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.saveDownload|saveDownload(br.com.wdc.framework.cube.remote.bridge.RemoteScope?){}[0]
     final fun scopeOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.scopeOf|scopeOf(kotlin.String){}[0]
     final fun setFormField(kotlin/String, kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setFormField|setFormField(kotlin.String;kotlin.String;kotlin.Any?){}[0]
     final fun setSecretFormField(kotlin/String, kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setSecretFormField|setSecretFormField(kotlin.String;kotlin.String;kotlin.String){}[0]
@@ -100,5 +150,8 @@ final class br.com.wdc.framework.cube.remote.bridge/ViewBinding { // br.com.wdc.
         final fun <get-onChange>(): kotlin/Function0<kotlin/Unit> // br.com.wdc.framework.cube.remote.bridge/ViewBinding.onChange.<get-onChange>|<get-onChange>(){}[0]
         final fun <set-onChange>(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube.remote.bridge/ViewBinding.onChange.<set-onChange>|<set-onChange>(kotlin.Function0<kotlin.Unit>){}[0]
 }
+
+final const val br.com.wdc.framework.cube.remote.bridge/FILE_PIECE // br.com.wdc.framework.cube.remote.bridge/FILE_PIECE|{}FILE_PIECE[0]
+    final fun <get-FILE_PIECE>(): kotlin/Int // br.com.wdc.framework.cube.remote.bridge/FILE_PIECE.<get-FILE_PIECE>|<get-FILE_PIECE>(){}[0]
 
 final fun br.com.wdc.framework.cube.remote.bridge/browserLocale(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.cube.remote.bridge/browserLocale|browserLocale(){}[0]

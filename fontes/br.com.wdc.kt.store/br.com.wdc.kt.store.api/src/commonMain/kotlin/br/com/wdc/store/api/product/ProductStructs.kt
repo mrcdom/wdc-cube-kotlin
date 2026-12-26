@@ -10,12 +10,15 @@ import br.com.wdc.store.api.CodecFields
 /** What more than one action of the products uses. */
 object ProductStructs {
 
-    /** The products' failures: `product.NOT_FOUND`, `product.INVALID_PRICE`. */
+    /** The products' failures: `product.NOT_FOUND`, `product.INVALID_PRICE`, `product.INVALID_IMAGE`. */
     enum class Error(override val status: Int, override val message: String) : ApiError {
         NOT_FOUND(404, "No such product."),
 
         /** A price that is not more than zero, is above the highest one, or has a fraction of a cent. */
         INVALID_PRICE(400, "The price must be more than zero, at most one million dollars, in whole cents."),
+
+        /** An image larger than the largest one, or not a PNG or a JPEG. */
+        INVALID_IMAGE(400, "The image must be a PNG or a JPEG of at most 2 MB."),
         ;
 
         override val subject: String get() = "product"

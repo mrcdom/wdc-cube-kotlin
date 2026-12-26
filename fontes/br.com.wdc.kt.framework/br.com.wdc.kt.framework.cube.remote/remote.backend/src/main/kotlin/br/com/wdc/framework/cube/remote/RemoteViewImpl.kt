@@ -72,11 +72,14 @@ open class RemoteViewImpl<S : Scope>(
         val at = Scope.stamp()
         val since = if (resendDue.getAndSet(false)) null else writtenAt
         val found = HashMap<String, MutableSet<RemoteViewImpl<*>>>()
-        val written = scope.write(instanceId, json, since) { field, inner ->
-            val child = app.viewOf(inner)
-            child.holders += this
-            found.getOrPut(field) { LinkedHashSet() } += child
-            child.instanceId
+        // a download goes by its address, never in the message
+        val written = Scope.writingDownloads(app::downloadUrlOf) {
+            scope.write(instanceId, json, since) { field, inner ->
+                val child = app.viewOf(inner)
+                child.holders += this
+                found.getOrPut(field) { LinkedHashSet() } += child
+                child.instanceId
+            }
         } ?: return false
         writtenAt = at
         val before = children

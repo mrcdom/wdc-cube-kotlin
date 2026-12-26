@@ -1,15 +1,16 @@
 package br.com.wdc.store.api.rest
 
-import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.action.actions
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.StoreTransactions
-import br.com.wdc.framework.domain.security.AuthenticationService
 import io.javalin.config.JavalinConfig
 
 /**
@@ -32,6 +33,13 @@ import io.javalin.config.JavalinConfig
 object StoreApiRoutes {
 
     /**
+     * The largest request body, in bytes; above it, 413. It fits the largest image ([ProductImageUpdate.MAX_IMAGE]) in
+     * Base64, which grows it by a third, and the rest of its JSON. A proxy in front takes as much
+     * (`client_max_body_size` in the Docker's `nginx.conf`).
+     */
+    const val MAX_REQUEST_SIZE: Long = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024
+
+    /**
      * Builds the API from what is registered in the holders now: the authentication service is required. With a
      * [context], every route is under `/<context>`. The actions run in [invoker], the server's by default, the one its
      * remote views run in too, so a client address has one count of sign-ins either way.
@@ -51,6 +59,7 @@ object StoreApiRoutes {
             }
             securityHeaders()
             serverTiming()
+            maxRequestSize = MAX_REQUEST_SIZE
 
             // the server's invoker: a client address has one count of sign-ins, over REST or a remote view
             group(root) {

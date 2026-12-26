@@ -1,0 +1,49 @@
+{
+  "description": "A file the presenter offers: a scope's download field goes out as {\"name\", \"type\", \"url\"} (\"inline\": true for one to open rather than save), the url relative to the session's dispatcher address, signed for this session and valid for a while. Event 8 of the counter offers hello.txt in its field download. Fetching the address gives the file, and the field is emptied once it is fetched, so a client that draws the scope again never saves it twice; an address the session did not sign is not found.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "$capture:counter" },
+          { "#": "${counter}", "count": 0 }
+        ]
+      }
+    },
+    {
+      "send": { "requestId": 1, "event": ["${counter}:8"] },
+      "expect": {
+        "requestId": 1,
+        "scopes": [
+          {
+            "#": "${counter}",
+            "download": {
+              "name": "hello.txt",
+              "type": "text/plain",
+              "url": "$capture:url",
+              "inline": "$absent"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fetch": "${url}",
+      "expectFetched": {
+        "status": 200,
+        "type": "text/plain",
+        "base64": "aGVsbG8="
+      },
+      "expectPushed": { "scopes": [{ "#": "${counter}", "download": null }] }
+    },
+    {
+      "fetch": "download/1?exp=4102444800&sig=AAAAAAAAAAAAAAAAAAAAAA",
+      "expectFetched": { "status": 404 }
+    }
+  ]
+}

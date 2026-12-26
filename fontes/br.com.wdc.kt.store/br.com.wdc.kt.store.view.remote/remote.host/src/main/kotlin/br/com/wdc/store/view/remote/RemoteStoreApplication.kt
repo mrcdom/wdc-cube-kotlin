@@ -2,6 +2,7 @@ package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
@@ -91,6 +92,10 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     override fun decipherClientValue(text: String): String = remote.dataSecurity.b64Decipher(text)
 
     override fun updateHistory() = remote.updateHistory()
+
+    /** A file the user chose is in the browser: the host asks the page for it over the socket. */
+    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
+        remote.requestClientFile(file, limit, head)
 
     /**
      * The loads off the turn of this page: on the IO threads, since the server's actions run in-process here and

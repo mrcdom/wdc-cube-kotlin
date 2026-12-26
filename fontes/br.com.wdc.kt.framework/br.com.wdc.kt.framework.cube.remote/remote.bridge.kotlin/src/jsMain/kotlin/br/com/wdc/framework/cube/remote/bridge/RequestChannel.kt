@@ -410,6 +410,22 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.reconnect.reset()
         }
 
+        val fileRequests = response.fileRequests
+        if (fileRequests != null && fileRequests != undefined && js("Array").isArray(fileRequests) == true) {
+            // the presenter waits for these, and its answer for it: they go now, not when the message is drawn
+            val requests = fileRequests.unsafeCast<Array<dynamic>>().toList()
+            if (requests.isNotEmpty()) {
+                bridge.clientFiles.answer(requests) { frame ->
+                    if (socket !== ws || ws.readyState != WebSocket.OPEN) {
+                        false
+                    } else {
+                        ws.send(frame)
+                        true
+                    }
+                }
+            }
+        }
+
         if (userRequestIds.isNotEmpty() && jsTypeOf(response.requestId) == "number") {
             steps.set(response, if (userRequestIds.min() <= (response.requestId as Number).toInt()) "ends" else "in")
         }

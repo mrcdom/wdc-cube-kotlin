@@ -22,6 +22,7 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     init {
         scope.onOpenProducts.bind { onOpenProducts() }
+        scope.onDownload.bind { onDownload() }
     }
 
     // :: Cube API
@@ -61,6 +62,12 @@ class ReceiptPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     private suspend fun onOpenProducts() {
         HomeKeys(app).flip()
+    }
+
+    /** The receipt on screen as a text file, in the user's language. */
+    private fun onDownload() {
+        val receipt = scope.receipt ?: return
+        scope.download = ReceiptFile.of(receipt, app.clientLocale.language)
     }
 
     // :: Data Loaders

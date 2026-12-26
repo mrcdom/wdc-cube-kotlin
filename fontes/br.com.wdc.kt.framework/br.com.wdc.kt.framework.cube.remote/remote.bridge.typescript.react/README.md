@@ -103,6 +103,8 @@ The default export, `bridge`:
 | `connect()` | Reconnects now, without waiting for the backoff |
 | `isStopped()` | Whether the page stopped (out of date, taken over, the session unknown again, no key pair): the browser's alert `-1` is then the bridge's own text; otherwise it is the host's unexpected error, whose argument is the cause's message ([ADR 0083](../../../../docs/adr/0083-details-of-the-remote-host-and-clients.md)) |
 | `onStart()` / `onStop()` | Opens the session and listens to the browser's Back and Forward (`popstate`) / stops listening |
+| `chooseFiles(files)` / `onFileProgress(listener)` | Keeps the files a view chose until the host asks for them, and answers what the event sends (`ChosenFile[]`; the generated emitter calls it) / tells how far each file went ([ADR 0135](../../../../docs/adr/0135-files-go-over-the-remote-channel.md)) |
+| `downloadUrl(download)` / `saveDownload(download)` | The address of a download a scope holds, for a link / saves it once, as the browser downloads a file |
 | `getScope<T>(vsid)` / `getBaseUrl()` | The current scope of a view / the WebSocket base URL |
 
 Also exported: `BaseViewClass`, `BasePanelClass`, `BrowserEmitter` and the types `ViewProps`, `IViewFactory`, `EmitterClass` and `StateOf`; and, re-exported from `wdc-cube-kotlin-remote-bridge`, `BROWSER_VID`, `BROWSER_VSID`, `CLIENT_ALERT_ID`, `ON_ALERT_OK`, `OUTDATED_MESSAGE`, `ViewBinding` and the types `BridgeOptions`, `BrowserAlert` and `BrowserScope`. A view class (`BaseViewClass`) has its binding in `viewBinding`.

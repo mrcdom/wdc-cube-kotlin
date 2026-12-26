@@ -39,7 +39,23 @@ class ClientConformanceTest {
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
-            FakeWebSocket.prototype.send = function (text) { this.sent.push(text); };
+            // a file's piece goes as {binary: {header, base64}}: the header parsed, the bytes in Base64 (none when it
+            // carries no bytes)
+            FakeWebSocket.prototype.send = function (data) {
+                if (typeof data !== 'string') {
+                    var bytes = new Uint8Array(data);
+                    var length = new DataView(data).getUint32(0);
+                    var frame = { header: JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length))) };
+                    var piece = bytes.subarray(4 + length);
+                    if (piece.length > 0) {
+                        var text = '';
+                        for (var i = 0; i < piece.length; i++) text += String.fromCharCode(piece[i]);
+                        frame.base64 = btoa(text);
+                    }
+                    data = JSON.stringify({ binary: frame });
+                }
+                this.sent.push(data);
+            };
             FakeWebSocket.prototype.close = function () {
                 var me = this;
                 if (this.readyState === 3) return;
@@ -228,6 +244,21 @@ class ClientConformanceTest {
                         fieldName = step.setField.name as String,
                         fieldValue = step.setField.value,
                     )
+                    step.chooseFiles != undefined -> {
+                        // the user chooses files: the page keeps them and the event's form data tells the host what
+                        // they are
+                        val files = step.chooseFiles.files.unsafeCast<Array<dynamic>>().map { file ->
+                            val name = file.name
+                            val type = file.type ?: ""
+                            val bytes = Base64.decode(file.base64 as String)
+                            js("new File([new Uint8Array(bytes)], name, { type: type })").unsafeCast<org.w3c.files.Blob>()
+                        }
+                        bridge!!.setFormField(
+                            vsid = matcher.substitute(step.chooseFiles.vsid) as String,
+                            fieldName = step.chooseFiles.name as String,
+                            fieldValue = bridge!!.chooseFiles(files),
+                        )
+                    }
                     step.fire != undefined -> bridge!!.submit(step.fire.vsid as String, (step.fire.event as Number).toInt())
                     step.expectScope != undefined -> {
                         val vsid = matcher.substitute(step.expectScope.vsid) as String

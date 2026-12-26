@@ -5,10 +5,13 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractPresenter
 import br.com.wdc.framework.cube.AbstractCubePresenter
+import br.com.wdc.framework.cube.ChosenFile
+import br.com.wdc.framework.cube.ClientFileException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
 import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
@@ -23,6 +26,9 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -65,6 +71,11 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         val onShowLocale = event(3)
         val onOpenTab = eventOf(4, FormParam.asString("p.tab"))
         val onReplaceTab = eventOf(5, FormParam.asString("p.tab"))
+        var files: String? by prop(null)
+        var download: Download? by downloadProp()
+        val onReadFiles = eventOf(6, FormParam.files("p.files"))
+        val onReadHead = eventOf(7, FormParam.file("p.file"))
+        val onOfferDownload = event(8)
     }
 
     class RowScope : Scope() {
@@ -87,6 +98,25 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
             }
             scope.onOpenTab.bind { CounterKeys(app).apply { tab = it }.flip() }
             scope.onReplaceTab.bind { CounterKeys(app).apply { tab = it }.flipReplacing() }
+            scope.onReadFiles.bind { chosen ->
+                val calls = chosen.map { it to app.clientFile(it, 8) }
+                reads.start { calls.map { (file, call) -> shown(file, call, "=") }.joinToString(",") }
+            }
+            scope.onReadHead.bind { file ->
+                val call = app.clientFileHead(file, 2)
+                reads.start { shown(file, call, "^") }
+            }
+            scope.onOfferDownload.bind { scope.download = Download.of("hello.txt", "text/plain", "hello".encodeToByteArray()) }
+        }
+
+        /** The files read, as `files` shows them. */
+        private val reads = delivery<String> { scope.files = it }
+
+        /** `<name><mark><content>`, or `<name>:<reason>` when the file could not be read. */
+        private suspend fun shown(file: ChosenFile, call: suspend () -> ByteArray, mark: String): String = try {
+            file.name + mark + call().decodeToString()
+        } catch (e: ClientFileException) {
+            "${file.name}:${e.reason}"
         }
 
         private fun onIncrement() {
@@ -137,10 +167,23 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
 
     override fun updateHistory() = remote.updateHistory()
 
+    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
+        remote.requestClientFile(file, limit, head)
+
     override fun release() {
         remote.release()
         super.release()
     }
+}
+
+/**
+ * A binary frame of a file's piece: four bytes (big-endian) with the length of the header, the header and the piece
+ * (`"base64"`, none when absent).
+ */
+internal fun frameOf(binary: JsonObject): ByteBuffer {
+    val header = binary["header"].toString().toByteArray(StandardCharsets.UTF_8)
+    val piece = binary["base64"]?.let { Base64.getDecoder().decode(it.asString) } ?: ByteArray(0)
+    return ByteBuffer.allocate(4 + header.size + piece.size).putInt(header.size).put(header).put(piece).flip()
 }
 
 /** Runs every host fixture of `conformance/host/` against this host and the conformance application. */
@@ -172,8 +215,13 @@ class HostConformanceTest {
                 val step = element.asJsonObject
                 val sentBefore = connection.sent.size
                 val closesBefore = connection.closes.size
-                dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
-                val answers = connection.sent.drop(sentBefore)
+                var fetched: JsonObject? = null
+                when {
+                    step.has("send") -> dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
+                    step.has("sendBinary") -> dispatcher.receivedBinary(appId, connection, frameOf(matcher.substitute(step["sendBinary"]).asJsonObject))
+                    step.has("fetch") -> fetched = fetch(registry.get(appId), matcher.substitute(step["fetch"]).asString)
+                }
+                var answers = connection.sent.drop(sentBefore)
                 try {
                     when {
                         step.has("expect") -> {
@@ -182,6 +230,19 @@ class HostConformanceTest {
                         }
                         step.has("expectNothing") -> if (answers.isNotEmpty()) fail("expected no answer, got $answers")
                     }
+                    if (step.has("expectPushed")) {
+                        // a message the host sends on its own (a load answered): its flush, which the registry's loop
+                        // runs on a host, is run here until it comes
+                        val deadline = System.currentTimeMillis() + 5000
+                        while (answers.isEmpty() && System.currentTimeMillis() < deadline) {
+                            registry.get(appId)?.remote?.flushDirtyViews()
+                            answers = connection.sent.drop(sentBefore)
+                            if (answers.isEmpty()) Thread.sleep(10)
+                        }
+                        if (answers.size != 1) fail("expected one message pushed, got ${answers.size}: $answers")
+                        matcher.match(step["expectPushed"], JsonParser.parseString(answers.single()))
+                    }
+                    if (step.has("expectFetched")) matcher.match(step["expectFetched"], fetched!!)
                     if (step.has("expectClosed")) {
                         assertEquals(listOf(step["expectClosed"].asInt), connection.closes.drop(closesBefore), "the close codes")
                     }
@@ -192,6 +253,26 @@ class HostConformanceTest {
         } finally {
             registry.get(appId)?.release()
         }
+    }
+
+    /**
+     * Fetches a download's address (`download/<n>?exp=…&sig=…`) as the host's route does: `{"status": 200, "type",
+     * "base64"}`, or `{"status": 404}` for one the session does not serve.
+     */
+    private fun fetch(app: RemoteApplication?, url: String): JsonObject {
+        val out = JsonObject()
+        val id = url.substring("download/".length, url.indexOf('?'))
+        val query = url.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+        val download = app?.remote?.findDownload(id, query["exp"] ?: "", query["sig"] ?: "")
+        if (app == null || download == null) {
+            out.addProperty("status", 404)
+            return out
+        }
+        out.addProperty("status", 200)
+        out.addProperty("type", download.type)
+        out.addProperty("base64", Base64.getEncoder().encodeToString(app.remote.downloadContent(download)))
+        app.remote.downloadFetched(download)
+        return out
     }
 
     /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
