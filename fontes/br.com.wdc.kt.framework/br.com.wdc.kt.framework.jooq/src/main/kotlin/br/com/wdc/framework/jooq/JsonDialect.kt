@@ -43,7 +43,7 @@ interface JsonDialect {
      * slice of a collection is cut in a derived table and aggregated from it, reading the rows once; where it may not
      * (H2 answers that the outer column is not found), the slice is an `IN` over the primary key.
      *
-     * H2, up to 2.5.252, takes neither this nor `LATERAL`: its issues 1934 ("Column a.ID not found") and 1816 ("Add
+     * H2, up to 2.6.260, takes neither this nor `LATERAL`: its issues 1934 ("Column a.ID not found") and 1816 ("Add
      * support for LATERAL / APPLY"), both open. Worth trying again when one of them closes.
      */
     fun supportsCorrelatedDerivedTable(): Boolean = false
