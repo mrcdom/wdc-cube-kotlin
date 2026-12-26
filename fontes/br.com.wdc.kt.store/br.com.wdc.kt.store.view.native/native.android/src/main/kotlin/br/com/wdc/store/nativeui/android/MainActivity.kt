@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -48,7 +49,7 @@ class MainActivity : AppCompatActivity() {
 
         val baseUrl = BuildConfig.BASE_URL
         lateinit var app: AndroidNativeStoreApplication
-        val actions = initializePlatform(baseUrl) { app.session }
+        val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
         ViewUtils.baseUrl = baseUrl
         RootViewAndroid.appContext = this
 
@@ -58,7 +59,10 @@ class MainActivity : AppCompatActivity() {
         ViewUpdateScheduler.initialize { app }
         // the first navigation runs in the presenters' scope: the network is waited for without blocking this thread,
         // and the root view, mounted right away, repaints when it arrives
-        app.launchNavigation { RootKeys(app).flip() }
+        app.launchNavigation {
+            app.useDeviceLocale(java.util.Locale.getDefault().toLanguageTag())
+            RootKeys(app).flip()
+        }
 
         // every other view is asked for by the view that holds its scope
         val root = app.viewOf(app.rootScope).also { this.root = it }
@@ -75,12 +79,12 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+    private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()
         ScheduledExecutor.BEAN.set(AndroidScheduledExecutor())
 
         val transport = OkHttpTransport(baseUrl)
-        return StoreApiClient.connect(transport, JceCryptoProvider(), session)
+        return StoreApiClient.connect(transport, JceCryptoProvider(), session, locale)
     }
 }

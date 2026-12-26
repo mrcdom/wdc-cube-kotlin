@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.browser.window
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -143,6 +144,8 @@ class ClientConformanceTest {
         // the browser's entries when the fixture's page started, and the one it was at
         var historyBase = 0
         var historyIndexBase = 0
+        // the browser's language and time zone, as the fixture gives them
+        var localeNow = ClientLocale.UNKNOWN
         countHistoryMoves()
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
@@ -167,8 +170,12 @@ class ClientConformanceTest {
                         val channelCrypto = if (step.start.keyPairFails != true) crypto else object : ChannelCrypto by crypto {
                             override suspend fun newKeyAgreement(): KeyAgreement = throw IllegalStateException("no key pair")
                         }
+                        // the browser's language and time zone: none, unless the fixture gives them
+                        val told = step.start.locale
+                        localeNow = if (told == undefined) ClientLocale.UNKNOWN else ClientLocale(told.language as String?, told.timeZone as String?)
                         bridge = RemoteBridge("", channelCrypto).also {
                             it.reloadPage = { reloaded = true }
+                            it.locale = { localeNow }
                             // what the page kept before it started
                             val kept = step.start.kept
                             if (kept != undefined) {
@@ -268,6 +275,9 @@ class ClientConformanceTest {
                         if (at != undefined && historyIndex() - historyIndexBase != (at as Number).toInt()) {
                             fail("expected the entry ${step.expectAddress.at}, was ${historyIndex() - historyIndexBase}")
                         }
+                    }
+                    step.setLocale != undefined -> {
+                        localeNow = ClientLocale(step.setLocale.language as String?, step.setLocale.timeZone as String?)
                     }
                     step.back != undefined -> {
                         val from = window.location.hash

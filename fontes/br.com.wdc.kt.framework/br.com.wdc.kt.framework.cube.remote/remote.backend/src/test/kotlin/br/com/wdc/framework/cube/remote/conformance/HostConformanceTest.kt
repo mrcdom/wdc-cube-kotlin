@@ -30,7 +30,8 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 
 /**
- * The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. Events `4`
+ * The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. Event `3`
+ * shows the client's language and time zone in `locale`. Events `4`
  * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
  * tab `moved` goes on to `there`.
  */
@@ -58,8 +59,10 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         var count: Int by prop(0)
         var rows: List<RowScope> by scopes()
         var tab: String? by prop(null)
+        var locale: String? by prop(null)
         val onIncrement = event(1)
         val onAddRow = eventOf(2, FormParam.asString("p.label"))
+        val onShowLocale = event(3)
         val onOpenTab = eventOf(4, FormParam.asString("p.tab"))
         val onReplaceTab = eventOf(5, FormParam.asString("p.tab"))
     }
@@ -78,6 +81,10 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         init {
             scope.onIncrement.bind { onIncrement() }
             scope.onAddRow.bind { onAddRow(it) }
+            scope.onShowLocale.bind {
+                val told = app.clientLocale
+                scope.locale = "${told.language} ${told.timeZone}"
+            }
             scope.onOpenTab.bind { CounterKeys(app).apply { tab = it }.flip() }
             scope.onReplaceTab.bind { CounterKeys(app).apply { tab = it }.flipReplacing() }
         }

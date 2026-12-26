@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong
  * TodoMVC with several lists, on the Cube. The root of the place tree ([TodoRoot]) shows the page frame ([AppScope]):
  * going to the root goes on to the lists, or to the login with no session.
  */
-class TodoApp(val clock: FakeClock, val server: FakeServer) : CubeApplication(PLACES) {
+class TodoApp(val fakeClock: FakeClock, val server: FakeServer) : CubeApplication(PLACES) {
 
     /** The page frame, which the host draws; the root presenter ([TodoRoot]) shows it. */
     val scope = AppScope()
@@ -110,7 +110,7 @@ class TodoRoot(app: TodoApp) : AbstractCubePresenter<TodoApp, AppScope>(app, app
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (deepest) {
-            if (app.session.isValid(app.clock.now)) {
+            if (app.session.isValid(app.fakeClock.now)) {
                 ListsKeys(app, intent).flip()
             } else {
                 LoginKeys(app, intent).flip()

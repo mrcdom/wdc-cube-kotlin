@@ -8,6 +8,9 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionTransport
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.server.ApiLocales
+import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.security.SimplePrincipal
@@ -21,12 +24,15 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ActionRoutesTest {
@@ -57,6 +63,8 @@ class ActionRoutesTest {
                 .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
             if (call.method.isWrite) builder.header("X-Request-Id", requestId())
             if (!call.public) token?.let { builder.header("Authorization", "Bearer $it") }
+            call.locale.language?.let { builder.header("Accept-Language", it) }
+            call.locale.timeZone?.let { builder.header(Api.TIME_ZONE_HEADER, it) }
             val body = call.body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody()
             if (call.body != null) builder.header("Content-Type", "application/json")
             builder.method(call.method.name, body)
@@ -66,6 +74,80 @@ class ActionRoutesTest {
     }
 
     private val ball = OrderStructs.Order("john", listOf("ball"))
+
+    // :: The client's language and time zone
+
+    private fun telling(token: String?, told: ClientLocale) = HttpActionRunner(Transport(token = token), locale = { told })
+
+    @Test
+    fun theClientsLanguageAndZone_reachTheContext_overRestAndLocally() = runBlocking<Unit> {
+        val clock = object : kotlin.time.Clock {
+            override fun now() = kotlin.time.Instant.parse("2026-12-26T01:30:00Z")
+        }
+        shop.invoker.locales = ApiLocales.of("en-US", "pt-BR").withClock(clock)
+        val told = ClientLocale("pt-BR,pt;q=0.9,en;q=0.8", "America/Sao_Paulo")
+        val jane = telling("user-jane", told)
+        jane.run(PlaceOrder(ball))
+
+        jane.run(OrderQuery(1))
+        val overRest = assertNotNull(shop.lastContext)
+        assertEquals(ClientLocale("pt-BR", "America/Sao_Paulo"), overRest.locale, "what the server made of it")
+        assertEquals(TimeZone.of("America/Sao_Paulo"), overRest.zone)
+
+        LocalActionRunner(shop.invoker, locale = { told }) { "jane" }.run(OrderQuery(1))
+        val local = assertNotNull(shop.lastContext)
+        assertEquals("pt-BR", local.language)
+        assertEquals(TimeZone.of("America/Sao_Paulo"), local.zone)
+        assertEquals(LocalDate(2026, 12, 25), local.today(), "the day in the client's zone, not in UTC")
+    }
+
+    @Test
+    fun aLanguageTheServerDoesNotSpeak_isItsBaseOrTheDefault() = runBlocking<Unit> {
+        shop.invoker.locales = ApiLocales.of("en-US", "pt-BR")
+
+        telling(null, ClientLocale("pt-PT", null)).run(CatalogQuery())
+        assertEquals("pt-BR", shop.lastContext?.language, "the base language")
+
+        telling(null, ClientLocale("fr-FR, de;q=0.5", null)).run(CatalogQuery())
+        assertEquals("en-US", shop.lastContext?.language, "the server's default")
+    }
+
+    @Test
+    fun withNothingTold_theServersDefaultsApply() = runBlocking<Unit> {
+        val zone = TimeZone.of("Asia/Tokyo")
+        shop.invoker.locales = ApiLocales.of("en-US", "pt-BR").withTimeZone(zone)
+
+        HttpActionRunner(Transport()).run(CatalogQuery())
+        assertEquals("en-US", shop.lastContext?.language)
+        assertEquals(zone, shop.lastContext?.zone)
+
+        telling(null, ClientLocale(null, "Not/AZone")).run(CatalogQuery())
+        assertEquals(zone, shop.lastContext?.zone, "a zone that is none")
+    }
+
+    @Test
+    fun aPublicCallWithoutASession_getsTheRequestsValues() = runBlocking<Unit> {
+        shop.invoker.locales = ApiLocales.of("en-US", "pt-BR")
+
+        telling(null, ClientLocale("pt-BR", "Europe/Lisbon")).run(CatalogQuery())
+        val context = assertNotNull(shop.lastContext)
+        assertNull(context.caller)
+        assertEquals("pt-BR", context.language)
+        assertEquals(TimeZone.of("Europe/Lisbon"), context.zone)
+    }
+
+    @Test
+    fun aFixedClock_isTheContextsInTheClientsZone() = runBlocking<Unit> {
+        val clock = object : kotlin.time.Clock {
+            override fun now() = kotlin.time.Instant.parse("2026-12-31T23:30:00Z")
+        }
+        shop.invoker.locales = ApiLocales.of("en-US").withClock(clock)
+
+        telling(null, ClientLocale(null, "Asia/Tokyo")).run(CatalogQuery())
+        assertEquals(LocalDate(2027, 1, 1), shop.lastContext?.today())
+        telling(null, ClientLocale(null, "America/Sao_Paulo")).run(CatalogQuery())
+        assertEquals(LocalDate(2026, 12, 31), shop.lastContext?.today())
+    }
 
     @Test
     fun aPublicAction_readsNoToken_soOneThatCannotBeResolvedDoesNotFailIt() {

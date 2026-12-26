@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
@@ -29,6 +30,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /**
  * The application: the presenters alive and the navigation in progress, over a place tree.
@@ -451,12 +456,14 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
             }
         }
 
-        // the calls off the turn stop, wherever they were launched, and none starts after
+        // the calls off the turn stop, wherever they were launched, and none starts after. The maps are copied by
+        // walking them: a call that settles or ends meanwhile removes its entry without the slot, and `toList()`
+        // reads the size first, then fails when the entry it counted is gone
         val unsettled = withSlot {
             deliveriesStopped = true
-            settlesDue.values.toList()
+            settlesDue.values.toCollection(ArrayList())
         }
-        for (job in callsRunning.keys.toList()) job.cancel()
+        for (job in callsRunning.keys.toCollection(ArrayList())) job.cancel()
         offTurnScope.cancel()
         for (settle in unsettled) settle()
     }
@@ -603,6 +610,60 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         val replace = historyReplace
         historyReplace = false
         return replace
+    }
+
+    /**
+     * The language and the time zone the client told: a remote view's browser, the device of a local view.
+     * [ClientLocale.UNKNOWN] until it tells them. They are the client's input, for what it is shown.
+     */
+    @Volatile
+    var clientLocale: ClientLocale = ClientLocale.UNKNOWN
+        private set
+
+    /**
+     * What the client tells of its language and time zone (each value it leaves out is kept): when it changes,
+     * [clientLocaleChanged] runs. The value is compared, changed and told in one action of the application, so an
+     * action in progress never sees it change under it.
+     */
+    suspend fun setClientLocale(told: ClientLocale) {
+        runAction {
+            val previous = clientLocale
+            val next = told.or(previous)
+            if (next != previous) {
+                clientLocale = next
+                clientLocaleChanged(previous)
+            }
+        }
+    }
+
+    /** The client's language or time zone changed from [previous]: by default nothing happens. */
+    protected open suspend fun clientLocaleChanged(previous: ClientLocale) {}
+
+    @Volatile
+    private var fixedClock: Clock? = null
+
+    @Volatile
+    private var fixedTimeZone: TimeZone? = null
+
+    /** The clock of "now" for the presentation: the one [setClock] fixed, else the system's. */
+    val clock: Clock get() = fixedClock ?: Clock.System
+
+    /**
+     * The time zone of "today" for the presentation: the one [setClock] fixed, else the client's, or the system's when
+     * the client told none or one that is no zone.
+     */
+    val timeZone: TimeZone get() = fixedTimeZone ?: clientLocale.zoneOr(TimeZone.currentSystemDefault())
+
+    /** The day it is for the client: [clock]'s now, in [timeZone]. */
+    fun today(): LocalDate = clock.todayIn(timeZone)
+
+    /**
+     * Fixes the clock, and with it the time zone when given (a test's fixed instant and zone); `null` gives back the
+     * system's clock and the client's zone.
+     */
+    fun setClock(clock: Clock?, timeZone: TimeZone? = null) {
+        fixedClock = clock
+        fixedTimeZone = if (clock == null) null else timeZone
     }
 
     private val inMemorySession by lazy { InMemoryClientStorage() }

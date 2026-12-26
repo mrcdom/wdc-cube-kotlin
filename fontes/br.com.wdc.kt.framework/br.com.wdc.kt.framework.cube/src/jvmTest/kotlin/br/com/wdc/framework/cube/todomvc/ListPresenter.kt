@@ -170,7 +170,7 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
         app.timers {
             for (row in rows) {
                 if (row.dueAt != null && row.id !in rowTimers) {
-                    rowTimers[row.id] = app.clock.every(1000, rowTick(row))
+                    rowTimers[row.id] = app.fakeClock.every(1000, rowTick(row))
                 }
             }
             for (left in byId.values) {
@@ -194,7 +194,7 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
     }
 
     private fun countdown(row: TodoRowScope) {
-        val left = maxOf(0, (row.dueAt!! - app.clock.now) / 1000)
+        val left = maxOf(0, (row.dueAt!! - app.fakeClock.now) / 1000)
         row.countdown = "${left}s"
     }
 
@@ -214,7 +214,7 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
         app.timers {
             val timer = clockTimer
             if (sprint && timer == null) {
-                clockTimer = app.clock.every(1000) { onClockTick() }
+                clockTimer = app.fakeClock.every(1000) { onClockTick() }
             } else if (!sprint && timer != null) {
                 timer.cancel()
                 clockTimer = null
@@ -223,7 +223,7 @@ class ListPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListScope>(ap
     }
 
     private fun tick() {
-        scope.clock = "t=${app.clock.now / 1000}s"
+        scope.clock = "t=${app.fakeClock.now / 1000}s"
     }
 
     fun clockRunning(): Boolean = clockTimer?.isActive == true

@@ -1,4 +1,4 @@
-import type { DecipheredStorageEntry, ScopeCoordinator } from './ScopeCoordinator.js'
+import type { ClientLocale, DecipheredStorageEntry, ScopeCoordinator } from './ScopeCoordinator.js'
 import type { BrowserScope, FormMapType } from './types.js'
 import {
   BROWSER_VSID,
@@ -53,6 +53,11 @@ export class FlushRequestContext {
   lastSentRequestId = -1
   requestCount = 0
   lastProcessedId = -1
+  /**
+   * The language and time zone the last message told, as `language|timeZone`, on this connection; `null` before the
+   * first message after the handshake, which always tells them.
+   */
+  private localeSent: string | null = null
   keepAliveHandler: Timer = 0
   pendingKeepAlive: Timer = 0
   private submittingTimer: Timer = 0
@@ -194,13 +199,37 @@ export class FlushRequestContext {
     this.lastSentRequestId = requestObj.requestId as number
     if (this.firstMessageDue) {
       this.firstMessageDue = false
+      this.localeSent = null
       if (storage) {
         requestObj.storage = storage
       }
     }
+    this.addLocale(requestObj)
     socket.send(JSON.stringify(requestObj))
     if (this.userRequestIds.size > 0) {
       this.startSubmitting()
+    }
+  }
+
+  /**
+   * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+   * changed since the last message told them; values the page does not know are left out, and so is the field.
+   */
+  private addLocale(requestObj: Record<string, unknown>) {
+    let told: ClientLocale = {}
+    try {
+      told = this.app.locale() ?? {}
+    } catch (error) {
+      CAUTHED(error)
+    }
+    const locale: Record<string, string> = {}
+    if (typeof told.language === 'string' && told.language.trim() !== '') locale.language = told.language
+    if (typeof told.timeZone === 'string' && told.timeZone.trim() !== '') locale.timeZone = told.timeZone
+    const key = (locale.language ?? '') + '|' + (locale.timeZone ?? '')
+    if (key === this.localeSent) return
+    this.localeSent = key
+    if (key !== '|') {
+      requestObj.locale = locale
     }
   }
 

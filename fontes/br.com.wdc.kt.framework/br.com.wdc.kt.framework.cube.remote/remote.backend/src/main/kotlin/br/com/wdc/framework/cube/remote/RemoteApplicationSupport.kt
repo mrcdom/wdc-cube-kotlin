@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.cube.ClientInputException
@@ -719,6 +720,17 @@ class RemoteApplicationSupport(
     /** The client was told more is coming, and nothing is any more. */
     private fun settleDue(): Boolean = pendingAnnounced && app.deliveriesPending == 0
 
+    /**
+     * The language and time zone the message tells (`"locale": {"language", "timeZone"}`), given to the application;
+     * a value that is no text is not told.
+     */
+    private suspend fun takeLocale(request: Map<String, Any?>) {
+        val locale = request["locale"] as? Map<*, *> ?: return
+        val language = locale["language"] as? String
+        val timeZone = locale["timeZone"] as? String
+        if (language != null || timeZone != null) app.setClientLocale(ClientLocale(language, timeZone))
+    }
+
     /** Whether the dispatcher accepted a handshake ([acceptHandshake], [begin]): before it, nothing is read. */
     @Volatile
     private var protocolAccepted = false
@@ -734,6 +746,9 @@ class RemoteApplicationSupport(
      */
     private suspend fun dispatch(request: Map<String, Any?>): Boolean {
         val requestId = RemoteProtocol.requestIdOf(request["requestId"])
+
+        // the client's language and time zone, before anything else in the message runs
+        takeLocale(request)
 
         // what the client kept, in its first message after a handshake: before what the user typed and the events,
         // which may read it (a sign-in kept from an earlier visit)

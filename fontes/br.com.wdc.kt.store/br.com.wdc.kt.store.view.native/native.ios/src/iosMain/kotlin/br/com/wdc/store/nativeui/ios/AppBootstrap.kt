@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.ios
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.security.PortableCryptoProvider
@@ -19,13 +20,13 @@ import platform.UIKit.*
 /**
  * Initializes platform services (serialization, HTTP transport, repositories).
  */
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
     ScheduledExecutor.BEAN.set(IosScheduledExecutor())
 
     val transport = IosHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session, locale)
 }
 
 /**
@@ -36,7 +37,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 fun createRootViewController(baseUrl: String): UIViewController {
     // Initialize platform services
     lateinit var app: IosNativeStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     // Configure view utilities
     ViewUtils.baseUrl = baseUrl
@@ -50,7 +51,10 @@ fun createRootViewController(baseUrl: String): UIViewController {
 
     // the first navigation runs in the presenters' scope: the network is waited for without blocking the main thread,
     // and the root view, mounted right away, repaints when it arrives
-    app.launchNavigation { RootKeys(app).flip() }
+    app.launchNavigation {
+        app.useDeviceLocale(platform.Foundation.NSLocale.preferredLanguages.firstOrNull() as String?)
+        RootKeys(app).flip()
+    }
 
     // Mount the root view: every other view is asked for by the view that holds its scope
     run {

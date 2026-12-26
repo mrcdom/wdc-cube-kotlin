@@ -5,7 +5,7 @@
  */
 import { expect } from 'vitest'
 
-import { ScopeCoordinator } from '../src/ScopeCoordinator.js'
+import { ScopeCoordinator, type ClientLocale } from '../src/ScopeCoordinator.js'
 import type { ChannelCrypto } from '../src/ChannelCrypto.js'
 import type { ClientStorage } from '../src/ClientStorage.js'
 import type { FakeHistory } from './browserGlobals.js'
@@ -54,6 +54,8 @@ export class ClientRunner {
   private reloaded = false
   /** The history's length when the page started. */
   private historyBase = 0
+  /** The browser's language and time zone, as the fixture gives them. */
+  private localeNow: ClientLocale = {}
   /** The entry the browser was at when the page started. */
   private historyIndexBase = 0
 
@@ -159,12 +161,15 @@ export class ClientRunner {
 
   async run(step: Step) {
     if ('start' in step) {
-      const { hash, noWebCrypto, keyPairFails, kept } = step.start as {
+      const { hash, noWebCrypto, keyPairFails, kept, locale } = step.start as {
         hash: string
         noWebCrypto?: boolean
         keyPairFails?: boolean
         kept?: Record<string, Record<string, string>>
+        locale?: ClientLocale
       }
+      // the browser's language and time zone: none, unless the fixture gives them
+      this.localeNow = locale ?? {}
       this.leavePage()
       history().reset(hash)
       const made = this.makeCrypto(noWebCrypto === true)
@@ -172,7 +177,7 @@ export class ClientRunner {
       // a browser that cannot make the connection's key pair, whatever the cryptography
       const channelCrypto: ChannelCrypto =
         keyPairFails === true ? { newKeyAgreement: () => Promise.reject(new Error('no key pair')) } : made
-      const app = (this.app = new ScopeCoordinator('~cf:', { channelCrypto }))
+      const app = (this.app = new ScopeCoordinator('~cf:', { channelCrypto, locale: () => this.localeNow }))
       started.push(app)
       for (const [scope, entries] of Object.entries(kept ?? {})) {
         for (const [key, value] of Object.entries(entries)) {
@@ -274,6 +279,8 @@ export class ClientRunner {
       if (at !== undefined) {
         expect(history().index - this.historyIndexBase, 'the entry the browser is at').toBe(at)
       }
+    } else if ('setLocale' in step) {
+      this.localeNow = step.setLocale as ClientLocale
     } else if ('back' in step) {
       const from = globalThis.location.hash
       history().back()

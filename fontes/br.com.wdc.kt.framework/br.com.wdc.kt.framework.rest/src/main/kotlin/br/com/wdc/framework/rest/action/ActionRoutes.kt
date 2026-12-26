@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.ParamLocation
 import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import br.com.wdc.framework.rest.RawJson
 import br.com.wdc.framework.rest.RestApi
@@ -88,7 +89,9 @@ private suspend fun <P : Any> serve(contract: ActionContract<*, *, *>, invoker: 
     }
     if (contract.body != null) request.bodyJson = call.bodyText()
     val action = contract.read(request)
-    val answer = invoker.invoke(contract, action, who, call.http.ip())
+    // the language and time zone the client told: what the action shows, never what it may do
+    val told = ClientLocale(call.header("Accept-Language"), call.header(Api.TIME_ZONE_HEADER))
+    val answer = invoker.invoke(contract, action, who, call.http.ip(), told)
     // with the API's own Server-Timing on, the action's time is one of its measurements, before `total`; otherwise
     // the route writes the header itself
     val headers = if (call.request[ServerTiming.KEY] != null) {

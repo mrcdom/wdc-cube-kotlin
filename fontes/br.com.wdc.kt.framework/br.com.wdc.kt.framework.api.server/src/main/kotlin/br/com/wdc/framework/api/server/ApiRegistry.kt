@@ -4,14 +4,42 @@ import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.locale.ClientLocale
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /**
  * What an implementation gets besides the action: the [caller] it runs for — the signed-in user, as the application
  * models it, resolved by the server from the session and never read from the request —, the client's address (over
  * REST, the connection's or a trusted proxy's `X-Real-IP`; in the process, whatever the runner was given, `null` when
- * none), and the headers it adds to the answer.
+ * none), the call's language and time zone, and the headers it adds to the answer.
+ *
+ * The [locale] holds both, always: the client's, as [ApiLocales] resolves them, or the server's defaults. They are the
+ * client's input, for what the action shows — texts in the language, the day "today" is — and never for what it may
+ * do.
  */
-class ApiContext<P : Any>(val caller: P?, val clientAddress: String?) {
+class ApiContext<P : Any>(
+    val caller: P?,
+    val clientAddress: String?,
+    val locale: ClientLocale = ApiLocales.DEFAULT.resolve(ClientLocale.UNKNOWN),
+    /** The clock of "now"; [today] reads it in the call's [zone]. */
+    val clock: Clock = ApiLocales.DEFAULT.clock,
+) {
+
+    /** A context in what [locales] makes of what the client [told]. */
+    constructor(caller: P?, clientAddress: String?, locales: ApiLocales, told: ClientLocale) :
+        this(caller, clientAddress, locales.resolve(told), locales.clock)
+
+    /** The call's language: one tag. */
+    val language: String get() = locale.language ?: "en-US"
+
+    /** The call's time zone. */
+    val zone: TimeZone get() = locale.zoneOr(TimeZone.UTC)
+
+    /** The day it is in the call's time zone. */
+    fun today(): LocalDate = clock.todayIn(zone)
 
     private val headers = LinkedHashMap<String, String>()
 

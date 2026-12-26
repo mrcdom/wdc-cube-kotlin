@@ -31,6 +31,9 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
     final var insecureMessage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage|{}insecureMessage[0]
         final fun <get-insecureMessage>(): kotlin/String // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage.<get-insecureMessage>|<get-insecureMessage>(){}[0]
         final fun <set-insecureMessage>(kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.insecureMessage.<set-insecureMessage>|<set-insecureMessage>(kotlin.String){}[0]
+    final var locale // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.locale|{}locale[0]
+        final fun <get-locale>(): kotlin/Function0<br.com.wdc.framework.commons.locale/ClientLocale> // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.locale.<get-locale>|<get-locale>(){}[0]
+        final fun <set-locale>(kotlin/Function0<br.com.wdc.framework.commons.locale/ClientLocale>) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.locale.<set-locale>|<set-locale>(kotlin.Function0<br.com.wdc.framework.commons.locale.ClientLocale>){}[0]
     final var outdated // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.outdated|{}outdated[0]
         final fun <get-outdated>(): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.outdated.<get-outdated>|<get-outdated>(){}[0]
     final var outdatedMessage // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.outdatedMessage|{}outdatedMessage[0]
@@ -97,3 +100,5 @@ final class br.com.wdc.framework.cube.remote.bridge/ViewBinding { // br.com.wdc.
         final fun <get-onChange>(): kotlin/Function0<kotlin/Unit> // br.com.wdc.framework.cube.remote.bridge/ViewBinding.onChange.<get-onChange>|<get-onChange>(){}[0]
         final fun <set-onChange>(kotlin/Function0<kotlin/Unit>) // br.com.wdc.framework.cube.remote.bridge/ViewBinding.onChange.<set-onChange>|<set-onChange>(kotlin.Function0<kotlin.Unit>){}[0]
 }
+
+final fun br.com.wdc.framework.cube.remote.bridge/browserLocale(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.cube.remote.bridge/browserLocale|browserLocale(){}[0]

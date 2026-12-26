@@ -45,6 +45,26 @@ export type BridgeOptions = {
    * conformance runs each fixture with both).
    */
   channelCrypto?: ChannelCrypto
+  /**
+   * The language and time zone the page tells the host, read before each message; by default the browser's
+   * (`navigator.language`, `Intl.DateTimeFormat().resolvedOptions().timeZone`).
+   */
+  locale?: () => ClientLocale
+}
+
+/** The client's language (a BCP 47 tag) and time zone (an IANA zone); a value the page does not know is left out. */
+export type ClientLocale = { language?: string; timeZone?: string }
+
+/** The browser's language and time zone. */
+export function browserLocale(): ClientLocale {
+  const language = typeof navigator !== 'undefined' ? navigator.language : undefined
+  let timeZone: string | undefined
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    timeZone = undefined
+  }
+  return { language: language || undefined, timeZone: timeZone || undefined }
 }
 
 /** Why a page stopped: the host refused its version, another tab took its session over, or it cannot be secured. */
@@ -115,6 +135,8 @@ export class ScopeCoordinator {
   private readonly outdatedMessage: string
   private readonly takenOverMessage: string
   private readonly insecureMessage: string
+  /** The language and time zone the page tells the host ({@link BridgeOptions.locale}). */
+  readonly locale: () => ClientLocale
 
   /**
    * @param storageNamespace the prefix of the keys this page keeps in the browser's storage, apart from another page's
@@ -126,6 +148,7 @@ export class ScopeCoordinator {
     this.outdatedMessage = options.outdatedMessage ?? OUTDATED_MESSAGE
     this.takenOverMessage = options.takenOverMessage ?? TAKEN_OVER_MESSAGE
     this.insecureMessage = options.insecureMessage ?? INSECURE_MESSAGE
+    this.locale = options.locale ?? browserLocale
     this.viewMap.set(BROWSER_VSID, new ViewBinding(BROWSER_VSID))
 
     // each storage's secure view ciphers its values where it keeps them

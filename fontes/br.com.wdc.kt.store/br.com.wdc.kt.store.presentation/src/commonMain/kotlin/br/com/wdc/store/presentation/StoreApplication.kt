@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeTreePlace
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 /**
  * The application of the WDC Store: it holds the whole structure up — the presenters alive, the navigation, the places
@@ -77,6 +79,15 @@ abstract class StoreApplication : CubeApplication(PLACES) {
      * refused as expired.
      */
     abstract val actions: ActionRunner
+
+    /**
+     * Tells the application that its client is this device, in the platform's [language] (a tag, `null` for none)
+     * and the system's time zone: a local view calls it before its first navigation. The actions run in them
+     * ([clientLocale], sent with each call).
+     */
+    suspend fun useDeviceLocale(language: String?) {
+        setClientLocale(ClientLocale(language, TimeZone.currentSystemDefault().id))
+    }
 
     /** The API session: the tokens every action that is not public carries ([StoreSession]). */
     val session = StoreSession { actions }.also { session ->

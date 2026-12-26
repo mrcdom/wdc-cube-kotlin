@@ -40,6 +40,8 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         if (call.method.isWrite) headers[Api.REQUEST_ID_HEADER] = call.requestId ?: newId()
         if (body != null) headers["Content-Type"] = JSON_CONTENT_TYPE
         call.accessToken?.let { headers["Authorization"] = "Bearer $it" }
+        call.locale.language?.let { headers["Accept-Language"] = it }
+        call.locale.timeZone?.let { headers[Api.TIME_ZONE_HEADER] = it }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE
         val answer = exchange(call.method.name, baseUrl + call.uri, headers, body)
         return ApiAnswer(answer.status, answer.body, answer.headers)

@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.web
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.security.CryptoProvider
@@ -103,7 +104,7 @@ private class JsStoreApplication(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -111,7 +112,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = JsHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session, locale)
 }
 
 /** The stores are read first (the secure view's values are deciphered when it is made), then the app starts. */
@@ -142,7 +143,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
 
     val baseUrl = window.location.origin
     lateinit var app: JsStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     app = JsStoreApplication(actions, session, persistent)
     signingSession = app.session
@@ -151,6 +152,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
     // Then the initial path from the URL hash, its signature verified; the root without one.
     app.launchNavigation {
+        app.useDeviceLocale(window.navigator.language)
         app.resumeSession()
         val hash = getLocationHash()
         if (hash.isNotBlank()) {

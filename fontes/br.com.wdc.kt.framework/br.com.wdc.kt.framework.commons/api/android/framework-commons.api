@@ -133,6 +133,25 @@ public final class br/com/wdc/framework/commons/lang/CoerceUtils {
 	public static synthetic fun asUpperCaseString$default (Lbr/com/wdc/framework/commons/lang/CoerceUtils;Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/commons/locale/ClientLocale {
+	public static final field Companion Lbr/com/wdc/framework/commons/locale/ClientLocale$Companion;
+	public static final field MAX_LENGTH I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getTimeZone ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun or (Lbr/com/wdc/framework/commons/locale/ClientLocale;)Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public fun toString ()Ljava/lang/String;
+	public final fun withLanguage (Ljava/lang/String;)Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun withTimeZone (Ljava/lang/String;)Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun zoneOr (Lkotlinx/datetime/TimeZone;)Lkotlinx/datetime/TimeZone;
+}
+
+public final class br/com/wdc/framework/commons/locale/ClientLocale$Companion {
+	public final fun getUNKNOWN ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
+}
+
 public final class br/com/wdc/framework/commons/log/JulLogFactory : br/com/wdc/framework/commons/log/Log$Factory {
 	public fun <init> ()V
 	public fun create (Ljava/lang/String;)Lbr/com/wdc/framework/commons/log/Log;

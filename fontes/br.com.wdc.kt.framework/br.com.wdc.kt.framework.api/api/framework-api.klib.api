@@ -316,7 +316,7 @@ final class br.com.wdc.framework.api/ApiAnswer { // br.com.wdc.framework.api/Api
 }
 
 final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCall|null[0]
-    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ..., kotlin/String? = ...) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.String?){}[0]
+    constructor <init>(br.com.wdc.framework.api/HttpMethod, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ..., kotlin/String? = ..., br.com.wdc.framework.commons.locale/ClientLocale = ...) // br.com.wdc.framework.api/ApiCall.<init>|<init>(br.com.wdc.framework.api.HttpMethod;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.String?;br.com.wdc.framework.commons.locale.ClientLocale){}[0]
 
     final val acceptsBytes // br.com.wdc.framework.api/ApiCall.acceptsBytes|{}acceptsBytes[0]
         final fun <get-acceptsBytes>(): kotlin/Boolean // br.com.wdc.framework.api/ApiCall.acceptsBytes.<get-acceptsBytes>|<get-acceptsBytes>(){}[0]
@@ -324,6 +324,8 @@ final class br.com.wdc.framework.api/ApiCall { // br.com.wdc.framework.api/ApiCa
         final fun <get-accessToken>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.accessToken.<get-accessToken>|<get-accessToken>(){}[0]
     final val body // br.com.wdc.framework.api/ApiCall.body|{}body[0]
         final fun <get-body>(): kotlin/String? // br.com.wdc.framework.api/ApiCall.body.<get-body>|<get-body>(){}[0]
+    final val locale // br.com.wdc.framework.api/ApiCall.locale|{}locale[0]
+        final fun <get-locale>(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.api/ApiCall.locale.<get-locale>|<get-locale>(){}[0]
     final val method // br.com.wdc.framework.api/ApiCall.method|{}method[0]
         final fun <get-method>(): br.com.wdc.framework.api/HttpMethod // br.com.wdc.framework.api/ApiCall.method.<get-method>|<get-method>(){}[0]
     final val public // br.com.wdc.framework.api/ApiCall.public|{}public[0]
@@ -384,7 +386,7 @@ final class br.com.wdc.framework.api/ApiTiming { // br.com.wdc.framework.api/Api
 }
 
 final class br.com.wdc.framework.api/HttpActionRunner : br.com.wdc.framework.api/ActionRunner { // br.com.wdc.framework.api/HttpActionRunner|null[0]
-    constructor <init>(br.com.wdc.framework.api/ActionTransport, kotlin/String = ..., kotlin/Function0<br.com.wdc.framework.api/ApiSession> = ...) // br.com.wdc.framework.api/HttpActionRunner.<init>|<init>(br.com.wdc.framework.api.ActionTransport;kotlin.String;kotlin.Function0<br.com.wdc.framework.api.ApiSession>){}[0]
+    constructor <init>(br.com.wdc.framework.api/ActionTransport, kotlin/String = ..., kotlin/Function0<br.com.wdc.framework.api/ApiSession> = ..., kotlin/Function0<br.com.wdc.framework.commons.locale/ClientLocale> = ...) // br.com.wdc.framework.api/HttpActionRunner.<init>|<init>(br.com.wdc.framework.api.ActionTransport;kotlin.String;kotlin.Function0<br.com.wdc.framework.api.ApiSession>;kotlin.Function0<br.com.wdc.framework.commons.locale.ClientLocale>){}[0]
 
     final suspend fun <#A1: kotlin/Any?> run(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.api/HttpActionRunner.run|run(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
 
@@ -443,6 +445,8 @@ final object br.com.wdc.framework.api/Api { // br.com.wdc.framework.api/Api|null
         final fun <get-REQUEST_ID_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.REQUEST_ID_HEADER.<get-REQUEST_ID_HEADER>|<get-REQUEST_ID_HEADER>(){}[0]
     final const val SERVER_TIMING_HEADER // br.com.wdc.framework.api/Api.SERVER_TIMING_HEADER|{}SERVER_TIMING_HEADER[0]
         final fun <get-SERVER_TIMING_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.SERVER_TIMING_HEADER.<get-SERVER_TIMING_HEADER>|<get-SERVER_TIMING_HEADER>(){}[0]
+    final const val TIME_ZONE_HEADER // br.com.wdc.framework.api/Api.TIME_ZONE_HEADER|{}TIME_ZONE_HEADER[0]
+        final fun <get-TIME_ZONE_HEADER>(): kotlin/String // br.com.wdc.framework.api/Api.TIME_ZONE_HEADER.<get-TIME_ZONE_HEADER>|<get-TIME_ZONE_HEADER>(){}[0]
 
     final enum class Error : br.com.wdc.framework.api/ApiError, kotlin/Enum<br.com.wdc.framework.api/Api.Error> { // br.com.wdc.framework.api/Api.Error|null[0]
         enum entry FORBIDDEN // br.com.wdc.framework.api/Api.Error.FORBIDDEN|null[0]

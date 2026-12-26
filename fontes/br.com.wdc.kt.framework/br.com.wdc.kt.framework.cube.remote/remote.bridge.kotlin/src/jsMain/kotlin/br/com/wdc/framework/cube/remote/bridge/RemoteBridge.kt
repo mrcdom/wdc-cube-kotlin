@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import kotlinx.browser.sessionStorage
@@ -392,6 +393,12 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
      */
     var insecureMessage: String = INSECURE_MESSAGE
 
+    /**
+     * The language and time zone the page tells the host, read before each message: by default the browser's
+     * ([browserLocale]).
+     */
+    var locale: () -> ClientLocale = ::browserLocale
+
     /** The host does not speak this client's version: stop, and tell the user through the browser's alert. */
     internal fun markOutdated() = stop(outdatedMessage)
 
@@ -470,4 +477,15 @@ internal class BridgeKeysGuard(private val store: ClientStorage, private val nam
     override fun all(): Map<String, String> = store.all().filterKeys { namespace + it !in RemoteBridge.BRIDGE_KEYS }
 
     override fun secure(): ClientStorage = store.secure()
+}
+
+/** The browser's language (`navigator.language`) and time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`). */
+fun browserLocale(): ClientLocale {
+    val language = js("typeof navigator !== 'undefined' ? navigator.language : undefined") as String?
+    val timeZone = try {
+        js("Intl.DateTimeFormat().resolvedOptions().timeZone") as String?
+    } catch (e: Throwable) {
+        null
+    }
+    return ClientLocale(language, timeZone)
 }

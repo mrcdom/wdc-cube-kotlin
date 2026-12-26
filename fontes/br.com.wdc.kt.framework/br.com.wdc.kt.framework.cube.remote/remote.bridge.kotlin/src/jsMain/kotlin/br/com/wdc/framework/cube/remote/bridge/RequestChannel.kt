@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.CloseEvent
@@ -94,6 +95,12 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
      */
     private var firstMessageDue = false
 
+    /**
+     * The language and time zone the last message told, as `language|timeZone`, on this connection; `null` before the
+     * first message after the handshake, which always tells them.
+     */
+    private var localeSent: String? = null
+
     /** The last incoming message being handled: each is handled after the one before it. */
     private var inbox: Job? = null
 
@@ -184,10 +191,33 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         lastSentRequestId = (message.requestId as Number).toInt()
         if (firstMessageDue) {
             firstMessageDue = false
+            localeSent = null
             if (storage != null && storage != undefined) message.storage = storage
         }
+        addLocale(message)
         ws.send(JSON.stringify(message))
         if (userRequestIds.isNotEmpty()) startSubmitting()
+    }
+
+    /**
+     * Tells the host the page's language and time zone in the first message after the handshake, and again when either
+     * changed since the last message told them; values the page does not know are left out, and so is the field.
+     */
+    private fun addLocale(message: dynamic) {
+        val told = try {
+            bridge.locale()
+        } catch (e: Throwable) {
+            console.error("Remote bridge: the page's locale could not be read", e)
+            ClientLocale.UNKNOWN
+        }
+        val key = (told.language ?: "") + "|" + (told.timeZone ?: "")
+        if (key == localeSent) return
+        localeSent = key
+        if (key == "|") return
+        val locale: dynamic = js("({})")
+        told.language?.let { locale.language = it }
+        told.timeZone?.let { locale.timeZone = it }
+        message.locale = locale
     }
 
     /** Ciphers, in place, each secret value of the message's form data with the current connection's key. */

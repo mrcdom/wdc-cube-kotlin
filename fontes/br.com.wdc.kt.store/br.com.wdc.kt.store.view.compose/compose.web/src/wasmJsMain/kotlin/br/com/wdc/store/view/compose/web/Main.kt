@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.compose.web
 
+import br.com.wdc.framework.commons.locale.ClientLocale
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -100,7 +101,7 @@ private class ComposeStoreApplication(
     override fun clientPersistentStore(): ClientStorage = persistentStore
 }
 
-private fun initializePlatform(baseUrl: String, session: () -> ApiSession): ActionRunner {
+private fun initializePlatform(baseUrl: String, session: () -> ApiSession, locale: () -> ClientLocale): ActionRunner {
     // Install platform services
     JsonInputFactory.installCommon()
     JsonOutputFactory.installCommon()
@@ -108,7 +109,7 @@ private fun initializePlatform(baseUrl: String, session: () -> ApiSession): Acti
 
     // Initialize REST repositories
     val transport = WasmHttpTransport(baseUrl)
-    return StoreApiClient.connect(transport, PortableCryptoProvider(), session)
+    return StoreApiClient.connect(transport, PortableCryptoProvider(), session, locale)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -125,7 +126,7 @@ fun main() {
 private fun start(session: ClientStorage, persistent: ClientStorage) {
     val baseUrl = getBaseUrl()
     lateinit var app: ComposeStoreApplication
-    val actions = initializePlatform(baseUrl) { app.session }
+    val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     app = ComposeStoreApplication(actions, session, persistent)
     signingSession = app.session
@@ -134,6 +135,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
     // Then the initial path from the URL hash, its signature verified; the root without one.
     app.launchNavigation {
+        app.useDeviceLocale(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
         app.resumeSession()
         val hash = getLocationHash()
         if (hash.isNotBlank()) {

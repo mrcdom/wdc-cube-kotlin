@@ -1,5 +1,6 @@
 package br.com.wdc.framework.rest.action
 
+import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 
@@ -13,6 +14,10 @@ class ShopImpls {
     var offline = false
     var failing = false
     var undeclared = false
+
+    /** The context the last call of [OrderQuery] or [CatalogQuery] ran with. */
+    @Volatile
+    var lastContext: ApiContext<String>? = null
 
     val registry = ApiRegistry<String>().apply {
         register(PlaceOrder) { action ->
@@ -28,6 +33,7 @@ class ShopImpls {
             id
         }
         register(OrderQuery) { action ->
+            lastContext = this
             orders[action.orderId]?.takeIf { it.customer == caller } ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
         }
         register(OrdersQuery) { action ->
@@ -38,7 +44,10 @@ class ShopImpls {
         register(OrderForget) { action ->
             if (orders[action.orderId]?.customer == caller) orders.remove(action.orderId)
         }
-        register(CatalogQuery) { listOf("coffee maker", "ball") }
+        register(CatalogQuery) {
+            lastContext = this
+            listOf("coffee maker", "ball")
+        }
         register(LogoQuery) { byteArrayOf(1, 2, 3) }
         requireExactly(ORDER_CONTRACTS)
     }
