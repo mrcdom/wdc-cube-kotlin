@@ -122,6 +122,17 @@ public final class br/com/wdc/framework/cube/ClientFileException$Reason : java/l
 	public static fun values ()[Lbr/com/wdc/framework/cube/ClientFileException$Reason;
 }
 
+public abstract interface class br/com/wdc/framework/cube/ClientHost {
+	public abstract fun clientAddress ()Ljava/lang/String;
+	public abstract fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun deliveriesSettled ()V
+	public abstract fun persistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public abstract fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
+	public abstract fun sessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public abstract fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun updateHistory ()V
+}
+
 public final class br/com/wdc/framework/cube/ClientInputException : java/lang/IllegalArgumentException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -161,6 +172,8 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun flip (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun flip$default (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	protected final fun forEachPresenter (Lkotlin/jvm/functions/Function1;)V
+	public fun getClientAddress ()Ljava/lang/String;
+	protected final fun getClientHost ()Lbr/com/wdc/framework/cube/ClientHost;
 	public final fun getClientLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
 	public final fun getClock ()Lkotlin/time/Clock;
 	public final fun getDeliveriesPending ()I
@@ -188,6 +201,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun today ()Lkotlinx/datetime/LocalDate;
 	public final fun tryRunAction (Lkotlin/jvm/functions/Function0;)Z
 	public fun updateHistory ()V
+	protected final fun useHost (Lbr/com/wdc/framework/cube/ClientHost;)V
 }
 
 public final class br/com/wdc/framework/cube/CubeApplication$Companion {

@@ -333,14 +333,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Every counted call started off the turn has had its answer applied (or dropped): a remote host tells its client that
-     * nothing more is coming. Nothing by default.
+     * nothing more is coming. Nothing by default, or the [host][useHost]'s.
      */
-    protected open fun deliveriesSettled() {}
+    protected open fun deliveriesSettled() {
+        host?.deliveriesSettled()
+    }
 
     /**
      * Starts a [Delivery]'s call off the turn of the actions: the call suspends on its I/O, and the answer then waits
      * for its turn ([runAction]). By default, a coroutine of the application's own, on [Dispatchers.Default]; an
-     * application whose presenters run on a scope of their own launches it there, and a test may run it at once
+     * application whose presenters run on a scope of their own launches it there, or its [host][useHost] does, and a
+     * test may run it at once
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
      *
@@ -350,6 +353,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * tells its client that more is coming.
      */
     protected open fun startOffTurn(call: suspend () -> Unit) {
+        val installed = host
+        if (installed != null) {
+            installed.startOffTurn(call)
+            return
+        }
         offTurnScope.launch { call() }
     }
 
@@ -587,7 +595,35 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         done?.complete(false)
     }
 
-    open fun updateHistory() {}
+    /** Publishes the address of what the application shows, where its [host][useHost] keeps one; nothing by default. */
+    open fun updateHistory() {
+        host?.updateHistory()
+    }
+
+    /** Where the client is, when one object stands for it ([useHost]); `null`: each hook's default. */
+    @Volatile
+    private var host: ClientHost? = null
+
+    /**
+     * The host installed ([useHost]), `null` without one. A subclass that overrides a hook for its own platforms
+     * defers to it here: an override beats the host, so it must hand the hook on when there is one.
+     */
+    protected val clientHost: ClientHost? get() = host
+
+    /**
+     * The client's network address, for what an action counts per address: a remote view's socket's; `null` for an
+     * application with no client elsewhere, or one whose actions go over the network, where the server reads it.
+     */
+    open val clientAddress: String? get() = host?.clientAddress()
+
+    /**
+     * Installs the object that stands for the client ([ClientHost]): from then on the hooks it holds go to it. Once,
+     * in the constructor of the host's application.
+     */
+    protected fun useHost(host: ClientHost) {
+        check(this.host == null) { "The application's host is installed already" }
+        this.host = host
+    }
 
     /** The next address published takes the place of the history's current entry; see [replaceHistoryEntry]. */
     @Volatile
@@ -674,13 +710,13 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * What the application keeps on the client for the session: gone when the client closes (the browser's tab, the
      * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
      */
-    open fun clientSessionStore(): ClientStorage = inMemorySession
+    open fun clientSessionStore(): ClientStorage = host?.sessionStore() ?: inMemorySession
 
     /**
      * What the application keeps on the client across runs — through its [ClientStorage.secure] view, what must be
      * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
      */
-    open fun clientPersistentStore(): ClientStorage = inMemoryPersistent
+    open fun clientPersistentStore(): ClientStorage = host?.persistentStore() ?: inMemoryPersistent
 
     /**
      * A failure nobody handled (the guard of an action hands it here): the application shows it as it can. By
@@ -751,9 +787,16 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /**
      * Asks for the content of a file the user chose — at most [limit] bytes, or the first [limit] with [head] — and
      * answers the call that waits for it; a file read whole is forgotten. By default, from the files a local view kept
-     * ([keepClientFile]); a remote host asks its client.
+     * ([keepClientFile]); a remote host asks its client. A file kept here is read here, with a host or without one.
      */
-    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray = {
+    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray {
+        val installed = host
+        // a file kept here is read here, host or not
+        if (installed != null && !keptFiles.containsKey(file.id)) return installed.requestClientFile(file, limit, head)
+        return readKeptFile(file, head)
+    }
+
+    private fun readKeptFile(file: ChosenFile, head: Boolean): suspend () -> ByteArray = {
         val kept = (if (head) keptFiles[file.id] else keptFiles.remove(file.id))
             ?: throw ClientFileException(ClientFileException.Reason.GONE, "${file.name}: not held")
         try {
@@ -778,8 +821,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * refuses it by default.
      */
     open fun decipherClientValue(text: String): String =
-        // an application with no remote client never gets a ciphered value: one that does is the server's mistake
-        throw UnsupportedOperationException("This application takes no ciphered values")
+        host?.decipherClientValue(text)
+            // an application with no remote client never gets a ciphered value: one that does is the server's mistake
+            ?: throw UnsupportedOperationException("This application takes no ciphered values")
 
     /** Each live presenter; for the application and its tests, not for a screen. */
     protected fun forEachPresenter(action: (CubePresenter) -> Unit) {

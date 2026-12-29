@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -24,8 +25,6 @@ import br.com.wdc.store.view.remote.RemoteUserSessions
 import br.com.wdc.store.view.remote.VirtualThreadFactory
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * @param config the service configuration, already loaded from the work directory
@@ -52,6 +51,9 @@ class BusinessContext(private val config: AppConfig) {
      */
     lateinit var remoteApps: RemoteApplicationRegistry
         private set
+
+    /** What makes and releases the remote view's sessions ([remoteApps] is its registry); set by [start]. */
+    private lateinit var remoteHosting: RemoteHosting<RemoteStoreApplication>
 
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
     private val peers: List<String> = config.getList("cluster.peers")
@@ -86,17 +88,9 @@ class BusinessContext(private val config: AppConfig) {
 
             // set, or the work directory's own ([requireSecret]): security is always on
             val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
-            val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
-            if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
-            remoteApps = RemoteStoreApplication.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
-            val sessionTtlSeconds = config.getInt("server.sessionTtlSeconds", -1)
-            if (sessionTtlSeconds == 0) {
-                remoteApps.sessionLifeSpan = Duration.ZERO
-                LOG.info("Remote sessions released as their socket closes")
-            } else if (sessionTtlSeconds > 0) {
-                remoteApps.sessionLifeSpan = sessionTtlSeconds.seconds
-                LOG.info("Remote sessions kept {} s without their socket", sessionTtlSeconds)
-            }
+            remoteHosting = RemoteStoreApplication.hosting(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))
+                .withLimits(config.getInt("server.maxSessions", -1), config.getInt("server.sessionTtlSeconds", -1))
+            remoteApps = remoteHosting.registry()
 
             // first, so that what the rest counts from its start reaches /metrics
             observability = Observability(
@@ -124,7 +118,7 @@ class BusinessContext(private val config: AppConfig) {
                 cleanUp.push { cleanup.close() }
                 // a remote view is signed in as its user with no token to refuse: it is signed out when the
                 // user's sessions are ended, on this instance or on another
-                val remoteUsers = RemoteUserSessions(remoteApps).follow(auth)
+                val remoteUsers = RemoteUserSessions(remoteHosting).follow(auth)
                 cleanUp.push { remoteUsers.close() }
             }
 

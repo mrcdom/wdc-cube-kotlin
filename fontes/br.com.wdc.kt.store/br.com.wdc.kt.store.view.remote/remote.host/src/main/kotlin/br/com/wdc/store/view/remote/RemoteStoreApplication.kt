@@ -1,12 +1,9 @@
 package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.framework.commons.storage.ClientStorage
-import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.domain.security.AuthenticationService
@@ -16,40 +13,44 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * The WDC Store as a remote application (`framework-cube-remote-backend`): its application, with a remote session
- * around it. The session's work — views, protocol, history, life — is the framework's ([RemoteApplicationSupport]); what is
- * the Store's is here: that a signed-in user's session outlives its connection, that the user is signed out when their sessions are ended ([RemoteUserSessions]), and the
- * text of an unexpected error. It holds an API session like any client ([session]): its actions run here, for the
- * user its access token names.
+ * around it. The session's work — views, protocol, history, life, the client's hooks — is the framework's
+ * ([RemoteHosting], [RemoteApplicationSupport][br.com.wdc.framework.cube.remote.RemoteApplicationSupport]); what is
+ * the Store's is here: that a signed-in user's session outlives its connection, that the user is signed out when their
+ * sessions are ended ([RemoteUserSessions]), and that its actions run here. It holds an API session like any client
+ * ([session]): its actions run for the user its access token names.
  */
-class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApplication(), RemoteApplication {
+class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<RemoteStoreApplication>) :
+    StoreApplication(), RemoteApplication {
 
     companion object {
         /** Where the sign-outs of released pages run: in this process, on blocking calls to the database. */
         private val SIGN_OUTS = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /**
-         * The Store's remote sessions, signed with [security]: one registry per host, with at most [maxSessions] alive
-         * at once ([RemoteApplicationRegistry.UNLIMITED] for no limit).
+         * The Store's remote sessions, signed with [security]: one hosting per host, whose registry the controllers
+         * serve. Its limits come from the configuration ([RemoteHosting.withLimits]).
          */
-        fun registry(
-            security: RemoteAppSecurity,
-            maxSessions: Int = RemoteApplicationRegistry.UNLIMITED,
-        ): RemoteApplicationRegistry =
-            RemoteApplicationRegistry(security, maxSessions) { id -> RemoteStoreApplication(id, security) }
+        fun hosting(security: RemoteAppSecurity): RemoteHosting<RemoteStoreApplication> {
+            lateinit var hosting: RemoteHosting<RemoteStoreApplication>
+            hosting = RemoteHosting(security) { id -> RemoteStoreApplication(id, hosting) }
+            return hosting
+        }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
+    /**
+     * The session, whose host stands for the browser: the loads on its I/O threads (the server's actions run
+     * in-process here and block on the database; on [presenterScope] they would hold its one thread), the files the
+     * user chose and the ciphered password from the page, the tab's storage (the saved cart) and the site's (the
+     * persistent sign-in, through its secure view), and the address.
+     */
+    override val remote = hosting.attach(this, id, content = rootScope)
 
-    /** The tab's storage, in the user's browser: the saved cart. */
-    override fun clientSessionStore(): ClientStorage = remote.clientStorage.session()
-
-    /** The site's storage, in the user's browser: the persistent sign-in, through its secure view. */
-    override fun clientPersistentStore(): ClientStorage = remote.clientStorage.persistent()
+    init {
+        useHost(remote.clientHost())
+    }
 
     /**
      * Inside the server: each action runs here, for the user the session's access token names — as it would over
@@ -60,7 +61,7 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     override val actions = LocalActionRunner(
         StoreApiImpls.invoker,
         session = { session },
-        clientAddress = { remote.clientAddress },
+        clientAddress = { clientAddress },
         locale = { clientLocale },
     ) { token ->
         StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
@@ -88,40 +89,11 @@ class RemoteStoreApplication(id: String, security: RemoteAppSecurity) : StoreApp
     /** Signs the user out unless their session still stands: for when a notice that their sessions ended may have been missed. */
     fun signOutUserIfChanged(): Job = launchNavigation { signOutIfChanged() }
 
-    /** What the client ciphered with the session's key (the login's password). */
-    override fun decipherClientValue(text: String): String = remote.dataSecurity.b64Decipher(text)
-
-    override fun updateHistory() = remote.updateHistory()
-
-    /** A file the user chose is in the browser: the host asks the page for it over the socket. */
-    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
-        remote.requestClientFile(file, limit, head)
-
     /**
-     * The loads off the turn of this page: on the IO threads, since the server's actions run in-process here and
-     * block on the database (on [presenterScope] they would hold its one thread); cancelled with the page.
+     * The page is gone for good, once: its loads stop, and [StoreApplication.release] ends its session on the server,
+     * keeping the persistent sign-in in the user's browser for the next visit.
      */
-    private val offTurn = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    override fun startOffTurn(call: suspend () -> Unit) {
-        offTurn.launch { call() }
-    }
-
-    /** The last load answered: the client, told more was coming, is told nothing is. */
-    override fun deliveriesSettled() = remote.deliveriesSettled()
-
-    /**
-     * The page is gone for good: its loads stop, and [StoreApplication.release] ends its session on the server, keeping
-     * the persistent sign-in in the user's browser for the next visit.
-     */
-    override fun release() {
-        try {
-            offTurn.cancel()
-            remote.release()
-        } finally {
-            super.release()
-        }
-    }
+    override fun release() = hosting.release(this) { super.release() }
 
     override fun releaseSignOutScope(): CoroutineScope = SIGN_OUTS
 

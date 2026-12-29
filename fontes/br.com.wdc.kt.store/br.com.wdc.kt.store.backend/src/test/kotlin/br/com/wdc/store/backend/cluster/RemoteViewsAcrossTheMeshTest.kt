@@ -75,7 +75,8 @@ class RemoteViewsAcrossTheMeshTest {
 
     private val cleanUp = Defer()
     private val nodes = ArrayList<Node>()
-    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val hostingB = RemoteStoreApplication.hosting(TEST_SECURITY)
+    private val registryB = hostingB.registry()
 
     @BeforeTest
     fun start() {
@@ -124,7 +125,7 @@ class RemoteViewsAcrossTheMeshTest {
     private fun twoInstances(): Pair<Node, Node> {
         val a = node()
         val b = node()
-        cleanUp.push(RemoteUserSessions(registryB).follow(b.auth)::close)
+        cleanUp.push(RemoteUserSessions(hostingB).follow(b.auth)::close)
         val peers = listOf(a.address, b.address)
         a.cluster.mesh.start(peers)
         b.cluster.mesh.start(peers)

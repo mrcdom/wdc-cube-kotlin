@@ -6,8 +6,8 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.framework.cube.remote.RemoteProtocol
 import io.javalin.Javalin
 import java.net.URI
@@ -59,7 +59,7 @@ class SessionCapacityControllerTest {
         }
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, 1, ::PageApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::PageApplication).withLimits(1, -1).registry()
 
     private val server: Javalin = Javalin.create { config ->
         DispatcherController.configure(config, registry)

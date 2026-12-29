@@ -100,7 +100,8 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     private val environmentService: AuthenticationService = AuthenticationService.BEAN.get()
-    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val hostingB = RemoteStoreApplication.hosting(TEST_SECURITY)
+    private val registryB = hostingB.registry()
     private val closing = ArrayList<AutoCloseable>()
 
     /** Instance B's authentication service, once [twoInstances] made it. */
@@ -128,7 +129,7 @@ class RemoteViewOnAnotherInstanceTest {
             sessionEvents = eventsB,
         )
         AuthenticationService.BEAN.set(instanceA)
-        closing += RemoteUserSessions(registryB).follow(instanceB)
+        closing += RemoteUserSessions(hostingB).follow(instanceB)
     }
 
     /** A remote view on instance B, with [userName] signed in on it through B's authentication service. */

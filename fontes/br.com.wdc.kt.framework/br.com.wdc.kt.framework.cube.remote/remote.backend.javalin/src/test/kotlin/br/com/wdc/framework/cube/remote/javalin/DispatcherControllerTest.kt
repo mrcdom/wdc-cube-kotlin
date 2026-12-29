@@ -9,8 +9,8 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import io.javalin.Javalin
 import java.io.IOException
 import java.net.URI
@@ -88,7 +88,7 @@ class DispatcherControllerTest {
     /** Runs when a session is about to be made: a test holds the making back with it. */
     private var beforeMaking: () -> Unit = {}
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY) { id ->
+    private val registry = RemoteHosting(TEST_SECURITY) { id ->
         beforeMaking()
         TestApplication(
             id = id,
@@ -96,7 +96,7 @@ class DispatcherControllerTest {
             failsToStart = failsToStart,
             startFailureCause = startFailureCause,
         )
-    }
+    }.registry()
     // the test's own address is the proxy's: a socket that brings X-Real-IP tells the client's
     private val server: Javalin = Javalin.create { config ->
         DispatcherController.configure(config, registry, "ctx", trustedProxies = TrustedProxies(listOf("127.0.0.1")))

@@ -355,6 +355,7 @@ Abstract base class that holds the global application state:
 - **`clientLocale`** and **`setClientLocale(told)`**: the language and the time zone of the application's client (`ClientLocale`, from `framework-commons`), unknown until told — a remote view's from its browser (the message's `locale`), a local view's from the device (the WDC Store's `useDeviceLocale`). A value told alone keeps the other; a change runs `clientLocaleChanged(previous)` as an action. The actions are sent with them, for what they show, never for what the client may do ([ADR 0133](adr/0133-the-client-tells-its-language-and-time-zone.md))
 - **`clock`**, **`timeZone`** and **`today()`**: the application's "now", in its client's zone (the system's while the client tells none); `setClock(clock, timeZone)` fixes them in a test
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
+- **`useHost(host)`** and **`clientAddress`**: an application whose client is elsewhere installs, once in its constructor, the one object that stands for it (`ClientHost`): from then on the client's hooks go to it — `startOffTurn`, the files the user chose (`requestClientFile`; a file a local view kept is still read here), `deliveriesSettled`, `decipherClientValue`, the two storages, `updateHistory` and the client's network address. Without a host each hook keeps its default, and an application may still override a hook itself; a second host is refused. A remote session's host is its support's `clientHost()` ([ADR 0136](adr/0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md))
 - **`clientSessionStore()`** and **`clientPersistentStore()`**: what the application keeps on the client (`ClientStorage`, from `framework-commons`) — the session's, gone when the client closes (the browser's tab, the app's process), and the persistent one, kept across runs, whose `secure()` view is for what must be ciphered at rest. Both open, and in memory unless the application gives others: each platform's entry point gives what fits it, and a remote view's are kept in the user's browser ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The WDC Store keeps the persistent sign-in's token in `clientPersistentStore().secure()` and the cart in `clientSessionStore()`
 
 ```kotlin
@@ -373,6 +374,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     suspend fun <T> await(answer: Deferred<T>): T
     fun afterCommit(effect: () -> Unit)
     protected open fun startOffTurn(call: suspend () -> Unit)
+    protected fun useHost(host: ClientHost)
+    open val clientAddress: String?
     fun newIntent(): CubeIntent
     protected fun forEachPresenter(action: (CubePresenter) -> Unit)
     open fun release()

@@ -73,7 +73,7 @@ class PendingLoadsTest {
         val extra = delivery<String> {}.complementary()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LoadingApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::LoadingApplication).registry()
     private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<LoadingApplication>()
     private val clients = HashMap<String, TestClient>()

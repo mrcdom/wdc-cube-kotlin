@@ -11,25 +11,25 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 
 /**
- * The remote sessions alive, by id: creates each one with [factory] on the client's first message, releases the ones
- * past their life ([startCleanup]), and sends what changed in a session outside a client message, or while its events run ([startFlushing]).
+ * The remote sessions alive, by id: has each one made with [make] on the client's first message, releases the ones
+ * past their life ([startCleanup]), and sends what changed in a session outside a client message, or while its events
+ * run ([startFlushing]). An application's [RemoteHosting] makes its registry, and its sessions.
  *
- * @param factory makes the application of a new session, given its id
+ * @param make makes and starts the application of a new session, given its id and the client's first message
  */
 class RemoteApplicationRegistry(
     /** The host's signatures: the ids it hands out ([newSessionId]) and checks, and each session's addresses. */
     val security: RemoteAppSecurity,
-    /**
-     * The most sessions alive at once ([UNLIMITED], or any number below 1, for no limit). Past it the host makes no
-     * session ([CapacityExceededException]), and hands out no id ([isFull]).
-     */
-    val maxSessions: Int,
-    private val factory: (id: String) -> RemoteApplication,
+    private val make: (id: String, request: Map<String, Any?>) -> RemoteApplication,
 ) {
 
-    /** A registry with no limit to the sessions alive at once. */
-    constructor(security: RemoteAppSecurity, factory: (id: String) -> RemoteApplication) :
-        this(security, UNLIMITED, factory)
+    /**
+     * The most sessions alive at once ([UNLIMITED], or any number below 1, for no limit). Past it the host makes no
+     * session ([CapacityExceededException]), and hands out no id ([isFull]). Set it before the host takes sessions
+     * ([RemoteHosting.withLimits]).
+     */
+    @Volatile
+    var maxSessions: Int = UNLIMITED
 
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
@@ -153,19 +153,9 @@ class RemoteApplicationRegistry(
     }
 
     private fun create(id: String, request: Map<String, Any?>): RemoteApplication {
-        val app = factory(id)
-        val session = app.remote
-        check(session.id == id) { "The application of session $id says it is ${session.id}" }
-        // the id is checked with the registry's key, the session's addresses with its own: they are one
-        check(session.security === security) { "The application of session $id signs with another key than its registry" }
-        if (!isImmediateRelease) {
-            session.lifeSpan = sessionLifeSpan
-            // its first life too: the one it was made with is the default's
-            session.extendLife()
-        }
-        session.startFrom(initialPath(request))
+        val app = make(id, request)
         // from now on, changes outside a message are flushed
-        session.registry = this
+        app.remote.registry = this
         return app
     }
 

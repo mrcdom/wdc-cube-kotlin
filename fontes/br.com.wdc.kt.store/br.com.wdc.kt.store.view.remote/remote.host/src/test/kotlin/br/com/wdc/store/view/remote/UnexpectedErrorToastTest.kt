@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
  */
 class UnexpectedErrorToastTest {
 
-    private val app = RemoteStoreApplication("unexpected-error-toast-test", TEST_SECURITY)
+    private val app = RemoteStoreApplication("unexpected-error-toast-test", RemoteStoreApplication.hosting(TEST_SECURITY))
     private val log = Log.getLogger("UnexpectedErrorToastTest")
 
     @AfterTest

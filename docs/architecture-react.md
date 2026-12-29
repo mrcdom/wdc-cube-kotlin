@@ -295,28 +295,30 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the id of the client component that paints it. Each scope declares that id (`companion object { const val CLASS_ID = "c677cda52d14" }`), and the host reads it by reflection the first time it draws the class, so there is no catalog to keep; the framework's dialogs declare theirs. A class that declares the id another class was drawn under, or the browser's, is refused, per session, naming both, and a scope that declares none is refused by name; the Store's `ScopeClassIdTest` walks every scope of the presentation and finds either at build time ([ADR 0077](adr/0077-each-scope-declares-the-id-of-its-client-component.md)). No scope has a view class of its own:
 
 ```kotlin
-class RemoteStoreApplication(id: String) : StoreApplication(), RemoteApplication {
+class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<RemoteStoreApplication>) :
+    StoreApplication(), RemoteApplication {
 
     companion object {
-        /** The Store's remote sessions: the backend makes one, with its key, and gives it to the WebSocket route. */
-        fun registry(security: RemoteAppSecurity): RemoteApplicationRegistry =
-            RemoteApplicationRegistry(security) { id -> RemoteStoreApplication(id, security) }
+        /** The Store's remote sessions: the backend makes one hosting, with its key, and serves its registry. */
+        fun hosting(security: RemoteAppSecurity): RemoteHosting<RemoteStoreApplication>
     }
 
-    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
+    override val remote = hosting.attach(this, id, content = rootScope)
+
+    // the client's hooks go to the browser: the loads on the session's I/O threads, the files the user chose, the
+    // ciphered password, the tab's storage (the cart) and the site's (the persistent sign-in, secure view), the address,
+    // and `pending: false` once the loads off the turn are answered
+    init { useHost(remote.clientHost()) }
 
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
-    override fun clientSessionStore() = remote.clientStorage.session()        // the tab's, in the user's browser: the cart
-    override fun clientPersistentStore() = remote.clientStorage.persistent()  // the site's: the persistent sign-in (secure view)
-    override fun decipherClientValue(text: String) = remote.dataSecurity.b64Decipher(text)  // a ciphered event value: the password
-    override fun updateHistory() = remote.updateHistory()
-    override fun deliveriesSettled() = remote.deliveriesSettled()   // the loads off the turn answered: `pending: false`
+    override fun release() = hosting.release(this) { super.release() }   // once: the session, then the application
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
-    // errorSeq, which both clients show as a toast, one per error; release → signs the session out on the server (the
-    // persistent sign-in stays, in the browser), remote.release(), then super.release()
+    // errorSeq, which both clients show as a toast, one per error; StoreApplication.release signs the session out on
+    // the server (the persistent sign-in stays, in the browser)
     // actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }) { StoreCaller of session.accessToken }: as over HTTP, renewal included
     // signOutUser(userId), signOutUserIfChanged() → launchNavigation { signOutIfChanged() }: the user's sessions were
-    // ended (RemoteUserSessions asks every application of the registry); SessionQuery tells whether this one still stands
+    // ended (RemoteUserSessions asks every application, through hosting.forEachApplication); SessionQuery tells
+    // whether this one still stands
 }
 ```
 

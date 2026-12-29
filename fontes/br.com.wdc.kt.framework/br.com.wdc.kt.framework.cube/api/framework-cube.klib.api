@@ -60,6 +60,17 @@ abstract fun interface br.com.wdc.framework.cube/ScopeValue { // br.com.wdc.fram
     abstract fun writeJson(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput) // br.com.wdc.framework.cube/ScopeValue.writeJson|writeJson(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput){}[0]
 }
 
+abstract interface br.com.wdc.framework.cube/ClientHost { // br.com.wdc.framework.cube/ClientHost|null[0]
+    abstract fun clientAddress(): kotlin/String? // br.com.wdc.framework.cube/ClientHost.clientAddress|clientAddress(){}[0]
+    abstract fun decipherClientValue(kotlin/String): kotlin/String // br.com.wdc.framework.cube/ClientHost.decipherClientValue|decipherClientValue(kotlin.String){}[0]
+    abstract fun deliveriesSettled() // br.com.wdc.framework.cube/ClientHost.deliveriesSettled|deliveriesSettled(){}[0]
+    abstract fun persistentStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube/ClientHost.persistentStore|persistentStore(){}[0]
+    abstract fun requestClientFile(br.com.wdc.framework.cube/ChosenFile, kotlin/Long, kotlin/Boolean): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube/ClientHost.requestClientFile|requestClientFile(br.com.wdc.framework.cube.ChosenFile;kotlin.Long;kotlin.Boolean){}[0]
+    abstract fun sessionStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube/ClientHost.sessionStore|sessionStore(){}[0]
+    abstract fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/ClientHost.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    abstract fun updateHistory() // br.com.wdc.framework.cube/ClientHost.updateHistory|updateHistory(){}[0]
+}
+
 abstract interface br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework.cube/CubePlace|null[0]
     abstract val id // br.com.wdc.framework.cube/CubePlace.id|{}id[0]
         abstract fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubePlace.id.<get-id>|<get-id>(){}[0]
@@ -134,6 +145,8 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framew
 abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framework.cube/CubeApplication|null[0]
     constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> = ...) // br.com.wdc.framework.cube/CubeApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubeTreePlace>){}[0]
 
+    final val clientHost // br.com.wdc.framework.cube/CubeApplication.clientHost|{}clientHost[0]
+        final fun <get-clientHost>(): br.com.wdc.framework.cube/ClientHost? // br.com.wdc.framework.cube/CubeApplication.clientHost.<get-clientHost>|<get-clientHost>(){}[0]
     final val clock // br.com.wdc.framework.cube/CubeApplication.clock|{}clock[0]
         final fun <get-clock>(): kotlin.time/Clock // br.com.wdc.framework.cube/CubeApplication.clock.<get-clock>|<get-clock>(){}[0]
     final val deliveriesPending // br.com.wdc.framework.cube/CubeApplication.deliveriesPending|{}deliveriesPending[0]
@@ -146,6 +159,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <get-rootPlace>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.rootPlace.<get-rootPlace>|<get-rootPlace>(){}[0]
     final val timeZone // br.com.wdc.framework.cube/CubeApplication.timeZone|{}timeZone[0]
         final fun <get-timeZone>(): kotlinx.datetime/TimeZone // br.com.wdc.framework.cube/CubeApplication.timeZone.<get-timeZone>|<get-timeZone>(){}[0]
+    open val clientAddress // br.com.wdc.framework.cube/CubeApplication.clientAddress|{}clientAddress[0]
+        open fun <get-clientAddress>(): kotlin/String? // br.com.wdc.framework.cube/CubeApplication.clientAddress.<get-clientAddress>|<get-clientAddress>(){}[0]
 
     final var clientLocale // br.com.wdc.framework.cube/CubeApplication.clientLocale|{}clientLocale[0]
         final fun <get-clientLocale>(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.cube/CubeApplication.clientLocale.<get-clientLocale>|<get-clientLocale>(){}[0]
@@ -169,6 +184,7 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final fun takeHistoryReplace(): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.takeHistoryReplace|takeHistoryReplace(){}[0]
     final fun today(): kotlinx.datetime/LocalDate // br.com.wdc.framework.cube/CubeApplication.today|today(){}[0]
     final fun tryRunAction(kotlin/Function0<kotlin/Unit>): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.tryRunAction|tryRunAction(kotlin.Function0<kotlin.Unit>){}[0]
+    final fun useHost(br.com.wdc.framework.cube/ClientHost) // br.com.wdc.framework.cube/CubeApplication.useHost|useHost(br.com.wdc.framework.cube.ClientHost){}[0]
     final suspend fun <#A1: kotlin/Any?> await(kotlinx.coroutines/Deferred<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.await|await(kotlinx.coroutines.Deferred<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> runAction(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.runAction|runAction(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun flip(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeIntent){}[0]

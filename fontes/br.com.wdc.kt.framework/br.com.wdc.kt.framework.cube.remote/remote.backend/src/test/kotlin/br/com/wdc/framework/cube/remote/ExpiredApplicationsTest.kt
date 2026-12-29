@@ -22,7 +22,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** The smallest remote application: no places, an empty root scope. */
-internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+internal open class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class PageScope : Scope() {
         companion object {
@@ -66,7 +66,7 @@ class ExpiredApplicationsTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
 
     private val ids = mutableListOf<String>()
 
@@ -88,7 +88,7 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatSignsWithAnotherKeyThanItsRegistry_isRefused() {
         // the id is checked with the registry's key, the session's addresses with its own: they must be one
-        val other = RemoteApplicationRegistry(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }
+        val other = RemoteHosting(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }.registry()
         assertFailsWith<IllegalStateException> { other.getOrCreate("another-key", emptyMap()) }
         assertNull(other.get("another-key"), "the registry keeps no session it refused")
     }
@@ -172,7 +172,7 @@ class ExpiredApplicationsTest {
     @Test
     fun theRegistrysLifeSpan_isTheLifeOfTheSessionsItMakes() {
         for (lifeSpan in listOf(20.seconds, 10.minutes)) {
-            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().apply { sessionLifeSpan = lifeSpan }
             val before = System.currentTimeMillis()
             val app = registry.getOrCreate("lives-$lifeSpan", emptyMap())
             try {
@@ -188,13 +188,13 @@ class ExpiredApplicationsTest {
                 app.release()
             }
         }
-        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).sessionLifeSpan)
+        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().sessionLifeSpan)
     }
 
     @Test
     fun aLifeSpanOfZero_keepsNoSessionWithoutItsConnection_evenOneTheApplicationWouldKeep() {
         for ((lifeSpan, kept) in listOf(RemoteApplicationSupport.DEFAULT_LIFE_SPAN to true, Duration.ZERO to false)) {
-            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().apply { sessionLifeSpan = lifeSpan }
             val app = registry.getOrCreate("kept-$kept", emptyMap())
             try {
                 assertEquals(kept, registry.keepsWithoutConnection(app), "life span $lifeSpan")
@@ -276,7 +276,7 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
         val made = ArrayList<StuckApplication>()
-        val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
+        val stuck = RemoteHosting(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }.registry()
 
         // made for the handshake, it starts with the first message after it
         val client = TestClient(stuck)

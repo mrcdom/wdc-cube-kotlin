@@ -154,9 +154,18 @@ abstract class StoreApplication : CubeApplication(PLACES) {
      */
     fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
 
-    /** A load off the turn ([br.com.wdc.framework.cube.Delivery]) runs on [presenterScope], like everything else here. */
+    /**
+     * A load off the turn ([br.com.wdc.framework.cube.Delivery]) runs where the [host][clientHost] runs it (a remote
+     * session's I/O threads: its actions block on the database there), or else on [presenterScope], like everything
+     * else here.
+     */
     override fun startOffTurn(call: suspend () -> Unit) {
-        presenterScope.launch { call() }
+        val host = clientHost
+        if (host != null) {
+            host.startOffTurn(call)
+        } else {
+            presenterScope.launch { call() }
+        }
     }
 
     /**

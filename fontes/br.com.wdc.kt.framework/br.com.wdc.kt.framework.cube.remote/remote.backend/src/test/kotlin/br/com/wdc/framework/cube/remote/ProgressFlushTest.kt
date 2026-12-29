@@ -142,7 +142,7 @@ class ProgressFlushTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::SlowApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::SlowApplication).registry()
     private lateinit var app: SlowApplication
 
     @AfterTest

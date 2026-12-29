@@ -1,6 +1,6 @@
 package br.com.wdc.store.view.remote
 
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 
 /**
@@ -16,7 +16,7 @@ import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
  * When notices of the other instances may have been missed, nobody knows whose sessions ended meanwhile: each
  * application checks its session ([RemoteStoreApplication.signOutUserIfChanged]).
  */
-class RemoteUserSessions(private val registry: RemoteApplicationRegistry) {
+class RemoteUserSessions(private val hosting: RemoteHosting<RemoteStoreApplication>) {
 
     /** Listens to [auth] from now on. Closing the result stops it. */
     fun follow(auth: AuthenticationServiceImpl): AutoCloseable {
@@ -33,15 +33,11 @@ class RemoteUserSessions(private val registry: RemoteApplicationRegistry) {
      * in the middle of its sign-in answers after it, as whoever it then is.
      */
     fun userSessionsEnded(userId: Long) {
-        for (app in registry.applications()) {
-            (app as? RemoteStoreApplication)?.signOutUser(userId)
-        }
+        hosting.forEachApplication { it.signOutUser(userId) }
     }
 
     /** Notices may have been missed: every application checks the user it has. */
     fun noticesMissed() {
-        for (app in registry.applications()) {
-            (app as? RemoteStoreApplication)?.signOutUserIfChanged()
-        }
+        hosting.forEachApplication { it.signOutUserIfChanged() }
     }
 }

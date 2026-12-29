@@ -15,6 +15,7 @@ import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.REMOTE_APPS
+import br.com.wdc.store.test.util.REMOTE_HOSTING
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.RestTestEnvironment
@@ -75,7 +76,7 @@ class RemoteViewFollowsTheUserTest {
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             REMOTE_APPS.startFlushing()
-            following = RemoteUserSessions(REMOTE_APPS).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
+            following = RemoteUserSessions(REMOTE_HOSTING).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
         }
 
         @JvmStatic

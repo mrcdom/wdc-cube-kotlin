@@ -27,7 +27,7 @@ class RemoteProtocolTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as TestRemoteApplication
 

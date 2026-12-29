@@ -87,7 +87,7 @@ class FailedAnswerTest {
         }
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::PageApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::PageApplication).registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as PageApplication
     private val line = client.open()

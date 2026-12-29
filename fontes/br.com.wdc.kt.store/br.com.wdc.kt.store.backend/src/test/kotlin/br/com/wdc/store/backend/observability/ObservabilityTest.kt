@@ -48,7 +48,7 @@ class ObservabilityTest {
         val observability = Observability(
             token = token,
             dataSource = dataSource,
-            remoteApps = RemoteApplicationRegistry(TEST_SECURITY) { error("no sessions here") },
+            remoteApps = RemoteApplicationRegistry(TEST_SECURITY) { _, _ -> error("no sessions here") },
             cluster = { null },
         )
         observability.start(cleanUp)

@@ -27,7 +27,7 @@ class HostileClientTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val registry = RemoteStoreApplication.hosting(TEST_SECURITY).registry()
     private val dispatcher = RemoteDispatcher(registry)
     private val appId = TEST_SECURITY.newSessionId()
     private val sent = CopyOnWriteArrayList<String>()

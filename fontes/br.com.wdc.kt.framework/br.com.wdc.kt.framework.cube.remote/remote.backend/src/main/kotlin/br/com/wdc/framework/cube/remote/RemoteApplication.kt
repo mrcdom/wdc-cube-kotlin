@@ -6,23 +6,24 @@ import br.com.wdc.framework.commons.log.Log
  * An application whose presenters run on the server and whose views run in a browser: one per client session. The
  * application keeps extending its own application (a `CubeApplication`) and holds a [RemoteApplicationSupport],
  * which does the session's work — the views, the protocol, the history; the registry and the host talk to it through
- * [remote].
+ * [remote]. Its [RemoteHosting] makes the support, makes and starts each session, and releases it once; the support's
+ * [client host][RemoteApplicationSupport.clientHost] takes the application's client hooks:
  *
  * ```kotlin
- * class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopApplication(), RemoteApplication {
- *     override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
+ * class ShopRemoteApplication(id: String, private val hosting: RemoteHosting<ShopRemoteApplication>) :
+ *     ShopApplication(), RemoteApplication {
+ *
+ *     override val remote = hosting.attach(this, id, content = rootScope)
+ *
+ *     init {
+ *         useHost(remote.clientHost())
+ *     }
  *
  *     // logs what failed, and shows the user the cause's message, worded by the client
  *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) =
  *         remote.browser.alertUnexpectedError(logger, message, e)
  *
- *     // the client, told that more was coming (a load off the turn), is told nothing is
- *     override fun deliveriesSettled() = remote.deliveriesSettled()
- *
- *     override fun release() {
- *         remote.release()
- *         super.release()
- *     }
+ *     override fun release() = hosting.release(this) { super.release() }
  * }
  * ```
  */

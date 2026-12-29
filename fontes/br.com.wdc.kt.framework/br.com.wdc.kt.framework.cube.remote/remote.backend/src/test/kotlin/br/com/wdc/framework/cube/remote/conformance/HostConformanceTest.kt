@@ -16,9 +16,8 @@ import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.TestConnection
 import br.com.wdc.framework.cube.remote.newClientKey
@@ -41,11 +40,19 @@ import org.junit.jupiter.api.TestFactory
  * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
  * tab `moved` goes on to `there`.
  */
-internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)), RemoteApplication {
+internal class ConformanceApplication(id: String, private val hosting: RemoteHosting<ConformanceApplication>) :
+    CubeApplication(listOf(ROOT)), RemoteApplication {
 
     companion object {
         /** The application's one place: its presenter reads and publishes the tab the counter shows. */
         val ROOT = CubeTreePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+
+        /** The sessions of the conformance application, signed with [TEST_SECURITY]. */
+        fun hosting(): RemoteHosting<ConformanceApplication> {
+            lateinit var hosting: RemoteHosting<ConformanceApplication>
+            hosting = RemoteHosting(TEST_SECURITY) { id -> ConformanceApplication(id, hosting) }
+            return hosting
+        }
     }
 
     /** The counter's place and its one name, the tab it shows (`ct-tab`). */
@@ -158,22 +165,13 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         }
     }
 
-    override val remote = RemoteApplicationSupport(
-        id,
-        this,
-        content = counter.scope,
-        security = TEST_SECURITY,
-    )
+    override val remote = hosting.attach(this, id, content = counter.scope)
 
-    override fun updateHistory() = remote.updateHistory()
-
-    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
-        remote.requestClientFile(file, limit, head)
-
-    override fun release() {
-        remote.release()
-        super.release()
+    init {
+        useHost(remote.clientHost())
     }
+
+    override fun release() = hosting.release(this) { super.release() }
 }
 
 /**
@@ -204,7 +202,7 @@ class HostConformanceTest {
 
     /** Through the host's [RemoteDispatcher], on a connection the test holds, as a WebSocket route hands it over. */
     private fun run(fixture: JsonObject) {
-        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+        val registry = ConformanceApplication.hosting().registry()
         val dispatcher = RemoteDispatcher(registry)
         val appId = TEST_SECURITY.newSessionId()
         val connection = TestConnection()

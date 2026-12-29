@@ -111,7 +111,7 @@ class RemoteAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LibraryApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::LibraryApplication).registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as LibraryApplication
     private val sent = client.open().sent

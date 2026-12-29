@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class SessionInitControllerTest {
 
     private val server: Javalin = Javalin.create { config ->
-        SessionInitController.configure(config, RemoteApplicationRegistry(TEST_SECURITY) { error("no session is made here") }, "ctx")
+        SessionInitController.configure(config, RemoteApplicationRegistry(TEST_SECURITY) { _, _ -> error("no session is made here") }, "ctx")
     }.start("127.0.0.1", 0)
 
     private val http = HttpClient.newHttpClient()

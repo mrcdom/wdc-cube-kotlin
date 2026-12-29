@@ -21,39 +21,45 @@ class OrderScope : Scope() {
 ```
 
 ```kotlin
-class ShopRemoteApplication(id: String, security: RemoteAppSecurity) : ShopApplication(), RemoteApplication {
+class ShopRemoteApplication(id: String, private val hosting: RemoteHosting<ShopRemoteApplication>) :
+    ShopApplication(), RemoteApplication {
 
     companion object {
         /** One per host: the ids it hands out, and the addresses of its sessions, are signed with [security]. */
-        fun registry(security: RemoteAppSecurity) =
-            RemoteApplicationRegistry(security) { id -> ShopRemoteApplication(id, security) }
+        fun hosting(security: RemoteAppSecurity): RemoteHosting<ShopRemoteApplication> {
+            lateinit var hosting: RemoteHosting<ShopRemoteApplication>
+            hosting = RemoteHosting(security) { id -> ShopRemoteApplication(id, hosting) }
+            return hosting
+        }
     }
 
-    override val remote = RemoteApplicationSupport(id, this, content = rootScope, security = security)
+    override val remote = hosting.attach(this, id, content = rootScope)
+
+    // the client's hooks go to the browser: the loads on the session's I/O threads, the files the user chose, the
+    // ciphered values, what the application keeps on the client (in the user's browser), the address
+    init {
+        useHost(remote.clientHost())
+    }
 
     // a signed-in user's session waits for the client to reconnect
     override fun keepsSessionWithoutConnection() = user != null
-
-    override fun updateHistory() = remote.updateHistory()
-
-    // what the application keeps on the client lives in the user's browser
-    override fun clientSessionStore() = remote.clientStorage.session()
-    override fun clientPersistentStore() = remote.clientStorage.persistent()
 
     // logs what failed; the user sees the cause's message, worded by the client, never the stack trace
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) =
         remote.browser.alertUnexpectedError(logger, message, e)
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    // once, whatever comes first: the session (out of the registry with it), then the application
+    override fun release() = hosting.release(this) { super.release() }
 }
 
 // in the server (the routes: framework-cube-remote-backend-javalin, or your own over another web server)
-val registry = ShopRemoteApplication.registry(RemoteAppSecurity(secret)) // secret: at least 32 bytes, kept by the server
+val signingKey = RemoteSigningKey.from(appSecret, "shop/remote-session-ids/v1") // derived from a secret the server keeps
+val hosting = ShopRemoteApplication.hosting(RemoteAppSecurity(signingKey))
+    .withLimits(maxSessions = 500, sessionTtlSeconds = -1) // from the configuration; a TTL below 0 keeps the default life
+val registry = hosting.registry()
 registry.startFlushing()                                 // pushes changes made outside an answer (an action's progress too)
 registry.startCleanup(executor)                          // releases the sessions whose client went away
+hosting.forEachApplication { it.signOutIfGone() }        // what the host asks of every live session, as its own action
 ```
 
 ## Main classes

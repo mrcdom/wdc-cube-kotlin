@@ -23,7 +23,7 @@ class SessionCapacityTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, 2, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).withLimits(2, -1).registry()
 
     @AfterTest
     fun release() = registry.applications().forEach { it.release() }
@@ -48,7 +48,7 @@ class SessionCapacityTest {
 
     @Test
     fun sessionsAskedForAtOnce_areMadeUpToTheLimit_andNoMore() {
-        val wide = RemoteApplicationRegistry(TEST_SECURITY, 5, ::TestRemoteApplication)
+        val wide = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).withLimits(5, -1).registry()
         val pool = Executors.newFixedThreadPool(16)
         val go = CountDownLatch(1)
         try {
@@ -74,7 +74,7 @@ class SessionCapacityTest {
 
     @Test
     fun withNoLimit_theHostIsNeverFull() {
-        val open = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+        val open = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
         try {
             repeat(10) { open.getOrCreate("session-$it", emptyMap()) }
             assertFalse(open.isFull)
@@ -84,7 +84,7 @@ class SessionCapacityTest {
     }
 
     /** A session whose user may sign in: then it outlives its connection. */
-    private class SigningInApplication(id: String) : RemoteApplication by TestRemoteApplication(id) {
+    private class SigningInApplication(id: String) : TestRemoteApplication(id) {
         @Volatile
         var signedIn = false
 
@@ -93,7 +93,7 @@ class SessionCapacityTest {
 
     @Test
     fun aSessionWaitingForItsClient_isReleasedPastTheWait_butOneSignedInMeanwhile_getsItsWholeLife() {
-        val waits = RemoteApplicationRegistry(TEST_SECURITY, 3, ::SigningInApplication)
+        val waits = RemoteHosting(TEST_SECURITY, ::SigningInApplication).withLimits(3, -1).registry()
         try {
             val anonymous = waits.getOrCreate("anonymous", emptyMap())
             val signingIn = waits.getOrCreate("signing-in", emptyMap()) as SigningInApplication

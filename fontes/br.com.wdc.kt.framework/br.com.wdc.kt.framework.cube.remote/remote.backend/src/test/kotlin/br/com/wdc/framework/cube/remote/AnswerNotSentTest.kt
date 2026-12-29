@@ -23,7 +23,7 @@ class AnswerNotSentTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+    private val registry = ConformanceApplication.hosting().registry()
     private val client = TestClient(registry)
     private val app = client.makeSession()
     private val got = ArrayList<String>()

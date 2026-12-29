@@ -59,8 +59,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static final field Companion Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Companion;
 	public static final field FLUSH_INTERVAL_MS J
 	public static final field UNLIMITED I
-	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;ILkotlin/jvm/functions/Function1;)V
-	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function2;)V
 	public final fun applications ()Ljava/util/List;
 	public final fun arrived (Ljava/lang/String;)V
 	public final fun get (Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
@@ -78,6 +77,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun releaseIfIdle (Lbr/com/wdc/framework/cube/remote/RemoteApplication;)Z
 	public final fun removeExpireds (J)V
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
+	public final fun setMaxSessions (I)V
 	public final fun setSessionLifeSpan-LRDsOJo (J)V
 	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;J)Ljava/lang/AutoCloseable;
 	public static synthetic fun startCleanup$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Ljava/util/concurrent/ScheduledExecutorService;JILjava/lang/Object;)Ljava/lang/AutoCloseable;
@@ -93,6 +93,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun claimIfIdle ()Z
+	public final fun clientHost ()Lbr/com/wdc/framework/cube/ClientHost;
 	public final fun deliveriesSettled ()V
 	public final fun detach (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;)Z
 	public final fun downloadContent (Lbr/com/wdc/framework/cube/Download;)[B
@@ -118,7 +119,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun nextInstanceId ()I
 	public final fun receive (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/util/Map;)Z
 	public final fun receiveFile (Ljava/nio/ByteBuffer;)V
-	public final fun release ()V
+	public final fun release ()Z
 	public fun removeView (Ljava/lang/String;)V
 	public final fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public final fun safeGo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -187,6 +188,16 @@ public final class br/com/wdc/framework/cube/remote/RemoteDispatcher$Companion {
 	public final fun isDisconnection (Ljava/lang/Throwable;)Z
 }
 
+public final class br/com/wdc/framework/cube/remote/RemoteHosting {
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function1;)V
+	public final fun attach (Lbr/com/wdc/framework/cube/CubeApplication;Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport;
+	public final fun forEachApplication (Lkotlin/jvm/functions/Function1;)V
+	public final fun registry ()Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;
+	public final fun release (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/jvm/functions/Function0;)V
+	public final fun whenMade (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
+	public final fun withLimits (II)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
+}
+
 public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 	public static final field CLOSE_CAPACITY_EXCEEDED I
 	public static final field CLOSE_SESSION_INVALID I
@@ -205,6 +216,11 @@ public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 	public final fun malformed (Ljava/util/Map;)Ljava/lang/String;
 	public final fun requestIdOf (Ljava/lang/Object;)Ljava/lang/Long;
 	public final fun versionOf (Ljava/lang/Object;)Ljava/lang/Integer;
+}
+
+public final class br/com/wdc/framework/cube/remote/RemoteSigningKey {
+	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/RemoteSigningKey;
+	public final fun from (Ljava/lang/String;Ljava/lang/String;)[B
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/RemoteViewHost {

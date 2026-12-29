@@ -141,5 +141,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted |
 | [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a text has plural and select | Accepted |
 | [0135](0135-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
+| [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

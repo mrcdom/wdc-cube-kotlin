@@ -3,7 +3,6 @@ package br.com.wdc.framework.cube.remote.conformance
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.DownloadController
@@ -43,7 +42,7 @@ import org.junit.jupiter.api.TestInstance
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class HostConformanceOverWebSocketTest {
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+    private val registry = ConformanceApplication.hosting().registry()
     private lateinit var server: Javalin
 
     @BeforeAll

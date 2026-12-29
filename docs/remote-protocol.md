@@ -653,7 +653,7 @@ The life span is the registry's `sessionLifeSpan`, set before the host takes ses
 
 ### 16.3 Capacity
 
-`RemoteApplicationRegistry(security, maxSessions, factory)` limits the sessions alive at once; `-1` (`UNLIMITED`), or any number below 1, is no limit. At the limit, `/api/session/init` answers `503 {"error":"capacity_exceeded"}`, and a socket whose first message after the handshake would make a session is closed with `4003`. With a limit, the check and the making are one step, so sessions asked for at the same moment never pass it. **The WDC Store** reads `server.maxSessions` (default: no limit).
+The registry's `maxSessions` limits the sessions alive at once, set before the host takes sessions (`RemoteHosting.withLimits(maxSessions, sessionTtlSeconds)`, which also sets the life span); `-1` (`UNLIMITED`), or any number below 1, is no limit. At the limit, `/api/session/init` answers `503 {"error":"capacity_exceeded"}`, and a socket whose first message after the handshake would make a session is closed with `4003`. With a limit, the check and the making are one step, so sessions asked for at the same moment never pass it. **The WDC Store** reads `server.maxSessions` (default: no limit).
 
 ### 16.4 The busy flag
 

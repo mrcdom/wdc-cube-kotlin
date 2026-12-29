@@ -21,7 +21,7 @@ class DispatcherHandshakeTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
     private val dispatcher = RemoteDispatcher(registry)
     private val appId = TEST_SECURITY.newSessionId()
     private val release = CountDownLatch(1)
