@@ -4,7 +4,7 @@ import kotlinx.browser.window
 
 /**
  * Reconnects after the socket drops: waits `min(2000 · n, 120000)` ms before attempt n, counting down on the
- * browser's scope (`error`: `cause`, `numAttempt`, `delay`), which the browser view shows. The count starts again
+ * browser's scope (`error`: `numAttempt`, `delay`, data only), which the browser view shows. The count starts again
  * only when the host answers past the handshake: a socket that opens, and closes again before that, counts.
  */
 internal class ReconnectController(private val bridge: RemoteBridge) {
@@ -15,13 +15,12 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
     var count = 0
         private set
     private var delay = 0
-    private var cause: Any? = null
     private var handler = 0
 
-    fun reconnect(cause: Any?) {
+    /** The socket dropped: one more failed attempt, shown on the browser's scope, and the countdown to the next. */
+    fun reconnect() {
         count++
         delay = minOf(2000 * count, 120_000)
-        this.cause = cause
         showError()
         if (handler == 0) handler = window.setInterval({ check() }, 1000)
     }
@@ -51,7 +50,6 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
         clearAttempt()
         count = 0
         delay = 0
-        cause = null
         window.clearInterval(handler)
         handler = 0
     }
@@ -76,7 +74,6 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
 
     private fun showError() {
         val error: dynamic = js("({})")
-        error.cause = cause
         error.numAttempt = count
         error.delay = delay
         bridge.viewMap[RemoteBridge.BROWSER_VSID]?.set("error", error)

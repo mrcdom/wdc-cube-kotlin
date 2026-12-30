@@ -7,7 +7,6 @@ export class ReconnectController {
   count = 0
   reconnectHandler: ReturnType<typeof globalThis.setInterval> | 0 = 0
   delay = 0
-  cause: unknown
 
   constructor(app: ScopeCoordinator) {
     this.app = app
@@ -23,19 +22,21 @@ export class ReconnectController {
     this.reconnectHandler = 0
   }
 
-  reconnect(cause: unknown) {
+  /**
+   * The socket dropped: one more failed attempt, shown on the browser's scope as data (`numAttempt`, `delay`), and the
+   * countdown to the next one starts.
+   */
+  reconnect() {
     const app = this.app
 
     this.count++
     this.delay = Math.min(2000 * this.count, 120000)
-    this.cause = cause
 
     {
       const bvBinding = app.viewMap.get(BROWSER_VSID)
       if (bvBinding) {
         const bvScope = bvBinding.getScope() as BrowserScope
         bvScope.error = {
-          cause: this.cause,
           numAttempt: this.count,
           delay: this.delay,
         }
@@ -70,7 +71,6 @@ export class ReconnectController {
 
     const bvScope = bvBinding.getScope() as BrowserScope
     bvScope.error = {
-      cause: this.cause,
       numAttempt: this.count,
       delay: this.delay,
     }
@@ -93,7 +93,6 @@ export class ReconnectController {
 
     this.count = 0
     this.delay = 0
-    this.cause = null
 
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0

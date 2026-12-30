@@ -501,7 +501,7 @@ test('a page stops once: the first reason stays, and the activity indicator and 
   const browser = app.viewMap.get(BROWSER_VSID)!
   const scope = browser.getScope() as BrowserScope
   scope.submitting = true
-  scope.error = { delay: 2000, cause: 'dropped', numAttempt: 1 }
+  scope.error = { delay: 2000, numAttempt: 1 }
 
   app.stop('takenOver')
   app.stop('outdated')

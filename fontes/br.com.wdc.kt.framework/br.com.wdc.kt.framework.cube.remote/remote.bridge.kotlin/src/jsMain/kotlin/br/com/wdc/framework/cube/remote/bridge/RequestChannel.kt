@@ -246,7 +246,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         // the browser may tell the end of a socket twice — an error, then the close: it ends once
         var ended = false
-        fun disconnected(cause: Any?) {
+        fun disconnected() {
             if (ended || socket !== ws) return
             ended = true
             socket = null
@@ -262,7 +262,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             stepAddressShown = false
             stopSubmitting()
             // an out-of-date page does not come back by reconnecting
-            if (!bridge.outdated) bridge.reconnect.reconnect(cause)
+            if (!bridge.outdated) bridge.reconnect.reconnect()
         }
 
         ws.onopen = {
@@ -298,7 +298,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 }
             }
         }
-        ws.onerror = { disconnected(it) }
+        ws.onerror = { disconnected() }
         fun closed(event: CloseEvent) {
             // a socket this page already let go of: what the host says on it is about no session it has now
             if (socket !== ws) return
@@ -306,14 +306,14 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 CLOSE_SESSION_REPLACED -> {
                     // another tab or window took the session over: stop, and do not reconnect, which would take it back
                     bridge.markTakenOver()
-                    disconnected(event)
+                    disconnected()
                 }
                 CLOSE_SESSION_INVALID -> {
                     // the host does not know the session: the page reloads, to take another, or stops when refused
                     // again
                     bridge.sessionInvalid()
                     if (bridge.outdated) {
-                        disconnected(event)
+                        disconnected()
                     } else {
                         // ends as any other connection does, but the page reloads instead of reconnecting
                         ended = true
@@ -332,9 +332,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                     // the host does not speak this page's version: out of date, also when the answer that said so was
                     // lost
                     bridge.markOutdated()
-                    disconnected(event)
+                    disconnected()
                 }
-                else -> disconnected(event)
+                else -> disconnected()
             }
         }
         ws.onclose = { event -> closed(event as CloseEvent) }

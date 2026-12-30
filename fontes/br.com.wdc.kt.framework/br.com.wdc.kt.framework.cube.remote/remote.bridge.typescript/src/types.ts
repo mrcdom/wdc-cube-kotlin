@@ -11,9 +11,12 @@ export type BrowserScope = {
 
   alertMessage?: BrowserAlert | null
 
+  /**
+   * The client's own: the connection dropped, and this is the attempt to connect again (the host never sends it). Data
+   * only, like the rest of a scope: the socket's event stays out.
+   */
   error?: {
     delay: number
-    cause: unknown
     numAttempt: number
   }
 }

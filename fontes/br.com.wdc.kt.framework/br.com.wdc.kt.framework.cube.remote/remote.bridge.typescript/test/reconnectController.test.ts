@@ -23,7 +23,7 @@ function browserWithAnAttempt() {
   const app = new ScopeCoordinator('~rc:')
   apps.push(app)
   const browser = app.viewMap.get(BROWSER_VSID)!
-  browser.setScope({ contentViewId: 'aaaaaaaaaaaa:1', error: { cause: null, numAttempt: 1, delay: 0 } })
+  browser.setScope({ contentViewId: 'aaaaaaaaaaaa:1', error: { numAttempt: 1, delay: 0 } })
   const redraw = vi.fn()
   browser.forceUpdate = redraw
   return { app, browser, redraw }

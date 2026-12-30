@@ -611,7 +611,7 @@ The old socket's close, if it comes later, is ignored (§7.2).
 When the socket drops (any close but `4001`, `4002` and `4004`, or an error; a browser may tell an error and then the close, which count as one):
 
 - the wait before attempt `n` is `min(2000 × n, 120000)` ms;
-- a 1 s timer counts it down on the browser view's `error` field (attempt number, cause, time left), and connects again at `0`;
+- a 1 s timer counts it down on the browser view's `error` field (`numAttempt` and `delay`, the time left), and connects again at `0`. The field is the client's own (the host never sends it) and, like every scope, holds data only: the socket's event stays out, since a view may copy its scope (the Solid bridge reconciles a `structuredClone` of it);
 - an open socket stops the countdown and hides the attempt, but keeps the count: only the host's first message after the handshake's answer starts it again. A session the host cannot make closes right after the handshake (`1011`), so a count started again by the handshake's answer would retry it every 2 s;
 - `connect()` tries at once.
 
