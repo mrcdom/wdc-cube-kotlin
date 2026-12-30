@@ -145,6 +145,9 @@ class BookCriteria : Criteria {
     val active = Criterion<BookCriteria, Boolean>(this, "active")
     val published = ComparableCriterion<BookCriteria, Instant>(this, "published")
 
+    fun withTitle(condition: (TextCriterion<BookCriteria>) -> Unit) = apply { condition(title) }
+    fun withPages(condition: (ComparableCriterion<BookCriteria, Int>) -> Unit) = apply { condition(pages) }
+
     var orderBy: OrderBy? = null
     fun withOrderBy(orderBy: OrderBy?) = apply { this.orderBy = orderBy }
 

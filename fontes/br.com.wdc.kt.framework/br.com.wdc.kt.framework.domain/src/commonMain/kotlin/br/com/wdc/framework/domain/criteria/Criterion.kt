@@ -14,8 +14,9 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
  *
  * **An alternative is requested with [or]**, which marks the field as disjunctive:
  * ```
- * criteria.name.or().startingWith("CAFE")
- * criteria.name.startingWith("CHA")
+ * criteria
+ *     .withName { it.or().startingWith("CAFE") }
+ *     .withName { it.startingWith("CHA") }
  * // (name ILIKE 'CAFE%' OR name ILIKE 'CHA%')
  * ```
  * The disjunction holds **within** the field; between different fields the junction is always `AND`.
@@ -72,6 +73,9 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
     /**
      * Marks the field as disjunctive: the requests now hold with `OR` among them. It applies to the whole
      * field, not only to the next request — calling it once is enough, at any point.
+     *
+     * A subclass overrides [or] and [and] with its own return type, as [ComparableCriterion] and [TextCriterion] do,
+     * so a condition goes on with the subclass's operators: `withName { it.or().matchingWords(text) }`.
      */
     open fun or(): Criterion<C, T> {
         disjunctive = true

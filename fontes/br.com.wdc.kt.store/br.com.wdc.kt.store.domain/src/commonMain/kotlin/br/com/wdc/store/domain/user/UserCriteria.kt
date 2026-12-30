@@ -13,6 +13,10 @@ import br.com.wdc.framework.domain.security.LoginKey
  * the API. Whoever authenticates projects the digest and checks it.
  *
  * The fields are created with the criteria and are never `null`: to know whether one filters, use `hasXxx()`.
+ *
+ * Each field is set by its `withXxx`: `withXxx(value)` asks for equality (`null` asks for nothing),
+ * `withXxx { it.… }` for any other condition. Two conditions on one field are two calls, joined with `AND`
+ * (`OR` once the field was marked with `or()`).
  */
 class UserCriteria : Criteria {
 
@@ -24,10 +28,14 @@ class UserCriteria : Criteria {
     val userId = ComparableCriterion<UserCriteria, Long>(this, "userId")
     fun hasUserId(): Boolean = userId.isSet()
     fun withUserId(value: Long?): UserCriteria = if (value == null) this else userId.eq(value)
+    fun withUserId(condition: (ComparableCriterion<UserCriteria, Long>) -> Unit): UserCriteria =
+        apply { condition(userId) }
 
     val userName = TextCriterion(this, "userName")
     fun hasUserName(): Boolean = userName.isSet()
     fun withUserName(value: String?): UserCriteria = if (value == null) this else userName.eq(value)
+    fun withUserName(condition: (TextCriterion<UserCriteria>) -> Unit): UserCriteria =
+        apply { condition(userName) }
 
     /**
      * The login as a sign-in compares it ([LoginKey]): `withLogin("Admin ")` finds `admin`. [userName] is the login
@@ -36,14 +44,20 @@ class UserCriteria : Criteria {
     val loginKey = TextCriterion(this, "loginKey")
     fun hasLoginKey(): Boolean = loginKey.isSet()
     fun withLogin(value: String?): UserCriteria = if (value == null) this else loginKey.eq(LoginKey.of(value))
+    fun withLoginKey(condition: (TextCriterion<UserCriteria>) -> Unit): UserCriteria =
+        apply { condition(loginKey) }
 
     val name = TextCriterion(this, "name")
     fun hasName(): Boolean = name.isSet()
     fun withName(value: String?): UserCriteria = if (value == null) this else name.eq(value)
+    fun withName(condition: (TextCriterion<UserCriteria>) -> Unit): UserCriteria =
+        apply { condition(name) }
 
     val roles = TextCriterion(this, "roles")
     fun hasRoles(): Boolean = roles.isSet()
     fun withRoles(value: String?): UserCriteria = if (value == null) this else roles.eq(value)
+    fun withRoles(condition: (TextCriterion<UserCriteria>) -> Unit): UserCriteria =
+        apply { condition(roles) }
 
     override fun criterions(): List<Criterion<*, *>> = listOf(userId, userName, loginKey, name, roles)
 

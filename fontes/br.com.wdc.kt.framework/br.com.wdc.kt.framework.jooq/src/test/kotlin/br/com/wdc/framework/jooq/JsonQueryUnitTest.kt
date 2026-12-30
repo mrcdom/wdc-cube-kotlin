@@ -204,6 +204,11 @@ class JsonQueryUnitTest {
             dsl.renderInlined(CriterionTranslator.translate(BOOK.PAGES, and.pages)!!),
         )
         val or = BookCriteria().also { it.pages.or().lt(100); it.pages.isNull() }
+        val declared = BookCriteria().withPages { it.ge(100) }.withPages { it.le(300) }
+        assertEquals(
+            dsl.renderInlined(CriterionTranslator.translate(BOOK.PAGES, and.pages)!!),
+            dsl.renderInlined(CriterionTranslator.translate(BOOK.PAGES, declared.pages)!!),
+        )
         assertEquals(
             "(\"BOOK\".\"PAGES\" < 100 or \"BOOK\".\"PAGES\" is null)",
             dsl.renderInlined(CriterionTranslator.translate(BOOK.PAGES, or.pages)!!),

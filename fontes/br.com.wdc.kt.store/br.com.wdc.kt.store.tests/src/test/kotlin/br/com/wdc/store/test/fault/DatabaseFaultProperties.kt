@@ -113,5 +113,6 @@ class DatabaseFaultProperties {
         repo.insert(Product().also { it.name = name; it.price = 1.5; it.description = "written while the database fails" })
     }
 
-    private suspend fun count(name: String): Int = ProductRepository.BEAN.get().count(ProductCriteria().also { it.name.eq(name) }).toInt()
+    private suspend fun count(name: String): Int =
+        ProductRepository.BEAN.get().count(ProductCriteria().withName { it.eq(name) }).toInt()
 }

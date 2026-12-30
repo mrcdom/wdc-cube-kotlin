@@ -99,6 +99,10 @@ class TitleCriteria : Criteria {
     val city = TextCriterion(this, "city")
     val genre = TextCriterion(this, "genre")
 
+    fun withName(condition: (TextCriterion<TitleCriteria>) -> Unit) = apply { condition(name) }
+    fun withCity(condition: (TextCriterion<TitleCriteria>) -> Unit) = apply { condition(city) }
+    fun withGenre(condition: (TextCriterion<TitleCriteria>) -> Unit) = apply { condition(genre) }
+
     /** A value that is no criterion field: a copy keeps it. */
     var note: String? = null
 

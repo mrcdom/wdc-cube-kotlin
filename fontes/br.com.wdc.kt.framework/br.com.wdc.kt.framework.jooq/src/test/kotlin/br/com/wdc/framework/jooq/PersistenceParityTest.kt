@@ -149,6 +149,24 @@ abstract class PersistenceParityTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun twoConditionsOnOneField_holdTogether_andOrMakesEitherDo() {
+        val both = TitleCriteria()
+            .withCity { it.startingWithFolded("sao") }
+            .withCity { it.containingFolded("jose") }
+        assertEquals(listOf<String?>("São José dos Campos"), cities(both))
+        val either = TitleCriteria()
+            .withCity { it.or().startingWithFolded("santos") }
+            .withCity { it.containingFolded("jose") }
+        assertEquals(listOf<String?>("São José dos Campos", "Santos"), cities(either))
+        // a field's two conditions beside another field's: the fields still join with AND
+        val novels = TitleCriteria()
+            .withGenre { it.eq("novel") }
+            .withCity { it.startingWithFolded("s") }
+            .withCity { it.ne("Santos") }
+        assertEquals(listOf<String?>("São Paulo", "Sorocaba"), cities(novels))
+    }
+
+    @Test
     fun folded_keepsTheWildcardsOfTheValueLiteral() {
         assertTrue(cities(TitleCriteria().city.containingFolded("%")).isEmpty())
     }

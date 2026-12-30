@@ -5,6 +5,30 @@ package br.com.wdc.framework.domain.criteria
  *
  * It exists so that translating the criteria into a condition is written **once**: the core walks the
  * provided fields, and what is left to each entity is saying which column matches each name.
+ *
+ * **Each field is set by its `withXxx`**, so a declaration reads as a list of fields, one condition a line:
+ * `withXxx(value)` asks for equality, and `withXxx(condition)` hands the field's criterion to a lambda for any other
+ * condition. Two conditions on one field are two calls, and they hold together (`AND`), as two requests on a
+ * criterion do; `or()` inside one of them marks the whole field as disjunctive:
+ * ```
+ * class PurchaseCriteria : Criteria {
+ *     val buyDate = ComparableCriterion<PurchaseCriteria, Instant>(this, "buyDate")
+ *     fun withBuyDate(value: Instant?): PurchaseCriteria = if (value == null) this else buyDate.eq(value)
+ *     fun withBuyDate(condition: (ComparableCriterion<PurchaseCriteria, Instant>) -> Unit): PurchaseCriteria =
+ *         apply { condition(buyDate) }
+ *     // ...
+ * }
+ *
+ * PurchaseCriteria()
+ *     .withUserId(userId)
+ *     .withBuyDate { it.ge(start) }
+ *     .withBuyDate { it.lt(end) }
+ *     .withProductId { it.isIn(productIds) }
+ * ```
+ * The lambda takes the criterion as its parameter, not as its receiver: as a receiver, the criterion's own members
+ * ([Criterion.name] among them) would shadow the properties of the class that builds the criteria, and
+ * `withName { eq(name) }` in a class with a `name` would compare the field with its own name. `withXxx(null)` is the
+ * value's overload, since a function type that is not nullable takes no `null`.
  */
 interface Criteria {
 

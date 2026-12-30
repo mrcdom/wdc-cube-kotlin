@@ -360,13 +360,19 @@ abstract class AbstractPurchaseItemRepositoryTest {
         val i2 = DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID
         fun byId() = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.OLDEST_FIRST)
 
-        assertEquals(listOf<Long?>(i0, i1), ids(byId().also { it.price.gt(10.5) }))
+        assertEquals(listOf<Long?>(i0, i1), ids(byId().withPrice { it.gt(10.5) }))
         assertEquals(listOf<Long?>(i2), ids(byId().withPrice(2.67)))
-        assertEquals(listOf<Long?>(i1, i2), ids(byId().also { it.price.between(2.5, 50.5) }))
+        assertEquals(listOf<Long?>(i1, i2), ids(byId().withPrice { it.between(2.5, 50.5) }))
         assertEquals(listOf<Long?>(i0, i1, i2), ids(byId().withAmount(1)))
-        assertEquals(emptyList<Long?>(), ids(byId().also { it.amount.gt(1) }))
-        assertEquals(listOf<Long?>(i0, i2), ids(byId().also { it.productId.isIn(listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID)) }))
-        assertEquals(listOf<Long?>(i0, i2), ids(byId().also { it.purchaseItemId.or().eq(i0); it.purchaseItemId.eq(i2) }))
+        assertEquals(emptyList<Long?>(), ids(byId().withAmount { it.gt(1) }))
+        assertEquals(
+            listOf<Long?>(i0, i2),
+            ids(byId().withProductId { it.isIn(listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID)) }),
+        )
+        assertEquals(
+            listOf<Long?>(i0, i2),
+            ids(byId().withPurchaseItemId { it.or().eq(i0) }.withPurchaseItemId { it.eq(i2) }),
+        )
         // the fields accumulate with AND — including the one resolved through the purchase
         assertEquals(listOf<Long?>(i1), ids(byId().withUserId(DBReset.ADMIN_ID).withProductId(DBReset.WILSON_BALL_ID)))
         assertEquals(emptyList<Long?>(), ids(byId().withUserId(DBReset.JOHN_DOE_ID).withProductId(DBReset.WILSON_BALL_ID)))

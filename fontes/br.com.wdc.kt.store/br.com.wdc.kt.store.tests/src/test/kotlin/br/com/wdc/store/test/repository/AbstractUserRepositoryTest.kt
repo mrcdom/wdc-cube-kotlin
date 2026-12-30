@@ -112,33 +112,36 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun criteria_identityAndComparison() = runBlocking {
-        assertEquals(listOf<Long?>(admin, jroe), ids(byIdAsc().also { it.userId.isIn(admin, jroe, Long.MAX_VALUE) }))
-        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.userId.ne(admin) }))
-        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.userId.gt(admin) }))
-        assertEquals(listOf<Long?>(admin, jdoe), ids(byIdAsc().also { it.userId.between(admin, jdoe) }))
+        assertEquals(listOf<Long?>(admin, jroe), ids(byIdAsc().withUserId { it.isIn(admin, jroe, Long.MAX_VALUE) }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().withUserId { it.ne(admin) }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().withUserId { it.gt(admin) }))
+        assertEquals(listOf<Long?>(admin, jdoe), ids(byIdAsc().withUserId { it.between(admin, jdoe) }))
     }
 
     @Test
     fun criteria_text() = runBlocking {
-        assertEquals(listOf<Long?>(jdoe), ids(byIdAsc().also { it.name.startingWith("john d") }))
-        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.name.containing("OE") }))
-        assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.name.like("John S%") }))
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.like("john s%") }))
-        assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.name.ilike("john s%") }))
-        assertEquals(listOf<Long?>(admin, jroe), ids(byIdAsc().also { it.userName.or().eq("admin"); it.userName.startingWith("jr") }))
+        assertEquals(listOf<Long?>(jdoe), ids(byIdAsc().withName { it.startingWith("john d") }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().withName { it.containing("OE") }))
+        assertEquals(listOf<Long?>(admin), ids(byIdAsc().withName { it.like("John S%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.like("john s%") }))
+        assertEquals(listOf<Long?>(admin), ids(byIdAsc().withName { it.ilike("john s%") }))
+        assertEquals(
+            listOf<Long?>(admin, jroe),
+            ids(byIdAsc().withUserName { it.or().eq("admin") }.withUserName { it.startingWith("jr") }),
+        )
     }
 
     @Test
     fun criteria_roles() = runBlocking {
         assertEquals(listOf<Long?>(admin), ids(byIdAsc().withRoles("ADMIN")))
-        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().also { it.roles.containing("customer") }))
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.roles.isNull() }))
+        assertEquals(listOf<Long?>(jdoe, jroe), ids(byIdAsc().withRoles { it.containing("customer") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withRoles { it.isNull() }))
     }
 
     @Test
     fun criteria_fieldsAreAlwaysAnd_andEmptyValuesFilterNothing() = runBlocking {
         assertEquals(emptyList<Long?>(), ids(byIdAsc().withUserName("admin").withRoles("CUSTOMER")))
-        assertEquals(3, ids(UserCriteria().withUserId(null).withUserName(null).also { it.name.containing("") }).size)
+        assertEquals(3, ids(UserCriteria().withUserId(null).withUserName(null).withName { it.containing("") }).size)
     }
 
     // :: count
@@ -348,7 +351,11 @@ abstract class AbstractUserRepositoryTest {
             assertEquals(listOf<Long?>(admin), ids(UserCriteria().withUserName("admin")))
             assertEquals(emptyList<Long?>(), ids(UserCriteria().withUserName("ADMIN")))
             assertEquals(emptyList<Long?>(), ids(UserCriteria().withUserName("admin ")))
-            assertEquals(listOf<Long?>(admin), ids(byIdAsc().also { it.userName.ilike("ADMIN") }), "leaving case aside is asked for")
+            assertEquals(
+                listOf<Long?>(admin),
+                ids(byIdAsc().withUserName { it.ilike("ADMIN") }),
+                "leaving case aside is asked for",
+            )
         }
     }
 

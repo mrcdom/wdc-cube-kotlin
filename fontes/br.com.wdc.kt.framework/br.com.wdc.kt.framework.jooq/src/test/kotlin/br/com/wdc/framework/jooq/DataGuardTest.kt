@@ -181,6 +181,21 @@ class DataGuardTest {
         }
     }
 
+    @Test
+    fun aSecondConditionOnOneField_isCheckedAsTheFirst() {
+        val criteria = BookCriteria()
+            .withTitle { it.startingWith("whole") }
+            .withTitle { it.containing("half \uD83D") }
+        assertFailsWith<InvalidRequestException> {
+            library.bookQuery.fetchToList(null) { t, q -> q.where(Library.bookConditions(t, criteria)) }
+        }
+        val fine = BookCriteria()
+            .withTitle { it.startingWith("whole") }
+            .withTitle { it.containing("😀") }
+        val found = library.bookQuery.fetchToList(null) { t, q -> q.where(Library.bookConditions(t, fine)) }
+        assertEquals(emptyList(), found)
+    }
+
     // :: Past jOOQ: the insert by projection, on H2
 
     @Test

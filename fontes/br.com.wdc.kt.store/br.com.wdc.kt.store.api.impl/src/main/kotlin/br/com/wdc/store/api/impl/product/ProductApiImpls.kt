@@ -72,7 +72,7 @@ object ProductApiImpls {
                 id = PV.i64
                 price = PV.f64
             }
-            val criteria = ProductCriteria().withProjection(projection).productId.isIn(ids)
+            val criteria = ProductCriteria().withProjection(projection).withProductId { it.isIn(ids) }
             products.fetch(criteria, limit = ids.size).mapNotNull { product ->
                 ProductPrice(product.id ?: return@mapNotNull null, product.price ?: return@mapNotNull null)
             }

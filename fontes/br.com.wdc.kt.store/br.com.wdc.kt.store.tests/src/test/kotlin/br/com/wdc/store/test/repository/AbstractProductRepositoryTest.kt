@@ -115,7 +115,8 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun fetchPage_countsOnlyWhatTheCriteriaSelects() = runBlocking {
-        val page = repo().fetchPage(ProductCriteria().also { it.price.lt(50.0) }.withOrderBy(OrderBy.OLDEST_FIRST), page = 0, pageSize = 2)
+        val cheap = ProductCriteria().withPrice { it.lt(50.0) }.withOrderBy(OrderBy.OLDEST_FIRST)
+        val page = repo().fetchPage(cheap, page = 0, pageSize = 2)
         assertEquals(listOf<Long?>(ball, tape), page.items.map { it.id })
         assertEquals(3, page.totalItems)
         assertEquals(2, page.totalPages)
@@ -136,88 +137,124 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun criteria_isIn_andNe() = runBlocking {
-        assertEquals(listOf<Long?>(coffeeMaker, tape), ids(byIdAsc().also { it.productId.isIn(coffeeMaker, tape, Long.MAX_VALUE) }))
-        assertEquals(listOf<Long?>(ball, flashDrive), ids(byIdAsc().also { it.productId.ne(coffeeMaker); it.productId.ne(tape) }))
+        assertEquals(
+            listOf<Long?>(coffeeMaker, tape),
+            ids(byIdAsc().withProductId { it.isIn(coffeeMaker, tape, Long.MAX_VALUE) }),
+        )
+        assertEquals(
+            listOf<Long?>(ball, flashDrive),
+            ids(byIdAsc().withProductId { it.ne(coffeeMaker) }.withProductId { it.ne(tape) }),
+        )
     }
 
     @Test
     fun criteria_isIn_emptySet_matchesNothing() = runBlocking {
-        val none = { ProductCriteria().also { it.productId.isIn(emptyList()) } }
+        val none = { ProductCriteria().withProductId { it.isIn(emptyList()) } }
         assertEquals(emptyList<Long?>(), ids(none()))
         assertEquals(0, repo().count(none()))
         assertEquals(0, repo().delete(none()))
-        assertEquals(0, repo().delete(ProductCriteria().also { it.productId.isIn() }))
+        assertEquals(0, repo().delete(ProductCriteria().withProductId { it.isIn() }))
         assertEquals(4, repo().count(ProductCriteria()))
         // null is "not provided": it does not filter
-        assertEquals(4, repo().count(ProductCriteria().also { it.productId.isIn(null as Collection<Long>?) }))
+        assertEquals(4, repo().count(ProductCriteria().withProductId { it.isIn(null as Collection<Long>?) }))
     }
 
     @Test
     fun criteria_comparisons() = runBlocking {
-        assertEquals(listOf<Long?>(coffeeMaker), ids(byIdAsc().also { it.price.gt(45.30) }))
-        assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().also { it.price.ge(45.30) }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.price.lt(16.0) }))
-        assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc().also { it.price.le(16.0) }))
+        assertEquals(listOf<Long?>(coffeeMaker), ids(byIdAsc().withPrice { it.gt(45.30) }))
+        assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().withPrice { it.ge(45.30) }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().withPrice { it.lt(16.0) }))
+        assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc().withPrice { it.le(16.0) }))
     }
 
     @Test
     fun criteria_between_isInclusive_andAcceptsOpenBounds() = runBlocking {
-        assertEquals(listOf<Long?>(ball, flashDrive), ids(byIdAsc().also { it.price.between(16.0, 45.30) }))
-        assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().also { it.price.between(45.30, null) }))
-        assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc().also { it.price.between(null, 16.0) }))
-        assertEquals(4, ids(byIdAsc().also { it.price.between(null, null) }).size)
+        assertEquals(listOf<Long?>(ball, flashDrive), ids(byIdAsc().withPrice { it.between(16.0, 45.30) }))
+        assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().withPrice { it.between(45.30, null) }))
+        assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc().withPrice { it.between(null, 16.0) }))
+        assertEquals(4, ids(byIdAsc().withPrice { it.between(null, null) }).size)
     }
 
     @Test
     fun criteria_successiveRequestsAreAnd_orIsPerField_andFieldsAreAlwaysAnd() = runBlocking {
-        assertEquals(listOf<Long?>(ball, flashDrive), ids(byIdAsc().also { it.price.ge(16.0); it.price.le(45.30) }))
-        assertEquals(listOf<Long?>(coffeeMaker, tape), ids(byIdAsc().also { it.price.or().lt(16.0); it.price.gt(45.30) }))
-        assertEquals(listOf<Long?>(coffeeMaker), ids(byIdAsc().also { it.price.or().lt(16.0); it.price.gt(45.30); it.name.startingWith("ital") }))
+        assertEquals(
+            listOf<Long?>(ball, flashDrive),
+            ids(byIdAsc().withPrice { it.ge(16.0) }.withPrice { it.le(45.30) }),
+        )
+        assertEquals(
+            listOf<Long?>(coffeeMaker, tape),
+            ids(byIdAsc().withPrice { it.or().lt(16.0) }.withPrice { it.gt(45.30) }),
+        )
+        assertEquals(
+            listOf<Long?>(coffeeMaker),
+            ids(
+                byIdAsc()
+                    .withPrice { it.or().lt(16.0) }
+                    .withPrice { it.gt(45.30) }
+                    .withName { it.startingWith("ital") }
+            ),
+        )
     }
 
     @Test
     fun criteria_emptyAndCleared_filterNothing() = runBlocking {
         assertEquals(4, ids(ProductCriteria()).size)
-        val criteria = byIdAsc().also { it.productId.eq(coffeeMaker) }
+        val criteria = byIdAsc().withProductId { it.eq(coffeeMaker) }
         assertEquals(1, ids(criteria).size)
         criteria.productId.clear()
         assertEquals(4, ids(criteria).size)
         // a null value adds no condition
-        assertEquals(4, ids(ProductCriteria().withProductId(null).withName(null).also { it.price.ge(null) }).size)
+        assertEquals(4, ids(ProductCriteria().withProductId(null).withName(null).withPrice { it.ge(null) }).size)
     }
 
     // :: text
 
     @Test
     fun criteria_text() = runBlocking {
-        assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.startingWith("wilson") }))
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.startingWith("wilson") }))
         // two conditions on the same field hold together: names with "o" and with "n"
-        assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().also { it.name.containing("o"); it.name.containing("n") }))
-        assertEquals(listOf<Long?>(coffeeMaker, tape), ids(byIdAsc().also { it.description.containing("Drip-stop"); it.description.or().containing("Tigre") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.ilike("2gb flash%") }))
-        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().also { it.name.eq("2GB Flash Drive") }))
+        assertEquals(
+            listOf<Long?>(coffeeMaker, ball),
+            ids(byIdAsc().withName { it.containing("o") }.withName { it.containing("n") }),
+        )
+        assertEquals(
+            listOf<Long?>(coffeeMaker, tape),
+            ids(
+                byIdAsc()
+                    .withDescription { it.containing("Drip-stop") }
+                    .withDescription { it.or().containing("Tigre") }
+            ),
+        )
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().withName { it.ilike("2gb flash%") }))
+        assertEquals(listOf<Long?>(flashDrive), ids(byIdAsc().withName { it.eq("2GB Flash Drive") }))
         // wildcards are part of the value: without them, like is equality
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("Brand: Tigre") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.like("%Brand: Tigre%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withDescription { it.like("Brand: Tigre") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().withDescription { it.like("%Brand: Tigre%") }))
         // like is case-sensitive
-        assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.description.like("%brand: tigre%") }))
-        assertEquals(listOf<Long?>(tape), ids(byIdAsc().also { it.description.ilike("%brand: tigre%") }))
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withDescription { it.like("%brand: tigre%") }))
+        assertEquals(listOf<Long?>(tape), ids(byIdAsc().withDescription { it.ilike("%brand: tigre%") }))
     }
 
     @Test
     fun aNameIsComparedAsWritten_andLeavingCaseAsideIsAskedFor() {
         runBlocking {
             // the same on H2 and on PostgreSQL: eq, isIn and like see the case of the name
-            assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.eq("wilson ball") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.isIn(listOf("Wilson Ball", "thread seal tape")) }))
-            assertEquals(emptyList<Long?>(), ids(byIdAsc().also { it.name.like("wilson%") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.like("Wilson%") }))
-            assertEquals(listOf<Long?>(coffeeMaker, ball, tape, flashDrive), ids(byIdAsc().also { it.name.ne("wilson ball") }))
+            assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.eq("wilson ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
+            assertEquals(
+                listOf<Long?>(ball),
+                ids(byIdAsc().withName { it.isIn(listOf("Wilson Ball", "thread seal tape")) }),
+            )
+            assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.like("wilson%") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.like("Wilson%") }))
+            assertEquals(
+                listOf<Long?>(coffeeMaker, ball, tape, flashDrive),
+                ids(byIdAsc().withName { it.ne("wilson ball") }),
+            )
             // ilike, containing and startingWith do not
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.containing("SON B") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.startingWith("WILSON") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.containing("SON B") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.startingWith("WILSON") }))
         }
     }
 
@@ -227,16 +264,28 @@ abstract class AbstractProductRepositoryTest {
             val shouting = Product().apply { name = "WILSON BALL"; price = 1.5; description = "another one" }
             assertTrue(repo().insert(shouting))
 
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.eq("Wilson Ball") }))
-            assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().also { it.name.eq("WILSON BALL") }))
-            assertEquals(1, repo().delete(ProductCriteria().withProductId(shouting.id).also { it.name.eq("WILSON BALL") }), "the name narrows the key")
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().also { it.name.ilike("wilson ball") }))
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
+            assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().withName { it.eq("WILSON BALL") }))
+            assertEquals(
+                1,
+                repo().delete(ProductCriteria().withProductId(shouting.id).withName { it.eq("WILSON BALL") }),
+                "the name narrows the key",
+            )
+            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
         }
     }
 
     @Test
     fun criteria_emptyText_filtersNothing() = runBlocking {
-        assertEquals(4, ids(ProductCriteria().also { it.name.containing(""); it.name.startingWith(null); it.description.like("") }).size)
+        assertEquals(
+            4,
+            ids(
+                ProductCriteria()
+                    .withName { it.containing("") }
+                    .withName { it.startingWith(null) }
+                    .withDescription { it.like("") }
+            ).size,
+        )
     }
 
     // :: count
@@ -258,7 +307,7 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun count_honoursTheOperators() = runBlocking {
-        assertEquals(3, repo().count(ProductCriteria().also { it.price.lt(100.0) }))
+        assertEquals(3, repo().count(ProductCriteria().withPrice { it.lt(100.0) }))
     }
 
     // :: image
@@ -515,7 +564,7 @@ abstract class AbstractProductRepositoryTest {
 
         assertEquals(1, repo().delete(ProductCriteria().withProductId(keyboard.id)))
         // any field picks: which products a delete may take is the action's to say
-        assertEquals(1, repo().delete(ProductCriteria().also { it.name.eq("Mouse") }))
+        assertEquals(1, repo().delete(ProductCriteria().withName { it.eq("Mouse") }))
         assertEquals(4, repo().count(ProductCriteria()))
     }
 

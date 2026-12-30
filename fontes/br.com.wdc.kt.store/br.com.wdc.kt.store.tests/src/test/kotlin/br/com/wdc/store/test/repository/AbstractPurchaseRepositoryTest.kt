@@ -326,11 +326,18 @@ abstract class AbstractPurchaseRepositoryTest {
         fun byId() = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
 
         assertEquals(listOf<Long?>(first), ids(byId().withBuyDate(Instant.parse("2010-01-01T14:30:00Z"))))
-        assertEquals(listOf<Long?>(second), ids(byId().also { it.buyDate.gt(Instant.parse("2010-01-01T14:30:00Z")) }))
-        assertEquals(listOf<Long?>(first, second), ids(byId().also { it.buyDate.ge(Instant.parse("2010-01-01T14:30:00Z")) }))
+        assertEquals(listOf<Long?>(second), ids(byId().withBuyDate { it.gt(Instant.parse("2010-01-01T14:30:00Z")) }))
+        assertEquals(
+            listOf<Long?>(first, second),
+            ids(byId().withBuyDate { it.ge(Instant.parse("2010-01-01T14:30:00Z")) }),
+        )
         assertEquals(
             listOf<Long?>(second),
-            ids(byId().also { it.buyDate.between(Instant.parse("2011-01-01T00:00:00Z"), Instant.parse("2011-12-31T23:59:59Z")) }),
+            ids(
+                byId().withBuyDate {
+                    it.between(Instant.parse("2011-01-01T00:00:00Z"), Instant.parse("2011-12-31T23:59:59Z"))
+                },
+            ),
         )
     }
 
@@ -347,7 +354,7 @@ abstract class AbstractPurchaseRepositoryTest {
         assertEquals(emptyList<Long?>(), ids(byId().withProductId(DBReset.FLASH_DRIVE_2GB_ID)))
         assertEquals(
             listOf<Long?>(first, second),
-            ids(byId().also { it.productId.isIn(listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID)) }),
+            ids(byId().withProductId { it.isIn(listOf(DBReset.COFFEE_MAKER_ID, DBReset.THREAD_SEAL_TAPE_ID)) }),
         )
         assertEquals(1, repo().count(PurchaseCriteria().withProductId(DBReset.COFFEE_MAKER_ID)))
         // the fields accumulate with AND
@@ -356,10 +363,10 @@ abstract class AbstractPurchaseRepositoryTest {
 
     @Test
     fun criteria_or_withinAField() = runBlocking {
-        val both = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST).also {
-            it.purchaseId.or().eq(DBReset.ADMIN_FIRST_PURCHASE_ID)
-            it.purchaseId.eq(DBReset.ADMIN_SECOND_PURCHASE_ID)
-        }
+        val both = PurchaseCriteria()
+            .withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
+            .withPurchaseId { it.or().eq(DBReset.ADMIN_FIRST_PURCHASE_ID) }
+            .withPurchaseId { it.eq(DBReset.ADMIN_SECOND_PURCHASE_ID) }
         assertEquals(listOf<Long?>(DBReset.ADMIN_FIRST_PURCHASE_ID, DBReset.ADMIN_SECOND_PURCHASE_ID), ids(both))
     }
 

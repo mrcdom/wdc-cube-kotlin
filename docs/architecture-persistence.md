@@ -147,20 +147,22 @@ Repositories are registered in holders (`ProductRepository.BEAN`, …) by the co
 
 ## Criteria
 
-Each entity has an `XxxCriteria` with one field per filter. The field is created with the criteria and is never `null`; it accumulates **comparison requests**.
+Each entity has an `XxxCriteria` with one field per filter. The field is created with the criteria and is never `null`; it accumulates **comparison requests**. **Each field is set by its `withXxx`** ([ADR 0162](adr/0162-every-field-of-a-criteria-is-set-by-its-with.md)): `withXxx(value)` asks for equality, `withXxx { it.… }` hands the field's criterion to the lambda for any other condition, one condition a call.
 
 ```kotlin
 val criteria = ProductCriteria()
-    .withName("Wilson Ball")                       // equality
+    .withPrice { it.ge(10.5) }                       // two conditions on one field: AND
+    .withPrice { it.le(50.5) }
+    .withProductId { it.isIn(listOf(1L, 2L, 3L)) }    // set
+    .withName { it.or().startingWith("Wilson") }       // "or" within the field…
+    .withName { it.containing("Tape") }                // …with this other request
     .withOrderBy(ProductCriteria.OrderBy.CHEAPEST_FIRST)
 
-criteria.price.between(10.5, 50.5)                 // range
-criteria.productId.isIn(listOf(1L, 2L, 3L))        // set
-criteria.name.or().startingWith("Wilson")            // "or" within the field…
-criteria.name.containing("Tape")                   // …with this other request
+ProductCriteria().withName("Wilson Ball")            // equality
 ```
 
-- Requests on **the same field** combine with `AND`; after `or()`, with `OR`. **Different fields always combine with `AND`.**
+- Requests on **the same field** combine with `AND`; after `or()`, with `OR`. **Different fields always combine with `AND`.** Two `withXxx` calls on one field are two requests of its criterion, so they hold together, on H2 and on PostgreSQL alike.
+- The lambda takes the criterion as its parameter, not as its receiver: as a receiver, the criterion's own `name` (the field's) would shadow a `name` of the class that builds the criteria. The fields stay public, for the repository's translation, `Criteria.without` and an operation on a criteria already made (`criteria.productId.clear()`).
 - **Alternative groups** (`anyOf`, server side only): a criteria may carry groups — each one a criteria of the same entity — and then matches when its own fields match **and** at least one group does. The repository translates them with `CriterionTranslator.anyOf` as an `OR` of the groups. They are for code on the server that builds them for a purpose of its own; no request of a client carries them.
 - A field with no request doesn't filter. The `withXxx(value)` shortcuts ignore `null`.
 - `isIn(null)` doesn't filter ("not provided"), but `isIn(emptyList)` filters by nothing: the query matches no rows, and `delete` deletes nothing.
@@ -401,7 +403,7 @@ Each runs 100 cases by default; `-PpropertyTries=2000` digs deeper. Mutation tes
 1. **Domain** (`:store-domain`, package `domain.<entity>`): the entity (nullable fields), the `XxxCriteria` with the filter fields and the `OrderBy`, and the `XxxRepository` interface with `ownFieldsProjection()`, `fetchById`, and the `BEAN` holder.
 2. **Schema** (`:store-scripts`): the table, the sequence, and the ordering indexes in `DBCreate`; the migration for existing databases; the seed data in `DBReset`, if applicable. Regenerate the jOOQ classes.
 3. **Server** (`:store-persistence`): the `XxxRepositoryImpl` with the `QUERY` mapping, the conditions, and the ordering; registration in `StoreRepositoryBootstrap`.
-4. **Actions**: if a screen needs it, an action in `:store-api` (a class with its contract, in the package of its subject, answering structures of its own, never the entity; added to `StoreApi.ALL`), its implementation in `:store-api-impl` (for the caller: never a user id from the request; reading only the fields its answer has; an action for some roles names them in its contract and starts with `requireRole`), and a helper in `StoreActionCalls.kt`. `StoreApiRoutes` serves it at its route with nothing more, and the OpenAPI document describes it from its contract. The presentation never reaches the repository.
+4. **Actions**: if a screen needs it, an action in `:store-api` (a class with its contract, in the package of its subject, answering structures of its own, never the entity; added to `StoreApi.ALL`), its implementation in `:store-api-impl` (for the caller: never a user id from the request; reading only the fields its answer has; an action for some roles names them in its contract and starts with `requireRole`; one whose steps share what belongs to the call makes an object for the call in its lambda, `register(XxxQuery) { action -> XxxQueryCall(this).run(action) }`, which keeps the caller and the repositories in its fields: [ADR 0163](adr/0163-an-implementation-is-made-for-each-call-in-its-lambda.md)), and a helper in `StoreActionCalls.kt`. `StoreApiRoutes` serves it at its route with nothing more, and the OpenAPI document describes it from its contract. The presentation never reaches the repository.
 5. **Tests**: an `AbstractXxxRepositoryTest` with its subclass, and the action in `StoreActionsTest` and `StoreActionsRestTest`.
 
 For read-only data (a dashboard, for example), the interface extends `ReadOnlyRepository`.

@@ -167,5 +167,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0159](0159-a-page-past-the-last-is-the-last.md) | A page past the last is the last | Accepted; amends [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) and [0155](0155-pages-count-from-1-where-a-person-reads-them.md) |
 | [0160](0160-a-sign-in-fits-in-seven-statements.md) | A sign-in fits in seven statements, and its answer greets the user read last | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) |
 | [0161](0161-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
+| [0162](0162-every-field-of-a-criteria-is-set-by-its-with.md) | Every field of a criteria is set by its `withXxx` | Accepted |
+| [0163](0163-an-implementation-is-made-for-each-call-in-its-lambda.md) | An implementation with steps is made for each call, in its lambda | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

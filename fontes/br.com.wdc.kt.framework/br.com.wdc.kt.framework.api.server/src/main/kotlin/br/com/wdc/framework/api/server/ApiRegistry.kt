@@ -76,8 +76,28 @@ class ApiContext<P : Any>(
 
 /**
  * The server's side of an action: what it does, for whom ([ApiContext.caller]). It decides who may do what for this
- * use, and reaches the repositories and services directly; it holds no state. It answers the body of the action's
- * answer, and the action makes its outcome of it.
+ * use, and reaches the repositories and services directly. It answers the body of the action's answer, and the action
+ * makes its outcome of it.
+ *
+ * The lambda runs once for each call, with that call's context, and the registry keeps nothing a call left in it. An
+ * implementation whose steps share what belongs to the call — the caller, the repositories it reaches, what it made of
+ * the request — makes an object for the call in it, which keeps those in its fields, so that no step takes them as
+ * parameters only to hand them on:
+ * ```
+ * register(ReceiptQuery) { action -> ReceiptQueryCall(this).run(action) }
+ *
+ * private class ReceiptQueryCall(context: ApiContext<StoreCaller>) {
+ *     private val userId = context.requireCaller().userId
+ *     private val purchases by lazy { PurchaseRepository.BEAN.get() }
+ *
+ *     suspend fun run(action: ReceiptQuery): Receipt {
+ *         // reads the caller's purchase of that id, in steps over the fields
+ *     }
+ * }
+ * ```
+ * The object is made where the lambda runs: a write's inside the call's transaction ([ApiInvoker]), unless the write
+ * opens its own (`ownTransactions`), so its constructor may read. It goes with the call. A short implementation stays
+ * the lambda.
  */
 typealias ApiImpl<P, A, B> = suspend ApiContext<P>.(action: A) -> B
 

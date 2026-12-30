@@ -8,6 +8,8 @@ Released versions are immutable.
 
 Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
+- `framework-api-server`: an implementation with steps is made for each call, in its lambda ([ADR 0163](docs/adr/0163-an-implementation-is-made-for-each-call-in-its-lambda.md)): `register(XxxQuery) { action -> XxxQueryCall(this).run(action) }`, the object keeping the call's caller and repositories in its fields; no API changes.
+- `framework-domain`: every field of a criteria is set by its `withXxx` ([ADR 0162](docs/adr/0162-every-field-of-a-criteria-is-set-by-its-with.md)): `withXxx { it.ge(start) }` beside `withXxx(value)`, two calls on one field joined with `AND`; no API changes.
 - `framework-domain`: a projection reads its values by a short name ([ADR 0161](docs/adr/0161-a-projection-reads-its-values-by-a-short-name.md)): `typealias PV = ProjectionValues`.
 - `framework-auth`: a sign-in fits in seven statements, and its answer greets the user read last ([ADR 0160](docs/adr/0160-a-sign-in-fits-in-seven-statements.md)): the first failure of an account counted by one `INSERT … ON CONFLICT DO NOTHING`, a new session checked against the whole user in one read (`AccessContextCache.createSession(user: AuthUser)`), no read of the user for the answer, and a challenge that does not read its nonce back (`NonceStore.generate` answers `Issued`); the challenge takes two statements.
 - `framework-domain`: a page past the last is the last ([ADR 0159](docs/adr/0159-a-page-past-the-last-is-the-last.md)): `fetchPage` answers it, and with no row at all the first, empty; `Page.page` says which.
