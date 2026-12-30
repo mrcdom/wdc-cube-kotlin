@@ -67,10 +67,137 @@ fun Messages.formatDecimalSeparator(): String = text(MessageKeys.FormatDecimalSe
 /** , */
 fun Messages.formatGroupSeparator(): String = text(MessageKeys.FormatGroupSeparator)
 
-internal fun catalogOf(language: Language): Map<String, String> = when (language) {
-    Language.EN_US -> EN_US_CATALOG
-    Language.IT_IT -> IT_IT_CATALOG
-    Language.PT_BR -> PT_BR_CATALOG
+/**
+ * The texts of this catalog: each language's in blocks of at most 4 keys, in key order, each loaded the
+ * first time a key of it is asked.
+ */
+internal object CatalogTexts {
+
+    /** The first word of the keys of this catalog: a module's namespace is none of them. */
+    val NAMESPACES: Set<String> = setOf("books", "format")
+
+    /** The text of [key] in [language] in this catalog; `null` when it has none. */
+    fun text(language: Language, key: String): String? = when (language) {
+        Language.EN_US -> EnUs.text(key)
+        Language.IT_IT -> ItIt.text(key)
+        Language.PT_BR -> PtBr.text(key)
+    }
+
+    /** The first key of each block: a key is in the last block whose first key is not after it. */
+    private val FIRST_KEYS: Array<String> = arrayOf("books.count", "books.summary", "format.groupSeparator")
+
+    /** The block [key] would be in, by the first keys. */
+    private fun blockOf(key: String): Int {
+        var low = 0
+        var high = FIRST_KEYS.size - 1
+        while (low < high) {
+            val middle = (low + high + 1) / 2
+            if (FIRST_KEYS[middle] <= key) low = middle else high = middle - 1
+        }
+        return low
+    }
+
+    /** The texts of en-US. */
+    private object EnUs {
+        fun text(key: String): String? = when (blockOf(key)) {
+            0 -> EnUs0.TEXTS[key]
+            1 -> EnUs1.TEXTS[key]
+            2 -> EnUs2.TEXTS[key]
+            else -> null
+        }
+
+        private object EnUs0 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.count" to "{n, plural, =0 {No books} one {# book} other {# books}}",
+                "books.exactOne" to "{n, plural, =1 {Just one} other {# of them}}",
+                "books.owner" to "{g, select, female {Her books} male {His books} other {Their books}}",
+                "books.plain" to "{n, plural, one {# book} other {# books}}",
+            )
+        }
+
+        private object EnUs1 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.summary" to "{g, select, female {She has {n, plural, one {# book} other {# books}}} other {They have {n, plural, one {# book} other {# books}}}}, {name}",
+                "format.date" to "MM/dd/yyyy",
+                "format.dateTime" to "MM/dd/yyyy h:mm a",
+                "format.decimalSeparator" to ".",
+            )
+        }
+
+        private object EnUs2 {
+            val TEXTS: Map<String, String> = mapOf(
+                "format.groupSeparator" to ",",
+            )
+        }
+    }
+
+    /** The texts of it-IT. */
+    private object ItIt {
+        fun text(key: String): String? = when (blockOf(key)) {
+            0 -> ItIt0.TEXTS[key]
+            1 -> ItIt1.TEXTS[key]
+            2 -> ItIt2.TEXTS[key]
+            else -> null
+        }
+
+        private object ItIt0 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.count" to "{n, plural, =0 {Nessun libro} one {# libro} many {# di libri} other {# libri}}",
+                "books.exactOne" to "{n, plural, =1 {Solo uno} other {# di loro}}",
+                "books.owner" to "{g, select, female {I suoi libri} male {I suoi libri} other {I loro libri}}",
+                "books.plain" to "{n, plural, one {# libro} other {# libri}}",
+            )
+        }
+
+        private object ItIt1 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.summary" to "{g, select, female {Ha {n, plural, one {# libro} many {# di libri} other {# libri}}} other {Hanno {n, plural, one {# libro} many {# di libri} other {# libri}}}}, {name}",
+                "format.date" to "dd/MM/yyyy",
+                "format.dateTime" to "dd/MM/yyyy HH:mm",
+                "format.decimalSeparator" to ",",
+            )
+        }
+
+        private object ItIt2 {
+            val TEXTS: Map<String, String> = mapOf(
+                "format.groupSeparator" to ".",
+            )
+        }
+    }
+
+    /** The texts of pt-BR. */
+    private object PtBr {
+        fun text(key: String): String? = when (blockOf(key)) {
+            0 -> PtBr0.TEXTS[key]
+            1 -> PtBr1.TEXTS[key]
+            2 -> PtBr2.TEXTS[key]
+            else -> null
+        }
+
+        private object PtBr0 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.count" to "{n, plural, =0 {Nenhum livro} one {# livro} many {# de livros} other {# livros}}",
+                "books.exactOne" to "{n, plural, =1 {Só um} other {# deles}}",
+                "books.owner" to "{g, select, female {Os livros dela} male {Os livros dele} other {Os livros deles}}",
+                "books.plain" to "{n, plural, one {# livro} other {# livros}}",
+            )
+        }
+
+        private object PtBr1 {
+            val TEXTS: Map<String, String> = mapOf(
+                "books.summary" to "{g, select, female {Ela tem {n, plural, one {# livro} other {# livros}}} other {Eles têm {n, plural, one {# livro} other {# livros}}}}, {name}",
+                "format.date" to "dd/MM/yyyy",
+                "format.dateTime" to "dd/MM/yyyy HH:mm",
+                "format.decimalSeparator" to ",",
+            )
+        }
+
+        private object PtBr2 {
+            val TEXTS: Map<String, String> = mapOf(
+                "format.groupSeparator" to ".",
+            )
+        }
+    }
 }
 
 /** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */
@@ -91,39 +218,3 @@ internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): S
         else -> "other"
     }
 }
-
-private val EN_US_CATALOG: Map<String, String> = mapOf(
-    "books.count" to "{n, plural, =0 {No books} one {# book} other {# books}}",
-    "books.exactOne" to "{n, plural, =1 {Just one} other {# of them}}",
-    "books.owner" to "{g, select, female {Her books} male {His books} other {Their books}}",
-    "books.plain" to "{n, plural, one {# book} other {# books}}",
-    "books.summary" to "{g, select, female {She has {n, plural, one {# book} other {# books}}} other {They have {n, plural, one {# book} other {# books}}}}, {name}",
-    "format.date" to "MM/dd/yyyy",
-    "format.dateTime" to "MM/dd/yyyy h:mm a",
-    "format.decimalSeparator" to ".",
-    "format.groupSeparator" to ",",
-)
-
-private val IT_IT_CATALOG: Map<String, String> = mapOf(
-    "books.count" to "{n, plural, =0 {Nessun libro} one {# libro} many {# di libri} other {# libri}}",
-    "books.exactOne" to "{n, plural, =1 {Solo uno} other {# di loro}}",
-    "books.owner" to "{g, select, female {I suoi libri} male {I suoi libri} other {I loro libri}}",
-    "books.plain" to "{n, plural, one {# libro} other {# libri}}",
-    "books.summary" to "{g, select, female {Ha {n, plural, one {# libro} many {# di libri} other {# libri}}} other {Hanno {n, plural, one {# libro} many {# di libri} other {# libri}}}}, {name}",
-    "format.date" to "dd/MM/yyyy",
-    "format.dateTime" to "dd/MM/yyyy HH:mm",
-    "format.decimalSeparator" to ",",
-    "format.groupSeparator" to ".",
-)
-
-private val PT_BR_CATALOG: Map<String, String> = mapOf(
-    "books.count" to "{n, plural, =0 {Nenhum livro} one {# livro} many {# de livros} other {# livros}}",
-    "books.exactOne" to "{n, plural, =1 {Só um} other {# deles}}",
-    "books.owner" to "{g, select, female {Os livros dela} male {Os livros dele} other {Os livros deles}}",
-    "books.plain" to "{n, plural, one {# livro} other {# livros}}",
-    "books.summary" to "{g, select, female {Ela tem {n, plural, one {# livro} other {# livros}}} other {Eles têm {n, plural, one {# livro} other {# livros}}}}, {name}",
-    "format.date" to "dd/MM/yyyy",
-    "format.dateTime" to "dd/MM/yyyy HH:mm",
-    "format.decimalSeparator" to ",",
-    "format.groupSeparator" to ".",
-)

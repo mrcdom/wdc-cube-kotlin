@@ -327,9 +327,9 @@ public abstract interface class br/com/wdc/framework/domain/repository/QueryAmbi
 public abstract interface class br/com/wdc/framework/domain/repository/ReadOnlyRepository {
 	public abstract fun count (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun fetch (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fetch$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun fetch (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun fetchAndCount (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fetchAndCount$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun fetchAndCount (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun fetchById (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun fetchById$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun fetchPage (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -337,9 +337,9 @@ public abstract interface class br/com/wdc/framework/domain/repository/ReadOnlyR
 }
 
 public final class br/com/wdc/framework/domain/repository/ReadOnlyRepository$DefaultImpls {
-	public static synthetic fun fetch$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun fetch (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fetchAndCount$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun fetchById$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun fetchPage (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -355,7 +355,9 @@ public abstract interface class br/com/wdc/framework/domain/repository/Repositor
 }
 
 public final class br/com/wdc/framework/domain/repository/Repository$DefaultImpls {
+	public static fun fetch (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun fetchPage (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun insert$default (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun insertOrUpdate (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -29,8 +29,8 @@ graph TD
     scripts --> indexTsx["index.tsx<br/><small>Bootstrap: theme, view registration, render</small>"]
     scripts --> theme["theme.ts<br/><small>MUI theme from the design tokens, breakpoint</small>"]
     scripts --> tokens["tokens.ts<br/><small>Design tokens, generated from :store-design<br/>(./gradlew :store-scripts:generateDesignTokens)</small>"]
-    scripts --> messages["messages.ts<br/><small>Text catalogs, generated from :store-i18n<br/>(./gradlew :store-scripts:generateMessages)</small>"]
-    scripts --> i18n["i18n.ts<br/><small>The page's Messages, from navigator.language</small>"]
+    scripts --> messages["messages.ts, messages.pt-BR.ts<br/><small>Text catalogs, generated from :store-i18n<br/>(./gradlew :store-scripts:generateMessages)</small>"]
+    scripts --> i18n["i18n.ts<br/><small>The page's Messages, from navigator.language,<br/>and its language's texts loaded before the page draws</small>"]
 
     scripts --> contract["generated/contract/<br/><small>XState and XEmitter per scope, generated from the scopes<br/>(./gradlew :store-scripts:generateViewContract)</small>"]
 

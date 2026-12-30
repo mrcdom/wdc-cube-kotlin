@@ -25,7 +25,8 @@ export default defineConfig({
     outDir: path.resolve(here, '../../remote.host/src/main/resources/META-INF/resources'),
     emptyOutDir: false,
     sourcemap: true,
-    // one bundle: the client is the whole application, its views registered at start
+    // one bundle: the client is the whole application, its views registered at start; each language's texts but the
+    // default's come in a chunk of their own, loaded before the page draws
     chunkSizeWarningLimit: 1024,
     rolldownOptions: {
       onwarn(warning, warn) {

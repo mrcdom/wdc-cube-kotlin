@@ -70,7 +70,7 @@ class ReadOnlyRepositoryTest {
         assertEquals(listOf<Long?>(3), counted.items.map { it.productId })
         assertEquals(3, counted.totalItems)
         assertFailsWith<InvalidRequestException> {
-            dashboard.fetchAndCount(SalesCriteria(), limit = RowCap.MAX_ROWS + 1)
+            dashboard.fetchAndCount(SalesCriteria(), offset = 0, limit = RowCap.MAX_ROWS + 1)
         }
     }
 
@@ -150,6 +150,6 @@ class ReadOnlyRepositoryTest {
 
         assertEquals(2, howMany(asReader, Unit))
         assertEquals(4, howMany(dashboard, SalesCriteria()))
-        assertEquals(listOf<Long?>(2), asReader.fetch(Unit, offset = 1).map { it.id })
+        assertEquals(listOf<Long?>(2), asReader.fetch(Unit, offset = 1, limit = 0).map { it.id })
     }
 }

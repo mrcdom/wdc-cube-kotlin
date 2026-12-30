@@ -175,5 +175,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) | A day and a wall-clock time bind with no zone, by the column's type | Accepted; amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) |
 | [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) |
 | [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) | Small forms settled by the review of the deviations | Accepted; amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) |
+| [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) | The review of the deviations, in the persistence and the texts | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -25,19 +25,33 @@ interface ReadOnlyRepository<E, C, K> {
     suspend fun count(criteria: C): Int
 
     /**
-     * Fetches by the criteria. `0` in [offset] or [limit] means "no skip" / "no limit" — within [RowCap]: a negative
-     * slice or a limit above the cap is refused, and so is a query without limit that would bring more rows than it.
-     *
-     * Mind the positional order: `fetch(c, 10)` skips 10 rows. To limit, name it: `fetch(c, limit = 10)`.
+     * Fetches every row the criteria match, within [RowCap]: a query that would bring more rows than the cap is
+     * refused. The same as `fetch(criteria, 0, 0)`.
      */
-    suspend fun fetch(criteria: C, offset: Int = 0, limit: Int = 0): List<E>
+    suspend fun fetch(criteria: C): List<E> = fetch(criteria, 0, 0)
+
+    /**
+     * Fetches the slice [offset]/[limit] of the rows the criteria match. `0` in [offset] or [limit] means "no skip" /
+     * "no limit" — within [RowCap]: a negative slice or a limit above the cap is refused, and so is a query without
+     * limit that would bring more rows than it.
+     *
+     * There is no form with only one of the two: in `fetch(c, 10)` the 10 could read as a skip or as a limit, so both
+     * are always given.
+     */
+    suspend fun fetch(criteria: C, offset: Int, limit: Int): List<E>
+
+    /**
+     * Every row the criteria match, as [fetch] gives them, with how many rows match in all. The same as
+     * `fetchAndCount(criteria, 0, 0)`.
+     */
+    suspend fun fetchAndCount(criteria: C): Counted<E> = fetchAndCount(criteria, 0, 0)
 
     /**
      * The slice [offset]/[limit] of the rows the criteria match, as [fetch] gives it, with how many rows match in all.
      * Here, a fetch and a count; a repository over a database answers it in one statement (`JsonQuery.fetchAndCount`
-     * of `framework-jooq`).
+     * of `framework-jooq`). As with [fetch], both numbers are always given.
      */
-    suspend fun fetchAndCount(criteria: C, offset: Int = 0, limit: Int = 0): Counted<E> {
+    suspend fun fetchAndCount(criteria: C, offset: Int, limit: Int): Counted<E> {
         RowCap.checkSlice(offset, limit)
         val items = fetch(criteria, offset, limit)
         return Counted(items, count(criteria))

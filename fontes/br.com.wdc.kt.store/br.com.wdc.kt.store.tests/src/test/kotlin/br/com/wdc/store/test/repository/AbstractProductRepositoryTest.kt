@@ -324,6 +324,14 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
+    fun insert_givesBackThePriceTheColumnKept_halfACentUp() = runBlocking {
+        val product = Product().apply { name = "Half a cent"; price = 2.675; description = "Halfway between two cents" }
+        assertTrue(repo().insert(product))
+        assertEquals(2.68, product.price)
+        assertEquals(product.price, repo().fetchById(product.id!!)!!.price)
+    }
+
+    @Test
     fun fetchImage_returnsNonNullForSeededProduct() = runBlocking {
         val image = repo().fetchImage(coffeeMaker)
         assertNotNull(image)
@@ -409,12 +417,12 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun aSliceTheRepositoryDoesNotTake_isRefused_theSameInProcessAndThroughRest() = runBlocking {
-        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = -1) }
-        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = -1) }
-        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), limit = 1001) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = -1, limit = 0) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = 0, limit = -1) }
+        assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = 0, limit = 1001) }
         assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = 0, pageSize = 0) }
         assertFailsWith<InvalidRequestException> { repo().fetchPage(byIdAsc(), page = -1, pageSize = 2) }
-        assertEquals(4, repo().fetch(byIdAsc(), limit = 1000).size)
+        assertEquals(4, repo().fetch(byIdAsc(), offset = 0, limit = 1000).size)
     }
 
     @Test
@@ -565,6 +573,26 @@ abstract class AbstractProductRepositoryTest {
         assertEquals(1, repo().delete(ProductCriteria().withProductId(keyboard.id)))
         // any field picks: which products a delete may take is the action's to say
         assertEquals(1, repo().delete(ProductCriteria().withName { it.eq("Mouse") }))
+        assertEquals(4, repo().count(ProductCriteria()))
+    }
+
+    @Test
+    fun delete_dropsTheImagesOfTheRowsItDeleted_andNoOther() = runBlocking {
+        val keyboard = Product().apply { name = "Keyboard"; price = 80.0; description = "d" }
+        val mouse = Product().apply { name = "Mouse"; price = 40.0; description = "d" }
+        repo().insert(keyboard)
+        repo().insert(mouse)
+        for (id in listOf(keyboard.id!!, mouse.id!!, ball)) {
+            ProductImageCache.put("$id", byteArrayOf(1), ProductImageCache.generation())
+        }
+        val told = mutableListOf<Long?>()
+        ProductImageCache.onChanged { told += it }.use {
+            assertEquals(2, repo().delete(ProductCriteria().withProductId { it.isIn(keyboard.id!!, mouse.id!!, Long.MAX_VALUE) }))
+        }
+        assertEquals(setOf<Long?>(keyboard.id, mouse.id), told.toSet())
+        assertNull(ProductImageCache["${keyboard.id}"])
+        assertNull(ProductImageCache["${mouse.id}"])
+        assertNotNull(ProductImageCache["$ball"])
         assertEquals(4, repo().count(ProductCriteria()))
     }
 

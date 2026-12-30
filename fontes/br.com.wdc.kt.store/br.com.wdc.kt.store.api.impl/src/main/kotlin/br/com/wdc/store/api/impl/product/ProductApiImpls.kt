@@ -53,7 +53,7 @@ object ProductApiImpls {
                 price = PV.f64
             }
             val criteria = ProductCriteria().withProjection(projection).withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z)
-            return products.fetch(criteria, limit = limit).mapNotNull { product ->
+            return products.fetch(criteria, offset = 0, limit = limit).mapNotNull { product ->
                 ProductItem(product.id ?: return@mapNotNull null, product.name.orEmpty(), product.price ?: 0.0)
             }
         }
@@ -128,7 +128,7 @@ object ProductApiImpls {
                 price = PV.f64
             }
             val criteria = ProductCriteria().withProjection(projection).withProductId { it.isIn(ids) }
-            return products.fetch(criteria, limit = ids.size).mapNotNull { product ->
+            return products.fetch(criteria, offset = 0, limit = ids.size).mapNotNull { product ->
                 ProductPrice(product.id ?: return@mapNotNull null, product.price ?: return@mapNotNull null)
             }
         }

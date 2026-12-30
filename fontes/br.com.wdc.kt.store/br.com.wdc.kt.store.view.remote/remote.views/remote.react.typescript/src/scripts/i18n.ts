@@ -1,8 +1,17 @@
-import { type CatalogMessage, languageOf, Messages } from '@root/messages'
+import { type CatalogMessage, languageOf, loadLanguage, Messages } from '@root/messages'
 import type { Message } from '@root/generated/contract/i18n/Message'
 
-/** The UI texts in the browser's language (pt-BR or, for any other, en-US), chosen once when the page loads. */
-export const messages = new Messages(languageOf(navigator.language))
+/** The browser's language (pt-BR or, for any other, en-US), chosen once when the page loads. */
+const language = languageOf(navigator.language)
+
+/** The UI texts in the browser's language. */
+export const messages = new Messages(language)
+
+/**
+ * Settles once the texts of the browser's language are here: each language but the default comes in a file of its own,
+ * and the page draws after it, so no text shows in the default language first.
+ */
+export const languageLoaded: Promise<void> = loadLanguage(language)
 
 /**
  * A presenter's message in the browser's language; `undefined` when there is none. The contract types the message

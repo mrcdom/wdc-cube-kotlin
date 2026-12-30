@@ -20,6 +20,7 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.EnProduct
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
 import org.jooq.Condition
+import org.jooq.SQLDialect
 import org.jooq.SortField
 import org.jooq.impl.DSL
 
@@ -54,15 +55,26 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     /**
      * Deletes the products the criteria picks; a product a purchase holds is refused by the database, and the delete
-     * with it.
+     * with it. The images of exactly the rows deleted go from the cache with them, by id: the route that serves them
+     * is public, and a row that starts to match the criteria while the delete runs is not deleted without its image.
      */
     override suspend fun delete(criteria: ProductCriteria): Int {
         requireFilter(criteria, "Product")
+        val dsl = dsl()
         val condition = conditions(EN_PRODUCT, criteria)
-        // a deleted product's image goes from the cache with it: the route that serves it is public
-        val ids = dsl().select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID)
-        val deleted = dsl().deleteFrom(EN_PRODUCT).where(condition).execute()
-        for (id in ids) if (id != null) imageChanged(id)
+        if (dsl.dialect().family() == SQLDialect.POSTGRES) {
+            // one statement, which the database carries out whole or not at all, and which names the rows it took
+            val deleted = dsl.deleteFrom(EN_PRODUCT).where(condition).returning(EN_PRODUCT.ID).fetch(EN_PRODUCT.ID)
+            for (id in deleted) if (id != null) imageChanged(id)
+            return deleted.size
+        }
+        // H2 has no DELETE … RETURNING of its own (jOOQ makes one of a select over the delete): the keys are read first,
+        // and only the rows of those keys are deleted, by a plain DELETE that a reference refuses whole
+        val ids = dsl.select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID).filterNotNull()
+        if (ids.isEmpty()) return 0
+        val deleted = dsl.deleteFrom(EN_PRODUCT).where(EN_PRODUCT.ID.`in`(ids)).execute()
+        // a key another delete took meanwhile left the cache with that delete: dropping it again is harmless
+        if (deleted > 0) for (id in ids) imageChanged(id)
         return deleted
     }
 

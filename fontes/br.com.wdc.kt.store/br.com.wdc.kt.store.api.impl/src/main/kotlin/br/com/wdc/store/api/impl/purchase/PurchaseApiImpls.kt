@@ -98,7 +98,7 @@ object PurchaseApiImpls {
                 .withPurchaseId(action.purchaseId)
                 .withUserId(userId)
                 .withProjection(projection())
-            val purchase = purchases.fetch(criteria, limit = 1).firstOrNull()
+            val purchase = purchases.fetch(criteria, 0, 1).firstOrNull()
                 ?: throw ApiException(PurchaseStructs.Error.NOT_FOUND)
             val lines = purchase.items.orEmpty()
                 .map { ReceiptLine(it.id ?: 0L, it.product?.name, it.price ?: 0.0, it.amount ?: 0) }

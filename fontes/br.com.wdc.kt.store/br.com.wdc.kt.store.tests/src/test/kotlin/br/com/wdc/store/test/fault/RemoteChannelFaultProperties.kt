@@ -153,7 +153,7 @@ class RemoteChannelFaultProperties {
                 Arb.boolean(),
             ) { drops, quantity, lateMillis, sawAnswers ->
                 errors.take()
-                val productId = ProductRepository.BEAN.get().fetch(ProductCriteria(), limit = 1).first().id
+                val productId = ProductRepository.BEAN.get().fetch(ProductCriteria(), 0, 1).first().id
                 val purchasesBefore = PurchaseRepository.BEAN.get().fetch(PurchaseCriteria()).mapNotNull { it.id }.toSet()
                 val story = ArrayList<String>()
 

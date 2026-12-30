@@ -1,3 +1,23 @@
+/**
+ * Loads the texts of a language, once: until they come, its keys show in the default language's text. A client awaits
+ * its language before it draws.
+ */
+export async function loadLanguage(language: Language): Promise<void> {
+  if (TEXTS[language]) return
+  const load = LOADERS[language]
+  if (load) TEXTS[language] = (await load()).default
+}
+
+/** Whether the texts of a language are here: the default's always are. */
+export function isLoaded(language: Language): boolean {
+  return TEXTS[language] !== undefined
+}
+
+/** Gives the texts of a language at once, as its file has them: for a test, or a page that has them already. */
+export function addTexts(language: Language, texts: Record<string, string>): void {
+  TEXTS[language] = texts
+}
+
 /** The language of a browser's tag (`pt-BR`, `pt`): the same tag, else the same language, else the default. */
 export function languageOf(tag: string | null | undefined): Language {
   if (!tag) return DEFAULT_LANGUAGE
@@ -26,7 +46,7 @@ export type MessageArg = string | number | CatalogMessage | null | undefined
  * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
  * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
  * does not read as its type shows as it is; a placeholder without an argument stays as it is; an argument given as
- * `null` shows as nothing.
+ * `null` shows as nothing. A language whose texts are not loaded yet ([loadLanguage]) shows the default language's.
  */
 export class Messages {
   // a field and an assignment, not a parameter property: Node runs this file by stripping its types
@@ -37,7 +57,7 @@ export class Messages {
   }
 
   private raw(key: string): string {
-    return (CATALOGS[this.language] as Record<string, string>)[key] ?? (CATALOGS[DEFAULT_LANGUAGE] as Record<string, string>)[key] ?? key
+    return TEXTS[this.language]?.[key] ?? TEXTS[DEFAULT_LANGUAGE]?.[key] ?? key
   }
 
   text(key: MessageKey | string, args: Record<string, MessageArg> = {}): string {

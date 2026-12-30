@@ -35,9 +35,11 @@ final enum class br.com.wdc.framework.domain.criteria/Operator : kotlin/Enum<br.
 abstract interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wdc.framework.domain.repository/ReadOnlyRepository { // br.com.wdc.framework.domain.repository/ReadOnlyRepository|null[0]
     abstract fun ownFieldsProjection(): #A // br.com.wdc.framework.domain.repository/ReadOnlyRepository.ownFieldsProjection|ownFieldsProjection(){}[0]
     abstract suspend fun count(#B): kotlin/Int // br.com.wdc.framework.domain.repository/ReadOnlyRepository.count|count(1:1){}[0]
-    abstract suspend fun fetch(#B, kotlin/Int = ..., kotlin/Int = ...): kotlin.collections/List<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetch|fetch(1:1;kotlin.Int;kotlin.Int){}[0]
+    abstract suspend fun fetch(#B, kotlin/Int, kotlin/Int): kotlin.collections/List<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetch|fetch(1:1;kotlin.Int;kotlin.Int){}[0]
     abstract suspend fun fetchById(#C, #A? = ...): #A? // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchById|fetchById(1:2;1:0?){}[0]
-    open suspend fun fetchAndCount(#B, kotlin/Int = ..., kotlin/Int = ...): br.com.wdc.framework.domain.pagination/Counted<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchAndCount|fetchAndCount(1:1;kotlin.Int;kotlin.Int){}[0]
+    open suspend fun fetch(#B): kotlin.collections/List<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetch|fetch(1:1){}[0]
+    open suspend fun fetchAndCount(#B): br.com.wdc.framework.domain.pagination/Counted<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchAndCount|fetchAndCount(1:1){}[0]
+    open suspend fun fetchAndCount(#B, kotlin/Int, kotlin/Int): br.com.wdc.framework.domain.pagination/Counted<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchAndCount|fetchAndCount(1:1;kotlin.Int;kotlin.Int){}[0]
     open suspend fun fetchPage(#B, kotlin/Int, kotlin/Int): br.com.wdc.framework.domain.pagination/Page<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchPage|fetchPage(1:1;kotlin.Int;kotlin.Int){}[0]
 }
 

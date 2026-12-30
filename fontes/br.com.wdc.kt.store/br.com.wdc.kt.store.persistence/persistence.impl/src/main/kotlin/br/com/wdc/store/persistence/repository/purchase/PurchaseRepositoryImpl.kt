@@ -35,7 +35,9 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
     /**
      * Inserts the purchase and, if it went in, the items it carries (each with the item's default projection). A
-     * purchase without a date is dated now, when it is recorded: the date written goes into the projection too.
+     * purchase without a date is dated now, when it is recorded: the date written goes into the projection too. The
+     * mapping's insert reads the row back, so the bean carries the date as the column keeps it (cut to the
+     * microsecond), as a read of the row would give it, the same as [insertForCheckout].
      */
     override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
         if (bean.id == null) bean.id = dsl().nextval(SQ_PURCHASE)

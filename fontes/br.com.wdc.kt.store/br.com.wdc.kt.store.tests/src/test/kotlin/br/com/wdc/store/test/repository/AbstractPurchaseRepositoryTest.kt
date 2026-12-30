@@ -164,6 +164,30 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
+    fun insert_withoutADate_givesBackTheInstantTheColumnKeeps() = runBlocking {
+        val purchase = Purchase()
+        purchase.user = User()
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
+
+        assertTrue(repo().insert(purchase))
+        val fetched = repo().fetchById(purchase.id!!, purchaseProjectionWithUser())
+        assertEquals(fetched!!.buyDate, purchase.buyDate, "to the microsecond, as the row is read back")
+        assertEquals(0, purchase.buyDate!!.nanosecondsOfSecond % 1000)
+    }
+
+    @Test
+    fun insert_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runBlocking {
+        val purchase = Purchase()
+        purchase.user = User()
+        purchase.user!!.id = DBReset.JOHN_DOE_ID
+        purchase.buyDate = Instant.parse("2026-12-24T10:15:30.123456789Z")
+
+        assertTrue(repo().insert(purchase))
+        assertEquals(Instant.parse("2026-12-24T10:15:30.123456Z"), purchase.buyDate)
+        assertEquals(purchase.buyDate, repo().fetchById(purchase.id!!, purchaseProjectionWithUser())!!.buyDate)
+    }
+
+    @Test
     fun insertForCheckout_withoutADate_givesBackTheInstantTheColumnKeeps() = runBlocking {
         val purchase = Purchase()
         purchase.user = User()

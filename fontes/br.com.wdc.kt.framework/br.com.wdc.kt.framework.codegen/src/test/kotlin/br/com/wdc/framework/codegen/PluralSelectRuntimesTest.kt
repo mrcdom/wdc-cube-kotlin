@@ -10,6 +10,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -24,12 +26,24 @@ class PluralSelectRuntimesTest {
     data class Case(val language: String, val key: String, val args: Map<String, String>, val expected: String)
 
     companion object {
-        /** The generator's configuration for the test catalog, from the module's folder (where the tests run). */
+        /**
+         * The generator's configuration for the test catalog, from the module's folder (where the tests run): blocks of
+         * four keys, so its nine keys span three blocks in each language.
+         */
         fun config(base: Path = Path.of("")): GenerateMessages.Config = GenerateMessages.Config(base)
             .withCatalog(Path.of("src/test/catalog"))
             .withPrefix("Books")
             .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/books"), "br.com.wdc.framework.codegen.books")
+            .withBlockKeys(4)
             .withCommand("the test catalog's generation (PluralSelectRuntimesTest.config)")
+
+        /** The generator's configuration for the test catalog's module, `shelf` (`src/test/catalog-shelf`). */
+        fun shelfConfig(base: Path = Path.of("")): GenerateMessages.Config = GenerateMessages.Config(base)
+            .withCatalog(Path.of("src/test/catalog-shelf"))
+            .withPrefix("Shelf")
+            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/books/shelf"), "br.com.wdc.framework.codegen.books.shelf")
+            .withModuleOf("br.com.wdc.framework.codegen.books", "shelf")
+            .withCommand("the test module catalog's generation (PluralSelectRuntimesTest.shelfConfig)")
 
         private val CASES = ArrayList<Case>()
 
@@ -85,6 +99,7 @@ class PluralSelectRuntimesTest {
     @Test
     fun theCommittedKotlinRuntime_isWhatTheGeneratorWrites() {
         GenerateMessages.render(config()).assertFresh()
+        GenerateMessages.render(shelfConfig()).assertFresh()
     }
 
     @Test
@@ -104,18 +119,44 @@ class PluralSelectRuntimesTest {
     fun typeScript_showsEachCase(@TempDir dir: Path) {
         val node = tool("node", "/opt/homebrew/bin/node")
         assumeTrue(node != null, "node is not installed")
-        GeneratedFiles.write(dir.resolve("messages.ts"), GenerateMessages.render(config().withTypeScript(dir.resolve("messages.ts"))).content("messages.ts"))
+        writeTypeScript(dir)
         Files.writeString(dir.resolve("cases.json"), Gson().toJson(CASES))
         Files.writeString(
             dir.resolve("run.ts"),
             """
             import { readFileSync } from "node:fs"
-            import { Messages, languageOf } from "./messages.ts"
+            import { Messages, addTexts, isLoaded, languageOf } from "./messages.ts"
+            import ptBR from "./messages.pt-BR.ts"
+            import itIT from "./messages.it-IT.ts"
+            // what a client loads before it draws
+            if (!isLoaded("en-US") || isLoaded("pt-BR")) throw new Error("only the default language is there at first")
+            addTexts("pt-BR", ptBR)
+            addTexts("it-IT", itIT)
             const cases = JSON.parse(readFileSync(process.argv[2], "utf8"))
             console.log(JSON.stringify(cases.map((c: any) => new Messages(languageOf(c.language)).text(c.key, c.args))))
             """.trimIndent(),
         )
         assertShown(run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dir.resolve("run.ts").toString(), dir.resolve("cases.json").toString()))
+    }
+
+    @Test
+    fun typeScript_keepsEachLanguageButTheDefault_inAFileOfItsOwn() {
+        val files = GenerateMessages.render(config().withTypeScript(Path.of("web/messages.ts"))).files
+        assertEquals(
+            listOf("web/messages.ts", "web/messages.it-IT.ts", "web/messages.pt-BR.ts").map(Path::of),
+            files.keys.filter { it.startsWith("web") },
+        )
+        val main = files.getValue(Path.of("web/messages.ts"))
+        assertTrue("'books.count': '{n, plural, =0 {No books}" in main)
+        assertFalse("Nenhum livro" in main, "the other languages' texts are in their files")
+        assertTrue("'pt-BR': () => import('./messages.pt-BR')" in main)
+        assertTrue("Nenhum livro" in files.getValue(Path.of("web/messages.pt-BR.ts")))
+    }
+
+    /** The TypeScript of the test catalog in [dir]: `messages.ts` and a file for each language but the default. */
+    private fun writeTypeScript(dir: Path) {
+        val files = GenerateMessages.render(config().withTypeScript(dir.resolve("messages.ts"))).files
+        for ((path, content) in files) if (path.startsWith(dir)) GeneratedFiles.write(path, content)
     }
 
     /** Tags as platforms and browsers give them, and the catalog's language each matches. */
@@ -134,9 +175,7 @@ class PluralSelectRuntimesTest {
     fun typeScript_matchesATag_asTheKotlinDoes(@TempDir dir: Path) {
         val node = tool("node", "/opt/homebrew/bin/node")
         assumeTrue(node != null, "node is not installed")
-        val messages = dir.resolve("messages.ts")
-        val generated = GenerateMessages.render(config().withTypeScript(messages)).content("messages.ts")
-        GeneratedFiles.write(messages, generated)
+        writeTypeScript(dir)
         Files.writeString(dir.resolve("tags.json"), Gson().toJson(TAGS.map { it.first }))
         Files.writeString(
             dir.resolve("run.ts"),

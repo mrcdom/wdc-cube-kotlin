@@ -198,6 +198,31 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun setIf_leavesTheColumnAsItIs_forAValueItsPredicateRefuses() {
+        val blank = columns(stored().apply { name = " " }, stored())
+        assertFalse(blank.setIf(TITLE.NAME, Title::name) { !it.isNullOrBlank() })
+        assertFalse(blank.execute(TITLE.ID.eq(1L)))
+        assertTrue(updates.isEmpty())
+        assertEquals("Dawn", row()[TITLE.NAME])
+
+        // the conversion runs only for a value the predicate takes
+        val converted = mutableListOf<String?>()
+        val renamed = columns(stored().apply { name = "Dusk" }, stored())
+        val set = renamed.setIf(TITLE.NAME, Title::name, { !it.isNullOrBlank() }) { name ->
+            converted += name
+            name?.uppercase()
+        }
+        assertTrue(set)
+        assertTrue(renamed.execute(TITLE.ID.eq(1L)))
+        assertEquals(listOf<String?>("Dusk"), converted)
+        assertEquals("DUSK", row()[TITLE.NAME])
+
+        // a field that did not change is not even shown to the predicate
+        val unchanged = columns(stored(), stored())
+        assertFalse(unchanged.setIf(TITLE.NAME, Title::name) { error("not asked: the field did not change") })
+    }
+
+    @Test
     fun setAll_writesOneFieldInSeveralColumns() {
         val columns = columns(stored().apply { name = "Dusk" }, stored())
         assertTrue(columns.setAll(Title::name) { mapOf(TITLE.NAME to it, TITLE.NAME_PT to it?.let { n -> "$n (pt)" }) })
@@ -325,6 +350,12 @@ class ChangedColumnsRuleTest {
     private fun bytesChanged(newBean: Picture, oldBean: Picture?) =
         ChangedColumns(dsl, TITLE, newBean, oldBean, Picture(ByteArray(0))).changed(Picture::bytes)
 
+    /** A field of any array type: codes, flags, a nested table. */
+    private class AnyArray(var value: Any? = null)
+
+    private fun arrayChanged(newValue: Any?, oldValue: Any?) =
+        ChangedColumns(dsl, TITLE, AnyArray(newValue), AnyArray(oldValue), AnyArray(arrayOf<Any>())).changed(AnyArray::value)
+
     @Test
     fun bytes_areComparedByContent() {
         // two reads of the same image are two arrays: equal content is no change
@@ -333,6 +364,23 @@ class ChangedColumnsRuleTest {
         assertTrue(bytesChanged(Picture(byteArrayOf(1, 2, 3)), Picture(null)))
         assertTrue(bytesChanged(Picture(null), Picture(byteArrayOf(1, 2, 3))))
         assertFalse(bytesChanged(Picture(null), Picture(null)))
+    }
+
+    @Test
+    fun anArrayOfAnyType_isComparedByContent_nestedOnesToo() {
+        assertFalse(arrayChanged(intArrayOf(1, 2), intArrayOf(1, 2)))
+        assertTrue(arrayChanged(intArrayOf(1, 2), intArrayOf(2, 1)))
+        assertFalse(arrayChanged(longArrayOf(7), longArrayOf(7)))
+        assertFalse(arrayChanged(booleanArrayOf(true, false), booleanArrayOf(true, false)))
+        assertFalse(arrayChanged(charArrayOf('a'), charArrayOf('a')))
+        assertFalse(arrayChanged(doubleArrayOf(0.5), doubleArrayOf(0.5)))
+        assertFalse(arrayChanged(arrayOf("a", "b"), arrayOf("a", "b")))
+        assertTrue(arrayChanged(arrayOf("a", "b"), arrayOf("a", "c")))
+        assertFalse(arrayChanged(arrayOf<Any>(intArrayOf(1), arrayOf("x")), arrayOf<Any>(intArrayOf(1), arrayOf("x"))))
+        assertTrue(arrayChanged(arrayOf(intArrayOf(1)), arrayOf(intArrayOf(2))))
+        // the same content in arrays of different types is a change
+        assertTrue(arrayChanged(intArrayOf(1), longArrayOf(1)))
+        assertTrue(arrayChanged(intArrayOf(1), null))
     }
 
     @Test

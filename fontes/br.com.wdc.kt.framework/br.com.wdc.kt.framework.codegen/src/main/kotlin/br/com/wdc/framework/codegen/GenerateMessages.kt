@@ -28,15 +28,24 @@ import kotlin.streams.toList
  * reads ([FORMAT_KEYS]); a key is dotted camelCase words, and two keys can't make the same Kotlin name ([check]).
  *
  * It writes, each target optional:
- * - the Kotlin texts, in their package: `Messages.kt`, the runtime ([`Messages`], `CatalogMessage`, `MessageArgs`),
- *   and `<Prefix>Messages.kt`, the languages (`Language`: `of(tag)` the exact tag, `match(tag)` the catalog's language
- *   for any tag), each language's catalog, its plural rules, the keys (`MessageKeys`) and one typed accessor per key on
- *   `Messages`, with a parameter per placeholder (a plural a `Number`, a select a `String`);
+ * - the Kotlin texts, in their package: `Messages.kt`, the runtime ([`Messages`], `CatalogMessage`, `MessageArgs`,
+ *   `MessageCatalog`), and `<Prefix>Messages.kt`, the languages (`Language`: `of(tag)` the exact tag, `match(tag)` the
+ *   catalog's language for any tag), each language's texts, its plural rules, the keys (`MessageKeys`) and one typed
+ *   accessor per key on `Messages`, with a parameter per placeholder (a plural a `Number`, a select a `String`);
  * - the Kotlin factories, `<Prefix>MessageFactories.kt`: one factory per key on the application's `Message.Companion`,
  *   in its package (`Message(key, args)`), typed like the accessors, so a missing or misspelled argument does not
  *   compile;
- * - the TypeScript texts: the same, with the runtime, in one file; the languages are a `const` object and a type of one
- *   name (`Language.PT_BR`, whose value is the tag `'pt-BR'`), with `LANGUAGES` and `DEFAULT_LANGUAGE`.
+ * - the TypeScript texts: the same, with the runtime, in one file, and each language but the default in a file of its
+ *   own beside it (`messages.pt-BR.ts`), loaded by `loadLanguage(language)`, which a client awaits before it draws;
+ *   the languages are a `const` object and a type of one name (`Language.PT_BR`, whose value is the tag `'pt-BR'`),
+ *   with `LANGUAGES` and `DEFAULT_LANGUAGE`.
+ *
+ * The Kotlin texts keep each language's texts in nested objects of at most [BLOCK_KEYS] keys, in key order, each
+ * loaded the first time a key of it is asked, so no generated initializer grows with the catalog (a JVM method holds
+ * at most 64 KB of code). A catalog takes at most [MAX_KEYS] keys; a larger application splits its texts into module
+ * catalogs ([Config.withModuleOf]), whose Kotlin texts the application's `Messages` finds once each is added to it at
+ * start (`Messages.add(<Prefix>Catalog)`), and whose texts the TypeScript carries with the application's
+ * ([Config.withModule]).
  *
  * ```
  * val config = GenerateMessages.Config(base)
@@ -52,6 +61,16 @@ object GenerateMessages {
     /** The types a placeholder declares after its name; none is a text. */
     val TYPES = listOf("number", "date", "datetime", "message", "plural", "select")
 
+    /**
+     * The most keys a catalog takes: its keys are one object of constants and its accessors one file, and a JVM class
+     * holds at most 65,535 constants. A larger application splits its texts into module catalogs
+     * ([Config.withModuleOf]).
+     */
+    const val MAX_KEYS = 10_000
+
+    /** The keys of one block of texts: each language's texts go in objects of at most this many keys. */
+    const val BLOCK_KEYS = 256
+
     /** The keys the formatting reads. */
     val FORMAT_KEYS = listOf("format.groupSeparator", "format.decimalSeparator", "format.date", "format.dateTime")
 
@@ -62,6 +81,9 @@ object GenerateMessages {
 
     /** A language tag: letters and digits, the first a letter, parts joined by `-` or `_` (`en-US`, `pt-BR`, `pt`). */
     private val TAG = Regex("[A-Za-z][A-Za-z0-9]*([-_][A-Za-z0-9]+)*")
+
+    /** A module's namespace: one camelCase word, the first word of every key of its catalog. */
+    private val NAMESPACE = Regex("[a-z][A-Za-z0-9]*")
 
     /** What the generator reads and where it writes, each path from [base]; every target is optional. */
     class Config(base: Path) {
@@ -76,6 +98,10 @@ object GenerateMessages {
         var factories: Path? = null; private set
         var factoriesPackage: String? = null; private set
         val typeScript = ArrayList<Path>()
+        var rootPackage: String? = null; private set
+        var namespace: String? = null; private set
+        val modules = LinkedHashMap<String, Path>()
+        internal var blockKeys: Int = BLOCK_KEYS; private set
 
         /** The catalog: a folder with one folder per language. */
         fun withCatalog(folder: Path) = apply { catalog = folder }
@@ -106,28 +132,100 @@ object GenerateMessages {
             factoriesPackage = kotlinPackage
         }
 
-        /** A TypeScript file, with the runtime. */
+        /** A TypeScript file, with the runtime; each language but the default goes in a file of its own beside it. */
         fun withTypeScript(file: Path) = apply { typeScript.add(file) }
+
+        /**
+         * Makes this the catalog of a module of the application: its keys all start with [namespace] and a dot, its
+         * Kotlin texts hold only its keys (`<Prefix>MessageKeys`), their accessors on the application's `Messages`, and
+         * their texts, offered to the application's texts, in [rootPackage], by `<Prefix>Catalog`, which the
+         * application adds at start (`Messages.add(<Prefix>Catalog)`). The runtime, the languages, the formatting and
+         * its keys, and the TypeScript stay the application's catalog's ([withModule]).
+         */
+        fun withModuleOf(rootPackage: String, namespace: String) = apply {
+            this.rootPackage = rootPackage
+            this.namespace = namespace
+        }
+
+        /**
+         * A module's catalog, under [namespace], whose texts the TypeScript carries with the application's: a client
+         * sees one catalog.
+         */
+        fun withModule(namespace: String, catalog: Path) = apply { modules[namespace] = catalog }
+
+        /** Blocks of [keys] keys instead of [BLOCK_KEYS]: a small catalog of the tests then spans several blocks. */
+        internal fun withBlockKeys(keys: Int) = apply {
+            require(keys > 0) { "A block holds at least one key" }
+            blockKeys = keys
+        }
     }
 
     /** Every file of the configured targets, by its path from the configuration's base. */
     fun render(config: Config): GeneratedFiles {
         val catalogs = read(config)
-        val problems = check(catalogs, config.defaultLanguage)
+        val namespace = config.namespace
+        val problems = problems(catalogs, config.defaultLanguage, formatKeys = namespace == null)
         require(problems.isEmpty()) { "The catalogs disagree:\n" + problems.joinToString("\n") }
+        val keys = catalogs.getValue(config.defaultLanguage).keys
+        require(keys.size <= MAX_KEYS) {
+            "The catalog ${config.label} has ${keys.size} keys, and a catalog takes at most $MAX_KEYS: split its texts " +
+                "into module catalogs (Config.withModuleOf)"
+        }
+        if (namespace != null) {
+            checkModule(namespace, keys, config.label)
+            require(config.typeScript.isEmpty() && config.modules.isEmpty()) {
+                "A module's texts reach the TypeScript through the application's catalog (Config.withModule): ${config.label}"
+            }
+        }
         val writer = Writer(config, catalogs)
         val out = LinkedHashMap<Path, String>()
         config.kotlin?.let { folder ->
-            out[folder.resolve("Messages.kt")] = writer.runtime()
+            // a module's texts run in the application's runtime
+            if (namespace == null) out[folder.resolve("Messages.kt")] = writer.runtime()
             out[folder.resolve("${config.prefix}Messages.kt")] = writer.kotlin()
         }
         config.factories?.let { folder ->
             check(config.kotlin != null) { "The factories need the Kotlin texts" }
             out[folder.resolve("${config.prefix}MessageFactories.kt")] = writer.factories()
         }
-        for (file in config.typeScript) out[file] = writer.typeScript()
+        if (config.typeScript.isNotEmpty()) {
+            val whole = withModules(config, catalogs)
+            for (file in config.typeScript) out += Writer(config, whole).typeScript(file)
+        }
         return GeneratedFiles(config.command, config.base, out)
     }
+
+    /** A module's namespace is one camelCase word, and every key of its catalog starts with it and a dot. */
+    private fun checkModule(namespace: String, keys: Collection<String>, label: String) {
+        require(NAMESPACE.matches(namespace)) { "A module's namespace is one camelCase word: $namespace" }
+        keys.firstOrNull { !it.startsWith("$namespace.") }?.let { key ->
+            throw IllegalArgumentException("The key $key of $label is not under its module's namespace, $namespace.")
+        }
+    }
+
+    /** The application's catalogs with the texts of its modules, each under its namespace, for the TypeScript. */
+    private fun withModules(config: Config, catalogs: Map<String, Map<String, String>>): Map<String, Map<String, String>> {
+        if (config.modules.isEmpty()) return catalogs
+        val whole = catalogs.mapValuesTo(LinkedHashMap()) { (_, texts) -> texts.toSortedMap() }
+        val namespaces = namespaces(catalogs.getValue(config.defaultLanguage).keys)
+        for ((namespace, folder) in config.modules) {
+            val dir = config.base.resolve(folder)
+            val texts = read(dir, config.defaultLanguage)
+            val problems = problems(texts, config.defaultLanguage, formatKeys = false)
+            require(problems.isEmpty()) { "The catalogs of the module $namespace disagree:\n" + problems.joinToString("\n") }
+            checkModule(namespace, texts.getValue(config.defaultLanguage).keys, dir.toString())
+            require(namespace !in namespaces) { "The namespace $namespace of the module $dir is the application's catalog's too" }
+            require(catalogs.keys.containsAll(texts.keys)) {
+                "The module $dir has the languages ${texts.keys}, and the application's catalog only ${catalogs.keys}"
+            }
+            // a language of the application that the module lacks shows the module's keys in the default language
+            texts.forEach { (tag, entries) -> whole.getValue(tag).putAll(entries) }
+        }
+        return whole
+    }
+
+    /** The first word of each key. */
+    private fun namespaces(keys: Collection<String>): Set<String> = keys.mapTo(sortedSetOf()) { it.substringBefore('.') }
 
     /** The catalogs of the configuration, by language tag, the default first; each sorted by key. */
     fun read(config: Config): Map<String, Map<String, String>> =
@@ -162,7 +260,11 @@ object GenerateMessages {
      * two keys that make the same Kotlin name, a tag that is not a language tag, or two tags that make the same
      * constant (`pt-BR` and `pt_BR` both make `PT_BR`).
      */
-    fun check(catalogs: Map<String, Map<String, String>>, defaultLanguage: String = "en-US"): List<String> {
+    fun check(catalogs: Map<String, Map<String, String>>, defaultLanguage: String = "en-US"): List<String> =
+        problems(catalogs, defaultLanguage, formatKeys = true)
+
+    /** [check]'s problems; the format keys are asked only of an application's catalog ([formatKeys]), not a module's. */
+    private fun problems(catalogs: Map<String, Map<String, String>>, defaultLanguage: String, formatKeys: Boolean): List<String> {
         val reference = catalogs.getValue(defaultLanguage)
         val problems = ArrayList<String>()
         val parsed = catalogs.mapValues { (tag, catalog) ->
@@ -192,7 +294,7 @@ object GenerateMessages {
                 if (actual != expected) problems += "$tag: $key has ${show(actual)}, $defaultLanguage has ${show(expected)}"
             }
         }
-        FORMAT_KEYS.filter { it !in reference }.forEach { problems += "$defaultLanguage: missing $it, which the formatting reads" }
+        if (formatKeys) FORMAT_KEYS.filter { it !in reference }.forEach { problems += "$defaultLanguage: missing $it, which the formatting reads" }
         // a key is dotted camelCase words: each word is a part of the accessor's name
         reference.keys.filterNot { KEY.matches(it) }.forEach { problems += "$it is not dotted camelCase words" }
         // `a.bC` and `aB.c` would make the same accessor
@@ -313,11 +415,24 @@ object GenerateMessages {
         checkNotNull(GenerateMessages::class.java.getResourceAsStream(name)) { "The template $name is missing" }
             .use { it.readBytes().decodeToString() }
 
+    /** `pt-BR` → `PtBr`, `es-419` → `Es419`: the start of the names of a language's blocks. */
+    private fun blockName(tag: String): String =
+        tag.split('-', '_').joinToString("") { part -> part.lowercase().replaceFirstChar { it.uppercase() } }
+
     private class Writer(private val config: Config, private val catalogs: Map<String, Map<String, String>>) {
 
         private val notice = "Generated from ${config.label} by ${config.command}: do not edit."
         private val reference = catalogs.getValue(config.defaultLanguage)
         private val placeholders = reference.mapValues { placeholders(it.value) }
+
+        /** Whether these are a module's texts ([Config.withModuleOf]). */
+        private val module = config.namespace != null
+
+        /** The package of the runtime: the application's, for a module's texts. */
+        private val runtimePackage = config.rootPackage ?: config.kotlinPackage
+
+        /** The object of the keys: `MessageKeys`, and `<Prefix>MessageKeys` for a module's, beside the application's. */
+        private val keysObject = if (module) "${config.prefix}MessageKeys" else "MessageKeys"
 
         /** The type of a parameter for a placeholder, in the accessors of `Messages`. */
         private fun accessorType(type: String): String = when (type) {
@@ -350,12 +465,36 @@ object GenerateMessages {
             appendLine("// $notice")
             appendLine("package ${config.kotlinPackage}")
             appendLine()
-            val imports = listOfNotNull(
-                "kotlin.time.Instant".takeIf { uses("datetime") },
-                "kotlinx.datetime.LocalDate".takeIf { uses("date") },
-            )
+            val imports = sortedSetOf<String>()
+            if (uses("datetime")) imports += "kotlin.time.Instant"
+            if (uses("date")) imports += "kotlinx.datetime.LocalDate"
+            if (module && config.rootPackage != config.kotlinPackage) {
+                imports += "$runtimePackage.MessageCatalog"
+                imports += "$runtimePackage.Messages"
+                if (uses("message")) imports += "$runtimePackage.CatalogMessage"
+            }
             for (import in imports) appendLine("import $import")
             if (imports.isNotEmpty()) appendLine()
+            if (!module) languages()
+            appendLine(if (module) "/** The keys of the module ${config.namespace}'s catalogs. */" else "/** The keys of the catalogs. */")
+            appendLine("object $keysObject {")
+            for (key in reference.keys) appendLine("    const val ${constant(key)} = \"$key\"")
+            appendLine("}")
+            for (key in reference.keys) {
+                val params = placeholders.getValue(key)
+                appendLine()
+                appendLine("/** ${doc(reference.getValue(key))} */")
+                val signature = params.entries.joinToString(", ") { (name, type) -> "$name: ${accessorType(type)}" }
+                val args = params.keys.joinToString(", ") { "\"$it\" to $it" }
+                val call = if (params.isEmpty()) "text($keysObject.${constant(key)})" else "text($keysObject.${constant(key)}, $args)"
+                appendLine("fun Messages.${accessor(key)}($signature): String = $call")
+            }
+            appendLine()
+            if (module) moduleCatalog() else ownTexts()
+        }
+
+        /** The languages, as an enum class with `Default`, `of(tag)` and `match(tag)`. */
+        private fun StringBuilder.languages() {
             appendLine("/** The languages of the catalogs. [Default] is ${config.defaultLanguage}. */")
             appendLine("enum class Language(val tag: String) {")
             for (tag in catalogs.keys) appendLine("    ${enumName(tag)}(\"$tag\"),")
@@ -380,22 +519,27 @@ object GenerateMessages {
             appendLine("    }")
             appendLine("}")
             appendLine()
-            appendLine("/** The keys of the catalogs. */")
-            appendLine("object MessageKeys {")
-            for (key in reference.keys) appendLine("    const val ${constant(key)} = \"$key\"")
-            appendLine("}")
-            for (key in reference.keys) {
-                val params = placeholders.getValue(key)
-                appendLine()
-                appendLine("/** ${doc(reference.getValue(key))} */")
-                val signature = params.entries.joinToString(", ") { (name, type) -> "$name: ${accessorType(type)}" }
-                val args = params.keys.joinToString(", ") { "\"$it\" to $it" }
-                val call = if (params.isEmpty()) "text(MessageKeys.${constant(key)})" else "text(MessageKeys.${constant(key)}, $args)"
-                appendLine("fun Messages.${accessor(key)}($signature): String = $call")
-            }
+        }
+
+        /**
+         * The application's own texts, which the runtime reads: `CatalogTexts` (the namespaces of the keys, and the text
+         * of a key in a language), and the plural rules of each language.
+         */
+        private fun StringBuilder.ownTexts() {
+            appendLine("/**")
+            appendLine(" * The texts of this catalog: each language's in blocks of at most ${config.blockKeys} keys, in key order, each loaded the")
+            appendLine(" * first time a key of it is asked.")
+            appendLine(" */")
+            appendLine("internal object CatalogTexts {")
             appendLine()
-            appendLine("internal fun catalogOf(language: Language): Map<String, String> = when (language) {")
-            for (tag in catalogs.keys) appendLine("    Language.${enumName(tag)} -> ${enumName(tag)}_CATALOG")
+            appendLine("    /** The first word of the keys of this catalog: a module's namespace is none of them. */")
+            appendLine("    val NAMESPACES: Set<String> = setOf(${namespaces(reference.keys).joinToString(", ") { "\"$it\"" }})")
+            appendLine()
+            appendLine("    /** The text of [key] in [language] in this catalog; `null` when it has none. */")
+            appendLine("    fun text(language: Language, key: String): String? = when (language) {")
+            for (tag in catalogs.keys) appendLine("        Language.${enumName(tag)} -> ${blockName(tag)}.text(key)")
+            appendLine("    }")
+            blocks("    ")
             appendLine("}")
             appendLine()
             appendLine("/** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */")
@@ -413,11 +557,69 @@ object GenerateMessages {
                 appendLine("    }")
             }
             appendLine("}")
+        }
+
+        /** A module's texts, as the `MessageCatalog` the application adds at start. */
+        private fun StringBuilder.moduleCatalog() {
+            val name = "${config.prefix}Catalog"
+            appendLine("/**")
+            appendLine(" * The texts of the module ${config.namespace}, which [Messages] finds once this is added to it at start")
+            appendLine(" * (`Messages.add($name)`): each language's in blocks of at most ${config.blockKeys} keys, in key order, each loaded the first")
+            appendLine(" * time a key of it is asked.")
+            appendLine(" */")
+            appendLine("object $name : MessageCatalog {")
+            appendLine()
+            appendLine("    override val namespace: String = \"${config.namespace}\"")
+            appendLine()
+            appendLine("    override val languages: List<String> = listOf(${catalogs.keys.joinToString(", ") { "\"$it\"" }})")
+            appendLine()
+            appendLine("    override fun text(tag: String, key: String): String? = when (tag) {")
+            for (tag in catalogs.keys) appendLine("        \"$tag\" -> ${blockName(tag)}.text(key)")
+            appendLine("        else -> null")
+            appendLine("    }")
+            blocks("    ")
+            appendLine("}")
+        }
+
+        /**
+         * The blocks of each language: an object per language that finds a key's block by the first key of each, and an
+         * object per block, its map made the first time a key of it is asked. Every language has the same keys, so the
+         * same blocks.
+         */
+        private fun StringBuilder.blocks(indent: String) {
+            val chunks = reference.keys.chunked(config.blockKeys).ifEmpty { listOf(emptyList()) }
+            appendLine()
+            appendLine("$indent/** The first key of each block: a key is in the last block whose first key is not after it. */")
+            appendLine("${indent}private val FIRST_KEYS: Array<String> = arrayOf(${chunks.joinToString(", ") { "\"${it.firstOrNull().orEmpty()}\"" }})")
+            appendLine()
+            appendLine("$indent/** The block [key] would be in, by the first keys. */")
+            appendLine("${indent}private fun blockOf(key: String): Int {")
+            appendLine("$indent    var low = 0")
+            appendLine("$indent    var high = FIRST_KEYS.size - 1")
+            appendLine("$indent    while (low < high) {")
+            appendLine("$indent        val middle = (low + high + 1) / 2")
+            appendLine("$indent        if (FIRST_KEYS[middle] <= key) low = middle else high = middle - 1")
+            appendLine("$indent    }")
+            appendLine("$indent    return low")
+            appendLine("$indent}")
             for ((tag, catalog) in catalogs) {
+                val language = blockName(tag)
                 appendLine()
-                appendLine("private val ${enumName(tag)}_CATALOG: Map<String, String> = mapOf(")
-                for ((key, text) in catalog) appendLine("    \"$key\" to ${kotlinString(text)},")
-                appendLine(")")
+                appendLine("$indent/** The texts of $tag. */")
+                appendLine("${indent}private object $language {")
+                appendLine("$indent    fun text(key: String): String? = when (blockOf(key)) {")
+                for (b in chunks.indices) appendLine("$indent        $b -> $language$b.TEXTS[key]")
+                appendLine("$indent        else -> null")
+                appendLine("$indent    }")
+                for ((b, keys) in chunks.withIndex()) {
+                    appendLine()
+                    appendLine("$indent    private object $language$b {")
+                    appendLine("$indent        val TEXTS: Map<String, String> = mapOf(")
+                    for (key in keys) appendLine("$indent            \"$key\" to ${kotlinString(catalog.getValue(key))},")
+                    appendLine("$indent        )")
+                    appendLine("$indent    }")
+                }
+                appendLine("$indent}")
             }
         }
 
@@ -426,8 +628,8 @@ object GenerateMessages {
             appendLine("// $notice")
             appendLine("package ${config.factoriesPackage}")
             appendLine()
-            val imports = sortedSetOf("$texts.MessageKeys")
-            if (uses("number", "plural", "date", "datetime")) imports += "$texts.MessageArgs"
+            val imports = sortedSetOf("$texts.$keysObject")
+            if (uses("number", "plural", "date", "datetime")) imports += "$runtimePackage.MessageArgs"
             if (uses("date")) imports += "kotlinx.datetime.LocalDate"
             if (uses("datetime")) imports += "kotlin.time.Instant"
             for (import in imports) appendLine("import $import")
@@ -436,38 +638,61 @@ object GenerateMessages {
                 appendLine()
                 appendLine("/** ${doc(reference.getValue(key))} */")
                 val signature = params.joinToString(", ") { (name, typed) -> "$name: ${typed.first}" }
-                val call = if (params.isEmpty()) "Message(MessageKeys.${constant(key)})"
-                else "Message(MessageKeys.${constant(key)}, mapOf(${params.joinToString(", ") { (name, typed) -> "\"$name\" to ${typed.second}" }}))"
+                val call = if (params.isEmpty()) "Message($keysObject.${constant(key)})"
+                else "Message($keysObject.${constant(key)}, mapOf(${params.joinToString(", ") { (name, typed) -> "\"$name\" to ${typed.second}" }}))"
                 appendLine("fun Message.Companion.${accessor(key)}($signature): Message = $call")
             }
         }
 
-        fun typeScript(): String = buildString {
-            appendLine("// $notice")
-            appendLine()
-            // as the view contract writes an enum: a const object and a type of one name, the constants the Kotlin ones
-            appendLine("/** The languages of the catalogs, the default first, each by its tag (`Language.PT_BR`). */")
-            appendLine("export const Language = {")
-            for (tag in catalogs.keys) appendLine("  ${enumName(tag)}: '$tag',")
-            appendLine("} as const")
-            appendLine("export type Language = (typeof Language)[keyof typeof Language]")
-            appendLine()
-            appendLine("/** The languages of the catalogs; the first is the default. */")
-            appendLine("export const LANGUAGES: readonly Language[] = Object.values(Language)")
-            appendLine("export const DEFAULT_LANGUAGE: Language = Language.${enumName(config.defaultLanguage)}")
-            appendLine()
-            appendLine("export type MessageKey =")
-            for (key in reference.keys) appendLine("  | '$key'")
-            appendLine()
-            appendLine("const CATALOGS: Record<Language, Record<MessageKey, string>> = {")
-            for ((tag, catalog) in catalogs) {
-                appendLine("  '$tag': {")
-                for ((key, text) in catalog) appendLine("    '$key': ${tsString(text)},")
+        /** The TypeScript [file], with the runtime and the default language's texts, and a file beside it for each other language. */
+        fun typeScript(file: Path): Map<Path, String> {
+            val stem = file.fileName.toString().removeSuffix(".ts")
+            val out = LinkedHashMap<Path, String>()
+            out[file] = buildString {
+                appendLine("// $notice")
+                appendLine()
+                // as the view contract writes an enum: a const object and a type of one name, the constants the Kotlin ones
+                appendLine("/** The languages of the catalogs, the default first, each by its tag (`Language.PT_BR`). */")
+                appendLine("export const Language = {")
+                for (tag in catalogs.keys) appendLine("  ${enumName(tag)}: '$tag',")
+                appendLine("} as const")
+                appendLine("export type Language = (typeof Language)[keyof typeof Language]")
+                appendLine()
+                appendLine("/** The languages of the catalogs; the first is the default. */")
+                appendLine("export const LANGUAGES: readonly Language[] = Object.values(Language)")
+                appendLine("export const DEFAULT_LANGUAGE: Language = Language.${enumName(config.defaultLanguage)}")
+                appendLine()
+                appendLine("export type MessageKey =")
+                for (key in reference.keys) appendLine("  | '$key'")
+                appendLine()
+                appendLine("/** The texts of each language here: the default's always, another's once [loadLanguage] brought them. */")
+                appendLine("const TEXTS: Partial<Record<Language, Record<string, string>>> = {")
+                appendLine("  '${config.defaultLanguage}': {")
+                for ((key, text) in reference) appendLine("    '$key': ${tsString(text)},")
                 appendLine("  },")
+                appendLine("}")
+                appendLine()
+                appendLine("/** Where the texts of each language but the default come from: a file of its own, loaded when asked for. */")
+                appendLine("const LOADERS: Partial<Record<Language, () => Promise<{ default: Record<string, string> }>>> = {")
+                for (tag in catalogs.keys - config.defaultLanguage) appendLine("  '$tag': () => import('./$stem.$tag'),")
+                appendLine("}")
+                appendLine()
+                append(template("messages-runtime.ts.template"))
             }
-            appendLine("}")
-            appendLine()
-            append(template("messages-runtime.ts.template"))
+            for ((tag, catalog) in catalogs) {
+                if (tag == config.defaultLanguage) continue
+                out[file.resolveSibling("$stem.$tag.ts")] = buildString {
+                    appendLine("// $notice")
+                    appendLine()
+                    appendLine("/** The texts of $tag, which `$stem.ts` loads when they are asked for (`loadLanguage`). */")
+                    appendLine("const texts: Record<string, string> = {")
+                    for ((key, text) in catalog) appendLine("  '$key': ${tsString(text)},")
+                    appendLine("}")
+                    appendLine()
+                    appendLine("export default texts")
+                }
+            }
+            return out
         }
     }
 }

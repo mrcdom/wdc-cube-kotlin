@@ -1,0 +1,5 @@
+{
+  "shelf.title": "Estantes",
+  "shelf.count": "{n, plural, one {# estante} other {# estantes}}",
+  "shelf.holds": "{name} guarda {n, plural, one {# livro} other {# livros}}"
+}

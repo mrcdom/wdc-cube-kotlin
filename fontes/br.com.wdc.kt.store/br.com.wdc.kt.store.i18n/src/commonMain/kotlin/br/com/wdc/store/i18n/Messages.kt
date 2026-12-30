@@ -1,6 +1,8 @@
 // Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 package br.com.wdc.store.i18n
 
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -63,9 +65,27 @@ object MessageArgs {
 }
 
 /**
+ * The texts of a module of the application: a catalog of its own, generated with `withModuleOf`, whose keys all start
+ * with its [namespace] and a dot. The application adds each module's at start ([Messages.add]), and [Messages] finds a
+ * key in the module its namespace names.
+ */
+interface MessageCatalog {
+
+    /** The first word of every key of the module. */
+    val namespace: String
+
+    /** The tags of the module's languages, the default first. */
+    val languages: List<String>
+
+    /** The text of [key] in the language of [tag], one of [languages]; `null` when it has none. */
+    fun text(tag: String, key: String): String?
+}
+
+/**
  * The UI texts in one [language]: each key of the catalog, with its placeholders filled. A key missing in the
  * language falls back to the default language's text, and then to the key itself. The typed accessors
- * (`messages.cartTitle()`, one per key) are generated next to this class.
+ * (`messages.cartTitle()`, one per key) are generated next to this class; a module's, next to its catalog, which is
+ * added at start ([add]).
  *
  * A placeholder is `{name}`, shown as it is, or `{name,type}`, formatted by its type: `number`, a plain decimal with
  * the language's separators (`format.groupSeparator`, `format.decimalSeparator`); `date`, an ISO date with
@@ -82,9 +102,34 @@ object MessageArgs {
  */
 class Messages(val language: Language) {
 
+    @OptIn(ExperimentalAtomicApi::class)
     companion object {
         /** The texts for a language tag as a platform gives it (`pt-BR`, `pt_BR`, `en`…): see [Language.match]. */
         fun of(tag: String?): Messages = Messages(Language.match(tag))
+
+        /** The modules' catalogs added, by namespace. */
+        private val modules = AtomicReference<Map<String, MessageCatalog>>(emptyMap())
+
+        /**
+         * Adds a module's texts: its keys are found from now on. A namespace this catalog's keys use, one added
+         * already, or a language this catalog does not have is refused.
+         */
+        fun add(catalog: MessageCatalog) {
+            val namespace = catalog.namespace
+            require(namespace !in CatalogTexts.NAMESPACES) { "The namespace $namespace is the application's catalog's" }
+            catalog.languages.firstOrNull { Language.of(it) == null }?.let { tag ->
+                throw IllegalArgumentException("The module $namespace has the language $tag, which the application's catalog has not")
+            }
+            while (true) {
+                val added = modules.load()
+                require(namespace !in added) { "The namespace $namespace is added already" }
+                if (modules.compareAndSet(added, added + (namespace to catalog))) return
+            }
+        }
+
+        /** The text of [key] in [language], in this catalog or in its module's; `null` when none has it. */
+        private fun find(language: Language, key: String): String? =
+            CatalogTexts.text(language, key) ?: modules.load()[key.substringBefore('.', "")]?.text(language.tag, key)
 
         private val PLAIN_DECIMAL = Regex("^(-?)(\\d+)(?:\\.(\\d+))?$")
         private val ISO_DATE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
@@ -130,9 +175,7 @@ class Messages(val language: Language) {
         }
     }
 
-    private val catalog = catalogOf(language)
-
-    private fun raw(key: String): String = catalog[key] ?: catalogOf(Language.Default)[key] ?: key
+    private fun raw(key: String): String = find(language, key) ?: find(Language.Default, key) ?: key
 
     /** The text of [key], each placeholder replaced by the argument of its name, formatted by its type. */
     fun text(key: String, args: Map<String, Any?> = emptyMap()): String {

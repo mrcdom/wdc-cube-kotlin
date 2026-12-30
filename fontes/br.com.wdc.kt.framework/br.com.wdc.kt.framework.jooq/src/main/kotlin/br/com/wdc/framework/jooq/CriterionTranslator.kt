@@ -144,10 +144,10 @@ object CriterionTranslator {
             // a null operand is "has no value": `= NULL` and `<> NULL` are never true, and would match no row at all
             Operator.EQ -> if (values[0] == null) column.isNull else column.eq(values[0])
             Operator.NE -> if (values[0] == null) column.isNotNull else column.ne(values[0])
-            Operator.GT -> column.gt(values[0])
-            Operator.GE -> column.ge(values[0])
-            Operator.LT -> column.lt(values[0])
-            Operator.LE -> column.le(values[0])
+            Operator.GT -> column.gt(compared(op, values[0]))
+            Operator.GE -> column.ge(compared(op, values[0]))
+            Operator.LT -> column.lt(compared(op, values[0]))
+            Operator.LE -> column.le(compared(op, values[0]))
             // like/ilike are only offered on TextCriterion, which whoever declares the field picks by the column type
             // The escape is declared: it is what containing/startingWith use, and some databases have no default escape.
             Operator.LIKE -> column.like(pattern(op, values[0]), TextCriterion.ESCAPE)
@@ -157,7 +157,7 @@ object CriterionTranslator {
             Operator.FLIKE ->
                 folded(textual(column)).like(folded(DSL.`val`(pattern(op, values[0]))), TextCriterion.ESCAPE)
             Operator.WORDS -> words(textual(column), words(op, values[0]))
-            Operator.BETWEEN -> column.between(values[0], values[1])
+            Operator.BETWEEN -> column.between(compared(op, values[0]), compared(op, values[1]))
             Operator.IN -> membership(column, values)
             Operator.IS_NULL, Operator.IS_NOT_NULL -> null
         }
@@ -193,6 +193,13 @@ object CriterionTranslator {
         if (!Words.hasWord(text)) throw InvalidRequestException("criterion: $op needs a text with a word in it")
         return text
     }
+
+    /**
+     * A value compared by order: nothing is not before or after anything, so a `null` is refused (400) rather than
+     * matching no row. Criterion.restore refuses it first, from the wire.
+     */
+    private fun compared(op: Operator, value: Any?): Any =
+        value ?: throw InvalidRequestException("criterion: $op needs a value")
 
     /** The pattern of a `LIKE`: text, or a refusal (400) — a cast failure here was a 500. Criterion.restore refuses first. */
     private fun pattern(op: Operator, value: Any?): String {
