@@ -1,0 +1,50 @@
+{
+  "description": "The pieces of a file go only on the connection whose message asked for them, and only while it is the page's: a read that ends after that socket dropped sends nothing, neither on it nor on the next connection, and the file stays kept. Asked again on the new connection, the file goes there.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 3 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 3,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+
+    {
+      "chooseFiles": {
+        "vsid": "c0ffee000001:1",
+        "name": "p.files",
+        "files": [{ "name": "a.txt", "type": "text/plain", "base64": "aGVsbG8=", "held": true }]
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 6 } },
+    {
+      "expectSent": {
+        "requestId": "$capture:read",
+        "event": ["c0ffee000001:1:6"],
+        "c0ffee000001:1": { "p.files": [{ "id": "$capture:a", "name": "a.txt", "size": 5 }] }
+      }
+    },
+    { "receive": { "requestId": "${start}", "fileRequests": [{ "request": 1, "id": "${a}", "limit": 8 }] } },
+    { "expectNothingSent": true },
+
+    { "closeSocket": 1006 },
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": "${start}", "newPage": false, "protocol": 3 } },
+    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 3 } },
+    { "expectSent": { "requestId": "${read}", "event": ["c0ffee000001:1:6"] } },
+    { "releaseFiles": true },
+    { "expectNothingSent": true },
+
+    { "receive": { "requestId": "${start}", "fileRequests": [{ "request": 2, "id": "${a}", "limit": 8 }] } },
+    { "expectSent": { "binary": { "header": { "request": 2, "last": true }, "base64": "aGVsbG8=" } } },
+    { "receive": { "requestId": "${read}" } }
+  ]
+}

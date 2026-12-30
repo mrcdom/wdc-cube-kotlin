@@ -187,6 +187,8 @@ class ClientConformanceTest {
         var historyIndexBase = 0
         // the browser's language and time zone, as the fixture gives them
         var localeNow = ClientLocale.UNKNOWN
+        // what lets the reads of the files chosen with `held` go on (`releaseFiles`)
+        val reads = heldReads()
         countHistoryMoves()
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
@@ -276,14 +278,20 @@ class ClientConformanceTest {
                             val name = file.name
                             val type = file.type ?: ""
                             val bytes = Base64.decode(file.base64 as String)
-                            js("new File([new Uint8Array(bytes)], name, { type: type })").unsafeCast<org.w3c.files.Blob>()
+                            val made = js("new File([new Uint8Array(bytes)], name, { type: type })")
+                            if (file.held == true) reads.hold(made)
+                            made.unsafeCast<org.w3c.files.Blob>()
                         }
+                        val chosen = bridge!!.chooseFiles(files)
+                        val expectChosen = step.chooseFiles.expectChosen
+                        if (expectChosen != undefined) matcher.match(expectChosen, chosen, "$.chosen")
                         bridge!!.setFormField(
                             vsid = matcher.substitute(step.chooseFiles.vsid) as String,
                             fieldName = step.chooseFiles.name as String,
-                            fieldValue = bridge!!.chooseFiles(files),
+                            fieldValue = chosen,
                         )
                     }
+                    step.releaseFiles != undefined -> reads.release()
                     step.fire != undefined -> bridge!!.submit(step.fire.vsid as String, (step.fire.event as Number).toInt())
                     step.expectScope != undefined -> {
                         val vsid = matcher.substitute(step.expectScope.vsid) as String
@@ -558,6 +566,31 @@ class ClientConformanceTest {
         if (id.isNotEmpty()) js("globalThis.__retired.push(id)")
     }
 
+    // :: Files whose reads wait
+
+    /**
+     * The reads of the files a fixture chose with `held`: each piece the page cuts of such a file reads its bytes only
+     * once [release] is called (the step `releaseFiles`).
+     */
+    private class HeldReads(private val gate: dynamic, private val open: dynamic) {
+        fun hold(file: dynamic) {
+            js(
+                "(function (file, gate) { var slice = file.slice.bind(file); file.slice = function (start, end, type) {" +
+                    " var piece = slice(start, end, type); piece.arrayBuffer = function () {" +
+                    " return gate.then(function () { return Blob.prototype.arrayBuffer.call(piece) }) }; return piece } })",
+            )(file, gate)
+        }
+
+        fun release() {
+            open()
+        }
+    }
+
+    private fun heldReads(): HeldReads {
+        val made: dynamic = js("(function () { var open; var gate = new Promise(function (r) { open = r }); return { gate: gate, open: open } })()")
+        return HeldReads(made.gate, made.open)
+    }
+
     // :: The fake socket
 
     private fun socket(): dynamic = js("globalThis.__sockets[globalThis.__sockets.length - 1]")
@@ -615,7 +648,7 @@ class ClientConformanceTest {
         return message
     }
 
-    /** [message] with its `storage` ciphered with the connection's key, as a host sends it; `null` stays a removal. */
+    /** [message] with its `storage` ciphered with the connection's key, as a host sends it; a value not a text stays. */
     private suspend fun storageCiphered(bridge: RemoteBridge, message: dynamic): dynamic {
         val storage = message.storage
         if (storage != undefined && storage != null) {
@@ -623,7 +656,8 @@ class ClientConformanceTest {
                 val entries = storage[scope]
                 for (key in js("Object.keys")(entries).unsafeCast<Array<String>>()) {
                     val value = entries[key]
-                    if (value != null) entries[key] = bridge.dataSecurity.b64Cipher(value as String)
+                    // a value that is not a text goes as it is: `null`, a removal, and any other the host may send
+                    if (jsTypeOf(value) == "string") entries[key] = bridge.dataSecurity.b64Cipher(value as String)
                 }
             }
         }

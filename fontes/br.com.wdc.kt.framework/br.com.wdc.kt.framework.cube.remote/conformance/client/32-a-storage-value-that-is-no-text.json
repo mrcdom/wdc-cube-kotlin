@@ -1,0 +1,42 @@
+{
+  "description": "A value in the host's storage changes that is not a text (a number, an object, a boolean) removes its key, as null does: the client neither deciphers it nor refuses it and keeps the old value. A text in the same message is kept as always.",
+  "steps": [
+    {
+      "start": {
+        "hash": "",
+        "kept": { "session": { "cart": "[1]" }, "persistent": { "lang": "en-US", "theme": "dark" } }
+      }
+    },
+    { "expectSent": { "requestId": -1, "protocol": 3 } },
+    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 3 } },
+    {
+      "expectSent": {
+        "requestId": "$capture:start",
+        "event": ["7b32e816a191:0:-1"],
+        "storage": { "session": { "cart": "[1]" }, "persistent": { "lang": "en-US", "theme": "dark" } }
+      }
+    },
+    {
+      "receive": {
+        "requestId": "${start}",
+        "uri": "start?sign=a",
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ],
+        "storage": {
+          "session": { "cart": 7 },
+          "persistent": { "lang": { "text": "pt-BR" }, "theme": true },
+          "persistent-secure": { "token": "t-1" }
+        }
+      }
+    },
+    {
+      "expectKept": {
+        "session": { "cart": "$absent" },
+        "persistent": { "lang": "$absent", "theme": "$absent" },
+        "persistent-secure": { "token": "t-1" }
+      }
+    }
+  ]
+}
