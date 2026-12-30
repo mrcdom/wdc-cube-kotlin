@@ -58,6 +58,17 @@ abstract interface br.com.wdc.framework.commons.concurrent/ScheduledExecutor { /
     }
 }
 
+abstract interface br.com.wdc.framework.commons.lang/Coded { // br.com.wdc.framework.commons.lang/Coded|null[0]
+    abstract val code // br.com.wdc.framework.commons.lang/Coded.code|{}code[0]
+        abstract fun <get-code>(): kotlin/String // br.com.wdc.framework.commons.lang/Coded.code.<get-code>|<get-code>(){}[0]
+
+    final object Companion { // br.com.wdc.framework.commons.lang/Coded.Companion|null[0]
+        final fun <#A2: kotlin/Enum<#A2>> of(kotlin.collections/List<#A2>, kotlin/String?): #A2? // br.com.wdc.framework.commons.lang/Coded.Companion.of|of(kotlin.collections.List<0:0>;kotlin.String?){0§<kotlin.Enum<0:0>>}[0]
+        final fun codeOf(kotlin/Enum<*>): kotlin/String // br.com.wdc.framework.commons.lang/Coded.Companion.codeOf|codeOf(kotlin.Enum<*>){}[0]
+        final fun lowerCamel(kotlin/String): kotlin/String // br.com.wdc.framework.commons.lang/Coded.Companion.lowerCamel|lowerCamel(kotlin.String){}[0]
+    }
+}
+
 abstract interface br.com.wdc.framework.commons.serialization/ExtensibleObjectInput { // br.com.wdc.framework.commons.serialization/ExtensibleObjectInput|null[0]
     abstract fun <#A1: kotlin/Any?> nextNull(): #A1? // br.com.wdc.framework.commons.serialization/ExtensibleObjectInput.nextNull|nextNull(){0§<kotlin.Any?>}[0]
     abstract fun beginArray() // br.com.wdc.framework.commons.serialization/ExtensibleObjectInput.beginArray|beginArray(){}[0]
@@ -119,6 +130,33 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.commons.concurrent/ThreadLoca
     final fun get(): #A? // br.com.wdc.framework.commons.concurrent/ThreadLocalRef.get|get(){}[0]
     final fun remove() // br.com.wdc.framework.commons.concurrent/ThreadLocalRef.remove|remove(){}[0]
     final fun set(#A?) // br.com.wdc.framework.commons.concurrent/ThreadLocalRef.set|set(1:0?){}[0]
+}
+
+final class <#A: kotlin/Enum<#A>> br.com.wdc.framework.commons.lang/SortTerm { // br.com.wdc.framework.commons.lang/SortTerm|null[0]
+    constructor <init>(#A, kotlin/Boolean = ...) // br.com.wdc.framework.commons.lang/SortTerm.<init>|<init>(1:0;kotlin.Boolean){}[0]
+
+    final val code // br.com.wdc.framework.commons.lang/SortTerm.code|{}code[0]
+        final fun <get-code>(): kotlin/String // br.com.wdc.framework.commons.lang/SortTerm.code.<get-code>|<get-code>(){}[0]
+    final val descending // br.com.wdc.framework.commons.lang/SortTerm.descending|{}descending[0]
+        final fun <get-descending>(): kotlin/Boolean // br.com.wdc.framework.commons.lang/SortTerm.descending.<get-descending>|<get-descending>(){}[0]
+    final val field // br.com.wdc.framework.commons.lang/SortTerm.field|{}field[0]
+        final fun <get-field>(): #A // br.com.wdc.framework.commons.lang/SortTerm.field.<get-field>|<get-field>(){}[0]
+    final val wire // br.com.wdc.framework.commons.lang/SortTerm.wire|{}wire[0]
+        final fun <get-wire>(): kotlin/String // br.com.wdc.framework.commons.lang/SortTerm.wire.<get-wire>|<get-wire>(){}[0]
+
+    final fun component1(): #A // br.com.wdc.framework.commons.lang/SortTerm.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // br.com.wdc.framework.commons.lang/SortTerm.component2|component2(){}[0]
+    final fun copy(#A = ..., kotlin/Boolean = ...): br.com.wdc.framework.commons.lang/SortTerm<#A> // br.com.wdc.framework.commons.lang/SortTerm.copy|copy(1:0;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.commons.lang/SortTerm.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.commons.lang/SortTerm.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.commons.lang/SortTerm.toString|toString(){}[0]
+
+    final object Companion { // br.com.wdc.framework.commons.lang/SortTerm.Companion|null[0]
+        final fun <#A2: kotlin/Enum<#A2>> asc(#A2): br.com.wdc.framework.commons.lang/SortTerm<#A2> // br.com.wdc.framework.commons.lang/SortTerm.Companion.asc|asc(0:0){0§<kotlin.Enum<0:0>>}[0]
+        final fun <#A2: kotlin/Enum<#A2>> desc(#A2): br.com.wdc.framework.commons.lang/SortTerm<#A2> // br.com.wdc.framework.commons.lang/SortTerm.Companion.desc|desc(0:0){0§<kotlin.Enum<0:0>>}[0]
+        final fun <#A2: kotlin/Enum<#A2>> ofCode(kotlin/String?, kotlin.collections/List<#A2>): br.com.wdc.framework.commons.lang/SortTerm<#A2>? // br.com.wdc.framework.commons.lang/SortTerm.Companion.ofCode|ofCode(kotlin.String?;kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
+        final fun <#A2: kotlin/Enum<#A2>> ofWire(kotlin/String?, kotlin.collections/List<#A2>): br.com.wdc.framework.commons.lang/SortTerm<#A2>? // br.com.wdc.framework.commons.lang/SortTerm.Companion.ofWire|ofWire(kotlin.String?;kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
+    }
 }
 
 final class br.com.wdc.framework.commons.locale/ClientLocale { // br.com.wdc.framework.commons.locale/ClientLocale|null[0]
@@ -401,6 +439,8 @@ final object br.com.wdc.framework.commons.serialization/JsonOutputFactory { // b
 final fun (br.com.wdc.framework.commons.serialization/JsonInputFactory).br.com.wdc.framework.commons.serialization/installCommon() // br.com.wdc.framework.commons.serialization/installCommon|installCommon@br.com.wdc.framework.commons.serialization.JsonInputFactory(){}[0]
 final fun (br.com.wdc.framework.commons.serialization/JsonOutputFactory).br.com.wdc.framework.commons.serialization/installCommon() // br.com.wdc.framework.commons.serialization/installCommon|installCommon@br.com.wdc.framework.commons.serialization.JsonOutputFactory(){}[0]
 final fun <#A: kotlin/Any?, #B: kotlin/Any?> br.com.wdc.framework.commons.concurrent/concurrentMutableMapOf(): kotlin.collections/MutableMap<#A, #B> // br.com.wdc.framework.commons.concurrent/concurrentMutableMapOf|concurrentMutableMapOf(){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
+final fun <#A: kotlin/Enum<#A>> (kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<*>>).br.com.wdc.framework.commons.lang/asFieldsOf(kotlin.collections/List<#A>): kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A>> // br.com.wdc.framework.commons.lang/asFieldsOf|asFieldsOf@kotlin.collections.List<br.com.wdc.framework.commons.lang.SortTerm<*>>(kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
+final inline fun <#A: reified kotlin/Enum<#A>> (kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<*>>).br.com.wdc.framework.commons.lang/asFieldsOf(): kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A>> // br.com.wdc.framework.commons.lang/asFieldsOf|asFieldsOf@kotlin.collections.List<br.com.wdc.framework.commons.lang.SortTerm<*>>(){0§<kotlin.Enum<0:0>>}[0]
 
 // Targets: [ios]
 final class br.com.wdc.framework.commons.concurrent/IosScheduledExecutor : br.com.wdc.framework.commons.concurrent/ScheduledExecutor { // br.com.wdc.framework.commons.concurrent/IosScheduledExecutor|null[0]

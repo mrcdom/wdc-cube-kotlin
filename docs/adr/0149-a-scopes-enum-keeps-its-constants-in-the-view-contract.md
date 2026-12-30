@@ -1,7 +1,7 @@
 # 0149. A scope's enum keeps its constants in the view contract
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) (what the contract types)
+- **Status:** Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) (what the contract types); amended by [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) (a term of a list's order)
 
 ## Context
 

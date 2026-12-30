@@ -348,8 +348,11 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
     final object Companion { // br.com.wdc.framework.cube/FormParam.Companion|null[0]
         final const val MAX_FILES // br.com.wdc.framework.cube/FormParam.Companion.MAX_FILES|{}MAX_FILES[0]
             final fun <get-MAX_FILES>(): kotlin/Int // br.com.wdc.framework.cube/FormParam.Companion.MAX_FILES.<get-MAX_FILES>|<get-MAX_FILES>(){}[0]
+        final const val MAX_SORT_TERMS // br.com.wdc.framework.cube/FormParam.Companion.MAX_SORT_TERMS|{}MAX_SORT_TERMS[0]
+            final fun <get-MAX_SORT_TERMS>(): kotlin/Int // br.com.wdc.framework.cube/FormParam.Companion.MAX_SORT_TERMS.<get-MAX_SORT_TERMS>|<get-MAX_SORT_TERMS>(){}[0]
 
         final fun <#A2: kotlin/Any?> of(kotlin/String, kotlin/Function1<kotlin/Any?, #A2>): br.com.wdc.framework.cube/FormParam<#A2> // br.com.wdc.framework.cube/FormParam.Companion.of|of(kotlin.String;kotlin.Function1<kotlin.Any?,0:0>){0§<kotlin.Any?>}[0]
+        final fun <#A2: kotlin/Enum<#A2>> asSort(kotlin/String, kotlin.collections/List<#A2>): br.com.wdc.framework.cube/FormParam<kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A2>>> // br.com.wdc.framework.cube/FormParam.Companion.asSort|asSort(kotlin.String;kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
         final fun asInt(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/Int?> // br.com.wdc.framework.cube/FormParam.Companion.asInt|asInt(kotlin.String){}[0]
         final fun asLong(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/Long?> // br.com.wdc.framework.cube/FormParam.Companion.asLong|asLong(kotlin.String){}[0]
         final fun asString(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/String?> // br.com.wdc.framework.cube/FormParam.Companion.asString|asString(kotlin.String){}[0]
@@ -357,6 +360,7 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
         final fun file(kotlin/String): br.com.wdc.framework.cube/FormParam<br.com.wdc.framework.cube/ChosenFile> // br.com.wdc.framework.cube/FormParam.Companion.file|file(kotlin.String){}[0]
         final fun files(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin.collections/List<br.com.wdc.framework.cube/ChosenFile>> // br.com.wdc.framework.cube/FormParam.Companion.files|files(kotlin.String){}[0]
         final inline fun <#A2: reified kotlin/Enum<#A2>> asEnum(kotlin/String): br.com.wdc.framework.cube/FormParam<#A2?> // br.com.wdc.framework.cube/FormParam.Companion.asEnum|asEnum(kotlin.String){0§<kotlin.Enum<0:0>>}[0]
+        final inline fun <#A2: reified kotlin/Enum<#A2>> asSort(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A2>>> // br.com.wdc.framework.cube/FormParam.Companion.asSort|asSort(kotlin.String){0§<kotlin.Enum<0:0>>}[0]
     }
 }
 
@@ -443,6 +447,7 @@ final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/
         final fun <get-place>(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeIntent.place.<get-place>|<get-place>(){}[0]
         final fun <set-place>(br.com.wdc.framework.cube/CubePlace?) // br.com.wdc.framework.cube/CubeIntent.place.<set-place>|<set-place>(br.com.wdc.framework.cube.CubePlace?){}[0]
 
+    final fun <#A1: kotlin/Enum<#A1>> getParameterAsSort(kotlin/String, kotlin.collections/List<#A1>, kotlin/Int): kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A1>> // br.com.wdc.framework.cube/CubeIntent.getParameterAsSort|getParameterAsSort(kotlin.String;kotlin.collections.List<0:0>;kotlin.Int){0§<kotlin.Enum<0:0>>}[0]
     final fun clearParameters() // br.com.wdc.framework.cube/CubeIntent.clearParameters|clearParameters(){}[0]
     final fun getAttribute(kotlin/String): kotlin/Any? // br.com.wdc.framework.cube/CubeIntent.getAttribute|getAttribute(kotlin.String){}[0]
     final fun getParameterAsByte(kotlin/String, kotlin/Byte? = ...): kotlin/Byte? // br.com.wdc.framework.cube/CubeIntent.getParameterAsByte|getParameterAsByte(kotlin.String;kotlin.Byte?){}[0]
@@ -460,9 +465,13 @@ final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/
     final fun removeParameter(kotlin/String): kotlin/Any? // br.com.wdc.framework.cube/CubeIntent.removeParameter|removeParameter(kotlin.String){}[0]
     final fun setAttribute(kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube/CubeIntent.setAttribute|setAttribute(kotlin.String;kotlin.Any?){}[0]
     final fun setParameter(kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube/CubeIntent.setParameter|setParameter(kotlin.String;kotlin.Any?){}[0]
+    final fun setParameter(kotlin/String, kotlin/Enum<*>?) // br.com.wdc.framework.cube/CubeIntent.setParameter|setParameter(kotlin.String;kotlin.Enum<*>?){}[0]
     final fun setScopeSlot(kotlin/String, br.com.wdc.framework.cube/ScopeSlot?) // br.com.wdc.framework.cube/CubeIntent.setScopeSlot|setScopeSlot(kotlin.String;br.com.wdc.framework.cube.ScopeSlot?){}[0]
+    final fun setSortParameter(kotlin/String, kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<*>>?) // br.com.wdc.framework.cube/CubeIntent.setSortParameter|setSortParameter(kotlin.String;kotlin.collections.List<br.com.wdc.framework.commons.lang.SortTerm<*>>?){}[0]
     final fun showScope(kotlin/String, br.com.wdc.framework.cube/Scope, br.com.wdc.framework.cube/CubePlace?) // br.com.wdc.framework.cube/CubeIntent.showScope|showScope(kotlin.String;br.com.wdc.framework.cube.Scope;br.com.wdc.framework.cube.CubePlace?){}[0]
     final fun toString(): kotlin/String // br.com.wdc.framework.cube/CubeIntent.toString|toString(){}[0]
+    final inline fun <#A1: reified kotlin/Enum<#A1>> getParameterAsEnum(kotlin/String, #A1? = ...): #A1? // br.com.wdc.framework.cube/CubeIntent.getParameterAsEnum|getParameterAsEnum(kotlin.String;0:0?){0§<kotlin.Enum<0:0>>}[0]
+    final inline fun <#A1: reified kotlin/Enum<#A1>> getParameterAsSort(kotlin/String, kotlin/Int): kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A1>> // br.com.wdc.framework.cube/CubeIntent.getParameterAsSort|getParameterAsSort(kotlin.String;kotlin.Int){0§<kotlin.Enum<0:0>>}[0]
 
     final object Companion { // br.com.wdc.framework.cube/CubeIntent.Companion|null[0]
         final fun parse(kotlin/String?): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeIntent.Companion.parse|parse(kotlin.String?){}[0]

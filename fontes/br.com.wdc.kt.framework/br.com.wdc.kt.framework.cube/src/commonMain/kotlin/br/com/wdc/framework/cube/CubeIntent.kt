@@ -1,5 +1,7 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.lang.Coded
+import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.util.QueryStringBuilder
 import br.com.wdc.framework.cube.util.QueryStringParser
@@ -151,6 +153,40 @@ class CubeIntent {
             return if (svalue.isBlank()) defaultValue else svalue[0]
         }
         return defaultValue
+    }
+
+    /**
+     * Sets an enum's constant by its code ([Coded.codeOf]: its name in lower camel case, or the code the enum gives
+     * it), as a person reads and keeps the address; `null` takes the parameter away.
+     */
+    fun setParameter(name: String, value: Enum<*>?) = setParameter(name, value?.let(Coded::codeOf) as Any?)
+
+    /**
+     * The constant of [E] whose code ([Coded.codeOf]) the parameter holds; [defaultValue] when there is none, or a code
+     * no constant has: an address is the user's to type.
+     */
+    inline fun <reified E : Enum<E>> getParameterAsEnum(name: String, defaultValue: E? = null): E? =
+        Coded.of(enumValues<E>().asList(), getParameterAsString(name)) ?: defaultValue
+
+    /**
+     * Sets a list's order by its terms' codes, comma-separated (`unitPrice:desc,name`, [SortTerm.code]); no terms take
+     * the parameter away.
+     */
+    fun setSortParameter(name: String, terms: List<SortTerm<*>>?) =
+        setParameter(name, terms?.takeIf { it.isNotEmpty() }?.joinToString(",") { it.code } as Any?)
+
+    /**
+     * The terms of the order the parameter holds, over [F]: those that do not read (a field without the code, another
+     * direction) and a field a second time are dropped, and at most [max] kept; none when it is absent. An address is
+     * the user's to type.
+     */
+    inline fun <reified F : Enum<F>> getParameterAsSort(name: String, max: Int): List<SortTerm<F>> =
+        getParameterAsSort(name, enumValues<F>().asList(), max)
+
+    /** [getParameterAsSort] over [fields]. */
+    fun <F : Enum<F>> getParameterAsSort(name: String, fields: List<F>, max: Int): List<SortTerm<F>> {
+        val text = getParameterAsString(name) ?: return emptyList()
+        return text.split(',').mapNotNull { SortTerm.ofCode(it, fields) }.distinctBy { it.field }.take(max)
     }
 
     /** The parameters as the address writes them, after its `?` (`name=value&…`, [QueryStringBuilder]): empty with none. */

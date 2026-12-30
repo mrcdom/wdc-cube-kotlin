@@ -12,6 +12,7 @@ import br.com.wdc.framework.codegen.GenerateViewContract.EnumRef
 import br.com.wdc.framework.codegen.GenerateViewContract.FileRef
 import br.com.wdc.framework.codegen.GenerateViewContract.ListOf
 import br.com.wdc.framework.codegen.GenerateViewContract.Scalar
+import br.com.wdc.framework.codegen.GenerateViewContract.SortOf
 import br.com.wdc.framework.codegen.GenerateViewContract.StructRef
 import br.com.wdc.framework.codegen.GenerateViewContract.WireType
 import br.com.wdc.framework.codegen.ScopeChecks
@@ -132,6 +133,12 @@ class ViewContractTest {
                 val names = type.type.java.enumConstants.map { (it as Enum<*>).name }
                 val isOne = value.isJsonPrimitive && value.asString in names
                 assertTrue(isOne, "$where is no ${type.type.simpleName}: $value")
+            }
+            is SortOf -> {
+                // a term of a list's order: its field's name and its direction
+                assertTrue(value.isJsonObject, "$where is no term: $value")
+                check(value.asJsonObject.get("field"), type.field, "$where.field")
+                check(value.asJsonObject.get("descending"), Scalar(Scalar.Kind.BOOLEAN), "$where.descending")
             }
             FileRef -> fail("$where: a chosen file is an event value, never a field")
         }

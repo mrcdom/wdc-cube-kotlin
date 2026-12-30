@@ -146,6 +146,7 @@ abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C:
     final fun <#A1: kotlin/Any> queryList(kotlin/String, br.com.wdc.framework.api/ParamType<#A1>, kotlin/String): br.com.wdc.framework.api/ActionParam<kotlin.collections/List<#A1>> // br.com.wdc.framework.api/ActionContract.queryList|queryList(kotlin.String;br.com.wdc.framework.api.ParamType<0:0>;kotlin.String){0§<kotlin.Any>}[0]
     final fun <#A1: kotlin/Any?> body(br.com.wdc.framework.api/JsonCodec<#A1>, kotlin.reflect/KType, kotlin/String? = ...): br.com.wdc.framework.api/ActionBody<#A1> // br.com.wdc.framework.api/ActionContract.body|body(br.com.wdc.framework.api.JsonCodec<0:0>;kotlin.reflect.KType;kotlin.String?){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Any?> reports(br.com.wdc.framework.api/JsonCodec<#A1>, kotlin.reflect/KType, kotlin/String? = ...): br.com.wdc.framework.api/ActionProgress<#A1> // br.com.wdc.framework.api/ActionContract.reports|reports(br.com.wdc.framework.api.JsonCodec<0:0>;kotlin.reflect.KType;kotlin.String?){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Enum<#A1>> sortList(kotlin/String, kotlin.collections/List<#A1>, kotlin/Int, kotlin/String): br.com.wdc.framework.api/ActionParam<kotlin.collections/List<br.com.wdc.framework.commons.lang/SortTerm<#A1>>> // br.com.wdc.framework.api/ActionContract.sortList|sortList(kotlin.String;kotlin.collections.List<0:0>;kotlin.Int;kotlin.String){0§<kotlin.Enum<0:0>>}[0]
     final fun error(kotlin/String): br.com.wdc.framework.api/ApiError? // br.com.wdc.framework.api/ActionContract.error|error(kotlin.String){}[0]
     final fun validate() // br.com.wdc.framework.api/ActionContract.validate|validate(){}[0]
     open fun toString(): kotlin/String // br.com.wdc.framework.api/ActionContract.toString|toString(){}[0]
@@ -155,7 +156,10 @@ abstract class <#A: br.com.wdc.framework.api/ApiAction<#C>, #B: kotlin/Any?, #C:
 
 final class <#A: kotlin/Any> br.com.wdc.framework.api/ParamType { // br.com.wdc.framework.api/ParamType|null[0]
     constructor <init>(kotlin/String, kotlin/String?, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<kotlin/String, #A?>) // br.com.wdc.framework.api/ParamType.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Function1<1:0,kotlin.String>;kotlin.Function1<kotlin.String,1:0?>){}[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin/String?, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<kotlin/String, #A?>) // br.com.wdc.framework.api/ParamType.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;kotlin.Function1<1:0,kotlin.String>;kotlin.Function1<kotlin.String,1:0?>){}[0]
 
+    final val pattern // br.com.wdc.framework.api/ParamType.pattern|{}pattern[0]
+        final fun <get-pattern>(): kotlin/String? // br.com.wdc.framework.api/ParamType.pattern.<get-pattern>|<get-pattern>(){}[0]
     final val schemaFormat // br.com.wdc.framework.api/ParamType.schemaFormat|{}schemaFormat[0]
         final fun <get-schemaFormat>(): kotlin/String? // br.com.wdc.framework.api/ParamType.schemaFormat.<get-schemaFormat>|<get-schemaFormat>(){}[0]
     final val schemaType // br.com.wdc.framework.api/ParamType.schemaType|{}schemaType[0]
@@ -172,6 +176,8 @@ final class <#A: kotlin/Any> br.com.wdc.framework.api/ParamType { // br.com.wdc.
             final fun <get-LONG>(): br.com.wdc.framework.api/ParamType<kotlin/Long> // br.com.wdc.framework.api/ParamType.Companion.LONG.<get-LONG>|<get-LONG>(){}[0]
         final val STRING // br.com.wdc.framework.api/ParamType.Companion.STRING|{}STRING[0]
             final fun <get-STRING>(): br.com.wdc.framework.api/ParamType<kotlin/String> // br.com.wdc.framework.api/ParamType.Companion.STRING.<get-STRING>|<get-STRING>(){}[0]
+
+        final fun <#A2: kotlin/Enum<#A2>> sortOf(kotlin.collections/List<#A2>): br.com.wdc.framework.api/ParamType<br.com.wdc.framework.commons.lang/SortTerm<#A2>> // br.com.wdc.framework.api/ParamType.Companion.sortOf|sortOf(kotlin.collections.List<0:0>){0§<kotlin.Enum<0:0>>}[0]
     }
 }
 
@@ -794,6 +800,8 @@ sealed class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionParam { // br.com.
     open val many // br.com.wdc.framework.api/ActionParam.many|{}many[0]
         open fun <get-many>(): kotlin/Boolean // br.com.wdc.framework.api/ActionParam.many.<get-many>|<get-many>(){}[0]
 
+    final var maxItems // br.com.wdc.framework.api/ActionParam.maxItems|{}maxItems[0]
+        final fun <get-maxItems>(): kotlin/Int? // br.com.wdc.framework.api/ActionParam.maxItems.<get-maxItems>|<get-maxItems>(){}[0]
     final var maximum // br.com.wdc.framework.api/ActionParam.maximum|{}maximum[0]
         final fun <get-maximum>(): kotlin/Number? // br.com.wdc.framework.api/ActionParam.maximum.<get-maximum>|<get-maximum>(){}[0]
     final var minimum // br.com.wdc.framework.api/ActionParam.minimum|{}minimum[0]
@@ -801,6 +809,7 @@ sealed class <#A: kotlin/Any?> br.com.wdc.framework.api/ActionParam { // br.com.
 
     final fun atLeast(kotlin/Number): br.com.wdc.framework.api/ActionParam<#A> // br.com.wdc.framework.api/ActionParam.atLeast|atLeast(kotlin.Number){}[0]
     final fun atMost(kotlin/Number): br.com.wdc.framework.api/ActionParam<#A> // br.com.wdc.framework.api/ActionParam.atMost|atMost(kotlin.Number){}[0]
+    final fun upTo(kotlin/Int): br.com.wdc.framework.api/ActionParam<#A> // br.com.wdc.framework.api/ActionParam.upTo|upTo(kotlin.Int){}[0]
 }
 
 final object br.com.wdc.framework.api.security/PasswordUtil { // br.com.wdc.framework.api.security/PasswordUtil|null[0]

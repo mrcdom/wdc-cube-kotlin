@@ -45,6 +45,7 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 	public abstract fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
 	protected final fun reports (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionProgress;
 	public static synthetic fun reports$default (Lbr/com/wdc/framework/api/ActionContract;Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/ActionProgress;
+	protected final fun sortList (Ljava/lang/String;Ljava/util/List;ILjava/lang/String;)Lbr/com/wdc/framework/api/ActionParam;
 	public fun toString ()Ljava/lang/String;
 	public final fun validate ()V
 	public abstract fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
@@ -60,11 +61,13 @@ public abstract class br/com/wdc/framework/api/ActionParam {
 	public final fun getDoc ()Ljava/lang/String;
 	public final fun getLocation ()Lbr/com/wdc/framework/api/ParamLocation;
 	public fun getMany ()Z
+	public final fun getMaxItems ()Ljava/lang/Integer;
 	public final fun getMaximum ()Ljava/lang/Number;
 	public final fun getMinimum ()Ljava/lang/Number;
 	public final fun getName ()Ljava/lang/String;
 	public abstract fun getRequired ()Z
 	public final fun getType ()Lbr/com/wdc/framework/api/ParamType;
+	public final fun upTo (I)Lbr/com/wdc/framework/api/ActionParam;
 }
 
 public final class br/com/wdc/framework/api/ActionProgress {
@@ -332,7 +335,9 @@ public final class br/com/wdc/framework/api/ParamLocation : java/lang/Enum {
 
 public final class br/com/wdc/framework/api/ParamType {
 	public static final field Companion Lbr/com/wdc/framework/api/ParamType$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getPattern ()Ljava/lang/String;
 	public final fun getSchemaFormat ()Ljava/lang/String;
 	public final fun getSchemaType ()Ljava/lang/String;
 }
@@ -343,6 +348,7 @@ public final class br/com/wdc/framework/api/ParamType$Companion {
 	public final fun getINT ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getLONG ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getSTRING ()Lbr/com/wdc/framework/api/ParamType;
+	public final fun sortOf (Ljava/util/List;)Lbr/com/wdc/framework/api/ParamType;
 }
 
 public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc : java/lang/annotation/Annotation {

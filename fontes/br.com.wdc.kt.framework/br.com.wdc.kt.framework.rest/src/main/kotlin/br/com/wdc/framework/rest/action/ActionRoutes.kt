@@ -351,7 +351,8 @@ private fun OperationDoc.describe(
         val schema: Map<String, Any?> = mapOf("type" to param.type.schemaType) +
             (param.type.schemaFormat?.let { mapOf("format" to it) } ?: emptyMap()) +
             (param.minimum?.let { mapOf("minimum" to it) } ?: emptyMap()) +
-            (param.maximum?.let { mapOf("maximum" to it) } ?: emptyMap())
+            (param.maximum?.let { mapOf("maximum" to it) } ?: emptyMap()) +
+            (param.type.pattern?.let { mapOf("pattern" to it) } ?: emptyMap())
         // a query parameter is optional unless it says otherwise, and a list is `form`, exploded (`?id=1&id=2`), unless
         // it says otherwise: the document says neither
         parameter(
@@ -361,7 +362,12 @@ private fun OperationDoc.describe(
             ).apply {
                 if (param.required) put("required", true)
                 put("description", param.doc)
-                put("schema", if (param.many) mapOf("type" to "array", "items" to schema) else schema)
+                put(
+                    "schema",
+                    if (!param.many) schema
+                    else mapOf("type" to "array", "items" to schema) +
+                        (param.maxItems?.let { mapOf("maxItems" to it) } ?: emptyMap()),
+                )
             },
         )
     }

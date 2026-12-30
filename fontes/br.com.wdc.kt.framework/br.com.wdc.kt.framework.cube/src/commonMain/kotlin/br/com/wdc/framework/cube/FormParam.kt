@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.lang.CoerceUtils
+import br.com.wdc.framework.commons.lang.SortTerm
 
 /**
  * One value an event reads from the form data a remote view sends with it: the name it goes by and how it converts.
@@ -87,6 +88,28 @@ class FormParam<T> private constructor(
             enumValues<E>().firstOrNull { it.name == text }
                 ?: throw IllegalArgumentException("'$text' is no ${E::class.simpleName}")
         }
+
+        /**
+         * A list's order, as the view contract sends it: its terms by their fields' names, comma-separated
+         * (`UNIT_PRICE:desc,NAME`, [SortTerm.wire]). An absent value, `null` and `""` read as no terms; a field [F]
+         * does not have, another direction or more than [MAX_SORT_TERMS] terms does not convert.
+         */
+        inline fun <reified F : Enum<F>> asSort(name: String): FormParam<List<SortTerm<F>>> =
+            asSort(name, enumValues<F>().asList())
+
+        /** [asSort] over [fields]. */
+        fun <F : Enum<F>> asSort(name: String, fields: List<F>): FormParam<List<SortTerm<F>>> = of(name) { value ->
+            val text = CoerceUtils.asString(value)
+            if (text.isNullOrEmpty()) return@of emptyList()
+            val parts = text.split(',')
+            require(parts.size <= MAX_SORT_TERMS) { "${parts.size} terms, more than $MAX_SORT_TERMS" }
+            parts.map { part ->
+                SortTerm.ofWire(part, fields) ?: throw IllegalArgumentException("'$part' is no term of the order")
+            }
+        }
+
+        /** At most this many terms in an order an event sends. */
+        const val MAX_SORT_TERMS = 16
 
         /** A value with its own conversion. */
         fun <T> of(name: String, decode: (Any?) -> T): FormParam<T> = FormParam(name, false) { _, value -> decode(value) }

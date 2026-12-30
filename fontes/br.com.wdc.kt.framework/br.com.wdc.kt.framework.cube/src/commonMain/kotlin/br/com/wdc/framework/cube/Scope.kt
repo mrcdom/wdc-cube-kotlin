@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.ThreadLocalRef
+import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -545,6 +546,12 @@ abstract class Scope {
                 is Short -> json.value(value.toLong())
                 is Byte -> json.value(value.toLong())
                 is Enum<*> -> json.value(value.name)
+                is SortTerm<*> -> {
+                    json.beginObject()
+                    json.name("field").value(value.field.name)
+                    json.name("descending").value(value.descending)
+                    json.endObject()
+                }
                 is Download -> {
                     json.beginObject()
                     json.name("name").value(value.name)

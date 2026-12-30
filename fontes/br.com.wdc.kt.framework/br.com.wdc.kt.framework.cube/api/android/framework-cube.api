@@ -228,6 +228,7 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public static synthetic fun getParameterAsLong$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Ljava/lang/Long;
 	public final fun getParameterAsShort (Ljava/lang/String;Ljava/lang/Short;)Ljava/lang/Short;
 	public static synthetic fun getParameterAsShort$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Short;ILjava/lang/Object;)Ljava/lang/Short;
+	public final fun getParameterAsSort (Ljava/lang/String;Ljava/util/List;I)Ljava/util/List;
 	public final fun getParameterAsString (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public static synthetic fun getParameterAsString$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun getParameterValue (Ljava/lang/String;)Ljava/lang/Object;
@@ -238,9 +239,11 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun removeParameter (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun setAttribute (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun setParameter (Ljava/lang/String;Ljava/lang/Enum;)V
 	public final fun setParameter (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun setPlace (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun setScopeSlot (Ljava/lang/String;Lbr/com/wdc/framework/cube/ScopeSlot;)V
+	public final fun setSortParameter (Ljava/lang/String;Ljava/util/List;)V
 	public final fun showScope (Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;)V
 	public fun toString ()Ljava/lang/String;
 }
@@ -372,6 +375,7 @@ public final class br/com/wdc/framework/cube/EventOf3 : br/com/wdc/framework/cub
 public final class br/com/wdc/framework/cube/FormParam {
 	public static final field Companion Lbr/com/wdc/framework/cube/FormParam$Companion;
 	public static final field MAX_FILES I
+	public static final field MAX_SORT_TERMS I
 	public final fun getCiphered ()Z
 	public final fun getName ()Ljava/lang/String;
 	public final fun read (Ljava/util/Map;Lbr/com/wdc/framework/cube/CubeApplication;)Ljava/lang/Object;
@@ -381,6 +385,7 @@ public final class br/com/wdc/framework/cube/FormParam {
 public final class br/com/wdc/framework/cube/FormParam$Companion {
 	public final fun asInt (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asLong (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asSort (Ljava/lang/String;Ljava/util/List;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asString (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun ciphered (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun file (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;

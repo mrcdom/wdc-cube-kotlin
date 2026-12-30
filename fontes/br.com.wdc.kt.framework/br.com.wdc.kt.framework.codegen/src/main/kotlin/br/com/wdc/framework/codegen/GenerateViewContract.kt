@@ -1,5 +1,6 @@
 package br.com.wdc.framework.codegen
 
+import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ConfirmScope
@@ -52,6 +53,11 @@ import kotlin.streams.toList
  * it does not know as none; in TypeScript the type does not cover one, so a view guards it. A constant that is no
  * identifier in both clients, or a word reserved there, is refused; so are two files on one path, and two types of
  * one name that would meet in one file or one Kotlin package.
+ *
+ * A term of a list's order ([SortTerm]) goes out over the enum of its fields, which becomes a type of the contract as
+ * any other: in TypeScript `{ field: ProductSort; descending: boolean }`, in Kotlin/JS the framework's own
+ * `SortTerm<ProductSort>` over the generated enum. An event's value of terms is sent as their names, comma-separated
+ * (`UNIT_PRICE:desc,NAME`), as `FormParam.asSort` reads it.
  *
  * **One file per unit.** Each source file of scopes is a file, with every scope it declares (`CartScope.kt` holds
  * `CartItemScope`); each structure is a file. A file sits at the path of its package, taken from the application's
@@ -191,6 +197,12 @@ object GenerateViewContract {
     data class EnumRef(val type: KClass<*>) : WireType
 
     /**
+     * A term of a list's order ([SortTerm]) over an enum of the fields: `{"field": "NAME", "descending": true}` in a
+     * scope, `NAME:desc` in an event.
+     */
+    data class SortOf(val field: EnumRef) : WireType
+
+    /**
      * A file the user chose ([ChosenFile]), of the client's own kind (a browser's `File`): an event value only. The
      * client's bridge keeps the file, and the event sends what the bridge tells of it.
      */
@@ -274,6 +286,7 @@ object GenerateViewContract {
                             structs[type.type] = struct
                             struct.fields.forEach { collect(it.type) }
                         }
+                        is SortOf -> collect(type.field)
                         is EnumRef -> enums.getOrPut(type.type) {
                             val constants = type.type.java.enumConstants.map { (it as Enum<*>).name }
                             constants.forEach { requireConstantName(type.type, it) }
@@ -358,8 +371,9 @@ object GenerateViewContract {
                     }
                     EventDef(declared.field, declared.code, declared.params.mapIndexed { i, name ->
                         val wire = wireOf(arguments[i], "${type.simpleName}.${declared.field}", message)
-                        check(wire is Scalar || wire is EnumRef || wire == FileRef || wire == ListOf(FileRef)) {
-                            "${type.simpleName}.${declared.field}: the value $name is no scalar, enum or chosen file"
+                        val sort = wire is SortOf || (wire is ListOf && wire.item is SortOf)
+                        check(wire is Scalar || wire is EnumRef || sort || wire == FileRef || wire == ListOf(FileRef)) {
+                            "${type.simpleName}.${declared.field}: the value $name is no scalar, enum, order or file"
                         }
                         WireParam(name, wire, name in declared.ciphered, arguments[i].isMarkedNullable)
                     }, declared.silent)
@@ -401,6 +415,13 @@ object GenerateViewContract {
                     classifier == Boolean::class -> Scalar(Scalar.Kind.BOOLEAN)
                     classifier == ChosenFile::class -> FileRef
                     classifier == Download::class -> StructRef(Download::class)
+                    classifier == SortTerm::class -> {
+                        val field = type.arguments.single().type?.classifier
+                        check(field is KClass<*> && field.java.isEnum) {
+                            "$where: a SortTerm goes out over an enum of its fields"
+                        }
+                        SortOf(EnumRef(field))
+                    }
                     classifier.java.isEnum -> EnumRef(classifier)
                     classifier.isSubclassOf(Collection::class) -> ListOf(wireOf(type.arguments.single().type!!, where, message))
                     classifier.isSubclassOf(Map::class) -> AnyMap
@@ -635,6 +656,7 @@ object GenerateViewContract {
             AnyMap -> "Record<string, unknown>"
             is StructRef -> imported(type.type, here, imports)
             is EnumRef -> imported(type.type, here, imports)
+            is SortOf -> "{ field: ${imported(type.field.type, here, imports)}; descending: boolean }"
             FileRef -> "File"
         }
 
@@ -658,16 +680,25 @@ object GenerateViewContract {
             when (val type = param.type) {
                 is Scalar -> scalar(type)
                 is EnumRef -> imported(type.type, here, imports) + if (param.nullable) " | null" else ""
+                is SortOf -> type(type, here, imports) + if (param.nullable) " | null" else ""
+                is ListOf if type.item is SortOf -> type(type, here, imports)
                 FileRef -> "File"
                 else -> "ArrayLike<File> | Iterable<File>"
             }
 
         /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
-        private fun formValue(param: WireParam): String = when (param.type) {
+        private fun formValue(param: WireParam): String = when (val type = param.type) {
             FileRef -> "bridge.chooseFiles([${param.argument}])"
+            // an order goes as its terms' names, comma-separated, as FormParam.asSort reads it
+            is SortOf -> if (param.nullable) "${param.argument} == null ? null : ${termText(param.argument)}"
+            else termText(param.argument)
+            is ListOf if type.item is SortOf -> "${param.argument}.map((t) => ${termText("t")}).join(',')"
             is ListOf -> "bridge.chooseFiles(${param.argument})"
             else -> param.argument
         }
+
+        /** A term as an event sends it: `NAME` or `NAME:desc`. */
+        private fun termText(term: String): String = "($term.descending ? $term.field + ':desc' : $term.field)"
 
         private fun scalar(type: Scalar): String = when (type.kind) {
             Scalar.Kind.STRING -> "string"
@@ -700,7 +731,7 @@ object GenerateViewContract {
                 "br.com.wdc.framework.cube.remote.bridge.react.useView",
                 "react.useRequired",
             )
-            declared += imports.map { it.substringAfterLast('.') } + "Blob"
+            declared += imports.map { it.substringAfterLast('.') } + "Blob" + "SortTerm"
             scopes.forEach { declared += listOf("${baseName(it.type)}State", "${baseName(it.type)}Emitter") }
             val body = StringBuilder()
             for (scope in scopes) {
@@ -721,7 +752,8 @@ object GenerateViewContract {
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "    ", docs.of(scope.type, event.property))
-                    if (event.params.any { it.type == FileRef || it.type is ListOf }) imports += "org.w3c.files.Blob"
+                    val files = event.params.any { it.type == FileRef || it.type == ListOf(FileRef) }
+                    if (files) imports += "org.w3c.files.Blob"
                     val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it, pkg, imports)}" }
                     body.append("    fun ${event.property}($arguments) {\n")
                     for (param in event.params) {
@@ -731,6 +763,9 @@ object GenerateViewContract {
                             is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}.toDouble()" else param.argument
                             // an enum goes as its constant's name
                             is EnumRef -> if (param.nullable) "${param.argument}?.name" else "${param.argument}.name"
+                            // an order goes as its terms' names, comma-separated, as FormParam.asSort reads it
+                            is SortOf -> if (param.nullable) "${param.argument}?.wire" else "${param.argument}.wire"
+                            is ListOf if type.item is SortOf -> "${param.argument}.joinToString(\",\") { it.wire }"
                             // the files the user chose go as what the bridge, which keeps them, tells
                             FileRef -> "bridge.chooseFiles(listOf(${param.argument}))"
                             else -> "bridge.chooseFiles(${param.argument})"
@@ -758,7 +793,7 @@ object GenerateViewContract {
         fun struct(struct: Struct): String {
             val pkg = model.ktPackageOf(struct.type.java.packageName)
             val imports = sortedSetOf("br.com.wdc.framework.cube.remote.bridge.RemoteScope")
-            declared += listOf("RemoteScope", struct.type.simpleName!!)
+            declared += listOf("RemoteScope", "SortTerm", struct.type.simpleName!!)
             val body = StringBuilder("\n")
             doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("class ${struct.type.simpleName}(val scope: RemoteScope) {\n")
@@ -821,6 +856,15 @@ object GenerateViewContract {
                         if (field.nullable) "List<${item.type.simpleName}>? get() = if (scope.has(\"$name\")) $read else null"
                         else "List<${item.type.simpleName}> get() = $read"
                     }
+                    is SortOf -> {
+                        // a term of a field this client does not know is left out
+                        imports += SORT_TERM
+                        val enum = enumOf(item.field, pkg, imports)
+                        val type = "List<SortTerm<$enum>>"
+                        val read = "scope.objects(\"$name\").mapNotNull { ${termOf("it", enum)} }"
+                        if (!field.nullable) "$type get() = $read"
+                        else "$type? get() = if (scope.has(\"$name\")) $read else null"
+                    }
                     is EnumRef -> {
                         // a name this client does not know reads as null, in its place
                         imports += importOf(item.type, pkg)
@@ -840,6 +884,11 @@ object GenerateViewContract {
                     imports += importOf(type.type, pkg)
                     "${type.type.simpleName}? get() = ${type.type.simpleName}.of(scope.string(\"$name\"))"
                 }
+                is SortOf -> {
+                    imports += SORT_TERM
+                    val enum = enumOf(type.field, pkg, imports)
+                    "SortTerm<$enum>? get() = scope.obj(\"$name\")?.let { ${termOf("it", enum)} }"
+                }
                 FileRef -> throw IllegalStateException("$name: a chosen file is an event value, not a field")
             }
         }
@@ -852,9 +901,27 @@ object GenerateViewContract {
                     imports += importOf(type.type, pkg)
                     type.type.simpleName!! + if (param.nullable) "?" else ""
                 }
+                is SortOf -> {
+                    imports += SORT_TERM
+                    "SortTerm<${enumOf(type.field, pkg, imports)}>" + if (param.nullable) "?" else ""
+                }
+                is ListOf if type.item is SortOf -> {
+                    imports += SORT_TERM
+                    "List<SortTerm<${enumOf(type.item.field, pkg, imports)}>>"
+                }
                 FileRef -> "Blob"
                 else -> "List<Blob>"
             }
+
+        /** The generated enum of an order's fields, imported. */
+        private fun enumOf(field: EnumRef, pkg: String, imports: MutableSet<String>): String {
+            imports += importOf(field.type, pkg)
+            return field.type.simpleName!!
+        }
+
+        /** A term of the wire, read: `null` when its field is one this client does not know. */
+        private fun termOf(obj: String, enum: String): String =
+            "$enum.of($obj.string(\"field\"))?.let { f -> SortTerm(f, $obj.boolean(\"descending\")) }"
 
         /** The types this file names, by name: two of one name, or one named like what it declares, are refused. */
         private val namedTypes = mutableMapOf<String, KClass<*>>()
@@ -881,6 +948,9 @@ object GenerateViewContract {
     }
 
     // :: Shared
+
+    /** The framework's term of a list's order, which the Kotlin/JS client has through the bridge. */
+    private const val SORT_TERM = "br.com.wdc.framework.commons.lang.SortTerm"
 
     /** `CartScope` → `Cart`: the base of the state's and the sender's names. */
     private fun baseName(type: KClass<*>): String = type.simpleName!!.removeSuffix("Scope")

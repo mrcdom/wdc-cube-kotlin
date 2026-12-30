@@ -273,6 +273,17 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$ScopeDef {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/codegen/GenerateViewContract$SortOf : br/com/wdc/framework/codegen/GenerateViewContract$WireType {
+	public fun <init> (Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;)V
+	public final fun component1 ()Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;
+	public final fun copy (Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;)Lbr/com/wdc/framework/codegen/GenerateViewContract$SortOf;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/codegen/GenerateViewContract$SortOf;Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;ILjava/lang/Object;)Lbr/com/wdc/framework/codegen/GenerateViewContract$SortOf;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getField ()Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/codegen/GenerateViewContract$Struct {
 	public fun <init> (Lkotlin/reflect/KClass;Ljava/util/List;Ljava/lang/String;)V
 	public synthetic fun <init> (Lkotlin/reflect/KClass;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
