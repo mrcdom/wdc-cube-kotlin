@@ -107,7 +107,8 @@ class ActionTasksTest {
 
     private val invoker = ApiInvoker(registry) { DirectTransactions }
     private val scheduler = ThreadScheduledExecutor.ofVirtualThreads("ActionTasksTest")
-    private val tasks = ApiTasks(scheduler, kept = 200.milliseconds)
+    /** Kept long enough that no look of a test comes too late, however slow the machine; one test has its own. */
+    private val tasks = ApiTasks(scheduler, kept = 30.seconds)
 
     /** The per-minute limit of each user, when not `null`. */
     @Volatile
@@ -189,7 +190,7 @@ class ActionTasksTest {
     }
 
     @Test
-    fun theTaskIsItsOwners_andIsKeptForAWhile() {
+    fun theTaskIsItsOwners_andItsAnswerIsKept() {
         gated = true
         val started = post(rows = 1, prefer = Api.RESPOND_ASYNC)
         assertEquals(202, started.status, started.body)
@@ -207,7 +208,21 @@ class ActionTasksTest {
         waitUntil { follow(location).status == 200 }
         assertEquals("1", follow(location).body)
         assertEquals(200, follow(location).status, "the answer is kept: asked again, it comes again")
-        waitUntil { follow(location).status == 404 }
+    }
+
+    @Test
+    fun anAnswer_isDroppedOnceItsTimeIsUp() {
+        val short = ApiTasks(scheduler, kept = 200.milliseconds)
+        RestTestServer(api(short)).use { own ->
+            fun look(location: String) =
+                own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1").get(location).status
+            val started = own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1")
+                .header(Api.PREFER_HEADER, Api.RESPOND_ASYNC).post("/api/items/import?rows=1")
+            val location = assertNotNull(started.header("Location"))
+            waitUntil { look(location) == 404 }
+            waitUntil { short.size == 0 } // and the sweep lets go of it
+        }
+        short.close()
     }
 
     @Test
@@ -235,21 +250,31 @@ class ActionTasksTest {
 
     @Test
     fun aUserHoldsAtMostSomeTasks_whateverTheClientId_untilTheirAnswersAreRead() {
-        // done and unread, they still count: a new client id per task changes nothing
-        val locations = (1..ApiTasks.HELD_PER_OWNER).map { n ->
-            val started = post(rows = 1, prefer = "wait=5, ${Api.RESPOND_ASYNC}", client = "client-$n")
-            assertNotNull(started.header("Location"))
-        }
-        waitUntil { rowsDone.get() == ApiTasks.HELD_PER_OWNER }
-        val refused = post(rows = 1, prefer = Api.RESPOND_ASYNC, client = "client-new")
-        assertEquals(429, refused.status)
-        assertTrue(Api.Error.TOO_MANY_REQUESTS.code in refused.body, refused.body)
-        assertEquals(202, post(rows = 1, prefer = Api.RESPOND_ASYNC, token = OTHER_TOKEN).status, "another user may")
+        // an answer read is kept long enough here for the second look, however slow the machine
+        val held = ApiTasks(scheduler, kept = 30.seconds)
+        RestTestServer(api(held)).use { own ->
+            fun start(client: String, token: String = TOKEN, prefer: String = Api.RESPOND_ASYNC) =
+                own.client().bearer(token).header(Api.CLIENT_ID_HEADER, client).header(Api.PREFER_HEADER, prefer)
+                    .post("/api/items/import?rows=1")
+            fun look(location: String) =
+                own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1").get(location).status
 
-        // one answer read to the end, and it no longer counts: it is still kept, for a look whose answer was lost
-        assertEquals(200, follow(locations[0], client = "client-1").status)
-        assertEquals(202, post(rows = 1, prefer = Api.RESPOND_ASYNC, client = "client-new").status)
-        assertEquals(200, follow(locations[0], client = "client-1").status)
+            // done and unread, they still count: a new client id per task changes nothing
+            val locations = (1..ApiTasks.HELD_PER_OWNER).map { n ->
+                assertNotNull(start("client-$n", prefer = "wait=5, ${Api.RESPOND_ASYNC}").header("Location"))
+            }
+            waitUntil { rowsDone.get() == ApiTasks.HELD_PER_OWNER }
+            val refused = start("client-new")
+            assertEquals(429, refused.status)
+            assertTrue(Api.Error.TOO_MANY_REQUESTS.code in refused.body, refused.body)
+            assertEquals(202, start("client-1", token = OTHER_TOKEN).status, "another user may")
+
+            // one answer read to the end, and it no longer counts: it is still kept, for a look whose answer was lost
+            assertEquals(200, look(locations[0]))
+            assertEquals(202, start("client-new").status)
+            assertEquals(200, look(locations[0]))
+        }
+        held.close()
     }
 
     @Test
