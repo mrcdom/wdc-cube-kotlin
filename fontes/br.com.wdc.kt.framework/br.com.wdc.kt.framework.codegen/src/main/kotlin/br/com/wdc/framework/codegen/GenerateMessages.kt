@@ -17,10 +17,10 @@ import kotlin.streams.toList
  * with the language's separators, `{name,date}` an ISO local date (`2026-12-18`) shown with `format.date`,
  * `{name,datetime}` an ISO instant (`2026-12-18T13:40:00Z`) shown with `format.dateTime` in the local time zone,
  * `{name,message}` a message of its own, shown in the same language. Two choose a text of their own:
- * - `{n, plural, =0 {no pets} one {# pet} other {# pets}}`: a plain decimal; an exact match (`=0`, `=1`) first, then
+ * - `{n, plural, =0 {no books} one {# book} other {# books}}`: a plain decimal; an exact match (`=0`, `=1`) first, then
  *   the CLDR category of the number in the language ([PluralRules]), then `other`; `#` in the branch is the number,
  *   with the language's separators;
- * - `{x, select, dog {a dog} cat {a cat} other {a pet}}`: a text, such as an enum's name; its branch, else `other`.
+ * - `{x, select, novel {a novel} other {a book}}`: a text, such as an enum's name; its branch, else `other`.
  *
  * A branch is a text of its own, with placeholders, another plural or select among them. Every plural and select has
  * `other`; every language of a key declares the same placeholders, those in branches included, with the same types,
@@ -39,10 +39,10 @@ import kotlin.streams.toList
  *
  * ```
  * val config = GenerateMessages.Config(base)
- *     .withCatalog(Path.of("petshop.i18n/catalog"))
- *     .withPrefix("PetShop")
- *     .withKotlin(Path.of("petshop.i18n/src/commonMain/kotlin/br/com/wdc/petshop/i18n"), "br.com.wdc.petshop.i18n")
- *     .withTypeScript(Path.of("petshop.react/src/messages.ts"))
+ *     .withCatalog(Path.of("library.i18n/catalog"))
+ *     .withPrefix("Library")
+ *     .withKotlin(Path.of("library.i18n/src/commonMain/kotlin/br/com/wdc/library/i18n"), "br.com.wdc.library.i18n")
+ *     .withTypeScript(Path.of("library.react/src/messages.ts"))
  * GenerateMessages.render(config).write()
  * ```
  */

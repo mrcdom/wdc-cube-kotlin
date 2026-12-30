@@ -71,10 +71,10 @@ object MessageArgs {
  * the language's separators (`format.groupSeparator`, `format.decimalSeparator`); `date`, an ISO date with
  * `format.date`; `datetime`, an ISO instant with `format.dateTime`, in the device's time zone; `message`, a message
  * of its own ([CatalogMessage]) in the same language. Two choose a text of their own:
- * - `{n, plural, =0 {no pets} one {# pet} other {# pets}}`: a plain decimal; the branch of an exact match (`=0`,
+ * - `{n, plural, =0 {no books} one {# book} other {# books}}`: a plain decimal; the branch of an exact match (`=0`,
  *   `=1`) first, then of the number's CLDR plural category in the language, then `other`; `#` in the branch is the
  *   number, with the language's separators;
- * - `{x, select, dog {a dog} cat {a cat} other {a pet}}`: a text, such as an enum's name; its branch, else `other`.
+ * - `{x, select, novel {a novel} other {a book}}`: a text, such as an enum's name; its branch, else `other`.
  *
  * A branch is a text of its own, with placeholders, another plural or select among them. A value that does not read
  * as its type shows as it is; a placeholder without an argument stays as it is; an argument given as `null` shows as

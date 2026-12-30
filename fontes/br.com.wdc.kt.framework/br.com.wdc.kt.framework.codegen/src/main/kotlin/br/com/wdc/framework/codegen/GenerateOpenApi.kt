@@ -10,7 +10,7 @@ import java.nio.file.Path
  * the file does not match what the code describes.
  * ```
  * val config = GenerateOpenApi.Config(base)
- *     .withApi(PetShopRoutes.create())
+ *     .withApi(LibraryRoutes.create())
  *     .withTarget(Path.of("docs/openapi.json"))
  * GenerateOpenApi.render(config).write()
  * ```

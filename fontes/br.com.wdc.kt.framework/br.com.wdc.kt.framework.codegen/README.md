@@ -10,10 +10,10 @@ Each generator takes a `Config`, built with `withXxx(…)` from the application'
 val files = GenerateDesignTokens.render(
     GenerateDesignTokens.Config(base)
         .withSource(Path.of("design/tokens.json"))          // paths relative to the base, as the notices name them
-        .withPrefix("pets")
-        .withKotlin(Path.of("design/src/commonMain/kotlin/com/example/pets/design"), "com.example.pets.design")
+        .withPrefix("books")
+        .withKotlin(Path.of("design/src/commonMain/kotlin/com/example/books/design"), "com.example.books.design")
         .withCss(Path.of("backend/src/main/resources/landing/tokens.css"))
-        .withCommand("./gradlew :pets-scripts:generateDesignTokens"),
+        .withCommand("./gradlew :books-scripts:generateDesignTokens"),
 )
 files.write()          // writes the files that changed; under the folders it owns, deletes what nothing makes any more
 files.assertFresh()    // in a test: fails naming each file missing, stale or left over, and the command that fixes it
@@ -37,7 +37,7 @@ files.assertFresh()    // in a test: fails naming each file missing, stale or le
 
 A text fills placeholders: `{name}`, `{n,number}`, `{d,date}`, `{t,datetime}` and `{m,message}`. It may also hold a plural and a select, in the ICU form:
 
-- `{n, plural, =0 {No pets} one {# pet} other {# pets}}` shows the branch of the exact number (`=0`, `=1`, …), else the branch of the number's plural category in the language (`zero`, `one`, `two`, `few`, `many`), else `other`. `#` inside it is the number, formatted as `{n,number}`.
+- `{n, plural, =0 {No books} one {# book} other {# books}}` shows the branch of the exact number (`=0`, `=1`, …), else the branch of the number's plural category in the language (`zero`, `one`, `two`, `few`, `many`), else `other`. `#` inside it is the number, formatted as `{n,number}`.
 - `{g, select, female {She} male {He} other {They}}` shows the branch named by the value, else `other`.
 - A branch holds text, placeholders, and plurals and selects of its own. `other` is required in both.
 

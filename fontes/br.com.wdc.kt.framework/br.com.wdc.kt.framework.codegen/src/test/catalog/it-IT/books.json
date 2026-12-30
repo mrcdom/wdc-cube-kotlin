@@ -1,0 +1,7 @@
+{
+  "books.count": "{n, plural, =0 {Nessun libro} one {# libro} many {# di libri} other {# libri}}",
+  "books.exactOne": "{n, plural, =1 {Solo uno} other {# di loro}}",
+  "books.plain": "{n, plural, one {# libro} other {# libri}}",
+  "books.owner": "{g, select, female {I suoi libri} male {I suoi libri} other {I loro libri}}",
+  "books.summary": "{g, select, female {Ha {n, plural, one {# libro} many {# di libri} other {# libri}}} other {Hanno {n, plural, one {# libro} many {# di libri} other {# libri}}}}, {name}"
+}

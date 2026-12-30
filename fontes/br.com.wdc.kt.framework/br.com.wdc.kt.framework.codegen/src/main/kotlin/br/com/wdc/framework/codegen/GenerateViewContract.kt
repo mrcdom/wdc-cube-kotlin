@@ -59,11 +59,11 @@ import kotlin.streams.toList
  * [GeneratedFiles.assertFresh], while a file is stale, missing or left over.
  * ```
  * val config = GenerateViewContract.Config(base)
- *     .withApplication(PetShopApplication::class)
+ *     .withApplication(LibraryApplication::class)
  *     .withMessageType(Message::class)
- *     .withSources(Path.of("petshop.presentation/src/commonMain/kotlin"))
- *     .withTypeScript(Path.of("petshop.react/src/generated/contract"))
- *     .withKotlin(Path.of("petshop.react.kotlin/src/jsMain/kotlin"), "br.com.wdc.petshop.react.contract")
+ *     .withSources(Path.of("library.presentation/src/commonMain/kotlin"))
+ *     .withTypeScript(Path.of("library.react/src/generated/contract"))
+ *     .withKotlin(Path.of("library.react.kotlin/src/jsMain/kotlin"), "br.com.wdc.library.react.contract")
  * GenerateViewContract.render(config).write()
  * ```
  */

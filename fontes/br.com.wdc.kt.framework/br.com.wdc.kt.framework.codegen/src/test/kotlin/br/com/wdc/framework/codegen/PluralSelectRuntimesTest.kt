@@ -1,7 +1,7 @@
 package br.com.wdc.framework.codegen
 
-import br.com.wdc.framework.codegen.pets.Language
-import br.com.wdc.framework.codegen.pets.Messages
+import br.com.wdc.framework.codegen.books.Language
+import br.com.wdc.framework.codegen.books.Messages
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 
 /**
  * Plural and select as each runtime the texts generator writes shows them — Kotlin (generated for the test catalog,
- * `src/test/catalog`, and committed in the `pets` package) and TypeScript (run by Node) — in en-US, pt-BR and it-IT,
+ * `src/test/catalog`, and committed in the `books` package) and TypeScript (run by Node) — in en-US, pt-BR and it-IT,
  * from one catalog and one table of cases.
  */
 class PluralSelectRuntimesTest {
@@ -27,8 +27,8 @@ class PluralSelectRuntimesTest {
         /** The generator's configuration for the test catalog, from the module's folder (where the tests run). */
         fun config(base: Path = Path.of("")): GenerateMessages.Config = GenerateMessages.Config(base)
             .withCatalog(Path.of("src/test/catalog"))
-            .withPrefix("Pets")
-            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/pets"), "br.com.wdc.framework.codegen.pets")
+            .withPrefix("Books")
+            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/books"), "br.com.wdc.framework.codegen.books")
             .withCommand("the test catalog's generation (PluralSelectRuntimesTest.config)")
 
         private val CASES = ArrayList<Case>()
@@ -40,45 +40,45 @@ class PluralSelectRuntimesTest {
 
         init {
             // an exact match comes before the category
-            expect("en-US", "pets.count", "No pets", "n", "0")
-            expect("pt-BR", "pets.count", "Nenhum pet", "n", "0")
-            expect("it-IT", "pets.count", "Nessun animale", "n", "0")
-            expect("en-US", "pets.exactOne", "Just one", "n", "1")
-            expect("en-US", "pets.exactOne", "2 of them", "n", "2")
+            expect("en-US", "books.count", "No books", "n", "0")
+            expect("pt-BR", "books.count", "Nenhum livro", "n", "0")
+            expect("it-IT", "books.count", "Nessun libro", "n", "0")
+            expect("en-US", "books.exactOne", "Just one", "n", "1")
+            expect("en-US", "books.exactOne", "2 of them", "n", "2")
 
             // one: in en-US and it-IT only 1; in pt-BR 0 and 1, fractions of 1 included
-            expect("en-US", "pets.count", "1 pet", "n", "1")
-            expect("pt-BR", "pets.count", "1 pet", "n", "1")
-            expect("it-IT", "pets.count", "1 animale", "n", "1")
-            expect("en-US", "pets.plain", "0 pets", "n", "0")
-            expect("pt-BR", "pets.plain", "0 pet", "n", "0")
-            expect("it-IT", "pets.plain", "0 animali", "n", "0")
-            expect("en-US", "pets.count", "1.5 pets", "n", "1.5")
-            expect("pt-BR", "pets.count", "1,5 pet", "n", "1.5")
-            expect("it-IT", "pets.count", "1,5 animali", "n", "1.5")
+            expect("en-US", "books.count", "1 book", "n", "1")
+            expect("pt-BR", "books.count", "1 livro", "n", "1")
+            expect("it-IT", "books.count", "1 libro", "n", "1")
+            expect("en-US", "books.plain", "0 books", "n", "0")
+            expect("pt-BR", "books.plain", "0 livro", "n", "0")
+            expect("it-IT", "books.plain", "0 libri", "n", "0")
+            expect("en-US", "books.count", "1.5 books", "n", "1.5")
+            expect("pt-BR", "books.count", "1,5 livro", "n", "1.5")
+            expect("it-IT", "books.count", "1,5 libri", "n", "1.5")
 
             // other, and # formatted like {n,number} in the language
-            expect("en-US", "pets.count", "2 pets", "n", "2")
-            expect("pt-BR", "pets.count", "1.234 pets", "n", "1234")
-            expect("it-IT", "pets.count", "2 animali", "n", "2")
+            expect("en-US", "books.count", "2 books", "n", "2")
+            expect("pt-BR", "books.count", "1.234 livros", "n", "1234")
+            expect("it-IT", "books.count", "2 libri", "n", "2")
 
             // many: the millions, in pt-BR and it-IT; en-US has no such category
-            expect("en-US", "pets.count", "1,000,000 pets", "n", "1000000")
-            expect("pt-BR", "pets.count", "1.000.000 de pets", "n", "1000000")
-            expect("it-IT", "pets.count", "1.000.000 di animali", "n", "1000000")
+            expect("en-US", "books.count", "1,000,000 books", "n", "1000000")
+            expect("pt-BR", "books.count", "1.000.000 de livros", "n", "1000000")
+            expect("it-IT", "books.count", "1.000.000 di libri", "n", "1000000")
 
             // select: the branch the value names, else other
-            expect("en-US", "pets.owner", "Her pets", "g", "female")
-            expect("en-US", "pets.owner", "His pets", "g", "male")
-            expect("en-US", "pets.owner", "Their pets", "g", "unknown")
-            expect("pt-BR", "pets.owner", "Os pets dela", "g", "female")
-            expect("it-IT", "pets.owner", "I loro animali", "g", "x")
+            expect("en-US", "books.owner", "Her books", "g", "female")
+            expect("en-US", "books.owner", "His books", "g", "male")
+            expect("en-US", "books.owner", "Their books", "g", "unknown")
+            expect("pt-BR", "books.owner", "Os livros dela", "g", "female")
+            expect("it-IT", "books.owner", "I loro libri", "g", "x")
 
             // nesting: a plural inside a select, with a placeholder of its own
-            expect("en-US", "pets.summary", "She has 1 pet, Rex", "g", "female", "n", "1", "name", "Rex")
-            expect("en-US", "pets.summary", "They have 3 pets, Rex", "g", "x", "n", "3", "name", "Rex")
-            expect("pt-BR", "pets.summary", "Ela tem 0 pet, Rex", "g", "female", "n", "0", "name", "Rex")
-            expect("it-IT", "pets.summary", "Hanno 1.000.000 di animali, Rex", "g", "x", "n", "1000000", "name", "Rex")
+            expect("en-US", "books.summary", "She has 1 book, Ana", "g", "female", "n", "1", "name", "Ana")
+            expect("en-US", "books.summary", "They have 3 books, Ana", "g", "x", "n", "3", "name", "Ana")
+            expect("pt-BR", "books.summary", "Ela tem 0 livro, Ana", "g", "female", "n", "0", "name", "Ana")
+            expect("it-IT", "books.summary", "Hanno 1.000.000 di libri, Ana", "g", "x", "n", "1000000", "name", "Ana")
         }
     }
 
@@ -95,9 +95,9 @@ class PluralSelectRuntimesTest {
     @Test
     fun kotlin_takesANumber_asItsPlainDecimal() {
         val english = Messages(Language.of("en-US"))
-        assertEquals("1.5 pets", english.text("pets.count", "n" to 1.5))
-        assertEquals("1 pet", english.text("pets.count", "n" to 1.0))
-        assertEquals("1,000,000 pets", english.text("pets.count", "n" to 1_000_000L))
+        assertEquals("1.5 books", english.text("books.count", "n" to 1.5))
+        assertEquals("1 book", english.text("books.count", "n" to 1.0))
+        assertEquals("1,000,000 books", english.text("books.count", "n" to 1_000_000L))
     }
 
     @Test

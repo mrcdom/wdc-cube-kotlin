@@ -11,7 +11,7 @@ dependencies {
 ## The application
 
 ```kotlin
-abstract class PetShopApplication : SessionApplication(PLACES, tokenKey = "auth.token") {
+abstract class LibraryApplication : SessionApplication(PLACES, tokenKey = "auth.token") {
 
     override suspend fun sessionStarted(user: SessionUser) {
         // what the application keeps of its user beyond id, name and roles, read with an action of its own
@@ -31,6 +31,7 @@ Each platform gives the runner of the actions (`actions`), over the application'
 - `endSession()`: the user signs out.
 - `sessionLost()`: the server stopped taking the session.
 - `call(action)`: runs an action for the session; a non-public action refused with `api.SESSION_EXPIRED` loses the session.
+- `call(action, progress)`: the same for an action that reports how far it got, its reports handed to `progress` ([ADR 0146](../../../docs/adr/0146-a-long-action-reports-how-far-it-got-to-its-caller.md)).
 
 The hooks are `sessionStarted(user)`, `sessionEnded(how)` and `userRenewed(user)`. Once the application is released, its session ends on the server, and the token the client keeps stays, for the next run.
 

@@ -29,9 +29,9 @@ import org.jooq.meta.jaxb.Target
  * them, deleting the classes of a table that went away.
  * ```
  * GenerateJooqSchema.render(GenerateJooqSchema.Config(base)
- *     .withPrepare { connection -> PetShopSchema(connection).run() }
+ *     .withPrepare { connection -> LibrarySchema(connection).run() }
  *     .withExcludes("EN_MIGRATION_LOG|SQ_MIGRATION_LOG")
- *     .withTarget(Path.of("petshop.persistence/src/main/kotlin"), "br.com.wdc.petshop.persistence.scheme")).write()
+ *     .withTarget(Path.of("library.persistence/src/main/kotlin"), "br.com.wdc.library.persistence.scheme")).write()
  * ```
  */
 object GenerateJooqSchema {

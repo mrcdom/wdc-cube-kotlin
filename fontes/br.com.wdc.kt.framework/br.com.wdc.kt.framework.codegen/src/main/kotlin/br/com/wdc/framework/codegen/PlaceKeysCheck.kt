@@ -22,7 +22,9 @@ import kotlin.streams.toList
  *   keys class extends [CubeKeys] itself), and the application's places are exactly those.
  *
  * ```
- * PlaceKeysCheck.assertSound(Path.of("../petshop.presentation/src/commonMain/kotlin/.../presenter"), PetShopApplication.PLACES)
+ * PlaceKeysCheck.assertSound(
+ *     Path.of("../library.presentation/src/commonMain/kotlin/.../presenter"), LibraryApplication.PLACES,
+ * )
  * ```
  */
 object PlaceKeysCheck {

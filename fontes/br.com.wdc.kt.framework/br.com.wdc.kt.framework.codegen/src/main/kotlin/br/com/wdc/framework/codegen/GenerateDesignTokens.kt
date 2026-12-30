@@ -26,10 +26,10 @@ import kotlin.math.roundToInt
  *
  * ```
  * val config = GenerateDesignTokens.Config(base)
- *     .withSource(Path.of("petshop.design/tokens.json"))
- *     .withPrefix("petshop")
- *     .withObjectName("PetShopTokens")
- *     .withCss(Path.of("petshop.backend/src/main/resources/landing/tokens.css"))
+ *     .withSource(Path.of("library.design/tokens.json"))
+ *     .withPrefix("library")
+ *     .withObjectName("LibraryTokens")
+ *     .withCss(Path.of("library.backend/src/main/resources/landing/tokens.css"))
  *     .withMode("dark", "[data-theme=\"dark\"]")
  * GenerateDesignTokens.render(config).write()
  * ```

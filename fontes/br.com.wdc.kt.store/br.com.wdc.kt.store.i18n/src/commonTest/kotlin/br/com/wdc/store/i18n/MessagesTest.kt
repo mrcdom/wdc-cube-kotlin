@@ -109,8 +109,8 @@ class MessagesTest {
         assertEquals("1,000,000 items", en.text(items, "n" to 1_000_000))
         assertEquals("1,5 item", pt.text(items, "n" to 1.5), "in Portuguese, one is 0 and 1, fractions included")
         assertEquals("1.000.000 of items", pt.text(items, "n" to 1_000_000), "and the millions are many")
-        val owner = "{g, select, female {Her {n, plural, one {pet} other {# pets}}} other {Their pets}}"
-        assertEquals("Her 2 pets", en.text(owner, "g" to "female", "n" to 2))
-        assertEquals("Their pets", en.text(owner, "g" to "x", "n" to 2))
+        val owner = "{g, select, female {Her {n, plural, one {book} other {# books}}} other {Their books}}"
+        assertEquals("Her 2 books", en.text(owner, "g" to "female", "n" to 2))
+        assertEquals("Their books", en.text(owner, "g" to "x", "n" to 2))
     }
 }

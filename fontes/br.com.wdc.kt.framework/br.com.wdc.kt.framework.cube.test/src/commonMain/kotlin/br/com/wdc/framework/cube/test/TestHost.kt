@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  * The client of an application under test: no view, no server. The test application installs it in its constructor:
  *
  * ```kotlin
- * class PetShopTestApplication(actions: ActionRunner) : PetShopApplication(actions) {
+ * class LibraryTestApplication(actions: ActionRunner) : LibraryApplication(actions) {
  *     val host = TestHost(this)
  *
  *     init {

@@ -10,7 +10,7 @@ import kotlin.reflect.KClass
  * has no weak map, so they go with the application rather than with each scope.
  *
  * ```kotlin
- * val views = TestViews<PetShopViewMock>()
+ * val views = TestViews<LibraryViewMock>()
  *     .register(LoginScope::class) { LoginViewMock(it) }
  *     .register(ShellScope::class) { ShellViewMock(it) }
  * val login = views.viewOf(rootScope.content, LoginViewMock::class)

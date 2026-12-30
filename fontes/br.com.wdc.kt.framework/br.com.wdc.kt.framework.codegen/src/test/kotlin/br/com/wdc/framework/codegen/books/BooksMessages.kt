@@ -1,5 +1,5 @@
 // Generated from src/test/catalog/<language>/*.json by the test catalog's generation (PluralSelectRuntimesTest.config): do not edit.
-package br.com.wdc.framework.codegen.pets
+package br.com.wdc.framework.codegen.books
 
 /** The languages of the catalogs. [Default] is en-US. */
 enum class Language(val tag: String) {
@@ -23,16 +23,31 @@ enum class Language(val tag: String) {
 
 /** The keys of the catalogs. */
 object MessageKeys {
+    const val BooksCount = "books.count"
+    const val BooksExactOne = "books.exactOne"
+    const val BooksOwner = "books.owner"
+    const val BooksPlain = "books.plain"
+    const val BooksSummary = "books.summary"
     const val FormatDate = "format.date"
     const val FormatDateTime = "format.dateTime"
     const val FormatDecimalSeparator = "format.decimalSeparator"
     const val FormatGroupSeparator = "format.groupSeparator"
-    const val PetsCount = "pets.count"
-    const val PetsExactOne = "pets.exactOne"
-    const val PetsOwner = "pets.owner"
-    const val PetsPlain = "pets.plain"
-    const val PetsSummary = "pets.summary"
 }
+
+/** {n, plural, =0 {No books} one {# book} other {# books}} */
+fun Messages.booksCount(n: Number): String = text(MessageKeys.BooksCount, "n" to n)
+
+/** {n, plural, =1 {Just one} other {# of them}} */
+fun Messages.booksExactOne(n: Number): String = text(MessageKeys.BooksExactOne, "n" to n)
+
+/** {g, select, female {Her books} male {His books} other {Their books}} */
+fun Messages.booksOwner(g: String): String = text(MessageKeys.BooksOwner, "g" to g)
+
+/** {n, plural, one {# book} other {# books}} */
+fun Messages.booksPlain(n: Number): String = text(MessageKeys.BooksPlain, "n" to n)
+
+/** {g, select, female {She has {n, plural, one {# book} other {# books}}} other {They have {n, plural, one {# book} other {# books}}}}, {name} */
+fun Messages.booksSummary(g: String, n: Number, name: Any?): String = text(MessageKeys.BooksSummary, "g" to g, "n" to n, "name" to name)
 
 /** MM/dd/yyyy */
 fun Messages.formatDate(): String = text(MessageKeys.FormatDate)
@@ -45,21 +60,6 @@ fun Messages.formatDecimalSeparator(): String = text(MessageKeys.FormatDecimalSe
 
 /** , */
 fun Messages.formatGroupSeparator(): String = text(MessageKeys.FormatGroupSeparator)
-
-/** {n, plural, =0 {No pets} one {# pet} other {# pets}} */
-fun Messages.petsCount(n: Number): String = text(MessageKeys.PetsCount, "n" to n)
-
-/** {n, plural, =1 {Just one} other {# of them}} */
-fun Messages.petsExactOne(n: Number): String = text(MessageKeys.PetsExactOne, "n" to n)
-
-/** {g, select, female {Her pets} male {His pets} other {Their pets}} */
-fun Messages.petsOwner(g: String): String = text(MessageKeys.PetsOwner, "g" to g)
-
-/** {n, plural, one {# pet} other {# pets}} */
-fun Messages.petsPlain(n: Number): String = text(MessageKeys.PetsPlain, "n" to n)
-
-/** {g, select, female {She has {n, plural, one {# pet} other {# pets}}} other {They have {n, plural, one {# pet} other {# pets}}}}, {name} */
-fun Messages.petsSummary(g: String, n: Number, name: Any?): String = text(MessageKeys.PetsSummary, "g" to g, "n" to n, "name" to name)
 
 internal fun catalogOf(language: Language): Map<String, String> = when (language) {
     Language.EnUs -> EnUsCatalog
@@ -87,37 +87,37 @@ internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): S
 }
 
 private val EnUsCatalog: Map<String, String> = mapOf(
+    "books.count" to "{n, plural, =0 {No books} one {# book} other {# books}}",
+    "books.exactOne" to "{n, plural, =1 {Just one} other {# of them}}",
+    "books.owner" to "{g, select, female {Her books} male {His books} other {Their books}}",
+    "books.plain" to "{n, plural, one {# book} other {# books}}",
+    "books.summary" to "{g, select, female {She has {n, plural, one {# book} other {# books}}} other {They have {n, plural, one {# book} other {# books}}}}, {name}",
     "format.date" to "MM/dd/yyyy",
     "format.dateTime" to "MM/dd/yyyy h:mm a",
     "format.decimalSeparator" to ".",
     "format.groupSeparator" to ",",
-    "pets.count" to "{n, plural, =0 {No pets} one {# pet} other {# pets}}",
-    "pets.exactOne" to "{n, plural, =1 {Just one} other {# of them}}",
-    "pets.owner" to "{g, select, female {Her pets} male {His pets} other {Their pets}}",
-    "pets.plain" to "{n, plural, one {# pet} other {# pets}}",
-    "pets.summary" to "{g, select, female {She has {n, plural, one {# pet} other {# pets}}} other {They have {n, plural, one {# pet} other {# pets}}}}, {name}",
 )
 
 private val ItItCatalog: Map<String, String> = mapOf(
+    "books.count" to "{n, plural, =0 {Nessun libro} one {# libro} many {# di libri} other {# libri}}",
+    "books.exactOne" to "{n, plural, =1 {Solo uno} other {# di loro}}",
+    "books.owner" to "{g, select, female {I suoi libri} male {I suoi libri} other {I loro libri}}",
+    "books.plain" to "{n, plural, one {# libro} other {# libri}}",
+    "books.summary" to "{g, select, female {Ha {n, plural, one {# libro} many {# di libri} other {# libri}}} other {Hanno {n, plural, one {# libro} many {# di libri} other {# libri}}}}, {name}",
     "format.date" to "dd/MM/yyyy",
     "format.dateTime" to "dd/MM/yyyy HH:mm",
     "format.decimalSeparator" to ",",
     "format.groupSeparator" to ".",
-    "pets.count" to "{n, plural, =0 {Nessun animale} one {# animale} many {# di animali} other {# animali}}",
-    "pets.exactOne" to "{n, plural, =1 {Solo uno} other {# di loro}}",
-    "pets.owner" to "{g, select, female {I suoi animali} male {I suoi animali} other {I loro animali}}",
-    "pets.plain" to "{n, plural, one {# animale} other {# animali}}",
-    "pets.summary" to "{g, select, female {Ha {n, plural, one {# animale} many {# di animali} other {# animali}}} other {Hanno {n, plural, one {# animale} many {# di animali} other {# animali}}}}, {name}",
 )
 
 private val PtBrCatalog: Map<String, String> = mapOf(
+    "books.count" to "{n, plural, =0 {Nenhum livro} one {# livro} many {# de livros} other {# livros}}",
+    "books.exactOne" to "{n, plural, =1 {Só um} other {# deles}}",
+    "books.owner" to "{g, select, female {Os livros dela} male {Os livros dele} other {Os livros deles}}",
+    "books.plain" to "{n, plural, one {# livro} other {# livros}}",
+    "books.summary" to "{g, select, female {Ela tem {n, plural, one {# livro} other {# livros}}} other {Eles têm {n, plural, one {# livro} other {# livros}}}}, {name}",
     "format.date" to "dd/MM/yyyy",
     "format.dateTime" to "dd/MM/yyyy HH:mm",
     "format.decimalSeparator" to ",",
     "format.groupSeparator" to ".",
-    "pets.count" to "{n, plural, =0 {Nenhum pet} one {# pet} many {# de pets} other {# pets}}",
-    "pets.exactOne" to "{n, plural, =1 {Só um} other {# deles}}",
-    "pets.owner" to "{g, select, female {Os pets dela} male {Os pets dele} other {Os pets deles}}",
-    "pets.plain" to "{n, plural, one {# pet} other {# pets}}",
-    "pets.summary" to "{g, select, female {Ela tem {n, plural, one {# pet} other {# pets}}} other {Eles têm {n, plural, one {# pet} other {# pets}}}}, {name}",
 )

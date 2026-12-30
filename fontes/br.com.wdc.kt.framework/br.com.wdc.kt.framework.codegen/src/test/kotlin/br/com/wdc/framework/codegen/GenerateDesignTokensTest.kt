@@ -20,9 +20,9 @@ class GenerateDesignTokensTest {
 
     private fun config(base: Path) = GenerateDesignTokens.Config(base)
         .withSource(Path.of("tokens.json"))
-        .withPrefix("pets")
-        .withObjectName("PetsTokens")
-        .withKotlin(Path.of("kt"), "pets.design")
+        .withPrefix("books")
+        .withObjectName("BooksTokens")
+        .withKotlin(Path.of("kt"), "books.design")
         .withTypeScript(Path.of("ts/tokens.ts"))
         .withCss(Path.of("css/tokens.css"))
 
@@ -30,9 +30,9 @@ class GenerateDesignTokensTest {
     fun eachTarget_writesTheTokens(@TempDir base: Path) {
         base.resolve("tokens.json").writeText(tokens)
         val files = GenerateDesignTokens.render(config(base))
-        assertEquals(listOf("kt/PetsTokens.kt", "ts/tokens.ts", "css/tokens.css"), files.files.keys.map { it.toString() })
-        val kotlin = files.content("PetsTokens.kt")
-        assertTrue(kotlin.contains("package pets.design"), kotlin)
+        assertEquals(listOf("kt/BooksTokens.kt", "ts/tokens.ts", "css/tokens.css"), files.files.keys.map { it.toString() })
+        val kotlin = files.content("BooksTokens.kt")
+        assertTrue(kotlin.contains("package books.design"), kotlin)
         assertTrue(kotlin.contains("const val Primary: Long = 0xFF3366FFL"), kotlin)
         assertTrue(kotlin.contains("const val Overlay: Long = 0x80000000L"), kotlin)
         assertTrue(kotlin.contains("const val Md: Int = 16"), kotlin)
@@ -41,9 +41,9 @@ class GenerateDesignTokensTest {
             """
             /* Generated from tokens.json by GenerateDesignTokens: do not edit. */
             :root {
-              --pets-color-primary: #3366FF;
-              --pets-color-overlay: rgba(0, 0, 0, 0.5);
-              --pets-space-md: 16px;
+              --books-color-primary: #3366FF;
+              --books-color-overlay: rgba(0, 0, 0, 0.5);
+              --books-space-md: 16px;
             }
 
             """.trimIndent(),
@@ -56,8 +56,8 @@ class GenerateDesignTokensTest {
         base.resolve("tokens.json").writeText(tokens)
         base.resolve("tokens.dark.json").writeText("""{ "color": { "${'$'}type": "color", "primary": { "${'$'}value": "#99BBFF" } } }""")
         val css = GenerateDesignTokens.render(config(base).withMode("dark", "[data-theme=\"dark\"]")).content("tokens.css")
-        assertTrue(css.endsWith("[data-theme=\"dark\"] {\n  --pets-color-primary: #99BBFF;\n}\n"), css)
-        val kotlin = GenerateDesignTokens.render(config(base).withMode("dark", "[data-theme=\"dark\"]")).content("PetsTokens.kt")
+        assertTrue(css.endsWith("[data-theme=\"dark\"] {\n  --books-color-primary: #99BBFF;\n}\n"), css)
+        val kotlin = GenerateDesignTokens.render(config(base).withMode("dark", "[data-theme=\"dark\"]")).content("BooksTokens.kt")
         assertTrue(kotlin.contains("0xFF3366FFL") && !kotlin.contains("0xFF99BBFFL"), "the other targets hold the base")
     }
 
@@ -87,7 +87,7 @@ class GenerateDesignTokensTest {
         base.resolve("tokens.json").writeText(tokens)
         val noCss = GenerateDesignTokens.Config(base)
             .withSource(Path.of("tokens.json"))
-            .withKotlin(Path.of("kt"), "pets.design")
+            .withKotlin(Path.of("kt"), "books.design")
             .withMode("compact", "[data-density=\"compact\"]")
         assertTrue(assertFailsWith<IllegalStateException> { GenerateDesignTokens.render(noCss) }.message!!.startsWith("The mode compact has no file"))
     }

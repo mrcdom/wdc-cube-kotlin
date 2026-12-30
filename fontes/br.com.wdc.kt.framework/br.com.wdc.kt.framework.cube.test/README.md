@@ -13,7 +13,7 @@ dependencies {
 The application under test installs a `TestHost` as its client:
 
 ```kotlin
-class PetShopTestApplication(actions: ActionRunner) : PetShopApplication(actions) {
+class LibraryTestApplication(actions: ActionRunner) : LibraryApplication(actions) {
 
     val host = TestHost(this)
 
@@ -34,15 +34,15 @@ A page reloaded on the same browser is a second application with the first one's
 ## What a test does
 
 ```kotlin
-val app = PetShopTestApplication(actions)
-app.host.startAt("pets?pt-unit=2")              // the history's first entry, and the application goes there
+val app = LibraryTestApplication(actions)
+app.host.startAt("books?bk-unit=2")             // the history's first entry, and the application goes there
 
-PetKeys(app).apply { petId = 7L }.flip()        // a new entry
-assertEquals("pet?pt-id=7", app.host.history().current)
+BookKeys(app).apply { bookId = 7L }.flip()      // a new entry
+assertEquals("book?bk-id=7", app.host.history().current)
 app.host.back()                                 // the browser's Back
 
 app.host.hold()                                 // the calls off the turn wait: answers and reports alike
-PetKeys(app).apply { petId = 8L }.flip()
+BookKeys(app).apply { bookId = 8L }.flip()
 app.host.runHeldOffTurn(0)                      // one, off the turn; or runHeld(i) in this coroutine, runAllHeld()
 
 TestDialogs.answer(app.dialogs, true)           // the confirmation on screen; closeAlert for an alert
