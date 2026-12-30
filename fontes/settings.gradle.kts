@@ -26,6 +26,7 @@ rootProject.name = "wdc-cube-kotlin"
 // Framework modules
 include(":framework-commons")
 include(":framework-cube")
+include(":framework-cube-test")
 include(":framework-api")
 include(":framework-api-server")
 include(":framework-domain")
@@ -67,6 +68,7 @@ include(":backend")
 // Map module names to actual directory paths
 project(":framework-commons").projectDir      = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.commons")
 project(":framework-cube").projectDir         = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube")
+project(":framework-cube-test").projectDir    = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.test")
 project(":framework-api").projectDir          = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.api")
 project(":framework-api-server").projectDir   = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.api.server")
 project(":framework-domain").projectDir       = file("br.com.wdc.kt.framework/br.com.wdc.kt.framework.domain")

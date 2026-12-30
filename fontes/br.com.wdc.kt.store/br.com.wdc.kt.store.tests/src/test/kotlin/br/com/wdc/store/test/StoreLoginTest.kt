@@ -9,10 +9,10 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
+import java.util.Base64
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import java.util.Base64
 
 class StoreLoginTest : BasePresentationTest() {
 
@@ -41,7 +41,10 @@ class StoreLoginTest : BasePresentationTest() {
         assertTrue(loginView.scope.error?.code == 1, "The user should not have been validated")
     }
 
-    /** A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers it. */
+    /**
+     * A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers
+     * it, through its host.
+     */
     @Test
     fun testLoginFromARemoteView() = runBlocking {
         LoginKeys(app).flip()

@@ -1,0 +1,212 @@
+package br.com.wdc.framework.cube.test
+
+import br.com.wdc.framework.commons.locale.ClientLocale
+import br.com.wdc.framework.commons.storage.ClientStorage
+import br.com.wdc.framework.commons.storage.InMemoryClientStorage
+import br.com.wdc.framework.cube.ChosenFile
+import br.com.wdc.framework.cube.ClientFileException
+import br.com.wdc.framework.cube.ClientHost
+import br.com.wdc.framework.cube.CubeApplication
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+
+/**
+ * The client of an application under test: no view, no server. The test application installs it in its constructor:
+ *
+ * ```kotlin
+ * class PetShopTestApplication(actions: ActionRunner) : PetShopApplication(actions) {
+ *     val host = TestHost(this)
+ *
+ *     init {
+ *         useHost(host)
+ *     }
+ * }
+ * ```
+ *
+ * - The calls off the turn of the actions — a `Delivery`'s call and each of its reports — run at once, each in a
+ *   coroutine of its own, on the caller's thread until it first suspends (none of the caller's context goes with it,
+ *   so not its turn): a test sees an answer when the action that asked returns, as the server's actions run
+ *   in-process and never really suspend. After [hold] they wait, in the order they came, for the test to run them:
+ *   [runHeld], [runHeldOffTurn], [runAllHeld].
+ * - The history records each address the application publishes ([history]).
+ * - The client's storages are in memory: [sessionStore] and [persistentStore], given to a second application to stand
+ *   for a page reloaded on the same browser. The client's address is `null` unless the test sets it.
+ * - The clock is fixed at [NOW] and the client is [LOCALE], for the application's `clock`, `timeZone` and
+ *   `clientLocale`; a test sets others on the application. An application whose actions run in-process passes them
+ *   on to its runner, as it would its client's.
+ *
+ * Make the host in the application's constructor: the locale is set then, as an action of the application, which
+ * runs at once only while no action is in progress (and `clientLocaleChanged` runs before the subclass's own fields
+ * are made). A file the user chose is one the test keeps on the application (`app.keepClientFile(...)`). A value the
+ * client would cipher goes through [decipher], by default taken as it is sent.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+class TestHost(
+    private val app: CubeApplication,
+    private val sessionStore: ClientStorage = InMemoryClientStorage(),
+    private val persistentStore: ClientStorage = InMemoryClientStorage(),
+    private val decipher: (String) -> String = { it },
+) : ClientHost {
+
+    companion object {
+        /** The moment the clock of an application under test stands at. */
+        val NOW: Instant = Instant.parse("2026-01-15T12:00:00Z")
+
+        /** The language and time zone of the client of an application under test. */
+        val LOCALE: ClientLocale = ClientLocale("en-US", "UTC")
+    }
+
+    private val history = TestHistory()
+
+    @Volatile
+    private var clientAddress: String? = null
+
+    /** The calls held since [hold], run or not; `null` before it. */
+    private val held = AtomicReference<List<suspend () -> Unit>?>(null)
+
+    /** The indices of the held calls that started running. */
+    private val ran = AtomicReference<Set<Int>>(emptySet())
+
+    init {
+        app.setClock(object : Clock {
+            override fun now(): Instant = NOW
+        })
+        // no action is in progress while the application is made: the locale is set before the constructor returns
+        var failure: Throwable? = null
+        val set = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                app.setClientLocale(LOCALE)
+            } catch (caught: Throwable) {
+                failure = caught
+            }
+        }
+        failure?.let { throw it }
+        if (!set.isCompleted) {
+            set.cancel()
+            throw IllegalStateException("A test host is made in its application's constructor: an action is in progress")
+        }
+    }
+
+    /** The addresses the application published. */
+    fun history(): TestHistory = history
+
+    /**
+     * Starts the application at [address], as a page opened there: it is the history's first entry, and the
+     * application goes there.
+     */
+    suspend fun startAt(address: String): Boolean {
+        history.start(address)
+        return app.flip(address)
+    }
+
+    /**
+     * Goes back one entry of the history, as the browser's Back: the application goes to that address.
+     *
+     * @throws AssertionError when the history is at its first entry
+     */
+    suspend fun back(): Boolean = app.flip(history.stepBack())
+
+    /** The client's address the application's actions count, from now on. */
+    fun withClientAddress(address: String?): TestHost {
+        clientAddress = address
+        return this
+    }
+
+    // :: The calls off the turn
+
+    /** From now on, the calls off the turn wait for the test, which runs them in the order it chooses. */
+    fun hold() {
+        // a second hold keeps what the first held
+        while (held.load() == null) {
+            if (held.compareAndSet(null, emptyList())) return
+        }
+    }
+
+    /** How many calls were held since [hold], run or not. */
+    val heldCount: Int get() = held.load()?.size ?: 0
+
+    /**
+     * Runs the held call at [index] on the caller's thread, in a coroutine of its own until it first suspends, and
+     * waits for it: from inside another held call, or from the test's. An answer or a report then waits for its turn
+     * of the actions, as it would. Its failure is the caller's.
+     */
+    suspend fun runHeld(index: Int) {
+        val call = heldCall(index)
+        CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) { call() }.await()
+    }
+
+    /**
+     * Runs the held call at [index] in a coroutine of its own, off the turn of the actions (none of the caller's
+     * context goes with it), and waits for it; its failure is the caller's.
+     */
+    suspend fun runHeldOffTurn(index: Int) {
+        val call = heldCall(index)
+        CoroutineScope(Dispatchers.Default).async { call() }.await()
+    }
+
+    /**
+     * Runs the calls held and not run yet, in the order they came, each off the turn, and those they hold in turn,
+     * until none is left; the calls go on being held afterwards.
+     */
+    suspend fun runAllHeld() {
+        while (true) {
+            val started = ran.load()
+            val index = (0 until heldCount).firstOrNull { it !in started } ?: return
+            runHeldOffTurn(index)
+        }
+    }
+
+    private fun heldCall(index: Int): suspend () -> Unit {
+        val calls = held.load() ?: throw AssertionError("No call is held: hold() first")
+        if (index < 0 || index >= calls.size) throw AssertionError("No held call $index: ${calls.size} held")
+        val call = calls[index]
+        return {
+            while (true) {
+                val before = ran.load()
+                if (index in before || ran.compareAndSet(before, before + index)) break
+            }
+            call()
+        }
+    }
+
+    // :: ClientHost
+
+    override fun startOffTurn(call: suspend () -> Unit) {
+        while (true) {
+            val calls = held.load() ?: break
+            if (held.compareAndSet(calls, calls + call)) return
+        }
+        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) { call() }
+    }
+
+    /** The test keeps the files the user chose on the application; a file not kept there is gone. */
+    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray = {
+        throw ClientFileException(ClientFileException.Reason.GONE, "${file.name}: not held")
+    }
+
+    override fun deliveriesSettled() {
+        // nothing waits for the deliveries
+    }
+
+    /** What the test sent as the client's cipher, through [decipher]: by default as it is. */
+    override fun decipherClientValue(text: String): String = decipher(text)
+
+    override fun sessionStore(): ClientStorage = sessionStore
+
+    override fun persistentStore(): ClientStorage = persistentStore
+
+    override fun updateHistory() {
+        val replace = app.takeHistoryReplace()
+        history.publish(app.newIntent().toString(), replace)
+    }
+
+    override fun clientAddress(): String? = clientAddress
+}

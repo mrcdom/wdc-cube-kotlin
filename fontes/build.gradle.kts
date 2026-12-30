@@ -61,7 +61,7 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
 }
 
 // KMP modules handle their own plugin configuration
-val kmpModules = setOf("framework-commons", "framework-api", "framework-cube", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-api", "store-domain", "store-presentation", "store-api-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
+val kmpModules = setOf("framework-commons", "framework-api", "framework-cube", "framework-cube-test", "framework-cube-remote-bridge", "framework-cube-remote-bridge-react", "framework-domain", "store-design", "store-i18n", "store-api", "store-domain", "store-presentation", "store-api-client", "view-compose", "view-compose-web", "view-compose-ios", "view-compose-android", "view-compose-desktop", "view-native-web", "view-native-ios", "view-native-android", "view-remote-react-kotlin")
 
 subprojects {
     if (name !in kmpModules) {
@@ -108,6 +108,7 @@ subprojects {
 val publishedModules = mapOf(
     "framework-commons" to "Kotlin Multiplatform base utilities: serialization, logging, concurrency and coercion helpers",
     "framework-cube" to "Cube MVP: transactional navigation and presenter lifecycle for Kotlin Multiplatform",
+    "framework-cube-test" to "The client of a Cube MVP application under test: off-turn calls run or held, the history it publishes, in-memory storages, a fixed clock and locale, view mocks and dialogs",
     "framework-api" to "The actions' contract for Kotlin Multiplatform: REST routes, codecs without reflection, declared errors, outcomes with timing, the runner over HTTP, and the sign-in's SCRAM-SHA-256",
     "framework-api-server" to "The server side of the actions: registry, invoker (caller, transaction, errors) and the in-process runner",
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection and transactions",

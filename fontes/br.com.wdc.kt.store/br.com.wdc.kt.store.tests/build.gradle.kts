@@ -4,6 +4,8 @@ dependencies {
     testImplementation(project(":store-api-rest"))
     testImplementation(project(":store-scripts"))
     testImplementation(project(":store-presentation"))
+    // the client of the presentation under test: StoreApplicationMock runs on its TestHost
+    testImplementation(project(":framework-cube-test"))
     // the remote host, for the hostile input and fault injection properties over the remote channel
     testImplementation(project(":view-remote-host"))
     testImplementation(project(":framework-cube-remote-backend-javalin"))
