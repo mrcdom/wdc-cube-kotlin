@@ -89,12 +89,12 @@ class PluralSelectRuntimesTest {
 
     @Test
     fun kotlin_showsEachCase() {
-        assertShown(CASES.map { Messages(Language.of(it.language)).text(it.key, it.args) })
+        assertShown(CASES.map { Messages(Language.match(it.language)).text(it.key, it.args) })
     }
 
     @Test
     fun kotlin_takesANumber_asItsPlainDecimal() {
-        val english = Messages(Language.of("en-US"))
+        val english = Messages(Language.EnUs)
         assertEquals("1.5 books", english.text("books.count", "n" to 1.5))
         assertEquals("1 book", english.text("books.count", "n" to 1.0))
         assertEquals("1,000,000 books", english.text("books.count", "n" to 1_000_000L))
@@ -116,6 +116,41 @@ class PluralSelectRuntimesTest {
             """.trimIndent(),
         )
         assertShown(run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dir.resolve("run.ts").toString(), dir.resolve("cases.json").toString()))
+    }
+
+    /** Tags as platforms and browsers give them, and the catalog's language each matches. */
+    private val TAGS = listOf(
+        "pt-BR" to "pt-BR", "PT-br" to "pt-BR", "pt_BR" to "pt-BR", "pt" to "pt-BR", "it_CH" to "it-IT",
+        "en_US_POSIX" to "en-US", "it-CH, pt-BR;q=0.8" to "it-IT", "ja-JP" to "en-US", "*" to "en-US", "" to "en-US",
+    )
+
+    @Test
+    fun kotlin_matchesATag_asTheTypeScriptDoes() {
+        assertEquals(TAGS.map { it.second }, TAGS.map { Language.match(it.first).tag })
+        assertEquals(Language.EnUs, Language.match(null))
+    }
+
+    @Test
+    fun typeScript_matchesATag_asTheKotlinDoes(@TempDir dir: Path) {
+        val node = tool("node", "/opt/homebrew/bin/node")
+        assumeTrue(node != null, "node is not installed")
+        val messages = dir.resolve("messages.ts")
+        val generated = GenerateMessages.render(config().withTypeScript(messages)).content("messages.ts")
+        GeneratedFiles.write(messages, generated)
+        Files.writeString(dir.resolve("tags.json"), Gson().toJson(TAGS.map { it.first }))
+        Files.writeString(
+            dir.resolve("run.ts"),
+            """
+            import { readFileSync } from "node:fs"
+            import { languageOf } from "./messages.ts"
+            const tags = JSON.parse(readFileSync(process.argv[2], "utf8"))
+            console.log(JSON.stringify([...tags.map((t: string) => languageOf(t)), languageOf(null)]))
+            """.trimIndent(),
+        )
+        val script = dir.resolve("run.ts").toString()
+        val tags = dir.resolve("tags.json").toString()
+        val shown = run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script, tags)
+        assertEquals(TAGS.map { it.second } + "en-US", shown)
     }
 
     private fun assertShown(shown: List<String>) {

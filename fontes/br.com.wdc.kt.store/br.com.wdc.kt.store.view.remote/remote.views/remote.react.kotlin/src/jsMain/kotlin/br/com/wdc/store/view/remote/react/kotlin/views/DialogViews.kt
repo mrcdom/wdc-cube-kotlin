@@ -4,6 +4,7 @@ import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.i18n.*
+import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.useAlertScope
 import br.com.wdc.store.view.remote.react.kotlin.contract.br.com.wdc.framework.cube.useConfirmScope
 import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
@@ -99,25 +100,26 @@ val ConfirmView = FC<RemoteViewProps> { props ->
     }
 }
 
-/** How a severity (the framework's `AlertSeverity`, by its name) reads: icon, colour and its own title. */
+/** How a severity reads: icon, color and its own title. */
 private class Severity(val icon: SvgIconComponent, val color: String, val title: () -> String)
 
-private val SEVERITIES = mapOf(
-    "INFO" to Severity(Info, StoreColors.Primary) { messages.dialogAlertTitleInfo() },
-    "SUCCESS" to Severity(CheckCircle, StoreColors.SuccessColor) { messages.dialogAlertTitleSuccess() },
-    // no warning colour among the design tokens: the theme's
-    "WARNING" to Severity(Warning, "warning.main") { messages.dialogAlertTitleWarning() },
-    "ERROR" to Severity(ErrorIcon, StoreColors.Error) { messages.dialogAlertTitleError() },
-)
+private fun severityOf(severity: AlertSeverity): Severity = when (severity) {
+    AlertSeverity.INFO -> Severity(Info, StoreColors.Primary) { messages.dialogAlertTitleInfo() }
+    AlertSeverity.SUCCESS -> Severity(CheckCircle, StoreColors.SuccessColor) { messages.dialogAlertTitleSuccess() }
+    // no warning color among the design tokens: the theme's
+    AlertSeverity.WARNING -> Severity(Warning, "warning.main") { messages.dialogAlertTitleWarning() }
+    AlertSeverity.ERROR -> Severity(ErrorIcon, StoreColors.Error) { messages.dialogAlertTitleError() }
+}
 
-/** The framework's `AlertScope`: a notice over the screen, with its severity's icon and colour, closed by "OK". */
+/** The framework's `AlertScope`: a notice over the screen, with its severity's icon and color, closed by "OK". */
 val AlertView = FC<RemoteViewProps> { props ->
     val (state, send) = useAlertScope(props)
-    val severityName = state.severity
-    val severity = SEVERITIES[severityName] ?: SEVERITIES.getValue("INFO")
+    // a severity this client does not know reads as information
+    val kind = state.severity ?: AlertSeverity.INFO
+    val severity = severityOf(kind)
     // closed by its button or any other way
     val close = { send.onClose() }
-    val urgent = severityName == "WARNING" || severityName == "ERROR"
+    val urgent = kind == AlertSeverity.WARNING || kind == AlertSeverity.ERROR
 
     storeDialog(role = if (urgent) "alertdialog" else "dialog", close = close) {
         DialogTitle {

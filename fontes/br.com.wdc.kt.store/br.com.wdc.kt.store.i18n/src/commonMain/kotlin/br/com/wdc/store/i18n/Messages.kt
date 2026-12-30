@@ -83,8 +83,8 @@ object MessageArgs {
 class Messages(val language: Language) {
 
     companion object {
-        /** The texts for a language tag as a platform gives it (`pt-BR`, `pt_BR`, `en`…): see [Language.of]. */
-        fun of(tag: String?): Messages = Messages(Language.of(tag))
+        /** The texts for a language tag as a platform gives it (`pt-BR`, `pt_BR`, `en`…): see [Language.match]. */
+        fun of(tag: String?): Messages = Messages(Language.match(tag))
 
         private val PLAIN_DECIMAL = Regex("^(-?)(\\d+)(?:\\.(\\d+))?$")
         private val ISO_DATE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")

@@ -37,6 +37,10 @@ class RemoteScope internal constructor(internal val values: dynamic) {
     fun strings(name: String): List<String> =
         if (has(name)) (values[name] as Array<*>).map { it.toString() } else emptyList()
 
+    /** A list whose items may be none (a `null` in the list): each item as text, or `null`. */
+    fun nullableStrings(name: String): List<String?> =
+        if (has(name)) (values[name] as Array<*>).map { it?.toString() } else emptyList()
+
     /** An object field (a struct the scope holds), read the same way. */
     fun obj(name: String): RemoteScope? = if (has(name)) RemoteScope(values[name]) else null
 

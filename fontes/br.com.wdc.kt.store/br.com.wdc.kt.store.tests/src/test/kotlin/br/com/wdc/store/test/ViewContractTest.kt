@@ -8,6 +8,7 @@ import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.framework.codegen.GenerateViewContract
 import br.com.wdc.framework.codegen.GenerateViewContract.AnyMap
+import br.com.wdc.framework.codegen.GenerateViewContract.EnumRef
 import br.com.wdc.framework.codegen.GenerateViewContract.FileRef
 import br.com.wdc.framework.codegen.GenerateViewContract.ListOf
 import br.com.wdc.framework.codegen.GenerateViewContract.Scalar
@@ -126,6 +127,12 @@ class ViewContractTest {
             }
             AnyMap -> assertTrue(value.isJsonObject, "$where is no object: $value")
             is StructRef -> assertTrue(value.isJsonObject, "$where is no object: $value")
+            is EnumRef -> {
+                // the name of one of its constants, as the contract lists them
+                val names = type.type.java.enumConstants.map { (it as Enum<*>).name }
+                val isOne = value.isJsonPrimitive && value.asString in names
+                assertTrue(isOne, "$where is no ${type.type.simpleName}: $value")
+            }
             FileRef -> fail("$where: a chosen file is an event value, never a field")
         }
     }
@@ -165,7 +172,9 @@ class ViewContractTest {
             classifier == Long::class -> 7L
             classifier == Double::class -> 1.5
             classifier == Boolean::class -> true
-            classifier.java.isEnum -> classifier.java.enumConstants.first()
+            // an enum with no constants has no value to give: the structure cannot be sampled
+            classifier.java.isEnum -> classifier.java.enumConstants.firstOrNull()
+                ?: fail("${classifier.qualifiedName} has no constants: a field of it can only be null")
             classifier.isSubclassOf(List::class) -> listOf(sampleOf(type.arguments.single().type!!))
             classifier.isSubclassOf(Set::class) -> setOf(sampleOf(type.arguments.single().type!!))
             classifier.isSubclassOf(Map::class) -> mapOf("name" to "value")

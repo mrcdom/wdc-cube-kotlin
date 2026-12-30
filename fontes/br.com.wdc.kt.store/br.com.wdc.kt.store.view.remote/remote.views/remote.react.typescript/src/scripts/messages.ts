@@ -1,9 +1,15 @@
 // Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 
+/** The languages of the catalogs, the default first, each by its tag (`Language.PtBr`). */
+export const Language = {
+  EnUs: 'en-US',
+  PtBr: 'pt-BR',
+} as const
+export type Language = (typeof Language)[keyof typeof Language]
+
 /** The languages of the catalogs; the first is the default. */
-export const LANGUAGES = ['en-US', 'pt-BR'] as const
-export type Language = (typeof LANGUAGES)[number]
-export const DEFAULT_LANGUAGE: Language = 'en-US'
+export const LANGUAGES: readonly Language[] = Object.values(Language)
+export const DEFAULT_LANGUAGE: Language = Language.EnUs
 
 export type MessageKey =
   | 'alert.ok'
@@ -422,7 +428,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
 /** The language of a browser's tag (`pt-BR`, `pt`): the same tag, else the same language, else the default. */
 export function languageOf(tag: string | null | undefined): Language {
   if (!tag) return DEFAULT_LANGUAGE
-  const wanted = tag.replace('_', '-').toLowerCase()
+  const wanted = tag.replace(/_/g, '-').toLowerCase()
   return (
     LANGUAGES.find((it) => it.toLowerCase() === wanted) ??
     LANGUAGES.find((it) => it.split('-')[0].toLowerCase() === wanted.split('-')[0]) ??

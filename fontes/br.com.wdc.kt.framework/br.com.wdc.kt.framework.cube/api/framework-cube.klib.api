@@ -356,6 +356,7 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/FormParam { // br.com.wd
         final fun ciphered(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin/String> // br.com.wdc.framework.cube/FormParam.Companion.ciphered|ciphered(kotlin.String){}[0]
         final fun file(kotlin/String): br.com.wdc.framework.cube/FormParam<br.com.wdc.framework.cube/ChosenFile> // br.com.wdc.framework.cube/FormParam.Companion.file|file(kotlin.String){}[0]
         final fun files(kotlin/String): br.com.wdc.framework.cube/FormParam<kotlin.collections/List<br.com.wdc.framework.cube/ChosenFile>> // br.com.wdc.framework.cube/FormParam.Companion.files|files(kotlin.String){}[0]
+        final inline fun <#A2: reified kotlin/Enum<#A2>> asEnum(kotlin/String): br.com.wdc.framework.cube/FormParam<#A2?> // br.com.wdc.framework.cube/FormParam.Companion.asEnum|asEnum(kotlin.String){0§<kotlin.Enum<0:0>>}[0]
     }
 }
 

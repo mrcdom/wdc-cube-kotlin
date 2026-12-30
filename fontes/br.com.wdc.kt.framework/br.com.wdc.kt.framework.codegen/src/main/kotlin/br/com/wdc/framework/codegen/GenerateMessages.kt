@@ -29,13 +29,14 @@ import kotlin.streams.toList
  *
  * It writes, each target optional:
  * - the Kotlin texts, in their package: `Messages.kt`, the runtime ([`Messages`], `CatalogMessage`, `MessageArgs`),
- *   and `<Prefix>Messages.kt`, the languages (`Language`), each language's catalog, its plural rules, the keys
- *   (`MessageKeys`) and one typed accessor per key on `Messages`, with a parameter per placeholder (a plural a
- *   `Number`, a select a `String`);
+ *   and `<Prefix>Messages.kt`, the languages (`Language`: `of(tag)` the exact tag, `match(tag)` the catalog's language
+ *   for any tag), each language's catalog, its plural rules, the keys (`MessageKeys`) and one typed accessor per key on
+ *   `Messages`, with a parameter per placeholder (a plural a `Number`, a select a `String`);
  * - the Kotlin factories, `<Prefix>MessageFactories.kt`: one factory per key on the application's `Message.Companion`,
  *   in its package (`Message(key, args)`), typed like the accessors, so a missing or misspelled argument does not
  *   compile;
- * - the TypeScript texts: the same, with the runtime, in one file.
+ * - the TypeScript texts: the same, with the runtime, in one file; the languages are a `const` object and a type of one
+ *   name (`Language.PtBr`, whose value is the tag `'pt-BR'`), with `LANGUAGES` and `DEFAULT_LANGUAGE`.
  *
  * ```
  * val config = GenerateMessages.Config(base)
@@ -354,8 +355,14 @@ object GenerateMessages {
             appendLine("    companion object {")
             appendLine("        val Default: Language = ${enumName(config.defaultLanguage)}")
             appendLine()
-            appendLine("        /** The language of a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag, else the same language, else [Default]. */")
-            appendLine("        fun of(tag: String?): Language {")
+            appendLine("        /** The language of the catalog's own tag (`pt-BR`); `null` for any other. */")
+            appendLine("        fun of(tag: String?): Language? = entries.firstOrNull { it.tag == tag }")
+            appendLine()
+            appendLine("        /**")
+            appendLine("         * The catalog's language for a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag,")
+            appendLine("         * else the same language, else [Default].")
+            appendLine("         */")
+            appendLine("        fun match(tag: String?): Language {")
             appendLine("            val wanted = tag?.replace('_', '-')?.lowercase() ?: return Default")
             appendLine("            return entries.firstOrNull { it.tag.lowercase() == wanted }")
             appendLine("                ?: entries.firstOrNull { it.tag.substringBefore('-').lowercase() == wanted.substringBefore('-') }")
@@ -429,10 +436,16 @@ object GenerateMessages {
         fun typeScript(): String = buildString {
             appendLine("// $notice")
             appendLine()
+            // as the view contract writes an enum: a const object and a type of one name, the constants the Kotlin ones
+            appendLine("/** The languages of the catalogs, the default first, each by its tag (`Language.PtBr`). */")
+            appendLine("export const Language = {")
+            for (tag in catalogs.keys) appendLine("  ${enumName(tag)}: '$tag',")
+            appendLine("} as const")
+            appendLine("export type Language = (typeof Language)[keyof typeof Language]")
+            appendLine()
             appendLine("/** The languages of the catalogs; the first is the default. */")
-            appendLine("export const LANGUAGES = [${catalogs.keys.joinToString(", ") { "'$it'" }}] as const")
-            appendLine("export type Language = (typeof LANGUAGES)[number]")
-            appendLine("export const DEFAULT_LANGUAGE: Language = '${config.defaultLanguage}'")
+            appendLine("export const LANGUAGES: readonly Language[] = Object.values(Language)")
+            appendLine("export const DEFAULT_LANGUAGE: Language = Language.${enumName(config.defaultLanguage)}")
             appendLine()
             appendLine("export type MessageKey =")
             for (key in reference.keys) appendLine("  | '$key'")

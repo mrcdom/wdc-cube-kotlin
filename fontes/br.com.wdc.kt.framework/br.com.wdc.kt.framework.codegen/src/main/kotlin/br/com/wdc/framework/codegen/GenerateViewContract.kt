@@ -46,6 +46,13 @@ import kotlin.streams.toList
  * public ones otherwise; each structure's `writeJson` must write exactly those, which a test checks against
  * [model]. A type parameter of the framework (the `M` of `ScopeError<M>`) is the [message type][Config.withMessageType].
  *
+ * The enums the fields or the events carry get a type of their own too, with their constants in order and each one's
+ * KDoc: in TypeScript a `const` object and a type of one name (`AlertSeverity.ERROR`, or the literal `'ERROR'`), in
+ * Kotlin/JS an enum class with `of(name)`. The wire carries a constant's name ([Scope.write]). Kotlin/JS reads a name
+ * it does not know as none; in TypeScript the type does not cover one, so a view guards it. A constant that is no
+ * identifier in both clients, or a word reserved there, is refused; so are two files on one path, and two types of
+ * one name that would meet in one file or one Kotlin package.
+ *
  * **One file per unit.** Each source file of scopes is a file, with every scope it declares (`CartScope.kt` holds
  * `CartItemScope`); each structure is a file. A file sits at the path of its package, taken from the application's
  * package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a class outside it, at its whole package):
@@ -113,18 +120,55 @@ object GenerateViewContract {
     fun render(config: Config): GeneratedFiles {
         val docs = Docs.read(config.sources.map(config.base::resolve))
         val model = Model.of(config, docs)
-        val out = sortedMapOf<Path, String>()
+        if (config.kotlin != null) requireDistinctKotlinNames(model)
+        val sources = mutableMapOf<Path, String>()
+        val contents = mutableMapOf<Path, () -> String>()
+        // two sources on one path would leave only the last: refused, naming both, before any file is made
+        fun put(path: Path, source: String, content: () -> String) {
+            val first = sources.putIfAbsent(path, source)
+            check(first == null) { "$first and $source would both be written to $path" }
+            contents[path] = content
+        }
         val ts = config.typeScript
         val kt = config.kotlin
         for ((unit, scopes) in model.units) {
-            if (ts != null) out[ts.resolve(model.pathOf(unit) + ".ts")] = Ts(model, docs).unit(unit, scopes)
-            if (kt != null) out[kt.resolve(model.pathOf(unit) + ".kt")] = Kt(model, docs).unit(unit, scopes)
+            val source = "the scopes of $unit"
+            if (ts != null) put(ts.resolve(model.pathOf(unit) + ".ts"), source) { Ts(model, docs).unit(unit, scopes) }
+            if (kt != null) put(kt.resolve(model.pathOf(unit) + ".kt"), source) { Kt(model, docs).unit(unit, scopes) }
         }
         for (struct in model.structs.values) {
-            if (ts != null) out[ts.resolve(model.pathOf(struct.type) + ".ts")] = Ts(model, docs).struct(struct)
-            if (kt != null) out[kt.resolve(model.pathOf(struct.type) + ".kt")] = Kt(model, docs).struct(struct)
+            val source = "the structure ${struct.type.qualifiedName}"
+            val path = model.pathOf(struct.type)
+            if (ts != null) put(ts.resolve("$path.ts"), source) { Ts(model, docs).struct(struct) }
+            if (kt != null) put(kt.resolve("$path.kt"), source) { Kt(model, docs).struct(struct) }
         }
+        for (enum in model.enums.values) {
+            val source = "the enum ${enum.type.qualifiedName}"
+            if (ts != null) put(ts.resolve(model.pathOf(enum.type) + ".ts"), source) { Ts(model, docs).enum(enum) }
+            if (kt != null) put(kt.resolve(model.pathOf(enum.type) + ".kt"), source) { Kt(model, docs).enum(enum) }
+        }
+        val out = contents.mapValuesTo(sortedMapOf()) { (_, content) -> content() }
         return GeneratedFiles(config.command, config.base, out, listOfNotNull(ts, kt))
+    }
+
+    /** Two declarations of one name in one package of the Kotlin/JS client would not compile: refused, naming both. */
+    private fun requireDistinctKotlinNames(model: Model) {
+        val declared = mutableMapOf<String, String>()
+        fun declare(pkg: String, name: String, source: String) {
+            val first = declared.putIfAbsent("$pkg.$name", source)
+            check(first == null) { "$first and $source both declare $name in the Kotlin package $pkg" }
+        }
+        for ((unit, scopes) in model.units) {
+            val pkg = model.ktPackageOfUnit(unit)
+            for (scope in scopes) {
+                val base = baseName(scope.type)
+                val source = "the scope ${scope.type.qualifiedName}"
+                for (name in listOf("${base}State", "${base}Emitter", "use${base}Scope")) declare(pkg, name, source)
+            }
+        }
+        for (type in model.structs.keys + model.enums.keys) {
+            declare(model.ktPackageOf(type.java.packageName), type.simpleName!!, "the type ${type.qualifiedName}")
+        }
     }
 
     // :: The model
@@ -143,6 +187,9 @@ object GenerateViewContract {
 
     data class StructRef(val type: KClass<*>) : WireType
 
+    /** An enum: the wire carries its constant's name. */
+    data class EnumRef(val type: KClass<*>) : WireType
+
     /**
      * A file the user chose ([ChosenFile]), of the client's own kind (a browser's `File`): an event value only. The
      * client's bridge keeps the file, and the event sends what the bridge tells of it.
@@ -160,8 +207,13 @@ object GenerateViewContract {
         val doc: String? = null,
     )
 
-    /** One value an event reads: its form name, its type, and whether the client ciphers it. */
-    data class WireParam(val formName: String, val type: WireType, val ciphered: Boolean) {
+    /** One value an event reads: its form name, its type, whether the client ciphers it, and whether it may be none. */
+    data class WireParam(
+        val formName: String,
+        val type: WireType,
+        val ciphered: Boolean,
+        val nullable: Boolean = false,
+    ) {
         /** The argument's name in a sender: the form name without its `p.`. */
         val argument: String get() = formName.substringAfterLast('.')
     }
@@ -175,9 +227,13 @@ object GenerateViewContract {
 
     data class Struct(val type: KClass<*>, val fields: List<WireField>, val doc: String? = null)
 
+    /** An enum the contract meets: its constants' names, in their order. */
+    data class EnumDef(val type: KClass<*>, val constants: List<String>)
+
     class Model(
         val units: Map<String, List<ScopeDef>>,
         val structs: Map<KClass<*>, Struct>,
+        val enums: Map<KClass<*>, EnumDef>,
         private val unitPackages: Map<String, String>,
         private val appPackage: String,
         private val kotlinPackage: String,
@@ -209,6 +265,7 @@ object GenerateViewContract {
                 val scopes = scopeClasses(application, config.appPackage).mapNotNull { scopeOf(it, message) }
                 requireOwnClassIds(scopes)
                 val structs = linkedMapOf<KClass<*>, Struct>()
+                val enums = linkedMapOf<KClass<*>, EnumDef>()
                 fun collect(type: WireType) {
                     when (type) {
                         is ListOf -> collect(type.item)
@@ -217,10 +274,18 @@ object GenerateViewContract {
                             structs[type.type] = struct
                             struct.fields.forEach { collect(it.type) }
                         }
+                        is EnumRef -> enums.getOrPut(type.type) {
+                            val constants = type.type.java.enumConstants.map { (it as Enum<*>).name }
+                            constants.forEach { requireConstantName(type.type, it) }
+                            EnumDef(type.type, constants)
+                        }
                         else -> {}
                     }
                 }
-                scopes.forEach { scope -> scope.fields.forEach { collect(it.type) } }
+                for (scope in scopes) {
+                    scope.fields.forEach { collect(it.type) }
+                    scope.events.forEach { event -> event.params.forEach { collect(it.type) } }
+                }
                 val units = linkedMapOf<String, MutableList<ScopeDef>>()
                 val packages = mutableMapOf<String, String>()
                 for (scope in scopes.sortedBy { it.type.qualifiedName }) {
@@ -230,7 +295,11 @@ object GenerateViewContract {
                     packages[unit] = pkg
                 }
                 for (unitScopes in units.values) unitScopes.sortBy { docs.offsetOf(it.type) }
-                return Model(units, structs.toSortedMap(compareBy { it.qualifiedName }), packages, config.appPackage, config.kotlinPackage ?: "")
+                val byName = compareBy<KClass<*>> { it.qualifiedName }
+                return Model(
+                    units, structs.toSortedMap(byName), enums.toSortedMap(byName), packages, config.appPackage,
+                    config.kotlinPackage ?: "",
+                )
             }
 
             /** Two scopes with one id, or one with the browser's, would draw the wrong component. */
@@ -244,6 +313,32 @@ object GenerateViewContract {
             }
 
             private const val BROWSER_CLASS_ID = BrowserScope.CLASS_ID
+
+            private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+            /** Words no constant may be: reserved in TypeScript or Kotlin, or a member the generated code declares. */
+            private val RESERVED = setOf(
+                // TypeScript and JavaScript
+                "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do",
+                "else", "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements",
+                "import", "in", "instanceof", "interface", "let", "new", "null", "package", "private", "protected",
+                "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof", "var",
+                "void", "while", "with", "yield", "__proto__", "constructor", "prototype",
+                // Kotlin
+                "as", "fun", "is", "object", "typealias", "val", "when",
+                // the generated enum's own members
+                "of", "entries", "values", "valueOf", "name", "ordinal", "Companion",
+            )
+
+            /** A constant is a name in both clients: one that is no identifier there, or a reserved one, is refused. */
+            private fun requireConstantName(type: KClass<*>, constant: String) {
+                check(IDENTIFIER.matches(constant)) {
+                    "${type.qualifiedName}.$constant: a constant of the view contract is letters, digits and '_'"
+                }
+                check(constant !in RESERVED) {
+                    "${type.qualifiedName}.$constant: a word reserved in TypeScript or Kotlin, or by the generated enum"
+                }
+            }
 
             private fun scopeOf(type: KClass<out Scope>, message: KClass<*>): ScopeDef? {
                 val classId = classIdOf(type.java) ?: return null
@@ -263,10 +358,10 @@ object GenerateViewContract {
                     }
                     EventDef(declared.field, declared.code, declared.params.mapIndexed { i, name ->
                         val wire = wireOf(arguments[i], "${type.simpleName}.${declared.field}", message)
-                        check(wire is Scalar || wire == FileRef || wire == ListOf(FileRef)) {
-                            "${type.simpleName}.${declared.field}: the value $name is not a scalar nor a chosen file"
+                        check(wire is Scalar || wire is EnumRef || wire == FileRef || wire == ListOf(FileRef)) {
+                            "${type.simpleName}.${declared.field}: the value $name is no scalar, enum or chosen file"
                         }
-                        WireParam(name, wire, name in declared.ciphered)
+                        WireParam(name, wire, name in declared.ciphered, arguments[i].isMarkedNullable)
                     }, declared.silent)
                 }
                 return ScopeDef(type, classId, fields, events)
@@ -306,7 +401,7 @@ object GenerateViewContract {
                     classifier == Boolean::class -> Scalar(Scalar.Kind.BOOLEAN)
                     classifier == ChosenFile::class -> FileRef
                     classifier == Download::class -> StructRef(Download::class)
-                    classifier.java.isEnum -> Scalar(Scalar.Kind.STRING)
+                    classifier.java.isEnum -> EnumRef(classifier)
                     classifier.isSubclassOf(Collection::class) -> ListOf(wireOf(type.arguments.single().type!!, where, message))
                     classifier.isSubclassOf(Map::class) -> AnyMap
                     classifier.isSubclassOf(ScopeValue::class) -> StructRef(classifier)
@@ -366,12 +461,19 @@ object GenerateViewContract {
     class Docs private constructor(
         private val classDocs: Map<String, String>,
         private val propertyDocs: Map<String, String>,
+        private val constantDocs: Map<String, String>,
         private val files: Map<String, String>,
         private val offsets: Map<String, Int>,
     ) {
-        fun of(type: KClass<*>): String? = classDocs[type.qualifiedName]
+        // read by the package and the simple name, as the sources are: a nested class is found too
+        fun of(type: KClass<*>): String? = classDocs[keyOf(type)]
 
-        fun of(type: KClass<*>, property: String): String? = propertyDocs["${type.qualifiedName}#$property"]
+        fun of(type: KClass<*>, property: String): String? = propertyDocs["${keyOf(type)}#$property"]
+
+        /** The KDoc of an enum's constant. */
+        fun ofConstant(type: KClass<*>, constant: String): String? = constantDocs["${keyOf(type)}#$constant"]
+
+        private fun keyOf(type: KClass<*>): String = type.java.packageName + "." + type.simpleName
 
         /** The stem of the source file that declares [type]. */
         fun fileOf(type: KClass<*>): String? = files[type.qualifiedName]
@@ -388,9 +490,15 @@ object GenerateViewContract {
                 """/\*\*((?:(?!\*/)[\s\S])*)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|open|override|const|lateinit)\s+)*(?:var|val)\s+(\w+)""",
             )
 
+            /** A KDoc before a name that ends its line or meets `,`, `;`, `(` or a brace: an enum's constant. */
+            private val CONSTANT = Regex(
+                """/\*\*((?:(?!\*/)[\s\S])*)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(\w+)[ \t]*(?=[,;({}]|\r?\n|$)""",
+            )
+
             fun read(roots: List<Path>): Docs {
                 val classDocs = mutableMapOf<String, String>()
                 val propertyDocs = mutableMapOf<String, String>()
+                val constantDocs = mutableMapOf<String, String>()
                 val files = mutableMapOf<String, String>()
                 val offsets = mutableMapOf<String, Int>()
                 for (root in roots) {
@@ -410,9 +518,14 @@ object GenerateViewContract {
                             val owner = classes.lastOrNull { it.first < match.range.first }?.second ?: continue
                             clean(match.groupValues[1])?.let { propertyDocs.putIfAbsent("$owner#${match.groupValues[2]}", it) }
                         }
+                        for (match in CONSTANT.findAll(text)) {
+                            val owner = classes.lastOrNull { it.first < match.range.first }?.second ?: continue
+                            val doc = clean(match.groupValues[1]) ?: continue
+                            constantDocs.putIfAbsent("$owner#${match.groupValues[2]}", doc)
+                        }
                     }
                 }
-                return Docs(classDocs, propertyDocs, files, offsets)
+                return Docs(classDocs, propertyDocs, constantDocs, files, offsets)
             }
 
             /** A KDoc as one line: its text before the first block tag, without code samples, links (`[x]`) as their names. */
@@ -443,6 +556,7 @@ object GenerateViewContract {
             val here = model.pathOf(unit)
             val body = StringBuilder()
             val imports = sortedMapOf<String, String>()
+            scopes.forEach { declared += listOf("${baseName(it.type)}State", "${baseName(it.type)}Emitter") }
             for (scope in scopes) {
                 if (body.isNotEmpty()) body.append('\n')
                 val name = baseName(scope.type)
@@ -463,7 +577,9 @@ object GenerateViewContract {
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "  ", docs.of(scope.type, event.property))
-                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it.type)}" }
+                    val arguments = event.params.joinToString(", ") {
+                        "${it.argument}: ${paramType(it, here, imports)}"
+                    }
                     body.append("  readonly ${event.property} = ($arguments): void => {\n")
                     body.append("    const { vsid } = this.view\n")
                     for (param in event.params) {
@@ -484,6 +600,7 @@ object GenerateViewContract {
         fun struct(struct: Struct): String {
             val here = model.pathOf(struct.type)
             val imports = sortedMapOf<String, String>()
+            declared += struct.type.simpleName!!
             val body = StringBuilder()
             doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("export type ${struct.type.simpleName} = {\n")
@@ -497,24 +614,53 @@ object GenerateViewContract {
             return head.append('\n').append(body).toString()
         }
 
+        /** A `const` object of the constants, each its own name, and a type of the same name: their union. */
+        fun enum(enum: EnumDef): String {
+            val name = enum.type.simpleName!!
+            val body = StringBuilder("// $GENERATED\n\n")
+            doc(body, "", docs.of(enum.type))
+            body.append("export const $name = {\n")
+            for (constant in enum.constants) {
+                doc(body, "  ", docs.ofConstant(enum.type, constant))
+                body.append("  $constant: '$constant',\n")
+            }
+            body.append("} as const\n")
+            body.append("export type $name = (typeof $name)[keyof typeof $name]\n")
+            return body.toString()
+        }
+
         private fun type(type: WireType, here: String, imports: MutableMap<String, String>): String = when (type) {
             is Scalar -> scalar(type)
             is ListOf -> type(type.item, here, imports) + "[]"
             AnyMap -> "Record<string, unknown>"
-            is StructRef -> {
-                val name = type.type.simpleName!!
-                imports[name] = relative(here, model.pathOf(type.type))
-                name
-            }
+            is StructRef -> imported(type.type, here, imports)
+            is EnumRef -> imported(type.type, here, imports)
             FileRef -> "File"
         }
 
-        /** An event value's type: a file the user chose is the browser's own. */
-        private fun paramType(type: WireType): String = when (type) {
-            is Scalar -> scalar(type)
-            FileRef -> "File"
-            else -> "ArrayLike<File> | Iterable<File>"
+        /** The types this file imports, by name: two of one name, or one named like a type it declares, are refused. */
+        private val importedTypes = mutableMapOf<String, KClass<*>>()
+        private val declared = mutableSetOf<String>()
+
+        private fun imported(type: KClass<*>, here: String, imports: MutableMap<String, String>): String {
+            val name = type.simpleName!!
+            check(name !in declared) { "${type.qualifiedName} is named like a type $here.ts declares" }
+            val first = importedTypes.putIfAbsent(name, type)
+            check(first == null || first == type) {
+                "${first?.qualifiedName} and ${type.qualifiedName} meet in $here.ts"
+            }
+            imports[name] = relative(here, model.pathOf(type))
+            return name
         }
+
+        /** An event value's type: a file the user chose is the browser's own; an enum may be none, sent as `null`. */
+        private fun paramType(param: WireParam, here: String, imports: MutableMap<String, String>): String =
+            when (val type = param.type) {
+                is Scalar -> scalar(type)
+                is EnumRef -> imported(type.type, here, imports) + if (param.nullable) " | null" else ""
+                FileRef -> "File"
+                else -> "ArrayLike<File> | Iterable<File>"
+            }
 
         /** What an event puts in the form data: the files the user chose go as what the bridge, which keeps them, tells. */
         private fun formValue(param: WireParam): String = when (param.type) {
@@ -554,6 +700,8 @@ object GenerateViewContract {
                 "br.com.wdc.framework.cube.remote.bridge.react.useView",
                 "react.useRequired",
             )
+            declared += imports.map { it.substringAfterLast('.') } + "Blob"
+            scopes.forEach { declared += listOf("${baseName(it.type)}State", "${baseName(it.type)}Emitter") }
             val body = StringBuilder()
             for (scope in scopes) {
                 val name = baseName(scope.type)
@@ -573,14 +721,16 @@ object GenerateViewContract {
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "    ", docs.of(scope.type, event.property))
-                    if (event.params.any { it.type !is Scalar }) imports += "org.w3c.files.Blob"
-                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it.type)}" }
+                    if (event.params.any { it.type == FileRef || it.type is ListOf }) imports += "org.w3c.files.Blob"
+                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it, pkg, imports)}" }
                     body.append("    fun ${event.property}($arguments) {\n")
                     for (param in event.params) {
                         val set = if (param.ciphered) "setSecretFormField" else "setFormField"
                         val value = when (val type = param.type) {
                             // a Kotlin/JS Long is an object, not a JS number: it goes as one
                             is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}.toDouble()" else param.argument
+                            // an enum goes as its constant's name
+                            is EnumRef -> if (param.nullable) "${param.argument}?.name" else "${param.argument}.name"
                             // the files the user chose go as what the bridge, which keeps them, tells
                             FileRef -> "bridge.chooseFiles(listOf(${param.argument}))"
                             else -> "bridge.chooseFiles(${param.argument})"
@@ -608,6 +758,7 @@ object GenerateViewContract {
         fun struct(struct: Struct): String {
             val pkg = model.ktPackageOf(struct.type.java.packageName)
             val imports = sortedSetOf("br.com.wdc.framework.cube.remote.bridge.RemoteScope")
+            declared += listOf("RemoteScope", struct.type.simpleName!!)
             val body = StringBuilder("\n")
             doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("class ${struct.type.simpleName}(val scope: RemoteScope) {\n")
@@ -617,6 +768,26 @@ object GenerateViewContract {
             }
             body.append("}\n")
             return head(pkg, imports) + body
+        }
+
+        /** An enum class of the constants, in order, with `of(name)`: a name this client does not know is none. */
+        fun enum(enum: EnumDef): String {
+            val pkg = model.ktPackageOf(enum.type.java.packageName)
+            val name = enum.type.simpleName!!
+            val body = StringBuilder()
+            doc(body, "", docs.of(enum.type))
+            body.append("enum class $name {\n")
+            for (constant in enum.constants) {
+                doc(body, "    ", docs.ofConstant(enum.type, constant))
+                body.append("    $constant,\n")
+            }
+            body.append("    ;\n\n")
+            body.append("    companion object {\n")
+            body.append("        /** The constant of a name; `null` for none, or for a name it does not know. */\n")
+            body.append("        fun of(name: String?): $name? = entries.firstOrNull { it.name == name }\n")
+            body.append("    }\n")
+            body.append("}\n")
+            return head(pkg, emptySet()) + body
         }
 
         private fun head(pkg: String, imports: Set<String>): String {
@@ -650,6 +821,14 @@ object GenerateViewContract {
                         if (field.nullable) "List<${item.type.simpleName}>? get() = if (scope.has(\"$name\")) $read else null"
                         else "List<${item.type.simpleName}> get() = $read"
                     }
+                    is EnumRef -> {
+                        // a name this client does not know reads as null, in its place
+                        imports += importOf(item.type, pkg)
+                        val type = "List<${item.type.simpleName}?>"
+                        val read = "scope.nullableStrings(\"$name\").map { ${item.type.simpleName}.of(it) }"
+                        if (!field.nullable) "$type get() = $read"
+                        else "$type? get() = if (scope.has(\"$name\")) $read else null"
+                    }
                     else -> throw IllegalStateException("$name: a list of $item is not read yet")
                 }
                 AnyMap -> "dynamic get() = scope[\"$name\"]"
@@ -657,18 +836,37 @@ object GenerateViewContract {
                     imports += importOf(type.type, pkg)
                     "${type.type.simpleName}? get() = scope.obj(\"$name\")?.let(::${type.type.simpleName})"
                 }
+                is EnumRef -> {
+                    imports += importOf(type.type, pkg)
+                    "${type.type.simpleName}? get() = ${type.type.simpleName}.of(scope.string(\"$name\"))"
+                }
                 FileRef -> throw IllegalStateException("$name: a chosen file is an event value, not a field")
             }
         }
 
-        /** An event value's type: a file the user chose is the browser's own. */
-        private fun paramType(type: WireType): String = when (type) {
-            is Scalar -> scalar(type)
-            FileRef -> "Blob"
-            else -> "List<Blob>"
-        }
+        /** An event value's type: a file the user chose is the browser's own; an enum may be none, sent as `null`. */
+        private fun paramType(param: WireParam, pkg: String, imports: MutableSet<String>): String =
+            when (val type = param.type) {
+                is Scalar -> scalar(type)
+                is EnumRef -> {
+                    imports += importOf(type.type, pkg)
+                    type.type.simpleName!! + if (param.nullable) "?" else ""
+                }
+                FileRef -> "Blob"
+                else -> "List<Blob>"
+            }
+
+        /** The types this file names, by name: two of one name, or one named like what it declares, are refused. */
+        private val namedTypes = mutableMapOf<String, KClass<*>>()
+        private val declared = mutableSetOf<String>()
 
         private fun importOf(type: KClass<*>, pkg: String): String {
+            val name = type.simpleName!!
+            check(name !in declared) { "${type.qualifiedName} is named like a declaration of its file in $pkg" }
+            val first = namedTypes.putIfAbsent(name, type)
+            check(first == null || first == type) {
+                "${first?.qualifiedName} and ${type.qualifiedName} meet in one file of $pkg"
+            }
             val target = model.ktPackageOf(type.java.packageName)
             return if (target == pkg) "" else "$target.${type.simpleName}"
         }

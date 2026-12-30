@@ -10,8 +10,14 @@ enum class Language(val tag: String) {
     companion object {
         val Default: Language = EnUs
 
-        /** The language of a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag, else the same language, else [Default]. */
-        fun of(tag: String?): Language {
+        /** The language of the catalog's own tag (`pt-BR`); `null` for any other. */
+        fun of(tag: String?): Language? = entries.firstOrNull { it.tag == tag }
+
+        /**
+         * The catalog's language for a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag,
+         * else the same language, else [Default].
+         */
+        fun match(tag: String?): Language {
             val wanted = tag?.replace('_', '-')?.lowercase() ?: return Default
             return entries.firstOrNull { it.tag.lowercase() == wanted }
                 ?: entries.firstOrNull { it.tag.substringBefore('-').lowercase() == wanted.substringBefore('-') }

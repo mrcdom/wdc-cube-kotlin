@@ -10,13 +10,25 @@ import kotlinx.datetime.toLocalDateTime
 class MessagesTest {
 
     @Test
-    fun aLanguageTag_findsItsLanguage_orTheDefault() {
+    fun aLanguageTag_matchesItsLanguage_orTheDefault() {
+        assertEquals(Language.PtBr, Language.match("pt-BR"))
+        assertEquals(Language.PtBr, Language.match("pt_BR"))
+        assertEquals(Language.PtBr, Language.match("pt"))
+        assertEquals(Language.EnUs, Language.match("en-GB"))
+        assertEquals(Language.EnUs, Language.match("fr-FR"))
+        assertEquals(Language.EnUs, Language.match(null))
+        // by case; an empty tag and any language are the default; a list, by the base of its first tag
+        assertEquals(Language.PtBr, Language.match("PT-br"))
+        assertEquals(Language.EnUs, Language.match(""))
+        assertEquals(Language.EnUs, Language.match("*"))
+        assertEquals(Language.PtBr, Language.match("pt-PT, en;q=0.8"))
+    }
+
+    @Test
+    fun aLanguageOf_isTheCatalogsExactTag_orNone() {
         assertEquals(Language.PtBr, Language.of("pt-BR"))
-        assertEquals(Language.PtBr, Language.of("pt_BR"))
-        assertEquals(Language.PtBr, Language.of("pt"))
-        assertEquals(Language.EnUs, Language.of("en-GB"))
-        assertEquals(Language.EnUs, Language.of("fr-FR"))
-        assertEquals(Language.EnUs, Language.of(null))
+        assertEquals(Language.EnUs, Language.of(Language.Default.tag))
+        for (tag in listOf("pt", "pt_BR", "PT-BR", "fr-FR", "", null)) assertEquals(null, Language.of(tag), "$tag")
     }
 
     @Test

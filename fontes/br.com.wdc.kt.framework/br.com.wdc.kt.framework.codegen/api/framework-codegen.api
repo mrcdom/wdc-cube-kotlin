@@ -150,11 +150,36 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$Docs {
 	public final fun fileOf (Lkotlin/reflect/KClass;)Ljava/lang/String;
 	public final fun of (Lkotlin/reflect/KClass;)Ljava/lang/String;
 	public final fun of (Lkotlin/reflect/KClass;Ljava/lang/String;)Ljava/lang/String;
+	public final fun ofConstant (Lkotlin/reflect/KClass;Ljava/lang/String;)Ljava/lang/String;
 	public final fun offsetOf (Lkotlin/reflect/KClass;)I
 }
 
 public final class br/com/wdc/framework/codegen/GenerateViewContract$Docs$Companion {
 	public final fun read (Ljava/util/List;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Docs;
+}
+
+public final class br/com/wdc/framework/codegen/GenerateViewContract$EnumDef {
+	public fun <init> (Lkotlin/reflect/KClass;Ljava/util/List;)V
+	public final fun component1 ()Lkotlin/reflect/KClass;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Lkotlin/reflect/KClass;Ljava/util/List;)Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumDef;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumDef;Lkotlin/reflect/KClass;Ljava/util/List;ILjava/lang/Object;)Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumDef;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstants ()Ljava/util/List;
+	public final fun getType ()Lkotlin/reflect/KClass;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/codegen/GenerateViewContract$EnumRef : br/com/wdc/framework/codegen/GenerateViewContract$WireType {
+	public fun <init> (Lkotlin/reflect/KClass;)V
+	public final fun component1 ()Lkotlin/reflect/KClass;
+	public final fun copy (Lkotlin/reflect/KClass;)Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;Lkotlin/reflect/KClass;ILjava/lang/Object;)Lbr/com/wdc/framework/codegen/GenerateViewContract$EnumRef;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getType ()Lkotlin/reflect/KClass;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/codegen/GenerateViewContract$EventDef {
@@ -195,7 +220,8 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$ListOf : br
 
 public final class br/com/wdc/framework/codegen/GenerateViewContract$Model {
 	public static final field Companion Lbr/com/wdc/framework/codegen/GenerateViewContract$Model$Companion;
-	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getEnums ()Ljava/util/Map;
 	public final fun getStructs ()Ljava/util/Map;
 	public final fun getUnits ()Ljava/util/Map;
 	public final fun ktPackageOf (Ljava/lang/String;)Ljava/lang/String;
@@ -297,16 +323,19 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$WireField {
 }
 
 public final class br/com/wdc/framework/codegen/GenerateViewContract$WireParam {
-	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;Z)V
+	public fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;
 	public final fun component3 ()Z
-	public final fun copy (Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;Z)Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;
-	public static synthetic fun copy$default (Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;ZILjava/lang/Object;)Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;ZZ)Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;Ljava/lang/String;Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;ZZILjava/lang/Object;)Lbr/com/wdc/framework/codegen/GenerateViewContract$WireParam;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArgument ()Ljava/lang/String;
 	public final fun getCiphered ()Z
 	public final fun getFormName ()Ljava/lang/String;
+	public final fun getNullable ()Z
 	public final fun getType ()Lbr/com/wdc/framework/codegen/GenerateViewContract$WireType;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

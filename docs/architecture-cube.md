@@ -192,7 +192,7 @@ A new view needs no repaint request either: every rendering technology paints th
 
 ### Actions
 
-An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values) and `eventOf3(code, first, second, third)` (three), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.asLong/asInt/asString(name)`, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
+An action is an entry point of a presenter, declared by its scope as an **event**: `event(code)` (no value), `eventOf(code, param)` (one value) and `eventOf2(code, first, second)` (two values) and `eventOf3(code, first, second, third)` (three), which make an `Event`, an `EventOf<T>` or an `EventOf2<T, U>` (`ScopeEvent`). The scope says what each event carries, and how a remote client sends it: its code, and how to read each value from the form data (`FormParam.asLong/asInt/asString(name)`, `FormParam.asEnum<E>(name)` for a constant by its name, none for an absent or empty value, or `FormParam.ciphered(name)` for a password). The presenter binds a body to each event of its scope, once, in its constructor, with `bind` (`AbstractPresenter`) ([ADR 0073](adr/0073-events-are-declared-by-the-scope.md)):
 
 ```kotlin
 // CartScope

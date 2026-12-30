@@ -43,6 +43,24 @@ class FormParamTest {
     }
 
     @Test
+    fun anEnum_readsByItsConstantsName_andNoneIsNull() {
+        val severity = FormParam.asEnum<AlertSeverity>("p.severity")
+        assertEquals(AlertSeverity.WARNING, severity.read(mapOf("p.severity" to "WARNING")))
+        // absent, null and the "every one" choice's "" are none
+        assertNull(severity.read(emptyMap()))
+        assertNull(severity.read(mapOf("p.severity" to null)))
+        assertNull(severity.read(mapOf("p.severity" to "")))
+    }
+
+    @Test
+    fun anEnumsNameItDoesNotHave_isTheClients() {
+        val severity = FormParam.asEnum<AlertSeverity>("p.severity")
+        for (value in listOf("warning", "NOTICE", " ")) {
+            assertFailsWith<ClientInputException>(value) { severity.read(mapOf("p.severity" to value)) }
+        }
+    }
+
+    @Test
     fun aWholeNumberSentAsADouble_reads() {
         assertEquals(42L, FormParam.asLong("p.id").read(mapOf("p.id" to 42.0)))
         assertEquals(3, FormParam.asInt("p.page").read(mapOf("p.page" to 3.0)))

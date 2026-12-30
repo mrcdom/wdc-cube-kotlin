@@ -76,6 +76,18 @@ class FormParam<T> private constructor(
             }
         }
 
+        /**
+         * A constant of the enum [E], by its name (what the scope writes and the view contract sends). An absent value,
+         * `null` and `""` read as `null`: none, as an "every one" choice sends; a name [E] does not have does not
+         * convert.
+         */
+        inline fun <reified E : Enum<E>> asEnum(name: String): FormParam<E?> = of(name) { value ->
+            val text = CoerceUtils.asString(value)
+            if (text.isNullOrEmpty()) return@of null
+            enumValues<E>().firstOrNull { it.name == text }
+                ?: throw IllegalArgumentException("'$text' is no ${E::class.simpleName}")
+        }
+
         /** A value with its own conversion. */
         fun <T> of(name: String, decode: (Any?) -> T): FormParam<T> = FormParam(name, false) { _, value -> decode(value) }
 

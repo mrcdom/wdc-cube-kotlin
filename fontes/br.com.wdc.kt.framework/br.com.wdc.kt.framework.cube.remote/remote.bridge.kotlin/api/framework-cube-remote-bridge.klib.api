@@ -132,6 +132,7 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteScope { // br.com.wdc.
     final fun has(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/RemoteScope.has|has(kotlin.String){}[0]
     final fun int(kotlin/String): kotlin/Int? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.int|int(kotlin.String){}[0]
     final fun long(kotlin/String): kotlin/Long? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.long|long(kotlin.String){}[0]
+    final fun nullableStrings(kotlin/String): kotlin.collections/List<kotlin/String?> // br.com.wdc.framework.cube.remote.bridge/RemoteScope.nullableStrings|nullableStrings(kotlin.String){}[0]
     final fun obj(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.obj|obj(kotlin.String){}[0]
     final fun objects(kotlin/String): kotlin.collections/List<br.com.wdc.framework.cube.remote.bridge/RemoteScope> // br.com.wdc.framework.cube.remote.bridge/RemoteScope.objects|objects(kotlin.String){}[0]
     final fun string(kotlin/String): kotlin/String? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.string|string(kotlin.String){}[0]
