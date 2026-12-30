@@ -1,8 +1,8 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.rest.security.AccessRules
-import br.com.wdc.framework.rest.security.BearerAuthenticator
+import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.rest.action.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -14,10 +14,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Nothing answers before the whole request body arrived.
+ * Nothing under the API's base, nor beside it, answers before the whole request body arrived.
  *
- * A route that answers without reading the body — one that does not need it, a refusal of the path, of the credential,
- * a path with no route — would leave the rest of the body on its way: the server then closes the connection with data
+ * A route that answers without reading the body — one that does not need it, a refusal of the method, of the
+ * credential, a path with no action — would leave the rest of the body on its way: the server then closes the connection with data
  * unread, which resets it, and the client may lose the very answer it was sent, or send its next request on a
  * connection that is closing ("header parser received no bytes"). The body goes here over a raw socket, in two parts:
  * no answer may come before the second, the right one must come after it, and the next request is served on the same
@@ -25,47 +25,44 @@ import kotlin.test.assertTrue
  */
 class UnreadRequestBodyTest {
 
-    private val api = RestApi {
-        post("/ignores-the-body") { _ -> "ok" }
-        post("/refuses/{id}") { call ->
-            call.path("id").toLongOrNull() ?: throw InvalidRequestException("Invalid id")
-            "never"
-        }
-        post("/reads-the-body") { call -> call.bodyText() }
-        post("/secured", rule = AccessRules.authenticated) { _ -> "never" }
-        get("/ping") { _ -> "pong" }
-        handleUnmatched = true
-        security {
-            authenticator = BearerAuthenticator { null }
-            permitAll("/ignores-the-body", "/refuses/*", "/reads-the-body", "/ping", "/missing")
-        }
+    private fun server() = RestTestServer { config ->
+        JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+        JavalinApiRoutes.beside(config, "/ignores-the-body")
+        config.routes.post("/ignores-the-body") { ctx -> ctx.result("ok") }
+        config.routes.get("/ping") { ctx -> ctx.result("pong") }
     }
 
     @Test
-    fun aRouteThatDoesNotReadTheBody_answersAfterItArrived() = check("/ignores-the-body", 200, "ok")
+    fun aRouteBesideTheApiThatDoesNotReadTheBody_answersAfterItArrived() = check("/ignores-the-body", 200, "ok")
 
     @Test
-    fun aRefusedPath_isAnsweredAfterTheBodyArrived() = check("/refuses/x", 400, null)
+    fun aMethodThePathDoesNotTake_isAnsweredAfterTheBodyArrived() = check("/api/orders/x", 405, null)
 
     @Test
-    fun aRefusedCredential_isAnsweredAfterTheBodyArrived() = check("/secured", 401, null)
+    fun aMissingCredential_isAnsweredAfterTheBodyArrived() = check("/api/orders", 401, null)
 
     @Test
-    fun aPathWithNoRoute_isAnsweredAfterTheBodyArrived() = check("/missing", 404, null)
+    fun aRefusedCredential_isAnsweredAfterTheBodyArrived() = check("/api/orders", 401, null, token = "nobody")
 
     @Test
-    fun aRouteThatReadsTheBody_getsAllOfIt() = check("/reads-the-body", 200, FIRST + SECOND)
+    fun aPathWithNoAction_isAnsweredAfterTheBodyArrived() = check("/api/missing", 404, null)
 
-    private fun check(path: String, status: Int, body: String?) {
-        RestTestServer(api).use { server ->
+    @Test
+    fun anActionThatReadsTheBody_getsAllOfIt() = check("/api/orders", 400, null, token = "user-jane")
+
+    private fun check(path: String, status: Int, body: String?, token: String? = null) {
+        server().use { server ->
             Socket("127.0.0.1", server.port).use { socket ->
                 socket.soTimeout = 300
                 val out = socket.getOutputStream()
                 val input = socket.getInputStream()
                 val length = (FIRST + SECOND).toByteArray().size
                 out.write(
-                    "POST $path HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain\r\nContent-Length: $length\r\n\r\n$FIRST"
-                        .toByteArray()
+                    (
+                        "POST $path HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n" +
+                            (token?.let { "Authorization: Bearer $it\r\n" } ?: "") +
+                            "Content-Length: $length\r\n\r\n$FIRST"
+                        ).toByteArray()
                 )
                 out.flush()
 

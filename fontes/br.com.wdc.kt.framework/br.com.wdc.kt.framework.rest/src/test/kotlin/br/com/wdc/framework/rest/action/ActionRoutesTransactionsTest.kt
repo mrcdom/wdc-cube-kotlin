@@ -13,8 +13,7 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.domain.transaction.TransactionContext
 import br.com.wdc.framework.domain.transaction.TransactionService
-import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
+import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonParser
 import java.sql.SQLTransientConnectionException
@@ -137,11 +136,7 @@ class ActionRoutesTransactionsTest {
 
     private val invoker = ApiInvoker(registry) { this@ActionRoutesTransactionsTest.service }
 
-    private val server = RestTestServer(RestApi {
-        security { authenticator = ApiBearerAuthenticator(invoker) }
-        transactions { service = this@ActionRoutesTransactionsTest.service }
-        actions(invoker, contracts)
-    })
+    private val server = RestTestServer(ApiDispatcher(invoker, contracts))
 
     @AfterTest
     fun stop() {
@@ -202,7 +197,7 @@ class ActionRoutesTransactionsTest {
     fun theDataOutOfReach_whileTheTokensSessionIsRead_isUnavailable_notTheServersMistake() {
         sessionsDown = true
         val response = server.client().bearer("user-jane").post("/api/touches", "")
-        // the pipeline's failure has a code too
+        // the token's failure has a code too
         assertEquals(503, response.status)
         assertEquals("api.UNAVAILABLE", JsonParser.parseString(response.body).asJsonObject["code"].asString, response.body)
         assertEquals(0L, counted)

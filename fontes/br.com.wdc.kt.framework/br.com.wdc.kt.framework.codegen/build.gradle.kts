@@ -3,8 +3,8 @@ dependencies {
     api(project(":framework-cube"))
     // the browser's CLASS_ID, which no scope may take
     implementation(project(":framework-cube-remote-backend"))
-    // the API document, written by the routes of the actions
-    api(project(":framework-rest"))
+    // the API document, written from the actions' contracts
+    api(project(":framework-api-server"))
     api(libs.jooq.codegen)
     implementation(libs.gson)
     implementation(libs.kotlin.reflect)

@@ -23,7 +23,7 @@ The contract of the actions a presentation asks of its server, shared by the cli
 | `security.CryptoProvider` | The hashing SCRAM needs (MD5, SHA-256, HMAC-SHA256), with the process's provider in `CryptoProvider.BEAN`. `JceCryptoProvider` on the JVM and Android; `PortableCryptoProvider`, in pure Kotlin, elsewhere (JS, wasmJs, iOS). On the JVM and Android, `PasswordVerifiers` makes a verifier with a fresh random salt (`fromPassword`, `fromDigest`). |
 | `CodecFields` | Reads the fields of one JSON object a codec is given, by name, each refused with what it is for when missing or of the wrong type. |
 | `session.*` | The session's six actions, the same for every application ([ADR 0138](../../../docs/adr/0138-sign-in-and-sessions-are-modules-of-the-framework.md)): `SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew` and `SignOut` (public, under `/auth`) and `SessionQuery` (`GET /session`), listed in `SessionApi.ALL`, with their structures (`SessionStructs`; the user is id, name and roles). `UserSession` is the client session over them, an `ApiSession`: it signs in with SCRAM (a wrong user or password is the refusal `session.INVALID_CREDENTIALS`), checks the server's signature, renews its token once for the calls refused together and hands the renewed user to its application (`onRenewed`), resumes with a persistent token, signs out, with the persistent sign-in it started with, and is closed with its application (`close`: from then on it neither starts nor signs out). `framework-auth` implements the actions on the server. |
-| `doc.ApiDoc` | Documents a type or a field for the OpenAPI description `framework-rest` generates: its text, an example, and a field's `pattern`, `minimum` and `maximum` (moved here from `framework-domain` in 0.6.0). |
+| `doc.ApiDoc` | Documents a type or a field for the OpenAPI description `framework-api-server`'s `OpenApiWriter` writes: its text, an example, and a field's `pattern`, `minimum` and `maximum` (moved here from `framework-domain` in 0.6.0). |
 
 ## Example
 
@@ -65,7 +65,7 @@ val order = try {
 }
 ```
 
-The server side (who does each action, for whom) is [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md), and [`framework-rest`](../br.com.wdc.kt.framework.rest/README.md#actions) serves the contracts over HTTP.
+The server side (who does each action, for whom) is [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md), whose `ApiDispatcher` answers the contracts over HTTP, and [`framework-rest`](../br.com.wdc.kt.framework.rest/README.md) serves it on Javalin.
 
 ## Files
 
@@ -81,7 +81,7 @@ src/commonMain/kotlin/br/com/wdc/framework/api/
 ├── CodecFields.kt      # CodecFields: the fields of one object, read by name
 ├── JsonCodec.kt        # JsonCodec, Codecs
 ├── doc/
-│   └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI generator of framework-rest
+│   └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI writer of framework-api-server
 └── session/            # The session's actions (SessionApi.ALL), SessionStructs, and UserSession
 src/commonTest/kotlin/br/com/wdc/framework/api/
 ├── Orders.kt           # A small contract of a shop's orders, for the tests

@@ -1,6 +1,5 @@
 package br.com.wdc.store.backend
 
-import br.com.wdc.framework.rest.error.ExceptionMapping
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.net.TrustedProxies
@@ -12,8 +11,10 @@ import br.com.wdc.framework.cube.remote.javalin.DownloadController
 import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
 import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
+import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.store.backend.supports.LoggingSupport
 import br.com.wdc.store.backend.supports.WorkDirectory
 import br.com.wdc.store.domain.StoreConfig
@@ -327,7 +328,7 @@ class JavalinApplication(
         config.routes.exception(Exception::class.java) { e, ctx ->
             LOG.error("Unhandled exception in request processing", e)
             // the same body the API answers with, so every failure of the server has its code
-            ctx.status(500).contentType("application/json").result(ExceptionMapping.apiErrorBodyOf(500, null).json)
+            JavalinApiRoutes.answerFailure(ctx, ApiException(Api.Error.INTERNAL))
         }
 
         // a path under /dispatcher/ carries a session's route, and a download's signed address: neither goes to the log

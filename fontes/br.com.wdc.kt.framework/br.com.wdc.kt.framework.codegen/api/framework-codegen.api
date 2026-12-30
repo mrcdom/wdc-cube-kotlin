@@ -112,12 +112,12 @@ public final class br/com/wdc/framework/codegen/GenerateOpenApi {
 
 public final class br/com/wdc/framework/codegen/GenerateOpenApi$Config {
 	public fun <init> (Ljava/nio/file/Path;)V
-	public final fun getApi ()Lbr/com/wdc/framework/rest/RestApi;
 	public final fun getBase ()Ljava/nio/file/Path;
 	public final fun getCommand ()Ljava/lang/String;
+	public final fun getDocument ()Lbr/com/wdc/framework/api/server/OpenApiWriter;
 	public final fun getTarget ()Ljava/nio/file/Path;
-	public final fun withApi (Lbr/com/wdc/framework/rest/RestApi;)Lbr/com/wdc/framework/codegen/GenerateOpenApi$Config;
 	public final fun withCommand (Ljava/lang/String;)Lbr/com/wdc/framework/codegen/GenerateOpenApi$Config;
+	public final fun withDocument (Lbr/com/wdc/framework/api/server/OpenApiWriter;)Lbr/com/wdc/framework/codegen/GenerateOpenApi$Config;
 	public final fun withTarget (Ljava/nio/file/Path;)Lbr/com/wdc/framework/codegen/GenerateOpenApi$Config;
 }
 

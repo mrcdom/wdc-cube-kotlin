@@ -129,7 +129,7 @@ typealias ApiCallFactory<A, B> = (context: ApiContext) -> ApiCall<A, B>
 
 /**
  * The implementations of the server's actions, one per action. It is the only place that does an action: the
- * server's presenters ([LocalActionRunner]) and its REST routes (`framework-rest`) both come here, through
+ * server's presenters ([LocalActionRunner]) and its REST routes ([ApiDispatcher]) both come here, through
  * [ApiInvoker].
  *
  * ```

@@ -14,7 +14,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.framework.rest.action.ApiTasks
+import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes

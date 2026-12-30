@@ -130,7 +130,7 @@ class ApiInvoker(
     }
 
     /** [e] as the [ApiException] it means; [what] names what failed, for the log. */
-    private fun translated(what: String, e: Throwable): ApiException = when (e) {
+    internal fun translated(what: String, e: Throwable): ApiException = when (e) {
         is ApiException -> e
         // the domain's failures go with the item's own text: the domain's may tell what the caller may not know. Only a
         // request it refuses keeps its detail, which says what to change in it. The domain's text goes to the log

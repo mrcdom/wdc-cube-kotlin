@@ -1,11 +1,11 @@
 package br.com.wdc.store.scripts.codegen
 
+import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.framework.codegen.GenerateDesignTokens
 import br.com.wdc.framework.codegen.GenerateJooqSchema
 import br.com.wdc.framework.codegen.GenerateMessages
 import br.com.wdc.framework.codegen.GenerateOpenApi
 import br.com.wdc.framework.codegen.GenerateViewContract
-import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.scripts.sgbd.DBCreate
@@ -20,7 +20,7 @@ import java.nio.file.Path
  *   and the TypeScript client;
  * - [tokens]: the design tokens of `:store-design`'s `tokens.json`, for Kotlin, the TypeScript client and the
  *   landing page's CSS;
- * - [openApi]: `docs/openapi.json`, from the routes of the actions;
+ * - [openApi]: `docs/openapi.json`, from the actions' contracts and the image route;
  * - [jooqSchema]: the jOOQ classes of `:store-persistence`, from the schema [DBCreate] makes in an H2 in memory.
  *
  * The generated files are committed, and the guard tests fail while one is stale. From `fontes/`, one Gradle task
@@ -95,9 +95,9 @@ object StoreCodegen {
         .withCss(Path.of("$STORE/br.com.wdc.kt.store.backend/src/main/resources/landing/tokens.css"))
         .withCommand("./gradlew :store-scripts:generateDesignTokens")
 
-    /** The API document of [api], the Store's routes. */
-    fun openApi(api: RestApi, fontes: Path = fontes()): GenerateOpenApi.Config = GenerateOpenApi.Config(fontes)
-        .withApi(api)
+    /** The API document of [document], the Store's actions and image route (`StoreApiRoutes.openApi()`). */
+    fun openApi(document: OpenApiWriter, fontes: Path = fontes()): GenerateOpenApi.Config = GenerateOpenApi.Config(fontes)
+        .withDocument(document)
         .withTarget(Path.of("../docs/openapi.json"))
         .withCommand("./gradlew :store-tests:test --tests \"*OpenApiSpecTest*\" -PacceptOpenApi")
 

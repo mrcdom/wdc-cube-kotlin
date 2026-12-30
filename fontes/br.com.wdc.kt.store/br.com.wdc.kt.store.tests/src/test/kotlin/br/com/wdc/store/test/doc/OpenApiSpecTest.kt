@@ -1,7 +1,8 @@
 package br.com.wdc.store.test.doc
 
 import br.com.wdc.framework.codegen.GenerateOpenApi
-import br.com.wdc.framework.rest.action.ApiTasks
+import br.com.wdc.framework.api.server.ApiTasks
+import br.com.wdc.framework.rest.testing.RestTestServer
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.scripts.codegen.StoreCodegen
@@ -42,11 +43,11 @@ class OpenApiSpecTest {
         private val TASKS = listOf("GET /tasks/{task}", "DELETE /tasks/{task}")
     }
 
-    /** The routes as the environment's server builds them: with the tasks a long action is followed at. */
-    private fun api(context: String? = null) = StoreApiRoutes.create(context, tasks = ApiTasks(NeverScheduled))
+    /** The document as the environment's server serves it: with the tasks a long action is followed at. */
+    private fun api(context: String? = null) = StoreApiRoutes.openApi(context)
 
     /** The API document as the environment's server builds it. */
-    private fun json(): String = api().openApiJson!!
+    private fun json(): String = api().toJson()
 
     private fun spec(): JsonObject = JsonParser.parseString(json()).asJsonObject
 
@@ -131,24 +132,19 @@ class OpenApiSpecTest {
     @Test
     fun underADeployedContext_everyRouteAndTheDocumentAreUnderIt() {
         val api = api("native")
-        val spec = JsonParser.parseString(api.openApiJson!!).asJsonObject
+        val spec = JsonParser.parseString(api.toJson()).asJsonObject
         assertEquals("/native/api", spec.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
         val image = spec.getAsJsonObject("paths").getAsJsonObject("/native" + IMAGE.removePrefix("GET "))
         assertEquals("/", image.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
         // the same operations, under the context's server
         assertEquals(paths().keySet().map { if (it.startsWith("/image")) "/native$it" else it }.toSet(), spec.getAsJsonObject("paths").keySet())
-        val server = api.createServer().start("127.0.0.1", 0)
-        try {
-            fun get(path: String) = HttpClient.newHttpClient().send(
-                HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}$path")).GET().build(),
-                HttpResponse.BodyHandlers.ofString(),
-            )
-            assertEquals(200, get("/native/openapi.json").statusCode())
-            val unknown = get("/native/api/nothing")
-            assertEquals(404, unknown.statusCode())
-            assertTrue("\"api.NOT_FOUND\"" in unknown.body(), unknown.body())
-        } finally {
-            server.stop()
+        RestTestServer { config -> StoreApiRoutes.configure(config, "native", tasks = ApiTasks(NeverScheduled)) }.use { server ->
+            val served = server.client().get("/native/openapi.json")
+            assertEquals(200, served.status)
+            assertEquals(spec, JsonParser.parseString(served.body))
+            val unknown = server.client().get("/native/api/nothing")
+            assertEquals(404, unknown.status)
+            assertTrue("\"api.NOT_FOUND\"" in unknown.body, unknown.body)
         }
     }
 

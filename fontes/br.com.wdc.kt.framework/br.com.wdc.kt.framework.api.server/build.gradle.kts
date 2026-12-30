@@ -12,6 +12,8 @@ configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
 dependencies {
     api(project(":framework-api"))
     api(project(":framework-domain"))
+    // the tasks run in coroutines of their own, and a copy of a write waits for the first one
+    implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)

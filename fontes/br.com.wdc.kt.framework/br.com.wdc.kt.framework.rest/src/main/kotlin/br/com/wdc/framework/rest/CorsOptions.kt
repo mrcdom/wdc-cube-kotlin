@@ -42,23 +42,3 @@ class CorsOptions {
         this.origins += origins
     }
 }
-
-/** Response compression. */
-class CompressionOptions {
-    /** Gzip level, from 1 to 9. */
-    var gzipLevel: Int = 6
-
-    /** Responses smaller than this go out uncompressed. The default is Spring Boot's (2 KB). */
-    var minSize: Int = 2048
-
-    /** Only these types are compressed; empty = Javalin's (all except images, video and archives). */
-    val mimeTypes = ArrayList<String>()
-
-    companion object {
-        /** The types Spring Boot compresses by default. */
-        val SPRING_MIME_TYPES = listOf(
-            "text/html", "text/xml", "text/plain", "text/css", "text/javascript", "application/javascript",
-            "application/json", "application/xml",
-        )
-    }
-}

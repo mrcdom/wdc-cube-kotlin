@@ -9,7 +9,7 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteHosting
-import br.com.wdc.framework.rest.action.ApiTasks
+import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster

@@ -1,10 +1,13 @@
 package br.com.wdc.store.api.rest.doc
 
-import br.com.wdc.framework.rest.openapi.OpenApiConfig
+import br.com.wdc.framework.api.server.OpenApiWriter
+import br.com.wdc.store.api.StoreApi
+import br.com.wdc.store.api.rest.ProductImageRoute
 
 /**
- * What the Store API's OpenAPI description, served at `GET /openapi.json`, does not take from its routes: the intro,
- * the tags and the security. Each action describes itself (its contract); the image route, itself.
+ * The Store API's OpenAPI description, served at `GET /openapi.json` and committed in `docs/openapi.json`: the
+ * actions, each from its contract ([OpenApiWriter]); the image route, which is no action, from its own description
+ * ([ProductImageRoute.documented]); and what neither says, here: the intro and the tags.
  */
 object StoreApiDocs {
 
@@ -31,7 +34,7 @@ object StoreApiDocs {
         the action's own answer, as it would have come without the preference, kept for two minutes;
         `DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same
         user (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or
-        it is `404`; a look at your own task does not count in a per-minute limit. A user holds at most four
+        it is `404`. A user holds at most four
         tasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,
         the action answers when it is done.
 
@@ -43,20 +46,25 @@ object StoreApiDocs {
         it, with a key the server makes once and keeps in its work directory: security is always on.
         """.trimIndent()
 
-    fun configure(config: OpenApiConfig) {
-        config.title = "WDC Store API"
-        config.version = "1.0.0"
-        config.description = DESCRIPTION
+    /**
+     * The document of the API served at [root] (`""`, or `/<context>`): the actions under `<root>/api`, with the route
+     * of their tasks when they are followed ([tasks]), and the image at `<root>/image/product/{productId}.png`.
+     */
+    fun writer(root: String = "", tasks: Boolean = true): OpenApiWriter = OpenApiWriter(StoreApi.ALL).apply {
+        title = "WDC Store API"
+        version = "1.0.0"
+        description = DESCRIPTION
+        server = "$root/api"
+        this.tasks = tasks
         // the actions are tagged by their subject
-        config.tag(
+        tag(
             "product",
             "The catalog, as the presentation reads it, the products' images, and the change of a price or of an " +
                 "image, which only the roles ADMIN and MANAGER may make.",
         )
-        config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
-        config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
-        config.tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
-        // the actions answer under /api; each one that is not public says it carries the token
-        config.basePath = "/api"
+        tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
+        tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
+        tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
+        customize { document -> document.path(root + ProductImageRoute.PATH, ProductImageRoute.documented()) }
     }
 }

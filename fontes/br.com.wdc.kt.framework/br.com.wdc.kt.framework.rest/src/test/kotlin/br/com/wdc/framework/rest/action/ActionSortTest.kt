@@ -15,7 +15,10 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.lang.SortTerm
-import br.com.wdc.framework.rest.RestApi
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.OpenApiWriter
+import br.com.wdc.framework.rest.json
+import com.google.gson.JsonParser
 import br.com.wdc.framework.rest.testing.RestTestServer
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -65,12 +68,7 @@ class ActionSortTest {
         }
     }
 
-    private val server = RestTestServer(
-        RestApi {
-            openApi { title = "Items" }
-            actions(ApiInvoker(registry) { DirectTransactions }, listOf(ItemSearch))
-        },
-    )
+    private val server = RestTestServer(ApiDispatcher(ApiInvoker(registry) { DirectTransactions }, listOf(ItemSearch)))
 
     @AfterTest
     fun stop() {
@@ -100,8 +98,8 @@ class ActionSortTest {
 
     @Test
     fun theDescription_isAnArrayOfTermsThatMatchTheFields_upToItsCount() {
-        val document = server.client().get("/openapi.json").json().asJsonObject
-        val get = document["paths"].asJsonObject["/api/items"].asJsonObject["get"].asJsonObject
+        val document = JsonParser.parseString(OpenApiWriter(listOf(ItemSearch)).toJson()).asJsonObject
+        val get = document["paths"].asJsonObject["/items"].asJsonObject["get"].asJsonObject
         val sort = get["parameters"].asJsonArray.map { it.asJsonObject }.single { it["name"].asString == "sort" }
         val schema = sort["schema"].asJsonObject
         assertEquals("array", schema["type"].asString)

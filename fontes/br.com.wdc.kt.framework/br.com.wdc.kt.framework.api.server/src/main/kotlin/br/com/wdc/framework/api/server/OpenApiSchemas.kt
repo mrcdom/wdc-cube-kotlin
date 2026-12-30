@@ -1,8 +1,6 @@
-package br.com.wdc.framework.rest.openapi
+package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.doc.ApiDoc
-import com.google.gson.FieldNamingStrategy
-import com.google.gson.annotations.SerializedName
 import java.lang.reflect.Field
 import java.lang.reflect.GenericArrayType
 import java.lang.reflect.Modifier
@@ -22,8 +20,9 @@ import java.util.Date
 import java.util.UUID
 
 /**
- * OpenAPI schema of a type, read by reflection from the fields — the same ones Gson serializes, with the same
- * names. A DTO class becomes a component (`$ref`), registered once with the class's simple name.
+ * The OpenAPI schema of a type an action takes or gives, read by reflection from its fields — those its codec writes,
+ * with the same names — and their [ApiDoc]. A structure becomes a component (`$ref`), registered once with its
+ * simple name ([OpenApiWriter]).
  *
  * Generic types (`Page<UserDto>`) become components named by their arguments (`PageUserDto`).
  *
@@ -32,7 +31,7 @@ import java.util.UUID
  * `CreateOrderAction.Response`), and, if they still clash, the package. The name depends only on the document's set
  * of types, not on the order they were seen; that is why references only get their name in [components].
  */
-class SchemaGenerator(private val naming: FieldNamingStrategy) {
+internal class OpenApiSchemas {
 
     private class Entry(val type: Class<*>, val args: List<Type>) {
         var schema: Map<String, Any?>? = null
@@ -104,7 +103,7 @@ class SchemaGenerator(private val naming: FieldNamingStrategy) {
     private fun classSchema(type: Class<*>, args: List<Type>): Map<String, Any?> {
         scalar(type)?.let { return it }
         if (type.isArray) return mapOf("type" to "array", "items" to schemaOf(type.componentType))
-        if (type.isEnum) return mapOf("type" to "string", "enum" to type.enumConstants.map { enumName(it as Enum<*>) })
+        if (type.isEnum) return mapOf("type" to "string", "enum" to type.enumConstants.map { (it as Enum<*>).name })
         if (Collection::class.java.isAssignableFrom(type)) return mapOf("type" to "array", "items" to emptyMap<String, Any?>())
         if (Map::class.java.isAssignableFrom(type)) return mapOf("type" to "object")
         if (type == Any::class.java) return emptyMap()
@@ -153,9 +152,6 @@ class SchemaGenerator(private val naming: FieldNamingStrategy) {
         else -> example
     }
 
-    private fun enumName(constant: Enum<*>): String =
-        constant.javaClass.getField(constant.name).getAnnotation(SerializedName::class.java)?.value ?: constant.name
-
     private fun fieldsOf(type: Class<*>): List<Field> {
         val chain = ArrayList<Class<*>>()
         var current: Class<*>? = type
@@ -166,7 +162,8 @@ class SchemaGenerator(private val naming: FieldNamingStrategy) {
         return chain.flatMap { c -> c.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !it.isSynthetic } }
     }
 
-    private fun jsonName(field: Field): String = field.getAnnotation(SerializedName::class.java)?.value ?: naming.translateName(field)
+    /** The field's name, as its codec writes it. */
+    private fun jsonName(field: Field): String = field.name
 
     private fun scalar(type: Class<*>): Map<String, Any?>? = when (type) {
         String::class.java, Char::class.javaObjectType, Char::class.javaPrimitiveType -> mapOf("type" to "string")

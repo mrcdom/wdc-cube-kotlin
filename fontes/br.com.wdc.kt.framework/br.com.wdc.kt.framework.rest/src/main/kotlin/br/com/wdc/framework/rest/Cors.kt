@@ -27,7 +27,8 @@ import java.net.URI
  *     Cors.install(config) { allowOrigins("https://app.example"); allowCredentials = true }
  * }
  * ```
- * A [RestApi] with `cors { }` installs it on its own.
+ * Installed for the whole server, it covers the actions' routes ([JavalinApiRoutes]) and whatever else the server
+ * serves.
  */
 class Cors private constructor(private val options: CorsOptions, private val exposedHeaders: List<String>) {
 

@@ -16,8 +16,9 @@ import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
-import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiTasks
+import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.framework.rest.testing.RestTestServer
 import br.com.wdc.framework.rest.testing.TestResponse
 import com.google.gson.JsonParser
@@ -128,18 +129,9 @@ class ActionTasksTest {
     /** Kept long enough that no look of a test comes too late, however slow the machine; one test has its own. */
     private val tasks = ApiTasks(scheduler, kept = 30.seconds)
 
-    /** The per-minute limit of each user, when not `null`. */
-    @Volatile
-    private var limitPerMinute: Int? = null
+    private fun api(tasks: ApiTasks?) = ApiDispatcher(invoker, listOf(ItemImport, ItemPreview), tasks)
 
-    private fun api(tasks: ApiTasks?) = RestApi {
-        security {
-            authenticator = ApiBearerAuthenticator(invoker)
-            rateLimit { perMinute = { limitPerMinute } }
-        }
-        openApi { title = "Items" }
-        actions(invoker, listOf(ItemImport, ItemPreview), tasks = tasks)
-    }
+    private fun document(tasks: Boolean) = OpenApiWriter(listOf(ItemImport, ItemPreview)).also { it.tasks = tasks }
 
     private val server = RestTestServer(api(tasks))
 
@@ -371,17 +363,6 @@ class ActionTasksTest {
     }
 
     @Test
-    fun theOwnersLooks_doNotCountInItsLimit_othersDo() {
-        limitPerMinute = 3
-        gated = true
-        val location = assertNotNull(post(rows = 1, prefer = Api.RESPOND_ASYNC).header("Location"))
-        repeat(10) { assertEquals(202, follow(location).status, "look $it") }
-        val strangers = (1..5).map { follow("/api${Api.TASKS_ROUTE}/unknown-$it", token = OTHER_TOKEN).status }
-        assertTrue(429 in strangers, "the looks at what is not one's own count: $strangers")
-        runBlocking { gate.send(Unit) }
-    }
-
-    @Test
     fun closed_theTasksRunningAreCancelledAndWaitedFor_andANewOneIsRefused() {
         gated = true
         val location = assertNotNull(post(rows = 1, prefer = Api.RESPOND_ASYNC).header("Location"))
@@ -447,8 +428,8 @@ class ActionTasksTest {
 
     @Test
     fun anActionThatReports_offersATask_andTheTasksHaveTheirPath() {
-        val json = JsonParser.parseString(assertNotNull(api(tasks).openApiJson)).asJsonObject
-        val importing = json.getAsJsonObject("paths").getAsJsonObject("/api/items/import").getAsJsonObject("post")
+        val json = JsonParser.parseString(document(tasks = true).toJson()).asJsonObject
+        val importing = json.getAsJsonObject("paths").getAsJsonObject("/items/import").getAsJsonObject("post")
         assertTrue(
             importing.getAsJsonArray("parameters").any {
                 it.asJsonObject["name"].asString == Api.PREFER_HEADER && it.asJsonObject["in"].asString == "header"
@@ -465,19 +446,19 @@ class ActionTasksTest {
         val progress = task.getAsJsonObject("properties").getAsJsonObject("progress")
         val report = progress.getAsJsonArray("allOf")[0].asJsonObject
         assertTrue(report["\$ref"].asString.startsWith("#/components/schemas/"), "the report's own schema: $report")
-        val tasksPath = json.getAsJsonObject("paths").getAsJsonObject("/api${Api.TASKS_ROUTE}/{task}")
+        val tasksPath = json.getAsJsonObject("paths").getAsJsonObject("${Api.TASKS_ROUTE}/{task}")
         assertEquals("TaskFollow", tasksPath.getAsJsonObject("get")["operationId"].asString)
         assertEquals("TaskStop", tasksPath.getAsJsonObject("delete")["operationId"].asString)
     }
 
     @Test
     fun withoutTasks_theDocumentOffersNone() {
-        val document = assertNotNull(api(tasks = null).openApiDocument)
+        val document = document(tasks = false).document().tree
         @Suppress("UNCHECKED_CAST")
         val paths = document["paths"] as Map<String, Map<String, Map<String, Any?>>>
-        assertNull(paths["/api${Api.TASKS_ROUTE}/{task}"])
+        assertNull(paths["${Api.TASKS_ROUTE}/{task}"])
         @Suppress("UNCHECKED_CAST")
-        val responses = paths.getValue("/api/items/import").getValue("post")["responses"] as Map<String, Any?>
+        val responses = paths.getValue("/items/import").getValue("post")["responses"] as Map<String, Any?>
         assertNull(responses["202"])
     }
 

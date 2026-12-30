@@ -164,11 +164,11 @@ graph TB
 | `:framework-cube` | MVP engine — transactional navigation, presenter lifecycle, Places, Intent |
 | `:framework-commons` | Shared utilities — logging, JSON, HTTP, crypto, schedulers |
 | `:framework-api` | The actions' contract, shared by the server and its clients — `ActionContract` (method, route, parameters, answer, declared errors), `ApiException`, `ApiTiming`, the hand-written `JsonCodec`s, `HttpActionRunner` over a `SessionTransport` (the token, its renewal and the headers of every call); and the sign-in's SCRAM (`Scram`, `ScramVerifier`, `CryptoProvider`) |
-| `:framework-api-server` | The server side of the actions — `ApiRegistry` (one implementation per contract, and the `ApiAuthenticator` that makes a token a caller), `ApiInvoker` (caller, transaction, errors), `LocalActionRunner` |
+| `:framework-api-server` | The server side of the actions — `ApiRegistry` (one implementation per contract, and the `ApiAuthenticator` that makes a token a caller), `ApiInvoker` (caller, transaction, errors), `LocalActionRunner`, and over HTTP `ApiDispatcher` (no web server of its own: the route, the copies of a write, the tasks) and `OpenApiWriter` (the document from the contracts) |
 | `:framework-domain` | Data access contracts — repositories, criteria, projections, the transaction service, resource calls, the domain exceptions, the sign-in service (`AuthenticationService`, `SecurityContext`) |
 | `:framework-persistence` | Transactions over JDBC — the transaction service (also across coroutines) |
 | `:framework-jooq` | Criteria and projections translated to SQL by jOOQ (`JsonQuery`) |
-| `:framework-rest` | REST APIs over Javalin — the request pipeline, the actions' routes, writes carried out once, CORS, OpenAPI |
+| `:framework-rest` | The actions' dispatcher (`:framework-api-server`) on Javalin — its routes, the security headers, `Server-Timing`, CORS and the client's address |
 | `:framework-codegen` | Generators of committed code, configured by the application — the remote views' contract, the UI texts (with plural and select), the design tokens, the OpenAPI document, the jOOQ schema — and the guard checks that keep them fresh |
 | `:framework-migration` | Schema migrations over JDBC — each step run once and recorded in a log table |
 | `:store-presentation` | Presenters and their scopes — pure presentation logic (no UI) |
@@ -187,7 +187,7 @@ graph TB
 | `:view-native-web` | Native web views — React + MUI in Kotlin/JS (kotlin-wrappers), presenters in the browser |
 | `:view-native-ios` | Native iOS views — UIKit built in code |
 | `:view-native-android` | Native Android views — Android Views built in code |
-| `:store-api-rest` | The WDC Store's HTTP API over `:framework-rest` (`StoreApiRoutes`): the actions, the products' images, `/openapi.json` |
+| `:store-api-rest` | The WDC Store's HTTP API on Javalin (`StoreApiRoutes`): the actions through `:framework-rest`, and the Store's own routes beside them, the products' images and `/openapi.json` |
 | `:framework-cube-remote-backend` | The remote Cube backend: sessions, one view per scope, the protocol, signed history; its Javalin routes are `:framework-cube-remote-backend-javalin` (clients: the Kotlin and TypeScript bridges) |
 | `:framework-cube-remote-bridge` | The client side of the remote backend in Kotlin/JS, with no UI technology (the Kotlin counterpart of `wdc-cube-kotlin-remote-bridge`); its React bindings are `:framework-cube-remote-bridge-react` |
 | `:view-remote-react-kotlin` | The remote view's client written in Kotlin (React + MUI through kotlin-wrappers), served at `/remote-kotlin/` |

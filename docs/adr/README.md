@@ -179,5 +179,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md) | The presenters run the actions, and the repository keeps the images | Accepted; amends [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) |
 | [0172](0172-the-client-session-keeps-its-token-and-knows-it-is-closed.md) | The client session keeps its token and knows it is closed | Accepted; amends [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
 | [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md) | One authenticator in the registry, and the session in the transport | Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) |
+| [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md) | The framework serves the actions, and no REST toolkit | Accepted; amends [0047](0047-the-repositories-are-not-served-over-http.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

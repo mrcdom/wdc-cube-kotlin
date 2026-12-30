@@ -1,8 +1,7 @@
-package br.com.wdc.framework.rest.transaction
+package br.com.wdc.framework.api.server
 
-import br.com.wdc.framework.domain.exception.TransactionConflictException
-import br.com.wdc.framework.rest.RestResponse
-import java.io.ByteArrayInputStream
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,6 +17,10 @@ class IdempotentWritesTest {
 
     private val owner = "user:1"
 
+    private fun answer(text: String, status: Int = 200) = ApiResponse(status, "text/plain", text.toByteArray(), emptyMap())
+
+    private val ApiResponse.text get() = String(body)
+
     // :: How long, and how many
 
     @Test
@@ -26,14 +29,14 @@ class IdempotentWritesTest {
             var now = 1_000_000L
             val writes = IdempotentWrites(retentionMs = 10_000L, clock = { now })
             var runs = 0
-            suspend fun call(): Int = writes.once(ownerKey = owner, requestId = "call") { ++runs }
+            suspend fun call(): String = writes.run(owner, "call", "POST /counts") { answer("${++runs}") }.text
 
-            assertEquals(1, call())
+            assertEquals("1", call())
             now += 10_000L
-            assertEquals(1, call(), "at the end of the retention the answer is still the first one")
+            assertEquals("1", call(), "at the end of the retention the answer is still the first one")
             assertEquals(1, writes.size)
             now += 5_000L
-            assertEquals(2, call(), "past it, the same id is a new call")
+            assertEquals("2", call(), "past it, the same id is a new call")
         }
     }
 
@@ -43,10 +46,10 @@ class IdempotentWritesTest {
             var now = 1_000_000L
             val writes = IdempotentWrites(maxAnswers = 4, clock = { now })
             val carriedOut = ArrayList<String>()
-            suspend fun call(id: String): String = writes.once(ownerKey = owner, requestId = id) {
+            suspend fun call(id: String): String = writes.run(owner, id, "POST /counts") {
                 carriedOut += id
-                id
-            }
+                answer(id)
+            }.text
 
             for (id in listOf("a", "b", "c", "d")) {
                 call(id)
@@ -70,17 +73,10 @@ class IdempotentWritesTest {
         runBlocking {
             val writes = IdempotentWrites()
             val carriedOut = mutableListOf<String>()
-            suspend fun send(call: String?): String {
-                val answer = writes.once(
-                    ownerKey = owner,
-                    requestId = "one-id",
-                    call = call,
-                ) {
-                    carriedOut += call.toString()
-                    "answer of $call"
-                }
-                return answer
-            }
+            suspend fun send(call: String): String = writes.run(owner, "one-id", call) {
+                carriedOut += call
+                answer("answer of $call")
+            }.text
             // an address longer than what the key holds as it is: these two differ only at the very end
             val long = "POST /orders/" + "9".repeat(400)
 
@@ -97,11 +93,6 @@ class IdempotentWritesTest {
             assertEquals("answer of DELETE /orders/1", send("DELETE /orders/1"))
             assertEquals("answer of ${long}2", send(long + "2"))
             assertEquals(6, carriedOut.size)
-
-            // a caller that tells nothing but the id: the id alone is the call
-            assertEquals("answer of null", send(null))
-            assertEquals("answer of null", send(null))
-            assertEquals(7, carriedOut.size)
         }
     }
 
@@ -114,56 +105,24 @@ class IdempotentWritesTest {
             var runs = 0
 
             repeat(2) {
-                // kept in a value: as the last expression of `repeat`, the answer would be read as Unit
-                val refusal: RestResponse = writes.once(ownerKey = owner, requestId = "refused") {
+                val refusal = writes.run(owner, "refused", "POST /orders") {
                     runs++
-                    RestResponse.status(409)
+                    answer("sold out", status = 409)
                 }
                 assertEquals(409, refusal.status)
             }
             assertEquals(2, runs, "a write that answered with a refusal left nothing behind")
 
-            val created = writes.once(ownerKey = owner, requestId = "created") {
+            val created = writes.run(owner, "created", "POST /orders") {
                 runs++
-                RestResponse.created("row")
+                answer("row", status = 201)
             }
-            val copy = writes.once(ownerKey = owner, requestId = "created") {
+            val copy = writes.run(owner, "created", "POST /orders") {
                 runs++
-                RestResponse.created("another row")
+                answer("another row", status = 201)
             }
             assertSame(created, copy)
             assertEquals(3, runs)
-        }
-    }
-
-    @Test
-    fun aWriteThatAnsweredWithAStream_isNotCarriedOutAgain_andItsCopyIsRefused() {
-        runBlocking {
-            val writes = IdempotentWrites()
-            var runs = 0
-
-            writes.once(ownerKey = owner, requestId = "stream") {
-                runs++
-                ByteArrayInputStream(byteArrayOf(1))
-            }
-            assertFailsWith<TransactionConflictException> {
-                writes.once(ownerKey = owner, requestId = "stream") {
-                    runs++
-                    ByteArrayInputStream(byteArrayOf(1))
-                }
-            }
-
-            writes.once(ownerKey = owner, requestId = "wrapped") {
-                runs++
-                RestResponse.ok(ByteArrayInputStream(byteArrayOf(1)))
-            }
-            assertFailsWith<TransactionConflictException> {
-                writes.once(ownerKey = owner, requestId = "wrapped") {
-                    runs++
-                    RestResponse.ok(ByteArrayInputStream(byteArrayOf(1)))
-                }
-            }
-            assertEquals(2, runs, "a stream cannot be given twice, and the write is not made twice either")
         }
     }
 
@@ -177,27 +136,28 @@ class IdempotentWritesTest {
             val mayEnd = CompletableDeferred<Unit>()
             var copies = 0
             val first = async {
-                writes.once(ownerKey = owner, requestId = "slow") {
+                writes.run(owner, "slow", "POST /orders") {
                     started.complete(Unit)
                     mayEnd.await()
-                    "first"
+                    answer("first")
                 }
             }
             started.await()
 
-            assertFailsWith<TransactionConflictException> {
-                writes.once(ownerKey = owner, requestId = "slow") {
+            val waited = assertFailsWith<ApiException> {
+                writes.run(owner, "slow", "POST /orders") {
                     copies++
-                    "copy"
+                    answer("copy")
                 }
             }
+            assertEquals(Api.Error.IN_PROGRESS, waited.error)
             mayEnd.complete(Unit)
-            assertEquals("first", first.await())
-            val late = writes.once(ownerKey = owner, requestId = "slow") {
+            assertEquals("first", first.await().text)
+            val late = writes.run(owner, "slow", "POST /orders") {
                 copies++
-                "copy"
+                answer("copy")
             }
-            assertEquals("first", late, "once the first ended, its answer is the copy's")
+            assertEquals("first", late.text, "once the first ended, its answer is the copy's")
             assertEquals(0, copies)
         }
     }
@@ -210,7 +170,7 @@ class IdempotentWritesTest {
             val mayFail = CompletableDeferred<Unit>()
             val first = async {
                 runCatching {
-                    writes.once<String>(ownerKey = owner, requestId = "call") {
+                    writes.run(owner, "call", "POST /orders") {
                         started.complete(Unit)
                         mayFail.await()
                         throw IllegalStateException("failed after starting")
@@ -218,15 +178,15 @@ class IdempotentWritesTest {
                 }
             }
             started.await()
-            val copy = async { writes.once(ownerKey = owner, requestId = "call") { "carried out" } }
+            val copy = async { writes.run(owner, "call", "POST /orders") { answer("carried out") } }
             // lets the copy reach the wait for the first one
             yield()
             mayFail.complete(Unit)
 
             assertTrue(first.await().exceptionOrNull() is IllegalStateException)
-            assertEquals("carried out", copy.await(), "the first left nothing behind: the copy is the write")
-            val again = writes.once(ownerKey = owner, requestId = "call") { "a third time" }
-            assertEquals("carried out", again)
+            assertEquals("carried out", copy.await().text, "the first left nothing behind: the copy is the write")
+            val again = writes.run(owner, "call", "POST /orders") { answer("a third time") }
+            assertEquals("carried out", again.text)
         }
     }
 }

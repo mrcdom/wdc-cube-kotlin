@@ -1,4 +1,4 @@
-package br.com.wdc.framework.rest.action
+package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.ActionProgress
 import br.com.wdc.framework.api.Api
@@ -7,8 +7,6 @@ import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
-import br.com.wdc.framework.rest.RawJson
-import br.com.wdc.framework.rest.RestResponse
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -30,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The tasks of the actions that report how far they got ([br.com.wdc.framework.api.ApiAction.Reporting]), asked
  * over REST with [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]: the action runs off the request, on a virtual thread, and
- * its client follows it under [Api.TASKS_ROUTE] ([actions] serves the routes when it is given the tasks).
+ * its client follows it under [Api.TASKS_ROUTE] (the [ApiDispatcher] answers there when it is given the tasks).
  *
  * - The request is answered at once, `202`, with `Location: <api>/tasks/<id>`, `Preference-Applied` and
  *   `{"task": "<id>", "progress": null}`.
@@ -113,8 +111,8 @@ class ApiTasks(
 
     /**
      * Starts a task of [owner]'s: [run] carries the action out with the task's sink, and answers as the request
-     * would. [public] says whether its action is public, which decides how the owner of a look at it is read.
-     * [location] is where the task is followed (`<api>/tasks`).
+     * would. [public] says whether its action is public, which decides how the owner of a look at it is read. The
+     * answer's `Location` is under the API's base (`/tasks/<id>`): the web server puts the base before it.
      *
      * @return `202` with the task; [Api.Error.TOO_MANY_REQUESTS] when the owner, or the server, holds too many;
      *   [Api.Error.UNAVAILABLE] once the tasks are closed
@@ -123,9 +121,8 @@ class ApiTasks(
         owner: TaskOwner,
         public: Boolean,
         reports: ActionProgress<*>,
-        location: String,
-        run: suspend (ProgressSink<Any?>) -> RestResponse,
-    ): RestResponse {
+        run: suspend (ProgressSink<Any?>) -> ApiResponse,
+    ): ApiResponse {
         val task = synchronized(this) {
             if (closed) throw ApiException(Api.Error.UNAVAILABLE)
             val now = System.nanoTime()
@@ -154,7 +151,7 @@ class ApiTasks(
             }
             task
         }
-        return stillRunning(task).withHeader("Location", "$location/${task.id}")
+        return stillRunning(task).withHeader("Location", "${Api.TASKS_ROUTE}/${task.id}")
             .withHeader("Preference-Applied", Api.RESPOND_ASYNC)
     }
 
@@ -164,7 +161,7 @@ class ApiTasks(
      *
      * @return `null` when the caller has no such task
      */
-    internal fun follow(id: String, ownerOf: (public: Boolean) -> TaskOwner?): RestResponse? {
+    internal fun follow(id: String, ownerOf: (public: Boolean) -> TaskOwner?): ApiResponse? {
         val task = taskOf(id, ownerOf) ?: return null
         val outcome = task.outcome ?: return stillRunning(task)
         task.read = true
@@ -176,11 +173,11 @@ class ApiTasks(
      *
      * @return `null` when the caller has no such task
      */
-    internal fun stop(id: String, ownerOf: (public: Boolean) -> TaskOwner?): RestResponse? {
+    internal fun stop(id: String, ownerOf: (public: Boolean) -> TaskOwner?): ApiResponse? {
         val task = taskOf(id, ownerOf) ?: return null
         task.wanted = false
         if (task.done) tasks.remove(id, task)
-        return RestResponse(204, null, NO_STORE)
+        return ApiResponse(204, null, ByteArray(0), NO_STORE)
     }
 
     private fun taskOf(id: String, ownerOf: (public: Boolean) -> TaskOwner?): Task? {
@@ -191,9 +188,9 @@ class ApiTasks(
     }
 
     /** `202`: the task, and its last report. */
-    private fun stillRunning(task: Task): RestResponse {
+    private fun stillRunning(task: Task): ApiResponse {
         val json = "{\"task\":\"${task.id}\",\"progress\":${task.progressJson ?: "null"}}"
-        return RestResponse(202, RawJson(json), NO_STORE)
+        return ApiResponse(202, "application/json", json.toByteArray(Charsets.UTF_8), NO_STORE)
     }
 
     private fun tooMany() = ApiException(Api.Error.TOO_MANY_REQUESTS, params = mapOf("seconds" to "1"))
@@ -230,7 +227,7 @@ class ApiTasks(
         override var wanted: Boolean = true
 
         @Volatile
-        var outcome: Result<RestResponse>? = null
+        var outcome: Result<ApiResponse>? = null
             private set
 
         @Volatile
@@ -250,7 +247,7 @@ class ApiTasks(
         }
 
         @Synchronized
-        fun finish(outcome: Result<RestResponse>) {
+        fun finish(outcome: Result<ApiResponse>) {
             if (this.outcome != null) return
             finishedAt = System.nanoTime()
             this.outcome = outcome
