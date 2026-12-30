@@ -6,7 +6,8 @@ import kotlin.math.ceil
  * Paginated result of a query.
  *
  * @param items      items of the current page
- * @param page       page number (0-based)
+ * @param page       page number (0-based): the page [items] are of, which
+ *   [br.com.wdc.framework.domain.repository.ReadOnlyRepository.fetchPage] answers as the last past it
  * @param totalPages total number of pages
  * @param totalItems total number of items without pagination
  */

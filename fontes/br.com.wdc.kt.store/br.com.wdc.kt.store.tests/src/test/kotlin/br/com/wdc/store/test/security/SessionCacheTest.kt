@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.security.PasswordVerifiers
+import br.com.wdc.store.persistence.security.StoreAuthUsers
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
@@ -85,11 +86,10 @@ class SessionCacheTest {
         userId: Long = DBReset.JOHN_DOE_ID,
         userName: String = "jdoe",
         roles: Set<String> = setOf("CUSTOMER"),
-    ): AccessContext = createSession(
-        userId = userId,
-        userName = userName,
-        roles = roles,
-    )!!
+    ): AccessContext = createSession(storedUser(userId).copy(login = userName, roles = roles))!!
+
+    /** The user as stored now, as a sign-in reads them. */
+    private fun storedUser(userId: Long) = StoreAuthUsers().byId(userId)!!
 
     private fun dsl() = StoreDSLContext.BEAN.get()
 
@@ -151,8 +151,11 @@ class SessionCacheTest {
         // the user was read, and their roles changed before the session was stored: the change ended the sessions it
         // found, and this one was not there yet
         val cache = cache()
-        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "jdoe", roles = setOf("ADMIN")))
-        assertNull(cache.createSession(userId = DBReset.JOHN_DOE_ID, userName = "another-login", roles = setOf("CUSTOMER")))
+        val jdoe = storedUser(DBReset.JOHN_DOE_ID)
+        assertNull(cache.createSession(jdoe.copy(roles = setOf("ADMIN"))))
+        assertNull(cache.createSession(jdoe.copy(login = "another-login")))
+        val anotherPassword = jdoe.copy(verifier = "SCRAM-SHA-256\$4096:another")
+        assertNull(cache.createSession(anotherPassword), "nor with another password")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(0, cache.liveSessions)
     }

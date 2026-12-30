@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.security.PasswordVerifiers
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
@@ -186,7 +186,7 @@ class RemoteViewOnAnotherInstanceTest {
     private fun changeJdoesPassword() {
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
-            projection = User().apply { password = ProjectionValues.str },
+            projection = User().apply { password = PV.str },
         )
     }
 
@@ -252,13 +252,13 @@ class RemoteViewOnAnotherInstanceTest {
         changeJdoesPassword()
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         runBlocking { assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id))) }
         // a change that ends no session, of the user who stays
         updateUser(
             entity = User().apply { id = DBReset.ADMIN_ID; name = "John Q. Smith" },
-            projection = User().apply { name = ProjectionValues.str },
+            projection = User().apply { name = PV.str },
         )
         assertStillSignedIn(
             app = newPassword,

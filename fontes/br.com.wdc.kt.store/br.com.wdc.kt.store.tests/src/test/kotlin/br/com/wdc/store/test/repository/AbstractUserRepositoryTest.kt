@@ -2,7 +2,7 @@ package br.com.wdc.store.test.repository
 
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
@@ -28,7 +28,7 @@ abstract class AbstractUserRepositoryTest {
     protected abstract fun repo(): UserRepository
 
     private suspend fun ids(criteria: UserCriteria, offset: Int = 0, limit: Int = 0): List<Long?> =
-        repo().fetch(criteria.withProjection(User().apply { id = ProjectionValues.i64 }), offset, limit).map { it.id }
+        repo().fetch(criteria.withProjection(User().apply { id = PV.i64 }), offset, limit).map { it.id }
 
     private fun byIdAsc() = UserCriteria().withOrderBy(OrderBy.OLDEST_FIRST)
 
@@ -67,8 +67,7 @@ abstract class AbstractUserRepositoryTest {
 
     @Test
     fun fetchWithProjection_onlyRequestedFields() = runBlocking {
-        val pv = ProjectionValues
-        val user = repo().fetchById(admin, User().apply { id = pv.i64; userName = pv.str })
+        val user = repo().fetchById(admin, User().apply { id = PV.i64; userName = PV.str })
         assertEquals(admin, user!!.id)
         assertEquals("admin", user.userName)
         assertNull(user.name)
@@ -211,7 +210,7 @@ abstract class AbstractUserRepositoryTest {
     @Test
     fun update_withProjection_changesOnlyTheMarkedFields_andCanSetNull() = runBlocking {
         val changes = User().apply { id = jdoe; name = "Only the name"; userName = "ignored"; roles = null }
-        assertTrue(repo().update(changes, null, User().apply { name = ProjectionValues.str; roles = ProjectionValues.str }))
+        assertTrue(repo().update(changes, null, User().apply { name = PV.str; roles = PV.str }))
 
         val fetched = repo().fetchById(jdoe)!!
         assertEquals("Only the name", fetched.name)
@@ -321,7 +320,7 @@ abstract class AbstractUserRepositoryTest {
                 }
             }
             assertFailsWith<InvalidRequestException> {
-                repo().update(User().apply { id = jdoe; userName = "Admin" }, null, User().apply { userName = ProjectionValues.str })
+                repo().update(User().apply { id = jdoe; userName = "Admin" }, null, User().apply { userName = PV.str })
             }
             assertEquals(3, repo().count(UserCriteria()))
             assertEquals("jdoe", repo().fetchById(jdoe, null)!!.userName)
@@ -331,11 +330,11 @@ abstract class AbstractUserRepositoryTest {
     @Test
     fun aUsersOwnLogin_canBeWrittenAnotherWay_andIsKeptAsWritten() {
         runBlocking {
-            assertTrue(repo().update(User().apply { id = jdoe; userName = "Jdoe" }, null, User().apply { userName = ProjectionValues.str }))
+            assertTrue(repo().update(User().apply { id = jdoe; userName = "Jdoe" }, null, User().apply { userName = PV.str }))
             assertEquals("Jdoe", repo().fetchById(jdoe, null)!!.userName)
 
             // and the login it left is free again, while the one it took is not
-            assertTrue(repo().update(User().apply { id = jdoe; userName = "john.doe" }, null, User().apply { userName = ProjectionValues.str }))
+            assertTrue(repo().update(User().apply { id = jdoe; userName = "john.doe" }, null, User().apply { userName = PV.str }))
             assertTrue(repo().insert(User().apply { userName = "JDOE"; name = "Another One"; password = VERIFIER; roles = "CUSTOMER" }))
             assertFailsWith<InvalidRequestException> {
                 repo().insert(User().apply { userName = "John.Doe"; name = "A Third"; password = VERIFIER; roles = "CUSTOMER" })

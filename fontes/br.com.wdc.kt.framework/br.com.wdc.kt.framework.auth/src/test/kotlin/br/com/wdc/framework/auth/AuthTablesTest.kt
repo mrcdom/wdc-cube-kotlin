@@ -102,7 +102,7 @@ class AuthTablesTest {
         MigrationRunner(connection).run(tables.migration(connection))
         val nonces = NonceStore({ dsl }, tables)
 
-        val issued = nonces.generate("jdoe")
+        val issued = nonces.generate("jdoe").nonce
 
         assertTrue(nonces.consume(issued, "jdoe"))
         assertFalse(nonces.consume(issued, "jdoe"), "a nonce is spent once")

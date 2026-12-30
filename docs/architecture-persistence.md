@@ -137,7 +137,7 @@ All four WDC Store entities have a full repository.
 - **`insertOrUpdate`** inserts when `oldBean` is `null` and updates otherwise — it doesn't query the database to decide. The projection applies to both.
 - **`fetch`**: `0` in `offset` or `limit` means "no skip" and "no limit". Watch the positional order: `fetch(c, 10)` skips ten rows; to limit, name the argument — `fetch(c, limit = 10)`.
 - **The row cap is part of the contract** (`RowCap`, `framework-domain`): at most 1000 rows. A negative `offset` or `limit` is refused (`InvalidRequestException`), and so is a `limit` above the cap; a `fetch` without a limit that would bring more rows is refused rather than cut short — a list cut at the cap would look complete. Each implementation queries with `RowCap.queryLimit` (one row past the cap when there is no limit) and returns through `RowCap.fetched`. For the collections of a row ([ADR 0030](adr/0030-the-row-cap-holds-for-collections.md), [ADR 0039](adr/0039-a-repository-says-which-collection-needs-a-limit.md)): a collection's `limit` above the cap is refused; without a limit a collection comes whole, and the SQL counts nothing. Which collection may grow so that it must be asked with a limit is the repository's to say, in its projection check, with `RowCap.requireLimit(collection, name, max)`: the items of a purchase must be asked with a limit of at most `PurchaseRepository.MAX_ITEMS` (1000), paged with the offset. On PostgreSQL the slice of a collection is cut in a derived table correlated with the parent row (the rows are read once); H2 takes neither that nor `LATERAL`, and the slice there is an `IN` over the child's primary key. A projection may reach the same entity more than once, through any relations — an entity met again is not taken for the same rows —, and the builder bounds no depth. What a projection must not ask for, by the meaning of the relations, is refused by the repository the query starts from, in the projection check of its mapping (`setProjectionCheck`): the repository of items refuses an item's purchase with its items (item → purchase → items), which would bring the whole collection again for each of its rows, and the repository of purchases refuses the same from its side (purchase → items → purchase → items). The check only refuses — it does not trim the projection —, and a shape that can start from several repositories is checked in each ([ADR 0038](adr/0038-an-entity-met-again-is-not-the-same-rows.md)).
-- **`fetchPage`** returns `Page(items, page, totalPages, totalItems)`. The page counts from 0 (an offset, as the API's `page`; the address and the presenter count from 1 and convert at the call: [ADR 0155](adr/0155-pages-count-from-1-where-a-person-reads-them.md)) and holds 1 to 1000 rows (`RowCap.checkPage`): a page of 0 rows would be the whole table. A page whose offset does not fit an `Int` is empty, with the real total. It is made of `fetchAndCount`, a slice with its total (`Counted`): by default a `fetch` and a `count`; the purchase repository answers it with `JsonQuery.fetchAndCount`, one statement for both (the count is an uncorrelated subquery in the select list, asked again alone only for a slice past the end).
+- **`fetchPage`** returns `Page(items, page, totalPages, totalItems)`. The page counts from 0 (an offset, as the API's `page`; the address and the presenter count from 1 and convert at the call: [ADR 0155](adr/0155-pages-count-from-1-where-a-person-reads-them.md)) and holds 1 to 1000 rows (`RowCap.checkPage`): a page of 0 rows would be the whole table. It is made of `fetchAndCount`, a slice with its total (`Counted`): by default a `fetch` and a `count`; the purchase repository answers it with `JsonQuery.fetchAndCount`, one statement for both (the count is an uncorrelated subquery in the select list, asked again alone only for a slice past the end). **A page past the last is answered as the last one**, and with no row at all as the first, empty: `Page.page` is the page answered, which may differ from the one asked. Only then is the last page asked, from the total — over the purchases, three statements past the last (the empty slice, its count, the last page), one in range; a page whose offset does not fit an `Int` is only counted before that, never asked with a wrapped offset ([ADR 0159](adr/0159-a-page-past-the-last-is-the-last.md)).
 - **`delete` with empty criteria is refused** (`InvalidRequestException`, `delete of <Entity> without any criterion`) for all four entities, by `BaseRepositoryImpl.requireFilter`: criteria that set none of the entity's own fields, an alternative group alone (`anyOf`) included. Deleting everything because a filter was forgotten is not a use case. It is the only rule a repository puts on a delete: which rows a delete may take is the rule of the action that asks it (ADR 0124).
 - **`fetchById`** is a default method on each entity's interface: it builds the criteria from the key and calls `fetch`. Fetching by id thus goes through the same projection and transaction rules as other queries.
 
@@ -179,16 +179,15 @@ A null operand means "has no value": `EQ null` is `IS NULL`, `NE null` is `IS NO
 
 ## Projection
 
-The projection is an instance of the entity itself: **a filled-in field means "bring this field"**. The values come from `ProjectionValues` and are only markers.
+The projection is an instance of the entity itself: **a filled-in field means "bring this field"**. The values come from `ProjectionValues`, by its short name `PV` (a type alias, `import br.com.wdc.framework.domain.projection.PV`; [ADR 0161](adr/0161-a-projection-reads-its-values-by-a-short-name.md)), and are only markers.
 
 ```kotlin
-val pv = ProjectionValues
 val projection = Purchase().apply {
-    id = pv.i64
-    buyDate = pv.instant
-    user = User().apply { id = pv.i64; name = pv.str }
-    items = pv.singletonList(
-        PurchaseItem().apply { id = pv.i64; price = pv.f64; product = Product().apply { name = pv.str } },
+    id = PV.i64
+    buyDate = PV.instant
+    user = User().apply { id = PV.i64; name = PV.str }
+    items = PV.singletonList(
+        PurchaseItem().apply { id = PV.i64; price = PV.f64; product = Product().apply { name = PV.str } },
         PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.MOST_EXPENSIVE_FIRST),
         limit = 3,
     )
@@ -197,7 +196,7 @@ val purchases = repo.fetch(PurchaseCriteria().withUserId(userId).withProjection(
 ```
 
 - An **association** (`user`) is projected by another instance. When it asks only for the key, the value comes from the row itself, without a subquery.
-- A **collection** (`items`) is projected by a one-element list — the shape of each item. With `pv.singletonList(shape, criteria, limit, offset)` the collection is also filtered, ordered, and sliced.
+- A **collection** (`items`) is projected by a one-element list — the shape of each item. With `PV.singletonList(shape, criteria, limit, offset)` the collection is also filtered, ordered, and sliced.
 - Without a projection, each repository uses its default one (`ownFieldsProjection()`): the scalar fields and the association keys. The product image and the user password are left out (the image comes when a projection asks for it, or through `fetchImage`).
 
 ---

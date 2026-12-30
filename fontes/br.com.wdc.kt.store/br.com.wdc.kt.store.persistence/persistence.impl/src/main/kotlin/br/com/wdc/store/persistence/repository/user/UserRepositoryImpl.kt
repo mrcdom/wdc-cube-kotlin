@@ -2,7 +2,7 @@ package br.com.wdc.store.persistence.repository.user
 
 import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
@@ -61,7 +61,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         val id = newBean.id ?: throw InvalidRequestException("update of User without the key (id)")
         // without a projection, the password too: a field with a value is written, as through the API (the default
         // projection of a read leaves the password out, but an update that carries one means to write it)
-        val prj = projection ?: ownFieldsProjection().apply { password = ProjectionValues.str }
+        val prj = projection ?: ownFieldsProjection().apply { password = PV.str }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) User() else null
 

@@ -1,7 +1,7 @@
 package br.com.wdc.store.persistence.repository.purchase
 
 import br.com.wdc.framework.domain.pagination.Counted
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
@@ -41,7 +41,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         if (bean.id == null) bean.id = dsl().nextval(SQ_PURCHASE)
         if (bean.buyDate == null) {
             bean.buyDate = Clock.System.now()
-            projection?.buyDate = ProjectionValues.instant
+            projection?.buyDate = PV.instant
         }
         val inserted = QUERY.insert(bean, projection)
 

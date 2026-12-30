@@ -7,6 +7,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 
 /**
@@ -32,18 +33,24 @@ class NonceStore(
 
     private fun utc(instant: Instant): LocalDateTime = LocalDateTime.ofInstant(instant, ZoneOffset.UTC)
 
-    /** A new nonce for [userName]. */
-    fun generate(userName: String): String {
+    /** A nonce handed out, and when it expires, as stored. */
+    data class Issued(val nonce: String, val expiresAt: Instant)
+
+    /** A new nonce for [userName], stored in one statement: the challenge does not read it back. */
+    fun generate(userName: String): Issued {
         val bytes = ByteArray(24).also(RANDOM::nextBytes)
         val nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        // to the microsecond, which a TIMESTAMP keeps whole: the instant answered is the one stored
+        val expiresAt = utc(Instant.now(clock).plus(NONCE_TTL).truncatedTo(ChronoUnit.MICROS))
         dsl().insertInto(t.table)
             .set(t.nonce, nonce)
             .set(t.userName, userName)
-            .set(t.expiresAt, utc(Instant.now(clock).plus(NONCE_TTL)))
+            .set(t.expiresAt, expiresAt)
             .execute()
-        return nonce
+        return Issued(nonce, expiresAt.toInstant(ZoneOffset.UTC))
     }
 
+    /** When [nonce] expires; `null` when there is no such nonce (used up, evicted, or never made). */
     fun expiresAt(nonce: String): Instant? =
         dsl().select(t.expiresAt).from(t.table).where(t.nonce.eq(nonce))
             .fetchOne(t.expiresAt)

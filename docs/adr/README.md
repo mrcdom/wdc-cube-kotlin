@@ -36,7 +36,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0028](0028-one-page-per-remote-session.md) | A remote session has one page, and a page is told when it is no longer the one | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0026](0026-what-a-remote-client-gets-wrong-is-discarded.md); the case it left open is closed by [0032](0032-a-page-says-whether-it-is-new.md) |
 | [0029](0029-a-failed-navigation-ends-before-what-follows-it.md) | A failed navigation ends before what follows it, and no failure stops the application | Accepted; the way back replaced by [0040](0040-a-failed-navigation-is-undone-not-walked-back.md) |
 | [0030](0030-the-row-cap-holds-for-collections.md) | The row cap holds for the collections of a row | Accepted; amended by [0038](0038-an-entity-met-again-is-not-the-same-rows.md) and [0039](0039-a-repository-says-which-collection-needs-a-limit.md) |
-| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md); amended by [0093](0093-a-renewal-keeps-the-session.md) |
+| [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) | A sign-in attempt is counted before it is judged, and a session is made only with what the user is | Accepted; amends [0018](0018-failed-sign-ins-in-the-database.md); what it left for a decision is closed by [0035](0035-a-login-is-one-users-however-it-is-typed.md); amended by [0093](0093-a-renewal-keeps-the-session.md) and [0160](0160-a-sign-in-fits-in-seven-statements.md) |
 | [0032](0032-a-page-says-whether-it-is-new.md) | A page says whether it is new | Accepted; amends [0016](0016-versioned-remote-protocol.md) and [0028](0028-one-page-per-remote-session.md) |
 | [0033](0033-the-same-call-is-the-same-id-method-and-address.md) | The same call is the same id, method and address | Accepted; amends [0024](0024-a-call-is-carried-out-once.md) |
 | [0034](0034-the-cart-buys-at-the-total-it-shows.md) | The cart buys at the total it shows | Accepted |
@@ -146,7 +146,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
 | [0139](0139-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
 | [0140](0140-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
-| [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
+| [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) |
 | [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day, a wall-clock time and a time of day as they are | Accepted |
 | [0143](0143-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 | [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
@@ -160,9 +160,12 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) | A form field is one declaration of the scope | Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) and [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) |
 | [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) | A field's writer keeps the view's state of the field | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md); amended by [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) |
 | [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md) | An action run in the process reads the application's clock | Accepted; amends [0133](0133-the-client-tells-its-language-and-time-zone.md) |
-| [0155](0155-pages-count-from-1-where-a-person-reads-them.md) | Pages count from 1 where a person reads them | Accepted |
+| [0155](0155-pages-count-from-1-where-a-person-reads-them.md) | Pages count from 1 where a person reads them | Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) |
 | [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) | A day, a moment and a time travel as ISO text, typed in every client | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) and [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) |
 | [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) | A form's checks run together, and each mark is declared next to its field | Accepted |
 | [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) | An update sets the columns whose fields changed, in a list with no condition per column | Accepted |
+| [0159](0159-a-page-past-the-last-is-the-last.md) | A page past the last is the last | Accepted; amends [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) and [0155](0155-pages-count-from-1-where-a-person-reads-them.md) |
+| [0160](0160-a-sign-in-fits-in-seven-statements.md) | A sign-in fits in seven statements, and its answer greets the user read last | Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md) |
+| [0161](0161-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

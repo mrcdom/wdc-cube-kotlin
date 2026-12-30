@@ -87,12 +87,27 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
         val salt = verifier?.salt ?: decoySalt(userName)
         val iterations = verifier?.iterations ?: ScramVerifier.DEFAULT_ITERATIONS
         // the nonce is the user's, however the name is typed: made for the login's key, and used up for it
-        val nonce = nonceStore.generate(nonceUser(userName))
-        val expiresAt = nonceStore.expiresAt(nonce)!!
-        return ChallengeResult(nonce, Base64.getEncoder().encodeToString(salt), iterations, expiresAt.toKotlinInstant())
+        val issued = nonceStore.generate(nonceUser(userName))
+        return ChallengeResult(
+            issued.nonce, Base64.getEncoder().encodeToString(salt), iterations, issued.expiresAt.toKotlinInstant(),
+        )
     }
 
-    override suspend fun login(userName: String, proof: String, nonce: String, persistent: Boolean): AuthResult? {
+    /**
+     * A sign-in, a renewal or a sign-in by persistent token that succeeded, with the user as it was read last: what the
+     * answer greets, with no read of its own. A change of the user committed after that read ends the session.
+     */
+    internal class Started(val result: AuthResult, val user: AuthUser)
+
+    override suspend fun login(userName: String, proof: String, nonce: String, persistent: Boolean): AuthResult? =
+        signIn(userName, proof, nonce, persistent)?.result
+
+    /**
+     * [login], with the user the session was checked against. A successful one asks seven statements: the failure
+     * counted ahead, the user, the nonce used up, the count cleared, the session, the user read again, the persistent
+     * sign-in.
+     */
+    internal suspend fun signIn(userName: String, proof: String, nonce: String, persistent: Boolean): Started? {
         // counted before it is judged: attempts sent together cannot all pass before any of them counts
         try {
             throttle.attempt(userName)
@@ -120,22 +135,16 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
         }
         throttle.succeeded(userName)
 
-        // null: the user's roles or login changed while the session was being made — signed in with what the user
-        // no longer is, so not signed in. A sign-in that ends so is refused, and counted and logged as one.
-        val session = cache.createSession(user.id, user.login, user.roles)
-        if (session == null) {
+        // null: the user's login, roles or password changed while the session was being made — a change that came then
+        // ended the sessions it found, and this one was not there to be found. Signed in with what the user no longer
+        // is, so not signed in: refused, and counted and logged as one.
+        val opened = cache.open(user)
+        if (opened == null) {
             meters.refused()
             LOG.warn("Login refused: user ({}) changed while the session was being made", user.id)
             return null
         }
-        // and so with the password: a change of it that came while the session was being made ended the sessions it
-        // found, and this one — proved with the old password — was not there to be found. It ends here.
-        if (!user.sameAs(users.byId(user.id))) {
-            cache.removeBySessionId(session.sessionId)
-            meters.refused()
-            LOG.warn("Login refused: the password of user ({}) changed while the session was being made", user.id)
-            return null
-        }
+        val session = opened.session
         meters.signedIn()
         val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
         val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
@@ -143,24 +152,34 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
         // changed since must not get a persistent sign-in proved with the old one
         val persistentToken = if (!persistent) null else persistentLogins.create(user.id, user.stamp)
 
-        return AuthResult(
+        val result = AuthResult(
             user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
             serverSignature, persistentToken,
         )
+        return Started(result, opened.user)
     }
 
-    override suspend fun refresh(refreshToken: String): AuthResult? {
-        val session = cache.refresh(refreshToken) ?: return null
+    override suspend fun refresh(refreshToken: String): AuthResult? = renew(refreshToken)?.result
+
+    /** [refresh], with the user the renewal read. */
+    internal suspend fun renew(refreshToken: String): Started? {
+        val opened = cache.renew(refreshToken) ?: return null
+        val session = opened.session
         meters.renewed()
 
         val accessToken = JwtUtil.create(session.sessionId, session.userId!!, session.userName!!,
             session.expiresAt, cache.jwtSecret)
 
         // a refresh proves nothing about the password: no server signature
-        return AuthResult(session.userId!!, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
+        val expiresAt = session.expiresAt.toKotlinInstant()
+        val result = AuthResult(session.userId!!, accessToken, session.refreshToken, expiresAt, "")
+        return Started(result, opened.user)
     }
 
-    override suspend fun loginWithPersistentToken(token: String): AuthResult? {
+    override suspend fun loginWithPersistentToken(token: String): AuthResult? = resume(token)?.result
+
+    /** [loginWithPersistentToken], with the user the session was checked against. */
+    internal suspend fun resume(token: String): Started? {
         val entry = persistentLogins.find(token) ?: return null
         val user = users.byId(entry.userId) ?: return null
         // a change of the user removes its persistent sign-ins; one given while the change was being committed is
@@ -170,19 +189,15 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
             LOG.info("A persistent token of user ({}) opened no session: the user changed since it was given", user.id)
             return null
         }
-        val session = cache.createSession(user.id, user.login, user.roles) ?: return null
-        // as at a sign-in: a password changed while the session was being made ended the sessions it found, not this one
-        if (!user.sameAs(users.byId(user.id))) {
-            cache.removeBySessionId(session.sessionId)
-            return null
-        }
+        // as at a sign-in: a change of the user while the session was being made ended the sessions it found, not this
+        // one
+        val opened = cache.open(user) ?: return null
+        val session = opened.session
         meters.signedIn()
         val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
         // nothing about the password was proved: no server signature
-        return AuthResult(
-            user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            "",
-        )
+        val result = AuthResult(user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
+        return Started(result, opened.user)
     }
 
     override suspend fun logout(refreshToken: String?, persistentToken: String?) {

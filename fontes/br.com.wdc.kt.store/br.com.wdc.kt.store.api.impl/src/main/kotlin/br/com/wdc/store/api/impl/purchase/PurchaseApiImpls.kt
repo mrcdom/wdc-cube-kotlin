@@ -3,7 +3,7 @@ package br.com.wdc.store.api.impl.purchase
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.purchase.PurchaseCreate
 import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout
@@ -44,16 +44,16 @@ object PurchaseApiImpls {
         if (action.page < 0 || action.pageSize !in 1..RowCap.MAX_ROWS) {
             throw ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to ${RowCap.MAX_ROWS}")
         }
-        val product = Product().apply { name = ProjectionValues.str }
+        val product = Product().apply { name = PV.str }
         val item = PurchaseItem().apply {
-            price = ProjectionValues.f64
-            amount = ProjectionValues.i32
+            price = PV.f64
+            amount = PV.i32
             this.product = product
         }
         val projection = Purchase().apply {
-            id = ProjectionValues.i64
-            buyDate = ProjectionValues.instant
-            items = ProjectionValues.singletonList(item, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
+            id = PV.i64
+            buyDate = PV.instant
+            items = PV.singletonList(item, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
         }
         val criteria = PurchaseCriteria()
             .withUserId(userId)
@@ -73,17 +73,17 @@ object PurchaseApiImpls {
     }
 
     private suspend fun receipt(userId: Long, purchaseId: Long): Receipt {
-        val product = Product().apply { name = ProjectionValues.str }
+        val product = Product().apply { name = PV.str }
         val item = PurchaseItem().apply {
-            id = ProjectionValues.i64
-            price = ProjectionValues.f64
-            amount = ProjectionValues.i32
+            id = PV.i64
+            price = PV.f64
+            amount = PV.i32
             this.product = product
         }
         val projection = Purchase().apply {
-            id = ProjectionValues.i64
-            buyDate = ProjectionValues.instant
-            items = ProjectionValues.singletonList(item, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
+            id = PV.i64
+            buyDate = PV.instant
+            items = PV.singletonList(item, PurchaseItemCriteria(), limit = PurchaseRepository.MAX_ITEMS)
         }
         // the id arrives from the client, the user from the session: someone else's purchase is one that does not exist
         val criteria = PurchaseCriteria().withPurchaseId(purchaseId).withUserId(userId).withProjection(projection)

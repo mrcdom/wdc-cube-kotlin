@@ -3,7 +3,6 @@ package br.com.wdc.store.presentation.presenter.restricted.home
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.log.Log
-import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Delivery
@@ -342,17 +341,11 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val pageSize = purchases.pageSize
         val zone = app.timeZone
         purchasesLoad.start {
-            // the panel counts from 1, as a person does; the action from 0, as its query does
+            // the panel counts from 1, as a person does; the action from 0, as its query does. A page past the last
+            // one (the view capacity changed, or purchases went) comes back as the last one, and with no purchase at
+            // all as the first: the page shown is the one answered
             val page = app.fetchPurchases(asked - 1, pageSize, zone)
-            // with no purchase there is one page, the empty one
-            val last = PageCount(page.totalItems.toLong(), pageSize).pages
-            if (asked <= last) {
-                PurchasesPage(asked, page)
-            } else {
-                // the page asked for is past the end (the view capacity changed, or purchases disappeared): show the
-                // last one, with its items — the answer above is the one of the page that does not exist
-                PurchasesPage(last, app.fetchPurchases(last - 1, pageSize, zone))
-            }
+            PurchasesPage(page.page + 1, page)
         }
     }
 }

@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.requireRole
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductListQuery
@@ -32,9 +32,9 @@ object ProductApiImpls {
             val limit = action.limit ?: RowCap.MAX_ROWS
             if (limit !in 1..RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "limit from 1 to ${RowCap.MAX_ROWS}")
             val projection = Product().apply {
-                id = ProjectionValues.i64
-                name = ProjectionValues.str
-                price = ProjectionValues.f64
+                id = PV.i64
+                name = PV.str
+                price = PV.f64
             }
             val criteria = ProductCriteria().withProjection(projection).withOrderBy(ProductCriteria.OrderBy.NAME_A_TO_Z)
             products.fetch(criteria, limit = limit).mapNotNull { product ->
@@ -49,7 +49,7 @@ object ProductApiImpls {
             val changed = products.update(
                 Product().apply { id = action.productId; price = action.price },
                 null,
-                Product().apply { price = ProjectionValues.f64 },
+                Product().apply { price = PV.f64 },
             )
             if (!changed) throw ApiException(ProductStructs.Error.NOT_FOUND)
             productOf(action.productId)
@@ -69,8 +69,8 @@ object ProductApiImpls {
             if (ids.size > RowCap.MAX_ROWS) throw ApiException(Api.Error.INVALID_INPUT, "At most ${RowCap.MAX_ROWS} products")
             if (ids.isEmpty()) return@register emptyList()
             val projection = Product().apply {
-                id = ProjectionValues.i64
-                price = ProjectionValues.f64
+                id = PV.i64
+                price = PV.f64
             }
             val criteria = ProductCriteria().withProjection(projection).productId.isIn(ids)
             products.fetch(criteria, limit = ids.size).mapNotNull { product ->
@@ -82,10 +82,10 @@ object ProductApiImpls {
     /** A product as a screen shows it, with its description; `product.NOT_FOUND` when there is none. */
     private suspend fun productOf(productId: Long): ProductItem {
         val projection = Product().apply {
-            id = ProjectionValues.i64
-            name = ProjectionValues.str
-            price = ProjectionValues.f64
-            description = ProjectionValues.str
+            id = PV.i64
+            name = PV.str
+            price = PV.f64
+            description = PV.str
         }
         val product = products.fetchById(productId, projection) ?: throw ApiException(ProductStructs.Error.NOT_FOUND)
         return ProductItem(productId, product.name.orEmpty(), product.price ?: 0.0, product.description)

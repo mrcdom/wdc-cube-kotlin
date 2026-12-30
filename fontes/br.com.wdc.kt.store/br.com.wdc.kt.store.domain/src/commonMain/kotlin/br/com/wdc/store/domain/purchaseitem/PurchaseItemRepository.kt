@@ -1,7 +1,7 @@
 package br.com.wdc.store.domain.purchaseitem
 
 import br.com.wdc.framework.commons.util.AtomicRef
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.Repository
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
@@ -10,13 +10,12 @@ interface PurchaseItemRepository : Repository<PurchaseItem, PurchaseItemCriteria
 
     /** The item and the purchase and product ids. */
     override fun ownFieldsProjection(): PurchaseItem {
-        val pv = ProjectionValues
         return PurchaseItem().apply {
-            id = pv.i64
-            amount = pv.i32
-            price = pv.f64
-            purchase = Purchase().apply { id = pv.i64 }
-            product = Product().apply { id = pv.i64 }
+            id = PV.i64
+            amount = PV.i32
+            price = PV.f64
+            purchase = Purchase().apply { id = PV.i64 }
+            product = Product().apply { id = PV.i64 }
         }
     }
 

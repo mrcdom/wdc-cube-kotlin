@@ -45,18 +45,30 @@ interface ReadOnlyRepository<E, C, K> {
 
     /**
      * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table —,
-     * with the total ([fetchAndCount]). A page past the last row is empty, however far past.
+     * with the total ([fetchAndCount]): one query when the page is there. Past the last page it answers the last one,
+     * and with no row at all the first, empty — [Page.page] says which page it is: an address kept from before, or
+     * rows gone since, still show a page. Only then is it asked again, from the total.
      */
     suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
         RowCap.checkPage(page, pageSize)
         // in Long: page * pageSize in Int wraps around, and a page far past the end would come back as some page near
-        // the start. No row is that far (the count is an Int): the page is empty, as any other past the end
+        // the start. No row is that far (the count is an Int): only the count is asked, as for any page past the end
         val offset = page.toLong() * pageSize
-        if (offset > Int.MAX_VALUE) {
-            return Page.of(emptyList(), page, pageSize, count(criteria))
+        val counted = if (offset > Int.MAX_VALUE) {
+            Counted(emptyList(), count(criteria))
+        } else {
+            fetchAndCount(criteria, offset.toInt(), pageSize)
         }
-        val counted = fetchAndCount(criteria, offset.toInt(), pageSize)
-        return Page.of(counted.items, page, pageSize, counted.totalItems)
+        if (counted.items.isNotEmpty() || page == 0) {
+            return Page.of(counted.items, page, pageSize, counted.totalItems)
+        }
+        if (counted.totalItems == 0) {
+            return Page.of(emptyList(), 0, pageSize, 0)
+        }
+        // past the last page: the last one, as the total says; rows gone meanwhile leave it as it comes
+        val last = (counted.totalItems - 1) / pageSize
+        val lastPage = fetchAndCount(criteria, last * pageSize, pageSize)
+        return Page.of(lastPage.items, last, pageSize, lastPage.totalItems)
     }
 
     /**

@@ -6,7 +6,7 @@ import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -30,26 +30,25 @@ import org.junit.jupiter.api.Assertions.*
 object StoreServiceTestAlgorithm {
 
     suspend fun testPurchaseItemFetch(env: StoreTestEnvironment) {
-        val pv = ProjectionValues
 
         val usrPrj = User()
-        usrPrj.id = pv.i64
-        usrPrj.userName = pv.str
+        usrPrj.id = PV.i64
+        usrPrj.userName = PV.str
 
         val prdPrj = Product()
-        prdPrj.id = pv.i64
-        prdPrj.name = pv.str
+        prdPrj.id = PV.i64
+        prdPrj.name = PV.str
 
         val pchPrj = Purchase()
-        pchPrj.id = pv.i64
+        pchPrj.id = PV.i64
         pchPrj.user = usrPrj
-        pchPrj.buyDate = pv.instant
+        pchPrj.buyDate = PV.instant
 
         val itemPrj = PurchaseItem()
-        itemPrj.id = pv.i64
-        itemPrj.amount = pv.i32
+        itemPrj.id = PV.i64
+        itemPrj.amount = PV.i32
         itemPrj.product = prdPrj
-        itemPrj.price = pv.f64
+        itemPrj.price = PV.f64
         itemPrj.purchase = pchPrj
 
         val purchaseItemList = env.purchaseItemRepo.fetch(

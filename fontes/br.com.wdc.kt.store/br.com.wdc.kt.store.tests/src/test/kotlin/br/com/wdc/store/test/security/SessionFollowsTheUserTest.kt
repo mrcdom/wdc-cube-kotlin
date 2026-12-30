@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
@@ -90,7 +90,7 @@ class SessionFollowsTheUserTest {
         val renamed = env.userRepo.update(
             User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
             null,
-            User().apply { name = ProjectionValues.str },
+            User().apply { name = PV.str },
         )
         assertTrue(renamed)
         assertNotNull(rolesOf(jdoeAccess), "the name is not what a session decides with")
@@ -98,7 +98,7 @@ class SessionFollowsTheUserTest {
         val promoted = env.userRepo.update(
             User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" },
             null,
-            User().apply { roles = ProjectionValues.str },
+            User().apply { roles = PV.str },
         )
         assertTrue(promoted)
         assertNull(rolesOf(jdoeAccess), "the access token no longer resolves")
@@ -110,7 +110,7 @@ class SessionFollowsTheUserTest {
         val loginChanged = env.userRepo.update(
             User().apply { id = DBReset.JANE_ROE_ID; userName = "jane" },
             null,
-            User().apply { userName = ProjectionValues.str },
+            User().apply { userName = PV.str },
         )
         assertTrue(loginChanged)
         assertNull(rolesOf(beforeRename), "a new login ends the sessions too")
@@ -126,7 +126,7 @@ class SessionFollowsTheUserTest {
             val changed = env.userRepo.update(
                 User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
                 null,
-                User().apply { password = ProjectionValues.str },
+                User().apply { password = PV.str },
             )
             assertTrue(changed)
 
@@ -149,7 +149,7 @@ class SessionFollowsTheUserTest {
             val renamed = env.userRepo.update(
                 User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
                 null,
-                User().apply { name = ProjectionValues.str; password = ProjectionValues.str },
+                User().apply { name = PV.str; password = PV.str },
             )
             assertTrue(renamed)
 
@@ -164,7 +164,7 @@ class SessionFollowsTheUserTest {
             val changed = env.userRepo.update(
                 User().apply { id = DBReset.ADMIN_ID; password = PasswordVerifiers.fromPassword("n3w-admin") },
                 null,
-                User().apply { password = ProjectionValues.str },
+                User().apply { password = PV.str },
             )
             assertTrue(changed, "the request under way is answered")
 

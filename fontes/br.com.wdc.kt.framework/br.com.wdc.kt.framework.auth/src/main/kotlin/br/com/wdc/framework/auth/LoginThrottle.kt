@@ -82,9 +82,13 @@ class LoginThrottle(
      * that got there first makes it read again, up to [MAX_ROUNDS] times: past them, so many attempts for the name
      * at once are refused as too many, for a second). A sign-in that succeeds clears the count ([succeeded]); one
      * that fails has nothing left to do.
+     *
+     * An account with no failure kept has its first counted by one `INSERT … ON CONFLICT DO NOTHING` (a `MERGE` on H2),
+     * with nothing to check: a sign-in that succeeds writes that row and deletes it, two statements.
      */
     fun attempt(userName: String) {
         val key = key(userName)
+        if (countedFirst(key)) return
         repeat(MAX_ROUNDS) {
             val now = Instant.now(clock)
             val row = dsl().select(t.failures, t.lastFailure)
@@ -128,6 +132,24 @@ class LoginThrottle(
             // the row changed since it was read (another attempt, a success, the clean-up): read it again
         }
         throw TooManyRequestsException("Too many sign-ins at once: try again", 1)
+    }
+
+    /**
+     * Counts the first failure of [key] when it has no row; `false` when it has one, to be read and checked (an attempt
+     * that inserts it at the same moment, on a database that reports it as a conflict, has one too).
+     */
+    private fun countedFirst(key: String): Boolean = try {
+        dsl().insertInto(t.table)
+            .set(t.userName, key)
+            .set(t.failures, 1)
+            .set(t.lastFailure, utc(Instant.now(clock)))
+            .onConflict(t.userName)
+            .doNothing()
+            .execute() == 1
+    } catch (_: ConstraintViolationException) {
+        false
+    } catch (_: IntegrityConstraintViolationException) {
+        false
     }
 
     fun succeeded(userName: String) {

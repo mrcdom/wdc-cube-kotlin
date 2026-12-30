@@ -6,7 +6,7 @@ import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.framework.domain.exception.BusinessException
 import org.junit.jupiter.api.Assertions.*
@@ -17,15 +17,14 @@ abstract class AbstractPurchaseItemRepositoryTest {
     protected abstract fun repo(): PurchaseItemRepository
 
     protected fun projectionWithRelations(): PurchaseItem {
-        val pv = ProjectionValues
         val prj = PurchaseItem()
-        prj.id = pv.i64
-        prj.amount = pv.i32
-        prj.price = pv.f64
+        prj.id = PV.i64
+        prj.amount = PV.i32
+        prj.price = PV.f64
         prj.purchase = Purchase()
-        prj.purchase!!.id = pv.i64
+        prj.purchase!!.id = PV.i64
         prj.product = Product()
-        prj.product!!.id = pv.i64
+        prj.product!!.id = PV.i64
         return prj
     }
 
@@ -54,11 +53,10 @@ abstract class AbstractPurchaseItemRepositoryTest {
 
     @Test
     fun fetchWithProjection_onlyRequestedFields() = runBlocking {
-        val pv = ProjectionValues
         val projection = PurchaseItem()
-        projection.id = pv.i64
-        projection.amount = pv.i32
-        projection.price = pv.f64
+        projection.id = PV.i64
+        projection.amount = PV.i32
+        projection.price = PV.f64
 
         val item = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID, projection)
         assertNotNull(item)
@@ -340,11 +338,10 @@ abstract class AbstractPurchaseItemRepositoryTest {
 
     @Test
     fun fetchWithPurchaseAndItsUser() = runBlocking {
-        val pv = ProjectionValues
         val projection = PurchaseItem().apply {
-            id = pv.i64
-            purchase = Purchase().apply { id = pv.i64; buyDate = pv.instant }
-            product = Product().apply { id = pv.i64; name = pv.str; price = pv.f64 }
+            id = PV.i64
+            purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant }
+            product = Product().apply { id = PV.i64; name = PV.str; price = PV.f64 }
         }
         val item = repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID, projection)!!
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, item.purchaseId)
@@ -382,7 +379,7 @@ abstract class AbstractPurchaseItemRepositoryTest {
         val i2 = DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID
         assertEquals(listOf<Long?>(i0, i1, i2), ids(PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.MOST_EXPENSIVE_FIRST)))
 
-        assertTrue(repo().update(PurchaseItem().apply { id = i2; amount = 7 }, null, PurchaseItem().apply { amount = ProjectionValues.i32 }))
+        assertTrue(repo().update(PurchaseItem().apply { id = i2; amount = 7 }, null, PurchaseItem().apply { amount = PV.i32 }))
         // a tie on quantity is broken by the key
         assertEquals(listOf<Long?>(i2, i0, i1), ids(PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.LARGEST_QUANTITY_FIRST)))
     }
@@ -419,7 +416,7 @@ abstract class AbstractPurchaseItemRepositoryTest {
     fun update_onlyTheProjectedFields() = runBlocking {
         val id = DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID
         val changed = PurchaseItem().apply { this.id = id; amount = 4; price = 1.5 }
-        assertTrue(repo().update(changed, null, PurchaseItem().apply { amount = ProjectionValues.i32 }))
+        assertTrue(repo().update(changed, null, PurchaseItem().apply { amount = PV.i32 }))
 
         val fetched = repo().fetchById(id)!!
         assertEquals(4, fetched.amount)

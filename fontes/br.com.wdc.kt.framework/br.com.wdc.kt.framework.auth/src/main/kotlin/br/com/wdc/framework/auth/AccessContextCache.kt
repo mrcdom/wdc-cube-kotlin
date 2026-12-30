@@ -96,35 +96,42 @@ class AccessContextCache(
         LOG.info("Session cache cleared: notices of ended sessions may have been missed")
     }
 
+    /** A session that started or was renewed here, with the user as read for it last: what its answer greets. */
+    internal class Opened(val session: AccessContext, val user: AuthUser)
+
     /**
-     * A session for a user who just proved who they are; `null` when the user's login or roles changed while it was
-     * being made (the sign-in is then to be done again).
+     * A session for [user], who just proved who they are, as read for the proof; `null` when the user changed while it
+     * was being made — the login, the roles or the password (the sign-in is then to be done again).
      */
-    fun createSession(userId: Long, userName: String, roles: Set<String>): AccessContext? {
+    fun createSession(user: AuthUser): AccessContext? = open(user)?.session
+
+    /** [createSession], with the user as read once the session was stored. */
+    internal fun open(user: AuthUser): Opened? {
         val sessionId = UUID.randomUUID().toString()
         val refreshToken = UUID.randomUUID().toString()
         val expiresAt = Instant.now(clock).plus(ACCESS_TOKEN_TTL)
-        val ctx = AccessContext(sessionId, userId, userName, roles, expiresAt, refreshToken)
+        val ctx = AccessContext(sessionId, user.id, user.login, user.roles, expiresAt, refreshToken)
 
         hold(ctx)
         sessionStore.save(ctx)
-        if (!stillWhatTheUserIs(ctx)) return null
+        val now = stillWhatTheUserIs(ctx) { user.sameAs(it) } ?: return null
 
-        LOG.info("Session created for user: {} ({}) sessionId={}", userName, userId, sessionId)
-        return ctx
+        LOG.info("Session created for user: {} ({}) sessionId={}", user.login, user.id, sessionId)
+        return Opened(ctx, now)
     }
 
     /**
-     * Whether [ctx], just stored, carries the login and roles the user has now. The user was read before the session
-     * was made (and making its key takes a while): a change of roles or login that came in between ended the sessions
-     * it found, and this one was not there to be found. It ends here.
+     * The user as stored now, when [same] says [ctx], just stored, still stands on it. The user was read before the
+     * session was stored (and making its key takes a while): a change that came in between ended the sessions it
+     * found, and this one was not there to be found. It ends here, and the answer is `null`. One read, which the
+     * session's answer greets: a change committed after it finds the session and ends it.
      */
-    private fun stillWhatTheUserIs(ctx: AccessContext): Boolean {
+    private inline fun stillWhatTheUserIs(ctx: AccessContext, same: (AuthUser) -> Boolean): AuthUser? {
         val current = users.byId(ctx.userId!!)
-        if (current != null && current.login == ctx.userName && current.roles == ctx.roles) return true
+        if (current != null && same(current)) return current
         removeBySessionId(ctx.sessionId)
         LOG.info("Session of user ({}) ended as it was made: the user changed meanwhile", ctx.userId)
-        return false
+        return null
     }
 
     /**
@@ -132,7 +139,10 @@ class AccessContextCache(
      * stored now** — a renewal does not carry the ones signed in with. `null` if the refresh token is unknown, already spent
      * or past its window, or the user no longer exists (the session then ends).
      */
-    fun refresh(refreshToken: String): AccessContext? {
+    fun refresh(refreshToken: String): AccessContext? = renew(refreshToken)?.session
+
+    /** [refresh], with the user as read once the renewal was stored. */
+    internal fun renew(refreshToken: String): Opened? {
         // Try in-memory first, fall back to DB
         var sessionId = refreshTokenIndex[refreshToken]
         var existing: AccessContext? = if (sessionId != null) bySessionId[sessionId] else null
@@ -185,10 +195,10 @@ class AccessContextCache(
         }
 
         hold(ctx)
-        if (!stillWhatTheUserIs(ctx)) return null
+        val now = stillWhatTheUserIs(ctx) { it.login == ctx.userName && it.roles == ctx.roles } ?: return null
 
         LOG.info("Session refreshed for user: {} ({})", userName, existing.userId)
-        return ctx
+        return Opened(ctx, now)
     }
 
     /** Expired from its instant on, as the token from its second on: the token never ends later than the session. */

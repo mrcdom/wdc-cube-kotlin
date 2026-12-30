@@ -1,19 +1,18 @@
 package br.com.wdc.store.domain.user
 
 import br.com.wdc.framework.commons.util.AtomicRef
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.Repository
 
 interface UserRepository : Repository<User, UserCriteria, Long> {
 
     /** All fields **except the password** — whoever needs the digest asks for it explicitly. */
     override fun ownFieldsProjection(): User {
-        val pv = ProjectionValues
         return User().apply {
-            id = pv.i64
-            userName = pv.str
-            name = pv.str
-            roles = pv.str
+            id = PV.i64
+            userName = PV.str
+            name = PV.str
+            roles = PV.str
         }
     }
 

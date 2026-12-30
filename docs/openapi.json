@@ -409,7 +409,7 @@
           {
             "name": "page",
             "in": "query",
-            "description": "The page, from 0; 0 when absent",
+            "description": "The page, from 0; 0 when absent, the last past it",
             "schema": {
               "type": "integer",
               "format": "int32",
@@ -1815,7 +1815,7 @@
           "page": {
             "type": "integer",
             "format": "int32",
-            "description": "The page, from 0"
+            "description": "The page, from 0: the one asked, or the last when it was past it"
           },
           "totalPages": {
             "type": "integer",

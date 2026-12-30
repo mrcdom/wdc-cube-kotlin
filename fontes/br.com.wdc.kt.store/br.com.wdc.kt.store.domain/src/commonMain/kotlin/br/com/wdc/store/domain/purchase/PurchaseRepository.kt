@@ -1,7 +1,7 @@
 package br.com.wdc.store.domain.purchase
 
 import br.com.wdc.framework.commons.util.AtomicRef
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.Repository
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.domain.user.User
@@ -10,11 +10,10 @@ interface PurchaseRepository : Repository<Purchase, PurchaseCriteria, Long> {
 
     /** The purchase and the user id; items come only when asked for. */
     override fun ownFieldsProjection(): Purchase {
-        val pv = ProjectionValues
         return Purchase().apply {
-            id = pv.i64
-            buyDate = pv.instant
-            user = User().apply { id = pv.i64 }
+            id = PV.i64
+            buyDate = PV.instant
+            user = User().apply { id = PV.i64 }
         }
     }
 

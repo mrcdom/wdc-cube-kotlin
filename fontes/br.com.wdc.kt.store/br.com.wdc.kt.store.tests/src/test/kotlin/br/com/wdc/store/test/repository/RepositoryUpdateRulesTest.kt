@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.repository
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.purchase.Purchase
@@ -40,9 +40,9 @@ class RepositoryUpdateRulesTest {
     private suspend fun purchase(id: Long): Purchase? = env.purchaseRepo.fetchById(
         id = id,
         projection = Purchase().apply {
-            this.id = ProjectionValues.i64
-            buyDate = ProjectionValues.instant
-            user = User().apply { this.id = ProjectionValues.i64 }
+            this.id = PV.i64
+            buyDate = PV.instant
+            user = User().apply { this.id = PV.i64 }
         },
     )
 
@@ -152,7 +152,7 @@ class RepositoryUpdateRulesTest {
 
             val fetched = env.productRepo.fetchById(
                 id = product.id!!,
-                projection = Product().apply { description = ProjectionValues.str },
+                projection = Product().apply { description = PV.str },
             )
             val stored = assertNotNull(fetched).description!!
             assertTrue("<b>hi</b>" in stored, stored)

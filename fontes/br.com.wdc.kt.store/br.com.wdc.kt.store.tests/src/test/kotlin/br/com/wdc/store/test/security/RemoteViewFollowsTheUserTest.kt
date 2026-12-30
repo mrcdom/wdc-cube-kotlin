@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.framework.domain.security.AuthenticationService
@@ -186,7 +186,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
-            projection = User().apply { password = ProjectionValues.str },
+            projection = User().apply { password = PV.str },
         )
 
         val login = assertSignedOut(jdoe)
@@ -213,7 +213,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
 
         assertSignedOut(jdoe)
@@ -228,7 +228,7 @@ class RemoteViewFollowsTheUserTest {
         val jdoe = pageOf("jdoe")
         val transactions = StoreTransactions.BEAN.get()
         val newRoles = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" }
-        val rolesOnly = User().apply { roles = ProjectionValues.str }
+        val rolesOnly = User().apply { roles = PV.str }
 
         // rolled back: the user is what they were, and their page stays
         assertFailsWith<IllegalStateException> {
@@ -263,7 +263,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; userName = "jane" },
-            projection = User().apply { userName = ProjectionValues.str },
+            projection = User().apply { userName = PV.str },
         )
 
         assertSignedOut(jroe)
@@ -289,13 +289,13 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
-            projection = User().apply { name = ProjectionValues.str },
+            projection = User().apply { name = PV.str },
         )
         // and a change that does sign someone else out went all the way: what was to reach this page has reached it
         val jroe = pageOf("jroe")
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         assertSignedOut(jroe)
 
@@ -315,7 +315,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         runBlocking { withTimeout(10_000) { while (app.subject != null) delay(20) } }
 

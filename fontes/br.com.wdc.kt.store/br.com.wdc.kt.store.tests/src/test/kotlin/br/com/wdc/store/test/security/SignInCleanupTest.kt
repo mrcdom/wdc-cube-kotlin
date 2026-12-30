@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.store.persistence.security.StoreAuthUsers
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
@@ -77,11 +78,7 @@ class SignInCleanupTest {
 
     private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(authSettings(SECRET, NeverScheduled), clock = clock)
 
-    private fun AccessContextCache.signIn() = createSession(
-        userId = DBReset.JOHN_DOE_ID,
-        userName = "jdoe",
-        roles = setOf("CUSTOMER"),
-    )!!
+    private fun AccessContextCache.signIn() = createSession(StoreAuthUsers().byId(DBReset.JOHN_DOE_ID)!!)!!
 
     private fun isStored(sessionId: String): Boolean =
         dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.SESSION_ID.eq(sessionId)) == 1
@@ -102,7 +99,7 @@ class SignInCleanupTest {
     @Test
     fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
         val session = sessions().signIn()
-        val nonce = NonceStore(STORE_DSL).generate("jdoe")
+        val nonce = NonceStore(STORE_DSL).generate("jdoe").nonce
         repeat(6) { LoginThrottle(STORE_DSL).attempt("jdoe") }
         assertFailsWith<TooManyRequestsException>("six attempts in a row make the next one wait") {
             LoginThrottle(STORE_DSL).attempt("jdoe")
@@ -131,8 +128,8 @@ class SignInCleanupTest {
     fun evictExpired_dropsOldSessions_unansweredChallenges_andForgottenFailures_andNothingElse() {
         val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
         val session = sessions().signIn()
-        val oldNonce = NonceStore(STORE_DSL, clock = ago(Duration.ofMinutes(5))).generate("jdoe")
-        val nonce = NonceStore(STORE_DSL).generate("jdoe")
+        val oldNonce = NonceStore(STORE_DSL, clock = ago(Duration.ofMinutes(5))).generate("jdoe").nonce
+        val nonce = NonceStore(STORE_DSL).generate("jdoe").nonce
         LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(clock = ago(Duration.ofHours(2)))).attempt("jdoe")
         LoginThrottle(STORE_DSL).attempt("jroe")
 

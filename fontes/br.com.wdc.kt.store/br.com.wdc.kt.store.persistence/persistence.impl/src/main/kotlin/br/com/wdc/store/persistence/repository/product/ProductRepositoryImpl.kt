@@ -2,7 +2,7 @@ package br.com.wdc.store.persistence.repository.product
 
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
@@ -37,7 +37,7 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         val id = newBean.id ?: throw InvalidRequestException("update of Product without the key (id)")
         // without a projection, the image too: a field with a value is written, as through the API (the default
         // projection of a read leaves the image out, but an update that carries one means to write it)
-        val prj = projection ?: ownFieldsProjection().also { it.image = ProjectionValues.bin }
+        val prj = projection ?: ownFieldsProjection().also { it.image = PV.bin }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Product() else null
 

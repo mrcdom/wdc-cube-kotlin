@@ -2,7 +2,7 @@ package br.com.wdc.store.test.repository
 
 import br.com.wdc.framework.api.security.PasswordUtil
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
@@ -30,7 +30,7 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
 
     // -- LOCAL mode only: through the REST API the password is never returned (see RestUserRepositoryTest) --
 
-    private val digestProjection get() = User().apply { id = ProjectionValues.i64; password = ProjectionValues.str }
+    private val digestProjection get() = User().apply { id = PV.i64; password = PV.str }
 
     @Test
     fun theVerifier_comesOnlyWhenProjected() = runBlocking {
@@ -74,7 +74,7 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
     @Test
     fun update_withThePasswordProjected_writesIt() = runBlocking {
         val changes = User().apply { id = DBReset.JOHN_DOE_ID; password = VERIFIER }
-        assertTrue(repo().update(changes, null, User().apply { password = ProjectionValues.str }))
+        assertTrue(repo().update(changes, null, User().apply { password = PV.str }))
         assertEquals(VERIFIER, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password!!.trim())
     }
 
@@ -86,7 +86,7 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
                 repo().insert(User().apply { userName = "plain"; password = bad; name = "Plain" })
             }
             assertFailsWith<InvalidRequestException>(bad) {
-                repo().update(User().apply { id = DBReset.JOHN_DOE_ID; password = bad }, null, User().apply { password = ProjectionValues.str })
+                repo().update(User().apply { id = DBReset.JOHN_DOE_ID; password = bad }, null, User().apply { password = PV.str })
             }
         }
         assertEquals(0, repo().count(UserCriteria().withUserName("plain")))
@@ -97,7 +97,7 @@ class UserRepositoryTest : AbstractUserRepositoryTest() {
     fun noPassword_neverClearsTheStoredOne() = runBlocking {
         val before = repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password
         val changes = User().apply { id = DBReset.JOHN_DOE_ID; name = "Renamed" }
-        assertTrue(repo().update(changes, null, User().apply { name = ProjectionValues.str; password = ProjectionValues.str }))
+        assertTrue(repo().update(changes, null, User().apply { name = PV.str; password = PV.str }))
         assertEquals(before, repo().fetchById(DBReset.JOHN_DOE_ID, digestProjection)!!.password)
     }
 }

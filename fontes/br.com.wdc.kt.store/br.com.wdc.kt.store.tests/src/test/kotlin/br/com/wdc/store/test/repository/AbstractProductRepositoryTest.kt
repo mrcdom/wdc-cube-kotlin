@@ -3,7 +3,7 @@ package br.com.wdc.store.test.repository
 import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
@@ -27,7 +27,7 @@ abstract class AbstractProductRepositoryTest {
     protected abstract fun repo(): ProductRepository
 
     private suspend fun ids(criteria: ProductCriteria, offset: Int = 0, limit: Int = 0): List<Long?> =
-        repo().fetch(criteria.withProjection(Product().apply { id = ProjectionValues.i64 }), offset, limit).map { it.id }
+        repo().fetch(criteria.withProjection(Product().apply { id = PV.i64 }), offset, limit).map { it.id }
 
     private fun byIdAsc() = ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)
 
@@ -69,8 +69,7 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun fetchWithProjection_onlyRequestedFields() = runBlocking {
-        val pv = ProjectionValues
-        val projection = Product().apply { id = pv.i64; name = pv.str }
+        val projection = Product().apply { id = PV.i64; name = PV.str }
 
         val product = repo().fetchById(flashDrive, projection)
 
@@ -82,7 +81,7 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun fetchWithProjection_withoutId_stillBringsTheId() = runBlocking {
-        val product = repo().fetch(ProductCriteria().withProductId(ball).withProjection(Product().apply { name = ProjectionValues.str })).single()
+        val product = repo().fetch(ProductCriteria().withProductId(ball).withProjection(Product().apply { name = PV.str })).single()
         assertEquals(ball, product.id)
         assertEquals("Wilson Ball", product.name)
     }
@@ -306,7 +305,7 @@ abstract class AbstractProductRepositoryTest {
         assertTrue(repo().insert(product))
         assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchImage(product.id!!))
 
-        val withImage = Product().apply { id = ProjectionValues.i64; image = ProjectionValues.bin }
+        val withImage = Product().apply { id = PV.i64; image = PV.bin }
         assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchById(product.id!!, withImage)!!.image)
         assertNull(repo().fetchById(product.id!!)!!.image, "the default projection leaves it out")
 
@@ -422,7 +421,7 @@ abstract class AbstractProductRepositoryTest {
         val original = repo().fetchById(flashDrive)!!
 
         val changes = Product().apply { id = flashDrive; name = "Only the name"; price = 999.0 }
-        assertTrue(repo().update(changes, null, Product().apply { name = ProjectionValues.str }))
+        assertTrue(repo().update(changes, null, Product().apply { name = PV.str }))
 
         val fetched = repo().fetchById(flashDrive)!!
         assertEquals("Only the name", fetched.name)
@@ -500,7 +499,7 @@ abstract class AbstractProductRepositoryTest {
         val hostile = "<p>Hi <b>there</b></p><script>alert(1)</script><img src=x onerror=alert(1)><a href=\"javascript:alert(1)\">x</a>"
         val product = Product().apply { name = "Markup"; price = 1.0; description = hostile }
         assertTrue(repo().insert(product))
-        val description = Product().apply { this.description = ProjectionValues.str }
+        val description = Product().apply { this.description = PV.str }
         assertEquals("<p>Hi <b>there</b></p><a rel=\"nofollow\">x</a>", repo().fetchById(product.id!!, description)!!.description)
 
         assertTrue(repo().update(Product().apply { id = product.id; this.description = "<ul><li onclick=\"x()\">one</li></ul>" }, null, description))

@@ -1,7 +1,7 @@
 # 0141. Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand
 
 - **Date:** 2026-12-30
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) (a page past the last, item 3)
 
 ## Context
 

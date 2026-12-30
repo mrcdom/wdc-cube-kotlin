@@ -86,7 +86,8 @@ suspend fun StoreApplication.fetchPrices(productIds: Collection<Long>): Map<Long
 
 /**
  * One page of the user's statement, from the most recent purchase to the oldest: [page] counted from 0, as the action
- * counts it. Each purchase's day is the one it was in [zone], the client's.
+ * counts it; past the last, the last one, and the answer's page says which. Each purchase's day is the one it was in
+ * [zone], the client's.
  */
 suspend fun StoreApplication.fetchPurchases(page: Int, pageSize: Int, zone: TimeZone): Page<PurchaseInfo> {
     val answer = call(PurchasesPageQuery(page, pageSize)).page
