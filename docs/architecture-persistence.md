@@ -213,6 +213,7 @@ val QUERY: JsonQuery<PurchaseItem, EnPurchaseitem> = JsonQueryBuilder<PurchaseIt
 From that mapping and a projection, `JsonQuery` builds **a single query** that returns the requested graph as JSON — associations and collections go in as correlated subqueries — and reads it back into the entities. There is no N+1, and only the projected columns are selected.
 
 - Relations live inside `lazy { }` because purchase and item reference each other.
+- **A relation projected only by its key is read from the row** (the `key` of `addBeanField`): `{ key -> key.addI64("id") { it.PRODUCTID } }` turns the subquery into the object of the key's columns, read from the row (on H2, `JSON_OBJECT(KEY 'id' VALUE pi.PRODUCTID)`). A key whose every column is `NULL` names no row, so the shortcut gives no object, as the subquery finds no row: a nullable relation reads as `null` by either path ([ADR 0143](adr/0143-a-relation-whose-key-is-null-reads-as-no-bean.md)).
 - `CriterionTranslator` translates each criteria field into a jOOQ condition; values are always *bind values*.
 - The module's `DSLContext` (`StoreDSLContext.BEAN`) uses the current transaction's connection or, outside a transaction, a standalone connection in autocommit.
 - Repositories don't wrap exceptions: the real one propagates; an action's implementation maps what it expects to one of its errors, and the rest is `api.INTERNAL`.

@@ -585,7 +585,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      *            projection that asks for nothing beyond the key is built from the row itself, without a subquery —
      *            the common case of `ownFieldsProjection()`, which brings the association only to load the id. The
      *            declared names are those of the **child's JSON**; the columns, those of **this** table. `null`
-     *            turns the shortcut off.
+     *            turns the shortcut off. A key whose every column is `NULL` reads as no bean, as the subquery
+     *            would; a key of several columns with one of them set reads as a bean with the others `null`.
      */
     fun <C : Any, U : Table<*>> addBeanField(
         fn: String,
@@ -601,10 +602,17 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         fieldProjections.add { fields, ctx, bean, table ->
             val childPrjBean = getter(bean) ?: return@add
             // The key is already in this row: if the associated projection asks for nothing else, building it here
-            // avoids a subquery that would only rediscover the foreign key column.
-            if (relationKey != null && !relationKey.isEmpty() && !childQuery.projectsBeyond(childPrjBean, relationKey.names())) {
+            // avoids a subquery that would only rediscover the foreign key column. A key whose every column is NULL
+            // names no row, so the object is absent, as the subquery finds none.
+            val keyOnly = relationKey != null && !relationKey.isEmpty() &&
+                !childQuery.projectsBeyond(childPrjBean, relationKey.names())
+            if (keyOnly) {
                 val dialect = JsonDialect.of(ctx.dsl().dialect())
-                fields.add(JsonFieldEntry(fn, dialect.jsonObject(relationKey.entries(table)), JsonFieldType.RAW_JSON))
+                val entries = relationKey!!.entries(table)
+                val noKey = DSL.and(entries.map { it.field.isNull })
+                val keyObject =
+                    DSL.`when`(noKey, DSL.castNull(String::class.java)).otherwise(dialect.jsonObject(entries))
+                fields.add(JsonFieldEntry(fn, keyObject, JsonFieldType.RAW_JSON))
                 return@add
             }
             val childBuilder = JsonChildQueryBuilder<T, U>(ctx, table)

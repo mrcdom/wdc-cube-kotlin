@@ -295,9 +295,8 @@ abstract class DatesTest(private val database: TestDatabase) {
         val titles = dated.fetchToList(keyOnly, byId)
         assertEquals(LocalDate.of(2020, 3, 1), titles[0].sameDay!!.released)
         assertEquals(LocalTime.of(8, 30, 15, 1_000), titles[0].sameDay!!.signing)
-        // the row has no day: the key read from it has none
-        assertNull(titles[3].sameDay?.released)
-        assertNull(titles[3].sameDay?.signing)
+        // the row has no day: its key names no row, so there is no bean, as the subquery would find none
+        assertNull(titles[3].sameDay)
 
         // beyond the key, the other side is read
         val withId = Title(id = 0, sameDay = Title(id = 0, released = LocalDate.MIN, signing = LocalTime.MIN))
