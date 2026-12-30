@@ -15,6 +15,10 @@ package br.com.wdc.framework.domain.criteria
  * typed is searched literally, and `50%` doesn't become "starts with 50". To build a pattern by hand with
  * outside text, [escape].
  *
+ * **Folded requests ignore accents and case on both sides** ([flike], [containingFolded], [startingWithFolded]), and
+ * [matchingWords] finds the words a person types into a search box: the rule is [Words], and the database runs the
+ * same one through the functions `FoldedText` (`framework-jooq`) makes.
+ *
  * @param C type of the `XxxCriteria` that contains this field
  */
 class TextCriterion<C>(owner: C?, name: String) : ComparableCriterion<C, String>(owner, name) {
@@ -41,6 +45,38 @@ class TextCriterion<C>(owner: C?, name: String) : ComparableCriterion<C, String>
 
     /** `ILIKE 'value%'`, with the literal value — anchored at the start, which lets the database use an index. */
     fun startingWith(prefix: String?): C = if (prefix.isNullOrEmpty()) owner() else ilike("${escape(prefix)}%")
+
+    /**
+     * `LIKE` over the folded text ([Words.fold]): accents and case aside on both sides, so `flike("%sao%")` matches
+     * `SÃO PAULO` and `São Paulo`. The wildcards are part of the value, as in [like]. Null or empty text adds no
+     * request.
+     */
+    fun flike(pattern: String?): C = if (pattern.isNullOrEmpty()) owner() else add(Operator.FLIKE, pattern)
+
+    /**
+     * The text anywhere in the field, accents and case aside: `containingFolded("sao")` and `containingFolded("São")`
+     * both match `SÃO PAULO`. The value is literal, as in [containing].
+     */
+    fun containingFolded(fragment: String?): C =
+        if (fragment.isNullOrEmpty()) owner() else flike("%${escape(fragment)}%")
+
+    /**
+     * The field starts with the text, accents and case aside: `startingWithFolded("sao")` matches `São Paulo`. The
+     * value is literal, as in [containing].
+     */
+    fun startingWithFolded(prefix: String?): C = if (prefix.isNullOrEmpty()) owner() else flike("${escape(prefix)}%")
+
+    /**
+     * Each word of the text starts some word of the field, accents and case aside: `matchingWords("farm sao")` matches
+     * `Farmácia São José`. It is the search a person types into a box — the words in any order, each one cut short. A
+     * word is a run of letters and digits ([Words]), so `"s.a."` asks for `s` and `a`, and a text with no word in it
+     * (null, empty, only punctuation) adds no request. A word of [Words.MAX_WORD] characters or more is neither looked
+     * for nor found: a text made only of such words matches no row.
+     *
+     * Unlike [containing], it is meant to be answered without scanning the text: on PostgreSQL an index of the words
+     * (`FoldedText.wordsIndex` of `framework-jooq`) can serve it.
+     */
+    fun matchingWords(text: String?): C = if (!Words.hasWord(text)) owner() else add(Operator.WORDS, text)
 
     companion object {
         /** The escape character of patterns; the SQL translator declares it (`ESCAPE '\'`). */

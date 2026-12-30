@@ -26,6 +26,10 @@ enum class Operator(val arity: Int) {
     LIKE(1),
     /** `ILIKE ?` — case-insensitive. */
     ILIKE(1),
+    /** `LIKE ?` over the folded text ([Words.fold]): accents and case aside on both sides. */
+    FLIKE(1),
+    /** Each word of the value starts some word of the field ([Words]). */
+    WORDS(1),
     /** `BETWEEN ? AND ?` */
     BETWEEN(2),
     /** `IN (?, ?, …)` — variable arity. Empty is a set with no members: matches no row. */

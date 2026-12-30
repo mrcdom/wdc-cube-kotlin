@@ -9,6 +9,7 @@
 final enum class br.com.wdc.framework.domain.criteria/Operator : kotlin/Enum<br.com.wdc.framework.domain.criteria/Operator> { // br.com.wdc.framework.domain.criteria/Operator|null[0]
     enum entry BETWEEN // br.com.wdc.framework.domain.criteria/Operator.BETWEEN|null[0]
     enum entry EQ // br.com.wdc.framework.domain.criteria/Operator.EQ|null[0]
+    enum entry FLIKE // br.com.wdc.framework.domain.criteria/Operator.FLIKE|null[0]
     enum entry GE // br.com.wdc.framework.domain.criteria/Operator.GE|null[0]
     enum entry GT // br.com.wdc.framework.domain.criteria/Operator.GT|null[0]
     enum entry ILIKE // br.com.wdc.framework.domain.criteria/Operator.ILIKE|null[0]
@@ -19,6 +20,7 @@ final enum class br.com.wdc.framework.domain.criteria/Operator : kotlin/Enum<br.
     enum entry LIKE // br.com.wdc.framework.domain.criteria/Operator.LIKE|null[0]
     enum entry LT // br.com.wdc.framework.domain.criteria/Operator.LT|null[0]
     enum entry NE // br.com.wdc.framework.domain.criteria/Operator.NE|null[0]
+    enum entry WORDS // br.com.wdc.framework.domain.criteria/Operator.WORDS|null[0]
 
     final val arity // br.com.wdc.framework.domain.criteria/Operator.arity|{}arity[0]
         final fun <get-arity>(): kotlin/Int // br.com.wdc.framework.domain.criteria/Operator.arity.<get-arity>|<get-arity>(){}[0]
@@ -35,6 +37,7 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wd
     abstract suspend fun count(#B): kotlin/Int // br.com.wdc.framework.domain.repository/ReadOnlyRepository.count|count(1:1){}[0]
     abstract suspend fun fetch(#B, kotlin/Int = ..., kotlin/Int = ...): kotlin.collections/List<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetch|fetch(1:1;kotlin.Int;kotlin.Int){}[0]
     abstract suspend fun fetchById(#C, #A? = ...): #A? // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchById|fetchById(1:2;1:0?){}[0]
+    open suspend fun fetchAndCount(#B, kotlin/Int = ..., kotlin/Int = ...): br.com.wdc.framework.domain.pagination/Counted<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchAndCount|fetchAndCount(1:1;kotlin.Int;kotlin.Int){}[0]
     open suspend fun fetchPage(#B, kotlin/Int, kotlin/Int): br.com.wdc.framework.domain.pagination/Page<#A> // br.com.wdc.framework.domain.repository/ReadOnlyRepository.fetchPage|fetchPage(1:1;kotlin.Int;kotlin.Int){}[0]
 }
 
@@ -45,11 +48,19 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> br.com.wd
     open suspend fun insertOrUpdate(#A, #A?, #A? = ...): kotlin/Boolean // br.com.wdc.framework.domain.repository/Repository.insertOrUpdate|insertOrUpdate(1:0;1:0?;1:0?){}[0]
 }
 
+abstract interface <#A: kotlin/Any?> br.com.wdc.framework.domain.repository/DistinctValuesRepository { // br.com.wdc.framework.domain.repository/DistinctValuesRepository|null[0]
+    abstract suspend fun distinctValues(kotlin/String, #A, br.com.wdc.framework.domain.repository/DistinctValues.Options): br.com.wdc.framework.domain.repository/DistinctValues // br.com.wdc.framework.domain.repository/DistinctValuesRepository.distinctValues|distinctValues(kotlin.String;1:0;br.com.wdc.framework.domain.repository.DistinctValues.Options){}[0]
+}
+
 abstract interface br.com.wdc.framework.domain.criteria/Criteria { // br.com.wdc.framework.domain.criteria/Criteria|null[0]
     open val anyOf // br.com.wdc.framework.domain.criteria/Criteria.anyOf|{}anyOf[0]
         open fun <get-anyOf>(): kotlin.collections/List<br.com.wdc.framework.domain.criteria/Criteria> // br.com.wdc.framework.domain.criteria/Criteria.anyOf.<get-anyOf>|<get-anyOf>(){}[0]
 
     abstract fun criterions(): kotlin.collections/List<br.com.wdc.framework.domain.criteria/Criterion<*, *>> // br.com.wdc.framework.domain.criteria/Criteria.criterions|criterions(){}[0]
+
+    final object Companion { // br.com.wdc.framework.domain.criteria/Criteria.Companion|null[0]
+        final fun <#A2: br.com.wdc.framework.domain.criteria/Criteria> without(#A2, kotlin/Array<out kotlin/String>..., kotlin/Function1<#A2, #A2>): #A2 // br.com.wdc.framework.domain.criteria/Criteria.Companion.without|without(0:0;kotlin.Array<out|kotlin.String>...;kotlin.Function1<0:0,0:0>){0§<br.com.wdc.framework.domain.criteria.Criteria>}[0]
+    }
 }
 
 abstract interface br.com.wdc.framework.domain.projection/HasCriteria { // br.com.wdc.framework.domain.projection/HasCriteria|null[0]
@@ -63,6 +74,8 @@ abstract interface br.com.wdc.framework.domain.projection/HasSlice { // br.com.w
     abstract val offset // br.com.wdc.framework.domain.projection/HasSlice.offset|{}offset[0]
         abstract fun <get-offset>(): kotlin/Int? // br.com.wdc.framework.domain.projection/HasSlice.offset.<get-offset>|<get-offset>(){}[0]
 }
+
+abstract interface br.com.wdc.framework.domain.repository/QueryAmbient // br.com.wdc.framework.domain.repository/QueryAmbient|null[0]
 
 abstract interface br.com.wdc.framework.domain.security/AuthenticationService { // br.com.wdc.framework.domain.security/AuthenticationService|null[0]
     abstract fun resolveToken(kotlin/String): br.com.wdc.framework.domain.security/SecurityContext? // br.com.wdc.framework.domain.security/AuthenticationService.resolveToken|resolveToken(kotlin.String){}[0]
@@ -147,10 +160,14 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.criteria/TextCriterion
 
     final fun and(): br.com.wdc.framework.domain.criteria/TextCriterion<#A> // br.com.wdc.framework.domain.criteria/TextCriterion.and|and(){}[0]
     final fun containing(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.containing|containing(kotlin.String?){}[0]
+    final fun containingFolded(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.containingFolded|containingFolded(kotlin.String?){}[0]
+    final fun flike(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.flike|flike(kotlin.String?){}[0]
     final fun ilike(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.ilike|ilike(kotlin.String?){}[0]
     final fun like(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.like|like(kotlin.String?){}[0]
+    final fun matchingWords(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.matchingWords|matchingWords(kotlin.String?){}[0]
     final fun or(): br.com.wdc.framework.domain.criteria/TextCriterion<#A> // br.com.wdc.framework.domain.criteria/TextCriterion.or|or(){}[0]
     final fun startingWith(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.startingWith|startingWith(kotlin.String?){}[0]
+    final fun startingWithFolded(kotlin/String?): #A // br.com.wdc.framework.domain.criteria/TextCriterion.startingWithFolded|startingWithFolded(kotlin.String?){}[0]
 
     final object Companion { // br.com.wdc.framework.domain.criteria/TextCriterion.Companion|null[0]
         final const val ESCAPE // br.com.wdc.framework.domain.criteria/TextCriterion.Companion.ESCAPE|{}ESCAPE[0]
@@ -158,6 +175,19 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.criteria/TextCriterion
 
         final fun escape(kotlin/String): kotlin/String // br.com.wdc.framework.domain.criteria/TextCriterion.Companion.escape|escape(kotlin.String){}[0]
     }
+}
+
+final class <#A: kotlin/Any?> br.com.wdc.framework.domain.pagination/Counted { // br.com.wdc.framework.domain.pagination/Counted|null[0]
+    constructor <init>(kotlin.collections/List<#A>, kotlin/Int) // br.com.wdc.framework.domain.pagination/Counted.<init>|<init>(kotlin.collections.List<1:0>;kotlin.Int){}[0]
+
+    final val items // br.com.wdc.framework.domain.pagination/Counted.items|{}items[0]
+        final fun <get-items>(): kotlin.collections/List<#A> // br.com.wdc.framework.domain.pagination/Counted.items.<get-items>|<get-items>(){}[0]
+    final val totalItems // br.com.wdc.framework.domain.pagination/Counted.totalItems|{}totalItems[0]
+        final fun <get-totalItems>(): kotlin/Int // br.com.wdc.framework.domain.pagination/Counted.totalItems.<get-totalItems>|<get-totalItems>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.pagination/Counted.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.pagination/Counted.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.domain.pagination/Counted.toString|toString(){}[0]
 }
 
 final class <#A: kotlin/Any?> br.com.wdc.framework.domain.pagination/Page { // br.com.wdc.framework.domain.pagination/Page|null[0]
@@ -229,6 +259,78 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
 
     // Targets: [js]
     final fun asJsReadonlyArrayView(): kotlin.js.collections/JsReadonlyArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsReadonlyArrayView|asJsReadonlyArrayView(){}[0]
+}
+
+final class br.com.wdc.framework.domain.repository/DistinctValues { // br.com.wdc.framework.domain.repository/DistinctValues|null[0]
+    constructor <init>(kotlin.collections/List<br.com.wdc.framework.domain.repository/DistinctValues.Value>, kotlin/Boolean) // br.com.wdc.framework.domain.repository/DistinctValues.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.domain.repository.DistinctValues.Value>;kotlin.Boolean){}[0]
+
+    final val more // br.com.wdc.framework.domain.repository/DistinctValues.more|{}more[0]
+        final fun <get-more>(): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.more.<get-more>|<get-more>(){}[0]
+    final val values // br.com.wdc.framework.domain.repository/DistinctValues.values|{}values[0]
+        final fun <get-values>(): kotlin.collections/List<br.com.wdc.framework.domain.repository/DistinctValues.Value> // br.com.wdc.framework.domain.repository/DistinctValues.values.<get-values>|<get-values>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.domain.repository/DistinctValues.toString|toString(){}[0]
+
+    final class Options { // br.com.wdc.framework.domain.repository/DistinctValues.Options|null[0]
+        constructor <init>(kotlin/Int, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String? = ...) // br.com.wdc.framework.domain.repository/DistinctValues.Options.<init>|<init>(kotlin.Int;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
+
+        final val blank // br.com.wdc.framework.domain.repository/DistinctValues.Options.blank|{}blank[0]
+            final fun <get-blank>(): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.Options.blank.<get-blank>|<get-blank>(){}[0]
+        final val label // br.com.wdc.framework.domain.repository/DistinctValues.Options.label|{}label[0]
+            final fun <get-label>(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Options.label.<get-label>|<get-label>(){}[0]
+        final val limit // br.com.wdc.framework.domain.repository/DistinctValues.Options.limit|{}limit[0]
+            final fun <get-limit>(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Options.limit.<get-limit>|<get-limit>(){}[0]
+        final val text // br.com.wdc.framework.domain.repository/DistinctValues.Options.text|{}text[0]
+            final fun <get-text>(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Options.text.<get-text>|<get-text>(){}[0]
+
+        final fun component1(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Options.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Options.component2|component2(){}[0]
+        final fun component3(): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.Options.component3|component3(){}[0]
+        final fun component4(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Options.component4|component4(){}[0]
+        final fun copy(kotlin/Int = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String? = ...): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Options.copy|copy(kotlin.Int;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.Options.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Options.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // br.com.wdc.framework.domain.repository/DistinctValues.Options.toString|toString(){}[0]
+        final fun withBlank(kotlin/Boolean): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Options.withBlank|withBlank(kotlin.Boolean){}[0]
+        final fun withLabel(kotlin/String?): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Options.withLabel|withLabel(kotlin.String?){}[0]
+        final fun withText(kotlin/String?): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Options.withText|withText(kotlin.String?){}[0]
+
+        final object Companion { // br.com.wdc.framework.domain.repository/DistinctValues.Options.Companion|null[0]
+            final fun limit(kotlin/Int): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Options.Companion.limit|limit(kotlin.Int){}[0]
+        }
+    }
+
+    final class Value { // br.com.wdc.framework.domain.repository/DistinctValues.Value|null[0]
+        constructor <init>(kotlin/Any?, kotlin/Long, kotlin/String? = ...) // br.com.wdc.framework.domain.repository/DistinctValues.Value.<init>|<init>(kotlin.Any?;kotlin.Long;kotlin.String?){}[0]
+
+        final val count // br.com.wdc.framework.domain.repository/DistinctValues.Value.count|{}count[0]
+            final fun <get-count>(): kotlin/Long // br.com.wdc.framework.domain.repository/DistinctValues.Value.count.<get-count>|<get-count>(){}[0]
+        final val label // br.com.wdc.framework.domain.repository/DistinctValues.Value.label|{}label[0]
+            final fun <get-label>(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Value.label.<get-label>|<get-label>(){}[0]
+        final val value // br.com.wdc.framework.domain.repository/DistinctValues.Value.value|{}value[0]
+            final fun <get-value>(): kotlin/Any? // br.com.wdc.framework.domain.repository/DistinctValues.Value.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/Any? // br.com.wdc.framework.domain.repository/DistinctValues.Value.component1|component1(){}[0]
+        final fun component2(): kotlin/Long // br.com.wdc.framework.domain.repository/DistinctValues.Value.component2|component2(){}[0]
+        final fun component3(): kotlin/String? // br.com.wdc.framework.domain.repository/DistinctValues.Value.component3|component3(){}[0]
+        final fun copy(kotlin/Any? = ..., kotlin/Long = ..., kotlin/String? = ...): br.com.wdc.framework.domain.repository/DistinctValues.Value // br.com.wdc.framework.domain.repository/DistinctValues.Value.copy|copy(kotlin.Any?;kotlin.Long;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.repository/DistinctValues.Value.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Value.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // br.com.wdc.framework.domain.repository/DistinctValues.Value.toString|toString(){}[0]
+    }
+
+    final object Companion { // br.com.wdc.framework.domain.repository/DistinctValues.Companion|null[0]
+        final const val CANDIDATES // br.com.wdc.framework.domain.repository/DistinctValues.Companion.CANDIDATES|{}CANDIDATES[0]
+            final fun <get-CANDIDATES>(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Companion.CANDIDATES.<get-CANDIDATES>|<get-CANDIDATES>(){}[0]
+        final const val MAX_LIMIT // br.com.wdc.framework.domain.repository/DistinctValues.Companion.MAX_LIMIT|{}MAX_LIMIT[0]
+            final fun <get-MAX_LIMIT>(): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Companion.MAX_LIMIT.<get-MAX_LIMIT>|<get-MAX_LIMIT>(){}[0]
+
+        final fun answer(kotlin.collections/List<br.com.wdc.framework.domain.repository/DistinctValues.Value>, br.com.wdc.framework.domain.repository/DistinctValues.Options, kotlin/Boolean, kotlin/Boolean): br.com.wdc.framework.domain.repository/DistinctValues // br.com.wdc.framework.domain.repository/DistinctValues.Companion.answer|answer(kotlin.collections.List<br.com.wdc.framework.domain.repository.DistinctValues.Value>;br.com.wdc.framework.domain.repository.DistinctValues.Options;kotlin.Boolean;kotlin.Boolean){}[0]
+        final fun candidates(kotlin/Int): kotlin/Int // br.com.wdc.framework.domain.repository/DistinctValues.Companion.candidates|candidates(kotlin.Int){}[0]
+        final fun check(br.com.wdc.framework.domain.repository/DistinctValues.Options): br.com.wdc.framework.domain.repository/DistinctValues.Options // br.com.wdc.framework.domain.repository/DistinctValues.Companion.check|check(br.com.wdc.framework.domain.repository.DistinctValues.Options){}[0]
+    }
 }
 
 final class br.com.wdc.framework.domain.security/AuthResult { // br.com.wdc.framework.domain.security/AuthResult|null[0]
@@ -406,6 +508,24 @@ open class br.com.wdc.framework.domain.exception/UnauthenticatedException : kotl
 
 open class br.com.wdc.framework.domain.transaction/TransactionException : kotlin/RuntimeException { // br.com.wdc.framework.domain.transaction/TransactionException|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.domain.transaction/TransactionException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final object br.com.wdc.framework.domain.criteria/Words { // br.com.wdc.framework.domain.criteria/Words|null[0]
+    final const val MAX_WORD // br.com.wdc.framework.domain.criteria/Words.MAX_WORD|{}MAX_WORD[0]
+        final fun <get-MAX_WORD>(): kotlin/Int // br.com.wdc.framework.domain.criteria/Words.MAX_WORD.<get-MAX_WORD>|<get-MAX_WORD>(){}[0]
+
+    final val FOLDS // br.com.wdc.framework.domain.criteria/Words.FOLDS|{}FOLDS[0]
+        final fun <get-FOLDS>(): kotlin.collections/Map<kotlin/String, kotlin/String> // br.com.wdc.framework.domain.criteria/Words.FOLDS.<get-FOLDS>|<get-FOLDS>(){}[0]
+    final val MARK // br.com.wdc.framework.domain.criteria/Words.MARK|{}MARK[0]
+        final fun <get-MARK>(): kotlin.text/Regex // br.com.wdc.framework.domain.criteria/Words.MARK.<get-MARK>|<get-MARK>(){}[0]
+    final val WORD_CHARACTER // br.com.wdc.framework.domain.criteria/Words.WORD_CHARACTER|{}WORD_CHARACTER[0]
+        final fun <get-WORD_CHARACTER>(): kotlin.text/Regex // br.com.wdc.framework.domain.criteria/Words.WORD_CHARACTER.<get-WORD_CHARACTER>|<get-WORD_CHARACTER>(){}[0]
+
+    final fun fold(kotlin/String?): kotlin/String? // br.com.wdc.framework.domain.criteria/Words.fold|fold(kotlin.String?){}[0]
+    final fun hasWord(kotlin/String?): kotlin/Boolean // br.com.wdc.framework.domain.criteria/Words.hasWord|hasWord(kotlin.String?){}[0]
+    final fun matches(kotlin/String?, kotlin.collections/List<kotlin/String>): kotlin/Boolean // br.com.wdc.framework.domain.criteria/Words.matches|matches(kotlin.String?;kotlin.collections.List<kotlin.String>){}[0]
+    final fun matchesText(kotlin/String?, kotlin/String?): kotlin/Boolean? // br.com.wdc.framework.domain.criteria/Words.matchesText|matchesText(kotlin.String?;kotlin.String?){}[0]
+    final fun split(kotlin/String?): kotlin.collections/List<kotlin/String> // br.com.wdc.framework.domain.criteria/Words.split|split(kotlin.String?){}[0]
 }
 
 final object br.com.wdc.framework.domain.projection/ProjectionValues { // br.com.wdc.framework.domain.projection/ProjectionValues|null[0]

@@ -146,5 +146,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
 | [0139](0139-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
 | [0140](0140-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
+| [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -128,9 +128,10 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
      * builds the filter from a screen, but would silently erase an `EQ NULL` that the other side sent.
      *
      * **Rejects a malformed request** with [InvalidRequestException] (400 in the API): a number of values the
-     * operator does not accept (`BETWEEN` with one, `EQ` with none) and `null` in an ordering comparison, `LIKE`
-     * or `BETWEEN`; and `LIKE`/`ILIKE` on a field that is not text (a [TextCriterion]). If accepted, such a request would count as a provided filter and vanish from the SQL — a
-     * `delete` "with criteria" would wipe the whole table. `EQ`/`NE` with `null` are valid
+     * operator does not accept (`BETWEEN` with one, `EQ` with none) and `null` in an ordering comparison, a pattern
+     * or `BETWEEN`; `LIKE`/`ILIKE`/`FLIKE`/`WORDS` on a field that is not text (a [TextCriterion]); and `WORDS` with a
+     * text that has no word in it. If accepted, such a request would count as a provided filter and vanish from the
+     * SQL — a `delete` "with criteria" would wipe the whole table. `EQ`/`NE` with `null` are valid
      * (`IS NULL`/`IS NOT NULL`).
      */
     fun restore(operator: Operator, values: List<T?>?) {
@@ -141,8 +142,11 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
         if (operator in NOT_NULL_OPERANDS && list.any { it == null }) {
             throw InvalidRequestException("criterion '$name': $operator does not accept a null value")
         }
-        if ((operator == Operator.LIKE || operator == Operator.ILIKE) && this !is TextCriterion<*>) {
+        if (operator in TEXT_OPERATORS && this !is TextCriterion<*>) {
             throw InvalidRequestException("criterion '$name': $operator only applies to text")
+        }
+        if (operator == Operator.WORDS && (list[0] as? String)?.let { !Words.hasWord(it) } == true) {
+            throw InvalidRequestException("criterion '$name': WORDS needs a text with a word in it")
         }
         requests.add(Predicate(operator, list))
     }
@@ -168,6 +172,12 @@ open class Criterion<C, T : Any>(owner: C?, val name: String) {
 
     private companion object {
         /** Operators where `null` makes no sense: a comparison with null is never true. */
-        val NOT_NULL_OPERANDS = setOf(Operator.GT, Operator.GE, Operator.LT, Operator.LE, Operator.LIKE, Operator.ILIKE, Operator.BETWEEN)
+        val NOT_NULL_OPERANDS = setOf(
+            Operator.GT, Operator.GE, Operator.LT, Operator.LE,
+            Operator.LIKE, Operator.ILIKE, Operator.FLIKE, Operator.WORDS, Operator.BETWEEN,
+        )
+
+        /** Operators only a text field takes. */
+        val TEXT_OPERATORS = setOf(Operator.LIKE, Operator.ILIKE, Operator.FLIKE, Operator.WORDS)
     }
 }

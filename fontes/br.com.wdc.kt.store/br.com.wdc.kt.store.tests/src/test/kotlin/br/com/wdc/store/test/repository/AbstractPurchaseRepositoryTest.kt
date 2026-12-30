@@ -383,6 +383,19 @@ abstract class AbstractPurchaseRepositoryTest {
         assertEquals(1, page.page)
     }
 
+    @Test
+    fun fetchPage_pastTheLastPage_isEmptyWithTheTotal() = runBlocking {
+        val criteria = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
+        val page = repo().fetchPage(criteria, 5, 1)
+        assertTrue(page.items.isEmpty())
+        assertEquals(2, page.totalItems)
+        assertEquals(2, page.totalPages)
+
+        val counted = repo().fetchAndCount(criteria, offset = 5, limit = 1)
+        assertTrue(counted.items.isEmpty())
+        assertEquals(2, counted.totalItems)
+    }
+
     // :: Purchase items
 
     @Test

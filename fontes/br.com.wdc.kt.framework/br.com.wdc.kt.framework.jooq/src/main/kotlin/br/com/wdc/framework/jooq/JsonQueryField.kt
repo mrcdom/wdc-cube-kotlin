@@ -19,7 +19,10 @@ import org.jooq.TableField
 class JsonQueryField<B : Any, T : Table<*>> internal constructor(
     /** The JSON name; for an association key part, `association.part`. */
     val name: String,
-    /** The column, or the expression, over the table instance. */
+    /**
+     * The column, or the expression, over the table instance. A field declared with its column read in the query's
+     * context gives it here as read without ambient values (and fails if it needs them).
+     */
     val column: (T) -> Field<*>,
     /** The value on the bean, as the domain keeps it (for an association, the associated entity's key part). */
     val get: (B) -> Any?,
@@ -34,9 +37,15 @@ class JsonQueryField<B : Any, T : Table<*>> internal constructor(
      * `Double` → `BigDecimal`, enum → name... For the exact type, `DSL.val(value, column).value` (`DataType.convert` is deprecated in jOOQ).
      */
     val toColumn: (Any) -> Any?,
+    /**
+     * Whether the mapping declared the column read in the query's context (`{ t, ctx -> … }`): such a field is an
+     * expression, never a column of the table, and [column] reads it in a context without ambient values.
+     */
+    internal val contextual: Boolean = false,
 ) {
     /** `true` when [column] is a column of [table], not an expression over it (derived field). */
     fun isColumnOf(table: T): Boolean {
+        if (contextual) return false
         val field = column(table)
         return field is TableField<*, *> && table.fields().any { it == field }
     }

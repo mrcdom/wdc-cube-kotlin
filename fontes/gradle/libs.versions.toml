@@ -14,6 +14,8 @@ h2 = "2.6.260"
 jooq = "3.21.10"
 postgresql = "42.7.15"
 embedded-postgres = "2.2.3"
+# the PostgreSQL the embedded server runs, where a test needs a newer one than the library's default
+embedded-postgres-binaries = "18.7.0"
 agroal = "3.3"
 jsoup = "1.24.1"
 kotest = "6.2.7"
@@ -48,6 +50,7 @@ agroal-pool = { module = "io.agroal:agroal-pool", version.ref = "agroal" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
+embedded-postgres-binaries-bom = { module = "io.zonky.test.postgres:embedded-postgres-binaries-bom", version.ref = "embedded-postgres-binaries" }
 tomcat-dbcp = { module = "org.apache.tomcat:dbcp", version.ref = "tomcat-dbcp" }
 javalin = { module = "io.javalin:javalin", version.ref = "javalin" }
 swagger-ui = { module = "org.webjars:swagger-ui", version.ref = "swagger-ui" }

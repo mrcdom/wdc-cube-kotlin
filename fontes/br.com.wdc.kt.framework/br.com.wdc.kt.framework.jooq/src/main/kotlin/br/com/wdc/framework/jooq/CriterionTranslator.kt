@@ -3,11 +3,14 @@ package br.com.wdc.framework.jooq
 import br.com.wdc.framework.domain.criteria.Criterion
 import br.com.wdc.framework.domain.criteria.Operator
 import br.com.wdc.framework.domain.criteria.TextCriterion
+import br.com.wdc.framework.domain.criteria.Words
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import org.jooq.Condition
 import org.jooq.Field
+import org.jooq.SQLDialect
 import org.jooq.Table
 import org.jooq.TableField
+import org.jooq.impl.CustomCondition
 import org.jooq.impl.DSL
 
 /**
@@ -146,10 +149,46 @@ object CriterionTranslator {
             // The escape is declared: it is what containing/startingWith use, and some databases have no default escape.
             Operator.LIKE -> column.like(pattern(op, values[0]), TextCriterion.ESCAPE)
             Operator.ILIKE -> column.likeIgnoreCase(pattern(op, values[0]), TextCriterion.ESCAPE)
+            // both sides folded by wdc_fold: the column side is the expression of FoldedText.foldIndex, so a trigram
+            // index can serve the condition
+            Operator.FLIKE ->
+                folded(textual(column)).like(folded(DSL.`val`(pattern(op, values[0]))), TextCriterion.ESCAPE)
+            Operator.WORDS -> words(textual(column), words(op, values[0]))
             Operator.BETWEEN -> column.between(values[0], values[1])
             Operator.IN -> membership(column, values)
             Operator.IS_NULL, Operator.IS_NOT_NULL -> null
         }
+    }
+
+    /** The text without accents and in lower case, by `wdc_fold` (`FoldedText`). */
+    fun folded(text: Field<out String?>): Field<String> = DSL.field("wdc_fold({0})", String::class.java, text)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun textual(column: Field<*>): Field<String?> = column as Field<String?>
+
+    /**
+     * Each word of [query] starts some word of the column ([Words]): on PostgreSQL the words' text search,
+     * `wdc_words(column) @@ wdc_words_query(?)`, which an index of `FoldedText.wordsIndex` is meant to serve;
+     * elsewhere `wdc_words_match(column, ?)`, the rule itself. A query whose every word has [Words.MAX_WORD] characters or more
+     * asks for no word, and matches no row.
+     */
+    private fun words(column: Field<String?>, query: String): Condition {
+        if (Words.split(query).isEmpty()) return DSL.falseCondition()
+        val asked = DSL.`val`(query)
+        return CustomCondition.of { ctx ->
+            val postgres = ctx.family() == SQLDialect.POSTGRES
+            ctx.visit(
+                if (postgres) DSL.condition("wdc_words({0}) @@ wdc_words_query({1})", column, asked)
+                else DSL.condition("wdc_words_match({0}, {1})", column, asked)
+            )
+        }
+    }
+
+    /** The text of a `WORDS`: one with a word in it, or a refusal (400). Criterion.restore refuses first. */
+    private fun words(op: Operator, value: Any?): String {
+        val text = value as? String ?: throw InvalidRequestException("criterion: $op only applies to text")
+        if (!Words.hasWord(text)) throw InvalidRequestException("criterion: $op needs a text with a word in it")
+        return text
     }
 
     /** The pattern of a `LIKE`: text, or a refusal (400) — a cast failure here was a 500. Criterion.restore refuses first. */

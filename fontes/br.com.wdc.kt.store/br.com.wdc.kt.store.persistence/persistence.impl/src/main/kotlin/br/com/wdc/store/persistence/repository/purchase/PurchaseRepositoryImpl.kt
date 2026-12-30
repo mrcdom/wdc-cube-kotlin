@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.repository.purchase
 
+import br.com.wdc.framework.domain.pagination.Counted
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
@@ -149,6 +150,23 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
                 if (offset > 0) step.offset(offset)
             },
         )
+    }
+
+    /**
+     * The slice and its total in one statement: the page of purchases a screen shows, and the count its pager reads
+     * (`fetchPage` is made of it).
+     */
+    override suspend fun fetchAndCount(criteria: PurchaseCriteria, offset: Int, limit: Int): Counted<Purchase> {
+        val queryLimit = RowCap.queryLimit(offset, limit)
+        val counted = QUERY.fetchAndCount(
+            prjBean = projectionFrom(criteria),
+            where = { t, ctx -> conditions(t, criteria, ctx.alias("xpi")) },
+            order = { t, _ -> orderingOf(t, criteria) },
+            offset = offset,
+            limit = queryLimit,
+        )
+        RowCap.fetched(requestedLimit = limit, rows = counted.items)
+        return counted
     }
 
     /** The criteria's projection, with the id ensured; without one, the default. */

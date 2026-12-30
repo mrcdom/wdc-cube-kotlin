@@ -1,7 +1,9 @@
 package br.com.wdc.framework.domain.repository
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
@@ -60,6 +62,16 @@ class ReadOnlyRepositoryTest {
         assertEquals(4, page.totalItems)
         assertEquals(2, page.totalPages)
         assertEquals(1, page.page)
+    }
+
+    @Test
+    fun fetchAndCount_isTheSliceWithTheTotal_andChecksTheSlice() = runTest {
+        val counted = dashboard.fetchAndCount(SalesCriteria(minTotal = 40.5), offset = 1, limit = 1)
+        assertEquals(listOf<Long?>(3), counted.items.map { it.productId })
+        assertEquals(3, counted.totalItems)
+        assertFailsWith<InvalidRequestException> {
+            dashboard.fetchAndCount(SalesCriteria(), limit = RowCap.MAX_ROWS + 1)
+        }
     }
 
     @Test

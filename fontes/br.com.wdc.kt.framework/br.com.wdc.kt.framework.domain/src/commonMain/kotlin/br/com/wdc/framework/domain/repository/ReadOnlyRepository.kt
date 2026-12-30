@@ -1,9 +1,10 @@
 package br.com.wdc.framework.domain.repository
 
+import br.com.wdc.framework.domain.pagination.Counted
 import br.com.wdc.framework.domain.pagination.Page
 
 /**
- * Contract of a **read-only** repository: query, count and paginate.
+ * Contract of a **read-only** repository: query, count and paginate (a slice with its total, [fetchAndCount]).
  *
  * It serves two situations:
  *
@@ -32,17 +33,30 @@ interface ReadOnlyRepository<E, C, K> {
     suspend fun fetch(criteria: C, offset: Int = 0, limit: Int = 0): List<E>
 
     /**
-     * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table. A
-     * page past the last row is empty, however far past.
+     * The slice [offset]/[limit] of the rows the criteria match, as [fetch] gives it, with how many rows match in all.
+     * Here, a fetch and a count; a repository over a database answers it in one statement (`JsonQuery.fetchAndCount`
+     * of `framework-jooq`).
+     */
+    suspend fun fetchAndCount(criteria: C, offset: Int = 0, limit: Int = 0): Counted<E> {
+        RowCap.checkSlice(offset, limit)
+        val items = fetch(criteria, offset, limit)
+        return Counted(items, count(criteria))
+    }
+
+    /**
+     * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table —,
+     * with the total ([fetchAndCount]). A page past the last row is empty, however far past.
      */
     suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
         RowCap.checkPage(page, pageSize)
-        val total = count(criteria)
         // in Long: page * pageSize in Int wraps around, and a page far past the end would come back as some page near
         // the start. No row is that far (the count is an Int): the page is empty, as any other past the end
         val offset = page.toLong() * pageSize
-        val items = if (offset > Int.MAX_VALUE) emptyList() else fetch(criteria, offset.toInt(), pageSize)
-        return Page.of(items, page, pageSize, total)
+        if (offset > Int.MAX_VALUE) {
+            return Page.of(emptyList(), page, pageSize, count(criteria))
+        }
+        val counted = fetchAndCount(criteria, offset.toInt(), pageSize)
+        return Page.of(counted.items, page, pageSize, counted.totalItems)
     }
 
     /**

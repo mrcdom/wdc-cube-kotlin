@@ -33,4 +33,51 @@ interface Criteria {
      * `withAnyOf(...)`.
      */
     val anyOf: List<Criteria> get() = emptyList()
+
+    companion object {
+        /**
+         * A copy of [criteria] without the fields named: in it those fields filter nothing, the rest as it is. The
+         * criteria itself does not change.
+         *
+         * It is the slice of a filter panel's field: the values a filter offers are those of the rows the **other**
+         * filters leave, or the field would only offer the values already chosen. Hand it to `distinctValues`:
+         * ```
+         * val others = Criteria.without(criteria, "state") { CustomerCriteria().withAnyOf(it.anyOf) }
+         * repository.distinctValues("state", others, DistinctValues.Options.limit(100))
+         * ```
+         *
+         * A name is that of the criterion ([Criterion.name]); every request on the field goes, `ne` included, and the
+         * requests of the other fields are copied with their disjunction.
+         *
+         * [copy] makes the new criteria: one of the same type with **no request**, carrying the values that are not
+         * criterion fields — **the alternative groups ([anyOf]) whole**, the projection, the order. The groups are the
+         * server's restrictions, such as the rows a role reaches; dropping a field from them would offer values outside
+         * them, so a copy that leaves them out widens what the picker sees.
+         *
+         * @throws IllegalArgumentException if a name is not one of the criteria's fields, or [copy] answers the
+         *   criteria itself or one with a request already
+         */
+        fun <C : Criteria> without(criteria: C, vararg names: String, copy: (source: C) -> C): C {
+            if (names.isEmpty()) return criteria
+            val left = names.toSet()
+            val own = criteria.criterions().associateBy { it.name }
+            for (name in left) {
+                require(name in own) { "${criteria::class.simpleName} has no field named $name" }
+            }
+            val target = copy(criteria)
+            require(target !== criteria) { "the copy of a criteria must be a new one, not the criteria itself" }
+            for (criterion in target.criterions()) {
+                require(!criterion.isSet()) { "the copy of a criteria must have no request: ${criterion.name} has" }
+                val source = own[criterion.name] ?: continue
+                if (criterion.name in left) continue
+                @Suppress("UNCHECKED_CAST")
+                val into = criterion as Criterion<Any?, Any>
+                for (predicate in source.predicates) {
+                    into.restore(predicate.operator, predicate.values)
+                }
+                into.restoreDisjunctive(source.disjunctive)
+            }
+            return target
+        }
+    }
 }
