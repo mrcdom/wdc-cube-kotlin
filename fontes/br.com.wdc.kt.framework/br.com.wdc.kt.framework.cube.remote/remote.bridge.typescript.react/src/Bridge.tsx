@@ -88,6 +88,14 @@ const bridge = new (class {
     coordinator().setFormField(vsid, fieldName, fieldValue)
   }
 
+  /**
+   * What the user typed in a field of a view's form (the generated emitters' writers call it): it goes in the form data
+   * and the view's scope holds it, so a view binds the field directly (`value={scope.street}`).
+   */
+  setField(vsid: string, name: string, value: unknown) {
+    coordinator().setField(vsid, name, value)
+  }
+
   /** Sets a secret form field of a view (a password): it travels ciphered with the session's key. */
   setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
     coordinator().setSecretFormField(vsid, fieldName, fieldValue)

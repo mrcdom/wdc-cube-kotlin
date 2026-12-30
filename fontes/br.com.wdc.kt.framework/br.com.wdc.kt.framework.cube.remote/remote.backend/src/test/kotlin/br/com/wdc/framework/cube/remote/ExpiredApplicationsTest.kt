@@ -4,8 +4,10 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.AbstractPresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -20,16 +22,35 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** The smallest remote application: no places, an empty root scope. */
+/** The smallest remote application: no places, a root scope with one field of a form and nothing else. */
 internal open class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class PageScope : Scope() {
         companion object {
             const val CLASS_ID = "0123456789ab"
         }
+
+        /** What the user types in the page, kept for the next event. */
+        var typed: String? by field(FormParam.asString("typed"), null)
     }
 
     val page = PageScope()
+
+    /** What the page's presenter does when the user changes [PageScope.typed]: for the tests. */
+    @Volatile
+    var onTyped: suspend (String?) -> Unit = {}
+
+    /** Binds the page's field to [onTyped]. */
+    private class PagePresenter(app: TestRemoteApplication) :
+        AbstractPresenter<TestRemoteApplication, PageScope>(app, app.page) {
+        init {
+            scope.onInput(scope::typed) { app.onTyped(it) }
+        }
+    }
+
+    init {
+        PagePresenter(this)
+    }
 
     override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 

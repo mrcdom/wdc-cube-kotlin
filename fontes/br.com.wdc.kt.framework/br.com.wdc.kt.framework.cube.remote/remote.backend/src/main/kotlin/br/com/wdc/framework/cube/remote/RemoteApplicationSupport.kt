@@ -619,8 +619,13 @@ class RemoteApplicationSupport(
     /** Whether [connection] is the one attached. */
     internal fun isAttached(connection: WebSocketConnection): Boolean = this.connection === connection
 
-    /** Copies what the user typed into the scopes of the views, before the events of the same message. */
-    private fun syncForms(request: Map<String, Any?>) {
+    /**
+     * Takes what the user typed into the scopes of the views, before the events of the same message: each view's form
+     * fields that go with the next event ([Scope.sync]). Answers the views whose form data was not taken: their events
+     * in the same message do not run, since they would read the values from before.
+     */
+    private suspend fun syncForms(request: Map<String, Any?>): Set<String> {
+        val refused = HashSet<String>()
         for ((key, value) in request) {
             val view = viewMap[key] ?: continue
             @Suppress("UNCHECKED_CAST")
@@ -631,12 +636,15 @@ class RemoteApplicationSupport(
                 // what the client sent cannot be taken: discarded, and the view drawn again as it is
                 discarded("form data of $key", e)
                 view.redraw()
+                refused += key
             } catch (e: Throwable) {
                 // the application's own failure: told as one of an event is, and the message goes on
                 app.alertUnexpectedError(LOG, "During the form data of $key", e)
                 view.redraw()
+                refused += key
             }
         }
+        return refused
     }
 
     /**
@@ -912,9 +920,14 @@ class RemoteApplicationSupport(
         dispatching = true
 
         // what the user typed, before the events — as an action of the application: never in the middle of a navigation
-        // that runs as one, which a failure would undo along with what the user typed. A message with no form data (the
-        // keep-alive) syncs nothing, and does not wait for the turn of the actions
-        if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) app.runAction { syncForms(request) }
+        // that runs as one, which a failure would undo along with what the user typed. A message with no form data
+        // syncs nothing, and does not wait for the turn of the actions; a keep-alive may carry the fields kept for the
+        // next event, which are taken then. A view whose form data was not taken runs none of its events here
+        val refused = if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) {
+            app.runAction { syncForms(request) }
+        } else {
+            emptySet()
+        }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
         if (events.isNullOrEmpty()) return false
@@ -938,6 +951,10 @@ class RemoteApplicationSupport(
             val view = viewMap[viewId]
             if (view == null) {
                 viewNotFound = true
+                continue
+            }
+            if (viewId in refused) {
+                LOG.debug("Session {}: skipping an event of a refused form", RemoteAppSecurity.logName(id))
                 continue
             }
             try {

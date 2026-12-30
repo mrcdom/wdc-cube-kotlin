@@ -55,8 +55,11 @@ open class RemoteViewImpl<S : Scope>(
         if (!released) app.markDirty(this)
     }
 
-    /** Copies what the client sent (what the user typed) before its event: the presenter does it ([Scope.onSync]). */
-    fun syncClientToServer(formData: Map<String, Any?>) {
+    /**
+     * Takes what the client sent before its events: the values of the scope's form fields that go with the next event
+     * ([Scope.sync]).
+     */
+    suspend fun syncClientToServer(formData: Map<String, Any?>) {
         scope.sync(formData)
     }
 

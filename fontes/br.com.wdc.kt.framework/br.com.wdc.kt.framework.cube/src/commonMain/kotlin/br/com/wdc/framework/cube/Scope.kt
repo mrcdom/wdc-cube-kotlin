@@ -78,8 +78,6 @@ abstract class Scope {
 
     private val events = mutableMapOf<Int, ScopeEvent>()
 
-    private var syncScope: ((Map<String, Any?>) -> Unit)? = null
-
     /** The tick of the last change no field saw ([changed]): a view that wrote before it writes the whole scope again. */
     @Volatile
     private var changedWholeAt: Long = 0L
@@ -188,6 +186,13 @@ abstract class Scope {
 
     private fun <E : ScopeEvent> declare(event: E): E {
         check(event.code !in events) { "${this::class.simpleName}: event code ${event.code} is declared twice" }
+        if (event !is FieldEvent<*>) {
+            val fieldNames = fields.filter { it.param != null }.map { it.name }
+            val taken = event.formParams.firstOrNull { it.name in fieldNames }
+            check(taken == null) {
+                "${this::class.simpleName}: the value ${taken?.name} of event ${event.code} is a form field"
+            }
+        }
         events[event.code] = event
         return event
     }
@@ -202,15 +207,136 @@ abstract class Scope {
         event.dispatch(formData)
     }
 
-    /** What to copy into the scope from the form data a remote view sends before each event (what the user typed). */
-    fun onSync(syncScope: (Map<String, Any?>) -> Unit) {
-        this.syncScope = syncScope
+    /**
+     * Takes from the form data a remote view sends before its events the values of the fields that go with the next
+     * event ([field]): each one the form data holds is [input], as the user typed it. A live field ([liveField]) goes
+     * as its own event and is not read here. Every value is checked before any is taken: a name that is neither a
+     * field of the form nor a value one of the scope's events reads, or a value that does not convert, is the client's
+     * mistake ([ClientInputException]), and none of the form data is taken.
+     */
+    suspend fun sync(formData: Map<String, Any?>) {
+        if (formData.isEmpty()) return
+        for (name in formData.keys) {
+            if (name !in formNames) {
+                throw ClientInputException(
+                    "${this::class.simpleName}: form value '$name' is no field of the form, nor a value of an event"
+                )
+            }
+        }
+        val typed = fields.filter { it.param != null && !it.live && it.name in formData }.map { it.typedIn(formData) }
+        for (input in typed) input()
     }
 
-    /** Copies the form data a remote view sent into the scope ([onSync]). */
-    fun sync(formData: Map<String, Any?>) {
-        syncScope?.invoke(formData)
+    /** The names a remote view's form data may hold: the form's fields, and the values the events read. */
+    private val formNames: Set<String> by lazy {
+        fields.filter { it.param != null }.mapTo(HashSet()) { it.name } +
+            events.values.flatMap { event -> event.formParams.map { it.name } }
     }
+
+    // :: The fields of a form
+
+    /**
+     * A field of a form that goes with the page's next event:
+     * `var street: String? by field(FormParam.asString("street"), "")`. The view keeps what the user types, and it goes
+     * in the form data of the page's next event, of any of its views, with no message of its own; the host takes it
+     * before it runs that event ([sync]). For what matters only when the form is used (a save). Its form data name
+     * ([FormParam.name]) is the property's own name. A ciphered one ([FormParam.ciphered], a password) is no field: the
+     * field's value is part of its scope, which goes to the client whole the first time and after a reconnection, so a
+     * secret goes as the value of the event that uses it. A field holds a text, a number, a boolean or an enum: the
+     * files the user chose and a list's order are an event's values, and a field refuses them.
+     *
+     * Read and set as any [prop]. What the user typed is held without a repaint (the view shows it already) and outside
+     * any navigation's journal; what the presenter sets afterwards (a value normalized as it was typed) goes out as any
+     * change, and a value equal to what the user typed does not go out. The presenter reacts to it only where it has
+     * something to do (in an [AbstractPresenter], `scope.onInput(scope::street) { … }`); a local view writes it with
+     * [input].
+     */
+    protected fun <T> field(
+        param: FormParam<T>,
+        initial: T,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = formField(param, initial, code = null)
+
+    /**
+     * A field of a form that goes at once, as an event its view fires without the user, with [code] and the value:
+     * `var postalCode: String? by liveField(5, FormParam.asString("postalCode"), "")`. On the wire it is a silent event
+     * ([ScopeEvent.silent]): the page does not show itself busy, and the code is unique in the scope, as any event's.
+     * For what the presenter follows as it is typed (a lookup, a total, a Save to enable). Otherwise as [field].
+     */
+    protected fun <T> liveField(
+        code: Int,
+        param: FormParam<T>,
+        initial: T,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = formField(param, initial, code)
+
+    private fun <T> formField(
+        param: FormParam<T>,
+        initial: T,
+        code: Int?,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = PropertyDelegateProvider { scope, property ->
+        val name = "${scope::class.simpleName}.${property.name}"
+        // the form data and the view's state hold it under one name; "p." names an event's value
+        require(param.name == property.name) {
+            "$name: a form field goes in the form data under its own name, ${property.name}, not ${param.name}"
+        }
+        require(!param.ciphered) {
+            "$name: a ciphered value is no field: it goes back whole with its scope; a secret is an event's value"
+        }
+        require(param.fitsAField) { "$name: a form field holds a text, a number, a boolean or an enum" }
+        require(scope.events.values.none { event -> event.formParams.any { it.name == param.name } }) {
+            "$name: an event already reads a value named ${param.name}"
+        }
+        val field = Field(scope, property.name, initial, sent = true, param = param, liveCode = code)
+        scope.fields += field
+        if (code != null) scope.declare(FieldEvent(scope, code, param) { field.input(it) })
+        field
+    }
+
+    /**
+     * What the user typed in [property], a form field of this scope ([field], [liveField]), as a local view writes it
+     * (one that runs beside its presenter): in a turn of the application's actions, the value is held without a
+     * repaint and, when it changed, the presenter's reaction runs, as an action of its own. A remote view writes it
+     * through its generated emitter.
+     *
+     * Since nothing is repainted, and the write waits for its turn, a local view keeps its own text for the field, as
+     * with [setSilently], and draws from it; it takes the scope's value again when the presenter changes it:
+     *
+     * ```kotlin
+     * onValueChange = { street = it; launch { scope.input(scope::street, it) } } // street: the view's own text
+     * ```
+     *
+     * @throws IllegalArgumentException if [property] is no form field of this scope
+     */
+    suspend fun <T> input(property: KMutableProperty0<T>, value: T) {
+        @Suppress("UNCHECKED_CAST")
+        (formFieldOf(property) as Field<T>).input(value)
+    }
+
+    /**
+     * Binds [reaction] to [property], a form field of this scope, once; answers what lets go of it. The presenter's
+     * guard wraps it ([AbstractPresenter]).
+     */
+    internal fun <T> bindInput(property: KMutableProperty0<T>, reaction: suspend (T) -> Unit): () -> Unit {
+        @Suppress("UNCHECKED_CAST")
+        val field = formFieldOf(property) as Field<T>
+        check(field.reaction == null) { "${this::class.simpleName}.${property.name}: a reaction is bound already" }
+        field.reaction = reaction
+        return { if (field.reaction === reaction) field.reaction = null }
+    }
+
+    private fun formFieldOf(property: KProperty0<*>): Field<*> {
+        val field = fieldOf(property)
+        require(field.param != null) {
+            "${this::class.simpleName}.${property.name} is no form field: declare it with field() or liveField()"
+        }
+        return field
+    }
+
+    /**
+     * The form fields this scope declares, in declaration order, each with its name and, for a live one, the code of
+     * its event: for the JVM tools that describe a scope.
+     */
+    internal fun declaredFormFields(): List<Pair<String, Int?>> =
+        fields.filter { it.param != null }.map { it.name to it.liveCode }
 
     // :: Who is told of a change
 
@@ -393,7 +519,18 @@ abstract class Scope {
         val kept: Boolean = false,
         /** It empties once the download it holds is fetched ([downloadProp]). */
         val download: Boolean = false,
+        /** The form data name and the conversion of a form field ([field], [liveField]); `null` for any other. */
+        val param: FormParam<T>? = null,
+        /** The code of the event a form field that goes at once goes as ([liveField]); `null` for any other. */
+        val liveCode: Int? = null,
     ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
+
+        /** A form field that goes at once, as an event of its own ([liveField]). */
+        val live: Boolean get() = liveCode != null
+
+        /** What the presenter does when the user changes a form field; `null` while none is bound. */
+        @Volatile
+        var reaction: (suspend (T) -> Unit)? = null
 
         @Volatile
         var value: T = frozen(checked(initial))
@@ -464,6 +601,25 @@ abstract class Scope {
         fun setSilently(value: T) {
             val next = frozen(checked(value))
             this.value = next
+        }
+
+        /** What the user typed in a form field, in a turn of the application's actions ([Scope.input]). */
+        suspend fun input(value: T) {
+            val app = owner.app
+            if (app == null) take(value) else app.runAction { take(value) }
+        }
+
+        /** The value [formData] holds for this form field, converted, and what inputs it. */
+        fun typedIn(formData: Map<String, Any?>): suspend () -> Unit {
+            val value = param!!.read(formData, owner.app)
+            return { input(value) }
+        }
+
+        /** Held without a repaint and, when it changed, the reaction runs (guarded by the presenter that bound it). */
+        private suspend fun take(value: T) {
+            if (this.value == value) return
+            setSilently(value)
+            reaction?.invoke(value)
         }
 
         /** Gives the field a value it had; like a set, it asks for a repaint only when that differs from the current. */

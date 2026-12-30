@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -200,6 +201,22 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         val body: suspend (T, U, V) -> Unit = { first, second, third -> guard { fn(first, second, third) } }
         bindBody(body)
         unbindOnRelease { unbindBody(body) }
+    }
+
+    /**
+     * What the presenter does when the user changes [property], a form field of this scope ([Scope.field],
+     * [Scope.liveField]), once: `scope.onInput(scope::postalCode) { onPostalCode(it) }`. It runs guarded, as an
+     * event's body, and only when the value changed. A field the presenter has nothing to do with needs none: it holds
+     * what the user typed, for the presenter to read when it needs it (a save). A released presenter lets go of the
+     * reactions it bound on its own scope, as of its events.
+     *
+     * @throws IllegalArgumentException if [property] is no form field of this scope
+     * @throws IllegalStateException if one is bound already
+     */
+    protected fun <T> Scope.onInput(property: KMutableProperty0<T>, fn: suspend (T) -> Unit) {
+        val body: suspend (T) -> Unit = { guard { fn(it) } }
+        val unbind = bindInput(property, body)
+        if (this === scope) unbinders += unbind
     }
 
     /**

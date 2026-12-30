@@ -157,5 +157,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) | A scope's enum keeps its constants in the view contract | Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md); amended by [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) |
 | [0150](0150-a-catalogs-language-is-found-by-its-tag-or-matched.md) | A catalog's language is found by its tag, or matched to one | Accepted |
 | [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) | A list's order is typed terms, from the address to the criteria | Accepted; amends [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) |
+| [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) | A form field is one declaration of the scope | Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) |
+| [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) | A field's writer keeps the view's state of the field | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

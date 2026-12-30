@@ -76,7 +76,7 @@ sequenceDiagram
 | **instance number** | `0` for the browser view; every other view of a session gets the next number of a per-session counter that starts at `1`. |
 | **browser view** | The page's top view: classId `7b32e816a191`, vsid `7b32e816a191:0`. |
 | **connection key** | The AES-256 key one socket agrees on in its handshake (§6). |
-| **form data** | What the user typed, sent under a view's vsid. An event's arguments are named `p.<name>` (`p.path`, `p.quantity`, `p.password`). |
+| **form data** | What the user typed, sent under a view's vsid. An event's arguments are named `p.<name>` (`p.path`, `p.quantity`, `p.password`); a field of the scope's form goes under the field's own name (`street`). |
 | **`"#"`** | The first field of every scope on the wire: its vsid. |
 | **`"~"`** | `"~": true`, right after `"#"`, marks a scope as a patch (§11.2). |
 
@@ -266,7 +266,7 @@ The dispatcher keeps one endpoint per route: the session id, the current connect
 
 **Messages of one session are handled one at a time.** A message and its answer hold the session's message lock; no handshake, session start or other message of the session comes between. Only the flush passes, to show what the events of the message change while they run (§9.1).
 
-**What the client gets wrong is discarded, not failed on** ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). The host writes a warning in its log, shows the user no alert, and the session goes on. This covers the malformed messages of §8.2, an event item that is not `"<vsid>:<integer>"`, form data that is not an object, an event code the scope does not declare or no presenter bound, a form value that does not convert, and a ciphered value that does not decipher. For a form value or an event the view could not take, the host sends the view whole again, as it has it. An error alert is left for what fails on the host (§10.2).
+**What the client gets wrong is discarded, not failed on** ([ADR 0026](adr/0026-what-a-remote-client-gets-wrong-is-discarded.md)). The host writes a warning in its log, shows the user no alert, and the session goes on. This covers the malformed messages of §8.2, an event item that is not `"<vsid>:<integer>"`, form data that is not an object, an event code the scope does not declare or no presenter bound, a form value that does not convert, a name in a view's form data that is neither a field of its form nor a value one of its events reads, and a ciphered value that does not decipher. For a form value or an event the view could not take, the host sends the view whole again, as it has it. An error alert is left for what fails on the host (§10.2).
 
 **A socket closes.** If the closing connection is not the current one (a newer one replaced it: the reload or reconnection case), the close is ignored. Otherwise the endpoint is removed, in one step with the check, and the session lets go of this connection only (one a reconnection attached meanwhile stays). A session that does not outlive its connection then gets at most 30 s more to wait for its client (§16.2).
 
@@ -300,11 +300,13 @@ Every message is one JSON object. The fields:
 | `requestId` | whole number, `0` to 2^53−1 (`-1` only in a handshake) | always | The request's id, growing. A page numbers its requests from `0` when it loads. The host runs a request once: a message whose `requestId` is not above the last one it ran (§15.3) is not run, and gets no answer of its own. |
 | `protocol`, `appId`, `clientKey`, `path`, `newPage` | number, string, string, string, boolean | handshake only | §6.1. |
 | `event` | array of strings | requests | Items `"<vsid>:<eventCode>"`. The same item more than once in a message runs once. Items run in the order they first appear. |
-| `"<vsid>"` | object | requests | That view's form data, copied into its scope before the events of the same message run (`Scope.sync`). Form data for a vsid the host does not know is ignored. |
+| `"<vsid>"` | object | requests | That view's form data: the values its events read, and the fields of its form that go with the next event, which the host takes into the scope before the events of the same message run (`Scope.sync`). Form data for a vsid the host does not know is ignored. |
 | `storage` | object | the first message after each handshake, when the page keeps anything | What the page keeps, by scope (§14). Never in the handshake. |
 | `locale` | object | the first message after each handshake, and the next one after it changes; optional | The client's language and time zone: `{"language": "pt-BR", "timeZone": "America/Sao_Paulo"}`, a BCP 47 tag and an IANA zone or an offset (`-03:00`). A value the client does not know is left out, and so is the field when it knows neither. The host gives them to the application before anything else in the message runs; a value told alone changes that one. They are the client's input, for what it is shown, never for what it may do. Never in the handshake. |
 
 **Form data.** Event arguments go under `p.<name>`, as the event declares them (`eventOf(2, FormParam.asInt("p.quantity"))`). A form value the scope declares ciphered (`FormParam.ciphered("p.password")`) is ciphered by the client (§6.3), and the host deciphers it as the event's argument (`CubeApplication.decipherClientValue`): it is never kept in a scope. In the WDC Store, the login's password is the only one. The clients set such a value with `setSecretFormField`.
+
+**The fields of a form** ([ADR 0152](adr/0152-a-form-field-is-one-declaration-of-the-scope.md)). A field the scope declares with `field(FormParam.asString("street"), "")` goes in its view's form data under its own name, with the page's next request, of any of its views (the browser's keep-alive included, which then carries it and has it taken): the host takes it, as the user typed it, before it runs the events of that message, and draws nothing of it (the client shows it already). A field declared with `liveField(5, …)` goes at once, as a silent event of its own (code `5`, §16.4) with the value under the field's name. What the presenter writes back that differs from what was typed goes out as any change, and a value equal to it does not. A view's form data is taken whole or not at all: a name that is neither a field of the view's form nor a value one of its events reads, or a value that does not convert, is the client's mistake (§7.2), none of it is taken, and none of that view's events in the same message runs (they would read the values from before); the other views of the message go on. A secret is never a field: it goes as the value of the event that uses it. Each client's writer keeps its own copy of the view's scope with the value it sends ([ADR 0153](adr/0153-a-fields-writer-keeps-the-views-state-of-the-field.md)), so the view shows what was typed. The host has it once it arrives: a live field after its round trip, a kept field with the next request.
 
 **Merged requests.** A bridge merges every request that waits into one message: the `event` arrays are concatenated, the form data of each vsid is merged, and `requestId` is the last request's.
 
@@ -691,7 +693,7 @@ A socket that sends no handshake within 10 s is closed with `1008` (§7.2): an o
 
 ### 16.4 The busy flag
 
-A bridge sets `submitting` on its copy of the browser view's scope while a request of the user's waits: it turns on 200 ms after the request goes out, and off when the answer is drawn or 15 s later at the latest. It stays off for the browser view's own events and for an event sent with `submitSilent` (a silent event, which the WDC Store's generated contract sends this way), and is on while a navigation is held for its pending loads (§9.3).
+A bridge sets `submitting` on its copy of the browser view's scope while a request of the user's waits: it turns on 200 ms after the request goes out, and off when the answer is drawn or 15 s later at the latest. It stays off for the browser view's own events and for an event sent with `submitSilent` (a silent event, or a field of a form that goes at once, which the generated contract sends this way), and is on while a navigation is held for its pending loads (§9.3).
 
 ---
 

@@ -131,7 +131,9 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     internal val channel: RequestChannel
     internal val reconnect: ReconnectController
 
-    private var formMap: dynamic = js("({})")
+    /** The form data of each view for the next request, by vsid. */
+    internal var formMap: dynamic = js("({})")
+        private set
     private var hashListener: ((dynamic) -> Unit)? = null
 
     /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
@@ -379,6 +381,19 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
         if (channel.down) return
         formDataOf(vsid)[fieldName] = fieldValue
+    }
+
+    /**
+     * What the user typed in a field of [vsid]'s form (a generated emitter's writer): the value goes in the view's form
+     * data and the view's scope holds it, both under the field's name ([name]), so the view shows what was typed and
+     * a value the host writes back is a change it sees; `null` takes it out of the scope. While the page is not
+     * connected neither is kept ([submit]).
+     */
+    fun setField(vsid: String, name: String, value: Any?) {
+        if (channel.down) return
+        formDataOf(vsid)[name] = value
+        val binding = viewMap[vsid] ?: return
+        if (value == null) binding.remove(name) else binding.set(name, value)
     }
 
     /**

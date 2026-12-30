@@ -47,7 +47,8 @@ object DeclaredEvents {
             }
             type = type.superclass
         }
-        return scope.declaredEvents().associate { event ->
+        // a live form field's event is the field's, named by it: [DeclaredFields]
+        return scope.declaredEvents().filter { it !is FieldEvent<*> }.associate { event ->
             val field = fieldOf[event]
                 ?: throw IllegalStateException("${scopeClass.simpleName}: event code ${event.code} is held by no property")
             event.code to Declared(
@@ -95,5 +96,30 @@ object DeclaredProps {
      */
     fun of(scopeClass: Class<out Scope>): List<Declared> = byClass.computeIfAbsent(scopeClass) { type ->
         DeclaredEvents.make(type).declaredProps().map { (name, sent, scopes) -> Declared(name, sent, scopes) }
+    }
+}
+
+/**
+ * The fields of a form a scope class declares ([Scope.field], [Scope.liveField]), for whoever generates the clients'
+ * side of the contract: each one's name (its form data name too) and, for a live one, the code of the event it goes
+ * as. A live field's event is here, not among [DeclaredEvents]. A JVM tool, as [DeclaredEvents].
+ */
+object DeclaredFields {
+
+    /** One declared form field: its [name], and the [code] of its event when it goes at once (`null` otherwise). */
+    data class Declared(val name: String, val code: Int?) {
+        /** Whether it goes at once, as a silent event of its own. */
+        val live: Boolean get() = code != null
+    }
+
+    private val byClass = ConcurrentHashMap<Class<*>, List<Declared>>()
+
+    /**
+     * The form fields [scopeClass] declares, in declaration order (a superclass's first).
+     *
+     * @throws IllegalStateException if the scope cannot be made with no arguments
+     */
+    fun of(scopeClass: Class<out Scope>): List<Declared> = byClass.computeIfAbsent(scopeClass) { type ->
+        DeclaredEvents.make(type).declaredFormFields().map { (name, code) -> Declared(name, code) }
     }
 }

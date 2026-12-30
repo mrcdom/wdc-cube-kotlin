@@ -265,7 +265,7 @@ public class br/com/wdc/framework/cube/remote/RemoteViewImpl {
 	public final fun release ()V
 	public final fun resend ()V
 	public fun submit (IILjava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun syncClientToServer (Ljava/util/Map;)V
+	public final fun syncClientToServer (Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun update ()V
 	public fun writeScope (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)Z
 }

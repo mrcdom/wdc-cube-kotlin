@@ -13,6 +13,11 @@ class FormParam<T> private constructor(
     val name: String,
     /** Whether the client ciphers the value with the key of its connection ([ciphered]). */
     val ciphered: Boolean,
+    /**
+     * Whether a form field may hold it ([Scope.field]): not the files the user chose ([files], [file]) nor a list's
+     * order ([asSort]), which a view's state does not carry as its writer sends them.
+     */
+    internal val fitsAField: Boolean = true,
     private val decode: (app: CubeApplication?, value: Any?) -> T,
 ) {
 
@@ -49,10 +54,12 @@ class FormParam<T> private constructor(
          * The files the user chose in one gesture, as the client tells them ([ChosenFile]): a list of
          * `{"id", "name", "size", "type"}`. The content stays with the client until a presenter reads it.
          */
-        fun files(name: String): FormParam<List<ChosenFile>> = of(name, ::chosenFiles)
+        fun files(name: String): FormParam<List<ChosenFile>> = FormParam(name, false, false) { _, value ->
+            chosenFiles(value)
+        }
 
         /** One file the user chose ([files]); a list with more than one does not convert. */
-        fun file(name: String): FormParam<ChosenFile> = of(name) { value ->
+        fun file(name: String): FormParam<ChosenFile> = FormParam(name, false, false) { _, value ->
             val files = chosenFiles(value)
             require(files.size == 1) { "one file expected, ${files.size} sent" }
             files[0]
@@ -98,12 +105,15 @@ class FormParam<T> private constructor(
             asSort(name, enumValues<F>().asList())
 
         /** [asSort] over [fields]. */
-        fun <F : Enum<F>> asSort(name: String, fields: List<F>): FormParam<List<SortTerm<F>>> = of(name) { value ->
+        fun <F : Enum<F>> asSort(name: String, fields: List<F>): FormParam<List<SortTerm<F>>> =
+            FormParam(name, false, false) { _, value -> sortTerms(value, fields) }
+
+        private fun <F : Enum<F>> sortTerms(value: Any?, fields: List<F>): List<SortTerm<F>> {
             val text = CoerceUtils.asString(value)
-            if (text.isNullOrEmpty()) return@of emptyList()
+            if (text.isNullOrEmpty()) return emptyList()
             val parts = text.split(',')
             require(parts.size <= MAX_SORT_TERMS) { "${parts.size} terms, more than $MAX_SORT_TERMS" }
-            parts.map { part ->
+            return parts.map { part ->
                 SortTerm.ofWire(part, fields) ?: throw IllegalArgumentException("'$part' is no term of the order")
             }
         }

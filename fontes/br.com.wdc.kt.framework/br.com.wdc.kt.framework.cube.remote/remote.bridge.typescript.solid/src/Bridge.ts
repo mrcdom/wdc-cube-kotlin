@@ -82,6 +82,14 @@ const publicApp = new (class {
     return coordinator().submitSilent(vsid, eventId)
   }
 
+  /**
+   * What the user typed in a field of a view's form (the generated emitters' writers call it): it goes in the form data
+   * and the view's scope holds it, so a view binds the field directly (`value={scope.street}`).
+   */
+  setField(vsid: string, name: string, value: unknown) {
+    coordinator().setField(vsid, name, value)
+  }
+
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */
   setSecretFormField(vsid: string, fieldName: string, fieldValue: string) {
     coordinator().setSecretFormField(vsid, fieldName, fieldValue)

@@ -5,6 +5,7 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.DeclaredEvents
+import br.com.wdc.framework.cube.DeclaredFields
 import br.com.wdc.framework.cube.DeclaredProps
 import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.Scope
@@ -37,6 +38,10 @@ import kotlin.streams.toList
  * - one sender per event, named after its property and typed by it (`EventOf<Int?>`), that sets the form data the
  *   event reads (ciphered where the scope says so, `FormParam.ciphered`) and submits its code, silently where the scope
  *   says so (`ScopeEvent.silent`). The code and the names are written in it, so a view never names them;
+ * - one writer per field of a form (`Scope.field`, `Scope.liveField`), named after its property, after the events: it
+ *   keeps the value in the form data and in the view's state of the field (`setField`), so the view shows what was
+ *   typed and a value the host writes back is a change it sees; a live one also submits its code, silently. A field
+ *   holds a text, a number, a boolean or an enum, whose value the state carries as the writer sends it;
  * - its `CLASS_ID`, under which a view registers; in TypeScript the emitter also declares its scope's state
  *   (`declare readonly state: CartState`, a type with no value), so that registering and binding a view by its emitter
  *   gives it both.
@@ -230,7 +235,18 @@ object GenerateViewContract {
         val argument: String get() = formName.substringAfterLast('.')
     }
 
-    data class EventDef(val property: String, val code: Int, val params: List<WireParam>, val silent: Boolean) {
+    /**
+     * One event, or the writer of a field of a form ([field]): a live one submits its code silently, one that goes with
+     * the next event ([keeps]) submits nothing.
+     */
+    data class EventDef(
+        val property: String,
+        val code: Int,
+        val params: List<WireParam>,
+        val silent: Boolean,
+        val field: Boolean = false,
+        val keeps: Boolean = false,
+    ) {
         /** The bridge's call that fires it: a silent event is not the user's ([br.com.wdc.framework.cube.ScopeEvent.silent]). */
         val submit: String get() = if (silent) "submitSilent" else "submit"
     }
@@ -327,6 +343,9 @@ object GenerateViewContract {
 
             private const val BROWSER_CLASS_ID = BrowserScope.CLASS_ID
 
+            /** What a field's writer may not be named: the emitters' own members, and the names their bodies use. */
+            private val WRITER_RESERVED = setOf("state", "view", "constructor", "vsid", "bridge")
+
             private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
             /** Words no constant may be: reserved in TypeScript or Kotlin, or a member the generated code declares. */
@@ -378,7 +397,23 @@ object GenerateViewContract {
                         WireParam(name, wire, name in declared.ciphered, arguments[i].isMarkedNullable)
                     }, declared.silent)
                 }
-                return ScopeDef(type, classId, fields, events)
+                // the writers of the form's fields, after the events, in the order the scope declares them
+                val writers = DeclaredFields.of(type.java).map { declared ->
+                    val where = "${type.simpleName}.${declared.name}"
+                    check(declared.name !in WRITER_RESERVED) { "$where: a form field may not be named so" }
+                    val kType = properties.getValue(declared.name).returnType
+                    val wire = wireOf(kType, where, message)
+                    // the writer keeps the view's state of the field with the value it sends: the same only for these
+                    check(wire is Scalar || wire is EnumRef) {
+                        "$where: a form field holds a text, a number, a boolean or an enum"
+                    }
+                    val value = WireParam(declared.name, wire, ciphered = false, nullable = kType.isMarkedNullable)
+                    EventDef(
+                        declared.name, declared.code ?: 0, listOf(value),
+                        silent = declared.live, field = true, keeps = !declared.live,
+                    )
+                }
+                return ScopeDef(type, classId, fields, events + writers)
             }
 
             private fun classIdOf(type: Class<*>): String? {
@@ -599,15 +634,22 @@ object GenerateViewContract {
                     body.append('\n')
                     doc(body, "  ", docs.of(scope.type, event.property))
                     val arguments = event.params.joinToString(", ") {
-                        "${it.argument}: ${paramType(it, here, imports)}"
+                        // a field's writer clears it with null
+                        val none = if (event.field && it.nullable && it.type is Scalar) " | null" else ""
+                        "${it.argument}: ${paramType(it, here, imports)}$none"
                     }
                     body.append("  readonly ${event.property} = ($arguments): void => {\n")
                     body.append("    const { vsid } = this.view\n")
                     for (param in event.params) {
-                        val set = if (param.ciphered) "setSecretFormField" else "setFormField"
+                        // a field's writer keeps the view's state of it too
+                        val set = when {
+                            event.field -> "setField"
+                            param.ciphered -> "setSecretFormField"
+                            else -> "setFormField"
+                        }
                         body.append("    bridge.$set(vsid, '${param.formName}', ${formValue(param)})\n")
                     }
-                    body.append("    bridge.${event.submit}(vsid, ${event.code})\n")
+                    if (!event.keeps) body.append("    bridge.${event.submit}(vsid, ${event.code})\n")
                     body.append("  }\n")
                 }
                 body.append("}\n")
@@ -754,13 +796,24 @@ object GenerateViewContract {
                     doc(body, "    ", docs.of(scope.type, event.property))
                     val files = event.params.any { it.type == FileRef || it.type == ListOf(FileRef) }
                     if (files) imports += "org.w3c.files.Blob"
-                    val arguments = event.params.joinToString(", ") { "${it.argument}: ${paramType(it, pkg, imports)}" }
+                    val arguments = event.params.joinToString(", ") {
+                        // a field's writer clears it with null
+                        val none = if (event.field && it.nullable && it.type is Scalar) "?" else ""
+                        "${it.argument}: ${paramType(it, pkg, imports)}$none"
+                    }
                     body.append("    fun ${event.property}($arguments) {\n")
                     for (param in event.params) {
-                        val set = if (param.ciphered) "setSecretFormField" else "setFormField"
+                        // a field's writer keeps the view's state of it too
+                        val set = when {
+                            event.field -> "setField"
+                            param.ciphered -> "setSecretFormField"
+                            else -> "setFormField"
+                        }
+                        val maybe = if (event.field && param.nullable) "?" else ""
                         val value = when (val type = param.type) {
                             // a Kotlin/JS Long is an object, not a JS number: it goes as one
-                            is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}.toDouble()" else param.argument
+                            is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}$maybe.toDouble()"
+                            else param.argument
                             // an enum goes as its constant's name
                             is EnumRef -> if (param.nullable) "${param.argument}?.name" else "${param.argument}.name"
                             // an order goes as its terms' names, comma-separated, as FormParam.asSort reads it
@@ -772,7 +825,7 @@ object GenerateViewContract {
                         }
                         body.append("        bridge.$set(vsid, \"${param.formName}\", $value)\n")
                     }
-                    body.append("        bridge.${event.submit}(vsid, ${event.code})\n")
+                    if (!event.keeps) body.append("        bridge.${event.submit}(vsid, ${event.code})\n")
                     body.append("    }\n")
                 }
                 body.append("}\n\n")

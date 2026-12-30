@@ -428,6 +428,17 @@ export class ScopeCoordinator {
   }
 
   /**
+   * What the user typed in a field of a view's form (a generated emitter's writer): the value goes in the view's form
+   * data and the view's scope holds it, both under the field's name, so the view shows what was typed and a value the
+   * host writes back is a change it sees. While the page is not connected neither is kept (see {@link submit}).
+   */
+  setField(vsid: string, name: string, value: unknown) {
+    if (this.contextExchanger.down) return
+    this.setFormField(vsid, name, value)
+    this.viewMap.get(vsid)?.setField(name, value)
+  }
+
+  /**
    * Sets a secret form field of a view (a password) for the next request: it travels ciphered with the session's key,
    * when its request goes out, with the key of that socket. While the page is not connected, none is kept.
    */

@@ -99,6 +99,7 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
     final fun onFileProgress(kotlin/Function1<br.com.wdc.framework.cube.remote.bridge/FileProgress, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.onFileProgress|onFileProgress(kotlin.Function1<br.com.wdc.framework.cube.remote.bridge.FileProgress,kotlin.Unit>){}[0]
     final fun saveDownload(br.com.wdc.framework.cube.remote.bridge/RemoteScope?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.saveDownload|saveDownload(br.com.wdc.framework.cube.remote.bridge.RemoteScope?){}[0]
     final fun scopeOf(kotlin/String): br.com.wdc.framework.cube.remote.bridge/RemoteScope // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.scopeOf|scopeOf(kotlin.String){}[0]
+    final fun setField(kotlin/String, kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setField|setField(kotlin.String;kotlin.String;kotlin.Any?){}[0]
     final fun setFormField(kotlin/String, kotlin/String, kotlin/Any?) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setFormField|setFormField(kotlin.String;kotlin.String;kotlin.Any?){}[0]
     final fun setSecretFormField(kotlin/String, kotlin/String, kotlin/String) // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.setSecretFormField|setSecretFormField(kotlin.String;kotlin.String;kotlin.String){}[0]
     final fun start() // br.com.wdc.framework.cube.remote.bridge/RemoteBridge.start|start(){}[0]

@@ -214,14 +214,6 @@ class ActionTest {
         assertEquals(emptyList(), presenter.removed)
     }
 
-    @Test
-    fun sync_copiesWhatTheViewSent_beforeTheEvent() = runTest {
-        val presenter = ShopPresenter(App())
-        presenter.scope.onSync { presenter.scope.count = (it["count"] as String).toInt() }
-        presenter.scope.sync(mapOf("count" to "4"))
-        assertEquals(4, presenter.scope.count)
-    }
-
     private class SlowPresenter(app: App) : AbstractCubePresenter<App, ShopScope>(app, ShopScope()) {
         val log = mutableListOf<String>()
         val network = CompletableDeferred<Unit>()

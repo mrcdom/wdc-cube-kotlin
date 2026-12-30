@@ -40,7 +40,9 @@ import org.junit.jupiter.api.TestFactory
  * shows the client's language and time zone in `locale`. Events `4`
  * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
  * tab `moved` goes on to `there`. Event `9` goes to the tab `p.tab` in the place of the entries under the place
- * `record`, whose child is `dialog`; the place `other` is beside `record`. No event goes to those three.
+ * `record`, whose child is `dialog`; the place `other` is beside `record`. No event goes to those three. The form
+ * field `note` goes with the next event, and event `11` copies it into `saved`; the form field `amount` goes at once,
+ * as event `10`, kept at most 100, and `doubled` follows it.
  */
 internal class ConformanceApplication(id: String, private val hosting: RemoteHosting<ConformanceApplication>) :
     CubeApplication(listOf(ROOT, RECORD, DIALOG, OTHER)), RemoteApplication {
@@ -91,6 +93,15 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
         val onReadHead = eventOf(7, FormParam.file("p.file"))
         val onOfferDownload = event(8)
         val onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"))
+
+        /** A field of the form that goes with the next event; event `11` copies it into [saved]. */
+        var note: String? by field(FormParam.asString("note"), null)
+        var saved: String? by prop(null)
+        val onSaveNote = event(11)
+
+        /** A field of the form that goes at once, as event `10`: kept at most 100, and [doubled] follows it. */
+        var amount: Int? by liveField(10, FormParam.asInt("amount"), null)
+        var doubled: Int? by prop(null)
     }
 
     class RowScope : Scope() {
@@ -123,6 +134,11 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
                 reads.start { shown(file, call, "^") }
             }
             scope.onOfferDownload.bind { scope.download = Download.of("hello.txt", "text/plain", "hello".encodeToByteArray()) }
+            scope.onSaveNote.bind { scope.saved = scope.note }
+            scope.onInput(scope::amount) { amount ->
+                scope.amount = amount?.coerceAtMost(100)
+                scope.doubled = scope.amount?.let { it * 2 }
+            }
         }
 
         /** The files read, as `files` shows them. */

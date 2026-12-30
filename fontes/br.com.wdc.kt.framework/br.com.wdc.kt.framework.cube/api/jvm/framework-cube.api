@@ -22,6 +22,7 @@ public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/f
 	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
 	public final fun isReleased ()Z
 	protected fun onActionFailure (Ljava/lang/Exception;)V
+	protected final fun onInput (Lbr/com/wdc/framework/cube/Scope;Lkotlin/reflect/KMutableProperty0;Lkotlin/jvm/functions/Function2;)V
 	public fun release ()V
 	protected final fun releaseChild (Lbr/com/wdc/framework/cube/ChildPresenter;)V
 }
@@ -329,6 +330,25 @@ public final class br/com/wdc/framework/cube/DeclaredEvents$Declared {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/cube/DeclaredFields {
+	public static final field INSTANCE Lbr/com/wdc/framework/cube/DeclaredFields;
+	public final fun of (Ljava/lang/Class;)Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/cube/DeclaredFields$Declared {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;)Lbr/com/wdc/framework/cube/DeclaredFields$Declared;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/cube/DeclaredFields$Declared;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/DeclaredFields$Declared;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/Integer;
+	public final fun getLive ()Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/cube/DeclaredProps {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/DeclaredProps;
 	public final fun of (Ljava/lang/Class;)Ljava/util/List;
@@ -481,15 +501,17 @@ public abstract class br/com/wdc/framework/cube/Scope {
 	public static synthetic fun eventOf2$default (Lbr/com/wdc/framework/cube/Scope;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;ZILjava/lang/Object;)Lbr/com/wdc/framework/cube/EventOf2;
 	protected final fun eventOf3 (ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Z)Lbr/com/wdc/framework/cube/EventOf3;
 	public static synthetic fun eventOf3$default (Lbr/com/wdc/framework/cube/Scope;ILbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;Lbr/com/wdc/framework/cube/FormParam;ZILjava/lang/Object;)Lbr/com/wdc/framework/cube/EventOf3;
+	protected final fun field (Lbr/com/wdc/framework/cube/FormParam;Ljava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	public final fun input (Lkotlin/reflect/KMutableProperty0;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun keptProp (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
 	public static synthetic fun keptProp$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
-	public final fun onSync (Lkotlin/jvm/functions/Function1;)V
+	protected final fun liveField (ILbr/com/wdc/framework/cube/FormParam;Ljava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun prop (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
 	public static synthetic fun prop$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun scopes ()Lkotlin/properties/PropertyDelegateProvider;
 	public final fun setSilently (Lkotlin/reflect/KMutableProperty0;Ljava/lang/Object;)V
 	public final fun setUpdater (Lkotlin/jvm/functions/Function0;)V
-	public final fun sync (Ljava/util/Map;)V
+	public final fun sync (Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun toJson (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun toJson$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
 	public final fun touch (Lkotlin/reflect/KProperty0;)V
