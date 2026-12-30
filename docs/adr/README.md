@@ -149,5 +149,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted |
 | [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day, a wall-clock time and a time of day as they are | Accepted |
 | [0143](0143-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
+| [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

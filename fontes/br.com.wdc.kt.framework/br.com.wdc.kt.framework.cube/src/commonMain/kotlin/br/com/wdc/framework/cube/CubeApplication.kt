@@ -625,9 +625,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         this.host = host
     }
 
-    /** The next address published takes the place of the history's current entry; see [replaceHistoryEntry]. */
+    /** What the next address published does to the history, `null` for a new entry: see [replaceHistoryEntry]. */
     @Volatile
-    private var historyReplace = false
+    private var historyReplace: HistoryReplace? = null
 
     /**
      * The next address the application publishes takes the place of the current entry of the history, instead of
@@ -636,18 +636,40 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * end of the action or of the navigation, a redirect inside it included. Where the host keeps no history, nothing.
      */
     fun replaceHistoryEntry() {
-        historyReplace = true
+        historyReplace = HistoryReplace.CURRENT
     }
 
     /**
-     * Whether the address being published takes the place of the current entry ([replaceHistoryEntry]), and forgets
-     * it: the host's [updateHistory] asks once per publication, whether the address changed or not.
+     * [replaceHistoryEntry], and the next address takes the place of the entries just before the current one whose
+     * place is under [upTo] too (`place in upTo`): an action that ends a place with entries of its own (a record
+     * deleted from a dialog over it, after its tabs or its pages) leaves none of them for Back to return to. The
+     * address lands where the place began; when it is the entry before that one (the list the record was opened
+     * from), the history steps back onto it. With no entry before under [upTo], it is [replaceHistoryEntry].
+     * [CubeKeys.flipReplacing] with a place for a navigation.
+     *
+     * @throws IllegalArgumentException for a place the application does not list
      */
-    fun takeHistoryReplace(): Boolean {
+    fun replaceHistoryEntries(upTo: CubeTreePlace) {
+        require(placesByName[upTo.name] === upTo) { "A place the application does not list: $upTo" }
+        historyReplace = HistoryReplace(upTo, places.filter { it in upTo }.mapTo(mutableSetOf()) { it.name })
+    }
+
+    /**
+     * What the address being published does to the history ([replaceHistoryEntry], [replaceHistoryEntries]), `null`
+     * for a new entry, and forgets it: the host's [updateHistory] asks once per publication, whether the address
+     * changed or not.
+     */
+    fun takeHistoryReplacement(): HistoryReplace? {
         val replace = historyReplace
-        historyReplace = false
+        historyReplace = null
         return replace
     }
+
+    /**
+     * Whether the address being published takes the place of the history's current entry, as
+     * [takeHistoryReplacement], for a host that replaces the current entry alone; and forgets it.
+     */
+    fun takeHistoryReplace(): Boolean = takeHistoryReplacement() != null
 
     /**
      * The language and the time zone the client told: a remote view's browser, the device of a local view.

@@ -40,4 +40,15 @@ abstract class CubeKeys<A : CubeApplication>(
         app.replaceHistoryEntry()
         return flip()
     }
+
+    /**
+     * [flip], its address taking the place of the history's current entry and of the entries just before it under
+     * [upTo] ([CubeApplication.replaceHistoryEntries]): a record deleted from a dialog over it goes to the list with
+     * `CustomerListKeys(app).flipReplacing(CustomerDetailKeys.PLACE)`, and Back from the list does not return to the
+     * record.
+     */
+    suspend fun flipReplacing(upTo: CubeTreePlace): Boolean {
+        app.replaceHistoryEntries(upTo)
+        return flip()
+    }
 }

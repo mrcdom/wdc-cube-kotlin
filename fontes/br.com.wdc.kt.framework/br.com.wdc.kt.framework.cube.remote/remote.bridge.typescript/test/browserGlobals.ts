@@ -98,6 +98,7 @@ export class FakeHistory {
 
   /** A new page, opened at that hash: one entry. */
   reset(hash: string) {
+    this.traversesLater = false
     this.entries = [{ hash: hash ? `#${hash}` : '', state: null }]
     this.at = 0
     this.show()
@@ -116,16 +117,41 @@ export class FakeHistory {
   }
 
   back() {
-    if (this.at === 0) {
+    this.go(-1)
+  }
+
+  /**
+   * Whether `go` moves on a later task, as a browser does: until then the location, the state and the index stay the
+   * entry's being left. Otherwise it moves at once, and only `popstate` comes later.
+   */
+  traversesLater = false
+
+  /** Goes that many entries forward (back, when negative), as far as there are entries, and tells `popstate`. */
+  go(delta: number) {
+    const to = Math.max(0, Math.min(this.entries.length - 1, this.at + delta))
+    if (to === this.at) {
       return
     }
-    this.at--
-    this.show()
+    const move = () => {
+      this.at = to
+      this.show()
+    }
+    if (!this.traversesLater) {
+      move()
+    }
     setTimeout(() => {
+      if (this.traversesLater) {
+        move()
+      }
       for (const listener of [...(listeners.get('popstate') ?? [])]) {
         listener({ type: 'popstate', state: null })
       }
     }, 0)
+  }
+
+  /** The hashes of the entries, the first to the last. */
+  get hashes() {
+    return this.entries.map((entry) => entry.hash)
   }
 
   private show() {

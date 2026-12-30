@@ -189,6 +189,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public fun release ()V
+	public final fun replaceHistoryEntries (Lbr/com/wdc/framework/cube/CubeTreePlace;)V
 	public final fun replaceHistoryEntry ()V
 	protected fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -198,6 +199,7 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	protected final fun setFragment (Ljava/lang/String;)V
 	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
 	public final fun takeHistoryReplace ()Z
+	public final fun takeHistoryReplacement ()Lbr/com/wdc/framework/cube/HistoryReplace;
 	public final fun today ()Lkotlinx/datetime/LocalDate;
 	public final fun tryRunAction (Lkotlin/jvm/functions/Function0;)Z
 	public fun updateHistory ()V
@@ -257,6 +259,7 @@ public final class br/com/wdc/framework/cube/CubeIntentJvmKt {
 public abstract class br/com/wdc/framework/cube/CubeKeys {
 	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeIntent;Lbr/com/wdc/framework/cube/CubeTreePlace;)V
 	public fun flip (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun flipReplacing (Lbr/com/wdc/framework/cube/CubeTreePlace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flipReplacing (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
@@ -427,6 +430,22 @@ public final class br/com/wdc/framework/cube/FormParam$Companion {
 	public final fun file (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun files (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun of (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/FormParam;
+}
+
+public final class br/com/wdc/framework/cube/HistoryReplace {
+	public static final field Companion Lbr/com/wdc/framework/cube/HistoryReplace$Companion;
+	public fun <init> (Lbr/com/wdc/framework/cube/CubeTreePlace;Ljava/util/Set;)V
+	public final fun covers (Ljava/lang/String;)Z
+	public final fun entriesBefore (Ljava/util/List;)I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPlacesUnder ()Ljava/util/Set;
+	public final fun getUpTo ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/cube/HistoryReplace$Companion {
+	public final fun getCURRENT ()Lbr/com/wdc/framework/cube/HistoryReplace;
 }
 
 public abstract interface class br/com/wdc/framework/cube/PresenterBase {

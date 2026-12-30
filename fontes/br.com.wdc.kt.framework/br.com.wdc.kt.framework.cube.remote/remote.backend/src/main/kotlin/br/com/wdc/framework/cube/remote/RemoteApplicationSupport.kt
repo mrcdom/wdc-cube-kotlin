@@ -12,6 +12,7 @@ import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.Download
+import br.com.wdc.framework.cube.HistoryReplace
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.stream.JsonWriter
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -292,12 +293,17 @@ class RemoteApplicationSupport(
     private var sentPublications = 0L
 
     /**
-     * The last publication whose address takes the place of the history's current entry
-     * ([CubeApplication.replaceHistoryEntry]): a message that carries a publication up to it, and after the one the
-     * last message carried, says so (`uriReplace`).
+     * The last publication whose address takes the place of the history's current entry, and what it does to the
+     * history ([CubeApplication.replaceHistoryEntry], [CubeApplication.replaceHistoryEntries]): a message that
+     * carries a publication up to it, and after the one the last message carried, says so (`uriReplace`, and
+     * `uriReplaceUnder` with the names of the places under the place it names). One value, written in the turn of the
+     * actions and read once per message, so a message never pairs one publication's number with another's mark.
      */
     @Volatile
-    private var replacingPublication = 0L
+    private var replacing = Replacing(0L, HistoryReplace.CURRENT)
+
+    /** A marked publication: its number and its mark. */
+    private class Replacing(val publication: Long, val replace: HistoryReplace)
 
     /** The address the last message carried; `null` after a handshake, so that the new connection gets it. */
     private var lastSentUri: String? = null
@@ -509,7 +515,7 @@ class RemoteApplicationSupport(
      */
     fun updateHistory() {
         // taken before the address is read: a read that fails does not leave the mark to a later address
-        val replace = app.takeHistoryReplace()
+        val replace = app.takeHistoryReplacement()
         val address = try {
             val intent = app.newIntent()
             if (intent.place == null) intent.place = rootOfTheApp()
@@ -522,7 +528,9 @@ class RemoteApplicationSupport(
         uri = address
         // one writer: the turn of the actions
         val publication = publications + 1
-        if (replace) replacingPublication = publication
+        if (replace != null) {
+            replacing = Replacing(publication, replace)
+        }
         publications = publication
     }
 
@@ -673,8 +681,8 @@ class RemoteApplicationSupport(
         // and holds the screen while the loads it started are on their way (`pending`)
         val published = publications
         val address = if (screen) uri?.takeIf { published != sentPublications || it != lastSentUri } else null
-        val replacing = replacingPublication
-        val replaces = address != null && replacing > sentPublications && replacing <= published
+        val marked = replacing
+        val replaces = address != null && marked.publication > sentPublications && marked.publication <= published
         val announced = pendingAnnounced
         // not in the answer to the handshake of a session not started: the views it lists are the ones the start
         // answer brings, under ids a session made anew hands out again — listed before them, the client would take
@@ -696,7 +704,7 @@ class RemoteApplicationSupport(
                 serverKey = serverKey,
                 protocol = protocol,
                 address = address,
-                replaces = replaces,
+                replace = marked.replace.takeIf { replaces },
                 released = released,
                 taken = taken,
                 storage = storage,
@@ -1123,7 +1131,7 @@ class RemoteApplicationSupport(
         serverKey: String?,
         protocol: Boolean,
         address: String?,
-        replaces: Boolean,
+        replace: HistoryReplace?,
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
@@ -1156,7 +1164,15 @@ class RemoteApplicationSupport(
             clientFiles.write(json, files)
             if (address != null) {
                 json.name("uri").value(address)
-                if (replaces) json.name("uriReplace").value(true)
+                if (replace != null) {
+                    json.name("uriReplace").value(true)
+                    val under = replace.placesUnder
+                    if (under.isNotEmpty()) {
+                        json.name("uriReplaceUnder").beginArray()
+                        for (name in under.sorted()) json.value(name)
+                        json.endArray()
+                    }
+                }
             }
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
             // Recorded as written, and put back by [send] when the answer does not go

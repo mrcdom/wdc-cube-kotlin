@@ -38,14 +38,20 @@ import org.junit.jupiter.api.TestFactory
  * The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. Event `3`
  * shows the client's language and time zone in `locale`. Events `4`
  * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
- * tab `moved` goes on to `there`.
+ * tab `moved` goes on to `there`. Event `9` goes to the tab `p.tab` in the place of the entries under the place
+ * `record`, whose child is `dialog`; the place `other` is beside `record`. No event goes to those three.
  */
 internal class ConformanceApplication(id: String, private val hosting: RemoteHosting<ConformanceApplication>) :
-    CubeApplication(listOf(ROOT)), RemoteApplication {
+    CubeApplication(listOf(ROOT, RECORD, DIALOG, OTHER)), RemoteApplication {
 
     companion object {
         /** The application's one place: its presenter reads and publishes the tab the counter shows. */
         val ROOT = CubeTreePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+
+        /** A place under the root whose entries a history replace may name, and its child; [OTHER] is beside it. */
+        val RECORD = ROOT.child("record") { app: ConformanceApplication -> LeafPresenter(app) }
+        val DIALOG = RECORD.child("dialog") { app: ConformanceApplication -> LeafPresenter(app) }
+        val OTHER = ROOT.child("other") { app: ConformanceApplication -> LeafPresenter(app) }
 
         /** The sessions of the conformance application, signed with [TEST_SECURITY]. */
         fun hosting(): RemoteHosting<ConformanceApplication> {
@@ -83,6 +89,7 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
         val onReadFiles = eventOf(6, FormParam.files("p.files"))
         val onReadHead = eventOf(7, FormParam.file("p.file"))
         val onOfferDownload = event(8)
+        val onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"))
     }
 
     class RowScope : Scope() {
@@ -105,6 +112,7 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
             }
             scope.onOpenTab.bind { CounterKeys(app).apply { tab = it }.flip() }
             scope.onReplaceTab.bind { CounterKeys(app).apply { tab = it }.flipReplacing() }
+            scope.onReplaceUpToRecord.bind { CounterKeys(app).apply { tab = it }.flipReplacing(RECORD) }
             scope.onReadFiles.bind { chosen ->
                 val calls = chosen.map { it to app.clientFile(it, 8) }
                 reads.start { calls.map { (file, call) -> shown(file, call, "=") }.joinToString(",") }
@@ -164,6 +172,10 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
             CounterKeys(app, intent).tab = tab
         }
     }
+
+    /** A place no event goes to: it is only there to be under, or beside, the place a history replace names. */
+    private class LeafPresenter(app: ConformanceApplication) :
+        AbstractCubePresenter<ConformanceApplication, EmptyScope>(app, EmptyScope())
 
     override val remote = hosting.attach(this, id, content = counter.scope)
 

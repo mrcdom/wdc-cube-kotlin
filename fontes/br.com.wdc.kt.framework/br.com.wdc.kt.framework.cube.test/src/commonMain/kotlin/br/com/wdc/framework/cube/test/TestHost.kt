@@ -204,7 +204,7 @@ class TestHost(
     override fun persistentStore(): ClientStorage = persistentStore
 
     override fun updateHistory() {
-        val replace = app.takeHistoryReplace()
+        val replace = app.takeHistoryReplacement()
         history.publish(app.newIntent().toString(), replace)
     }
 

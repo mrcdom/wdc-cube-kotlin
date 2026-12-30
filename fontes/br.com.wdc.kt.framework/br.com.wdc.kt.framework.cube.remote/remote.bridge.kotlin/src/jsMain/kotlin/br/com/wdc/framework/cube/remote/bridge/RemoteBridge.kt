@@ -285,7 +285,10 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
             ensureConnected()
 
             hashListener?.let { window.removeEventListener("hashchange", it) }
-            val listener: (dynamic) -> Unit = {
+            BrowserHistory.listen()
+            val listener: (dynamic) -> Unit = listener@{
+                // the bridge's own step back, which its `popstate` ends, before this event
+                if (BrowserHistory.steppingBack) return@listener
                 val newPath = currentHash()
                 if (newPath != path) onHistoryChange(newPath)
             }

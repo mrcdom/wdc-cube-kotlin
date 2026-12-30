@@ -14,6 +14,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.storage.BrowserClientStorage
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.HistoryReplace
 import br.com.wdc.store.api.client.JsHttpTransport
 import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.nativeui.web.bridge.RenderSlot
@@ -56,15 +57,20 @@ private class JsStoreApplication(
 
 
     /**
-     * The address of a step back the app asked the browser for and the browser has not made yet (`history.back()`
-     * goes later): until it lands, the address is that one, though the location still shows the entry being left.
+     * The address the page is to be at once a step back the app asked for lands (`history.go(-(n + 1))` or
+     * `history.go(-n)`, which the browser makes later); `null` when none is on its way.
+     * While one is, each newer address, marked or not, takes its place here and starts no other step back nor makes
+     * an entry: the `popstate` that ends the step back ([landed]) writes it in the entry it lands on.
      */
-    var steppingBackTo: String? = null
+    private var steppingBackTo: String? = null
+
+    /** Whether a step back the app asked for is on its way. */
+    val steppingBack: Boolean get() = steppingBackTo != null
 
     override fun updateHistory() {
         // asked for once per publication, whether the address changed or not, and before the address is read: a
         // read that fails does not leave the mark to a later address
-        val replace = takeHistoryReplace()
+        val replace = takeHistoryReplacement()
         val intent = CubeIntent()
         intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
@@ -75,8 +81,26 @@ private class JsStoreApplication(
 
         val newFragment = intent.toString()
         fragment = newFragment
-        if (newFragment == (steppingBackTo ?: getLocationHash())) return
-        steppingBackTo = if (showAddress(newFragment, replace)) newFragment else null
+        // a step back on its way: the newest address waits for it to land
+        if (steppingBackTo != null) {
+            steppingBackTo = newFragment
+            return
+        }
+        if (newFragment == getLocationHash()) return
+        if (showAddress(newFragment, replace)) steppingBackTo = newFragment
+    }
+
+    /**
+     * Whether this `popstate` ends a step back the app took: the newest address takes the place of the entry the
+     * browser came to, when it is not that entry's already, and the app, which published it, is there already.
+     * `popstate` comes with every move through the history, also between two entries of the same address, which
+     * brings no `hashchange`; it comes before the `hashchange` of the same move, which then finds the app's address.
+     */
+    fun landed(): Boolean {
+        val address = steppingBackTo ?: return false
+        steppingBackTo = null
+        if (getLocationHash() != address) window.history.replaceState(window.history.state, "", "#$address")
+        return true
     }
 
     suspend fun safeGo(path: String?) {
@@ -166,10 +190,12 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     // Listen for browser back/forward and manual URL hash changes
     // As an action of the application: it waits for the one in progress (a purchase waiting on the network) instead
     // of navigating in the middle of it — which then went on and jumped to where it meant to go.
+    // the app's own step back ends at its `popstate`, before the `hashchange` of the same move, if any
+    window.addEventListener("popstate", { app.landed() })
     window.addEventListener("hashchange", {
+        if (app.steppingBack) return@addEventListener
         app.launchNavigation {
             val newHash = getLocationHash()
-            if (newHash == app.steppingBackTo) app.steppingBackTo = null
             if (newHash != app.fragment) {
                 if (newHash.isNotBlank()) {
                     app.safeGo(newHash)
@@ -198,27 +224,44 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     createRoot(container).render(rootComponent.create())
 }
 
+/** How many addresses before it an entry keeps: a replace goes back over no more entries than these. */
+private const val TRAIL_LIMIT = 32
+
+/** The addresses of the entries before the one with [state], the first to the last; none for an entry not ours. */
+private fun trailOf(state: Any?): List<String> {
+    val trail = state?.asDynamic()?.trail
+    return if (js("Array").isArray(trail) as Boolean) trail.unsafeCast<Array<String>>().toList() else emptyList()
+}
+
 /**
- * Shows [fragment] as the page's address: a new entry, which keeps the address of the entry before it (`before`), or,
- * when the application asked ([replace]), the current entry's place — or a step back, when the address is the entry
- * before (a dialog closed back to its screen). Neither `pushState` nor `replaceState` tells `hashchange`; the step
- * back does, later, and its `hashchange` finds the address the app wrote, and does nothing. Whether it stepped back.
+ * Shows [fragment] as the page's address: a new entry, which keeps the addresses of the entries before it (`trail`,
+ * the last 32), or, when the application asked ([replace]), the place of the current entry and of the entries just
+ * before it whose place (the text before the `?`) is under the place it named ([HistoryReplace.placesUnder]) — or a
+ * step back, to the entry before them when it is the address (`history.go(-(n + 1))`: a dialog closed back to its
+ * screen), else to the earliest of them (`history.go(-n)`), where its `popstate` writes the address. Neither
+ * `pushState` nor `replaceState` tells `popstate` or `hashchange`; a step back does, later. Whether it stepped back.
  */
-private fun showAddress(fragment: String, replace: Boolean): Boolean {
+private fun showAddress(fragment: String, replace: HistoryReplace?): Boolean {
     val hash = "#$fragment"
     val history = window.history
-    if (replace) {
-        val state = history.state
-        if (state?.asDynamic()?.before == hash) {
-            history.back()
-            return true
-        }
-        history.replaceState(state, "", hash)
-    } else {
-        val state = js("({})")
-        state.before = window.location.hash
-        history.pushState(state, "", hash)
+    val state = history.state
+    val trail = trailOf(state)
+    if (replace == null) {
+        val next = js("({})")
+        next.trail = (trail + window.location.hash).takeLast(TRAIL_LIMIT).toTypedArray()
+        history.pushState(next, "", hash)
+        return false
     }
+    val under = replace.entriesBefore(trail.map { it.removePrefix("#") })
+    if (trail.getOrNull(trail.size - 1 - under) == hash) {
+        history.go(-(under + 1))
+        return true
+    }
+    if (under > 0) {
+        history.go(-under)
+        return true
+    }
+    history.replaceState(state, "", hash)
     return false
 }
 

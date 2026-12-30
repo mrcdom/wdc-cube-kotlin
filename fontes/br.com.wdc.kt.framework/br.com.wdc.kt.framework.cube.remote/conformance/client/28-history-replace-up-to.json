@@ -1,0 +1,82 @@
+{
+  "description": "An address with \"uriReplace\": true and \"uriReplaceUnder\" (the places a record's entries are of) takes the place of the current entry and of the entries just before it of those places: when it is the entry before them (the list the record was opened from), the client goes back to it; otherwise it goes back to the earliest of them and writes the address there. Either way it tells the host nothing of that Back, and Back from there goes to the entry before the record, never to the record or its pages.",
+  "steps": [
+    { "start": { "hash": "opened" } },
+    { "expectSent": { "protocol": 2 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 2,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}", "uri": "list?sign=a" } },
+    { "expectAddress": { "hash": "list?sign=a", "entries": 0, "at": 0 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:record", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${record}", "uri": "record?id=7&sign=b" } },
+    { "expectAddress": { "hash": "record?id=7&sign=b", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:tab", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${tab}", "uri": "record?id=7&tab=2&sign=c", "uriReplace": true } },
+    { "expectAddress": { "hash": "record?id=7&tab=2&sign=c", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:page", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${page}", "uri": "record?id=7&page=2&sign=d" } },
+    { "expectAddress": { "hash": "record?id=7&page=2&sign=d", "entries": 2, "at": 2 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:dialog", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${dialog}", "uri": "dialog?id=7&sign=e" } },
+    { "expectAddress": { "hash": "dialog?id=7&sign=e", "entries": 3, "at": 3 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:delete", "event": ["c0ffee000001:1:1"] } },
+    {
+      "receive": {
+        "requestId": "${delete}",
+        "uri": "list?sign=a",
+        "uriReplace": true,
+        "uriReplaceUnder": ["dialog", "record"]
+      }
+    },
+    { "expectAddress": { "hash": "list?sign=a", "entries": 3, "at": 0 } },
+    { "expectNothingSent": true },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:again", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${again}", "uri": "record?id=8&sign=f" } },
+    { "expectAddress": { "hash": "record?id=8&sign=f", "entries": 1, "at": 1 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:dialog2", "event": ["c0ffee000001:1:1"] } },
+    { "receive": { "requestId": "${dialog2}", "uri": "dialog?id=8&sign=g" } },
+    { "expectAddress": { "hash": "dialog?id=8&sign=g", "entries": 2, "at": 2 } },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:delete2", "event": ["c0ffee000001:1:1"] } },
+    {
+      "receive": {
+        "requestId": "${delete2}",
+        "uri": "list?deleted=8&sign=h",
+        "uriReplace": true,
+        "uriReplaceUnder": ["dialog", "record"]
+      }
+    },
+    { "expectAddress": { "hash": "list?deleted=8&sign=h", "entries": 2, "at": 1 } },
+    { "expectNothingSent": true },
+
+    { "back": true },
+    { "expectSent": { "requestId": "$capture:back", "event": ["7b32e816a191:0:-2"], "7b32e816a191:0": { "p.path": "list?sign=a" } } },
+    { "receive": { "requestId": "${back}", "uri": "list?sign=a" } },
+    { "expectAddress": { "hash": "list?sign=a", "entries": 2, "at": 0 } }
+  ]
+}

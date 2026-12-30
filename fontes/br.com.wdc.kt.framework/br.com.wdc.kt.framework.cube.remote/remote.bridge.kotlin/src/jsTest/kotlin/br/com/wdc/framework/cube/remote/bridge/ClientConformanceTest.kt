@@ -138,14 +138,17 @@ class ClientConformanceTest {
 
     /**
      * A browser does not say which of its entries it is at: the page counts them itself, one more for each new entry
-     * (`pushState`, or an address set), one less for each Back. Installed once.
+     * (`pushState`, or an address set), one less for each Back, as many as a step back over several entries goes.
+     * Installed once.
      */
     private fun countHistoryMoves() {
         js(
             "(function () { if (window.__historyIndex !== undefined) return; window.__historyIndex = 0;" +
                 " var h = window.history; var push = h.pushState.bind(h); var back = h.back.bind(h);" +
+                " var go = h.go.bind(h);" +
                 " h.pushState = function (s, u, url) { window.__historyIndex++; return push(s, u, url) };" +
-                " h.back = function () { window.__historyIndex--; return back() } })()",
+                " h.back = function () { window.__historyIndex--; return back() };" +
+                " h.go = function (d) { window.__historyIndex += d; return go(d) } })()",
         )
     }
 

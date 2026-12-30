@@ -29,6 +29,7 @@ import {
 } from './ClientStorage.js'
 import { EncryptedLocalStorage } from './EncryptedLocalStorage.js'
 import { ClientFiles } from './ClientFiles.js'
+import { landed, resetHistory } from './BrowserHistory.js'
 import type { ChosenFile, DownloadValue, FileProgress } from './ClientFiles.js'
 
 /** What a page may give its coordinator, besides the namespace of its storage. */
@@ -249,7 +250,10 @@ export class ScopeCoordinator {
 
       // the browser's Back and Forward (pushState and replaceState fire no popstate: no loop)
       this.unlistenHistory()
+      resetHistory()
       const handler = () => {
+        // the bridge's own step back over the entries an address took the place of
+        if (landed()) return
         const hash = globalThis.location.hash
         const path = hash && hash.length > 1 ? hash.substring(1) : '/'
         if (this.path !== path) {

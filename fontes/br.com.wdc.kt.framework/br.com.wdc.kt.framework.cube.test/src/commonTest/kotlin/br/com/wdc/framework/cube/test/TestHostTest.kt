@@ -57,6 +57,10 @@ class TestHostTest {
             app.dialogs.confirm(this, "Delete it?") { yes -> if (yes) NotesKeys(app).flipReplacing() }
         }
 
+        fun onDeleteEveryNoteEntry() {
+            app.dialogs.confirm(this, "Delete it?") { yes -> if (yes) NotesKeys(app).flipReplacing(NOTE) }
+        }
+
         fun onReadFile(file: ChosenFile) {
             val read = app.clientFile(file, 100)
             load.start { read().decodeToString() }
@@ -133,6 +137,21 @@ class TestHostTest {
         assertEquals("notes", app.host.history().current)
         assertEquals(listOf("notes", noteAddress(1)), app.host.history().entries)
         assertEquals(Change(Step.BACK, "notes"), app.host.history().changes[1])
+    }
+
+    @Test
+    fun aNavigationThatReplacesUpToAPlace_takesThePlaceOfItsEntries_andGoesBackToTheEntryBeforeThem() = runTest {
+        val app = NotesApp()
+        app.host.startAt("notes")
+        NoteKeys(app).apply { noteId = 1L }.flip()
+        NoteKeys(app).apply { noteId = 2L }.flip()
+
+        app.note!!.onDeleteEveryNoteEntry()
+        TestDialogs.answer(app.dialogs, true)
+
+        assertEquals("notes", app.host.history().current)
+        assertEquals(0, app.host.history().currentIndex)
+        assertEquals(listOf("notes", noteAddress(1), noteAddress(2)), app.host.history().entries)
     }
 
     @Test

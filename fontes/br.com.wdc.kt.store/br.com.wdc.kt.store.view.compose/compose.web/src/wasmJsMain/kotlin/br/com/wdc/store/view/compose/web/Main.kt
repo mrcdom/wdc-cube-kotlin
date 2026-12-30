@@ -52,15 +52,20 @@ private class ComposeStoreApplication(
 
 
     /**
-     * The address of a step back the app asked the browser for and the browser has not made yet (`history.back()`
-     * goes later): until it lands, the address is that one, though the location still shows the entry being left.
+     * The address the page is to be at once a step back the app asked for lands (`history.go(-(n + 1))` or
+     * `history.go(-n)`, which the browser makes later); `null` when none is on its way.
+     * While one is, each newer address, marked or not, takes its place here and starts no other step back nor makes
+     * an entry: the `popstate` that ends the step back ([landed]) writes it in the entry it lands on.
      */
-    var steppingBackTo: String? = null
+    private var steppingBackTo: String? = null
+
+    /** Whether a step back the app asked for is on its way. */
+    val steppingBack: Boolean get() = steppingBackTo != null
 
     override fun updateHistory() {
         // asked for once per publication, whether the address changed or not, and before the address is read: a
         // read that fails does not leave the mark to a later address
-        val replace = takeHistoryReplace()
+        val replace = takeHistoryReplacement()
         val intent = CubeIntent()
         intent.place = getLastPlace() ?: rootPlace
         publishParameters(intent)
@@ -71,8 +76,27 @@ private class ComposeStoreApplication(
 
         val newFragment = intent.toString()
         fragment = newFragment
-        if (newFragment == (steppingBackTo ?: getLocationHash())) return
-        steppingBackTo = if (jsShowAddress(newFragment.toJsString(), replace)) newFragment else null
+        // a step back on its way: the newest address waits for it to land
+        if (steppingBackTo != null) {
+            steppingBackTo = newFragment
+            return
+        }
+        if (newFragment == getLocationHash()) return
+        val places = replace?.placesUnder.orEmpty().joinToString("\n")
+        if (jsShowAddress(newFragment.toJsString(), replace != null, places.toJsString())) steppingBackTo = newFragment
+    }
+
+    /**
+     * Whether this `popstate` ends a step back the app took: the newest address takes the place of the entry the
+     * browser came to, when it is not that entry's already, and the app, which published it, is there already.
+     * `popstate` comes with every move through the history, also between two entries of the same address, which
+     * brings no `hashchange`; it comes before the `hashchange` of the same move, which then finds the app's address.
+     */
+    fun landed(): Boolean {
+        val address = steppingBackTo ?: return false
+        steppingBackTo = null
+        if (getLocationHash() != address) jsReplaceAddress(address.toJsString())
+        return true
     }
 
     suspend fun safeGo(path: String?) {
@@ -149,10 +173,12 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     // Listen for browser back/forward and manual URL hash changes
     // As an action of the application: it waits for the one in progress (a purchase waiting on the network) instead
     // of navigating in the middle of it — which then went on and jumped to where it meant to go.
+    // the app's own step back ends at its `popstate`, before the `hashchange` of the same move, if any
+    jsOnPopState { app.landed() }
     jsOnHashChange {
+        if (app.steppingBack) return@jsOnHashChange
         app.launchNavigation {
             val newHash = getLocationHash()
-            if (newHash == app.steppingBackTo) app.steppingBackTo = null
             if (newHash != app.fragment) {
                 if (newHash.isNotBlank()) {
                     app.safeGo(newHash)
@@ -192,26 +218,44 @@ private fun getLocationHash(): String {
 }
 
 /**
- * Shows the fragment as the page's address: a new entry, which keeps the address of the entry before it (`before`),
- * or, when the application asked (`replace`), the current entry's place — or a step back, when the address is the
- * entry before (a dialog closed back to its screen). Neither `pushState` nor `replaceState` tells `hashchange`; the
- * step back does, later, and its `hashchange` finds the address the app wrote, and does nothing. Whether it stepped
- * back.
+ * Shows the fragment as the page's address: a new entry, which keeps the addresses of the entries before it
+ * (`trail`, the last 32), or, when the application asked (`replace`), the place of the current entry and of the
+ * entries just before it whose place (the text before the `?`) is one of `places` (joined by line breaks; none for
+ * the current entry alone) — or a step back, to the entry before them when it is the address (`history.go(-(n + 1))`:
+ * a dialog closed back to its screen), else to the earliest of them (`history.go(-n)`), where its `popstate` writes
+ * the address. Neither `pushState` nor `replaceState` tells `popstate` or `hashchange`; a step back does, later.
+ * Whether it stepped back.
  */
 @JsFun(
-    """(fragment, replace) => {
+    """(fragment, replace, places) => {
         const hash = '#' + fragment;
         const state = history.state;
-        if (!replace) history.pushState({ before: location.hash }, '', hash);
-        else if (state && state.before === hash) { history.back(); return true; }
-        else history.replaceState(state, '', hash);
+        const trail = state && Array.isArray(state.trail) ? state.trail : [];
+        if (!replace) {
+            history.pushState({ trail: trail.concat([location.hash]).slice(-32) }, '', hash);
+            return false;
+        }
+        const under = places ? places.split('\n') : [];
+        const placeOf = (h) => h.replace(/^#/, '').split('?')[0];
+        let n = 0;
+        while (n < trail.length && under.indexOf(placeOf(trail[trail.length - 1 - n])) >= 0) n++;
+        if (trail[trail.length - 1 - n] === hash) { history.go(-(n + 1)); return true; }
+        if (n > 0) { history.go(-n); return true; }
+        history.replaceState(state, '', hash);
         return false;
     }""",
 )
-private external fun jsShowAddress(fragment: JsString, replace: Boolean): Boolean
+private external fun jsShowAddress(fragment: JsString, replace: Boolean, places: JsString): Boolean
+
+/** Writes the fragment in the entry the browser is at, keeping its state. */
+@JsFun("(fragment) => { history.replaceState(history.state, '', '#' + fragment); }")
+private external fun jsReplaceAddress(fragment: JsString)
 
 @JsFun("(callback) => { window.addEventListener('hashchange', () => callback()); }")
 private external fun jsOnHashChange(callback: () -> Unit)
+
+@JsFun("(callback) => { window.addEventListener('popstate', () => { callback(); }); }")
+private external fun jsOnPopState(callback: () -> Unit)
 
 // --- Local HMAC intent signing ---
 
