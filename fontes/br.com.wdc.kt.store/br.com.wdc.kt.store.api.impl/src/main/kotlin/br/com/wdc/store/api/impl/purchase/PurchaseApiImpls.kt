@@ -48,15 +48,16 @@ object PurchaseApiImpls {
         private val purchases by lazy { PurchaseRepository.BEAN.get() }
 
         override suspend fun run(action: PurchasesPageQuery): PurchasePage {
-            if (action.page < 0 || action.pageSize !in 1..RowCap.MAX_ROWS) {
-                throw ApiException(Api.Error.INVALID_INPUT, "page from 0, pageSize from 1 to ${RowCap.MAX_ROWS}")
+            if (action.page < 1 || action.pageSize !in 1..RowCap.MAX_ROWS) {
+                throw ApiException(Api.Error.INVALID_INPUT, "page from 1, pageSize from 1 to ${RowCap.MAX_ROWS}")
             }
             val criteria = PurchaseCriteria()
                 .withUserId(userId)
                 .withProjection(projection())
                 .withOrderBy(PurchaseCriteria.OrderBy.MOST_RECENT_PURCHASE_FIRST)
-            val page = purchases.fetchPage(criteria, action.page, action.pageSize)
-            return PurchasePage(page.items.mapNotNull(::summaryOf), page.page, page.totalPages, page.totalItems)
+            // the action counts as a person does, from 1; the repository's page is an offset, from 0
+            val page = purchases.fetchPage(criteria, action.page - 1, action.pageSize)
+            return PurchasePage(page.items.mapNotNull(::summaryOf), page.page + 1, page.totalPages, page.totalItems)
         }
 
         private fun projection(): Purchase {

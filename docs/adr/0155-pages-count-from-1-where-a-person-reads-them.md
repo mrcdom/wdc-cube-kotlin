@@ -1,7 +1,7 @@
 # 0155. Pages count from 1 where a person reads them
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) (the purchases panel shows the page it is answered, and the presenter no longer counts pages)
+- **Status:** Accepted; amended by [0166](0166-the-purchases-api-counts-its-pages-from-1.md) (the API counts from 1 too); amended by [0159](0159-a-page-past-the-last-is-the-last.md) (the purchases panel shows the page it is answered, and the presenter no longer counts pages)
 
 ## Context
 

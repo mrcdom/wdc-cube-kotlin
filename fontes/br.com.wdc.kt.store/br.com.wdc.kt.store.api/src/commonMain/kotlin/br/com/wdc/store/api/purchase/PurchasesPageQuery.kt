@@ -15,7 +15,10 @@ import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.api.CodecFields
 
-/** One page of the caller's purchases, from the most recent to the oldest; past the last, the last is answered. */
+/**
+ * One page of the caller's purchases, from the most recent to the oldest: [page] counted from 1, as a person counts it;
+ * past the last, the last is answered.
+ */
 data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<PurchasesPageQuery.Outcome> {
     override val contract get() = Contract
 
@@ -25,7 +28,7 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
     @ApiDoc("One page of the caller's purchases, from the most recent to the oldest")
     data class PurchasePage(
         @ApiDoc("The purchases of the page") val items: List<PurchaseSummary>,
-        @ApiDoc("The page, from 0: the one asked, or the last when it was past it") val page: Int,
+        @ApiDoc("The page, from 1: the one asked, or the last when it was past it") val page: Int,
         @ApiDoc("How many pages there are") val totalPages: Int,
         @ApiDoc("How many purchases there are") val totalItems: Int,
     ) {
@@ -81,7 +84,7 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
         HttpMethod.GET, "/purchases", "purchase", "One page of the caller's purchases, from the most recent to the oldest",
         answer = answer(PurchasePage),
     ) {
-        private val page = query("page", ParamType.INT, "The page, from 0; 0 when absent, the last past it").atLeast(0)
+        private val page = query("page", ParamType.INT, "The page, from 1; 1 when absent, the last past it").atLeast(1)
         private val pageSize = query("pageSize", ParamType.INT, "How many purchases a page has, 1 to 1000; $DEFAULT_PAGE_SIZE when absent").atLeast(1).atMost(1000)
 
         override fun write(request: ActionRequest, action: PurchasesPageQuery) {
@@ -89,7 +92,7 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
             request[pageSize] = action.pageSize
         }
 
-        override fun read(request: ActionRequest) = PurchasesPageQuery(request[page] ?: 0, request[pageSize] ?: DEFAULT_PAGE_SIZE)
+        override fun read(request: ActionRequest) = PurchasesPageQuery(request[page] ?: 1, request[pageSize] ?: DEFAULT_PAGE_SIZE)
 
         override fun outcome(reply: ApiReply<PurchasePage>) = Outcome(reply.body, reply.timing)
 

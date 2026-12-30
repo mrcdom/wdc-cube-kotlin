@@ -56,7 +56,7 @@ class StoreActionsTest {
     private val jdoe = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.JOHN_DOE_ID, setOf("CUSTOMER")) }
 
     private fun purchasesOf(runner: LocalActionRunner<StoreCaller>) =
-        runBlocking { runner.run(PurchasesPageQuery(page = 0, pageSize = 10)).page }
+        runBlocking { runner.run(PurchasesPageQuery(page = 1, pageSize = 10)).page }
 
     /** The error [action] answers; fails if it answers anything else. */
     private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
@@ -173,7 +173,7 @@ class StoreActionsTest {
 
     @Test
     fun aPageOutsideTheCap_isTheRequestsFault() {
-        for (request in listOf(PurchasesPageQuery(-1, 10), PurchasesPageQuery(0, 0), PurchasesPageQuery(0, 1001))) {
+        for (request in listOf(PurchasesPageQuery(0, 10), PurchasesPageQuery(1, 0), PurchasesPageQuery(1, 1001))) {
             assertSame(Api.Error.INVALID_INPUT, errorOf(jdoe, request), "$request")
         }
     }

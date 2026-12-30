@@ -409,11 +409,11 @@
           {
             "name": "page",
             "in": "query",
-            "description": "The page, from 0; 0 when absent, the last past it",
+            "description": "The page, from 1; 1 when absent, the last past it",
             "schema": {
               "type": "integer",
               "format": "int32",
-              "minimum": 0
+              "minimum": 1
             }
           },
           {
@@ -1815,7 +1815,7 @@
           "page": {
             "type": "integer",
             "format": "int32",
-            "description": "The page, from 0: the one asked, or the last when it was past it"
+            "description": "The page, from 1: the one asked, or the last when it was past it"
           },
           "totalPages": {
             "type": "integer",

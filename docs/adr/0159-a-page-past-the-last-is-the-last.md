@@ -1,7 +1,7 @@
 # 0159. A page past the last is the last
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) (item 3) and [0155](0155-pages-count-from-1-where-a-person-reads-them.md) (the Store's purchases panel)
+- **Status:** Accepted; amended by [0166](0166-the-purchases-api-counts-its-pages-from-1.md) (the purchases API answers its page from 1); amends [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) (item 3) and [0155](0155-pages-count-from-1-where-a-person-reads-them.md) (the Store's purchases panel)
 
 ## Context
 

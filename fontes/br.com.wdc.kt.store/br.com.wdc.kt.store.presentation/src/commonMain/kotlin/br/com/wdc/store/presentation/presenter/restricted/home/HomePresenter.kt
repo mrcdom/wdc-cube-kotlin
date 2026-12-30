@@ -341,10 +341,10 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val pageSize = purchases.pageSize
         val zone = app.timeZone
         purchasesLoad.start {
-            // the panel counts from 1, as a person does; the action from 0, as its query does. A page past the last
-            // one (the view capacity changed, or purchases went) comes back as the last one, and with no purchase at
-            // all as the first: the page shown is the one answered
-            val page = app.fetchPurchases(asked - 1, pageSize, zone)
+            // the panel and the action count from 1, as a person does. A page past the last one (the view capacity
+            // changed, or purchases went) comes back as the last one, and with no purchase at all as the first: the
+            // page shown is the one answered
+            val page = app.fetchPurchases(asked, pageSize, zone)
             PurchasesPage(page.page + 1, page)
         }
     }

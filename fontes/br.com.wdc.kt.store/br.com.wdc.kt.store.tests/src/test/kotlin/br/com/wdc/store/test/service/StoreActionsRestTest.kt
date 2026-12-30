@@ -143,11 +143,11 @@ class StoreActionsRestTest {
         env.loginAs("jdoe")
         val token = env.session!!.accessToken
         val refused = mapOf(
-            "/api/purchases?page=-1" to "page is at least 0",
+            "/api/purchases?page=0" to "page is at least 1",
             "/api/purchases?pageSize=0" to "pageSize is at least 1",
             "/api/purchases?pageSize=${RowCap.MAX_ROWS + 1}" to "pageSize is at most ${RowCap.MAX_ROWS}",
         ).mapValues { (path, detail) -> get(path, token) to detail }
-        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=0&pageSize=${RowCap.MAX_ROWS}")
+        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=1&pageSize=${RowCap.MAX_ROWS}")
             .associateWith { get(it, token) }
         env.logout()
         for ((path, answer) in refused) {
