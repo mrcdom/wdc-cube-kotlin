@@ -8,8 +8,8 @@ import kotlin.test.assertEquals
 
 class FormatDateTest {
 
-    private val usEnglish = Messages(Language.EnUs)
-    private val brazilianPortuguese = Messages(Language.PtBr)
+    private val usEnglish = Messages(Language.EN_US)
+    private val brazilianPortuguese = Messages(Language.PT_BR)
 
     @Test
     fun aDay_isWrittenInTheLanguagesOrder() {

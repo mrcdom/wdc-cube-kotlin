@@ -1,15 +1,15 @@
 // Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 
-/** The languages of the catalogs, the default first, each by its tag (`Language.PtBr`). */
+/** The languages of the catalogs, the default first, each by its tag (`Language.PT_BR`). */
 export const Language = {
-  EnUs: 'en-US',
-  PtBr: 'pt-BR',
+  EN_US: 'en-US',
+  PT_BR: 'pt-BR',
 } as const
 export type Language = (typeof Language)[keyof typeof Language]
 
 /** The languages of the catalogs; the first is the default. */
 export const LANGUAGES: readonly Language[] = Object.values(Language)
-export const DEFAULT_LANGUAGE: Language = Language.EnUs
+export const DEFAULT_LANGUAGE: Language = Language.EN_US
 
 export type MessageKey =
   | 'alert.ok'

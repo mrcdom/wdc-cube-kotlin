@@ -94,7 +94,7 @@ class PluralSelectRuntimesTest {
 
     @Test
     fun kotlin_takesANumber_asItsPlainDecimal() {
-        val english = Messages(Language.EnUs)
+        val english = Messages(Language.EN_US)
         assertEquals("1.5 books", english.text("books.count", "n" to 1.5))
         assertEquals("1 book", english.text("books.count", "n" to 1.0))
         assertEquals("1,000,000 books", english.text("books.count", "n" to 1_000_000L))
@@ -127,7 +127,7 @@ class PluralSelectRuntimesTest {
     @Test
     fun kotlin_matchesATag_asTheTypeScriptDoes() {
         assertEquals(TAGS.map { it.second }, TAGS.map { Language.match(it.first).tag })
-        assertEquals(Language.EnUs, Language.match(null))
+        assertEquals(Language.EN_US, Language.match(null))
     }
 
     @Test

@@ -3,13 +3,13 @@ package br.com.wdc.framework.codegen.books
 
 /** The languages of the catalogs. [Default] is en-US. */
 enum class Language(val tag: String) {
-    EnUs("en-US"),
-    ItIt("it-IT"),
-    PtBr("pt-BR"),
+    EN_US("en-US"),
+    IT_IT("it-IT"),
+    PT_BR("pt-BR"),
     ;
 
     companion object {
-        val Default: Language = EnUs
+        val Default: Language = EN_US
 
         /** The language of the catalog's own tag (`pt-BR`); `null` for any other. */
         fun of(tag: String?): Language? = entries.firstOrNull { it.tag == tag }
@@ -68,31 +68,31 @@ fun Messages.formatDecimalSeparator(): String = text(MessageKeys.FormatDecimalSe
 fun Messages.formatGroupSeparator(): String = text(MessageKeys.FormatGroupSeparator)
 
 internal fun catalogOf(language: Language): Map<String, String> = when (language) {
-    Language.EnUs -> EnUsCatalog
-    Language.ItIt -> ItItCatalog
-    Language.PtBr -> PtBrCatalog
+    Language.EN_US -> EN_US_CATALOG
+    Language.IT_IT -> IT_IT_CATALOG
+    Language.PT_BR -> PT_BR_CATALOG
 }
 
 /** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */
 @Suppress("UNUSED_PARAMETER")
 internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): String = when (language) {
-    Language.EnUs -> when {
+    Language.EN_US -> when {
         i == 1L && v == 0 -> "one"
         else -> "other"
     }
-    Language.ItIt -> when {
+    Language.IT_IT -> when {
         i == 1L && v == 0 -> "one"
         i != 0L && i % 1000000L == 0L && v == 0 -> "many"
         else -> "other"
     }
-    Language.PtBr -> when {
+    Language.PT_BR -> when {
         i == 0L || i == 1L -> "one"
         i != 0L && i % 1000000L == 0L && v == 0 -> "many"
         else -> "other"
     }
 }
 
-private val EnUsCatalog: Map<String, String> = mapOf(
+private val EN_US_CATALOG: Map<String, String> = mapOf(
     "books.count" to "{n, plural, =0 {No books} one {# book} other {# books}}",
     "books.exactOne" to "{n, plural, =1 {Just one} other {# of them}}",
     "books.owner" to "{g, select, female {Her books} male {His books} other {Their books}}",
@@ -104,7 +104,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "format.groupSeparator" to ",",
 )
 
-private val ItItCatalog: Map<String, String> = mapOf(
+private val IT_IT_CATALOG: Map<String, String> = mapOf(
     "books.count" to "{n, plural, =0 {Nessun libro} one {# libro} many {# di libri} other {# libri}}",
     "books.exactOne" to "{n, plural, =1 {Solo uno} other {# di loro}}",
     "books.owner" to "{g, select, female {I suoi libri} male {I suoi libri} other {I loro libri}}",
@@ -116,7 +116,7 @@ private val ItItCatalog: Map<String, String> = mapOf(
     "format.groupSeparator" to ".",
 )
 
-private val PtBrCatalog: Map<String, String> = mapOf(
+private val PT_BR_CATALOG: Map<String, String> = mapOf(
     "books.count" to "{n, plural, =0 {Nenhum livro} one {# livro} many {# de livros} other {# livros}}",
     "books.exactOne" to "{n, plural, =1 {Só um} other {# deles}}",
     "books.owner" to "{g, select, female {Os livros dela} male {Os livros dele} other {Os livros deles}}",

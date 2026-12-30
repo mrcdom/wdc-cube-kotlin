@@ -62,7 +62,7 @@ class ScopeJsonTest {
         // and a local view shows it, the nested one in the same language
         assertEquals(
             "An unexpected error occurred: A cart holds at most 9,999 of each product: the quantity was kept at that.",
-            Messages(Language.EnUs).text(nested),
+            Messages(Language.EN_US).text(nested),
         )
     }
 

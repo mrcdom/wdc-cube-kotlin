@@ -36,7 +36,7 @@ import kotlin.streams.toList
  *   in its package (`Message(key, args)`), typed like the accessors, so a missing or misspelled argument does not
  *   compile;
  * - the TypeScript texts: the same, with the runtime, in one file; the languages are a `const` object and a type of one
- *   name (`Language.PtBr`, whose value is the tag `'pt-BR'`), with `LANGUAGES` and `DEFAULT_LANGUAGE`.
+ *   name (`Language.PT_BR`, whose value is the tag `'pt-BR'`), with `LANGUAGES` and `DEFAULT_LANGUAGE`.
  *
  * ```
  * val config = GenerateMessages.Config(base)
@@ -59,6 +59,9 @@ object GenerateMessages {
 
     /** A key: dotted camelCase words (`cart.title`, `error.home.loadFailed`). */
     private val KEY = Regex("[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*")
+
+    /** A language tag: letters and digits, the first a letter, parts joined by `-` or `_` (`en-US`, `pt-BR`, `pt`). */
+    private val TAG = Regex("[A-Za-z][A-Za-z0-9]*([-_][A-Za-z0-9]+)*")
 
     /** What the generator reads and where it writes, each path from [base]; every target is optional. */
     class Config(base: Path) {
@@ -155,8 +158,9 @@ object GenerateMessages {
     /**
      * What is wrong with the catalogs, one line each: a text that does not parse (a brace that does not close, a type
      * not in [TYPES], a plural or a select without `other`...), a key missing or extra in a language or with other
-     * placeholders, a format key missing, a language without plural rules, a key that is not dotted camelCase words, or
-     * two keys that make the same Kotlin name.
+     * placeholders, a format key missing, a language without plural rules, a key that is not dotted camelCase words,
+     * two keys that make the same Kotlin name, a tag that is not a language tag, or two tags that make the same
+     * constant (`pt-BR` and `pt_BR` both make `PT_BR`).
      */
     fun check(catalogs: Map<String, Map<String, String>>, defaultLanguage: String = "en-US"): List<String> {
         val reference = catalogs.getValue(defaultLanguage)
@@ -170,6 +174,12 @@ object GenerateMessages {
                     null
                 }
             }
+        }
+        // a tag makes the language's constant: letters and digits, the first a letter, parts joined by - or _
+        catalogs.keys.filterNot { TAG.matches(it) }.forEach { problems += "$it: not a language tag (en-US, pt-BR, pt)" }
+        val constants = catalogs.keys.filter { TAG.matches(it) }.groupBy(::enumName)
+        constants.filterValues { it.size > 1 }.forEach { (name, tags) ->
+            problems += "${tags.joinToString(" and ")} both make $name"
         }
         for ((tag, catalog) in catalogs) {
             if (!PluralRules.knows(tag)) problems += "$tag: no plural rules for the language: add its CLDR rules to PluralRules"
@@ -288,9 +298,8 @@ object GenerateMessages {
 
     private fun constant(key: String): String = accessor(key).replaceFirstChar { it.uppercase() }
 
-    /** `en-US` → `EnUs`. */
-    private fun enumName(tag: String): String =
-        tag.split('-', '_').joinToString("") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
+    /** `en-US` → `EN_US`, `pt` → `PT`: the language's constant, in Kotlin and in TypeScript. */
+    private fun enumName(tag: String): String = tag.replace('-', '_').uppercase()
 
     private fun kotlinString(text: String): String =
         "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\$", "\\\$").replace("\n", "\\n") + "\""
@@ -386,7 +395,7 @@ object GenerateMessages {
             }
             appendLine()
             appendLine("internal fun catalogOf(language: Language): Map<String, String> = when (language) {")
-            for (tag in catalogs.keys) appendLine("    Language.${enumName(tag)} -> ${enumName(tag)}Catalog")
+            for (tag in catalogs.keys) appendLine("    Language.${enumName(tag)} -> ${enumName(tag)}_CATALOG")
             appendLine("}")
             appendLine()
             appendLine("/** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */")
@@ -406,7 +415,7 @@ object GenerateMessages {
             appendLine("}")
             for ((tag, catalog) in catalogs) {
                 appendLine()
-                appendLine("private val ${enumName(tag)}Catalog: Map<String, String> = mapOf(")
+                appendLine("private val ${enumName(tag)}_CATALOG: Map<String, String> = mapOf(")
                 for ((key, text) in catalog) appendLine("    \"$key\" to ${kotlinString(text)},")
                 appendLine(")")
             }
@@ -437,7 +446,7 @@ object GenerateMessages {
             appendLine("// $notice")
             appendLine()
             // as the view contract writes an enum: a const object and a type of one name, the constants the Kotlin ones
-            appendLine("/** The languages of the catalogs, the default first, each by its tag (`Language.PtBr`). */")
+            appendLine("/** The languages of the catalogs, the default first, each by its tag (`Language.PT_BR`). */")
             appendLine("export const Language = {")
             for (tag in catalogs.keys) appendLine("  ${enumName(tag)}: '$tag',")
             appendLine("} as const")

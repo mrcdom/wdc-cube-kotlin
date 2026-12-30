@@ -126,6 +126,20 @@ class GenerateMessagesCatalogTest {
     }
 
     @Test
+    fun aTagThatMakesNoConstant_orTwoTagsThatMakeTheSame_areRefused() {
+        val portuguese = mapOf("hi" to "Oi")
+        assertMentions(
+            problems("en-US" to mapOf("hi" to "Hi"), "pt-BR" to portuguese, "pt_BR" to portuguese),
+            "pt-BR and pt_BR",
+            "PT_BR",
+        )
+        assertEquals(
+            listOf("en US: not a language tag (en-US, pt-BR, pt)"),
+            problems("en-US" to mapOf("hi" to "Hi"), "en US" to mapOf("hi" to "Hi")).filter { "plural" !in it },
+        )
+    }
+
+    @Test
     fun eachLanguageMayHaveBranchesOfItsOwn() {
         assertEquals(
             emptyList(),

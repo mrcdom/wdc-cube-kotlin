@@ -3,12 +3,12 @@ package br.com.wdc.store.i18n
 
 /** The languages of the catalogs. [Default] is en-US. */
 enum class Language(val tag: String) {
-    EnUs("en-US"),
-    PtBr("pt-BR"),
+    EN_US("en-US"),
+    PT_BR("pt-BR"),
     ;
 
     companion object {
-        val Default: Language = EnUs
+        val Default: Language = EN_US
 
         /** The language of the catalog's own tag (`pt-BR`); `null` for any other. */
         fun of(tag: String?): Language? = entries.firstOrNull { it.tag == tag }
@@ -571,25 +571,25 @@ fun Messages.receiptTitle(): String = text(MessageKeys.ReceiptTitle)
 fun Messages.receiptTotal(): String = text(MessageKeys.ReceiptTotal)
 
 internal fun catalogOf(language: Language): Map<String, String> = when (language) {
-    Language.EnUs -> EnUsCatalog
-    Language.PtBr -> PtBrCatalog
+    Language.EN_US -> EN_US_CATALOG
+    Language.PT_BR -> PT_BR_CATALOG
 }
 
 /** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */
 @Suppress("UNUSED_PARAMETER")
 internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): String = when (language) {
-    Language.EnUs -> when {
+    Language.EN_US -> when {
         i == 1L && v == 0 -> "one"
         else -> "other"
     }
-    Language.PtBr -> when {
+    Language.PT_BR -> when {
         i == 0L || i == 1L -> "one"
         i != 0L && i % 1000000L == 0L && v == 0 -> "many"
         else -> "other"
     }
 }
 
-private val EnUsCatalog: Map<String, String> = mapOf(
+private val EN_US_CATALOG: Map<String, String> = mapOf(
     "alert.ok" to "OK",
     "alert.title" to "Warning!",
     "apiError.api.forbidden" to "You may not do this.",
@@ -727,7 +727,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "receipt.total" to "TOTAL:",
 )
 
-private val PtBrCatalog: Map<String, String> = mapOf(
+private val PT_BR_CATALOG: Map<String, String> = mapOf(
     "alert.ok" to "OK",
     "alert.title" to "Atenção!",
     "apiError.api.forbidden" to "Você não tem permissão para isso.",

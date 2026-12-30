@@ -11,29 +11,29 @@ class MessagesTest {
 
     @Test
     fun aLanguageTag_matchesItsLanguage_orTheDefault() {
-        assertEquals(Language.PtBr, Language.match("pt-BR"))
-        assertEquals(Language.PtBr, Language.match("pt_BR"))
-        assertEquals(Language.PtBr, Language.match("pt"))
-        assertEquals(Language.EnUs, Language.match("en-GB"))
-        assertEquals(Language.EnUs, Language.match("fr-FR"))
-        assertEquals(Language.EnUs, Language.match(null))
+        assertEquals(Language.PT_BR, Language.match("pt-BR"))
+        assertEquals(Language.PT_BR, Language.match("pt_BR"))
+        assertEquals(Language.PT_BR, Language.match("pt"))
+        assertEquals(Language.EN_US, Language.match("en-GB"))
+        assertEquals(Language.EN_US, Language.match("fr-FR"))
+        assertEquals(Language.EN_US, Language.match(null))
         // by case; an empty tag and any language are the default; a list, by the base of its first tag
-        assertEquals(Language.PtBr, Language.match("PT-br"))
-        assertEquals(Language.EnUs, Language.match(""))
-        assertEquals(Language.EnUs, Language.match("*"))
-        assertEquals(Language.PtBr, Language.match("pt-PT, en;q=0.8"))
+        assertEquals(Language.PT_BR, Language.match("PT-br"))
+        assertEquals(Language.EN_US, Language.match(""))
+        assertEquals(Language.EN_US, Language.match("*"))
+        assertEquals(Language.PT_BR, Language.match("pt-PT, en;q=0.8"))
     }
 
     @Test
     fun aLanguageOf_isTheCatalogsExactTag_orNone() {
-        assertEquals(Language.PtBr, Language.of("pt-BR"))
-        assertEquals(Language.EnUs, Language.of(Language.Default.tag))
+        assertEquals(Language.PT_BR, Language.of("pt-BR"))
+        assertEquals(Language.EN_US, Language.of(Language.Default.tag))
         for (tag in listOf("pt", "pt_BR", "PT-BR", "fr-FR", "", null)) assertEquals(null, Language.of(tag), "$tag")
     }
 
     @Test
     fun placeholders_areFilled_andAnUnknownKeyIsItself() {
-        val messages = Messages(Language.EnUs)
+        val messages = Messages(Language.EN_US)
         assertEquals("Remove Mug from the cart?", messages.text("cart.removeQuestion", "product" to "Mug"))
         assertEquals("Remove {product} from the cart?", messages.text("cart.removeQuestion"))
         assertEquals("no.such.key", messages.text("no.such.key"))
@@ -43,8 +43,8 @@ class MessagesTest {
 
     @Test
     fun aNumber_showsWithTheLanguagesSeparators() {
-        val en = Messages(Language.EnUs)
-        val pt = Messages(Language.PtBr)
+        val en = Messages(Language.EN_US)
+        val pt = Messages(Language.PT_BR)
         assertEquals("Reconnecting in 1,234s...", en.connectionReconnectingInSeconds(1234))
         assertEquals("Reconectando em 1.234s...", pt.connectionReconnectingInSeconds(1234))
         assertEquals("-1,234,567.25", en.numberText("-1234567.25"))
@@ -70,8 +70,8 @@ class MessagesTest {
 
     @Test
     fun aDate_andADateTime_followTheLanguage() {
-        val en = Messages(Language.EnUs)
-        val pt = Messages(Language.PtBr)
+        val en = Messages(Language.EN_US)
+        val pt = Messages(Language.PT_BR)
         assertEquals("12/18/2026", en.dateText("2026-12-18"))
         assertEquals("18/12/2026", pt.dateText("2026-12-18"))
         assertEquals("12/18/2026", en.dateText(MessageArgs.date(LocalDate(2026, 12, 18))))
@@ -98,23 +98,23 @@ class MessagesTest {
         val message = Text("error.unexpectedWithCause", mapOf("cause" to cause))
         assertEquals(
             "An unexpected error occurred: A cart holds at most 1,000 of each product: the quantity was kept at that.",
-            Messages(Language.EnUs).text(message),
+            Messages(Language.EN_US).text(message),
         )
-        assertEquals(true, Messages(Language.PtBr).text(message).contains("1.000"))
+        assertEquals(true, Messages(Language.PT_BR).text(message).contains("1.000"))
     }
 
     @Test
     fun dates_followTheLanguage() {
-        assertEquals("03/07/2026", Messages(Language.EnUs).date(2026, 3, 7))
-        assertEquals("07/03/2026", Messages(Language.PtBr).date(2026, 3, 7))
+        assertEquals("03/07/2026", Messages(Language.EN_US).date(2026, 3, 7))
+        assertEquals("07/03/2026", Messages(Language.PT_BR).date(2026, 3, 7))
     }
 
     @Test
     fun aPluralAndASelect_chooseTheirBranch_inEveryLanguage() {
         // a key the catalog lacks is its own text, so a pattern can be tried on every platform
         val items = "{n, plural, =0 {no items} one {# item} many {# of items} other {# items}}"
-        val en = Messages(Language.EnUs)
-        val pt = Messages(Language.PtBr)
+        val en = Messages(Language.EN_US)
+        val pt = Messages(Language.PT_BR)
         assertEquals("no items", en.text(items, "n" to 0))
         assertEquals("1 item", en.text(items, "n" to 1))
         assertEquals("1.5 items", en.text(items, "n" to 1.5))
