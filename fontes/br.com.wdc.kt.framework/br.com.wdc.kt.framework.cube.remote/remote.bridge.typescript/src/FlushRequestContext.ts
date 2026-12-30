@@ -55,6 +55,13 @@ export class FlushRequestContext {
   private pageAnswered = false
   /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
   historyRequestId: number | null = null
+  /**
+   * Whether the page is not connected: from the moment its socket drops until a handshake is answered, once one of its
+   * handshakes was answered. Meanwhile the page takes no event of its views (`ScopeCoordinator.submit`), and the
+   * browser's scope shows the attempt (`error`). A page whose handshake was never answered is not down: it has no view
+   * of the host's yet, and its start waits for the connection.
+   */
+  down = false
   requestMap = new Map<number, FormMapType>()
   lastSentRequestId = -1
   requestCount = 0
@@ -282,6 +289,7 @@ export class FlushRequestContext {
       this.socket = null
       this.handshaking = false
       this.firstMessageDue = false
+      this.goDown()
       app.isConnected = false
       // what is held came on this connection, which the host counts as delivered: it is drawn, its storage and its
       // answered requests included (a reattached session then sends every scope whole again)
@@ -361,6 +369,7 @@ export class FlushRequestContext {
         this.socket = null
         this.handshaking = false
         this.firstMessageDue = false
+        this.goDown()
         app.isConnected = false
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
@@ -389,6 +398,16 @@ export class FlushRequestContext {
    * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
    * is drawn as in any message. Returns whether the answer is this connection's.
    */
+  /**
+   * The socket dropped: a page that was answered is down, and what its views set for an event that has not gone is
+   * dropped, so that nothing the user did before the drop goes with an event after it.
+   */
+  private goDown() {
+    if (!this.pageAnswered) return
+    this.down = true
+    this.app.dropForm()
+  }
+
   private async handleHandshakeAnswer(socket: WebSocket, answer: HostMessage & Record<string, unknown>) {
     if (
       answer.protocol !== PROTOCOL_VERSION ||
@@ -407,6 +426,10 @@ export class FlushRequestContext {
     }
     app.sessionAccepted()
     this.handshaking = false
+    this.down = false
+    // the page takes events again: the attempt it showed goes with it (the count stays until the host answers past
+    // the handshake)
+    app.reconnectController.connected()
     this.pageAnswered = true
 
     const answered = answer.requestId
@@ -570,14 +593,20 @@ export class FlushRequestContext {
       // address of a step after the one that made its entry (an action's progress, and then its answer): one entry
       // per step of the user's; and so does an address the application said replaces the entry, and the entries before
       // it under the places it names, which goes back to the entry before them when it is that address (a dialog
-      // opened from a record and closed)
+      // opened from a record and closed); and so does the host's address after a Back or Forward made while the page
+      // was not connected, which the host never saw: the two agree again
       const asked = response.uriReplace === true && back === null ? placesUnder(response.uriReplaceUnder) : null
       const replace =
-        asked !== null || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+        asked !== null ||
+        back !== null ||
+        app.firstAddressDue ||
+        app.addressMovedWhileDown ||
+        (step !== undefined && this.stepAddressShown)
       if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
       app.firstAddressDue = false
+      app.addressMovedWhileDown = false
       this.historyRequestId = null
     }
     if (step === 'ends') {

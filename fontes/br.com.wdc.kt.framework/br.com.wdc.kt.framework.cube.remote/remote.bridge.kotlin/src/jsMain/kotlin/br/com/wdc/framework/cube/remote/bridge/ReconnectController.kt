@@ -57,13 +57,22 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
         handler = 0
     }
 
-    /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
+    /**
+     * A socket opened: stops counting down, and keeps the count, since it may close again. The attempt stays on the
+     * browser's scope, with no time left, until the handshake is answered ([connected]): until then the page takes no
+     * event, and shows it.
+     */
     fun pause() {
-        clearAttempt()
         delay = 0
         window.clearInterval(handler)
         handler = 0
+        val browser = bridge.viewMap[RemoteBridge.BROWSER_VSID] ?: return
+        val error = browser.scope.obj("error") ?: return
+        if (error.int("delay") != 0) showError()
     }
+
+    /** A handshake was answered: the page takes events again, and the attempt goes. The count stays. */
+    fun connected() = clearAttempt()
 
     /** Takes the attempt off the browser view, and draws it again only when one was shown. */
     private fun clearAttempt() {

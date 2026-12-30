@@ -153,5 +153,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0145](0145-the-parameters-of-an-address-come-in-the-order-of-the-path.md) | The parameters of an address come in the order of the path | Accepted |
 | [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
 | [0147](0147-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md) | A socket proves its session in the handshake, and the host guards the upgrade | Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) and [0011](0011-remote-channel-security.md) |
+| [0148](0148-a-page-takes-no-event-while-its-connection-is-down.md) | A page takes no event while its connection is down | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

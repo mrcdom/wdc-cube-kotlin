@@ -69,12 +69,17 @@ const publicApp = new (class {
     coordinator().connect()
   }
 
-  submit(vsid: string, eventId: number) {
-    coordinator().submit(vsid, eventId)
+  /**
+   * Sends a view's event, with the form fields set since the last one; whether it went. While the page is not
+   * connected it is refused, and the fields set for it are dropped: nothing the user did meanwhile runs later.
+   */
+  submit(vsid: string, eventId: number): boolean {
+    return coordinator().submit(vsid, eventId)
   }
 
-  submitSilent(vsid: string, eventId: number) {
-    coordinator().submitSilent(vsid, eventId)
+  /** As `submit`, without the activity indicator. Whether it went. */
+  submitSilent(vsid: string, eventId: number): boolean {
+    return coordinator().submitSilent(vsid, eventId)
   }
 
   /** A value that goes out ciphered with the key of the connection it goes on (a password). */

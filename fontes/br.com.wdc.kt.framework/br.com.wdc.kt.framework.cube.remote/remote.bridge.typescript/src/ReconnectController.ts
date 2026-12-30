@@ -101,12 +101,26 @@ export class ReconnectController {
     this.reconnectHandler = 0
   }
 
-  /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
+  /**
+   * A socket opened: stops counting down, and keeps the count, since it may close again. The attempt stays on the
+   * browser's scope, with no time left, until the handshake is answered ({@link connected}): until then the page
+   * takes no event, and shows it.
+   */
   pause() {
-    this.clearAttempt()
     this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (!browserView) return
+    const browserScope = browserView.getScope() as BrowserScope
+    if (!browserScope.error || browserScope.error.delay === 0) return
+    browserScope.error = { numAttempt: this.count, delay: 0 }
+    browserView.forceUpdate()
+  }
+
+  /** A handshake was answered: the page takes events again, and the attempt goes. The count stays. */
+  connected() {
+    this.clearAttempt()
   }
 
   checkNow() {

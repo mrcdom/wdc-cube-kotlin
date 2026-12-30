@@ -66,8 +66,26 @@ class ClientFiles {
         return { listeners.remove(listener) }
     }
 
-    /** Forgets every file the user chose. */
+    /** Forgets every file the user chose: the page stopped, and no host will ask for them. */
     fun clear() = files.clear()
+
+    /** Forgets the files that form data which will not go names (an event refused, or fields dropped). */
+    internal fun forgetIn(formMap: dynamic) {
+        val keys = js("Object.keys")
+        for (vsid in keys(formMap).unsafeCast<Array<String>>()) {
+            val form = formMap[vsid]
+            if (form == null || jsTypeOf(form) != "object") continue
+            for (field in keys(form).unsafeCast<Array<String>>()) {
+                val value = form[field]
+                if (!js("Array.isArray")(value).unsafeCast<Boolean>()) continue
+                for (file in value.unsafeCast<Array<dynamic>>()) {
+                    if (file != null && jsTypeOf(file.id) == "string" && jsTypeOf(file.size) == "number") {
+                        files.remove(file.id as String)
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Answers the host's requests, one file after the other, after the ones already going out. [send] puts a frame on
