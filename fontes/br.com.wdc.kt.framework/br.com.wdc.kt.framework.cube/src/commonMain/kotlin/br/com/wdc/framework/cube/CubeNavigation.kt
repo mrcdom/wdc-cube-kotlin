@@ -72,6 +72,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             return false
         }
         try {
+            // the intent names where the navigation goes, for every step: each presenter knows its own place
+            steps.lastOrNull()?.let { targetIntent.place = it }
             var result = true
             val nextPresenters = ArrayList<PresenterHolder>()
 
@@ -80,8 +82,6 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
                 val place = steps[i]
                 val deepest = i == steps.size - 1
-
-                targetIntent.place = place
 
                 val holder = PresenterHolder()
                 holder.id = place.id

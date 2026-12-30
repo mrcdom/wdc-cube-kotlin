@@ -118,7 +118,7 @@ class PresenterLifeTest {
         assertEquals("other failed", failure.message)
         assertEquals(
             listOf(
-                // each step finds its own place in the intent
+                // the intent names the target, here the step itself
                 "other applied: place=life-other deepest=true",
                 // on the way back no presenter is applied again: only what the navigation created is released
                 "other released",

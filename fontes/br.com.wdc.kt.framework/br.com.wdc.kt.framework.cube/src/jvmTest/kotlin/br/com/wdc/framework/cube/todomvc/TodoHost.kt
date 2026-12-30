@@ -51,7 +51,7 @@ class TodoHost(val app: TodoApp) {
 
     /** The user types an address. */
     suspend fun open(address: String) {
-        enter { app.go(address) }
+        enter { app.flip(address) }
     }
 
     /** The browser's Back: the address changes first; a navigation that fails puts the browser back where it was. */
@@ -61,7 +61,7 @@ class TodoHost(val app: TodoApp) {
                 index--
                 historyNavigation = true
                 try {
-                    app.go(entries[index])
+                    app.flip(entries[index])
                 } catch (failure: Throwable) {
                     index++
                     throw failure

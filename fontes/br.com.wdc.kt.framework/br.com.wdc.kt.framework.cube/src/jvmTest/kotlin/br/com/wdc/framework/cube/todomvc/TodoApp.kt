@@ -44,23 +44,6 @@ class TodoApp(val fakeClock: FakeClock, val server: FakeServer) : CubeApplicatio
     /** The unexpected failures alerted, for the tests. */
     val alerted = ArrayList<Throwable>()
 
-    /**
-     * Navigates to [address], noting the place it names on the intent: a step only sees its own place, and the login
-     * sends the user back to the one asked for (R8). A redirect keeps the note.
-     */
-    suspend fun go(address: String): Boolean {
-        val intent = CubeIntent.parse(address)
-        intent.setAttribute(TARGET, intent.place?.name ?: "")
-        return flip(intent)
-    }
-
-    /** The address the navigation in transit goes to: where the login sends the user back (R8). */
-    fun targetAddress(intent: CubeIntent): String {
-        val target = intent.getAttribute(TARGET) as String? ?: RootKeys.PLACE.name
-        val query = intent.queryString
-        return if (query.isEmpty()) target else "$target?$query"
-    }
-
     /** Runs what the list does to its timers: once the navigation is accepted, or at once ([timersAtOnce]). */
     fun timers(effect: () -> Unit) {
         if (timersAtOnce) effect() else afterCommit(effect)
@@ -98,8 +81,6 @@ class TodoApp(val fakeClock: FakeClock, val server: FakeServer) : CubeApplicatio
     companion object {
         /** Every place an address can name. */
         val PLACES = listOf(RootKeys.PLACE, LoginKeys.PLACE, ListsKeys.PLACE, ListKeys.PLACE, TodoKeys.PLACE)
-
-        internal const val TARGET = "todo-target"
     }
 }
 

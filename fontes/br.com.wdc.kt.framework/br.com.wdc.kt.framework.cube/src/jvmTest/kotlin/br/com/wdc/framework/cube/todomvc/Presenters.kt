@@ -45,7 +45,7 @@ class ListsPresenter(app: TodoApp) : AbstractCubePresenter<TodoApp, ListsScope>(
 
     override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
         if (!app.session.isValid(app.fakeClock.now)) {
-            LoginKeys(app, intent).apply { next = app.targetAddress(intent) }.flip()
+            LoginKeys(app, intent).apply { next = intent.toString() }.flip()
             return false
         }
 

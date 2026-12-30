@@ -232,6 +232,7 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getQueryString ()Ljava/lang/String;
 	public final fun getScopeSlot (Ljava/lang/String;)Lbr/com/wdc/framework/cube/ScopeSlot;
+	public final fun goesThrough (Lbr/com/wdc/framework/cube/CubePlace;)Z
 	public final fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun removeParameter (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun setAttribute (Ljava/lang/String;Ljava/lang/Object;)V
@@ -239,7 +240,6 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun setPlace (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun setScopeSlot (Ljava/lang/String;Lbr/com/wdc/framework/cube/ScopeSlot;)V
 	public final fun showScope (Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;)V
-	public static synthetic fun showScope$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;Lbr/com/wdc/framework/cube/CubePlace;ILjava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
 }
 

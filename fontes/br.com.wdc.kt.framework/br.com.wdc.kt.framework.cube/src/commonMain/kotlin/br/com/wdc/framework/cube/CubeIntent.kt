@@ -10,6 +10,10 @@ private val logger = Log.getLogger("CubeIntent")
 
 class CubeIntent {
 
+    /**
+     * Where the intent goes. During a navigation it is the target for every step on the way, and after it the last
+     * target set, a redirect's included: a presenter reads its own place from its keys (ADR 0139).
+     */
     var place: CubePlace? = null
 
     internal val parameters: MutableMap<String, Any?> = LinkedHashMap()
@@ -44,10 +48,10 @@ class CubeIntent {
 
     /**
      * Shows [scope] in the slot offered under [slotName]. A slot never comes from the address: the parent offers it in
-     * the same navigation, so a missing one is a mistake in the parent, and this fails naming [place] (by default the
-     * place of this intent; keys pass their own).
+     * the same navigation, so a missing one is a mistake in the parent, and this fails naming [place]: the presenter's
+     * own, which its keys pass. It is not the intent's place, which during a navigation is the target (ADR 0139).
      */
-    fun showScope(slotName: String, scope: Scope, place: CubePlace? = this.place) {
+    fun showScope(slotName: String, scope: Scope, place: CubePlace?) {
         val slot = getScopeSlot(slotName) ?: error("${place?.name ?: "?"}: no slot was offered by its parent")
         slot.setScope(scope)
     }
@@ -154,8 +158,21 @@ class CubeIntent {
         get() = if (parameters.isEmpty()) "" else QueryStringBuilder().apply { append(parameters) }.toString()
 
     /**
+     * Whether this intent goes through [place]: it is the intent's place or one of the places above it, from the root
+     * down. A place appears in a path once, so a guard over several places asks for the one it guards, and a shell for
+     * the section a screen belongs to. It needs a place of the tree, as a navigation, keys or [CubeApplication.newIntent]
+     * set it: the place [parse] makes only carries a name, and goes through nothing but itself.
+     */
+    fun goesThrough(place: CubePlace?): Boolean {
+        val own = this.place ?: return false
+        if (place == null) return false
+        return own == place || (own is CubeTreePlace && place in own.path)
+    }
+
+    /**
      * `place?name=value&…`, each name and value percent-encoded from its UTF-8 bytes ([QueryStringBuilder]); the
-     * place's name alone (`unknown` with none) when there are no parameters.
+     * place's name alone (`unknown` with none) when there are no parameters. It is the address
+     * [CubeApplication.flip] takes, and during a navigation, the address the navigation goes to.
      */
     override fun toString(): String {
         val name = place?.name ?: "unknown"

@@ -445,7 +445,7 @@ app.flip(ProductKeys.PLACE, intent)
 
 ### 2. Executing the Steps
 
-`execute(intent)` iterates over the steps in the declared order, the root first. For each step:
+`execute(intent)` first sets the intent's place to the target, the last step, and leaves it there: every presenter on the way reads where the navigation goes (`intent.toString()` is that address, and `intent.goesThrough(place)` says whether a place is on its path; ADR 0139). Then it iterates over the steps in the declared order, the root first. For each step:
 
 ```mermaid
 flowchart TD

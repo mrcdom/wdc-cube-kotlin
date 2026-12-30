@@ -1,7 +1,7 @@
 # 0119. A presenter shows its scope in its parent in one call
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0139](0139-the-intent-names-where-the-navigation-goes.md): `showScope` takes the place to name with no default, since during a navigation the intent's place is the target, not the step.
 
 ## Context
 
