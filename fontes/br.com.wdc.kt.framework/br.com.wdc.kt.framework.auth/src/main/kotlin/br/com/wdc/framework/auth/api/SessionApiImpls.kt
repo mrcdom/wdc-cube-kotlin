@@ -3,6 +3,8 @@ package br.com.wdc.framework.auth.api
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.Codecs
+import br.com.wdc.framework.api.server.ApiContext
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.session.SessionQuery
 import br.com.wdc.framework.api.session.SessionRenew
@@ -10,6 +12,7 @@ import br.com.wdc.framework.api.session.SessionResume
 import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.SignInChallenge.Challenge
 import br.com.wdc.framework.api.session.SignIn
 import br.com.wdc.framework.api.session.SignInChallenge
 import br.com.wdc.framework.api.session.SignOut
@@ -39,17 +42,39 @@ object SessionApiImpls {
      */
     fun <P : Any> register(registry: ApiRegistry<P>, signInsPerMinute: () -> Int, userIdOf: (P) -> Long) = with(registry) {
         val addressLimit = AddressRateLimit(signInsPerMinute)
-        register(SignInChallenge, ownTransactions = true) { action ->
+        register(SignInChallenge, { SignInChallengeImpl(it, addressLimit) }, ownTransactions = true)
+        register(SignIn, { SignInImpl(it, addressLimit) }, ownTransactions = true)
+        register(SessionResume, { SessionResumeImpl(it, addressLimit) }, ownTransactions = true)
+        register(SessionRenew, { SessionRenewImpl(it, addressLimit) }, ownTransactions = true)
+        register(SignOut, ::SignOutImpl, ownTransactions = true)
+        register(SessionQuery, { SessionQueryImpl(it, userIdOf) })
+    }
+
+    /** A challenge for who signs in, counted against the client's address. */
+    private class SignInChallengeImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+        ApiCall<SignInChallenge, Challenge> {
+
+        private val clientAddress = context.clientAddress
+
+        override suspend fun run(action: SignInChallenge): Challenge {
             addressLimit.check(clientAddress)
             val challenge = installed().challenge(required(action.userName, "userName", "who signs in"))
-            SignInChallenge.Challenge(challenge.nonce, challenge.salt, challenge.iterations, challenge.expiresAt.toString())
+            return Challenge(challenge.nonce, challenge.salt, challenge.iterations, challenge.expiresAt.toString())
         }
-        register(SignIn, ownTransactions = true) { action ->
+    }
+
+    /** The proof of the password, for a session and a persistent token. */
+    private class SignInImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+        ApiCall<SignIn, SignedIn> {
+
+        private val clientAddress = context.clientAddress
+
+        override suspend fun run(action: SignIn): SignedIn {
             addressLimit.check(clientAddress)
             val credentials = action.credentials
             // too many failures for the account: TooManyRequestsException, which the invoker answers with the seconds;
             // the client keeps the user signed in: the persistent token is made for what the proof was checked against
-            signedIn(
+            return signedIn(
                 service().signIn(
                     required(credentials.userName, "userName", CREDENTIALS),
                     required(credentials.proof, "proof", CREDENTIALS),
@@ -58,20 +83,48 @@ object SessionApiImpls {
                 ),
             )
         }
-        register(SessionResume, ownTransactions = true) { action ->
+    }
+
+    /** A session started again from a persistent token. */
+    private class SessionResumeImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+        ApiCall<SessionResume, SignedIn> {
+
+        private val clientAddress = context.clientAddress
+
+        override suspend fun run(action: SessionResume): SignedIn {
             addressLimit.check(clientAddress)
-            signedIn(service().resume(required(action.token, "token", "the token")))
+            return signedIn(service().resume(required(action.token, "token", "the token")))
         }
-        register(SessionRenew, ownTransactions = true) { action ->
+    }
+
+    /** A session renewed with its refresh token. */
+    private class SessionRenewImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+        ApiCall<SessionRenew, SignedIn> {
+
+        private val clientAddress = context.clientAddress
+
+        override suspend fun run(action: SessionRenew): SignedIn {
             addressLimit.check(clientAddress)
-            signedIn(service().renew(required(action.token, "token", "the token")))
+            return signedIn(service().renew(required(action.token, "token", "the token")))
         }
-        register(SignOut, ownTransactions = true) { action ->
+    }
+
+    /** The session's tokens ended. */
+    private class SignOutImpl(context: ApiContext<*>) : ApiCall<SignOut, Unit> {
+
+        override suspend fun run(action: SignOut) {
             installed().logout(action.refreshToken, action.persistentToken)
         }
-        register(SessionQuery) {
-            userOf(userIdOf(requireCaller())) ?: throw ApiException(Api.Error.SESSION_EXPIRED)
-        }
+    }
+
+    /** Who the caller's session is for, read now. */
+    private class SessionQueryImpl<P : Any>(context: ApiContext<P>, userIdOf: (P) -> Long) :
+        ApiCall<SessionQuery, SessionUser> {
+
+        private val userId = userIdOf(context.requireCaller())
+
+        override suspend fun run(action: SessionQuery): SessionUser =
+            userOf(userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED)
     }
 
     /**

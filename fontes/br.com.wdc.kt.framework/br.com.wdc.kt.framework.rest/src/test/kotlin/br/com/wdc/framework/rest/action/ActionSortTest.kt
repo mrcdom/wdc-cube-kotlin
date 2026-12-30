@@ -8,6 +8,8 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
+import br.com.wdc.framework.api.server.ApiContext
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.commons.lang.SortTerm
@@ -45,7 +47,11 @@ class ActionSortTest {
     private var ran = 0
 
     private val registry = ApiRegistry<String>().apply {
-        register(ItemSearch) { action ->
+        register(ItemSearch, ::ItemSearchImpl)
+    }
+
+    private inner class ItemSearchImpl(context: ApiContext<String>) : ApiCall<ItemSearch, List<String>> {
+        override suspend fun run(action: ItemSearch): List<String> {
             ran++
             var order: Comparator<Pair<Long, String>> = Comparator { _, _ -> 0 }
             for (term in action.sort) {
@@ -53,7 +59,7 @@ class ActionSortTest {
                     if (term.field == ItemSort.NAME) compareBy { it.second } else compareBy { it.first }
                 order = order.then(if (term.descending) byField.reversed() else byField)
             }
-            items.sortedWith(order.thenBy { it.first }).map { "${it.first}${it.second}" }
+            return items.sortedWith(order.thenBy { it.first }).map { "${it.first}${it.second}" }
         }
     }
 

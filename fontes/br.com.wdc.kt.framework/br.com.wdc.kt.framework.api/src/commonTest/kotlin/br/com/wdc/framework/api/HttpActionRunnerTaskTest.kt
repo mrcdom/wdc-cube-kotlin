@@ -46,12 +46,12 @@ class HttpActionRunnerTaskTest {
     /** Answers the calls in turn from [answers]; keeps what it was sent. */
     private class Server(private val answers: ArrayDeque<ApiAnswer>, private val now: () -> Long = { 0L }) :
         ActionTransport {
-        val calls = ArrayList<ApiCall>()
+        val calls = ArrayList<ActionCall>()
 
         /** When each call came, by [now]. */
         val times = ArrayList<Long>()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
+        override suspend fun send(call: ActionCall): ApiAnswer {
             calls += call
             times += now()
             if (call.method == HttpMethod.DELETE) return ApiAnswer(204, ByteArray(0))

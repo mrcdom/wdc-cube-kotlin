@@ -29,7 +29,7 @@ This record lists what changes.
 | `framework-api` | `ActionAnswer.void`, `ActionAnswer.bytes` | `isNone`, `isBytes` | A check reads as one. |
 | `framework-api` | `noAnswer()` | `ActionAnswer.none()` | The factory sits on the type it makes. |
 | `framework-api` | `HttpMethod.writes` | `isWrite` | A check reads as one. |
-| `framework-api-server` | `ApiRegistry.on(contract) { … }` | `register(contract) { … }` | It says what the call does. |
+| `framework-api-server` | `ApiRegistry.on(contract) { … }` | `register(contract) { … }` (by a factory since [ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md)) | It says what the call does. |
 | `framework-rest` | the OpenAPI security scheme `bearerAuth` | `bearer` | The name of the scheme it describes. This changes the served OpenAPI document: a client generated from it sees the new name. |
 
 ## Consequences

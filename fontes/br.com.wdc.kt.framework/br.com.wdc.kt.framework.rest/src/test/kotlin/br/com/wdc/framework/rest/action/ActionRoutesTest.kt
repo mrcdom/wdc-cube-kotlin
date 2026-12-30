@@ -2,7 +2,7 @@ package br.com.wdc.framework.rest.action
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ApiCall
+import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ActionTransport
@@ -38,9 +38,9 @@ import kotlin.test.assertTrue
 
 class ActionRoutesTest {
 
-    private val shop = ShopImpls()
+    private val shop = Shop()
 
-    private fun secured() = RestApi {
+    private fun secured(shop: Shop = this.shop) = RestApi {
         security {
             authenticator = BearerAuthenticator { token -> SimplePrincipal(token.removePrefix("user-")).takeIf { token.startsWith("user-") } }
         }
@@ -56,11 +56,15 @@ class ActionRoutesTest {
     }
 
     /** The client side over the JDK's HTTP client: the session's token unless public, a new call id on a write unless told. */
-    private inner class Transport(var token: String? = null, var requestId: () -> String = { UUID.randomUUID().toString() }) : ActionTransport {
+    private inner class Transport(
+        var token: String? = null,
+        var requestId: () -> String = { UUID.randomUUID().toString() },
+        private val at: RestTestServer = server,
+    ) : ActionTransport {
         private val http = HttpClient.newHttpClient()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
-            val builder = HttpRequest.newBuilder(URI(server.baseUrl + call.uri))
+        override suspend fun send(call: ActionCall): ApiAnswer {
+            val builder = HttpRequest.newBuilder(URI(at.baseUrl + call.uri))
                 .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
             if (call.method.isWrite) builder.header("X-Request-Id", requestId())
             if (!call.public) token?.let { builder.header("Authorization", "Bearer $it") }
@@ -237,20 +241,24 @@ class ActionRoutesTest {
     fun aDeclaredFailure_reachesTheClientAsTheSameError() = runBlocking<Unit> {
         val jane = HttpActionRunner(Transport(token = "user-jane"))
         assertEquals(OrderStructs.Error.EMPTY_ORDER, assertFailsWith<ApiException> { jane.run(PlaceOrder(ball.copy(items = emptyList()))) }.error)
-        shop.offline = true
+        shop.orders.outOfReach = true
         assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }.error)
     }
 
     @Test
     fun aFailureTheActionDoesNotDeclare_reachesTheClientAsTheServersMistake() = runBlocking<Unit> {
         // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND: the server answers api.INTERNAL, not the code
-        shop.undeclared = true
-        val response = server.client().bearer("user-jane").post("/api/orders", """{"customer":"jane","items":["ball"]}""")
-        assertEquals(500, response.status)
-        assertEquals("api.INTERNAL", response.json().asJsonObject["code"].asString)
-        val e = assertFailsWith<ApiException> { HttpActionRunner(Transport(token = "user-jane")).run(PlaceOrder(ball)) }
-        assertEquals(Api.Error.INTERNAL, e.error)
-        assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the server's log")
+        val mistaken = Shop(placeOrder = { Failing(ApiException(OrderStructs.Error.NOT_FOUND, "No such order 7")) })
+        RestTestServer(secured(mistaken)).use { faulty ->
+            val response = faulty.client().bearer("user-jane")
+                .post("/api/orders", """{"customer":"jane","items":["ball"]}""")
+            assertEquals(500, response.status)
+            assertEquals("api.INTERNAL", response.json().asJsonObject["code"].asString)
+            val runner = HttpActionRunner(Transport(token = "user-jane", at = faulty))
+            val e = assertFailsWith<ApiException> { runner.run(PlaceOrder(ball)) }
+            assertEquals(Api.Error.INTERNAL, e.error)
+            assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the server's log")
+        }
     }
 
     @Test
@@ -262,7 +270,7 @@ class ActionRoutesTest {
             assertEquals("api.INVALID_INPUT", response.json().asJsonObject["code"].asString, body)
         }
         assertEquals(400, client.get("/api/orders/forty-two").status)
-        assertEquals(0, shop.placed)
+        assertEquals(0, shop.placeOrderCalls)
     }
 
     @Test
@@ -271,7 +279,7 @@ class ActionRoutesTest {
         val jane = HttpActionRunner(transport)
         assertEquals(1L, jane.run(PlaceOrder(ball)).orderId)
         assertEquals(1L, jane.run(PlaceOrder(ball)).orderId, "a copy gets the first answer")
-        assertEquals(1, shop.placed)
+        assertEquals(1, shop.placeOrderCalls)
         transport.requestId = { UUID.randomUUID().toString() }
         assertEquals(2L, jane.run(PlaceOrder(ball)).orderId)
     }
@@ -330,7 +338,7 @@ class ActionRoutesTest {
 
     @Test
     fun aRouteRegisteredAfterTheActions_underTheirPrefix_isStillReached_andTwoCallsOfActionsGoTogether() {
-        val other = ShopImpls()
+        val other = Shop()
         RestTestServer(RestApi {
             actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
             get("/api/extra", public = true) { RestResponse.ok(mapOf("extra" to true)) }

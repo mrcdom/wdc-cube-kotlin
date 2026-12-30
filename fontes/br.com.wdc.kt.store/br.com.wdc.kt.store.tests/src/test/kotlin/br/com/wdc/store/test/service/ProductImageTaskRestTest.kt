@@ -2,7 +2,7 @@ package br.com.wdc.store.test.service
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ApiCall
+import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.store.api.client.HttpTransport
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.test.util.TestSession
@@ -100,7 +100,7 @@ class ProductImageTaskRestTest {
     private class Noting(private val inner: HttpTransport) : HttpTransport by inner {
         val calls = CopyOnWriteArrayList<String>()
 
-        override suspend fun send(call: ApiCall): ApiAnswer = inner.send(call).also { answer ->
+        override suspend fun send(call: ActionCall): ApiAnswer = inner.send(call).also { answer ->
             calls += "${call.method} ${call.uri}${if (call.prefersTask) " (task)" else ""} -> ${answer.status}"
         }
     }

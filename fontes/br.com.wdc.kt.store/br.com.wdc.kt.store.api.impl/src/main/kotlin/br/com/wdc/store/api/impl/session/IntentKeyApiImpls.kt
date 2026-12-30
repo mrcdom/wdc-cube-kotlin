@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.impl.session
 
+import br.com.wdc.framework.api.server.ApiContext
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.store.api.session.IntentKeyQuery
@@ -13,9 +15,18 @@ import br.com.wdc.store.domain.security.IntentSignKeys
 internal object IntentKeyApiImpls {
 
     fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
-        register(IntentKeyQuery) {
+        register(IntentKeyQuery, ::IntentKeyQueryImpl)
+    }
+
+    /** The caller's key, from the keys the server installed. */
+    private class IntentKeyQueryImpl(context: ApiContext<StoreCaller>) :
+        ApiCall<IntentKeyQuery, IntentKeyQuery.IntentKey> {
+
+        private val userId = context.requireCaller().userId
+
+        override suspend fun run(action: IntentKeyQuery): IntentKeyQuery.IntentKey {
             val keys = IntentSignKeys.BEAN.get() ?: error("No IntentSignKeys in IntentSignKeys.BEAN")
-            IntentKeyQuery.IntentKey(keys.of(requireCaller().userId))
+            return IntentKeyQuery.IntentKey(keys.of(userId))
         }
     }
 }

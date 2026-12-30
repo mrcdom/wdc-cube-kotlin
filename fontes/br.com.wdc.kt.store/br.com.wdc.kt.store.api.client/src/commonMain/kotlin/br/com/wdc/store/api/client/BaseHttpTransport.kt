@@ -2,7 +2,7 @@ package br.com.wdc.store.api.client
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ApiCall
+import br.com.wdc.framework.api.ActionCall
 
 /**
  * What every [HttpTransport] does the same way, whatever the platform: the headers (client, call id, the call's token)
@@ -29,12 +29,12 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
 
     /**
      * Sends the action, with this client's id ([Api.CLIENT_ID_HEADER]) and, on a write, the call's id
-     * ([ApiCall.requestId], [Api.REQUEST_ID_HEADER]), the call's token ([ApiCall.accessToken]), which the runner
+     * ([ActionCall.requestId], [Api.REQUEST_ID_HEADER]), the call's token ([ActionCall.accessToken]), which the runner
      * leaves out of a public action, and [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC] when the call
-     * [prefers a task][ApiCall.prefersTask]. A copy the HTTP client sends by itself, when the connection drops, and
+     * [prefers a task][ActionCall.prefersTask]. A copy the HTTP client sends by itself, when the connection drops, and
      * the call the runner sends again after a renewal keep the id: the server carries the write out once.
      */
-    override suspend fun send(call: ApiCall): ApiAnswer {
+    override suspend fun send(call: ActionCall): ApiAnswer {
         val body = call.body?.encodeToByteArray()
         val headers = LinkedHashMap<String, String>()
         headers[Api.CLIENT_ID_HEADER] = clientId

@@ -1,7 +1,7 @@
 # 0098. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) adds the forms of the address, a navigation asked after a commit, the work off the turn, the fields not sent and how a scope writes itself
+- **Status:** Accepted; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) adds the forms of the address, a navigation asked after a commit, the work off the turn, the fields not sent and how a scope writes itself; [ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md) amends what it says of an implementation
 
 ## Context
 
@@ -19,7 +19,7 @@ The review of 2026-12-23 also settled points that are neither, and they are not 
 - **Serialization.** A structure a scope carries writes its own JSON (`ScopeValue.writeJson`), because common code has no reflection outside the JVM. A test checks that it writes exactly the fields the generated contract lists ([ADR 0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md)).
 - **A scope's error** is a `ScopeError<M>` value in a `prop`. A place is an interface, `CubePlace`.
 - **Codecs.** A structure's codec is its companion object, `Codec`, and a caller writes only the class's name ([ADR 0085](0085-one-name-for-each-public-concept.md)).
-- **The API.** An implementation is a `suspend` lambda. Being a lambda, it cannot carry a marker, so `ApiRegistry.register` takes `ownTransactions` as a parameter, and a contract's `public` is a constructor parameter.
+- **The API.** An implementation is an object made for each call (`ApiCall`, [ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md)); `ApiRegistry.register` takes `ownTransactions` as a parameter, a fact of the action that the registry holds without making an object, and a contract's `public` is a constructor parameter.
 - **What the Store keeps between runs.** `Subject` is `Externalizable`; a price is formatted by hand, as common code has no `java.text`.
 - **Clients that sign their own intents.** The two browser clients that run the presenters themselves (Compose web and the native web view) sign and check their addresses, with the user's `intentSignKey` (`EN_USER_INTENT_SECRET`). For the remote view, the remote host signs the addresses.
 - **Technologies.** The views are per technology: Compose (web, desktop, Android, iOS), the native views (web, iOS, Android) and the two React views (TypeScript, Kotlin/JS).

@@ -75,31 +75,39 @@ class ApiContext<P : Any>(
 }
 
 /**
- * The server's side of an action: what it does, for whom ([ApiContext.caller]). It decides who may do what for this
- * use, and reaches the repositories and services directly. It answers the body of the action's answer, and the action
- * makes its outcome of it.
+ * The server's side of an action, for one call: what it does, for whom ([ApiContext.caller]). It decides who may do
+ * what for this use, and reaches the repositories and services directly. [run] answers the body of the action's
+ * answer, and the action makes its outcome of it.
  *
- * The lambda runs once for each call, with that call's context, and the registry keeps nothing a call left in it. An
- * implementation whose steps share what belongs to the call — the caller, the repositories it reaches, what it made of
- * the request — makes an object for the call in it, which keeps those in its fields, so that no step takes them as
- * parameters only to hand them on:
+ * Every implementation is a class made for each call, by the factory it is registered with — its constructor, which
+ * takes the call's [ApiContext]. It keeps what belongs to the call in final fields — the caller, the repositories it
+ * reaches, what it made of the request —, so that its steps, its own functions, read them instead of taking them as
+ * parameters:
  * ```
- * register(ReceiptQuery) { action -> ReceiptQueryCall(this).run(action) }
+ * register(ReceiptQuery, ::ReceiptQueryImpl)
  *
- * private class ReceiptQueryCall(context: ApiContext<StoreCaller>) {
+ * private class ReceiptQueryImpl(context: ApiContext<StoreCaller>) : ApiCall<ReceiptQuery, Receipt> {
  *     private val userId = context.requireCaller().userId
  *     private val purchases by lazy { PurchaseRepository.BEAN.get() }
  *
- *     suspend fun run(action: ReceiptQuery): Receipt {
+ *     override suspend fun run(action: ReceiptQuery): Receipt {
  *         // reads the caller's purchase of that id, in steps over the fields
  *     }
  * }
  * ```
- * The object is made where the lambda runs: a write's inside the call's transaction ([ApiInvoker]), unless the write
- * opens its own (`ownTransactions`), so its constructor may read. It goes with the call. A short implementation stays
- * the lambda.
+ * The object is made before the call's transaction ([ApiInvoker]), and [run] runs in it. The constructor only keeps
+ * what it makes of the context and reads nothing — it cannot suspend, and every read does —; a constructor that
+ * refuses the call (no caller, a role it lacks) refuses it before any transaction opens. Nothing of the registry or
+ * the invoker keeps the object: it goes with the call.
  */
-typealias ApiImpl<P, A, B> = suspend ApiContext<P>.(action: A) -> B
+interface ApiCall<in A, out B> {
+
+    /** Does [action] for the call this object was made for. */
+    suspend fun run(action: A): B
+}
+
+/** What makes the implementation of one call from that call's context: an [ApiCall]'s constructor, `::XxxImpl`. */
+typealias ApiCallFactory<P, A, B> = (context: ApiContext<P>) -> ApiCall<A, B>
 
 /**
  * The implementations of the server's actions, one per action. It is the only place that does an action: the
@@ -120,19 +128,24 @@ class ApiRegistry<P : Any> {
     val contracts: List<ActionContract<*, *, *>> get() = impls.keys.toList()
 
     /**
-     * What the action of [contract] does. One implementation per contract, registered before the registry starts
-     * ([requireExactly]): one that comes later is refused, so what the server does is what it checked at start.
+     * What the action of [contract] does: [factory] makes its implementation for each call, with that call's context
+     * (`register(ReceiptQuery, ::ReceiptQueryImpl)`). One implementation per contract, registered before the registry
+     * starts ([requireExactly]): one that comes later is refused, so what the server does is what it checked at start.
      *
      * @param ownTransactions the implementation of a write runs in no transaction of the invoker's: it opens its own,
      *   because some of its work must stay even when it fails (a refused sign-in still counts the failure and spends
      *   the nonce)
      */
     @Synchronized
-    fun <A : ApiAction<O>, B, O> register(contract: ActionContract<A, B, O>, ownTransactions: Boolean = false, impl: ApiImpl<P, A, B>) {
+    fun <A : ApiAction<O>, B, O> register(
+        contract: ActionContract<A, B, O>,
+        factory: ApiCallFactory<P, A, B>,
+        ownTransactions: Boolean = false,
+    ) {
         check(!started) { "The registry has started: $contract came too late" }
         require(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
-        impls[contract] = Entry(contract, impl as ApiImpl<P, Any?, Any?>, ownTransactions)
+        impls[contract] = Entry(contract, factory as ApiCallFactory<P, Any?, Any?>, ownTransactions)
     }
 
     /**
@@ -184,7 +197,11 @@ class ApiRegistry<P : Any> {
     internal fun entry(contract: ActionContract<*, *, *>): Entry<P> =
         impls[contract] ?: throw IllegalStateException("$contract has no implementation")
 
-    internal class Entry<P : Any>(val contract: ActionContract<*, *, *>, val impl: ApiImpl<P, Any?, Any?>, val ownTransactions: Boolean)
+    internal class Entry<P : Any>(
+        val contract: ActionContract<*, *, *>,
+        val factory: ApiCallFactory<P, Any?, Any?>,
+        val ownTransactions: Boolean,
+    )
 
     private companion object {
         val VARIABLE = Regex("\\{[A-Za-z][A-Za-z0-9]*\\}")

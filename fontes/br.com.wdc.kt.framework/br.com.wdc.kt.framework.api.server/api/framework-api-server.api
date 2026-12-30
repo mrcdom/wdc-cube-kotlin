@@ -1,3 +1,7 @@
+public abstract interface class br/com/wdc/framework/api/server/ApiCall {
+	public abstract fun run (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class br/com/wdc/framework/api/server/ApiCaller {
 	public abstract fun getRoles ()Ljava/util/Set;
 }
@@ -60,8 +64,8 @@ public final class br/com/wdc/framework/api/server/ApiLocales$Companion {
 public final class br/com/wdc/framework/api/server/ApiRegistry {
 	public fun <init> ()V
 	public final fun getContracts ()Ljava/util/List;
-	public final fun register (Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;)V
-	public static synthetic fun register$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+	public final fun register (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;Z)V
+	public static synthetic fun register$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;ZILjava/lang/Object;)V
 	public final fun requireExactly (Ljava/util/Collection;)V
 }
 

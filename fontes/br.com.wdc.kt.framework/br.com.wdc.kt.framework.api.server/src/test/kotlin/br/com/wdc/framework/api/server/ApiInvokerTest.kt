@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 class ApiInvokerTest {
 
-    private val shop = ShopImpls()
+    private val shop = Shop()
     private val jane = LocalActionRunner(shop.invoker, throughCodecs = true) { "jane" }
     private val john = LocalActionRunner(shop.invoker) { "john" }
     private val nobody = LocalActionRunner(shop.invoker) { null }
@@ -30,9 +30,9 @@ class ApiInvokerTest {
     @Test
     fun aRegistry_takesNoImplementationAfterItStarted() {
         val registry = ApiRegistry<String>()
-        registry.register(CatalogQuery.Contract) { listOf("ball") }
+        registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
         registry.requireExactly(listOf(CatalogQuery.Contract))
-        assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract) { ByteArray(0) } }
+        assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract, { Answering(ByteArray(0)) }) }
         registry.requireExactly(listOf(CatalogQuery.Contract))
     }
 
@@ -52,7 +52,7 @@ class ApiInvokerTest {
         assertEquals(listOf("cup"), jane.run(OrdersQuery(item = "cup")).orders.single().items)
         assertEquals(listOf("ball"), jane.run(OrdersQuery(ids = listOf(1))).orders.single().items)
         jane.run(OrderForget(1))
-        assertEquals(listOf(2L), shop.orders.keys.toList())
+        assertEquals(listOf(2L), shop.orders.ids)
         assertContentEquals(byteArrayOf(1, 2, 3), nobody.run(LogoQuery()).image)
     }
 
@@ -66,8 +66,10 @@ class ApiInvokerTest {
     @Test
     fun aFailureTheActionDoesNotDeclare_isTheServersMistake() = runTest {
         // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND
-        shop.undeclared = true
-        val e = assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }
+        val mistaken = Shop(placeOrder = { Failing(ApiException(OrderStructs.Error.NOT_FOUND, "No such order 7")) })
+        val e = assertFailsWith<ApiException> {
+            LocalActionRunner(mistaken.invoker, throughCodecs = true) { "jane" }.run(PlaceOrder(ball))
+        }
         assertEquals(Api.Error.INTERNAL, e.error)
         assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the log")
         assertEquals(OrderStructs.Error.NOT_FOUND, (e.cause as ApiException).error, "the original is kept as the cause")
@@ -75,11 +77,11 @@ class ApiInvokerTest {
 
     @Test
     fun theDomainsFailures_areTheApiErrorsTheyMean() = runTest {
-        shop.offline = true
+        shop.orders.outOfReach = true
         assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }.error)
-        shop.offline = false
-        shop.failing = true
-        val internal = assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }
+        val buggy = Shop(placeOrder = { Failing(IllegalStateException("a bug")) })
+        val buggyJane = LocalActionRunner(buggy.invoker, throughCodecs = true) { "jane" }
+        val internal = assertFailsWith<ApiException> { buggyJane.run(PlaceOrder(ball)) }
         assertEquals(Api.Error.INTERNAL, internal.error)
         assertEquals(Api.Error.INTERNAL.message, internal.message, "the detail stays in the log")
     }
@@ -226,7 +228,7 @@ class ApiInvokerTest {
         var required = 0
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
-        val registry = ApiRegistry<String>().apply { register(PlaceOrder, ownTransactions = true) { 7L } }
+        val registry = ApiRegistry<String>().apply { register(PlaceOrder, { Answering(7L) }, ownTransactions = true) }
         val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)
@@ -238,7 +240,7 @@ class ApiInvokerTest {
 
     @Test
     fun anAnswerMissing_whereTheActionPromisesOne_isRefused_asOverRest() = runTest {
-        val registry = ApiRegistry<String>().apply { register(PlaceOrder) { nothing() } }
+        val registry = ApiRegistry<String>().apply { register(PlaceOrder, { Answering(nothing<Long>()) }) }
         val e = assertFailsWith<IllegalStateException> { LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { "jane" }.run(PlaceOrder(ball)) }
         assertTrue(e.message!!.contains("answered nothing"), e.message)
     }

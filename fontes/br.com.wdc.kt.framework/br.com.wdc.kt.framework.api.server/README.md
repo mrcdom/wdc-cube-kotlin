@@ -6,25 +6,37 @@ Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-server` (fr
 
 | Type | What it is |
 |---|---|
-| `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user): `register(contract) { action -> … }`, a lambda run once per call with that call's context (one whose steps share what belongs to the call makes an object for the call in it, `register(ReceiptQuery) { action -> ReceiptQueryCall(this).run(action) }`, which keeps the caller and the repositories in its fields and goes with the call; [ADR 0163](../../../docs/adr/0163-an-implementation-is-made-for-each-call-in-its-lambda.md)); `register(contract, ownTransactions = true) { … }` for an implementation of a write that opens its own transactions, because some of its work must stay even when it fails (a refused sign-in still counts the failure). `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, two take the same method and route, an `ApiAction.Reporting` and its contract's `reports` disagree, or a route is under `/tasks`, where the tasks are followed. |
+| `ApiCall<A, B>` | The server's side of an action, for one call: `suspend fun run(action: A): B`. **Every implementation is a class made for each call** ([ADR 0163](../../../docs/adr/0163-every-implementation-is-an-object-made-for-each-call.md)): its constructor takes the call's `ApiContext` and keeps what it makes of it in final fields (the caller, the repositories it reaches, read from their holders on first use), and its steps are its own functions over those fields. The object is made before the call's transaction and `run` runs in it; the constructor reads nothing (it cannot suspend), and one that refuses the call (no caller, a role it lacks) refuses it before any transaction opens. Nothing of the registry or the invoker keeps it after the call. |
+| `ApiRegistry<P>` | One implementation per contract, for a caller of type `P` (the application's signed-in user), registered by its factory, `ApiCallFactory<P, A, B>` = `(ApiContext<P>) -> ApiCall<A, B>`: the constructor, `register(ReceiptQuery, ::ReceiptQueryImpl)`, or a lambda that hands it what the registration holds, `register(SignIn, { SignInImpl(it, addressLimit) }, ownTransactions = true)`. `ownTransactions = true` marks an implementation of a write that opens its own transactions, because some of its work must stay even when it fails (a refused sign-in still counts the failure). `requireExactly(declared)` fails at start if a declared contract has no implementation, an implementation is for one not declared, a contract is not sound, two take the same method and route, an `ApiAction.Reporting` and its contract's `reports` disagree, or a route is under `/tasks`, where the tasks are followed. |
 | `ApiContext<P>` | What an implementation gets besides the action: the `caller` (from the session, never from the request; `null` for a public action), `requireCaller()`, the client's address (`null` in process), `header(name, value)` for the answer, and `progress(action)`, the `ProgressSink` an action that reports reports to (its `wanted` turns `false` once the caller no longer wants the answer; with nobody listening it drops every report; [ADR 0146](../../../docs/adr/0146-a-long-action-reports-how-far-it-got-to-its-caller.md)). |
 | `ApiCaller`, `requireRole(roles)` | A caller that holds roles (`val roles: Set<String>`), for an application whose actions check who may run them. `ApiContext<P : ApiCaller>.requireRole(roles)` answers the caller if it holds any of `roles`: none is `api.SESSION_EXPIRED` (401), one holding none of them is `api.FORBIDDEN` (403); an empty set is held by no one. A role is only a name: what it allows is what the actions that name it do ([ADR 0048](../../../docs/adr/0048-an-action-for-some-roles-declares-and-checks-them.md)). |
 | `ApiInvoker<P>` | Does an action: one that is not public without a caller is `api.SESSION_EXPIRED`; a write (`POST`, `PUT`, `PATCH`, `DELETE`) runs in a `required` transaction of the service it is given, unless its implementation owns its transactions; a `GET` without one of its own; every failure leaves as an `ApiException`. The domain's exceptions become the `Api.Error` they mean, with the error's own text, never the exception's (`AccessDeniedException` `FORBIDDEN`, `UnauthenticatedException` `SESSION_EXPIRED`, `TooManyRequestsException` `TOO_MANY_REQUESTS` with `seconds`, `NotFoundException` `NOT_FOUND`); `InvalidRequestException` is `INVALID_INPUT` and keeps its detail, which says what to change. The data out of reach (`DatabaseOutage`) is `api.UNAVAILABLE`, logged as a warning; anything else is `api.INTERNAL`, logged, with no message for the client. So is an `ApiException` of an error the action does not declare, logged as the server's mistake ([ADR 0054](../../../docs/adr/0054-a-failure-the-action-does-not-declare-is-api-internal.md)) — `FORBIDDEN`, `NOT_FOUND` and `TOO_MANY_REQUESTS` included, which the action declares when its implementation answers them ([ADR 0065](../../../docs/adr/0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md)). The invoker opens the only transaction of a write, and its service is required: no write runs outside a transaction because none was given. It answers the body, the headers the implementation added and the time it took. |
 | `DatabaseOutage` | `isOutage(e)`: whether a failure is the data out of reach — an `OfflineException`, or, among the causes and in an `SQLException`'s chain, a JDBC connection failure, SQL state class `08` (not PostgreSQL's `08P01`), a pool that timed out, or a server shutting down under the query (`57P01`–`57P03`). A socket refused outside a driver is not one. |
 | `LocalActionRunner<P>` | An `ActionRunner` in the server's process, over the application's `ApiSession`, for the caller its function makes of the session's access token at each call (a remote view's presenters hold one). An action that is not public refused as `api.SESSION_EXPIRED` asks the session to renew, once, and runs again for the caller of the new token, as `HttpActionRunner` does over REST ([ADR 0066](../../../docs/adr/0066-the-runner-renews-the-session.md)). The outcome is made by the contract, as over REST, with both times measured here. `throughCodecs = true` sends the action and the answer through the contract's codecs, so a test in process proves them too. `run(action, progress)` hands the implementation the caller's sink, each report through its codec with `throughCodecs`. `locale` and `clock`, asked at each call, are the application's: its client's language and zone, and its "now" (`ApiContext.clock`; the server's when it gives none), so a test that fixes the application's day fixes its actions' ([ADR 0154](../../../docs/adr/0154-an-action-run-in-the-process-reads-the-applications-clock.md)). |
 
-**The access rule lives in the implementation**: what it reads and writes is the caller's, never an id the request names; an action for some roles names them in its contract and checks them on its first line, before it reads anything, so a caller who may not run it learns nothing about the data. The repositories under it answer whatever they are asked.
+**The access rule lives in the implementation**: what it reads and writes is the caller's, never an id the request names; an action for some roles names them in its contract and checks them as its implementation is made, before it reads anything, so a caller who may not run it learns nothing about the data. The repositories under it answer whatever they are asked.
 
 ## Example
 
 ```kotlin
-// the server: what each action does, for whom
-val registry = ApiRegistry<Long>().apply {
-    register(OrderQuery) { action ->
-        orders.find(action.orderId)?.takeIf { it.customer == requireCaller() }
+// the server: what each action does, for whom, an object for each call
+class OrderQueryImpl(context: ApiContext<Long>, private val orders: Orders) : ApiCall<OrderQuery, Order> {
+    private val customer = context.requireCaller()
+
+    override suspend fun run(action: OrderQuery): Order =
+        orders.find(action.orderId)?.takeIf { it.customer == customer }
             ?: throw ApiException(OrderStructs.Error.NOT_FOUND)    // someone else's is one that does not exist
-    }
-    register(PlaceOrder) { action -> orders.place(action.order, owner = requireCaller()) }
+}
+
+class PlaceOrderImpl(context: ApiContext<Long>, private val orders: Orders) : ApiCall<PlaceOrder, Long> {
+    private val customer = context.requireCaller()
+
+    override suspend fun run(action: PlaceOrder): Long = orders.place(action.order, owner = customer)
+}
+
+val registry = ApiRegistry<Long>().apply {
+    register(OrderQuery, { OrderQueryImpl(it, orders) })
+    register(PlaceOrder, { PlaceOrderImpl(it, orders) })
     requireExactly(ORDER_CONTRACTS)
 }
 val invoker = ApiInvoker(registry) { transactions }   // a write runs in one transaction of this service
@@ -32,14 +44,19 @@ val invoker = ApiInvoker(registry) { transactions }   // a write runs in one tra
 // inside the server: the same actions, in process, for the session's user
 val actions: ActionRunner = LocalActionRunner(invoker, session = { session }) { token -> sessions.userOf(token) }
 
-// an action for some roles: the caller holds them (P : ApiCaller), the implementation checks them first
+// an action for some roles: the caller holds them (P : ApiCaller), the implementation checks them as it is made
 data class Clerk(val id: Long, override val roles: Set<String>) : ApiCaller
-val staff = ApiRegistry<Clerk>().apply {
-    register(OrderCancel) { action ->
-        requireRole(OrderCancel.ROLES)                           // api.FORBIDDEN before any lookup
-        orders.cancel(action.orderId) ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
+
+class OrderCancelImpl(context: ApiContext<Clerk>, private val orders: Orders) : ApiCall<OrderCancel, Order> {
+    init {
+        context.requireRole(OrderCancel.ROLES)                   // api.FORBIDDEN before any lookup
     }
+
+    override suspend fun run(action: OrderCancel): Order =
+        orders.cancel(action.orderId) ?: throw ApiException(OrderStructs.Error.NOT_FOUND)
 }
+
+val staff = ApiRegistry<Clerk>().apply { register(OrderCancel, { OrderCancelImpl(it, orders) }) }
 
 // over REST, with framework-rest: each contract at its route under /api
 RestApi { actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.id } }
@@ -49,7 +66,7 @@ RestApi { actions(invoker, ORDER_CONTRACTS) { call -> call.principal?.id } }
 
 ```
 src/main/kotlin/br/com/wdc/framework/api/server/
-├── ApiRegistry.kt        # ApiContext, ApiImpl, ApiRegistry
+├── ApiRegistry.kt        # ApiContext, ApiCall, ApiCallFactory, ApiRegistry
 ├── ApiCaller.kt          # ApiCaller, requireRole
 ├── ApiInvoker.kt         # ApiInvoker: the caller, the transaction, the failures
 ├── ApiLocales.kt         # The language, the time zone and the clock of each call
@@ -57,12 +74,21 @@ src/main/kotlin/br/com/wdc/framework/api/server/
 └── LocalActionRunner.kt  # LocalActionRunner
 src/test/kotlin/br/com/wdc/framework/api/server/
 ├── Orders.kt             # The contract of the tests
-├── ShopImpls.kt          # Its implementations, in memory
+├── OrderStore.kt         # Its orders, in memory: the tests' repository
+├── PlaceOrderImpl.kt     # An implementation for each action of the contract,
+├── OrderQueryImpl.kt     #   each a class made per call
+├── OrdersQueryImpl.kt
+├── OrderForgetImpl.kt
+├── CatalogQueryImpl.kt
+├── LogoQueryImpl.kt
+├── StubImpls.kt          # Answering and Failing, registered in place of a real implementation
+├── Shop.kt               # The orders, the registry and the invoker, put together
+├── DirectTransactions.kt # A transaction service with no store behind it
 ├── ItemImport.kt         # An action that reports, for the tests
 ├── ApiInvokerTest.kt
 ├── ActionProgressTest.kt # The reports in process, and the registry's checks of them
 ├── ApiCallerTest.kt      # requireRole: no caller, none of the roles, any of them
 ├── ApiLocalesTest.kt
 ├── DatabaseOutageTest.kt
-└── PerCallImplementationTest.kt  # An object made per call: its context, its transaction, collected after it
+└── PerCallImplementationTest.kt  # An object per call: its context, made before its transaction, kept by nothing
 ```

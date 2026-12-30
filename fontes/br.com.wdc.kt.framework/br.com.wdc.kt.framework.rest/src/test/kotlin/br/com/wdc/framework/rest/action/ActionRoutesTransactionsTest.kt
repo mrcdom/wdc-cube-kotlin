@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.domain.transaction.TransactionContext
@@ -112,11 +113,19 @@ class ActionRoutesTransactionsTest {
     }
 
     private val registry = ApiRegistry<String>().apply {
-        register(Count) { depths += depth; ++counted }
-        register(Mint) { ++counted }
-        register(Touch) { depths += depth; ++counted }
-        register(OwnTouch, ownTransactions = true) { depths += depth; ++counted }
+        register(Count, { Counting(keepsDepth = true) })
+        register(Mint, { Counting(keepsDepth = false) })
+        register(Touch, { Counting(keepsDepth = true) })
+        register(OwnTouch, { Counting(keepsDepth = true) }, ownTransactions = true)
         requireExactly(contracts)
+    }
+
+    /** The implementation of each action here: counts one, and keeps the depth of transactions it ran in. */
+    private inner class Counting(private val keepsDepth: Boolean) : ApiCall<Any?, Long> {
+        override suspend fun run(action: Any?): Long {
+            if (keepsDepth) depths += depth
+            return ++counted
+        }
     }
 
     /** Set: reading the token's session fails as a database out of reach does. */

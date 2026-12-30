@@ -7,8 +7,9 @@ import br.com.wdc.framework.api.ActionTransport
  * suspends while it waits for the network, on every platform: no thread is blocked. [BaseHttpTransport] does what is
  * common (the headers, the call's token); each platform only sends a request ([BaseHttpTransport.exchange]).
  *
- * The transport holds no session: it sends the token the runner puts in the call ([br.com.wdc.framework.api.ApiCall.accessToken]),
- * and the runner renews a token refused as expired ([br.com.wdc.framework.api.HttpActionRunner]).
+ * The transport holds no session: it sends the token the runner puts in the call
+ * ([br.com.wdc.framework.api.ActionCall.accessToken]), and the runner renews a token refused as expired
+ * ([br.com.wdc.framework.api.HttpActionRunner]).
  */
 interface HttpTransport : ActionTransport {
 

@@ -34,7 +34,7 @@ interface ActionRunner {
 }
 
 /** One call of an action as it goes over the wire. */
-class ApiCall(
+class ActionCall(
     val method: HttpMethod,
     /** The path under the transport's server, with its query string: `/api/products/42`. */
     val uri: String,
@@ -73,13 +73,14 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 }
 
 /**
- * Sends a call to the server: [ApiCall.accessToken] as `Authorization: Bearer` when there is one,
- * [ApiCall.requestId] as `X-Request-Id` on a write, [ApiCall.locale] as `Accept-Language` and `X-Time-Zone` when it
- * tells them, [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC] when the call [prefers a task][ApiCall.prefersTask], and throws
- * when no answer came. The session and its renewal are the runner's ([HttpActionRunner]).
+ * Sends a call to the server: [ActionCall.accessToken] as `Authorization: Bearer` when there is one,
+ * [ActionCall.requestId] as `X-Request-Id` on a write, [ActionCall.locale] as `Accept-Language` and `X-Time-Zone`
+ * when it tells them, [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC] when the call
+ * [prefers a task][ActionCall.prefersTask], and throws when no answer came. The session and its renewal are the
+ * runner's ([HttpActionRunner]).
  */
 interface ActionTransport {
-    suspend fun send(call: ApiCall): ApiAnswer
+    suspend fun send(call: ActionCall): ApiAnswer
 }
 
 /**
@@ -165,7 +166,7 @@ class HttpActionRunner(
         told: ClientLocale,
         prefersTask: Boolean = false,
     ): ApiAnswer {
-        fun callWith(token: String?) = ApiCall(
+        fun callWith(token: String?) = ActionCall(
             method, uri, body, contract.public, contract.answer.isBytes, token, requestId, told, prefersTask,
         )
         val current = session()

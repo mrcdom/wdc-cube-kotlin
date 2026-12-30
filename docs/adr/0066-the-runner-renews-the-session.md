@@ -1,7 +1,7 @@
 # 0066. The runner renews the session
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (who renews a refused token). Amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md): a write sent again after the renewal keeps its `X-Request-Id`.
+- **Status:** Accepted. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (who renews a refused token). Amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md): a write sent again after the renewal keeps its `X-Request-Id`; amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`.
 
 ## Context
 

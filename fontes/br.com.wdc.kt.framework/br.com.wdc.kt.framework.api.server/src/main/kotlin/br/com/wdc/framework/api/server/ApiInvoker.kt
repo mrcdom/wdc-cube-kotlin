@@ -22,10 +22,11 @@ import kotlin.time.TimeSource
  *
  * 1. an action that is not [ActionContract.public] without a caller is [Api.Error.SESSION_EXPIRED]; a public one runs
  *    for nobody, whoever calls it;
- * 2. a write ([br.com.wdc.framework.api.HttpMethod.isWrite]) runs in a transaction (`required`) of the service
- *    [transactions] gives — all of it or nothing —; a read runs without one of its own, and so does a write whose
- *    implementation opens its own (`ownTransactions`, [ApiRegistry.register]). The service is required: a write never runs
- *    outside a transaction because one was not given;
+ * 2. the call's implementation is made by its factory ([ApiRegistry.register]), with the call's context, before any
+ *    transaction; a write ([br.com.wdc.framework.api.HttpMethod.isWrite]) then runs it ([ApiCall.run]) in a
+ *    transaction (`required`) of the service [transactions] gives — all of it or nothing —; a read runs it without
+ *    one of its own, and so does a write whose implementation opens its own (`ownTransactions`). The service is
+ *    required: a write never runs outside a transaction because one was not given;
  * 3. a failure leaves as an [ApiException]: the implementation's own as it is, when the action declares it or it is
  *    one of [Api.Error] the framework answers by itself (not [Api.Error.declaredByTheAction]) — any other is the
  *    server's mistake, logged and [Api.Error.INTERNAL] —; the
@@ -81,9 +82,12 @@ class ApiInvoker<P : Any>(
             progress,
         )
         val body = try {
+            // the call's own implementation, made before its transaction: a constructor reads nothing, and one that
+            // refuses the call refuses it before any transaction opens
+            val impl = entry.factory(context)
             // the service read here, inside: one that cannot be had is a failure of the call like any other
             val service = if (contract.method.isWrite && !entry.ownTransactions) transactions() else null
-            if (service == null) entry.impl(context, action) else service.required { entry.impl(context, action) }
+            if (service == null) impl.run(action) else service.required { impl.run(action) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

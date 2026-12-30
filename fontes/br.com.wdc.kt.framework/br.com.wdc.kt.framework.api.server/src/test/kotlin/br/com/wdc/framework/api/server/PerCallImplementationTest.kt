@@ -1,61 +1,48 @@
 package br.com.wdc.framework.api.server
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.domain.transaction.TransactionContext
 import br.com.wdc.framework.domain.transaction.TransactionService
-import java.lang.ref.WeakReference
+import java.lang.reflect.Modifier
+import java.util.IdentityHashMap
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * An implementation made for each call, in the lambda it is registered with: the object keeps what belongs to the
- * call in its fields — the context, and what it makes of it —, its steps read them, and nothing keeps it after the
- * call.
+ * Every implementation is an object made for each call, by the factory it is registered with: the object keeps what
+ * belongs to the call in its fields — what it makes of the context —, its steps read them, it is made before the
+ * call's transaction and runs in it, and nothing of the registry or the invoker keeps it after the call.
  */
 class PerCallImplementationTest {
 
-    /** What one call saw, kept apart from the call itself, so the call can go. */
+    /** What one call saw, kept apart from the call itself. */
     private data class Seen(
         val caller: String,
         val language: String,
         val today: LocalDate,
-        val insideTheTransaction: Boolean,
+        val madeInATransaction: Boolean,
+        val ranInATransaction: Boolean,
     )
 
     private val seen = ArrayList<Seen>()
-    private val made = ArrayList<WeakReference<ImportCall>>()
 
-    /** The implementation of one call of [ItemImport]: the caller and the sink in its fields, two steps over them. */
-    private inner class ImportCall(private val context: ApiContext<String>, private val action: ItemImport) {
-        private val caller = context.requireCaller()
-        private val progress = context.progress(action)
-        private val total = action.rows ?: 0
-        private val insideTheTransaction = Counting.open > 0
+    /** The objects made, one for each call. */
+    private val made = ArrayList<ApiCall<*, *>>()
 
-        init {
-            made += WeakReference(this)
-        }
-
-        fun run(): Long {
-            for (row in 1..total) report(row)
-            seen += Seen(caller, context.language, context.today(), insideTheTransaction)
-            return total.toLong()
-        }
-
-        private fun report(row: Int) = progress.report(ItemImport.Done(row, total))
-    }
-
-    /** A service that counts the transactions open, to tell where the call was made. */
-    private object Counting : TransactionService {
-        @Volatile
+    /** A service that counts the transactions open, and those opened, to tell where the call was made and ran. */
+    private val counting = object : TransactionService {
         var open = 0
+        var opened = 0
 
         private val context = object : TransactionContext {
             override fun setRollbackOnly() {}
@@ -65,6 +52,7 @@ class PerCallImplementationTest {
 
         override suspend fun <T> required(work: suspend (TransactionContext) -> T): T {
             open++
+            opened++
             try {
                 return work(context)
             } finally {
@@ -80,21 +68,47 @@ class PerCallImplementationTest {
         override suspend fun afterCommit(task: suspend () -> Unit) = task()
     }
 
-    private val registry = ApiRegistry<String>().apply {
-        register(ItemImport) { action -> ImportCall(this, action).run() }
-        requireExactly(listOf(ItemImport))
+    /**
+     * The implementation of one call of [ItemImport]: the caller, the language and the day in its fields, made of
+     * the context, and two steps over them. A caller named "refused" is refused by the constructor.
+     */
+    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
+        private val caller = context.requireCaller()
+        private val language = context.language
+        private val today = context.today()
+        private val madeInATransaction = counting.open > 0
+
+        init {
+            if (caller == "refused") throw ApiException(Api.Error.INVALID_INPUT, "refused as it was made")
+            made += this
+        }
+
+        override suspend fun run(action: ItemImport): Long {
+            val total = action.rows ?: 0
+            for (row in 1..total) report(action, row, total)
+            seen += Seen(caller, language, today, madeInATransaction, ranInATransaction = counting.open > 0)
+            return total.toLong()
+        }
+
+        private fun report(action: ItemImport, row: Int, total: Int) =
+            context.progress(action).report(ItemImport.Done(row, total))
     }
 
     private val june1 = object : Clock {
         override fun now(): Instant = Instant.parse("2026-06-01T12:00:00Z")
     }
 
-    private val invoker = ApiInvoker(registry) { Counting }.apply {
-        locales = ApiLocales.of("en-US", "pt-BR").withClock(june1)
+    private fun invoker(ownTransactions: Boolean = false): ApiInvoker<String> {
+        val registry = ApiRegistry<String>().apply {
+            register(ItemImport, ::ItemImportImpl, ownTransactions)
+            requireExactly(listOf(ItemImport))
+        }
+        return ApiInvoker(registry) { counting }.apply { locales = ApiLocales.of("en-US", "pt-BR").withClock(june1) }
     }
 
     @Test
     fun eachCall_hasAnObjectOfItsOwn_withItsCallersContext() = runBlocking<Unit> {
+        val invoker = invoker()
         val janes = ArrayList<ItemImport.Done>()
         val johns = ArrayList<ItemImport.Done>()
         invoker.invoke(
@@ -107,44 +121,85 @@ class PerCallImplementationTest {
         )
         assertEquals(
             listOf(
-                Seen("jane", "pt-BR", LocalDate(2026, 6, 1), insideTheTransaction = true),
+                Seen("jane", "pt-BR", LocalDate(2026, 6, 1), madeInATransaction = false, ranInATransaction = true),
                 // 14 hours ahead of UTC, the call's own day is already the next
-                Seen("john", "en-US", LocalDate(2026, 6, 2), insideTheTransaction = true),
+                Seen("john", "en-US", LocalDate(2026, 6, 2), madeInATransaction = false, ranInATransaction = true),
             ),
             seen,
         )
         assertEquals(listOf(ItemImport.Done(1, 2), ItemImport.Done(2, 2)), janes)
         assertEquals(listOf(ItemImport.Done(1, 1)), johns)
         assertEquals(2, made.size, "one object for each call")
+        assertTrue(made[0] !== made[1], "each call its own object")
     }
 
     @Test
-    fun aWritesObject_isMadeInsideItsTransaction() = runBlocking<Unit> {
-        invoker.invoke(ItemImport, ItemImport(0), "jane", null)
-        assertTrue(seen.single().insideTheTransaction, "made in the lambda, which the invoker runs in the transaction")
-        assertEquals(0, Counting.open)
+    fun aWritesObject_isMadeBeforeItsTransaction_andRunsInIt() = runBlocking<Unit> {
+        invoker().invoke(ItemImport, ItemImport(0), "jane", null)
+        val call = seen.single()
+        assertFalse(call.madeInATransaction, "the constructor reads nothing: it runs before the transaction")
+        assertTrue(call.ranInATransaction)
+        assertEquals(1, counting.opened)
+        assertEquals(0, counting.open)
     }
 
     @Test
-    fun aWriteThatOpensItsOwn_makesItsObjectOutsideAnyTransaction() = runBlocking<Unit> {
-        val own = ApiRegistry<String>().apply {
-            register(ItemImport, ownTransactions = true) { action -> ImportCall(this, action).run() }
-            requireExactly(listOf(ItemImport))
-        }
-        ApiInvoker(own) { Counting }.invoke(ItemImport, ItemImport(1), "jane", null)
-        assertEquals(false, seen.single().insideTheTransaction)
+    fun aWriteThatOpensItsOwn_makesAndRunsItsObjectOutsideAnyTransaction() = runBlocking<Unit> {
+        invoker(ownTransactions = true).invoke(ItemImport, ItemImport(1), "jane", null)
+        val call = seen.single()
+        assertFalse(call.madeInATransaction)
+        assertFalse(call.ranInATransaction)
+        assertEquals(0, counting.opened)
     }
 
     @Test
-    fun theObject_isReleasedAfterTheCall() = runBlocking<Unit> {
+    fun aConstructorThatRefusesTheCall_refusesItBeforeAnyTransactionOpens() = runBlocking<Unit> {
+        val refused = assertFailsWith<ApiException> { invoker().invoke(ItemImport, ItemImport(1), "refused", null) }
+        assertEquals(Api.Error.INVALID_INPUT, refused.error, "the constructor's failure leaves as any other")
+        assertEquals(0, counting.opened)
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test
+    fun theObject_isKeptByNothingOfTheRegistryOrTheInvoker() = runBlocking<Unit> {
+        val invoker = invoker()
         invoker.invoke(ItemImport, ItemImport(3), "jane", null)
-        val call = made.single()
-        // nothing of the registry, the invoker or the context keeps it: a collection takes it
-        for (attempt in 1..50) {
-            if (call.get() == null) break
-            System.gc()
-            Thread.sleep(20)
+        invoker.invoke(ItemImport, ItemImport(1), "john", null)
+        assertEquals(2, made.size)
+        // every object the invoker reaches, its registry, the entries and their factories included: none is a call's.
+        // The test itself is not followed, as it keeps the objects to look for
+        val reached = reachableFrom(invoker, boundary = this@PerCallImplementationTest)
+        assertTrue(reached.size > 3, "the walk went past the invoker: ${reached.size} objects")
+        for (call in made) assertFalse(reached.containsKey(call), "the invoker or its registry kept a call's object")
+    }
+
+    /**
+     * Every object [root] reaches by its instance fields, the elements of its arrays, collections and maps, but
+     * through [boundary]. The fields of the JDK's own classes are not followed, but for those containers.
+     */
+    private fun reachableFrom(root: Any, boundary: Any): IdentityHashMap<Any, Unit> {
+        val reached = IdentityHashMap<Any, Unit>()
+        val pending = ArrayDeque<Any>().apply { add(root) }
+        while (pending.isNotEmpty()) {
+            val next = pending.removeFirst()
+            if (next === boundary || reached.put(next, Unit) != null) continue
+            when (next) {
+                is Array<*> -> next.filterNotNullTo(pending)
+                is Collection<*> -> next.filterNotNullTo(pending)
+                is Map<*, *> -> next.forEach { (key, value) -> key?.let(pending::add); value?.let(pending::add) }
+                else -> if (!next.javaClass.name.startsWith("java.")) {
+                    var type: Class<*>? = next.javaClass
+                    while (type != null && !type.name.startsWith("java.")) {
+                        for (field in type.declaredFields) {
+                            if (Modifier.isStatic(field.modifiers) || field.type.isPrimitive) continue
+                            if (!runCatching { field.isAccessible = true }.isSuccess) continue
+                            field.get(next)?.let(pending::add)
+                        }
+                        type = type.superclass
+                    }
+                }
+            }
         }
-        assertNull(call.get(), "the object of a call outlived it")
+        return reached
     }
 }

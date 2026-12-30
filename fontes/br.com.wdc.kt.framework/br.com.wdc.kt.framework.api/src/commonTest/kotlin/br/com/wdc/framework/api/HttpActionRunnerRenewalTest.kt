@@ -26,7 +26,7 @@ class HttpActionRunnerRenewalTest {
     private class Server(private val good: String) : ActionTransport {
         val tokens = ArrayList<String?>()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
+        override suspend fun send(call: ActionCall): ApiAnswer {
             tokens += call.accessToken
             return if (call.public) {
                 ApiAnswer(200, "[]".encodeToByteArray())
@@ -85,7 +85,8 @@ class HttpActionRunnerRenewalTest {
         // a proxy's or the pipeline's 401: no code says the token expired, so nothing is renewed
         val session = FakeSession("old", renewsTo = listOf("new"))
         val runner = HttpActionRunner(object : ActionTransport {
-            override suspend fun send(call: ApiCall) = ApiAnswer(401, "<html>Unauthorized</html>".encodeToByteArray())
+            override suspend fun send(call: ActionCall) =
+                ApiAnswer(401, "<html>Unauthorized</html>".encodeToByteArray())
         }, session = { session })
 
         assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { runner.run(OrderQuery(7)) }.error)

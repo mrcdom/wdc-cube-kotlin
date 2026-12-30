@@ -1,7 +1,7 @@
 # 0133. The client tells its language and time zone
 
 - **Date:** 2026-12-26
-- **Status:** Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md)
+- **Status:** Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md); amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`
 
 ## Context
 

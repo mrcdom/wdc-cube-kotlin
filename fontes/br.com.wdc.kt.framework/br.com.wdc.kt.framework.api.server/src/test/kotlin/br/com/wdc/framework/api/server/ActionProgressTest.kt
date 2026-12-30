@@ -32,8 +32,13 @@ class ActionProgressTest {
     private val made = ArrayList<ItemImport.Done>()
 
     private val registry = ApiRegistry<String>().apply {
-        register(ItemImport) { action ->
-            val progress = progress(action)
+        register(ItemImport, ::ItemImportImpl)
+        requireExactly(listOf(ItemImport))
+    }
+
+    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
+        override suspend fun run(action: ItemImport): Long {
+            val progress = context.progress(action)
             val total = action.rows ?: 0
             for (row in 1..total) {
                 if (!progress.wanted) {
@@ -45,9 +50,8 @@ class ActionProgressTest {
                 made += done
                 progress.report(done)
             }
-            total.toLong()
+            return total.toLong()
         }
-        requireExactly(listOf(ItemImport))
     }
 
     private val invoker = ApiInvoker(registry) { DirectTransactions }
@@ -92,8 +96,8 @@ class ActionProgressTest {
     @Test
     fun theRegistry_refusesAReportingActionWithoutReports_andARouteUnderTheTasks() {
         val silent = ApiRegistry<String>().apply {
-            register(Silent) { }
-            register(Loud) { }
+            register(Silent, { Answering(Unit) })
+            register(Loud, { Answering(Unit) })
         }
         val refused = assertFailsWith<IllegalStateException> { silent.requireExactly(listOf(Silent, Loud)) }
         val message = refused.message.orEmpty()

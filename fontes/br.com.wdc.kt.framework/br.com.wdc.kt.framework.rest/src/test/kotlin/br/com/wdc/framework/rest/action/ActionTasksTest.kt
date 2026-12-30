@@ -3,10 +3,12 @@ package br.com.wdc.framework.rest.action
 import br.com.wdc.framework.api.ActionTransport
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ApiCall
+import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
+import br.com.wdc.framework.api.server.ApiContext
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.commons.concurrent.ProgressSink
@@ -66,8 +68,13 @@ class ActionTasksTest {
     private val requests = CopyOnWriteArrayList<String>()
 
     private val registry = ApiRegistry<String>().apply {
-        register(ItemImport) { action ->
-            val progress = progress(action)
+        register(ItemImport, ::ItemImportImpl)
+        register(ItemPreview, ::ItemPreviewImpl)
+    }
+
+    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
+        override suspend fun run(action: ItemImport): Long {
+            val progress = context.progress(action)
             val total = action.rows ?: 0
             // the implementation's own cancellation: a failure of the action, not the server going away
             if (total == -2) throw CancellationException("the import gave up")
@@ -81,16 +88,19 @@ class ActionTasksTest {
                 rowsDone.incrementAndGet()
                 progress.report(ItemImport.Done(row, total))
             }
-            total.toLong()
+            return total.toLong()
         }
-        register(ItemPreview) { action ->
-            val progress = progress(action)
+    }
+
+    private inner class ItemPreviewImpl(private val context: ApiContext<String>) : ApiCall<ItemPreview, Long> {
+        override suspend fun run(action: ItemPreview): Long {
+            val progress = context.progress(action)
             val total = action.rows ?: 0
             for (row in 1..total) {
                 if (gated) gate.receive()
                 progress.report(ItemImport.Done(row, total))
             }
-            total.toLong()
+            return total.toLong()
         }
     }
 
@@ -429,7 +439,7 @@ class ActionTasksTest {
     private inner class Transport : ActionTransport {
         private val http = HttpClient.newHttpClient()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
+        override suspend fun send(call: ActionCall): ApiAnswer {
             requests += call.method.name + " " + call.uri + if (call.prefersTask) " " + Api.RESPOND_ASYNC else ""
             val builder = HttpRequest.newBuilder(URI(server.baseUrl + call.uri))
                 .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")

@@ -14,10 +14,10 @@ import kotlin.time.Duration.Companion.nanoseconds
 class ActionContractTest {
 
     /** Answers what [answer] says, and keeps the calls. */
-    private class FakeTransport(private val answer: (ApiCall) -> ApiAnswer) : ActionTransport {
-        val calls = ArrayList<ApiCall>()
+    private class FakeTransport(private val answer: (ActionCall) -> ApiAnswer) : ActionTransport {
+        val calls = ArrayList<ActionCall>()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
+        override suspend fun send(call: ActionCall): ApiAnswer {
             calls += call
             return answer(call)
         }
