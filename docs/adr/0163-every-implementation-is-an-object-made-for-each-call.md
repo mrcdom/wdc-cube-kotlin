@@ -1,7 +1,7 @@
 # 0163. Every implementation is an object made for each call
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) (where the role is checked) [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (what an implementation is), and [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0066](0066-the-runner-renews-the-session.md), [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md) and [0133](0133-the-client-tells-its-language-and-time-zone.md) (the wire call's name)
+- **Status:** Accepted. Amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) (where the role is checked) [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (what an implementation is), and [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0066](0066-the-runner-renews-the-session.md), [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md) and [0133](0133-the-client-tells-its-language-and-time-zone.md) (the wire call's name); amended by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): `ApiContext` has no type parameter and carries the framework's user (`requireUser()`, `requireRole(roles)`), so the factory is `(ApiContext) -> ApiCall<A, B>`
 
 ## Context
 

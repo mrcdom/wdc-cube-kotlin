@@ -1,7 +1,7 @@
 # 0113. Small choices settled by the better form
 
 - **Date:** 2026-12-24
-- **Status:** Accepted; the rule that a product is deleted by its key is withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md); its forms of the platform extended by [ADR 0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md)
+- **Status:** Accepted; the rule that a product is deleted by its key is withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md); its forms of the platform extended by [ADR 0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md); the image cache is the product repository's since [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md), its order and its limit of 200 as they were; a delete of products removes the rows it read since [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md)
 
 ## Context
 

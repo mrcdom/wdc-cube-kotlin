@@ -1,7 +1,7 @@
 # 0110. The API names its tokens and its calls alike
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): the token is read by `ApiDispatcher`, and `RestApi` is gone
 
 ## Context
 

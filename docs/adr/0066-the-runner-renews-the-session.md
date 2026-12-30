@@ -1,7 +1,7 @@
 # 0066. The runner renews the session
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (who renews a refused token). Amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md): a write sent again after the renewal keeps its `X-Request-Id`; amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`.
+- **Status:** Accepted. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (who renews a refused token). Amended by [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md): a write sent again after the renewal keeps its `X-Request-Id`; amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`; amended by [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md): `StoreActionCalls` is gone; and by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): the renewal is `SessionTransport`'s, and the runner knows no session
 
 ## Context
 

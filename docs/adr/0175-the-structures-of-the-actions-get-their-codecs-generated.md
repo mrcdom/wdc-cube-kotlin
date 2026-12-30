@@ -1,7 +1,7 @@
 # 0175. The structures of the actions get their codecs generated
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (codecs are no longer listed as forced by the platform).
+- **Status:** Accepted. Amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (codecs are no longer listed as forced by the platform); the lists are now [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md).
 
 ## Context
 
