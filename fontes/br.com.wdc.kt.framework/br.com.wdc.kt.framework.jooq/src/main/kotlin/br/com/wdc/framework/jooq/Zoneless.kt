@@ -59,7 +59,12 @@ object Zoneless {
     @Suppress("UNCHECKED_CAST")
     fun <T> of(field: Field<T>): Field<T> = when {
         field.binding is Direct<*> -> field
-        field.type == LocalDateTime::class.java -> (field as Field<LocalDateTime>).coerce(WALL_CLOCK) as Field<T>
+        // with the digits the column declares, which the guard cuts a moment at
+        field.type == LocalDateTime::class.java -> {
+            val declared = field.dataType
+            val type = if (declared.precisionDefined()) WALL_CLOCK.precision(declared.precision()) else WALL_CLOCK
+            (field as Field<LocalDateTime>).coerce(type) as Field<T>
+        }
         field.type == LocalDate::class.java -> (field as Field<LocalDate>).coerce(DAY) as Field<T>
         else -> field
     }

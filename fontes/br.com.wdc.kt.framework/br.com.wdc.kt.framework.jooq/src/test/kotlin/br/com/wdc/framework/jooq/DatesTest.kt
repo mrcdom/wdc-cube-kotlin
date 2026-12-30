@@ -18,6 +18,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jooq.Condition
+import org.jooq.impl.SQLDataType
+import org.jooq.impl.DSL
 
 /**
  * A DATE read as [LocalDate] (`addDay`), a TIMESTAMP as [LocalDateTime] (`addLdt`) and a TIME as [LocalTime]
@@ -271,6 +273,30 @@ abstract class DatesTest(private val database: TestDatabase) {
         // an aggregate reads it back as it is
         val latest = query.aggregate(AggregateSpec<TTitle>().measure("latest", Measure.max("catalogued")))
         assertEquals(gap, latest.single().get("latest", LocalDateTime::class))
+    }
+
+    @Test
+    fun aMomentAndATime_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
+        // the types a generated TIMESTAMP(0) and TIME(3) column has
+        val at = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0).asConvertedDataType(Zoneless.WallClockBinding()))
+        val closes = DSL.field(DSL.unquotedName("closes"), SQLDataType.LOCALTIME(3))
+        val id = DSL.field(DSL.unquotedName("id"), SQLDataType.BIGINT)
+        val visit = DSL.table(DSL.unquotedName("visit_at"))
+        val guarded = DSL.using(fixture.dsl.configuration().derive(DataGuard()))
+        guarded.dropTableIfExists(visit).execute()
+        guarded.createTable(visit).column(id).column(at).column(closes).execute()
+        try {
+            val lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000)
+            guarded.insertInto(visit).columns(id, at, closes).values(1L, lastSecond, LocalTime.MAX).execute()
+
+            val row = guarded.select(at, closes).from(visit).where(id.eq(1L)).fetchOne()!!
+            assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
+            assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
+            // a condition over the column cuts its value the same way, so it finds what was written
+            assertEquals(1, guarded.fetchCount(visit, at.eq(lastSecond)))
+        } finally {
+            guarded.dropTable(visit).execute()
+        }
     }
 
     @Test

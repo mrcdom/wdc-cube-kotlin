@@ -5,6 +5,7 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.sql.SQLException
 import org.jooq.DSLContext
+import org.jooq.DataType
 import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
 import org.jooq.Query
@@ -27,7 +28,9 @@ import kotlin.time.Instant
  *   with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which no reader of the row
  *   could parse back;
  * - a moment or a time of day (`LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime`, `OffsetTime`) is cut at the
- *   microsecond, what a column keeps, before the statement is written: the database would round it, and round
+ *   fractional digits its column keeps, those its data type declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the
+ *   millisecond), or the microsecond when it declares none (a value with no column), before the statement is
+ *   written: the database would round it, and round `2026-12-30T23:59:59.7` in a `TIMESTAMP(0)` into the next day,
  *   `9999-12-31T23:59:59.9999999` into the year 10000 and `23:59:59.9999999` into `24:00:00`. The statement binds the
  *   value cut, so it reads back as it was written. The values of a batch are checked, not cut;
  * - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a
@@ -139,27 +142,45 @@ class DataGuard : ExecuteListener {
         }
 
         /**
-         * Binds to [query], in place of each moment and time of day it binds, the value cut at the microsecond; what
-         * [renderStart] does before jOOQ writes a statement, and a statement run past jOOQ (straight JDBC) does by hand.
+         * Binds to [query], in place of each moment and time of day it binds, the value cut at what its column keeps
+         * ([digitsOf] its data type); what [renderStart] does before jOOQ writes a statement, and a statement run past
+         * jOOQ (straight JDBC) does by hand.
          */
         internal fun cut(query: Query) {
             val params = query.params.values.toList()
             for ((i, param) in params.withIndex()) {
                 val value = param.value
-                val cut = cut(value)
+                val cut = cut(value, digitsOf(param.dataType))
                 if (cut != value) query.bind(i + 1, cut)
             }
         }
 
-        /** A moment or a time of day cut at the microsecond; any other value as it is. */
-        private fun cut(value: Any?): Any? = when (value) {
-            is LocalDateTime -> value.truncatedTo(ChronoUnit.MICROS)
-            is OffsetDateTime -> value.truncatedTo(ChronoUnit.MICROS)
-            is java.time.Instant -> value.truncatedTo(ChronoUnit.MICROS)
-            is LocalTime -> value.truncatedTo(ChronoUnit.MICROS)
-            is OffsetTime -> value.truncatedTo(ChronoUnit.MICROS)
-            else -> value
+        /** The microsecond: what a moment's column keeps at most, and what one that declares nothing is cut at. */
+        internal const val MICROSECOND_DIGITS = 6
+
+        /** The fractional digits of a second that [type] keeps: those it declares, at most six; else six. */
+        internal fun digitsOf(type: DataType<*>?): Int =
+            if (type == null || !type.precisionDefined()) MICROSECOND_DIGITS
+            else type.precision().coerceIn(0, MICROSECOND_DIGITS)
+
+        /**
+         * A moment or a time of day cut at [digits] fractional digits of a second (0 to 6), never rounded; any other
+         * value as it is.
+         */
+        internal fun cut(value: Any?, digits: Int = MICROSECOND_DIGITS): Any? {
+            val step = STEP_NANOS[digits]
+            return when (value) {
+                is LocalDateTime -> value.minusNanos((value.nano % step).toLong())
+                is OffsetDateTime -> value.minusNanos((value.nano % step).toLong())
+                is java.time.Instant -> value.minusNanos((value.nano % step).toLong())
+                is LocalTime -> value.minusNanos((value.nano % step).toLong())
+                is OffsetTime -> value.minusNanos((value.nano % step).toLong())
+                else -> value
+            }
         }
+
+        /** The nanoseconds of the last fractional digit kept, by the digits kept. */
+        private val STEP_NANOS = intArrayOf(1_000_000_000, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000)
 
         private val FIRST: java.time.Instant = LocalDate.of(1, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
         private val PAST_LAST: java.time.Instant = LocalDate.of(10_000, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC)

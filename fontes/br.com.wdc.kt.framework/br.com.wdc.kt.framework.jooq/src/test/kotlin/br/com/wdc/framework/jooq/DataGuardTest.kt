@@ -196,6 +196,21 @@ class DataGuardTest {
         )
     }
 
+    @Test
+    fun aMoment_isCutAtTheDigitsItsTypeDeclares_orTheMicrosecond() {
+        val moment = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_321)
+        val second = DataGuard.digitsOf(SQLDataType.LOCALDATETIME(0))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, second))
+        val millisecond = DataGuard.digitsOf(SQLDataType.LOCALTIME(3))
+        assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuard.cut(LocalTime.of(8, 0, 0, 987_654_321), millisecond))
+        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME), "none declared: the microsecond")
+        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME(9)), "no column keeps more than the microsecond")
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuard.cut(moment))
+        // a column declared with jOOQ's own type keeps its digits when it is bound with no zone
+        val byHand = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0))
+        assertEquals(0, DataGuard.digitsOf(Zoneless.of(byHand).dataType))
+    }
+
     // :: Through jOOQ
 
     @Test
