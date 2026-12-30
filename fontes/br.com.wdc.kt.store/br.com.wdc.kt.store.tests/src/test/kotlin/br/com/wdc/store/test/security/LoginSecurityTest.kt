@@ -27,6 +27,7 @@ import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.framework.auth.LoginThrottle
 import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -376,7 +377,7 @@ class ScramLoginTest {
     fun aChallengeAnsweredByOneInstance_isTakenByAnother_once(): Unit = runBlocking {
         // two backend instances on the same database: the nonce is there, not in one instance's memory
         val instanceA = AuthenticationService.BEAN.get()
-        val instanceB = AuthenticationServiceImpl(authSettings("scram-login-secret-0123456789-0123"))
+        val instanceB = AuthenticationServiceImpl(authSettings("scram-login-secret-0123456789-0123", NeverScheduled))
         val challenge = instanceA.challenge("jdoe")
         val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
 
@@ -427,7 +428,7 @@ class InProcessLoginThrottleTest {
     fun theSignIn_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
-        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123")))
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123", NeverScheduled)))
         try {
             val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
             assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
@@ -462,7 +463,7 @@ class InProcessLoginThrottleTest {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
         val limitBefore = StoreConfig.authRequestsPerMinute
-        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123")))
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123", NeverScheduled)))
         StoreConfig.Internals.setAuthRequestsPerMinute(3)
         try {
             // the limit counts per clock minute: the count must not straddle one

@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider
@@ -114,10 +115,11 @@ object StoreRepositoryBootstrap {
 
     /**
      * The settings of the framework's sign-in for the Store: its users in `EN_USER`, the tables with the default names,
-     * and the database of the current scope. The rest is the framework's default until a `withX` changes it.
+     * the database of the current scope, and the eviction of what expired on [scheduler]. The rest is the framework's
+     * default until a `withX` changes it.
      */
-    fun authSettings(jwtSecret: String): AuthSettings =
-        AuthSettings(StoreAuthUsers(), jwtSecret, STORE_DSL)
+    fun authSettings(jwtSecret: String, scheduler: ScheduledExecutor): AuthSettings =
+        AuthSettings(StoreAuthUsers(), jwtSecret, STORE_DSL, scheduler)
 
     /** The database of the current scope, as the framework's sign-in classes take it. */
     val STORE_DSL: () -> DSLContext = { StoreDSLContext.BEAN.get() }
@@ -131,12 +133,19 @@ object StoreRepositoryBootstrap {
      * mesh); otherwise, on PostgreSQL, through the database ([PostgresSessionEvents], listening until [cleanUp]); on
      * H2 nothing is told.
      *
-     * @param cleanUp receives the action that removes the authentication service
+     * @param scheduler runs the eviction of the expired sessions and challenges
+     * @param cleanUp receives the action that removes the authentication service, and stops its eviction
      */
-    fun initializeSecurity(jwtSecret: String, refreshTokenTtlDays: Int = 7, cleanUp: Defer, events: SessionEvents? = null) {
+    fun initializeSecurity(
+        jwtSecret: String,
+        scheduler: ScheduledExecutor,
+        refreshTokenTtlDays: Int = 7,
+        cleanUp: Defer,
+        events: SessionEvents? = null,
+    ) {
         val sessionEvents = events ?: sessionEvents(cleanUp)
         val service = AuthenticationServiceImpl(
-            authSettings(jwtSecret)
+            authSettings(jwtSecret, scheduler)
                 .withRefreshTokenTtl(Duration.ofDays(refreshTokenTtlDays.toLong()))
                 .withEvents(sessionEvents)
                 .withMeters(StoreSecurityMeters),
@@ -146,6 +155,7 @@ object StoreRepositoryBootstrap {
         cleanUp.push {
             IntentSignKeys.BEAN.set(null)
             AuthenticationService.BEAN.set(null)
+            service.close()
         }
     }
 

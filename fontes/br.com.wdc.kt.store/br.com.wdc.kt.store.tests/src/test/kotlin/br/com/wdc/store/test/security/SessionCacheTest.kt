@@ -11,6 +11,7 @@ import br.com.wdc.framework.auth.AccessContextCache
 import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import java.time.Clock
@@ -78,7 +79,7 @@ class SessionCacheTest {
         clock: Clock = Clock.systemUTC(),
         secret: String = SECRET,
         events: SessionEvents = SessionEvents.LOCAL,
-    ) = AccessContextCache(authSettings(secret).withEvents(events), clock = clock)
+    ) = AccessContextCache(authSettings(secret, NeverScheduled).withEvents(events), clock = clock)
 
     private fun AccessContextCache.signIn(
         userId: Long = DBReset.JOHN_DOE_ID,

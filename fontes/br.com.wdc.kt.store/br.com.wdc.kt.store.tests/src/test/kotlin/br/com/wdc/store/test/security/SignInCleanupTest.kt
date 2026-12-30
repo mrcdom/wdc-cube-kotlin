@@ -1,5 +1,7 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_AUTH_NONCE
@@ -10,16 +12,16 @@ import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.framework.auth.LoginThrottle
 import br.com.wdc.framework.auth.NonceStore
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -47,27 +49,33 @@ class SignInCleanupTest {
     }
 
     /** An executor that keeps what it was asked to repeat, so the test runs it when it wants. */
-    private class KeepingExecutor : ScheduledThreadPoolExecutor(1) {
-        val tasks = mutableListOf<Runnable>()
-        val futures = mutableListOf<ScheduledFuture<*>>()
-        var firstAfterSeconds = -1L
-        var everySeconds = -1L
+    /** Keeps what it is asked to run, and runs it only when the test says. */
+    private class KeepingScheduler : ScheduledExecutor {
+        val tasks = mutableListOf<() -> Unit>()
+        var firstAfter: kotlin.time.Duration? = null
+        var every: kotlin.time.Duration? = null
+        var removed = false
 
-        override fun scheduleWithFixedDelay(command: Runnable, initialDelay: Long, delay: Long, unit: TimeUnit): ScheduledFuture<*> {
+        override fun execute(command: () -> Unit): Registration = error("not used")
+        override fun schedule(command: () -> Unit, delay: kotlin.time.Duration): Registration = error("not used")
+        override fun scheduleAtFixedRate(command: () -> Unit, initialDelay: kotlin.time.Duration, period: kotlin.time.Duration): Registration =
+            error("not used")
+
+        override fun scheduleWithFixedDelay(command: () -> Unit, initialDelay: kotlin.time.Duration, delay: kotlin.time.Duration): Registration {
             tasks += command
-            firstAfterSeconds = unit.toSeconds(initialDelay)
-            everySeconds = unit.toSeconds(delay)
-            return super.scheduleWithFixedDelay(command, initialDelay, delay, unit).also { futures += it }
+            firstAfter = initialDelay
+            every = delay
+            return Registration { removed = true }
         }
     }
 
     private fun dsl() = StoreDSLContext.BEAN.get()
 
-    private fun service() = AuthenticationServiceImpl(authSettings(SECRET))
+    private fun service() = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled))
 
     private fun ago(time: Duration): Clock = Clock.fixed(Instant.now().minus(time), ZoneOffset.UTC)
 
-    private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(authSettings(SECRET), clock = clock)
+    private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(authSettings(SECRET, NeverScheduled), clock = clock)
 
     private fun AccessContextCache.signIn() = createSession(
         userId = DBReset.JOHN_DOE_ID,
@@ -139,23 +147,19 @@ class SignInCleanupTest {
     }
 
     @Test
-    fun startCleanup_repeatsTheEvictionOnTheExecutor_untilClosed() {
-        val executor = KeepingExecutor()
-        try {
-            val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
+    fun theService_evictsOnItsScheduler_fromWhenItIsMade_untilItIsClosed() {
+        val scheduler = KeepingScheduler()
+        val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
 
-            val cleanup = service().startCleanup(executor)
+        val service = AuthenticationServiceImpl(authSettings(SECRET, scheduler))
 
-            assertEquals(600L, executor.firstAfterSeconds, "the first run waits 10 minutes")
-            assertEquals(3600L, executor.everySeconds, "then it runs every hour")
-            assertTrue(isStored(oldSession.sessionId), "nothing runs before its time")
-            executor.tasks.single().run()
-            assertFalse(isStored(oldSession.sessionId))
+        assertEquals(10.minutes, scheduler.firstAfter, "the first run waits 10 minutes")
+        assertEquals(1.hours, scheduler.every, "then it runs every hour")
+        assertTrue(isStored(oldSession.sessionId), "nothing runs before its time")
+        scheduler.tasks.single().invoke()
+        assertFalse(isStored(oldSession.sessionId))
 
-            cleanup.close()
-            assertTrue(executor.futures.single().isCancelled)
-        } finally {
-            executor.shutdownNow()
-        }
+        service.close()
+        assertTrue(scheduler.removed)
     }
 }

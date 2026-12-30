@@ -79,10 +79,8 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
 	public final fun setMaxSessions (I)V
 	public final fun setSessionLifeSpan-LRDsOJo (J)V
-	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;J)Ljava/lang/AutoCloseable;
-	public static synthetic fun startCleanup$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Ljava/util/concurrent/ScheduledExecutorService;JILjava/lang/Object;)Ljava/lang/AutoCloseable;
-	public final fun startFlushing ()V
-	public final fun stopFlushing ()V
+	public final fun start-HG0u8IE (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;J)Ljava/lang/AutoCloseable;
+	public static synthetic fun start-HG0u8IE$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JILjava/lang/Object;)Ljava/lang/AutoCloseable;
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry$Companion {

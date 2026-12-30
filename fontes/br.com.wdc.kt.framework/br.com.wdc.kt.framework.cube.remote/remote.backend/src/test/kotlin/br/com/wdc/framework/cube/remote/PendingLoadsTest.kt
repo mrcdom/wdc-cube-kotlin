@@ -74,13 +74,14 @@ class PendingLoadsTest {
     }
 
     private val registry = RemoteHosting(TEST_SECURITY, ::LoadingApplication).registry()
+    private val work = RegistryWork(registry)
     private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<LoadingApplication>()
     private val clients = HashMap<String, TestClient>()
 
     @AfterTest
     fun stop() {
-        registry.stopFlushing()
+        work.stop()
         apps.forEach { it.release() }
     }
 
@@ -121,7 +122,7 @@ class PendingLoadsTest {
     fun aMessageSent_whileALoadIsOnItsWay_saysMoreIsComing_andTheFlushAfterItSaysNothingIs() {
         val toClient = LinkedBlockingQueue<String>()
         val app = newApp(toClient)
-        registry.startFlushing()
+        work.start()
         val answer = CompletableDeferred<String>()
 
         app.loader.load.start { answer.await() }
@@ -192,7 +193,7 @@ class PendingLoadsTest {
     fun nothingMoreIsComing_onceTheCountedLoadsAreAnswered_whileAComplementaryOneStillRuns() {
         val toClient = LinkedBlockingQueue<String>()
         val app = newApp(toClient)
-        registry.startFlushing()
+        work.start()
         val counted = CompletableDeferred<String>()
         val complementary = CompletableDeferred<String>()
 

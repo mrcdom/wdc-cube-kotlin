@@ -3,6 +3,7 @@ package br.com.wdc.store.backend
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
@@ -17,14 +18,10 @@ import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.config.AppConfig
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
-import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
-import br.com.wdc.store.view.remote.VirtualThreadFactory
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
 
 /**
  * @param config the service configuration, already loaded from the work directory
@@ -52,6 +49,25 @@ class BusinessContext(private val config: AppConfig) {
     lateinit var remoteApps: RemoteApplicationRegistry
         private set
 
+    /** The server's scheduler, set by [start]: the background work runs on it. */
+    private lateinit var scheduler: ThreadScheduledExecutor
+
+    /** The remote sessions' background work, from [startRemoteViews] to [stopRemoteViews]. */
+    private var remoteViews: AutoCloseable? = null
+
+    /**
+     * Starts the remote sessions' background work: what changes in a session off a message goes out, and the sessions
+     * whose client went away are released.
+     */
+    fun startRemoteViews() {
+        if (remoteViews == null) remoteViews = remoteApps.start(scheduler)
+    }
+
+    fun stopRemoteViews() {
+        remoteViews?.close()
+        remoteViews = null
+    }
+
     /** What makes and releases the remote view's sessions ([remoteApps] is its registry); set by [start]. */
     private lateinit var remoteHosting: RemoteHosting<RemoteStoreApplication>
 
@@ -70,8 +86,11 @@ class BusinessContext(private val config: AppConfig) {
         try {
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
-            val scheduledExecutor = createScheduledExecutor()
-            ScheduledExecutor.BEAN.set(ScheduledExecutorAdapter(scheduledExecutor))
+            // one scheduler for the server's background work, handed to each part, and the presenters' timers'
+            val scheduler = ThreadScheduledExecutor.ofVirtualThreads("background")
+            cleanUp.push { scheduler.close() }
+            this.scheduler = scheduler
+            ScheduledExecutor.BEAN.set(scheduler)
 
             val dataSourceSupport = SqlDataSourceSupport(config, StoreConfig.dataDir)
             val dataSource = dataSourceSupport.init(cleanUp)
@@ -101,21 +120,15 @@ class BusinessContext(private val config: AppConfig) {
             )
             observability.start(cleanUp)
 
-            // releases the remote React applications whose client went away
-            val remoteCleanup = remoteApps.startCleanup(scheduledExecutor)
-            cleanUp.push { remoteCleanup.close() }
-
             val cluster = createCluster(jwtSecret)
             StoreRepositoryBootstrap.initializeSecurity(
                 jwtSecret = jwtSecret,
+                scheduler = scheduler,
                 refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
                 cleanUp = cleanUp,
                 events = cluster?.sessionEvents,
             )
-            // drops the expired sessions and the unanswered login challenges, even when no one signs in
             (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.let { auth ->
-                val cleanup = auth.startCleanup(scheduledExecutor)
-                cleanUp.push { cleanup.close() }
                 // a remote view is signed in as its user with no token to refuse: it is signed out when the
                 // user's sessions are ended, on this instance or on another
                 val remoteUsers = RemoteUserSessions(remoteHosting).follow(auth)
@@ -176,9 +189,5 @@ class BusinessContext(private val config: AppConfig) {
     /** Connects to the other instances: once this one is up, so that their connections to it find it. */
     fun startCluster() {
         cluster?.mesh?.start(peers)
-    }
-
-    private fun createScheduledExecutor(): ScheduledExecutorService {
-        return Executors.newScheduledThreadPool(1, VirtualThreadFactory.ofVirtual("ScheduledTasks"))
     }
 }

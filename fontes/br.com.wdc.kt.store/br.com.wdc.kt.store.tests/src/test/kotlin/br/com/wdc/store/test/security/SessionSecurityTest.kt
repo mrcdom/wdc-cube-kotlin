@@ -5,6 +5,7 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.framework.auth.AccessContextCache
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -46,7 +47,7 @@ class SessionSecurityTest {
     }
 
     private fun cache(clock: Clock = Clock.systemUTC()) =
-        AccessContextCache(authSettings(SECRET), clock = clock)
+        AccessContextCache(authSettings(SECRET, NeverScheduled), clock = clock)
 
     private fun storedRefreshToken(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)

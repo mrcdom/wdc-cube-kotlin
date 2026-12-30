@@ -1,16 +1,17 @@
 package br.com.wdc.framework.auth
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import java.time.Duration
 import org.jooq.DSLContext
 
 /**
  * What the sign-in and the sessions are made with ([AuthenticationServiceImpl]): the application's users, the secret
- * the tokens are signed with, and the `DSLContext` of the module whose database holds the tables — the rest has a
- * default.
+ * the tokens are signed with, the `DSLContext` of the module whose database holds the tables, and the scheduler the
+ * expired sessions are evicted on — the rest has a default.
  *
  * ```
  * val auth = AuthenticationServiceImpl(
- *     AuthSettings(StoreAuthUsers(), jwtSecret, { StoreDSLContext.BEAN.get() })
+ *     AuthSettings(StoreAuthUsers(), jwtSecret, { StoreDSLContext.BEAN.get() }, scheduler)
  *         .withRefreshTokenTtl(Duration.ofDays(7))
  *         .withEvents(cluster.sessionEvents()),
  * )
@@ -20,11 +21,14 @@ import org.jooq.DSLContext
  * @property jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user
  * @property dsl the `DSLContext` the tables are read and written with, the application's module's: inside one of its
  * transactions it shares the transaction's connection
+ * @property scheduler what runs the eviction of the expired sessions, challenges and forgotten failures: the server's
+ * scheduler ([br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor])
  */
 class AuthSettings(
     val users: AuthUsers,
     val jwtSecret: String,
     val dsl: () -> DSLContext,
+    val scheduler: ScheduledExecutor,
 ) {
     /** The names of the tables; [AuthTables.DEFAULT] unless set. */
     var tables: AuthTables = AuthTables.DEFAULT

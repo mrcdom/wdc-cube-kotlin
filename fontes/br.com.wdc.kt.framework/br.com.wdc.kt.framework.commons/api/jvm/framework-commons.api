@@ -30,6 +30,21 @@ public final class br/com/wdc/framework/commons/concurrent/ThreadLocalRef {
 	public final fun set (Ljava/lang/Object;)V
 }
 
+public final class br/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor : br/com/wdc/framework/commons/concurrent/ScheduledExecutor, java/lang/AutoCloseable {
+	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor$Companion;
+	public static final field THREADS I
+	public fun <init> (Ljava/util/concurrent/ScheduledExecutorService;)V
+	public fun close ()V
+	public fun execute (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun schedule-HG0u8IE (Lkotlin/jvm/functions/Function0;J)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun scheduleAtFixedRate-5qebJ5I (Lkotlin/jvm/functions/Function0;JJ)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun scheduleWithFixedDelay-5qebJ5I (Lkotlin/jvm/functions/Function0;JJ)Lbr/com/wdc/framework/commons/function/Registration;
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor$Companion {
+	public final fun ofVirtualThreads (Ljava/lang/String;)Lbr/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor;
+}
+
 public final class br/com/wdc/framework/commons/convert/DateUtil {
 	public static final field INSTANCE Lbr/com/wdc/framework/commons/convert/DateUtil;
 	public final fun getSysTimeZone ()Lkotlinx/datetime/TimeZone;

@@ -116,7 +116,7 @@ class RestTestEnvironment(
         StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp)
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp)
 
         // Starts Javalin on a random port
         val gson = Gson()

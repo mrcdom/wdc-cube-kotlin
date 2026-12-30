@@ -1,5 +1,6 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.domain.projection.ProjectionValues
@@ -71,11 +72,15 @@ class RemoteViewFollowsTheUserTest {
         private lateinit var host: Javalin
         private var following: AutoCloseable? = null
 
+        /** The registry's background work, while the host serves. */
+        private val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-registry")
+        private var registryWork: AutoCloseable? = null
+
         @JvmStatic
         @BeforeAll
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
-            REMOTE_APPS.startFlushing()
+            registryWork = REMOTE_APPS.start(SCHEDULER)
             following = RemoteUserSessions(REMOTE_HOSTING).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
         }
 
@@ -84,7 +89,7 @@ class RemoteViewFollowsTheUserTest {
         fun stopHost() {
             StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             following?.close()
-            REMOTE_APPS.stopFlushing()
+            registryWork?.close()
             host.stop()
         }
     }

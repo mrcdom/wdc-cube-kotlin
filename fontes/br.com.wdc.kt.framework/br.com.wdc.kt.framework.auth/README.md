@@ -11,7 +11,7 @@ dependencies {
 ## What the application gives
 
 - **Its users**, the one thing it implements: `AuthUsers`, with `byLogin(login)` and `byId(id)`. `byLogin` must match by `LoginKey`: the module keys the challenges, the failed sign-ins and the made-up salts by it. Each answers an `AuthUser`: id, login, name, SCRAM verifier, roles and stamp. The stamp changes when anything a session stands for changes; `AuthUsers.stamp(parts)` makes one.
-- **Its settings**: `AuthSettings(users, jwtSecret) { dsl }`, with how the module reaches the database. Optional, with `withX`:
+- **Its settings**: `AuthSettings(users, jwtSecret, { dsl }, scheduler)`, with how the module reaches the database and the server's scheduler, which the expired sessions are evicted on. Optional, with `withX`:
   - the tables' names (`AuthTables`, `EN_` and `EN_USER(ID)` unless set);
   - how long a refresh token renews (7 days unless set);
   - the notices to the other instances (`SessionEvents`);
@@ -23,13 +23,14 @@ dependencies {
 ```kotlin
 MigrationRunner(connection).run(AuthTables.DEFAULT.migration(connection))  // first: the four tables
 
-AuthenticationService.BEAN.set(AuthenticationServiceImpl(AuthSettings(users, secret) { dsl }))
+val auth = AuthenticationServiceImpl(AuthSettings(users, secret, { dsl }, scheduler)) // close() stops its eviction
+AuthenticationService.BEAN.set(auth)
 
 SessionApiImpls.register(registry, signInsPerMinute = { 60 }) { caller -> caller.userId }
 ```
 
 - **The migration** makes `<prefix>USER_SESSION`, `<prefix>AUTH_NONCE`, `<prefix>LOGIN_FAILURE` and `<prefix>PERSISTENT_LOGIN`, the sessions and the persistent sign-ins referring to the users table. A step makes the tables and indexes that are missing and changes none that exists, so on a database that has the tables it is only recorded. It is recorded under a name of its prefix, so two prefixes in one database are two migrations.
-- **The service** (`AuthenticationServiceImpl`) checks the SCRAM proof, keeps the sessions in memory and in the database, signs the access tokens (JWT), gives and takes the persistent tokens, and slows down failed sign-ins per user, in the database (`LoginThrottle`). `startCleanup` drops what expired.
+- **The service** (`AuthenticationServiceImpl`) checks the SCRAM proof, keeps the sessions in memory and in the database, signs the access tokens (JWT), gives and takes the persistent tokens, and slows down failed sign-ins per user, in the database (`LoginThrottle`). It drops what expired on the scheduler its `AuthSettings` gives (first after 10 minutes, then every hour), until `close()`.
 - **The actions** (`SessionApiImpls`): the challenge, the sign-in, the resume, the renewal, the sign-out and who the session is for, with their contracts in `framework-api`. The challenge, the sign-in, the resume and the renewal are limited per client address and minute (`signInsPerMinute`; `0` turns it off). They go through the service the host installed, by its interface; who a session is for comes from the users of this module's service, which must be the one installed, read before a session opens.
 
 The tables are reached by name through jOOQ, with no generated code.

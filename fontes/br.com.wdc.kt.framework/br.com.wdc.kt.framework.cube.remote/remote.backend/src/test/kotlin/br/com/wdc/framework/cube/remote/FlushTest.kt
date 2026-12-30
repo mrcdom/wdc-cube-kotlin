@@ -29,6 +29,7 @@ class FlushTest {
     }
 
     private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
+    private val work = RegistryWork(registry)
     private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<TestRemoteApplication>()
     private val clients = ConcurrentHashMap<String, TestClient>()
@@ -37,7 +38,7 @@ class FlushTest {
     @AfterTest
     fun stop() {
         release.countDown()
-        registry.stopFlushing()
+        work.stop()
         apps.forEach { it.release() }
     }
 
@@ -84,7 +85,7 @@ class FlushTest {
         thread(isDaemon = true) { hello(a) }
         busy.await(5, TimeUnit.SECONDS)
 
-        registry.startFlushing()
+        work.start()
         // a change in A outside a message: the flush tries A, which is busy
         a.page.changed()
         Thread.sleep(200)
@@ -132,7 +133,7 @@ class FlushTest {
         }
         assertTrue(changed.await(5, TimeUnit.SECONDS))
 
-        registry.startFlushing()
+        work.start()
         val flushed = assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change goes while the action still runs")
         assertTrue("0123456789ab:1" in flushed, flushed)
         assertTrue(running.get())
@@ -165,7 +166,7 @@ class FlushTest {
         val answering = thread(isDaemon = true) { hello(a) }
         assertTrue(busy.await(5, TimeUnit.SECONDS))
 
-        registry.startFlushing()
+        work.start()
         // the flush finds the session busy, more than once
         a.page.changed()
         Thread.sleep(200)
@@ -228,7 +229,7 @@ class FlushTest {
         hello(a)
         toA.clear()
 
-        registry.startFlushing()
+        work.start()
         a.page.changed()
         assertNotNull(toA.poll(2, TimeUnit.SECONDS), "the change went out in a flush")
 

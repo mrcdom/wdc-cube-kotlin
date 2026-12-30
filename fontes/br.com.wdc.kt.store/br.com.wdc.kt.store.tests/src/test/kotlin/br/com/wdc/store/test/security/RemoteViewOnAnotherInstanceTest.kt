@@ -11,6 +11,7 @@ import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_SECURITY
 import br.com.wdc.store.test.util.TestDatabase
@@ -121,8 +122,8 @@ class RemoteViewOnAnotherInstanceTest {
      * remote views follow B.
      */
     private fun twoInstances(eventsA: SessionEvents, eventsB: SessionEvents) {
-        val instanceA = AuthenticationServiceImpl(authSettings(SECRET).withEvents(eventsA))
-        instanceB = AuthenticationServiceImpl(authSettings(SECRET).withEvents(eventsB))
+        val instanceA = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(eventsA))
+        instanceB = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(eventsB))
         AuthenticationService.BEAN.set(instanceA)
         closing += RemoteUserSessions(hostingB).follow(instanceB)
     }

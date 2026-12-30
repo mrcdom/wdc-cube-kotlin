@@ -1,19 +1,20 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * The remote sessions alive, by id: has each one made with [make] on the client's first message, releases the ones
- * past their life ([startCleanup]), and sends what changed in a session outside a client message, or while its events
- * run ([startFlushing]). An application's [RemoteHosting] makes its registry, and its sessions.
+ * The remote sessions alive, by id: has each one made with [make] on the client's first message, and, once [start]ed
+ * on a scheduler, releases the ones past their life and sends what changed in a session outside a client message, or
+ * while its events run. An application's [RemoteHosting] makes its registry, and its sessions.
  *
  * @param make makes and starts the application of a new session, given its id and the client's first message
  */
@@ -84,8 +85,9 @@ class RemoteApplicationRegistry(
 
     private val dirty = ConcurrentHashMap<String, RemoteApplicationSupport>()
 
+    /** The start in force: from [start] until its result is closed. */
     @Volatile
-    private var flusher: ScheduledExecutorService? = null
+    private var work: Work? = null
 
     private val createdListeners = CopyOnWriteArrayList<(id: String) -> Unit>()
 
@@ -160,24 +162,6 @@ class RemoteApplicationRegistry(
     }
 
     // :: Life
-
-    /**
-     * Runs [removeExpireds] every [intervalSeconds] on [executor]: without it, an application whose client went away
-     * (no socket, past its life) would stay in memory for good. Closing the result stops it.
-     */
-    fun startCleanup(executor: ScheduledExecutorService, intervalSeconds: Long = 30): AutoCloseable {
-        val task = executor.scheduleWithFixedDelay(
-            {
-                try {
-                    removeExpireds()
-                } catch (e: Exception) {
-                    LOG.error("Removing expired applications", e)
-                }
-            },
-            intervalSeconds, intervalSeconds, TimeUnit.SECONDS,
-        )
-        return AutoCloseable { task.cancel(false) }
-    }
 
     /**
      * Releases the applications past their life with no open socket; one with an open socket gets more life. A socket
@@ -274,24 +258,50 @@ class RemoteApplicationRegistry(
     // :: Flush
 
     /**
-     * Starts sending, every [FLUSH_INTERVAL_MS], what changed in the sessions outside a client message, or while its
-     * events run.
+     * Starts the registry's background work on [scheduler]: every [FLUSH_INTERVAL_MS] it sends what changed in the
+     * sessions outside a client message, or while its events run, and every [expiryInterval] it releases the
+     * applications past their life ([removeExpireds]); without it, a screen would draw only what its last answer
+     * carried, and an application whose client went away would stay in memory for good. Closing the result stops both,
+     * once; the registry can then be started again.
+     *
+     * @throws IllegalStateException when the registry is started already
+     * @throws IllegalArgumentException when [expiryInterval] is not positive
      */
     @Synchronized
-    fun startFlushing() {
-        if (flusher != null) return
-        val executor = Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().daemon(true).name("remote-view-flush").factory()
-        )
-        executor.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS, FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
-        flusher = executor
+    fun start(scheduler: ScheduledExecutor, expiryInterval: Duration = 30.seconds): AutoCloseable {
+        require(expiryInterval.inWholeMilliseconds > 0) { "The expiry interval must be positive: $expiryInterval" }
+        check(this.work == null) { "The remote sessions' registry is started already" }
+        val sweeping = scheduler.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS.milliseconds, FLUSH_INTERVAL_MS.milliseconds)
+        val expiring = try {
+            scheduler.scheduleWithFixedDelay(
+                {
+                    try {
+                        removeExpireds()
+                    } catch (e: Exception) {
+                        LOG.error("Removing expired applications", e)
+                    }
+                },
+                expiryInterval, expiryInterval,
+            )
+        } catch (e: Throwable) {
+            sweeping.remove()
+            throw e
+        }
+        val work = Work(scheduler, sweeping, expiring)
+        this.work = work
         LOG.info("Flushing every {}ms", FLUSH_INTERVAL_MS)
+        return AutoCloseable { stop(work) }
     }
 
+    /** One start: its scheduler and its two tasks. A start's result stops that start only. */
+    private class Work(val scheduler: ScheduledExecutor, val sweeping: Registration, val expiring: Registration)
+
     @Synchronized
-    fun stopFlushing() {
-        flusher?.shutdownNow()
-        flusher = null
+    private fun stop(started: Work) {
+        if (work !== started) return
+        started.sweeping.remove()
+        started.expiring.remove()
+        work = null
         dirty.clear()
     }
 
@@ -315,7 +325,7 @@ class RemoteApplicationRegistry(
      * is taken as the sweep takes it, so one flush or the other sends what changed, and neither twice.
      */
     internal fun flushSoon(session: RemoteApplicationSupport) {
-        val executor = flusher ?: return
+        val executor = work?.scheduler ?: return
         val now = System.nanoTime()
         if (now - session.lastFlushSoonNanos < FLUSH_SOON_GAP_NANOS) return
         session.lastFlushSoonNanos = now

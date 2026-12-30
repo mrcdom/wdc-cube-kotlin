@@ -633,7 +633,7 @@ On `4001` on its current socket, the client removes `app_id` and reloads, so the
 | Keep-alive (event `2` on the browser view) | 15 s after the last request; also when the page becomes visible again; sent 80 ms after it is asked for | client | `FlushRequestContext.ts`, `RequestChannel.kt` |
 | Flush of what changed outside a message | every 50 ms | host | `RemoteApplicationRegistry.FLUSH_INTERVAL_MS` |
 | Flush of an action's progress | at once, at most every 16 ms | host | `RemoteApplicationRegistry.FLUSH_SOON_GAP_NANOS` |
-| Expiry sweep | every 30 s (the default of `startCleanup`) | host | `RemoteApplicationRegistry.startCleanup` |
+| Expiry sweep | every 30 s (the default of `start`) | host | `RemoteApplicationRegistry.start` |
 | Session life without a message and without a socket | 3 min by default | host | `RemoteApplicationSupport.DEFAULT_LIFE_SPAN` |
 | Wait for the client after a drop | 30 s | host | `RemoteApplicationSupport.GRACE_AFTER_DROP` |
 | Hold of a pending navigation | at most 1000 ms | client | `PENDING_HOLD_MS`, `HOLD_MS` |
@@ -729,7 +729,7 @@ Paths are under `fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.rem
 | Busy flag | on after 200 ms, off after 15 s at the latest | T `FlushRequestContext.ts`, K `RequestChannel.kt` |
 | Reconnection wait | `min(2000 × n, 120000)` ms, counted down every 1 s | T `ReconnectController.ts`, K `ReconnectController.kt` |
 | Flush | every 50 ms; an action's progress at most every 16 ms | B `RemoteApplicationRegistry.kt` (`FLUSH_INTERVAL_MS`, `FLUSH_SOON_GAP_NANOS`) |
-| Expiry sweep | 30 s (default) | B `RemoteApplicationRegistry.kt` (`startCleanup`) |
+| Expiry sweep | 30 s (default) | B `RemoteApplicationRegistry.kt` (`start`) |
 | Session life span | 3 min (default) | B `RemoteApplicationSupport.kt` (`DEFAULT_LIFE_SPAN`) |
 | Wait for the client after a drop | 30 s | B `RemoteApplicationSupport.kt` (`GRACE_AFTER_DROP`) |
 | No session limit | `-1` | B `RemoteApplicationRegistry.kt` (`UNLIMITED`) |

@@ -7,7 +7,6 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
-import java.util.concurrent.Executors
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -228,22 +227,32 @@ class ExpiredApplicationsTest {
 
     @Test
     fun theCleanup_releasesWhatExpired_withoutBeingAsked() {
-        val executor = Executors.newSingleThreadScheduledExecutor()
-        try {
-            val cleanup = registry.startCleanup(
-                executor = executor,
-                intervalSeconds = 1,
-            )
-            cleanup.use {
-                newApp("cleaned-up").remote.expireMoment = 0
+        registry.start(RegistryWork.SCHEDULER, expiryInterval = 1.seconds).use {
+            newApp("cleaned-up").remote.expireMoment = 0
 
-                val deadline = System.currentTimeMillis() + 5_000
-                while (registry.get("cleaned-up") != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-                assertNull(registry.get("cleaned-up"))
-            }
-        } finally {
-            executor.shutdownNow()
+            val deadline = System.currentTimeMillis() + 5_000
+            while (registry.get("cleaned-up") != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            assertNull(registry.get("cleaned-up"))
         }
+    }
+
+    @Test
+    fun theRegistry_startsOnceAtATime_andAStartStopsOnlyItself() {
+        val first = registry.start(RegistryWork.SCHEDULER)
+        assertFailsWith<IllegalStateException> { registry.start(RegistryWork.SCHEDULER) }
+        first.close()
+
+        registry.start(RegistryWork.SCHEDULER).use {
+            first.close() // a stale result: the start in force goes on
+            assertFailsWith<IllegalStateException>("still started") { registry.start(RegistryWork.SCHEDULER) }
+        }
+        registry.start(RegistryWork.SCHEDULER).close()
+    }
+
+    @Test
+    fun anExpiryIntervalThatIsNotPositive_isRefused_andStartsNothing() {
+        assertFailsWith<IllegalArgumentException> { registry.start(RegistryWork.SCHEDULER, expiryInterval = Duration.ZERO) }
+        registry.start(RegistryWork.SCHEDULER).close()
     }
 
     /** An application that cannot go anywhere: its first navigation fails. */

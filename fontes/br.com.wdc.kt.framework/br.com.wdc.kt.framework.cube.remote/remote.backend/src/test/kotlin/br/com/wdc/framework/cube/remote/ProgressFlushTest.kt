@@ -143,11 +143,12 @@ class ProgressFlushTest {
     }
 
     private val registry = RemoteHosting(TEST_SECURITY, ::SlowApplication).registry()
+    private val work = RegistryWork(registry)
     private lateinit var app: SlowApplication
 
     @AfterTest
     fun stop() {
-        registry.stopFlushing()
+        work.stop()
         if (::app.isInitialized) {
             app.server.complete(Unit)
             app.loaded.complete(Unit)
@@ -177,7 +178,7 @@ class ProgressFlushTest {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
         // the registry flushes: the progress goes as the scope changes, with no flush asked for here
-        registry.startFlushing()
+        work.start()
 
         val running = thread(isDaemon = true) {
             client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
@@ -334,7 +335,7 @@ class ProgressFlushTest {
     fun aViewThatChangesWhileAMessageRuns_asksForAFlushAtOnce() {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
-        registry.startFlushing()
+        work.start()
         val before = app.remote.lastFlushSoonNanos
 
         val running = thread(isDaemon = true) {
@@ -351,7 +352,7 @@ class ProgressFlushTest {
     fun aStorageThatChangesWhileAMessageRuns_asksForAFlushAtOnce() {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
-        registry.startFlushing()
+        work.start()
         val before = app.remote.lastFlushSoonNanos
 
         val running = thread(isDaemon = true) {

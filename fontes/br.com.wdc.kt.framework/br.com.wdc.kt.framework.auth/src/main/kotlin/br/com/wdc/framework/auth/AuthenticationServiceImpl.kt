@@ -3,6 +3,7 @@ package br.com.wdc.framework.auth
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.api.security.ScramVerifier
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.security.AuthResult
@@ -14,10 +15,10 @@ import br.com.wdc.framework.persistence.transaction.TransactionScope
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toKotlinInstant
 
 /**
@@ -28,12 +29,19 @@ import kotlin.time.toKotlinInstant
  * The answers do not tell whether a user exists: an unknown user gets a challenge with made-up parameters, the same
  * for the same name, and a refusal costs the same work. Failed sign-ins on one account are slowed down
  * ([LoginThrottle]), whichever way they come in.
+ *
+ * It evicts what expired on the settings' scheduler ([evictExpired]), first after 10 minutes and then every hour, from
+ * the moment it is made until it is closed: the server closes it with the rest of what it stops.
  */
-class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService {
+class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService, AutoCloseable {
 
     companion object {
         private val LOG = Log.getLogger("AuthenticationServiceImpl")
         private const val HMAC_ALGORITHM = "HmacSHA256"
+
+        /** When the first eviction runs, and how often the next ones do. */
+        internal val EVICTION_FIRST = 10.minutes
+        internal val EVICTION_EVERY = 1.hours
     }
 
     // before the cache: it starts hearing the other instances as it is made, and what it hears goes to these lists
@@ -61,6 +69,18 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService 
 
     /** What an unknown user's proof is checked against, so a refusal takes the same work either way. */
     private val decoyVerifier = scram.verifier("decoy", ByteArray(ScramVerifier.SALT_SIZE), 1)
+
+    // last: the eviction reads what is made above
+    private val eviction: Registration = settings.scheduler.scheduleWithFixedDelay(
+        {
+            try {
+                evictExpired()
+            } catch (e: Exception) {
+                LOG.error("Evicting expired sessions", e)
+            }
+        },
+        EVICTION_FIRST, EVICTION_EVERY,
+    )
 
     override suspend fun challenge(userName: String): ChallengeResult {
         val verifier = ScramVerifier.parse(findUser(userName)?.verifier)
@@ -291,22 +311,8 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService 
         throttle.evictExpired()
     }
 
-    /**
-     * Runs [evictExpired] on [executor], first after [firstAfterSeconds] (10 minutes) and then every [intervalSeconds]
-     * (an hour): without it, the sessions and challenges that were never used again would only pile up. Closing the
-     * result stops it.
-     */
-    fun startCleanup(executor: ScheduledExecutorService, firstAfterSeconds: Long = 600, intervalSeconds: Long = 3600): AutoCloseable {
-        val task = executor.scheduleWithFixedDelay(
-            {
-                try {
-                    evictExpired()
-                } catch (e: Exception) {
-                    LOG.error("Evicting expired sessions", e)
-                }
-            },
-            firstAfterSeconds, intervalSeconds, TimeUnit.SECONDS,
-        )
-        return AutoCloseable { task.cancel(false) }
+    /** Stops the eviction. The sessions and the tables stay as they are. */
+    override fun close() {
+        eviction.remove()
     }
 }

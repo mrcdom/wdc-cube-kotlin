@@ -52,12 +52,13 @@ public final class br/com/wdc/framework/auth/AuthMeters$DefaultImpls {
 }
 
 public final class br/com/wdc/framework/auth/AuthSettings {
-	public fun <init> (Lbr/com/wdc/framework/auth/AuthUsers;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Lbr/com/wdc/framework/auth/AuthUsers;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;)V
 	public final fun getDsl ()Lkotlin/jvm/functions/Function0;
 	public final fun getEvents ()Lbr/com/wdc/framework/auth/SessionEvents;
 	public final fun getJwtSecret ()Ljava/lang/String;
 	public final fun getMeters ()Lbr/com/wdc/framework/auth/AuthMeters;
 	public final fun getRefreshTokenTtl ()Ljava/time/Duration;
+	public final fun getScheduler ()Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;
 	public final fun getTables ()Lbr/com/wdc/framework/auth/AuthTables;
 	public final fun getThrottle ()Lbr/com/wdc/framework/auth/LoginThrottle$Policy;
 	public final fun getUsers ()Lbr/com/wdc/framework/auth/AuthUsers;
@@ -149,10 +150,11 @@ public final class br/com/wdc/framework/auth/AuthUsers$Companion {
 	public final fun stamp ([Ljava/lang/String;)Ljava/lang/String;
 }
 
-public final class br/com/wdc/framework/auth/AuthenticationServiceImpl : br/com/wdc/framework/domain/security/AuthenticationService {
+public final class br/com/wdc/framework/auth/AuthenticationServiceImpl : br/com/wdc/framework/domain/security/AuthenticationService, java/lang/AutoCloseable {
 	public static final field Companion Lbr/com/wdc/framework/auth/AuthenticationServiceImpl$Companion;
 	public fun <init> (Lbr/com/wdc/framework/auth/AuthSettings;)V
 	public fun challenge (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun close ()V
 	public fun endSessionsOf (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun evictExpired ()V
 	public final fun getLiveSessions ()I
@@ -164,8 +166,6 @@ public final class br/com/wdc/framework/auth/AuthenticationServiceImpl : br/com/
 	public final fun onUserSessionsEnded (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
 	public fun refresh (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun resolveToken (Ljava/lang/String;)Lbr/com/wdc/framework/domain/security/SecurityContext;
-	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;JJ)Ljava/lang/AutoCloseable;
-	public static synthetic fun startCleanup$default (Lbr/com/wdc/framework/auth/AuthenticationServiceImpl;Ljava/util/concurrent/ScheduledExecutorService;JJILjava/lang/Object;)Ljava/lang/AutoCloseable;
 }
 
 public final class br/com/wdc/framework/auth/AuthenticationServiceImpl$Companion {

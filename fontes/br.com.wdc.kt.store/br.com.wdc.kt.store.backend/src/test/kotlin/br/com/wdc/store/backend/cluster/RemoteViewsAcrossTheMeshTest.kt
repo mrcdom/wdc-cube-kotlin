@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -14,7 +15,6 @@ import br.com.wdc.store.backend.TEST_SECURITY
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
-import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.framework.auth.AuthenticationServiceImpl
@@ -26,7 +26,6 @@ import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import io.javalin.Javalin
 import java.time.Duration
-import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -51,6 +50,9 @@ class RemoteViewsAcrossTheMeshTest {
     private companion object {
         const val SECRET = "remote-views-across-the-mesh-secret-0123456789"
 
+        /** The background work of the nodes, and the presenters' timers: its threads are virtual. */
+        val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-mesh")
+
         const val SESSION_EXPIRED = 9
 
         val FAST = ClusterMesh.Timing(
@@ -63,9 +65,10 @@ class RemoteViewsAcrossTheMeshTest {
 
     private class Node(val cluster: StoreCluster, val server: Javalin) {
         val address: String get() = "ws://127.0.0.1:${server.port()}"
-        val auth = AuthenticationServiceImpl(authSettings(SECRET).withEvents(cluster.sessionEvents))
+        val auth = AuthenticationServiceImpl(authSettings(SECRET, SCHEDULER).withEvents(cluster.sessionEvents))
 
         fun stop() {
+            auth.close()
             cluster.mesh.close()
             server.stop()
         }
@@ -83,12 +86,8 @@ class RemoteViewsAcrossTheMeshTest {
         JsonOutputFactory.installCommon()
         CryptoProvider.BEAN.set(JceCryptoProvider())
         cleanUp.push { CryptoProvider.BEAN.set(null) }
-        val executor = Executors.newSingleThreadScheduledExecutor()
-        ScheduledExecutor.BEAN.set(ScheduledExecutorAdapter(executor))
-        cleanUp.push {
-            ScheduledExecutor.BEAN.set(null)
-            executor.shutdownNow()
-        }
+        ScheduledExecutor.BEAN.set(SCHEDULER)
+        cleanUp.push { ScheduledExecutor.BEAN.set(null) }
 
         val pool = JdbcConnectionPool.create("jdbc:h2:mem:remote-views-across-the-mesh;DB_CLOSE_DELAY=-1", "sa", "sa")
         cleanUp.push { pool.dispose() }

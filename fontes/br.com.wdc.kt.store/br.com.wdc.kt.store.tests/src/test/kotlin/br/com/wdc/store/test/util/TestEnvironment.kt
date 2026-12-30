@@ -59,7 +59,7 @@ class TestEnvironment(
         // the sign-in's SCRAM exchange is computed in the presentation, with the platform's crypto
         CryptoProvider.BEAN.set(JceCryptoProvider())
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp, events = sessionEvents)
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp, events = sessionEvents)
 
         userRepo = UserRepository.BEAN.get()
         productRepo = ProductRepository.BEAN.get()

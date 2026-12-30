@@ -438,7 +438,7 @@ class JavalinApplication(
 
     fun start() {
         try {
-            businessContext.remoteApps.startFlushing()
+            businessContext.startRemoteViews()
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
@@ -458,7 +458,7 @@ class JavalinApplication(
      */
     fun stop() {
         stopEach(
-            "remote views" to { businessContext.remoteApps.stopFlushing() },
+            "remote views" to { businessContext.stopRemoteViews() },
             "HTTP server" to {
                 app.stop()
                 LOG.info("Javalin server stopped")
