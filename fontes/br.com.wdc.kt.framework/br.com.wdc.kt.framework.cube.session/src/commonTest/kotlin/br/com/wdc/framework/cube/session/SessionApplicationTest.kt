@@ -1,9 +1,15 @@
 package br.com.wdc.framework.cube.session
 
+import br.com.wdc.framework.api.ActionAnswer
+import br.com.wdc.framework.api.ActionContract
+import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.session.SessionResume
 import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
@@ -15,6 +21,7 @@ import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.test.TestHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration
 import kotlinx.coroutines.test.runTest
@@ -24,7 +31,25 @@ class SessionApplicationTest {
 
     private class Root(app: App) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope())
 
-    /** The server: answers a resume with the user, or refuses it; records each action by its name. */
+    /** An action that needs a session, which the server refuses for it, as for a session it no longer has. */
+    private class NotesQuery : ApiAction<Unit> {
+        override val contract get() = Contract
+
+        companion object Contract : ActionContract<NotesQuery, Unit, Unit>(
+            HttpMethod.GET, "/notes", "note", "The user's notes", ActionAnswer.none(),
+        ) {
+            override fun write(request: ActionRequest, action: NotesQuery) {}
+
+            override fun read(request: ActionRequest) = NotesQuery()
+
+            override fun outcome(reply: ApiReply<Unit>) {}
+        }
+    }
+
+    /**
+     * The server: answers a resume with the user, or refuses it; refuses [NotesQuery] as for a session it no longer
+     * has; records each action by its name.
+     */
     private class Server : ActionRunner {
         var tokenGood = true
         val calls = ArrayList<String>()
@@ -37,6 +62,7 @@ class SessionApplicationTest {
                     if (tokenGood) SessionResume.Outcome(signedIn(), NO_TIME) as O
                     else throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS)
                 is SignOut -> SignOut.Outcome(NO_TIME) as O
+                is NotesQuery -> throw ApiException(Api.Error.SESSION_EXPIRED)
                 else -> throw AssertionError("unexpected $action")
             }
         }
@@ -128,6 +154,18 @@ class SessionApplicationTest {
         assertNull(app.token())
         assertEquals(listOf("started John Doe", "ended SIGNED_OUT"), app.hooks)
         assertEquals(listOf("SessionResume", "SignOut"), server.calls)
+    }
+
+    @Test
+    fun anActionRefusedForTheSession_losesIt_whateverTheWayItIsCalled() = runTest {
+        val app = App(Server())
+        app.startSession(signedIn())
+
+        // straight through the application's actions, not through call
+        assertFailsWith<ApiException> { app.actions.run(NotesQuery()) }
+
+        assertNull(app.user)
+        assertEquals(listOf("started John Doe", "ended LOST"), app.hooks)
     }
 
     @Test

@@ -141,7 +141,7 @@ graph TB
 | **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{route}`), serves the React static files, and exposes the HTTP API (the actions, for Compose and native clients, and the products' images, for every view). |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
 | **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL). |
-| **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteStoreApplication.actions`, a `LocalActionRunner`), for the signed-in user. |
+| **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteStoreApplication.runner`, a `LocalActionRunner`, under the application's `actions`), for the signed-in user. |
 | **api.rest** (`:store-api-rest`) | The HTTP API: the actions, each at its own route under `/api`, used by Compose and native clients via `api.client` (`:store-api-client`); and `GET /image/product/{productId}.png`, which every view's pages load. |
 
 ---

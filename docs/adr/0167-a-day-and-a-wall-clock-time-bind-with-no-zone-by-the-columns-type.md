@@ -16,10 +16,10 @@
 
 - **`Zoneless`** (`framework-jooq`) replaces `WallClock`:
   - **two types.** `DAY` is a `DATE` read as a `LocalDate`, and `WALL_CLOCK` is a `TIMESTAMP(6)` read as a `LocalDateTime`.
-  - **how they bind.** Both bind with `setObject` and read with `getObject` of the `java.time` class, which take no zone and no calendar, on H2 and PostgreSQL alike. An inlined value is written as `date '…'` or `timestamp '…'`; a bind value is typed, `cast(? as …)`, unless the cast mode says never.
+  - **how they bind.** Both bind with `setObject` and read with `getObject` of the `java.time` class, which take no zone and no calendar, on H2 and PostgreSQL alike. An inlined value is written as `date '…'` or `timestamp '…'`, with its seconds always; a bind value is typed, `cast(? as …)`, unless the cast mode says never.
   - **the helpers.** `value(day)` and `value(dateTime)` make bind values. `of(field)` gives a field of either type these bindings, unless it has them already.
 - **The column carries the type.** `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column (without time zone) these bindings, and `AuthTables` declares its `TIMESTAMP` columns with `WALL_CLOCK`. Whatever uses such a column binds through them: an insert, an update, a criterion, a condition written by hand. The mapping's insert, the criteria, the aggregates and `ChangedColumns` take a column declared another way through `Zoneless.of`.
-- **The listener of `DataGuard` guards every bind value of a date or time.** It cuts a `LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime` or `OffsetTime` to the microsecond, never rounding up, and rewrites the bind value. It refuses a `LocalDate`, `LocalDateTime`, `OffsetDateTime` or `Instant` outside the years 1 to 9999. The values of a batch are checked, not cut.
+- **The listener of `DataGuard` guards every bind value of a date or time.** It cuts a `LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime` or `OffsetTime` to the microsecond, never rounding up, and rewrites the bind value. It refuses a `LocalDate`, `LocalDateTime`, `OffsetDateTime` or `Instant` outside the years 1 to 9999. The values of a batch are checked, not cut, and a `LocalDate` is checked, not cut. The guarded insert of H2, which runs on JDBC, cuts and checks its values the same way.
 - **`ChangedColumns`:**
   - **a conversion receives null.** `set(column, field, convert)` hands it the field's value, null included; a conversion that has nothing to do with null gives it back. `setIfNotNull` still leaves the column as it is.
   - **values stay values.** Every value is bound as a value of its column (`DSL.val(value, Zoneless.of(column))`), so a value is never taken for an expression. An expression is set with `putExpression(column, expression)`. `put(column, value)` takes values only, and so does `setAll`.
@@ -29,9 +29,9 @@
 - `WallClock` (new in 0.6.0) is gone. A condition written by hand on a generated column needs nothing; on a column declared by hand it takes `Zoneless.value(at)` or `Zoneless.of(column)`.
 - An application regenerates its jOOQ classes to give its columns the bindings. The Store's are regenerated: it has no `DATE` column, and its `TIMESTAMP` columns name `Zoneless.WallClockBinding`.
 - `framework-auth` depends on `framework-jooq` (`api`).
-- `put(column, someField)` written for an expression now binds the field object as a value: it is `putExpression`.
-- The tests run on H2 and on PostgreSQL:
-  - `DatesTest` and `ChangedColumnsTest` cover `0001-01-01` and the Berlin gap through the insert, the update, a criterion, an aggregate and a condition written by hand, on a generated table and on one declared by hand;
+- `put(column, expression)` no longer compiles on a typed column: an expression is set with `putExpression`. On an untyped column (`Field<Any?>`) it would compile and bind the field object as a value, which fails.
+- `DatesTest` and `ChangedColumnsTest` run on H2 and on PostgreSQL; `DataGuardTest` and `GenerateJooqSchemaTest` on H2:
+  - `DatesTest` and `ChangedColumnsTest` cover `0001-01-01` and the Berlin gap through the insert, the update, a criterion, an aggregate and a condition written by hand, on a table declared as the generator writes it and on one declared with jOOQ's own types;
   - `ChangedColumnsTest` covers the guard's cut and refusal, and a conversion that turns null into a default;
   - `DataGuardTest` covers each type;
   - `GenerateJooqSchemaTest` shows which columns get the bindings.

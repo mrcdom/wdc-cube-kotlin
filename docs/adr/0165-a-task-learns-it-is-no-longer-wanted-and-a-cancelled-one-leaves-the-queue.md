@@ -17,9 +17,9 @@ Five gaps in the background work, each found where the code did less than its de
 
 - **`ApiTasks.close()` tells every task it is no longer wanted** (`wanted = false`) before it cancels them: one that cannot be cancelled stops at its next check, and the close waits for it as before.
 - **A sink says whether anything takes its reports: `ProgressSink.listens`.** It is `true` by default, `false` for `none()`, and a sink made with `from` listens when the one it reports to does. The runner asks for a task only when the sink listens.
-- **A refused look waits its `Retry-After`, 30 seconds at most** (`HttpActionRunner.LONGEST_RETRY`).
+- **A refused look takes its `Retry-After` for 30 seconds at most** (`HttpActionRunner.LONGEST_RETRY`), and waits that or the runner's `pollInterval`, whichever is longer.
 - **A cancelled task leaves the queue at once:** `ThreadScheduledExecutor` sets `removeOnCancelPolicy` on a `ScheduledThreadPoolExecutor`, `ofVirtualThreads`' included.
-- **A call off the turn that fails fails the test.** `TestHost.startOffTurn` throws the failure of a call that fails before it first suspends. One that fails later is thrown by the next call to the host's calls (`startOffTurn`, `runHeld`, `runHeldOffTurn`, `runAllHeld`).
+- **A call off the turn that fails fails the test.** `TestHost.startOffTurn` throws the failure of a call that fails before it first suspends. One that fails later is thrown by the next call to the host's calls (`startOffTurn`, `runHeld`, `runHeldOffTurn`, `runAllHeld`); with no such call after it, it is not seen.
 
 ## Consequences
 

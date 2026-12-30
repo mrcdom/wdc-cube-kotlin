@@ -53,7 +53,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Each task runs on a virtual thread of its own, so an implementation that blocks (JDBC) holds no pooled thread. The
  * tasks done are dropped on [scheduler], the server's background scheduler, once their time is up. [close] refuses new
- * tasks (`api.UNAVAILABLE`), cancels the ones still running and waits for them, up to [closingWait].
+ * tasks (`api.UNAVAILABLE`), tells the ones still running they are no longer wanted, cancels them and waits for them,
+ * up to [closingWait].
  *
  * @param kept how long the answer of a task is kept once it is done; a test passes a short one
  * @param maxTasks how many tasks it holds at most, running or kept
@@ -93,8 +94,9 @@ class ApiTasks(
     val size: Int get() = tasks.size
 
     /**
-     * Refuses new tasks, stops dropping the tasks done, cancels the ones still running and waits for them, up to
-     * [closingWait]: a task blocked where it cannot be cancelled is left to end by itself.
+     * Refuses new tasks, stops dropping the tasks done, tells the ones still running they are no longer wanted
+     * ([ProgressSink.wanted]), cancels them and waits for them, up to [closingWait]: a task blocked where it cannot be
+     * cancelled stops at its next look at `wanted`, or is left to end by itself.
      */
     override fun close() {
         synchronized(this) {

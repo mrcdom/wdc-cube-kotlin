@@ -16,7 +16,7 @@ The sign-in of `framework-auth` had three smaller gaps:
 ## Decision
 
 - **The platform gives the raw runner as `runner`** (`protected abstract val runner: ActionRunner`), over the application's `session`, as `actions` was given before. `UserSession` runs the session's own actions (the sign-in, its renewal, the sign-out) on it.
-- **`actions` is the application's, and is final.** It runs each action on `runner`. An action that is not public and is refused with `api.SESSION_EXPIRED` loses the session there (`sessionLost()`, in a turn of the actions), before the refusal reaches its caller. No way of calling skips it: `actions.run(action)`, `actions.run(action, progress)` of a delivery, and `call`.
+- **`actions` is the application's, and is final.** It runs each action on `runner`. An action that is not public and is refused with `api.SESSION_EXPIRED` loses the session there (`sessionLost()`, in a turn of the actions), before the refusal reaches its caller. No way of calling it skips the check: `actions.run(action)`, `actions.run(action, progress)` of a delivery, and `call`. Only the platform's own code reaches `runner`, which is protected (the Store's test mock makes it public, for its tests to wrap).
 - **`call(action)` and `call(action, progress)` stay as short forms** of `actions.run`.
 - **A session whose making fails is ended.** `AccessContextCache.open` removes the session it held and stored when storing it or re-reading the user fails. `AuthenticationServiceImpl.signIn` and `resume` end it when the access token or the persistent sign-in fails. A failure of the removal is kept on the first one (`addSuppressed`), which goes on to the caller. The sign-in is counted once its answer is made.
 - **The prefix of the auth tables is letters, digits and `_`, never empty.**
@@ -27,4 +27,4 @@ The sign-in of `framework-auth` had three smaller gaps:
 - A platform's application overrides `runner` in place of `actions`. In the Store: the Compose and native applications, `RemoteStoreApplication` and the test mock, whose `runner` is public so a test can wrap it (`val real = app.runner`).
 - A test that wraps the runner wraps `runner`, not `actions`: wrapping `actions` in `runner` would run the guard inside itself.
 - `framework-cube-session` and `framework-auth` are new in 0.6.0, so nothing published changes.
-- The tests: `SignInCleanupTest.aSessionWhoseMakingFails_isNotLeftOpen` (a users' source that fails on the re-read leaves no session stored), `AuthTablesTest` (an empty prefix is refused), and `SessionApplicationTest` over `runner`.
+- The tests: `SignInCleanupTest.aSessionWhoseMakingFails_isNotLeftOpen` (a users' source that fails on the re-read leaves no session stored), `AuthTablesTest` (an empty prefix is refused), and `SessionApplicationTest` over `runner`, whose `anActionRefusedForTheSession_losesIt_whateverTheWayItIsCalled` runs the action straight through `actions.run`.

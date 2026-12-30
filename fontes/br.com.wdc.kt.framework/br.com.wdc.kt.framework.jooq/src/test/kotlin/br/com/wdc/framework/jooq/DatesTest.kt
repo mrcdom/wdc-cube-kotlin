@@ -275,7 +275,7 @@ abstract class DatesTest(private val database: TestDatabase) {
 
     @Test
     fun theFirstDay_isWrittenAndReadAsItIs() {
-        // counted in the Julian calendar, as java.sql.Date counts it, 0001-01-01 would be 0000-12-30
+        // counted in the Julian calendar, as java.sql.Date counts it, 0001-01-01 would come back as 0000-12-29
         val first = LocalDate.of(1, 1, 1)
         val read = insertAndRead(Title(id = 13, released = first), Title(id = 0, released = LocalDate.MIN))
         assertEquals(first, read.released)

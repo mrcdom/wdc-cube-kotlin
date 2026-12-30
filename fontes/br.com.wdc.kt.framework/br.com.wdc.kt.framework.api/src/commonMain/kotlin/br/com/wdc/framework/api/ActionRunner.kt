@@ -100,8 +100,8 @@ interface ActionTransport {
  * log; a gateway's answer without a code (502, 504) is [Api.Error.UNAVAILABLE]. A success whose body is not what the
  * action declares is [IllegalStateException].
  *
- * An action that reports how far it got ([ApiAction.Reporting]), run with a sink that listens (any but
- * [ProgressSink.none]), asks for a task ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]) and follows it at the `Location`
+ * An action that reports how far it got ([ApiAction.Reporting]), run with a sink that listens
+ * ([ProgressSink.listens]: not [ProgressSink.none], nor a sink made from it), asks for a task ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]) and follows it at the `Location`
  * the server gave: it looks once soon after the start ([FIRST_LOOK]), then every [pollInterval], hands each new report
  * to the sink, and once the task is done makes the `Outcome` of its answer as a call answered at once does. It sees
  * the last report each time it looks: reports made between two looks are merged, and those made just before the task

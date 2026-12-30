@@ -66,8 +66,11 @@ object Zoneless {
 
     /** The binding of a `TIMESTAMP` without time zone; `GenerateJooqSchema` names it. */
     class WallClockBinding : Direct<LocalDateTime>(LocalDateTime::class.java, Types.TIMESTAMP, "timestamp", "timestamp(6)") {
-        override fun literal(value: LocalDateTime): String = value.toString().replace('T', ' ')
+        // with its seconds always: `LocalDateTime.toString` leaves them out when they are zero
+        override fun literal(value: LocalDateTime): String = LITERAL.format(value)
     }
+
+    private val LITERAL = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSSSSS")
 
     /** The binding of a `DATE`; `GenerateJooqSchema` names it. */
     class DayBinding : Direct<LocalDate>(LocalDate::class.java, Types.DATE, "date", "date") {
