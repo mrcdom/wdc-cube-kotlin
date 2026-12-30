@@ -981,23 +981,32 @@ class RemoteApplicationSupport(
      * The handshake [request] of [connection], whose key the dispatcher agreed ([key], and [serverKey] for the
      * client): the connection is the session's from now on, and the answer carries the host's key and version.
      *
-     * The answer goes out later, from [HandshakeAnswer.send], once the dispatcher lets go of its connection's lock, so
-     * a takeover or a close of the connection does not wait for it. Until then the session's message lock stays held,
-     * so nothing else reaches the socket before that answer.
+     * The dispatcher calls it holding no lock of its own: a write of the session that fails on a closed socket may be
+     * told that close on the writing thread, and the close takes the dispatcher's lock. Once the session's message
+     * lock is held, [stillCurrent] says whether [connection] is still the session's: one a newer connection replaced
+     * meanwhile puts neither its key nor its socket in place of the newer one's.
      *
-     * @return the answer to send, at once and on the same thread, or `null` when the session was let go of meanwhile
-     *   ([claimIfIdle]): the dispatcher makes it anew
+     * The answer goes out later, from [HandshakeAnswer.send], so a takeover or a close of the connection does not wait
+     * for it. Until then the session's message lock stays held, so nothing else reaches the socket before that answer.
+     *
+     * @return the answer to send, at once and on the same thread; or why there is none, holding no lock
      */
     internal fun acceptHandshake(
         connection: WebSocketConnection,
         key: RemoteDataSecurity.Agreed,
         request: Map<String, Any?>,
-    ): HandshakeAnswer? {
+        stillCurrent: () -> Boolean,
+    ): HandshakeOutcome {
         messageLock.lock()
         try {
-            if (!attach(connection)) {
+            val refused = when {
+                !stillCurrent() -> HandshakeRefused.Superseded
+                !attach(connection) -> HandshakeRefused.Claimed
+                else -> null
+            }
+            if (refused != null) {
                 messageLock.unlock()
-                return null
+                return refused
             }
             dataSecurity.useKey(key.key)
             protocolAccepted = true
@@ -1012,7 +1021,7 @@ class RemoteApplicationSupport(
     }
 
     /** The answer to a handshake [acceptHandshake] took, which holds the session's message lock until it is sent. */
-    internal inner class HandshakeAnswer(private val request: Map<String, Any?>) {
+    internal inner class HandshakeAnswer(private val request: Map<String, Any?>) : HandshakeOutcome {
         /** Writes the answer, at once, and lets go of the message lock. */
         @Throws(IOException::class)
         fun send() {
@@ -1257,3 +1266,15 @@ class RemoteApplicationSupport(
  * failure of the socket by itself ([RemoteDispatcher.isDisconnection] tells it apart by its type, and looks at its cause).
  */
 internal class ResponseNotSent(cause: Throwable) : IOException("Sending response", cause)
+
+/** What [RemoteApplicationSupport.acceptHandshake] did with a handshake: its answer, or why it took none. */
+internal sealed interface HandshakeOutcome
+
+/** A handshake [RemoteApplicationSupport.acceptHandshake] did not take: nothing changed, and nothing goes out. */
+internal enum class HandshakeRefused : HandshakeOutcome {
+    /** A newer connection replaced this one first: its own handshake answers the client. */
+    Superseded,
+
+    /** The session was let go of meanwhile ([RemoteApplicationSupport.claimIfIdle]): the dispatcher makes it anew. */
+    Claimed,
+}

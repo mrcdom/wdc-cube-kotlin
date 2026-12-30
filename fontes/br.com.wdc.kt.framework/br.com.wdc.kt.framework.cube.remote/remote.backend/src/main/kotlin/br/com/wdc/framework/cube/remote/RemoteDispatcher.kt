@@ -193,8 +193,9 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
 
         /**
          * The connection becomes the session's: until its handshake it has no key. In one step with the handshake's
-         * check and its attach (and with the attach of a session made from the first message), so a handshake of the
-         * connection replaced, still under way, never puts its key or its socket in place of this one's.
+         * check (and with the attach of a session made from the first message); a handshake of a session that exists
+         * asks again once it holds the session's lock ([RemoteApplicationSupport.acceptHandshake]). So a handshake of
+         * the connection replaced, still under way, never puts its key or its socket in place of this one's.
          *
          * @return the connection it replaced, or `null`
          */
@@ -304,37 +305,34 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
                 return false
             }
 
-            var handshakeAnswer: RemoteApplicationSupport.HandshakeAnswer? = null
-            val accepted = synchronized(this) {
+            val existing = synchronized(this) {
                 // a connection a newer one replaced while this handshake was under way: its key and its socket stay
-                // out — the newer connection's handshake agrees on its own. In one step with the attach below, so a
-                // takeover coming now waits for it, and then lets go of this connection
+                // out — the newer connection's handshake agrees on its own
                 if (!isCurrent(from)) return true
                 agreed = key
                 handshake = request
                 bootstrapDue = true
-
-                val existing = registry.get(appId)
-                if (existing != null) {
-                    existing.remote.extendLife()
-                    handshakeAnswer = existing.remote.acceptHandshake(from, key, request)
-                    if (handshakeAnswer != null) {
-                        true
-                    } else {
-                        // let go of while this connection was coming: made anew from the next message
-                        registry.forgetClaimed(existing)
-                        false
-                    }
-                } else {
-                    false
-                }
+                registry.get(appId)
             }
-            // out of the connection's lock: a takeover or a close of this connection does not wait for the answer
-            handshakeAnswer?.send()
-            if (accepted) {
-                // its client is here again: with several instances, the others let go of their copy
-                registry.arrived(appId)
-                return true
+            if (existing != null) {
+                existing.remote.extendLife()
+                // The session's lock is waited for out of the connection's: a write of the session that fails on the
+                // socket a takeover just closed may be told that close on its own thread, and the close takes the
+                // connection's lock. Whether the connection is still the session's is asked once that lock is held:
+                // a takeover before it leaves the session as it was, and one after it ends with the newer
+                // connection's handshake, which waits for the same lock, attaching its own connection
+                when (val taken = existing.remote.acceptHandshake(from, key, request) { isCurrent(from) }) {
+                    is RemoteApplicationSupport.HandshakeAnswer -> {
+                        taken.send()
+                        // its client is here again: with several instances, the others let go of their copy
+                        registry.arrived(appId)
+                        return true
+                    }
+                    // the newer connection's handshake answers its client
+                    HandshakeRefused.Superseded -> return true
+                    // let go of while this connection was coming: made anew from the next message
+                    HandshakeRefused.Claimed -> registry.forgetClaimed(existing)
+                }
             }
             // no session yet: it starts with the next message, which brings what the client keeps
             val answer = LinkedHashMap<String, Any?>()
