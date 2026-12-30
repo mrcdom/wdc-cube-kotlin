@@ -7,11 +7,13 @@ import br.com.wdc.framework.api.sample.OrderForget
 import br.com.wdc.framework.api.sample.OrderQuery
 import br.com.wdc.framework.api.sample.OrdersQuery
 import br.com.wdc.framework.api.sample.PlaceOrder
+import br.com.wdc.framework.api.server.ApiAuthenticator
 import br.com.wdc.framework.api.server.ApiCallFactory
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.CatalogQueryImpl
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.api.server.LogoQueryImpl
 import br.com.wdc.framework.api.server.OrderForgetImpl
@@ -22,10 +24,14 @@ import br.com.wdc.framework.api.server.PlaceOrderImpl
 
 /**
  * The shop of the tests put together from the shared pieces, its orders and an implementation for each of its
- * actions, with the invoker that runs them. It also counts the calls of [PlaceOrder] and keeps the last context. A
+ * actions, with the invoker that runs them for the customer each token names ([Customers]). It also counts the calls of [PlaceOrder] and keeps the last context. A
  * test that needs [PlaceOrder] to fail in some way gives an implementation of its own ([placeOrder]).
  */
-class Shop(placeOrder: ApiCallFactory<String, PlaceOrder, Long>? = null) {
+class Shop(
+    placeOrder: ApiCallFactory<PlaceOrder, Long>? = null,
+    /** Who the tokens name: the tests' customers, unless a test says otherwise. */
+    authenticator: ApiAuthenticator = Customers,
+) {
 
     val orders = OrderStore()
 
@@ -36,9 +42,9 @@ class Shop(placeOrder: ApiCallFactory<String, PlaceOrder, Long>? = null) {
 
     /** The context the last call of [OrderQuery] or [CatalogQuery] was made with. */
     @Volatile
-    var lastContext: ApiContext<String>? = null
+    var lastContext: ApiContext? = null
 
-    val registry = ApiRegistry<String>().apply {
+    val registry = ApiRegistry(authenticator).apply {
         register(PlaceOrder, { context ->
             placeOrderCalls++
             placeOrder?.invoke(context) ?: PlaceOrderImpl(context, orders)

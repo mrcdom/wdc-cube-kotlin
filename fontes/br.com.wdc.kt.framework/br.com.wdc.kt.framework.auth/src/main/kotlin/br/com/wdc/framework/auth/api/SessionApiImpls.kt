@@ -38,20 +38,19 @@ object SessionApiImpls {
      *
      * @param signInsPerMinute the sign-in calls one client address may make per minute, read on each call; `0` or
      * less: no limit
-     * @param userIdOf the user a caller of the application stands for, for the session's query
      */
-    fun <P : Any> register(registry: ApiRegistry<P>, signInsPerMinute: () -> Int, userIdOf: (P) -> Long) = with(registry) {
+    fun register(registry: ApiRegistry, signInsPerMinute: () -> Int) = with(registry) {
         val addressLimit = AddressRateLimit(signInsPerMinute)
         register(SignInChallenge, { SignInChallengeImpl(it, addressLimit) }, ownTransactions = true)
         register(SignIn, { SignInImpl(it, addressLimit) }, ownTransactions = true)
         register(SessionResume, { SessionResumeImpl(it, addressLimit) }, ownTransactions = true)
         register(SessionRenew, { SessionRenewImpl(it, addressLimit) }, ownTransactions = true)
         register(SignOut, ::SignOutImpl, ownTransactions = true)
-        register(SessionQuery, { SessionQueryImpl(it, userIdOf) })
+        register(SessionQuery, ::SessionQueryImpl)
     }
 
     /** A challenge for who signs in, counted against the client's address. */
-    private class SignInChallengeImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+    private class SignInChallengeImpl(context: ApiContext, private val addressLimit: AddressRateLimit) :
         ApiCall<SignInChallenge, Challenge> {
 
         private val clientAddress = context.clientAddress
@@ -64,7 +63,7 @@ object SessionApiImpls {
     }
 
     /** The proof of the password, for a session and a persistent token. */
-    private class SignInImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+    private class SignInImpl(context: ApiContext, private val addressLimit: AddressRateLimit) :
         ApiCall<SignIn, SignedIn> {
 
         private val clientAddress = context.clientAddress
@@ -86,7 +85,7 @@ object SessionApiImpls {
     }
 
     /** A session started again from a persistent token. */
-    private class SessionResumeImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+    private class SessionResumeImpl(context: ApiContext, private val addressLimit: AddressRateLimit) :
         ApiCall<SessionResume, SignedIn> {
 
         private val clientAddress = context.clientAddress
@@ -98,7 +97,7 @@ object SessionApiImpls {
     }
 
     /** A session renewed with its refresh token. */
-    private class SessionRenewImpl(context: ApiContext<*>, private val addressLimit: AddressRateLimit) :
+    private class SessionRenewImpl(context: ApiContext, private val addressLimit: AddressRateLimit) :
         ApiCall<SessionRenew, SignedIn> {
 
         private val clientAddress = context.clientAddress
@@ -110,21 +109,20 @@ object SessionApiImpls {
     }
 
     /** The session's tokens ended. */
-    private class SignOutImpl(context: ApiContext<*>) : ApiCall<SignOut, Unit> {
+    private class SignOutImpl(context: ApiContext) : ApiCall<SignOut, Unit> {
 
         override suspend fun run(action: SignOut) {
             installed().logout(action.refreshToken, action.persistentToken)
         }
     }
 
-    /** Who the caller's session is for, read now. */
-    private class SessionQueryImpl<P : Any>(context: ApiContext<P>, userIdOf: (P) -> Long) :
-        ApiCall<SessionQuery, SessionUser> {
+    /** Who the caller's session is for, read now: no user of that id, or a session that names none, has expired. */
+    private class SessionQueryImpl(context: ApiContext) : ApiCall<SessionQuery, SessionUser> {
 
-        private val userId = userIdOf(context.requireCaller())
+        private val userId = context.requireUser().userId
 
         override suspend fun run(action: SessionQuery): SessionUser =
-            userOf(userId) ?: throw ApiException(Api.Error.SESSION_EXPIRED)
+            userId?.let { userOf(it) } ?: throw ApiException(Api.Error.SESSION_EXPIRED)
     }
 
     /**

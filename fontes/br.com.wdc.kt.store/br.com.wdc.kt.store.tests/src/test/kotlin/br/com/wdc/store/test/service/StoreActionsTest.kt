@@ -7,7 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.test.util.TestCallers
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -51,16 +51,16 @@ class StoreActionsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId?.let { StoreCaller(it, setOf("CUSTOMER")) } }
+    private fun actionsOf(userId: Long?) = TestCallers.runnerOf { userId }
 
     // the id read at each call: the database, and on PostgreSQL its ids, are made again before each test
-    private val jdoe = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.JOHN_DOE_ID, setOf("CUSTOMER")) }
+    private val jdoe = TestCallers.runnerOf { DBReset.JOHN_DOE_ID }
 
-    private fun purchasesOf(runner: LocalActionRunner<StoreCaller>) =
+    private fun purchasesOf(runner: LocalActionRunner) =
         runBlocking { runner.run(PurchasesPageQuery(page = 1, pageSize = 10)).page }
 
     /** The error [action] answers; fails if it answers anything else. */
-    private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
+    private fun errorOf(runner: LocalActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     @Test
@@ -70,7 +70,7 @@ class StoreActionsTest {
 
     @Test
     fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
-        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) }
         val user = session.signIn(userName = "admin", password = "admin").user
         assertEquals(DBReset.ADMIN_ID, user.id)
         assertEquals("John Smith", user.name, "the sign-in answers the name the user goes by")
@@ -145,7 +145,7 @@ class StoreActionsTest {
     fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
         val before = purchasesOf(jdoe).totalItems
         val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
-        suspend fun buy(runner: LocalActionRunner<StoreCaller>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
+        suspend fun buy(runner: LocalActionRunner, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
         val first = buy(jdoe, checkout)
         assertEquals(first, buy(jdoe, checkout))
         // the id names the attempt, not its lines: the lines of a repeat are not read again

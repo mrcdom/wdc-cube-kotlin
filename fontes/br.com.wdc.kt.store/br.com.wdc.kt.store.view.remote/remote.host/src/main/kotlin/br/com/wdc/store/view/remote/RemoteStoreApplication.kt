@@ -5,8 +5,6 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
-import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +47,8 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
     }
 
     /**
-     * Inside the server: each action runs here, for the user the session's access token names — as it would over
-     * HTTP: an expired token is refused the same way, and the runner renews the session the same way, once. The
+     * Inside the server: each action runs here, for the user the session's access token names, told by the invoker's
+     * registry as over HTTP: an expired token is refused the same way, and the runner renews the session the same way, once. The
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
      * Each runs in the language and time zone the browser told ([clientLocale]), at the application's [clock].
      */
@@ -60,9 +58,7 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
         clientAddress = { clientAddress },
         locale = { clientLocale },
         clock = { clock },
-    ) { token ->
-        StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
-    }
+    )
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */
     override fun keepsSessionWithoutConnection(): Boolean = subject != null

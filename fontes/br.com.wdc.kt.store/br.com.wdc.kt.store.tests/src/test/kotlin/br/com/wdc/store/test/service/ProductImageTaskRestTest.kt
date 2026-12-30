@@ -2,8 +2,7 @@ package br.com.wdc.store.test.service
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ActionCall
-import br.com.wdc.store.api.client.HttpTransport
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.test.util.TestSession
 import java.lang.reflect.InvocationHandler
@@ -96,13 +95,15 @@ class ProductImageTaskRestTest {
     private fun follow(location: String, token: String, client: String) =
         send(HttpRequest.newBuilder(uri(location)).GET(), token, client)
 
-    /** A transport that notes each call it sends, and the status it got. */
-    private class Noting(private val inner: HttpTransport) : HttpTransport by inner {
+    /** A transport that notes each request it sends, and the status it got. */
+    private class Noting(private val inner: ApiTransport) : ApiTransport by inner {
         val calls = CopyOnWriteArrayList<String>()
 
-        override suspend fun send(call: ActionCall): ApiAnswer = inner.send(call).also { answer ->
-            calls += "${call.method} ${call.uri}${if (call.prefersTask) " (task)" else ""} -> ${answer.status}"
-        }
+        override suspend fun send(method: String, path: String, headers: Map<String, String>, body: ByteArray?): ApiAnswer =
+            inner.send(method, path, headers, body).also { answer ->
+                val task = if (headers[Api.PREFER_HEADER] == Api.RESPOND_ASYNC) " (task)" else ""
+                calls += "$method $path$task -> ${answer.status}"
+            }
     }
 
     @Test

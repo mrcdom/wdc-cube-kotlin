@@ -28,15 +28,15 @@ import kotlin.test.assertTrue
 class ApiInvokerTest {
 
     private val shop = Shop()
-    private val jane = LocalActionRunner(shop.invoker, throughCodecs = true) { "jane" }
-    private val john = LocalActionRunner(shop.invoker) { "john" }
-    private val nobody = LocalActionRunner(shop.invoker) { null }
+    private val jane = runnerFor(shop.invoker, "jane", throughCodecs = true)
+    private val john = runnerFor(shop.invoker, "john")
+    private val nobody = runnerFor(shop.invoker, null)
 
     private val ball = OrderStructs.Order("someone else", listOf("ball"))
 
     @Test
     fun aRegistry_takesNoImplementationAfterItStarted() {
-        val registry = ApiRegistry<String>()
+        val registry = ApiRegistry(Customers)
         registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
         registry.requireExactly(listOf(CatalogQuery.Contract))
         assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract, { Answering(ByteArray(0)) }) }
@@ -45,9 +45,9 @@ class ApiInvokerTest {
 
     @Test
     fun anInvoker_doesNothingBeforeItsRegistryStarted() = runTest {
-        val registry = ApiRegistry<String>()
+        val registry = ApiRegistry(Customers)
         registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
-        val catalog = LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { null }
+        val catalog = runnerFor(ApiInvoker(registry) { countingTransactions {} }, null)
 
         val e = assertFailsWith<IllegalStateException> { catalog.run(CatalogQuery()) }
         assertTrue("requireExactly" in e.message.orEmpty(), e.message)
@@ -88,7 +88,7 @@ class ApiInvokerTest {
         // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND
         val mistaken = Shop(placeOrder = { Failing(ApiException(OrderStructs.Error.NOT_FOUND, "No such order 7")) })
         val e = assertFailsWith<ApiException> {
-            LocalActionRunner(mistaken.invoker, throughCodecs = true) { "jane" }.run(PlaceOrder(ball))
+            runnerFor(mistaken.invoker, "jane", throughCodecs = true).run(PlaceOrder(ball))
         }
         assertEquals(Api.Error.INTERNAL, e.error)
         assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the log")
@@ -100,7 +100,7 @@ class ApiInvokerTest {
         shop.orders.outOfReach = true
         assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { jane.run(PlaceOrder(ball)) }.error)
         val buggy = Shop(placeOrder = { Failing(IllegalStateException("a bug")) })
-        val buggyJane = LocalActionRunner(buggy.invoker, throughCodecs = true) { "jane" }
+        val buggyJane = runnerFor(buggy.invoker, "jane", throughCodecs = true)
         val internal = assertFailsWith<ApiException> { buggyJane.run(PlaceOrder(ball)) }
         assertEquals(Api.Error.INTERNAL, internal.error)
         assertEquals(Api.Error.INTERNAL.message, internal.message, "the detail stays in the log")
@@ -168,24 +168,37 @@ class ApiInvokerTest {
     @Test
     fun aCallerThatCannotBeFoundOut_failsAsTheActionWould_andIsNotAskedForAPublicOne() = runTest {
         var asked = 0
-        val unreachable = LocalActionRunner(shop.invoker) {
+        val sessionsOutOfReach = Shop(authenticator = {
             asked++
             throw OfflineException(IllegalStateException("the sessions cannot be read"))
-        }
+        })
+        val unreachable = runnerFor(sessionsOutOfReach.invoker, "jane")
         assertContentEquals(byteArrayOf(1, 2, 3), unreachable.run(LogoQuery()).image)
         assertEquals(0, asked, "a public action needs no caller")
         assertEquals(Api.Error.UNAVAILABLE, assertFailsWith<ApiException> { unreachable.run(OrderQuery(1)) }.error)
         assertEquals(1, asked)
     }
 
-    /** A session whose token renews once, to "new"; the token "new" names jane, any other no one. */
-    private class OnceRenewed(var token: String?) : ApiSession {
+    @Test
+    fun theCaller_isWhomTheRegistrysAuthenticatorTells_anyUserItTellsIncluded() = runTest {
+        // a user without an id is still a caller: what it may do is the implementation's to decide
+        val anonymousUser = Shop(authenticator = { token -> Customer("guest", userId = null).takeIf { token == "guest" } })
+        assertEquals(null, anonymousUser.invoker.callerOf(null))
+        assertEquals(null, anonymousUser.invoker.callerOf("  "), "a blank token is no token")
+        assertEquals(null, anonymousUser.invoker.callerOf("other"))
+        val guest = LocalActionRunner(anonymousUser.invoker, session = { ApiSession.bearer("guest") })
+        assertEquals(1L, guest.run(PlaceOrder(ball)).orderId)
+        assertEquals("guest", guest.run(OrderQuery(1)).order.customer)
+    }
+
+    /** A session whose token renews once, to [renewed]. */
+    private class OnceRenewed(var token: String?, private val renewed: String = Customers.tokenOf("jane")) : ApiSession {
         var renewals = 0
         override val accessToken: String? get() = token
         override suspend fun renew(refused: String): Boolean {
             renewals++
-            if (token == "new") return true
-            token = "new"
+            if (token == renewed) return true
+            token = renewed
             return renewals == 1
         }
     }
@@ -193,21 +206,22 @@ class ApiInvokerTest {
     @Test
     fun aTokenRefusedAsExpired_isRenewedOnce_andTheActionRunsAgain_asOverRest() = runTest {
         jane.run(PlaceOrder(ball))
+        // "old" names no one, and the token it is renewed to names jane
         val session = OnceRenewed("old")
-        val runner = LocalActionRunner(shop.invoker, session = { session }) { token -> if (token == "new") "jane" else null }
+        val runner = LocalActionRunner(shop.invoker, session = { session })
 
         assertEquals("jane", runner.run(OrderQuery(1)).order.customer)
         assertEquals(1, session.renewals)
 
         // a session renewed but still refused is not renewed again in the same call
-        val stuck = OnceRenewed("old")
-        val refusing = LocalActionRunner(shop.invoker, session = { stuck }) { null }
+        val stuck = OnceRenewed("old", renewed = "still-old")
+        val refusing = LocalActionRunner(shop.invoker, session = { stuck })
         assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { refusing.run(OrderQuery(1)) }.error)
         assertEquals(1, stuck.renewals)
 
         // without a token there is nothing to renew
         val none = OnceRenewed(null)
-        assertFailsWith<ApiException> { LocalActionRunner(shop.invoker, session = { none }) { null }.run(OrderQuery(1)) }
+        assertFailsWith<ApiException> { LocalActionRunner(shop.invoker, session = { none }).run(OrderQuery(1)) }
         assertEquals(0, none.renewals)
     }
 
@@ -236,7 +250,7 @@ class ApiInvokerTest {
     fun aWrite_runsInATransaction_andAReadDoesNot() = runTest {
         var required = 0
         val service = countingTransactions { required++ }
-        val runner = LocalActionRunner(ApiInvoker(shop.registry) { service }) { "jane" }
+        val runner = runnerFor(ApiInvoker(shop.registry) { service }, "jane")
         runner.run(PlaceOrder(ball))
         runner.run(OrdersQuery())
         assertEquals(1, required)
@@ -247,11 +261,11 @@ class ApiInvokerTest {
         var required = 0
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
-        val registry = ApiRegistry<String>().apply {
+        val registry = ApiRegistry(Customers).apply {
             register(PlaceOrder, { Answering(7L) }, ownTransactions = true)
             requireExactly(listOf(PlaceOrder))
         }
-        val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
+        val placed = runnerFor(ApiInvoker(registry) { service }, "jane").run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)
     }
@@ -262,11 +276,11 @@ class ApiInvokerTest {
 
     @Test
     fun anAnswerMissing_whereTheActionPromisesOne_isRefused_asOverRest() = runTest {
-        val registry = ApiRegistry<String>().apply {
+        val registry = ApiRegistry(Customers).apply {
             register(PlaceOrder, { Answering(nothing<Long>()) })
             requireExactly(listOf(PlaceOrder))
         }
-        val e = assertFailsWith<IllegalStateException> { LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { "jane" }.run(PlaceOrder(ball)) }
+        val e = assertFailsWith<IllegalStateException> { runnerFor(ApiInvoker(registry) { countingTransactions {} }, "jane").run(PlaceOrder(ball)) }
         assertTrue(e.message!!.contains("answered nothing"), e.message)
     }
 
@@ -274,7 +288,7 @@ class ApiInvokerTest {
     fun theRegistry_refusesWhatIsNotDeclared_andWhatIsMissing() {
         val e = assertFailsWith<IllegalStateException> { shop.registry.requireExactly(ORDER_CONTRACTS.drop(1)) }
         assertTrue(e.message!!.contains("Not declared"), e.message)
-        val missing = assertFailsWith<IllegalStateException> { ApiRegistry<String>().requireExactly(ORDER_CONTRACTS) }
+        val missing = assertFailsWith<IllegalStateException> { ApiRegistry(Customers).requireExactly(ORDER_CONTRACTS) }
         assertTrue(missing.message!!.contains("Without an implementation"), missing.message)
     }
 }

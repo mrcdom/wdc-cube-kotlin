@@ -1,6 +1,5 @@
 package br.com.wdc.framework.api.server
 
-import kotlin.coroutines.cancellation.CancellationException
 import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ActionProgress
 import br.com.wdc.framework.api.ActionRequest
@@ -19,13 +18,13 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 /**
- * Runs actions in the server's process, for the caller [caller] makes of the session's access token at each call —
- * the application's signed-in user. The server's own presenters (a remote view) hold one. The action's outcome is made by its contract, as over
- * REST, with the headers its implementation added and both times measured here.
+ * Runs actions in the server's process, for the user of the [session]'s access token, told at each call by the
+ * registry's [ApiAuthenticator] ([ApiInvoker.callerOf]) as over REST — the application's signed-in user. The server's
+ * own presenters (a remote view) hold one. The action's outcome is made by its contract, as over REST, with the
+ * headers its implementation added and both times measured here.
  *
  * An action that is not public refused as expired (`api.SESSION_EXPIRED`) while the [session] has an access token asks
- * it to renew, once, and runs again for the caller of the new token, as [br.com.wdc.framework.api.HttpActionRunner]
- * does over REST.
+ * it to renew, once, and runs again for the user of the new token, as `SessionTransport` does over REST.
  *
  * The action goes through its contract as over REST — the contract checked, the action written into its request, so
  * an action its contract cannot send fails here as it would in a client —, and then passes as it is, with the answer,
@@ -42,8 +41,8 @@ import kotlin.time.TimeSource
  * Without one, at the server's ([ApiLocales.clock]). A runner over REST leaves it to the server: the client's clock
  * never travels.
  */
-class LocalActionRunner<P : Any>(
-    private val invoker: ApiInvoker<P>,
+class LocalActionRunner(
+    private val invoker: ApiInvoker,
     private val throughCodecs: Boolean = false,
     /** The application's session, asked at each call: its holder may make it after the runner. */
     private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
@@ -63,8 +62,6 @@ class LocalActionRunner<P : Any>(
      * application gives its own (`clock = { clock }`). `null`, the default, for the server's.
      */
     private val clock: () -> Clock? = { null },
-    /** Who the token names (`null` for none, or for one that names no one): asked only for an action that is not public. */
-    private val caller: (token: String?) -> P?,
 ) : ActionRunner {
 
     override suspend fun <O> run(action: ApiAction<O>): O = runWith(action, ProgressSink.none())
@@ -96,10 +93,10 @@ class LocalActionRunner<P : Any>(
         val told = locale()
         val now = clock()
         val answer = try {
-            invoker.invoke(contract, received, callerOf(contract, token), address, told, progress, now)
+            invoker.invoke(contract, received, invoker.callerOf(token), address, told, progress, now)
         } catch (refused: ApiException) {
             if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
-            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told, progress, now)
+            invoker.invoke(contract, received, invoker.callerOf(current.accessToken), address, told, progress, now)
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's
@@ -108,21 +105,6 @@ class LocalActionRunner<P : Any>(
             "$contract answered nothing, and its answer is not optional"
         }
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))
-    }
-
-    /**
-     * Who calls, asked only for an action that is not public; what goes wrong finding out (a database that cannot be
-     * reached) is answered as the action's own failure would be.
-     */
-    private fun callerOf(contract: ActionContract<*, *, *>, token: String?): P? {
-        if (contract.public) return null
-        return try {
-            caller(token)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            throw invoker.failureOf(contract, e)
-        }
     }
 
     private fun <O> received(contract: ActionContract<ApiAction<O>, Any?, O>, request: ActionRequest): ApiAction<O> {

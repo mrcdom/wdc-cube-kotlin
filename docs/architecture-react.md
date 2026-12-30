@@ -315,7 +315,8 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; StoreApplication.release signs the session out on
     // the server (the persistent sign-in stays, in the browser)
-    // actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }) { StoreCaller of session.accessToken }: as over HTTP, renewal included
+    // actions = LocalActionRunner(StoreApiImpls.invoker, session = { session }): the invoker resolves the caller of
+    // session.accessToken (StoreApiImpls.AUTHENTICATOR), as over HTTP, renewal included
     // (its locale and clock are the application's: the actions read the client's zone and the application's "now")
     // signOutUser(userId), signOutUserIfChanged() → launchNavigation { rootPresenter?.signOutIfChanged() }: the user's sessions were
     // ended (RemoteUserSessions asks every application, through hosting.forEachApplication); SessionQuery tells

@@ -6,14 +6,15 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
+import br.com.wdc.framework.domain.security.SecurityContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
 /**
- * What an implementation gets besides the action: the [caller] it runs for — the signed-in user, as the application
- * models it, resolved by the server from the session and never read from the request —, the client's address (over
+ * What an implementation gets besides the action: the [user] it runs for — the signed-in user, resolved by the server
+ * from the session's access token ([ApiAuthenticator]) and never read from the request —, the client's address (over
  * REST, the connection's or a trusted proxy's `X-Real-IP`; in the process, whatever the runner was given, `null` when
  * none), the call's language and time zone, and the headers it adds to the answer.
  *
@@ -24,8 +25,9 @@ import kotlin.time.Clock
  * An action that reports how far it got reports through [progress]: the caller's sink, or one that drops every report
  * when nobody listens.
  */
-class ApiContext<P : Any>(
-    val caller: P?,
+class ApiContext(
+    /** The signed-in user; `null` for a public action, which runs for nobody whoever calls it. */
+    val user: SecurityContext?,
     val clientAddress: String?,
     val locale: ClientLocale = ApiLocales.DEFAULT.resolve(ClientLocale.UNKNOWN),
     /** The clock of "now"; [today] reads it in the call's [zone]. */
@@ -36,12 +38,12 @@ class ApiContext<P : Any>(
 
     /** A context in what [locales] makes of what the client [told]. */
     constructor(
-        caller: P?,
+        user: SecurityContext?,
         clientAddress: String?,
         locales: ApiLocales,
         told: ClientLocale,
         reports: ProgressSink<Any?> = ProgressSink.none(),
-    ) : this(caller, clientAddress, locales.resolve(told), locales.clock, reports)
+    ) : this(user, clientAddress, locales.resolve(told), locales.clock, reports)
 
     /** The call's language: one tag. */
     val language: String get() = locale.language ?: "en-US"
@@ -62,8 +64,24 @@ class ApiContext<P : Any>(
         headers[name] = value
     }
 
-    /** The caller, for an implementation that needs one. Without one, [Api.Error.SESSION_EXPIRED]. */
-    fun requireCaller(): P = caller ?: throw ApiException(Api.Error.SESSION_EXPIRED)
+    /** The signed-in user, for an implementation that needs one. Without one, [Api.Error.SESSION_EXPIRED]. */
+    fun requireUser(): SecurityContext = user ?: throw ApiException(Api.Error.SESSION_EXPIRED)
+
+    /**
+     * The signed-in user, who must hold one of [roles]: [Api.Error.SESSION_EXPIRED] when there is none,
+     * [Api.Error.FORBIDDEN] when the user holds none of them. A role is only a name: what it allows is what the actions
+     * that name it do.
+     *
+     * An action for some roles checks them first, before reading anything: a caller who may not run it learns nothing
+     * about the data either (a row that does not exist is a refusal, not a "not found").
+     */
+    fun requireRole(roles: Collection<String>): SecurityContext {
+        val signedIn = requireUser()
+        if (roles.none { it in signedIn.roles }) {
+            throw ApiException(Api.Error.FORBIDDEN)
+        }
+        return signedIn
+    }
 
     /**
      * Where an action that reports how far it got reports, typed by the action: what it reports reaches the
@@ -75,19 +93,19 @@ class ApiContext<P : Any>(
 }
 
 /**
- * The server's side of an action, for one call: what it does, for whom ([ApiContext.caller]). It decides who may do
+ * The server's side of an action, for one call: what it does, for whom ([ApiContext.user]). It decides who may do
  * what for this use, and reaches the repositories and services directly. [run] answers the body of the action's
  * answer, and the action makes its outcome of it.
  *
  * Every implementation is a class made for each call, by the factory it is registered with — its constructor, which
- * takes the call's [ApiContext]. It keeps what belongs to the call in final fields — the caller, the repositories it
+ * takes the call's [ApiContext]. It keeps what belongs to the call in final fields — the user, the repositories it
  * reaches, what it made of the request —, so that its steps, its own functions, read them instead of taking them as
  * parameters:
  * ```
  * register(ReceiptQuery, ::ReceiptQueryImpl)
  *
- * private class ReceiptQueryImpl(context: ApiContext<StoreCaller>) : ApiCall<ReceiptQuery, Receipt> {
- *     private val userId = context.requireCaller().userId
+ * private class ReceiptQueryImpl(context: ApiContext) : ApiCall<ReceiptQuery, Receipt> {
+ *     private val userId = context.requireUser().userId
  *     private val purchases by lazy { PurchaseRepository.BEAN.get() }
  *
  *     override suspend fun run(action: ReceiptQuery): Receipt {
@@ -97,7 +115,7 @@ class ApiContext<P : Any>(
  * ```
  * The object is made before the call's transaction ([ApiInvoker]), and [run] runs in it. The constructor only keeps
  * what it makes of the context and reads nothing — it cannot suspend, and every read does —; a constructor that
- * refuses the call (no caller, a role it lacks) refuses it before any transaction opens. Nothing of the registry or
+ * refuses the call (no user, a role it lacks) refuses it before any transaction opens. Nothing of the registry or
  * the invoker keeps the object: it goes with the call.
  */
 interface ApiCall<in A, out B> {
@@ -107,18 +125,27 @@ interface ApiCall<in A, out B> {
 }
 
 /** What makes the implementation of one call from that call's context: an [ApiCall]'s constructor, `::XxxImpl`. */
-typealias ApiCallFactory<P, A, B> = (context: ApiContext<P>) -> ApiCall<A, B>
+typealias ApiCallFactory<A, B> = (context: ApiContext) -> ApiCall<A, B>
 
 /**
  * The implementations of the server's actions, one per action. It is the only place that does an action: the
  * server's presenters ([LocalActionRunner]) and its REST routes (`framework-rest`) both come here, through
  * [ApiInvoker].
  *
- * @param P how the application models its caller (its signed-in user)
+ * ```
+ * val registry = ApiRegistry { token -> sessions.userOf(token) }.apply {
+ *     register(ProductQuery, ::ProductQueryImpl)
+ *     register(PurchaseCreate, ::PurchaseCreateImpl)
+ *     requireExactly(StoreApi.ALL)
+ * }
+ * ```
+ *
+ * @param authenticator what tells the user of an access token: the invoker asks it for every call that is not public,
+ *   over REST and in the process alike
  */
-class ApiRegistry<P : Any> {
+class ApiRegistry(val authenticator: ApiAuthenticator) {
 
-    private val impls = LinkedHashMap<ActionContract<*, *, *>, Entry<P>>()
+    private val impls = LinkedHashMap<ActionContract<*, *, *>, Entry>()
 
     /** Set by the first [requireExactly] that passes: from then on, the actions are what they are. */
     @Volatile
@@ -139,13 +166,13 @@ class ApiRegistry<P : Any> {
     @Synchronized
     fun <A : ApiAction<O>, B, O> register(
         contract: ActionContract<A, B, O>,
-        factory: ApiCallFactory<P, A, B>,
+        factory: ApiCallFactory<A, B>,
         ownTransactions: Boolean = false,
     ) {
         check(!started) { "The registry has started: $contract came too late" }
         require(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
-        impls[contract] = Entry(contract, factory as ApiCallFactory<P, Any?, Any?>, ownTransactions)
+        impls[contract] = Entry(contract, factory as ApiCallFactory<Any?, Any?>, ownTransactions)
     }
 
     /**
@@ -199,14 +226,14 @@ class ApiRegistry<P : Any> {
      *
      * @throws IllegalStateException before [requireExactly] passed, or for a contract with no implementation
      */
-    internal fun entry(contract: ActionContract<*, *, *>): Entry<P> {
+    internal fun entry(contract: ActionContract<*, *, *>): Entry {
         check(started) { "The registry has not started: requireExactly was not called, so $contract is done by none" }
         return impls[contract] ?: throw IllegalStateException("$contract has no implementation")
     }
 
-    internal class Entry<P : Any>(
+    internal class Entry(
         val contract: ActionContract<*, *, *>,
-        val factory: ApiCallFactory<P, Any?, Any?>,
+        val factory: ApiCallFactory<Any?, Any?>,
         val ownTransactions: Boolean,
     )
 

@@ -1,12 +1,10 @@
 package br.com.wdc.store.api.impl.product
 
-import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiRegistry
-import br.com.wdc.framework.api.server.requireRole
 import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.store.api.product.ProductImageUpdate
@@ -28,7 +26,7 @@ import br.com.wdc.store.domain.product.ProductRepository
  */
 object ProductApiImpls {
 
-    fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
+    fun register(registry: ApiRegistry) = with(registry) {
         register(ProductListQuery, ::ProductListQueryImpl)
         register(ProductQuery, ::ProductQueryImpl)
         register(ProductPriceUpdate, ::ProductPriceUpdateImpl)
@@ -37,7 +35,7 @@ object ProductApiImpls {
     }
 
     /** The catalog by name, up to the limit asked for. */
-    private class ProductListQueryImpl(context: ApiContext<StoreCaller>) :
+    private class ProductListQueryImpl(context: ApiContext) :
         ApiCall<ProductListQuery, List<ProductItem>> {
 
         private val products by lazy { ProductRepository.BEAN.get() }
@@ -60,7 +58,7 @@ object ProductApiImpls {
     }
 
     /** A product as a screen shows it. */
-    private class ProductQueryImpl(context: ApiContext<StoreCaller>) :
+    private class ProductQueryImpl(context: ApiContext) :
         ApiCall<ProductQuery, ProductItem> {
 
         private val products by lazy { ProductRepository.BEAN.get() }
@@ -69,7 +67,7 @@ object ProductApiImpls {
     }
 
     /** A product's new price, for the roles that may change it. */
-    internal class ProductPriceUpdateImpl(context: ApiContext<StoreCaller>) : ApiCall<ProductPriceUpdate, ProductItem> {
+    internal class ProductPriceUpdateImpl(context: ApiContext) : ApiCall<ProductPriceUpdate, ProductItem> {
 
         init {
             context.requireRole(ProductPriceUpdate.ROLES)
@@ -103,7 +101,7 @@ object ProductApiImpls {
      * A product's new image, for the roles that may change it, reporting each step: the image is judged by its bytes,
      * never by a name or a type the client gives.
      */
-    internal class ProductImageUpdateImpl(private val context: ApiContext<StoreCaller>) :
+    internal class ProductImageUpdateImpl(private val context: ApiContext) :
         ApiCall<ProductImageUpdate, Unit> {
 
         init {
@@ -135,7 +133,7 @@ object ProductApiImpls {
     }
 
     /** The prices of the products asked for, those that exist. */
-    private class ProductPricesQueryImpl(context: ApiContext<StoreCaller>) :
+    private class ProductPricesQueryImpl(context: ApiContext) :
         ApiCall<ProductPricesQuery, List<ProductPrice>> {
 
         private val products by lazy { ProductRepository.BEAN.get() }

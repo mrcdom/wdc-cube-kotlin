@@ -1,14 +1,20 @@
 package br.com.wdc.store.api.client
 
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.framework.domain.exception.BusinessException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
 import kotlin.js.Promise
 
-/** The [HttpTransport] of Kotlin/Wasm: the browser's `fetch`, awaited without blocking the page; cancelling the call aborts it. */
-class WasmHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
+/**
+ * The [ApiTransport] of Kotlin/Wasm, to the server at `baseUrl`: the browser's `fetch`, awaited without blocking the
+ * page; cancelling the call aborts it.
+ */
+class WasmHttpTransport(private val baseUrl: String) : ApiTransport {
 
-    override suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer {
+    override suspend fun send(method: String, path: String, headers: Map<String, String>, body: ByteArray?): ApiAnswer {
+        val url = baseUrl + path
         val headerObject = jsNewObject()
         for ((name, value) in headers) jsSetString(headerObject, name.toJsString(), value.toJsString())
 
@@ -24,7 +30,7 @@ class WasmHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
             // fetch rejects only when the server could not be reached; any status is an answer
             throw BusinessException("Network error: $method $url: ${e.message}")
         }
-        return Answer(jsResultStatus(result), jsUint8ArrayToByteArray(jsResultData(result)), headersOfLines(jsResultHeaders(result).toString()))
+        return ApiAnswer(jsResultStatus(result), jsUint8ArrayToByteArray(jsResultData(result)), headersOfLines(jsResultHeaders(result).toString()))
     }
 }
 

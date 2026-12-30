@@ -19,16 +19,13 @@ public final class br/com/wdc/framework/api/ActionBody {
 }
 
 public final class br/com/wdc/framework/api/ActionCall {
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Z)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZZ)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAcceptsBytes ()Z
-	public final fun getAccessToken ()Ljava/lang/String;
 	public final fun getBody ()Ljava/lang/String;
-	public final fun getLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getPrefersTask ()Z
 	public final fun getPublic ()Z
-	public final fun getRequestId ()Ljava/lang/String;
 	public final fun getUri ()Ljava/lang/String;
 }
 
@@ -263,6 +260,15 @@ public final class br/com/wdc/framework/api/ApiTiming$Companion {
 	public final fun serverTimingOf-LRDsOJo (J)Ljava/lang/String;
 }
 
+public abstract interface class br/com/wdc/framework/api/ApiTransport {
+	public fun newId ()Ljava/lang/String;
+	public abstract fun send (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/ApiTransport$DefaultImpls {
+	public static fun newId (Lbr/com/wdc/framework/api/ApiTransport;)Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/api/CodecFields {
 	public fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;)V
 	public synthetic fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -296,8 +302,10 @@ public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framew
 	public static final field Companion Lbr/com/wdc/framework/api/HttpActionRunner$Companion;
 	public static final field DEFAULT_BASE_PATH Ljava/lang/String;
 	public static final field LOOKS_REFUSED I
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getPollInterval-UwyO8pc ()J
 	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -350,6 +358,19 @@ public final class br/com/wdc/framework/api/ParamType$Companion {
 	public final fun getLONG ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getSTRING ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun sortOf (Ljava/util/List;)Lbr/com/wdc/framework/api/ParamType;
+}
+
+public final class br/com/wdc/framework/api/SessionTransport : br/com/wdc/framework/api/ActionTransport {
+	public static final field Companion Lbr/com/wdc/framework/api/SessionTransport$Companion;
+	public static final field JSON_CONTENT_TYPE Ljava/lang/String;
+	public static final field OCTET_CONTENT_TYPE Ljava/lang/String;
+	public fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getClientId ()Ljava/lang/String;
+	public fun send (Lbr/com/wdc/framework/api/ActionCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/SessionTransport$Companion {
 }
 
 public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc : java/lang/annotation/Annotation {

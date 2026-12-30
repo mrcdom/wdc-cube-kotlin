@@ -178,5 +178,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) | The review of the deviations, in the persistence and the texts | Accepted |
 | [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md) | The presenters run the actions, and the repository keeps the images | Accepted; amends [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) |
 | [0172](0172-the-client-session-keeps-its-token-and-knows-it-is-closed.md) | The client session keeps its token and knows it is closed | Accepted; amends [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
+| [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md) | One authenticator in the registry, and the session in the transport | Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

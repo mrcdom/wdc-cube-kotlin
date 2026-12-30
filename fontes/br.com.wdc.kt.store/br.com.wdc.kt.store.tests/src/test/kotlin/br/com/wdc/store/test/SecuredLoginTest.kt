@@ -30,13 +30,13 @@ class SecuredLoginTest {
     }
 
     private fun login(userName: String, password: String = userName) = runBlocking {
-        UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) }
             .signIn(userName, password).user
     }
 
     /** The code a sign-in of [userName] is refused with. */
     private fun refusal(userName: String, password: String) = runBlocking {
-        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) }
         assertThrows(ApiException::class.java) { runBlocking { session.signIn(userName, password) } }.error
     }
 

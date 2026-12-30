@@ -27,7 +27,7 @@ class PerCallImplementationTest {
 
     /** What one call saw, kept apart from the call itself. */
     private data class Seen(
-        val caller: String,
+        val caller: String?,
         val language: String,
         val today: LocalDate,
         val madeInATransaction: Boolean,
@@ -72,8 +72,8 @@ class PerCallImplementationTest {
      * The implementation of one call of [ItemImport]: the caller, the language and the day in its fields, made of
      * the context, and two steps over them. A caller named "refused" is refused by the constructor.
      */
-    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
-        private val caller = context.requireCaller()
+    private inner class ItemImportImpl(private val context: ApiContext) : ApiCall<ItemImport, Long> {
+        private val caller = context.requireUser().userName
         private val language = context.language
         private val today = context.today()
         private val madeInATransaction = counting.open > 0
@@ -94,12 +94,15 @@ class PerCallImplementationTest {
             context.progress(action).report(ItemImport.Done(row, total))
     }
 
+    /** The customer [name], as the invoker is told it from the session's token. */
+    private fun customer(name: String) = Customers.resolve(Customers.tokenOf(name))
+
     private val june1 = object : Clock {
         override fun now(): Instant = Instant.parse("2026-06-01T12:00:00Z")
     }
 
-    private fun invoker(ownTransactions: Boolean = false): ApiInvoker<String> {
-        val registry = ApiRegistry<String>().apply {
+    private fun invoker(ownTransactions: Boolean = false): ApiInvoker {
+        val registry = ApiRegistry(Customers).apply {
             register(ItemImport, ::ItemImportImpl, ownTransactions)
             requireExactly(listOf(ItemImport))
         }
@@ -112,11 +115,11 @@ class PerCallImplementationTest {
         val janes = ArrayList<ItemImport.Done>()
         val johns = ArrayList<ItemImport.Done>()
         invoker.invoke(
-            ItemImport, ItemImport(2), "jane", null, ClientLocale("pt-BR", "America/Sao_Paulo"),
+            ItemImport, ItemImport(2), customer("jane"), null, ClientLocale("pt-BR", "America/Sao_Paulo"),
             ProgressSink { janes += it as ItemImport.Done },
         )
         invoker.invoke(
-            ItemImport, ItemImport(1), "john", null, ClientLocale("en-US", "Pacific/Kiritimati"),
+            ItemImport, ItemImport(1), customer("john"), null, ClientLocale("en-US", "Pacific/Kiritimati"),
             ProgressSink { johns += it as ItemImport.Done },
         )
         assertEquals(
@@ -135,7 +138,7 @@ class PerCallImplementationTest {
 
     @Test
     fun aWritesObject_isMadeBeforeItsTransaction_andRunsInIt() = runBlocking<Unit> {
-        invoker().invoke(ItemImport, ItemImport(0), "jane", null)
+        invoker().invoke(ItemImport, ItemImport(0), customer("jane"), null)
         val call = seen.single()
         assertFalse(call.madeInATransaction, "the constructor reads nothing: it runs before the transaction")
         assertTrue(call.ranInATransaction)
@@ -145,7 +148,7 @@ class PerCallImplementationTest {
 
     @Test
     fun aWriteThatOpensItsOwn_makesAndRunsItsObjectOutsideAnyTransaction() = runBlocking<Unit> {
-        invoker(ownTransactions = true).invoke(ItemImport, ItemImport(1), "jane", null)
+        invoker(ownTransactions = true).invoke(ItemImport, ItemImport(1), customer("jane"), null)
         val call = seen.single()
         assertFalse(call.madeInATransaction)
         assertFalse(call.ranInATransaction)
@@ -154,7 +157,7 @@ class PerCallImplementationTest {
 
     @Test
     fun aConstructorThatRefusesTheCall_refusesItBeforeAnyTransactionOpens() = runBlocking<Unit> {
-        val refused = assertFailsWith<ApiException> { invoker().invoke(ItemImport, ItemImport(1), "refused", null) }
+        val refused = assertFailsWith<ApiException> { invoker().invoke(ItemImport, ItemImport(1), customer("refused"), null) }
         assertEquals(Api.Error.INVALID_INPUT, refused.error, "the constructor's failure leaves as any other")
         assertEquals(0, counting.opened)
         assertTrue(seen.isEmpty())
@@ -163,8 +166,8 @@ class PerCallImplementationTest {
     @Test
     fun theObject_isKeptByNothingOfTheRegistryOrTheInvoker() = runBlocking<Unit> {
         val invoker = invoker()
-        invoker.invoke(ItemImport, ItemImport(3), "jane", null)
-        invoker.invoke(ItemImport, ItemImport(1), "john", null)
+        invoker.invoke(ItemImport, ItemImport(3), customer("jane"), null)
+        invoker.invoke(ItemImport, ItemImport(1), customer("john"), null)
         assertEquals(2, made.size)
         // every object the invoker reaches, its registry, the entries and their factories included: none is a call's.
         // The test itself is not followed, as it keeps the objects to look for

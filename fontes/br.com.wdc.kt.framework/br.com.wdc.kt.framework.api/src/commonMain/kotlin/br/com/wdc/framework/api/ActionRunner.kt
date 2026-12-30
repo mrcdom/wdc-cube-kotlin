@@ -33,7 +33,7 @@ interface ActionRunner {
     suspend fun <O, R> run(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O = run(action)
 }
 
-/** One call of an action as it goes over the wire. */
+/** One call of an action as it goes over the wire, before the credentials ([SessionTransport] adds them). */
 class ActionCall(
     val method: HttpMethod,
     /** The path under the transport's server, with its query string: `/api/products/42`. */
@@ -44,18 +44,6 @@ class ActionCall(
     val public: Boolean,
     /** The answer is bytes (`Accept: application/octet-stream`), not JSON. */
     val acceptsBytes: Boolean,
-    /** The session's access token, to send as `Authorization: Bearer`; `null` on a public call, or with no session. */
-    val accessToken: String? = null,
-    /**
-     * The id of the call, to send as [Api.REQUEST_ID_HEADER] on a write: made once per call, so the call sent again
-     * after a renewal is the same call. `null`: the transport makes one.
-     */
-    val requestId: String? = null,
-    /**
-     * The language and time zone the call goes with, to send as `Accept-Language` and [Api.TIME_ZONE_HEADER] when it
-     * tells them.
-     */
-    val locale: ClientLocale = ClientLocale.UNKNOWN,
     /** Whether the call asks to be answered with a task to follow ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]). */
     val prefersTask: Boolean = false,
 )
@@ -73,24 +61,20 @@ class ApiAnswer(val status: Int, val body: ByteArray, headers: Map<String, Strin
 }
 
 /**
- * Sends a call to the server: [ActionCall.accessToken] as `Authorization: Bearer` when there is one,
- * [ActionCall.requestId] as `X-Request-Id` on a write, [ActionCall.locale] as `Accept-Language` and `X-Time-Zone`
- * when it tells them, [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC] when the call
- * [prefers a task][ActionCall.prefersTask], and throws when no answer came. The session and its renewal are the
- * runner's ([HttpActionRunner]).
+ * Sends a call of an [HttpActionRunner] to the server and gives back its answer, whatever its status; throws when no
+ * answer came. It owns the credentials: the [SessionTransport] sends the session's token on a call that is not public,
+ * renews the token once when it is refused, names the client and each write, and tells the client's language and time
+ * zone. A test may give one of its own, to answer the runner as a server would.
  */
 interface ActionTransport {
     suspend fun send(call: ActionCall): ApiAnswer
 }
 
 /**
- * Runs actions over REST, under [basePath] of the transport's server: the action's route with its path and query
- * values, the body as JSON, the answer read through the action's codec and its outcome made of the reply, with the
- * server's time (`Server-Timing`) and the call's.
- *
- * A call that is not public goes with the [session]'s access token. One the server refuses as expired
- * (`api.SESSION_EXPIRED`) asks the session to renew it, once, and goes again with the new one; refused again, or with
- * no renewal, it fails as it was answered.
+ * Runs actions over REST, through an [ActionTransport], under [basePath] of the transport's server: the action's route
+ * with its path and query values, the body as JSON, the answer read through the action's codec and its outcome made of
+ * the reply, with the server's time (`Server-Timing`) and the call's. It knows no session: the credentials, their
+ * renewal, the client's id, the call's and its language are the transport's ([SessionTransport]).
  *
  * A failure answers its body `{"code", "message", "params"}`, and is thrown again as an [ApiException] of the same
  * error when the action declares the code or it is one of [Api.Error]. The framework's server gives every failure a
@@ -113,16 +97,25 @@ interface ActionTransport {
 class HttpActionRunner(
     private val transport: ActionTransport,
     private val basePath: String = DEFAULT_BASE_PATH,
-    /** The application's session, asked at each call: its holder may make it after the runner. */
-    private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
-    /**
-     * The language and time zone each call goes with, asked at each call: the client's (`app::clientLocale`) or the
-     * user's stored preference, as the application decides.
-     */
-    private val locale: () -> ClientLocale = { ClientLocale.UNKNOWN },
     /** How long it waits between two looks at a task. */
     val pollInterval: Duration = POLL_INTERVAL,
 ) : ActionRunner {
+
+    /**
+     * The runner of an application: each call through [http], with the credentials of the [session] and a client id
+     * of its own, made here, and in the language and time zone [locale] gives ([SessionTransport]).
+     *
+     * @param session the application's session, asked at each call: its holder may make it after the runner
+     * @param locale the language and time zone each call goes with, asked at each call: the client's
+     *   (`app::clientLocale`) or the user's stored preference, as the application decides
+     */
+    constructor(
+        http: ApiTransport,
+        session: () -> ApiSession,
+        locale: () -> ClientLocale = { ClientLocale.UNKNOWN },
+        basePath: String = DEFAULT_BASE_PATH,
+        pollInterval: Duration = POLL_INTERVAL,
+    ) : this(SessionTransport(http, session, locale = locale), basePath, pollInterval)
 
     override suspend fun <O> run(action: ApiAction<O>): O = runWith<O, Nothing>(action, null)
 
@@ -136,16 +129,13 @@ class HttpActionRunner(
         val request = ActionRequest()
         contract.write(request, action)
         val uri = basePath + request.uri(contract.route)
-        // one id for the call, the one sent again after a renewal too: the server carries a write out once
-        val requestId = if (contract.method.isWrite) newRequestId() else null
-        val told = locale()
         @Suppress("UNCHECKED_CAST")
         val reports = if (progress == null) null else contract.progress as ActionProgress<R>?
         val start = TimeSource.Monotonic.markNow()
         // a sink that listens to nothing asks for no task: the action answers when it is done
         val prefersTask = reports != null && progress!!.listens
-        var answer = exchange(contract, contract.method, uri, request.bodyJson, requestId, told, prefersTask)
-        if (prefersTask) answer = follow(contract, reports!!, progress!!, answer, told)
+        var answer = exchange(contract, contract.method, uri, request.bodyJson, prefersTask)
+        if (prefersTask) answer = follow(contract, reports!!, progress!!, answer)
         val total = start.elapsedNow()
         if (answer.status !in 200..299) throw failure(contract, answer)
         val body = bodyOf(contract, answer)
@@ -153,32 +143,14 @@ class HttpActionRunner(
         return contract.outcome(ApiReply(body, timing, answer.headers))
     }
 
-    /**
-     * Sends one call of [contract]'s, with the session's token unless the action is public; a token the server refuses
-     * as expired is renewed, once, and the call goes again with the new one.
-     */
+    /** Sends one call of [contract]'s: without credentials when the action is public, as the transport sees. */
     private suspend fun exchange(
         contract: ActionContract<*, *, *>,
         method: HttpMethod,
         uri: String,
         body: String?,
-        requestId: String?,
-        told: ClientLocale,
         prefersTask: Boolean = false,
-    ): ApiAnswer {
-        fun callWith(token: String?) = ActionCall(
-            method, uri, body, contract.public, contract.answer.isBytes, token, requestId, told, prefersTask,
-        )
-        val current = session()
-        val token = if (contract.public) null else current.accessToken
-        var answer = transport.send(callWith(token))
-        if (token != null && answer.status == Api.Error.SESSION_EXPIRED.status && sessionExpired(answer) &&
-            current.renew(token)
-        ) {
-            answer = transport.send(callWith(current.accessToken))
-        }
-        return answer
-    }
+    ): ApiAnswer = transport.send(ActionCall(method, uri, body, contract.public, contract.answer.isBytes, prefersTask))
 
     /**
      * Follows the task [first] started, while it answers `202`: each new report goes to [progress], and the answer of
@@ -189,7 +161,6 @@ class HttpActionRunner(
         reports: ActionProgress<R>,
         progress: ProgressSink<R>,
         first: ApiAnswer,
-        told: ClientLocale,
     ): ApiAnswer {
         var answer = first
         var where: String? = null
@@ -225,12 +196,12 @@ class HttpActionRunner(
                     return answer
                 }
                 if (!progress.wanted) throw CancellationException("$contract is no longer wanted")
-                answer = exchange(contract, HttpMethod.GET, checkNotNull(where), null, null, told)
+                answer = exchange(contract, HttpMethod.GET, checkNotNull(where), null)
             }
         } finally {
             // no longer wanted, the caller went away, or a failure: the server is told, and its implementation may stop
             val task = where
-            if (!answered && task != null) withContext(NonCancellable) { stop(contract, task, told) }
+            if (!answered && task != null) withContext(NonCancellable) { stop(contract, task) }
         }
     }
 
@@ -251,9 +222,9 @@ class HttpActionRunner(
     }
 
     /** Tells the server the task is no longer wanted; one that cannot be told drops the task once it is done. */
-    private suspend fun stop(contract: ActionContract<*, *, *>, where: String, told: ClientLocale) {
+    private suspend fun stop(contract: ActionContract<*, *, *>, where: String) {
         try {
-            exchange(contract, HttpMethod.DELETE, where, null, newRequestId(), told)
+            exchange(contract, HttpMethod.DELETE, where, null)
         } catch (unreachable: Exception) {
             // the server drops the task once it is done and its time is up: nothing else to do
         }
@@ -302,13 +273,6 @@ class HttpActionRunner(
                 throw IllegalStateException("$contract answered a body that is not what it declares: ${e.message}", e)
             }
         }
-    }
-
-    /** Whether the server refused the call for its token: a 401 whose body says `api.SESSION_EXPIRED`. */
-    private fun sessionExpired(answer: ApiAnswer): Boolean = try {
-        ApiErrorBody.read(JsonStreamReader(answer.text())).code == Api.Error.SESSION_EXPIRED.code
-    } catch (e: RuntimeException) {
-        false
     }
 
     private fun failure(contract: ActionContract<*, *, *>, answer: ApiAnswer): RuntimeException {
@@ -361,7 +325,3 @@ class HttpActionRunner(
         private val REFUSED_FOR_NOW = setOf(429, 503)
     }
 }
-
-/** A new id of a call: random, so another client never guesses it. */
-@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-internal fun newRequestId(): String = kotlin.uuid.Uuid.random().toString()

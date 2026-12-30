@@ -6,7 +6,7 @@ import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.test.util.TestCallers
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
@@ -36,14 +36,14 @@ class ProductPriceUpdateTest {
 
     // the ids read at each call: the database, and on PostgreSQL its ids, are made again before each test
     private fun runnerOf(vararg roles: String, userId: () -> Long = { DBReset.ADMIN_ID }) =
-        LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(userId(), roles.toSet()) }
+        TestCallers.runnerOf(roles.toSet(), userId = userId)
 
     private val admin = runnerOf("ADMIN")
     private val manager = runnerOf("MANAGER", "CUSTOMER")
     private val customer = runnerOf("CUSTOMER") { DBReset.JOHN_DOE_ID }
-    private val nobody = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null }
+    private val nobody = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true)
 
-    private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
+    private fun errorOf(runner: LocalActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     private fun priceOf(productId: Long): Double =

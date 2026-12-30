@@ -1,8 +1,12 @@
 package br.com.wdc.store.api.client
 
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
-
-/** A new identifier: of a transport instance, of a call. */
-@OptIn(ExperimentalUuidApi::class)
-internal fun newId(): String = Uuid.random().toString()
+/**
+ * The headers of an answer written one per line, `name: value` (how the browser's `fetch` gives them to the JS and
+ * Wasm transports). A value cannot hold a line break, so the lines split them apart.
+ */
+internal fun headersOfLines(lines: String): Map<String, String> = buildMap {
+    for (line in lines.split('\n')) {
+        val colon = line.indexOf(':')
+        if (colon > 0) put(line.substring(0, colon).trim(), line.substring(colon + 1).trim())
+    }
+}

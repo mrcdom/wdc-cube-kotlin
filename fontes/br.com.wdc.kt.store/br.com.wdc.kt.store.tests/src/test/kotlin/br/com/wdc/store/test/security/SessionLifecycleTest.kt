@@ -1,9 +1,7 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
@@ -155,10 +153,7 @@ class AppSessionLifecycleTest {
         // the session and runs it again (a renewal in the same second may give the same access token: the refusal is
         // counted, not told by the token)
         var refusals = 0
-        app.runner = app.runnerFor { token ->
-            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
-            StoreCaller.of(token?.let { server.resolveToken(it) })
-        }
+        app.runner = app.runnerFor(StoreApiImpls.newInvoker { token -> if (refusals++ == 0) null else server.resolveToken(token) })
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
@@ -176,10 +171,7 @@ class AppSessionLifecycleTest {
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         var refusals = 0
-        app.runner = app.runnerFor { token ->
-            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
-            StoreCaller.of(token?.let { server.resolveToken(it) })
-        }
+        app.runner = app.runnerFor(StoreApiImpls.newInvoker { token -> if (refusals++ == 0) null else server.resolveToken(token) })
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
@@ -214,11 +206,14 @@ class AppSessionLifecycleTest {
         val token = persistentStore.get(StorageKeys.AUTH_TOKEN)
         val asked = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()
-        app.runner = app.runnerFor {
-            asked.complete(Unit)
-            runBlocking { released.await() }
-            throw ApiException(Api.Error.SESSION_EXPIRED)
-        }
+        // the token is refused as one the server no longer knows, once the app was released
+        app.runner = app.runnerFor(
+            StoreApiImpls.newInvoker {
+                asked.complete(Unit)
+                runBlocking { released.await() }
+                null
+            },
+        )
         val pending = launch(Dispatchers.Default) {
             runCatching { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
         }

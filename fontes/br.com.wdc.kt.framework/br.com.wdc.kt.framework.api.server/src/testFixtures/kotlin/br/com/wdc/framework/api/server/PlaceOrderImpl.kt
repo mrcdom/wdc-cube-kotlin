@@ -8,10 +8,10 @@ import br.com.wdc.framework.api.sample.PlaceOrder
  * Places an order for the caller, whoever the order names: never an empty one, nor one with an item sold out. The
  * answer carries the order's id in a header of its own.
  */
-class PlaceOrderImpl(private val context: ApiContext<String>, private val orders: OrderStore) :
+class PlaceOrderImpl(private val context: ApiContext, private val orders: OrderStore) :
     ApiCall<PlaceOrder, Long> {
 
-    private val customer = context.requireCaller()
+    private val customer = context.requireUser().userName.orEmpty()
 
     override suspend fun run(action: PlaceOrder): Long {
         val items = action.order.items

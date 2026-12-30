@@ -66,7 +66,7 @@ class ApiLocalesTest {
         val clock = object : Clock {
             override fun now(): Instant = Instant.parse("2026-12-25T23:30:00Z")
         }
-        val context = ApiContext<Any>(null, null, store.withClock(clock), ClientLocale("pt", "Asia/Tokyo"))
+        val context = ApiContext(null, null, store.withClock(clock), ClientLocale("pt", "Asia/Tokyo"))
 
         assertEquals("pt-BR", context.language)
         assertEquals(TimeZone.of("Asia/Tokyo"), context.zone)

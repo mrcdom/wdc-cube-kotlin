@@ -322,6 +322,6 @@ public final class br/com/wdc/framework/auth/SessionStore$Companion {
 
 public final class br/com/wdc/framework/auth/api/SessionApiImpls {
 	public static final field INSTANCE Lbr/com/wdc/framework/auth/api/SessionApiImpls;
-	public final fun register (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public final fun register (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
 }
 

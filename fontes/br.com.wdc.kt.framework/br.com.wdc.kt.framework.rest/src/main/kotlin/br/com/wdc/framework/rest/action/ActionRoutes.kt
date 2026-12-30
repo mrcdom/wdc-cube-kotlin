@@ -18,13 +18,18 @@ import br.com.wdc.framework.rest.RestCall
 import br.com.wdc.framework.rest.ServerTiming
 import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.openapi.OperationDoc
+import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
+import br.com.wdc.framework.rest.security.ApiPrincipal
+import br.com.wdc.framework.domain.security.SecurityContext
 import kotlin.reflect.javaType
 
 /**
  * Serves [contracts] over REST: each at its method and route under [prefix] (`GET /api/products/{productId}`), the
  * action built from the path, the query and the body through its contract, done by [invoker] — the same the server's
- * own presenters call —, for the caller [caller] reads from the request (its authenticated principal, as the
- * application models its user) and the client's address.
+ * own presenters call —, for the user the request's token names and the client's address. The user is the API's
+ * principal, which its authenticator, an [ApiBearerAuthenticator] of [invoker], told from the token through the
+ * registry's `ApiAuthenticator`: the one place where a token becomes a caller, the runner in the process included. A
+ * principal of another authenticator is the server's mistake.
  *
  * - **The action decides who may call it, not the route.** Every route is public to the API's pipeline. A public
  *   action's reads no token: it runs as anonymous, whatever the call carries, so a database out of reach while a
@@ -62,12 +67,11 @@ import kotlin.reflect.javaType
  *
  * Fails at once if [contracts] is not exactly what [invoker] does, or one is not sound.
  */
-fun <P : Any> RestApi.Routes.actions(
-    invoker: ApiInvoker<P>,
+fun RestApi.Routes.actions(
+    invoker: ApiInvoker,
     contracts: Collection<ActionContract<*, *, *>>,
     prefix: String = HttpActionRunner.DEFAULT_BASE_PATH,
     tasks: ApiTasks? = null,
-    caller: (RestCall) -> P?,
 ) {
     invoker.requireExactly(contracts)
     // every answer under the prefix has a code: a path no route has too
@@ -77,7 +81,7 @@ fun <P : Any> RestApi.Routes.actions(
         val following = tasks?.let { tasks ->
             val reporting = contracts.filter { it.progress != null }
             TaskFollowing(tasks, reporting, { call -> transactions.clientOf(call.request) })
-                .also { it.register(this, caller) }
+                .also { it.register(this) }
         }
         for (contract in contracts.sortedBy { it.routeVariables.size }) {
             route(
@@ -96,9 +100,9 @@ fun <P : Any> RestApi.Routes.actions(
                 },
             ) { call ->
                 if (contract.method.isWrite && contract.keepsAnswer) {
-                    call.once { serve(contract, invoker, call, caller, following) }
+                    call.once { serve(contract, invoker, call, following) }
                 } else {
-                    serve(contract, invoker, call, caller, following)
+                    serve(contract, invoker, call, following)
                 }
             }
                 // a public action reads no token: it runs as anonymous whatever the call carries
@@ -107,15 +111,14 @@ fun <P : Any> RestApi.Routes.actions(
     }
 }
 
-private suspend fun <P : Any> serve(
+private suspend fun serve(
     contract: ActionContract<*, *, *>,
-    invoker: ApiInvoker<P>,
+    invoker: ApiInvoker,
     call: RestCall,
-    caller: (RestCall) -> P?,
     following: TaskFollowing?,
 ): RestResponse {
     // the caller first: a call that may not run is refused before its request is read
-    val who = caller(call)
+    val who = callerOf(call)
     if (!contract.public && who == null) {
         throw br.com.wdc.framework.api.ApiException(Api.Error.SESSION_EXPIRED)
     }
@@ -141,6 +144,19 @@ private suspend fun <P : Any> serve(
     }
     val answer = invoker.invoke(contract, action, who, address, told, ProgressSink.none())
     return responseOf(contract, answer, call.takeIf { it.request[ServerTiming.KEY] != null })
+}
+
+/**
+ * The user the call's token names: the principal its [ApiBearerAuthenticator] told; `null` for none (no token, one
+ * refused, or a public action's route, which reads none).
+ */
+private fun callerOf(call: RestCall): SecurityContext? = when (val principal = call.principal) {
+    null -> null
+    is ApiPrincipal -> principal.user
+    else -> error(
+        "The API's authenticator told a ${principal::class.simpleName}: the actions' routes take the ApiPrincipal of " +
+            "an ApiBearerAuthenticator",
+    )
 }
 
 /**
@@ -192,20 +208,21 @@ private class TaskFollowing(
      */
     fun ownerOf(call: RestCall, public: Boolean): TaskOwner? {
         val client = clientOf(call)
-        val user = if (public) null else call.request.principal?.id
+        // a user without an id owns no task: the call's owner is its client alone, as for nobody
+        val user = if (public) null else (call.request.principal as? ApiPrincipal)?.user?.userId?.toString()
         return if (user == null && client == null) null else TaskOwner(user, client)
     }
 
-    fun <P : Any> register(routes: RestApi.Routes, caller: (RestCall) -> P?) {
+    fun register(routes: RestApi.Routes) {
         val timed = { routes.root.serverTimingOptions != null }
         val limited = { routes.root.securityConfig?.rateLimitOptions != null }
         val path = "${Api.TASKS_ROUTE}/{task}"
         val follow = routes.route("GET", path, public = true, doc = { describeFollow(timed(), limited()) }) { call ->
-            val answer = tasks.follow(call.path("task")) { public -> ownerOf(call, public, caller) }
+            val answer = tasks.follow(call.path("task")) { public -> lookerOf(call, public) }
             timedAsTheAction(call, answer ?: noSuchTask(call))
         }
         val stop = routes.route("DELETE", path, public = true, doc = { describeStop(timed(), limited()) }) { call ->
-            tasks.stop(call.path("task")) { public -> ownerOf(call, public, caller) } ?: noSuchTask(call)
+            tasks.stop(call.path("task")) { public -> lookerOf(call, public) } ?: noSuchTask(call)
         }
         // a look at the caller's own task does not count in its per-minute limit: a runner looks four times a second
         follow.counted = false
@@ -234,8 +251,8 @@ private class TaskFollowing(
      * The owner of a look at a task of an action, [public] or not, read as the start read it. For an action that is
      * not public, a token that no longer holds is refused as expired, so the client renews it and asks again.
      */
-    private fun <P : Any> ownerOf(call: RestCall, public: Boolean, caller: (RestCall) -> P?): TaskOwner? {
-        if (!public && call.header("Authorization") != null && caller(call) == null) {
+    private fun lookerOf(call: RestCall, public: Boolean): TaskOwner? {
+        if (!public && call.header("Authorization") != null && callerOf(call) == null) {
             throw ApiException(Api.Error.SESSION_EXPIRED)
         }
         return ownerOf(call, public)

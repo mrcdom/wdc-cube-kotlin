@@ -3,9 +3,9 @@ package br.com.wdc.store.test.util
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.security.Scram
-import br.com.wdc.store.api.client.HttpTransport
 import br.com.wdc.framework.api.session.SessionRenew
 import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
@@ -23,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
  * ([actions]) carries the token on every call and renews it once when it is refused as expired, as the app's does; a
  * test may also renew it by hand ([renew]).
  */
-class TestSession(transport: HttpTransport) : ApiSession {
+class TestSession(transport: ApiTransport) : ApiSession {
 
     /** The server's actions over [transport], for this session. */
     val actions: ActionRunner = HttpActionRunner(transport, session = { this })

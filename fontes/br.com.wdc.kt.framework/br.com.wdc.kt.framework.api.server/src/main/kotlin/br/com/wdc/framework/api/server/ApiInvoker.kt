@@ -10,6 +10,7 @@ import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
+import br.com.wdc.framework.domain.security.SecurityContext
 import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -19,6 +20,9 @@ import kotlin.time.TimeSource
 /**
  * Does an action for a caller — the one path every call takes, from this process or over REST:
  *
+ * 0. the caller is the user its access token names, told by the registry's [ApiAuthenticator] ([callerOf]): the one
+ *    place where a token becomes a caller, for the REST routes and the runner in the process alike. Any user it
+ *    tells is a caller, one without an id included: what the user may do is the implementation's to decide;
  * 1. an action that is not [ActionContract.public] without a caller is [Api.Error.SESSION_EXPIRED]; a public one runs
  *    for nobody, whoever calls it;
  * 2. the call's implementation is made by its factory ([ApiRegistry.register]), with the call's context, before any
@@ -37,8 +41,8 @@ import kotlin.time.TimeSource
  * The invoker is the only one that opens a transaction for an action, served over REST as well: the route opens
  * none, so an implementation that opens its own (`ownTransactions`) runs in none, whoever calls it.
  */
-class ApiInvoker<P : Any>(
-    private val registry: ApiRegistry<P>,
+class ApiInvoker(
+    private val registry: ApiRegistry,
     private val transactions: () -> TransactionService,
 ) {
     /** The contracts it does. */
@@ -51,11 +55,29 @@ class ApiInvoker<P : Any>(
     @Volatile
     var locales: ApiLocales = ApiLocales.DEFAULT
 
+    /**
+     * The user of [accessToken], told by the registry's [ApiAuthenticator]; `null` for no token, or one the server
+     * does not know (expired, or its session ended).
+     *
+     * @throws ApiException a failure translated as an action's is: [Api.Error.UNAVAILABLE] when the data is out of
+     *   reach ([DatabaseOutage]), [Api.Error.INTERNAL] for an unexpected one, whose detail stays in the log
+     */
+    fun callerOf(accessToken: String?): SecurityContext? {
+        if (accessToken.isNullOrBlank()) return null
+        return try {
+            registry.authenticator.resolve(accessToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw translated("The access token", e)
+        }
+    }
+
     /** What an action answered: its body, the headers its implementation added, and the time it took. */
     class Answer(val body: Any?, val headers: Map<String, String>, val time: Duration)
 
     /**
-     * Does [action] for [caller]. [told] is the language and time zone the client told (`Accept-Language` and
+     * Does [action] for [caller], the user [callerOf] told (`null` for none). [told] is the language and time zone the client told (`Accept-Language` and
      * [Api.TIME_ZONE_HEADER] over REST); [locales] makes the call's of them. What the implementation of an action that
      * reports gives ([ApiContext.progress]) goes to [progress]. The action runs at [clock], read in the call's time
      * zone: the clock of the application that runs it in its process ([LocalActionRunner]); `null` for the server's
@@ -67,7 +89,7 @@ class ApiInvoker<P : Any>(
     suspend fun invoke(
         contract: ActionContract<*, *, *>,
         action: Any?,
-        caller: P?,
+        caller: SecurityContext?,
         clientAddress: String?,
         told: ClientLocale = ClientLocale.UNKNOWN,
         progress: ProgressSink<Any?> = ProgressSink.none(),
@@ -99,7 +121,7 @@ class ApiInvoker<P : Any>(
     }
 
     internal fun failureOf(contract: ActionContract<*, *, *>, e: Throwable): ApiException {
-        val failure = translated(contract, e)
+        val failure = translated(contract.toString(), e)
         val error = failure.error
         if (error in contract.errors || (error is Api.Error && !error.declaredByTheAction)) return failure
         // a failure the action does not declare is the server's mistake: the client is told it as one
@@ -107,35 +129,36 @@ class ApiInvoker<P : Any>(
         return ApiException(Api.Error.INTERNAL, cause = e)
     }
 
-    private fun translated(contract: ActionContract<*, *, *>, e: Throwable): ApiException = when (e) {
+    /** [e] as the [ApiException] it means; [what] names what failed, for the log. */
+    private fun translated(what: String, e: Throwable): ApiException = when (e) {
         is ApiException -> e
         // the domain's failures go with the item's own text: the domain's may tell what the caller may not know. Only a
         // request it refuses keeps its detail, which says what to change in it. The domain's text goes to the log
-        is AccessDeniedException -> refused(contract, e, ApiException(Api.Error.FORBIDDEN, cause = e))
+        is AccessDeniedException -> refused(what, e, ApiException(Api.Error.FORBIDDEN, cause = e))
         is TooManyRequestsException -> refused(
-            contract, e,
+            what, e,
             ApiException(
                 Api.Error.TOO_MANY_REQUESTS,
                 params = e.retryAfterSeconds?.let { mapOf("seconds" to it.toString()) } ?: emptyMap(),
                 cause = e,
             ),
         )
-        is NotFoundException -> refused(contract, e, ApiException(Api.Error.NOT_FOUND, cause = e))
+        is NotFoundException -> refused(what, e, ApiException(Api.Error.NOT_FOUND, cause = e))
         // the domain's detail says what to correct; with none, the code's own text
         is InvalidRequestException ->
-            refused(contract, e, ApiException(Api.Error.INVALID_INPUT, e.message?.takeIf { it.isNotBlank() }, cause = e))
+            refused(what, e, ApiException(Api.Error.INVALID_INPUT, e.message?.takeIf { it.isNotBlank() }, cause = e))
         else -> if (DatabaseOutage.isOutage(e)) {
-            LOG.warn("$contract: the data is out of reach", e)
+            LOG.warn("$what: the data is out of reach", e)
             ApiException(Api.Error.UNAVAILABLE, cause = e)
         } else {
-            LOG.error("$contract failed", e)
+            LOG.error("$what failed", e)
             ApiException(Api.Error.INTERNAL, cause = e)
         }
     }
 
     /** A request the domain refused: a warning with its reason, without the stack, which says nothing more. */
-    private fun refused(contract: ActionContract<*, *, *>, e: Throwable, failure: ApiException): ApiException {
-        LOG.warn("$contract: ${e.message}")
+    private fun refused(what: String, e: Throwable, failure: ApiException): ApiException {
+        LOG.warn("$what: ${e.message}")
         return failure
     }
 

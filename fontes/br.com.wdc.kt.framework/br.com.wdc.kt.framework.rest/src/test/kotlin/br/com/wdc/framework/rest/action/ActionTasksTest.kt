@@ -1,33 +1,26 @@
 package br.com.wdc.framework.rest.action
 
-import br.com.wdc.framework.api.ActionTransport
 import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
+import br.com.wdc.framework.api.SessionTransport
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.Customer
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.BearerAuthenticator
-import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
 import br.com.wdc.framework.rest.testing.RestTestServer
 import br.com.wdc.framework.rest.testing.TestResponse
 import com.google.gson.JsonParser
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.util.UUID
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -74,15 +67,24 @@ class ActionTasksTest {
     @Volatile
     private var validTokens = setOf(TOKEN, OTHER_TOKEN)
 
-    /** The calls the runner sent: the method, the path and the preference. */
-    private val requests = CopyOnWriteArrayList<String>()
+    /** The client the runner goes over: it notes each request it sends. */
+    private val http by lazy { JdkTransport(server.baseUrl) }
 
-    private val registry = ApiRegistry<String>().apply {
+    /** The calls the runner sent: the method, the path and the preference. */
+    private val requests: List<String>
+        get() = http.sent.map { sent ->
+            sent.method + " " + sent.path + if (sent.headers[Api.PREFER_HEADER] != null) " " + Api.RESPOND_ASYNC else ""
+        }
+
+    /** Whose each token is, while it is valid. */
+    private val registry = ApiRegistry { token ->
+        USERS[token]?.takeIf { token in validTokens }?.let { Customer(it, Customers.idOf(it)) }
+    }.apply {
         register(ItemImport, ::ItemImportImpl)
         register(ItemPreview, ::ItemPreviewImpl)
     }
 
-    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
+    private inner class ItemImportImpl(private val context: ApiContext) : ApiCall<ItemImport, Long> {
         override suspend fun run(action: ItemImport): Long {
             val progress = context.progress(action)
             val total = action.rows ?: 0
@@ -109,7 +111,7 @@ class ActionTasksTest {
         }
     }
 
-    private inner class ItemPreviewImpl(private val context: ApiContext<String>) : ApiCall<ItemPreview, Long> {
+    private inner class ItemPreviewImpl(private val context: ApiContext) : ApiCall<ItemPreview, Long> {
         override suspend fun run(action: ItemPreview): Long {
             val progress = context.progress(action)
             val total = action.rows ?: 0
@@ -132,13 +134,11 @@ class ActionTasksTest {
 
     private fun api(tasks: ApiTasks?) = RestApi {
         security {
-            authenticator = BearerAuthenticator { token ->
-                USERS[token]?.takeIf { token in validTokens }?.let { SimplePrincipal(it) }
-            }
+            authenticator = ApiBearerAuthenticator(invoker)
             rateLimit { perMinute = { limitPerMinute } }
         }
         openApi { title = "Items" }
-        actions(invoker, listOf(ItemImport, ItemPreview), tasks = tasks) { call -> call.principal?.id }
+        actions(invoker, listOf(ItemImport, ItemPreview), tasks = tasks)
     }
 
     private val server = RestTestServer(api(tasks))
@@ -497,35 +497,17 @@ class ActionTasksTest {
     private fun follow(location: String, client: String = "client-1", token: String? = TOKEN): TestResponse =
         server.client().bearer(token).header(Api.CLIENT_ID_HEADER, client).get(location)
 
-    private fun runner() =
-        HttpActionRunner(Transport(), session = { ApiSession.bearer(TOKEN) }, pollInterval = 5.milliseconds)
+    /** The runner of one client (`client-1`), for the session of [TOKEN]. */
+    private fun runner() = HttpActionRunner(
+        SessionTransport(http, session = { ApiSession.bearer(TOKEN) }, clientId = "client-1"),
+        pollInterval = 5.milliseconds,
+    )
 
     private fun waitUntil(condition: () -> Boolean) {
         val until = System.nanoTime() + 5_000_000_000L
         while (!condition()) {
             check(System.nanoTime() < until) { "it did not happen" }
             Thread.sleep(5)
-        }
-    }
-
-    /** The client side over the JDK's HTTP client, as one client (`client-1`); notes each call it sends. */
-    private inner class Transport : ActionTransport {
-        private val http = HttpClient.newHttpClient()
-
-        override suspend fun send(call: ActionCall): ApiAnswer {
-            requests += call.method.name + " " + call.uri + if (call.prefersTask) " " + Api.RESPOND_ASYNC else ""
-            val builder = HttpRequest.newBuilder(URI(server.baseUrl + call.uri))
-                .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
-                .header(Api.CLIENT_ID_HEADER, "client-1")
-            if (call.method.isWrite) {
-                builder.header(Api.REQUEST_ID_HEADER, call.requestId ?: UUID.randomUUID().toString())
-            }
-            if (call.prefersTask) builder.header(Api.PREFER_HEADER, Api.RESPOND_ASYNC)
-            call.accessToken?.let { builder.header("Authorization", "Bearer $it") }
-            builder.method(call.method.name, HttpRequest.BodyPublishers.noBody())
-            val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
-            val headers = response.headers().map().mapValues { it.value.first() }
-            return ApiAnswer(response.statusCode(), response.body(), headers)
         }
     }
 

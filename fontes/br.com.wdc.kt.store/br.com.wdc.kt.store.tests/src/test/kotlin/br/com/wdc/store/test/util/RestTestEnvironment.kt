@@ -3,6 +3,7 @@ package br.com.wdc.store.test.util
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
@@ -91,7 +92,7 @@ class RestTestEnvironment(
     }
 
     /** The server's actions over HTTP, for a client with no session: no token. */
-    fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"))
+    fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"), session = { ApiSession.ANONYMOUS })
 
     /** The client's session ([loginAs]), or `null` without login. */
     var session: TestSession? = null

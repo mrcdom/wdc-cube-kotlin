@@ -64,8 +64,7 @@ class HttpActionRunnerTaskTest {
 
     private fun done(body: String) = ApiAnswer(200, body.encodeToByteArray())
 
-    private fun runner(server: Server, token: String? = "token") =
-        HttpActionRunner(server, session = { ApiSession.bearer(token) }, pollInterval = 10.milliseconds)
+    private fun runner(server: Server) = HttpActionRunner(server, pollInterval = 10.milliseconds)
 
     @Test
     fun withASink_itAsksForATask_andFollowsIt_untilTheAnswer() = runTest {
@@ -81,7 +80,7 @@ class HttpActionRunnerTaskTest {
         val looks = server.calls.drop(1)
         assertEquals(4, looks.size)
         assertTrue(looks.all { it.method == HttpMethod.GET && it.uri == "/api${Api.TASKS_ROUTE}/t-1" }, "$looks")
-        assertTrue(looks.all { it.accessToken == "token" && !it.prefersTask })
+        assertTrue(looks.all { !it.public && !it.prefersTask }, "each look goes as the action does, with its credentials")
     }
 
     @Test
@@ -110,7 +109,7 @@ class HttpActionRunnerTaskTest {
     @Test
     fun itLooksSoonAfterTheStart_thenEveryInterval() = runTest {
         val server = Server(ArrayDeque(listOf(task("null"), task("1"), done("3")))) { testScheduler.currentTime }
-        HttpActionRunner(server, session = { ApiSession.bearer("token") }).run(BoxPack(3)) { }
+        HttpActionRunner(server).run(BoxPack(3)) { }
         assertEquals(listOf(0L, HttpActionRunner.FIRST_LOOK.inWholeMilliseconds, 50L + 250L), server.times)
     }
 

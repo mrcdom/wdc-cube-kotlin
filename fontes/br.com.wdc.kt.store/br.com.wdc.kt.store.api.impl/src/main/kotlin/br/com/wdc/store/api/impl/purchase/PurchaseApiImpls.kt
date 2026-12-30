@@ -1,6 +1,6 @@
 package br.com.wdc.store.api.impl.purchase
 
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.api.impl.requireUserId
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiCall
@@ -35,16 +35,16 @@ import br.com.wdc.framework.api.Api
  */
 object PurchaseApiImpls {
 
-    fun register(registry: ApiRegistry<StoreCaller>) = with(registry) {
+    fun register(registry: ApiRegistry) = with(registry) {
         register(PurchasesPageQuery, ::PurchasesPageQueryImpl)
         register(ReceiptQuery, ::ReceiptQueryImpl)
         register(PurchaseCreate, ::PurchaseCreateImpl)
     }
 
     /** A page of the caller's purchases, the most recent first, each with its total and the names of its products. */
-    private class PurchasesPageQueryImpl(context: ApiContext<StoreCaller>) : ApiCall<PurchasesPageQuery, PurchasePage> {
+    private class PurchasesPageQueryImpl(context: ApiContext) : ApiCall<PurchasesPageQuery, PurchasePage> {
 
-        private val userId = context.requireCaller().userId
+        private val userId = context.requireUserId()
         private val purchases by lazy { PurchaseRepository.BEAN.get() }
 
         override suspend fun run(action: PurchasesPageQuery): PurchasePage {
@@ -86,9 +86,9 @@ object PurchaseApiImpls {
     }
 
     /** The receipt of one of the caller's purchases: someone else's is `purchase.NOT_FOUND`. */
-    private class ReceiptQueryImpl(context: ApiContext<StoreCaller>) : ApiCall<ReceiptQuery, Receipt> {
+    private class ReceiptQueryImpl(context: ApiContext) : ApiCall<ReceiptQuery, Receipt> {
 
-        private val userId = context.requireCaller().userId
+        private val userId = context.requireUserId()
         private val purchases by lazy { PurchaseRepository.BEAN.get() }
 
         override suspend fun run(action: ReceiptQuery): Receipt {
@@ -131,9 +131,9 @@ object PurchaseApiImpls {
      * The checkout: its id and its lines checked, every product there, and the purchase recorded without a date or
      * prices, which the repository gives it. The same checkout again answers the purchase it made.
      */
-    private class PurchaseCreateImpl(context: ApiContext<StoreCaller>) : ApiCall<PurchaseCreate, Long> {
+    private class PurchaseCreateImpl(context: ApiContext) : ApiCall<PurchaseCreate, Long> {
 
-        private val userId = context.requireCaller().userId
+        private val userId = context.requireUserId()
         private val products by lazy { ProductRepository.BEAN.get() }
         private val purchases by lazy { PurchaseRepository.BEAN.get() }
 

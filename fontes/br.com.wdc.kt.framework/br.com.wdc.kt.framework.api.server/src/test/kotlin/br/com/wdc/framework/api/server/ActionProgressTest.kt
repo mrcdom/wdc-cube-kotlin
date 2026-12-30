@@ -31,12 +31,12 @@ class ActionProgressTest {
     /** What the implementation reported, as it made it. */
     private val made = ArrayList<ItemImport.Done>()
 
-    private val registry = ApiRegistry<String>().apply {
+    private val registry = ApiRegistry(Customers).apply {
         register(ItemImport, ::ItemImportImpl)
         requireExactly(listOf(ItemImport))
     }
 
-    private inner class ItemImportImpl(private val context: ApiContext<String>) : ApiCall<ItemImport, Long> {
+    private inner class ItemImportImpl(private val context: ApiContext) : ApiCall<ItemImport, Long> {
         override suspend fun run(action: ItemImport): Long {
             val progress = context.progress(action)
             val total = action.rows ?: 0
@@ -56,7 +56,7 @@ class ActionProgressTest {
 
     private val invoker = ApiInvoker(registry) { DirectTransactions }
 
-    private fun local(throughCodecs: Boolean = false) = LocalActionRunner(invoker, throughCodecs) { "jane" }
+    private fun local(throughCodecs: Boolean = false) = runnerFor(invoker, "jane", throughCodecs)
 
     @Test
     fun inTheSameProcess_theReportsComeInOrder() = runBlocking<Unit> {
@@ -95,7 +95,7 @@ class ActionProgressTest {
 
     @Test
     fun theRegistry_refusesAReportingActionWithoutReports_andARouteUnderTheTasks() {
-        val silent = ApiRegistry<String>().apply {
+        val silent = ApiRegistry(Customers).apply {
             register(Silent, { Answering(Unit) })
             register(Loud, { Answering(Unit) })
         }

@@ -2,6 +2,7 @@ package br.com.wdc.store.api.client
 
 import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.SessionTransport
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -37,7 +38,7 @@ class FetchCancellationTest {
 
     @Test
     fun cancellingACall_abortsTheRequest() = runTest {
-        val transport = WasmHttpTransport("http://never.example")
+        val transport = SessionTransport(WasmHttpTransport("http://never.example"))
         // a BusinessException instead of the cancellation would fail the test through the job
         val challenge = ActionCall(HttpMethod.POST, "/api/auth/challenge", "{}", public = true, acceptsBytes = false)
         val call = launch { transport.send(challenge) }

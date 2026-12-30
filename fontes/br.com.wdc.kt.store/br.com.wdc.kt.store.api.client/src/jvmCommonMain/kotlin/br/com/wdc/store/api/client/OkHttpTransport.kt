@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.client
 
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.framework.domain.exception.BusinessException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -16,7 +18,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * The [HttpTransport] of the JVM and Android: OkHttp's asynchronous call, whose callback resumes the caller. No
+ * The [ApiTransport] of the JVM and Android, to the server at `baseUrl`: OkHttp's asynchronous call, whose callback resumes the caller. No
  * thread of the caller waits on the network (on Android, not the main one either); cancelling the call cancels the
  * request.
  *
@@ -25,7 +27,7 @@ import kotlin.coroutines.resumeWithException
  * may have been carried out. So that a connection is not reused after the server closed it for being idle (the case
  * that retry was for), the pool keeps one idle for less time than the server does.
  */
-class OkHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
+class OkHttpTransport(private val baseUrl: String) : ApiTransport {
 
     private companion object {
         /** How long an idle connection is kept: under a server's idle timeout (Jetty's default is 30 seconds). */
@@ -40,7 +42,8 @@ class OkHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
         .connectionPool(ConnectionPool(5, IDLE_CONNECTION_SECONDS, TimeUnit.SECONDS))
         .build()
 
-    override suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer {
+    override suspend fun send(method: String, path: String, headers: Map<String, String>, body: ByteArray?): ApiAnswer {
+        val url = baseUrl + path
         val builder = Request.Builder().url(url)
         for ((name, value) in headers) {
             if (!name.equals("Content-Type", ignoreCase = true)) builder.header(name, value)
@@ -58,7 +61,7 @@ class OkHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
 
                 override fun onResponse(call: Call, response: Response) {
                     val answer = try {
-                        response.use { r -> Answer(r.code, r.body?.bytes() ?: ByteArray(0), r.headers.associate { it.first to it.second }) }
+                        response.use { r -> ApiAnswer(r.code, r.body?.bytes() ?: ByteArray(0), r.headers.associate { it.first to it.second }) }
                     } catch (e: IOException) {
                         continuation.resumeWithException(BusinessException.wrap("Network error: $method $url", e))
                         return

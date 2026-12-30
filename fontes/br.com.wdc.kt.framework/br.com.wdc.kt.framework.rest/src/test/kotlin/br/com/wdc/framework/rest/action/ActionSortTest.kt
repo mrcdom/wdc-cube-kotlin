@@ -12,6 +12,7 @@ import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.rest.RestApi
@@ -47,11 +48,11 @@ class ActionSortTest {
     /** How many calls reached the implementation. */
     private var ran = 0
 
-    private val registry = ApiRegistry<String>().apply {
+    private val registry = ApiRegistry(Customers).apply {
         register(ItemSearch, ::ItemSearchImpl)
     }
 
-    private inner class ItemSearchImpl(context: ApiContext<String>) : ApiCall<ItemSearch, List<String>> {
+    private inner class ItemSearchImpl(context: ApiContext) : ApiCall<ItemSearch, List<String>> {
         override suspend fun run(action: ItemSearch): List<String> {
             ran++
             var order: Comparator<Pair<Long, String>> = Comparator { _, _ -> 0 }
@@ -67,7 +68,7 @@ class ActionSortTest {
     private val server = RestTestServer(
         RestApi {
             openApi { title = "Items" }
-            actions(ApiInvoker(registry) { DirectTransactions }, listOf(ItemSearch)) { call -> call.principal?.id }
+            actions(ApiInvoker(registry) { DirectTransactions }, listOf(ItemSearch))
         },
     )
 

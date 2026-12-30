@@ -10,11 +10,11 @@ import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.domain.transaction.TransactionContext
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.BearerAuthenticator
-import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonParser
 import java.sql.SQLTransientConnectionException
@@ -112,7 +112,14 @@ class ActionRoutesTransactionsTest {
         override suspend fun afterCommit(task: suspend () -> Unit) = task()
     }
 
-    private val registry = ApiRegistry<String>().apply {
+    /** Set: reading the token's session fails as a database out of reach does. */
+    private var sessionsDown = false
+
+    /** The token `user-<name>` names the customer of that name, while the sessions can be read. */
+    private val registry = ApiRegistry { token ->
+        if (sessionsDown) throw IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available"))
+        Customers.resolve(token)
+    }.apply {
         register(Count, { Counting(keepsDepth = true) })
         register(Mint, { Counting(keepsDepth = false) })
         register(Touch, { Counting(keepsDepth = true) })
@@ -128,18 +135,12 @@ class ActionRoutesTransactionsTest {
         }
     }
 
-    /** Set: reading the token's session fails as a database out of reach does. */
-    private var sessionsDown = false
+    private val invoker = ApiInvoker(registry) { this@ActionRoutesTransactionsTest.service }
 
     private val server = RestTestServer(RestApi {
-        security {
-            authenticator = BearerAuthenticator { token ->
-                if (sessionsDown) throw IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available"))
-                SimplePrincipal(token.removePrefix("user-")).takeIf { token.startsWith("user-") }
-            }
-        }
+        security { authenticator = ApiBearerAuthenticator(invoker) }
         transactions { service = this@ActionRoutesTransactionsTest.service }
-        actions(ApiInvoker(registry) { this@ActionRoutesTransactionsTest.service }, contracts) { call -> call.principal?.id }
+        actions(invoker, contracts)
     })
 
     @AfterTest

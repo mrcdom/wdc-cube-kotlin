@@ -1,8 +1,6 @@
 package br.com.wdc.store.test.service
 
-import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.test.util.TestCallers
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -29,5 +27,5 @@ class StoreServiceTest {
     }
 
     /** The actions inside the server, for [userId]: through their codecs, as over the network. */
-    private fun actionsOf(userId: Long) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(userId, setOf("CUSTOMER")) }
+    private fun actionsOf(userId: Long) = TestCallers.runnerOf { userId }
 }

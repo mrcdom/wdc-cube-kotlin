@@ -1,13 +1,9 @@
 package br.com.wdc.framework.rest.action
 
 import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiAnswer
-import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.ApiException
-import br.com.wdc.framework.api.ActionTransport
 import br.com.wdc.framework.api.HttpActionRunner
-import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.sample.CatalogQuery
 import br.com.wdc.framework.api.sample.LogoQuery
 import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
@@ -17,12 +13,12 @@ import br.com.wdc.framework.api.sample.OrderStructs
 import br.com.wdc.framework.api.sample.OrdersQuery
 import br.com.wdc.framework.api.sample.PlaceOrder
 import br.com.wdc.framework.api.server.ApiLocales
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.Failing
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.BearerAuthenticator
-import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.rest.security.ApiBearerAuthenticator
 import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonObject
@@ -31,7 +27,6 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -51,13 +46,9 @@ class ActionRoutesTest {
     private val shop = Shop()
 
     private fun secured(shop: Shop = this.shop) = RestApi {
-        security {
-            authenticator = BearerAuthenticator { token ->
-                SimplePrincipal(token.removePrefix("user-")).takeIf { token.startsWith("user-") }
-            }
-        }
+        security { authenticator = ApiBearerAuthenticator(shop.invoker) }
         openApi { title = "Shop" }
-        actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+        actions(shop.invoker, ORDER_CONTRACTS)
     }
 
     private val server = RestTestServer(secured())
@@ -68,41 +59,20 @@ class ActionRoutesTest {
     }
 
     /**
-     * The client side over the JDK's HTTP client: the session's token unless public, a new call id on a write unless
-     * told.
+     * A client over the JDK's HTTP client, for [customer]'s session (none without one), telling [told]: the
+     * framework's own `SessionTransport` writes its headers, as for every application.
      */
-    private inner class Transport(
-        var token: String? = null,
-        var requestId: () -> String = { UUID.randomUUID().toString() },
-        private val at: RestTestServer = server,
-    ) : ActionTransport {
-        private val http = HttpClient.newHttpClient()
-
-        override suspend fun send(call: ActionCall): ApiAnswer {
-            val builder = HttpRequest.newBuilder(URI(at.baseUrl + call.uri))
-                .header("Accept", if (call.acceptsBytes) "application/octet-stream" else "application/json")
-            if (call.method.isWrite) builder.header("X-Request-Id", requestId())
-            if (!call.public) token?.let { builder.header("Authorization", "Bearer $it") }
-            call.locale.language?.let { builder.header("Accept-Language", it) }
-            call.locale.timeZone?.let { builder.header(Api.TIME_ZONE_HEADER, it) }
-            val body = call.body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody()
-            if (call.body != null) builder.header("Content-Type", "application/json")
-            builder.method(call.method.name, body)
-            val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
-            return ApiAnswer(
-                response.statusCode(),
-                response.body(),
-                response.headers().map().mapValues { it.value.first() },
-            )
-        }
-    }
+    private fun client(
+        customer: String? = null,
+        told: ClientLocale = ClientLocale.UNKNOWN,
+        http: JdkTransport = JdkTransport(server.baseUrl),
+    ) = HttpActionRunner(http, session = { Customers.sessionOf(customer) }, locale = { told })
 
     private val ball = OrderStructs.Order("john", listOf("ball"))
 
     // :: The client's language and time zone
 
-    private fun telling(token: String?, told: ClientLocale) =
-        HttpActionRunner(Transport(token = token), locale = { told })
+    private fun telling(customer: String?, told: ClientLocale) = client(customer, told)
 
     @Test
     fun theClientsLanguageAndZone_reachTheContext_overRestAndLocally() = runBlocking<Unit> {
@@ -111,7 +81,7 @@ class ActionRoutesTest {
         }
         shop.invoker.locales = ApiLocales.of("en-US", "pt-BR").withClock(clock)
         val told = ClientLocale("pt-BR,pt;q=0.9,en;q=0.8", "America/Sao_Paulo")
-        val jane = telling("user-jane", told)
+        val jane = telling("jane", told)
         jane.run(PlaceOrder(ball))
 
         jane.run(OrderQuery(1))
@@ -119,7 +89,7 @@ class ActionRoutesTest {
         assertEquals(ClientLocale("pt-BR", "America/Sao_Paulo"), overRest.locale, "what the server made of it")
         assertEquals(TimeZone.of("America/Sao_Paulo"), overRest.zone)
 
-        LocalActionRunner(shop.invoker, locale = { told }) { "jane" }.run(OrderQuery(1))
+        LocalActionRunner(shop.invoker, session = { Customers.sessionOf("jane") }, locale = { told }).run(OrderQuery(1))
         val local = assertNotNull(shop.lastContext)
         assertEquals("pt-BR", local.language)
         assertEquals(TimeZone.of("America/Sao_Paulo"), local.zone)
@@ -134,13 +104,14 @@ class ActionRoutesTest {
         }
         val told = ClientLocale(null, "Asia/Tokyo")
 
-        LocalActionRunner(shop.invoker, locale = { told }, clock = { fixed }) { "jane" }.run(CatalogQuery())
+        LocalActionRunner(shop.invoker, session = { Customers.sessionOf("jane") }, locale = { told }, clock = { fixed })
+            .run(CatalogQuery())
         val local = assertNotNull(shop.lastContext)
         assertEquals(moment, local.clock.now(), "the application's moment")
         assertEquals(TimeZone.of("Asia/Tokyo"), local.zone, "in the call's zone")
         assertEquals(LocalDate(2027, 1, 1), local.today())
 
-        LocalActionRunner(shop.invoker, locale = { told }) { "jane" }.run(CatalogQuery())
+        LocalActionRunner(shop.invoker, session = { Customers.sessionOf("jane") }, locale = { told }).run(CatalogQuery())
         assertNotEquals(moment, assertNotNull(shop.lastContext).clock.now(), "no clock given: the server's")
 
         telling(null, told).run(CatalogQuery())
@@ -163,7 +134,7 @@ class ActionRoutesTest {
         val zone = TimeZone.of("Asia/Tokyo")
         shop.invoker.locales = ApiLocales.of("en-US", "pt-BR").withTimeZone(zone)
 
-        HttpActionRunner(Transport()).run(CatalogQuery())
+        client().run(CatalogQuery())
         assertEquals("en-US", shop.lastContext?.language)
         assertEquals(zone, shop.lastContext?.zone)
 
@@ -177,7 +148,7 @@ class ActionRoutesTest {
 
         telling(null, ClientLocale("pt-BR", "Europe/Lisbon")).run(CatalogQuery())
         val context = assertNotNull(shop.lastContext)
-        assertNull(context.caller)
+        assertNull(context.user)
         assertEquals("pt-BR", context.language)
         assertEquals(TimeZone.of("Europe/Lisbon"), context.zone)
     }
@@ -198,13 +169,10 @@ class ActionRoutesTest {
     @Test
     fun aPublicAction_readsNoToken_soOneThatCannotBeResolvedDoesNotFailIt() {
         // the token's resolution fails (its database out, say): a public action never asks for it
+        val unreadable = Shop(authenticator = { throw IllegalStateException("the sessions are out of reach") })
         val api = RestApi {
-            security {
-                authenticator = BearerAuthenticator { _ ->
-                    throw IllegalStateException("the sessions are out of reach")
-                }
-            }
-            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            security { authenticator = ApiBearerAuthenticator(unreadable.invoker) }
+            actions(unreadable.invoker, ORDER_CONTRACTS)
         }
         RestTestServer(api).use { server ->
             fun get(path: String) = HttpClient.newHttpClient().send(
@@ -215,14 +183,16 @@ class ActionRoutesTest {
                 HttpResponse.BodyHandlers.ofString(),
             )
             assertEquals(200, get("/api/catalog").statusCode(), "public: run as anonymous, whatever the call carries")
-            assertTrue(get("/api/orders/1").statusCode() >= 500, "not public: its token is read, and that fails")
+            val failed = get("/api/orders/1")
+            assertEquals(500, failed.statusCode(), "not public: its token is read, and that fails")
+            assertTrue("api.INTERNAL" in failed.body(), "as an action's failure: ${failed.body()}")
         }
     }
 
     @Test
     fun aClient_runsTheActionsOverRest_forItsUser() = runBlocking<Unit> {
-        val jane = HttpActionRunner(Transport(token = "user-jane"))
-        val john = HttpActionRunner(Transport(token = "user-john"))
+        val jane = client("jane")
+        val john = client("john")
 
         assertEquals(1L, jane.run(PlaceOrder(ball)).orderId)
         assertEquals(
@@ -248,7 +218,7 @@ class ActionRoutesTest {
 
     @Test
     fun aPublicAction_runsWithoutASession_andTheOthersAnswerSessionExpired() = runBlocking<Unit> {
-        val nobody = HttpActionRunner(Transport())
+        val nobody = client()
         assertEquals(listOf("coffee maker", "ball"), nobody.run(CatalogQuery()).items)
         assertContentEquals(byteArrayOf(1, 2, 3), nobody.run(LogoQuery()).image)
         assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { nobody.run(OrdersQuery()) }.error)
@@ -271,7 +241,7 @@ class ActionRoutesTest {
 
     @Test
     fun aDeclaredFailure_reachesTheClientAsTheSameError() = runBlocking<Unit> {
-        val jane = HttpActionRunner(Transport(token = "user-jane"))
+        val jane = client("jane")
         val empty = assertFailsWith<ApiException> { jane.run(PlaceOrder(ball.copy(items = emptyList()))) }
         assertEquals(OrderStructs.Error.EMPTY_ORDER, empty.error)
         shop.orders.outOfReach = true
@@ -287,7 +257,7 @@ class ActionRoutesTest {
                 .post("/api/orders", """{"customer":"jane","items":["ball"]}""")
             assertEquals(500, response.status)
             assertEquals("api.INTERNAL", response.json().asJsonObject["code"].asString)
-            val runner = HttpActionRunner(Transport(token = "user-jane", at = faulty))
+            val runner = client("jane", http = JdkTransport(faulty.baseUrl))
             val e = assertFailsWith<ApiException> { runner.run(PlaceOrder(ball)) }
             assertEquals(Api.Error.INTERNAL, e.error)
             assertEquals(Api.Error.INTERNAL.message, e.message, "the detail stays in the server's log")
@@ -308,12 +278,13 @@ class ActionRoutesTest {
 
     @Test
     fun aWrite_isCarriedOutOncePerCall() = runBlocking<Unit> {
-        val transport = Transport(token = "user-jane", requestId = { "the-same-call" })
-        val jane = HttpActionRunner(transport)
+        val http = JdkTransport(server.baseUrl)
+        val jane = client("jane", http = http)
+        http.ids = { "the-same-call" }
         assertEquals(1L, jane.run(PlaceOrder(ball)).orderId)
         assertEquals(1L, jane.run(PlaceOrder(ball)).orderId, "a copy gets the first answer")
         assertEquals(1, shop.placeOrderCalls)
-        transport.requestId = { UUID.randomUUID().toString() }
+        http.ids = null
         assertEquals(2L, jane.run(PlaceOrder(ball)).orderId)
     }
 
@@ -330,7 +301,7 @@ class ActionRoutesTest {
     fun withTheApisServerTimingOn_theActionsTimeIsAMeasurementBeforeTotal() = runBlocking<Unit> {
         val timed = RestTestServer(RestApi {
             serverTiming {}
-            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            actions(shop.invoker, ORDER_CONTRACTS)
         })
         timed.use {
             val header = it.client().get("/api/catalog").header("Server-Timing")!!
@@ -347,7 +318,7 @@ class ActionRoutesTest {
     @Test
     fun theRoutes_refuseToServeWhatTheInvokerDoesNotDo() {
         val e = assertFailsWith<IllegalStateException> {
-            RestApi { actions(shop.invoker, ORDER_CONTRACTS.drop(1)) { call -> call.principal?.id } }
+            RestApi { actions(shop.invoker, ORDER_CONTRACTS.drop(1)) }
         }
         assertTrue(e.message!!.contains("Not declared"), e.message)
     }
@@ -377,9 +348,9 @@ class ActionRoutesTest {
     fun aRouteRegisteredAfterTheActions_underTheirPrefix_isStillReached_andTwoCallsOfActionsGoTogether() {
         val other = Shop()
         RestTestServer(RestApi {
-            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            actions(shop.invoker, ORDER_CONTRACTS)
             get("/api/extra", public = true) { RestResponse.ok(mapOf("extra" to true)) }
-            actions(other.invoker, ORDER_CONTRACTS, prefix = "/api/v2") { call -> call.principal?.id }
+            actions(other.invoker, ORDER_CONTRACTS, prefix = "/api/v2")
         }).use { two ->
             assertEquals(200, two.client().get("/api/extra").status)
             assertEquals(200, two.client().get("/api/v2/catalog").status)
@@ -485,9 +456,9 @@ class ActionRoutesTest {
         // the security set up after the actions: the description is made once the whole API is
         RestTestServer(RestApi {
             openApi { title = "Shop" }
-            actions(shop.invoker, ORDER_CONTRACTS) { call -> call.principal?.id }
+            actions(shop.invoker, ORDER_CONTRACTS)
             security {
-                authenticator = BearerAuthenticator { token -> SimplePrincipal(token) }
+                authenticator = ApiBearerAuthenticator(shop.invoker)
                 rateLimit { perMinute = { 100 } }
             }
         }).use { limited ->

@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.client
 
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.framework.domain.exception.BusinessException
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -19,13 +21,14 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * The [HttpTransport] of iOS: an `NSURLSession` data task, whose completion resumes the call. No thread waits for
+ * The [ApiTransport] of iOS, to the server at `baseUrl`: an `NSURLSession` data task, whose completion resumes the call. No thread waits for
  * it (the main thread's run loop is not spun, as it was with the old blocking transport); cancelling the call
  * cancels the task.
  */
-class IosHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
+class IosHttpTransport(private val baseUrl: String) : ApiTransport {
 
-    override suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer {
+    override suspend fun send(method: String, path: String, headers: Map<String, String>, body: ByteArray?): ApiAnswer {
+        val url = baseUrl + path
         val nsUrl = NSURL.URLWithString(url) ?: throw BusinessException("Invalid URL: $url")
         val request = NSMutableURLRequest.requestWithURL(nsUrl)
         request.setHTTPMethod(method)
@@ -40,7 +43,7 @@ class IosHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
                     val http = response as? NSHTTPURLResponse
                     val status = http?.statusCode?.toInt() ?: 0
                     val headers = http?.allHeaderFields?.entries?.associate { (k, v) -> k.toString() to v.toString() }.orEmpty()
-                    continuation.resume(Answer(status, data?.toByteArray() ?: ByteArray(0), headers))
+                    continuation.resume(ApiAnswer(status, data?.toByteArray() ?: ByteArray(0), headers))
                 }
             }
             continuation.invokeOnCancellation { task.cancel() }

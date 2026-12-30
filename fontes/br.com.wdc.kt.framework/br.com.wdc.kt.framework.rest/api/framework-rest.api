@@ -243,8 +243,8 @@ public final class br/com/wdc/framework/rest/ServerTimingOptions {
 }
 
 public final class br/com/wdc/framework/rest/action/ActionRoutesKt {
-	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;)V
+	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;ILjava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/rest/action/ApiTasks : java/lang/AutoCloseable {
@@ -505,6 +505,20 @@ public final class br/com/wdc/framework/rest/security/AccessRules {
 	public final fun principal (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/rest/security/AccessRule;
 	public final fun rule (ZLkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/rest/security/AccessRule;
 	public static synthetic fun rule$default (Lbr/com/wdc/framework/rest/security/AccessRules;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lbr/com/wdc/framework/rest/security/AccessRule;
+}
+
+public final class br/com/wdc/framework/rest/security/ApiBearerAuthenticator : br/com/wdc/framework/rest/security/Authenticator {
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;)V
+	public fun authenticate (Lbr/com/wdc/framework/rest/RequestContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/rest/security/ApiPrincipal : br/com/wdc/framework/rest/security/RestPrincipal {
+	public fun <init> (Lbr/com/wdc/framework/domain/security/SecurityContext;)V
+	public fun getId ()Ljava/lang/String;
+	public fun getRoles ()Ljava/util/Set;
+	public final fun getUser ()Lbr/com/wdc/framework/domain/security/SecurityContext;
+	public fun hasAnyRole ([Ljava/lang/String;)Z
+	public fun hasRole (Ljava/lang/String;)Z
 }
 
 public class br/com/wdc/framework/rest/security/AuthenticationException : java/lang/RuntimeException {

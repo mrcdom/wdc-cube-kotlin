@@ -2,6 +2,7 @@ package br.com.wdc.store.api.client
 
 import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.SessionTransport
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -48,7 +49,7 @@ class BinaryBodyTest {
     fun aJsonBody_goesAsItsUtf8() = runTest {
         installFetch(200, """{"success":true}""")
         val json = """{"name":"Café — 1€"}"""
-        JsHttpTransport("http://x").send(
+        SessionTransport(JsHttpTransport("http://x")).send(
             ActionCall(HttpMethod.POST, "/api/orders", json, public = true, acceptsBytes = false),
         )
 
@@ -61,7 +62,7 @@ class BinaryBodyTest {
     @Test
     fun anAnswerOfBytes_isReadAsItCame() = runTest {
         installFetch(200, js("new Uint8Array(256).map(function (_, i) { return i })"))
-        val read = JsHttpTransport("http://x")
+        val read = SessionTransport(JsHttpTransport("http://x"))
             .send(ActionCall(HttpMethod.GET, "/api/files/1", null, public = true, acceptsBytes = true)).body
         assertContentEquals(everyByte, read)
     }

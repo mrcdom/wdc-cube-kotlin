@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.mock
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
@@ -12,8 +13,6 @@ import br.com.wdc.framework.cube.test.TestDialogs
 import br.com.wdc.framework.cube.test.TestHost
 import br.com.wdc.framework.cube.test.TestViews
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
-import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -109,17 +108,15 @@ class StoreApplicationMock(
      * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
      * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    public override var runner: ActionRunner = runnerFor { token ->
-        StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
-    }
+    public override var runner: ActionRunner = runnerFor(StoreApiImpls.invoker)
 
     /**
-     * A runner like this app's, over this session, whose caller [caller] makes from the token: a test that refuses a
-     * token makes its own.
+     * A runner like this app's, over this session, whose caller [invoker]'s authenticator tells from the token: a test
+     * that refuses a token gives an invoker of its own ([StoreApiImpls.newInvoker]).
      */
-    fun runnerFor(caller: (token: String?) -> StoreCaller?): ActionRunner =
+    fun runnerFor(invoker: ApiInvoker): ActionRunner =
         LocalActionRunner(
-            StoreApiImpls.invoker,
+            invoker,
             throughCodecs = true,
             session = { session },
             // the client's address and locale the host stands for, as a remote view passes its client's, and the
@@ -127,7 +124,6 @@ class StoreApplicationMock(
             clientAddress = { clientAddress },
             locale = { clientLocale },
             clock = { clock },
-            caller = caller,
         )
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
