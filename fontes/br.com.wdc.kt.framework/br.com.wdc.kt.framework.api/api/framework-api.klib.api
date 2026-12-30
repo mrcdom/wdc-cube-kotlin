@@ -616,19 +616,21 @@ final class br.com.wdc.framework.api.session/UserSession : br.com.wdc.framework.
 
     final var accessToken // br.com.wdc.framework.api.session/UserSession.accessToken|{}accessToken[0]
         final fun <get-accessToken>(): kotlin/String? // br.com.wdc.framework.api.session/UserSession.accessToken.<get-accessToken>|<get-accessToken>(){}[0]
+    final var isClosed // br.com.wdc.framework.api.session/UserSession.isClosed|{}isClosed[0]
+        final fun <get-isClosed>(): kotlin/Boolean // br.com.wdc.framework.api.session/UserSession.isClosed.<get-isClosed>|<get-isClosed>(){}[0]
     final var onRenewed // br.com.wdc.framework.api.session/UserSession.onRenewed|{}onRenewed[0]
-        final fun <get-onRenewed>(): kotlin.coroutines/SuspendFunction0<kotlin/Unit>? // br.com.wdc.framework.api.session/UserSession.onRenewed.<get-onRenewed>|<get-onRenewed>(){}[0]
-        final fun <set-onRenewed>(kotlin.coroutines/SuspendFunction0<kotlin/Unit>?) // br.com.wdc.framework.api.session/UserSession.onRenewed.<set-onRenewed>|<set-onRenewed>(kotlin.coroutines.SuspendFunction0<kotlin.Unit>?){}[0]
+        final fun <get-onRenewed>(): kotlin.coroutines/SuspendFunction1<br.com.wdc.framework.api.session/SessionStructs.SessionUser, kotlin/Unit>? // br.com.wdc.framework.api.session/UserSession.onRenewed.<get-onRenewed>|<get-onRenewed>(){}[0]
+        final fun <set-onRenewed>(kotlin.coroutines/SuspendFunction1<br.com.wdc.framework.api.session/SessionStructs.SessionUser, kotlin/Unit>?) // br.com.wdc.framework.api.session/UserSession.onRenewed.<set-onRenewed>|<set-onRenewed>(kotlin.coroutines.SuspendFunction1<br.com.wdc.framework.api.session.SessionStructs.SessionUser,kotlin.Unit>?){}[0]
     final var roles // br.com.wdc.framework.api.session/UserSession.roles|{}roles[0]
         final fun <get-roles>(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.api.session/UserSession.roles.<get-roles>|<get-roles>(){}[0]
     final var userId // br.com.wdc.framework.api.session/UserSession.userId|{}userId[0]
         final fun <get-userId>(): kotlin/Long? // br.com.wdc.framework.api.session/UserSession.userId.<get-userId>|<get-userId>(){}[0]
 
-    final fun clear() // br.com.wdc.framework.api.session/UserSession.clear|clear(){}[0]
+    final fun close(): kotlin.coroutines/SuspendFunction0<kotlin/Unit>? // br.com.wdc.framework.api.session/UserSession.close|close(){}[0]
     final suspend fun renew(kotlin/String): kotlin/Boolean // br.com.wdc.framework.api.session/UserSession.renew|renew(kotlin.String){}[0]
-    final suspend fun resume(kotlin/String): br.com.wdc.framework.api.session/SessionStructs.SignedIn? // br.com.wdc.framework.api.session/UserSession.resume|resume(kotlin.String){}[0]
-    final suspend fun signIn(kotlin/String, kotlin/String): br.com.wdc.framework.api.session/SessionStructs.SignedIn? // br.com.wdc.framework.api.session/UserSession.signIn|signIn(kotlin.String;kotlin.String){}[0]
-    final suspend fun signOut(kotlin/String? = ...) // br.com.wdc.framework.api.session/UserSession.signOut|signOut(kotlin.String?){}[0]
+    final suspend fun resume(kotlin/String): br.com.wdc.framework.api.session/SessionStructs.SessionUser? // br.com.wdc.framework.api.session/UserSession.resume|resume(kotlin.String){}[0]
+    final suspend fun signIn(kotlin/String, kotlin/String): br.com.wdc.framework.api.session/SessionStructs.SignedIn // br.com.wdc.framework.api.session/UserSession.signIn|signIn(kotlin.String;kotlin.String){}[0]
+    final suspend fun signOut() // br.com.wdc.framework.api.session/UserSession.signOut|signOut(){}[0]
 }
 
 final class br.com.wdc.framework.api/ActionCall { // br.com.wdc.framework.api/ActionCall|null[0]

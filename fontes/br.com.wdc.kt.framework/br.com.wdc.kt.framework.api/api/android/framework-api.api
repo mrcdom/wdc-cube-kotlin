@@ -840,17 +840,17 @@ public final class br/com/wdc/framework/api/session/SignOut$Tokens$Codec : br/co
 
 public final class br/com/wdc/framework/api/session/UserSession : br/com/wdc/framework/api/ApiSession {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
-	public final fun clear ()V
+	public final fun close ()Lkotlin/jvm/functions/Function1;
 	public fun getAccessToken ()Ljava/lang/String;
-	public final fun getOnRenewed ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnRenewed ()Lkotlin/jvm/functions/Function2;
 	public final fun getRoles ()Ljava/util/Set;
 	public final fun getUserId ()Ljava/lang/Long;
+	public final fun isClosed ()Z
 	public final fun isOpen ()Z
 	public fun renew (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setOnRenewed (Lkotlin/jvm/functions/Function1;)V
+	public final fun setOnRenewed (Lkotlin/jvm/functions/Function2;)V
 	public final fun signIn (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun signOut (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun signOut$default (Lbr/com/wdc/framework/api/session/UserSession;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun signOut (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

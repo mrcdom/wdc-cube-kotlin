@@ -19,6 +19,7 @@ import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
+import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
@@ -70,11 +71,12 @@ class StoreActionsTest {
     @Test
     fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
         val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
-        val user = session.signIn(userName = "admin", password = "admin")!!.user
+        val user = session.signIn(userName = "admin", password = "admin").user
         assertEquals(DBReset.ADMIN_ID, user.id)
         assertEquals("John Smith", user.name, "the sign-in answers the name the user goes by")
         assertEquals(listOf("ADMIN"), user.roles)
-        assertEquals(null, session.signIn(userName = "admin", password = "wrong"))
+        val wrong = assertThrows(ApiException::class.java) { runBlocking { session.signIn(userName = "admin", password = "wrong") } }
+        assertEquals(SessionStructs.Error.INVALID_CREDENTIALS, wrong.error)
     }
 
     @Test

@@ -10,6 +10,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.session.SessionRenew
 import br.com.wdc.framework.api.session.SessionResume
 import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
@@ -23,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlinx.coroutines.test.runTest
 
@@ -54,6 +56,9 @@ class SessionApplicationTest {
         var tokenGood = true
         val calls = ArrayList<String>()
 
+        /** Run as the server takes a sign-out, before it answers. */
+        var onSignOut: () -> Unit = {}
+
         @Suppress("UNCHECKED_CAST")
         override suspend fun <O> run(action: ApiAction<O>): O {
             calls += action::class.simpleName!!
@@ -61,7 +66,13 @@ class SessionApplicationTest {
                 is SessionResume ->
                     if (tokenGood) SessionResume.Outcome(signedIn(), NO_TIME) as O
                     else throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS)
-                is SignOut -> SignOut.Outcome(NO_TIME) as O
+                is SessionRenew -> SessionRenew.Outcome(
+                    SignedIn(RENAMED, "access-2", "refresh-2", "2026-12-26T13:00:00Z"), NO_TIME,
+                ) as O
+                is SignOut -> {
+                    onSignOut()
+                    SignOut.Outcome(NO_TIME) as O
+                }
                 is NotesQuery -> throw ApiException(Api.Error.SESSION_EXPIRED)
                 else -> throw AssertionError("unexpected $action")
             }
@@ -86,6 +97,10 @@ class SessionApplicationTest {
             hooks += "ended $how" + if (user == null) "" else " with a user"
         }
 
+        override fun userRenewed(user: SessionUser) {
+            hooks += "renewed ${user.name} ${user.roles}"
+        }
+
         fun token(): String? = clientPersistentStore().secure().get(TOKEN_KEY)
 
         fun keepToken(token: String) = clientPersistentStore().secure().set(TOKEN_KEY, token)
@@ -94,6 +109,9 @@ class SessionApplicationTest {
     private companion object {
         const val TOKEN_KEY = "auth.token"
         val JDOE = SessionUser(1, "John Doe", listOf("CUSTOMER"))
+
+        /** The same user, as a renewal answers after their name and roles changed. */
+        val RENAMED = SessionUser(1, "Johnny Doe", listOf("CUSTOMER", "MANAGER"))
         val NO_TIME = ApiTiming(Duration.ZERO, Duration.ZERO)
         val ROOT = CubePlace.root("root") { app: App -> Root(app) }
 
@@ -105,7 +123,7 @@ class SessionApplicationTest {
     fun aSignIn_keepsTheUserAndTheToken_andTellsTheApplication() = runTest {
         val app = App(Server())
 
-        app.startSession(signedIn("persistent"))
+        app.startSession(JDOE, "persistent")
 
         assertEquals(JDOE, app.user)
         assertEquals("persistent", app.token())
@@ -157,9 +175,35 @@ class SessionApplicationTest {
     }
 
     @Test
+    fun signingOut_clearsTheScreenBeforeTheServerIsTold() = runTest {
+        val server = Server()
+        val app = App(server)
+        app.keepToken("persistent")
+        app.resumeSession()
+        val seenBySignOut = ArrayList<String>()
+        server.onSignOut = { seenBySignOut += app.hooks.last() + if (app.user == null) "" else " with a user" }
+
+        app.endSession()
+
+        assertEquals(listOf("ended SIGNED_OUT"), seenBySignOut, "the application was told before the server answered")
+    }
+
+    @Test
+    fun aRenewal_handsTheApplicationTheUserItAnswered_nameAndRolesAlike() = runTest {
+        val app = App(Server())
+        app.keepToken("persistent")
+        app.resumeSession()
+
+        assertTrue(app.session.renew("access"))
+
+        assertEquals(RENAMED, app.user)
+        assertEquals(listOf("started John Doe", "renewed Johnny Doe [CUSTOMER, MANAGER]"), app.hooks)
+    }
+
+    @Test
     fun anActionRefusedForTheSession_losesIt_whateverTheWayItIsCalled() = runTest {
         val app = App(Server())
-        app.startSession(signedIn())
+        app.startSession(JDOE, null)
 
         // straight through the application's actions, not through call
         assertFailsWith<ApiException> { app.actions.run(NotesQuery()) }
@@ -172,7 +216,7 @@ class SessionApplicationTest {
     fun aLostSession_endsOnce_andWithoutAUserNothingHappens() = runTest {
         val app = App(Server())
         app.sessionLost()
-        app.startSession(signedIn("persistent"))
+        app.startSession(JDOE, "persistent")
 
         app.sessionLost()
         app.sessionLost()
@@ -185,7 +229,7 @@ class SessionApplicationTest {
     @Test
     fun onceTheApplicationEnded_anUndoneSignIn_keepsWhatTheClientKeeps() = runTest {
         val app = App(Server())
-        app.startSession(signedIn("persistent"))
+        app.startSession(JDOE, "persistent")
 
         app.release()
         app.undoSignIn()
@@ -200,7 +244,7 @@ class SessionApplicationTest {
         val app = App(server)
         app.release()
 
-        app.startSession(signedIn("made-now"))
+        app.startSession(JDOE, "made-now")
         app.releaseSignOut?.join()
 
         assertNull(app.user)

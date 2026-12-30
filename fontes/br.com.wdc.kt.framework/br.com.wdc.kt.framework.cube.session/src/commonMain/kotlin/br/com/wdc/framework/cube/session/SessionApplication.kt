@@ -6,12 +6,12 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.SignOut
 import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubePlace
-import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +30,9 @@ import kotlinx.coroutines.launch
  * hooks: [sessionStarted], [sessionEnded], [userRenewed]. What the application keeps of its user beyond the session's
  * answer it reads with an action of its own, in [sessionStarted].
  *
- * Once the application is released ([release]) its session ends on the server, and a session that opens after that (a
- * sign-in under way) is signed out as it opens; the persistent sign-in the client keeps stays, for the next run.
+ * Once the application is released ([release]) its session is closed and ends on the server, and a session that opens
+ * after that (a sign-in under way) is signed out as it opens, with the persistent sign-in it made; the persistent
+ * sign-in the client keeps stays, for the next run.
  *
  * @param places the application's places, as in [CubeApplication]
  * @param tokenKey the key the persistent token is kept under, in the client's secure persistent storage
@@ -72,7 +73,7 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
 
     /** The session of the application's API: the tokens every action that is not public carries. */
     val session: UserSession = UserSession { runner }.also { session ->
-        session.onRenewed = { runAction { renewed(session) } }
+        session.onRenewed = { renewed -> runAction { renewed(renewed) } }
     }
 
     /** The user signed in; `null` when there is none. */
@@ -86,14 +87,6 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
     private var resumeTried = false
 
     /**
-     * Whether [release] ran, on the host's thread. A session that opens after it is signed out as it opens, with the
-     * persistent sign-in a new sign-in made ([signOutLate]). Otherwise, what the application still does on its way out
-     * touches neither the persistent sign-in nor what the client keeps.
-     */
-    @Volatile
-    private var released = false
-
-    /**
      * The sign-out a [release] started, to wait for before the process ends (a desktop waits for it when its window
      * closes); `null` while the application lives, or if it was released with no session.
      */
@@ -101,17 +94,16 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
         private set
 
     /**
-     * The application is gone for good: its session ends on the server too, instead of staying good until it expires.
-     * The persistent sign-in stays: it is kept on the client, which opens a new session with it on the next run. The
-     * sign-out starts here, off this application's actions, which end with it ([releaseSignOutScope]), and the
-     * presenters are released at once; a host that ends the process waits for it ([releaseSignOut]). Once: a second
-     * call only releases what is left.
+     * The application is gone for good: its session is closed ([UserSession.close]), and ends on the server too,
+     * instead of staying good until it expires. The persistent sign-in stays: it is kept on the client, which opens a
+     * new session with it on the next run. The session is closed first, so that what the application still does on
+     * its way out touches neither the persistent sign-in nor what the client keeps; the sign-out on the server starts
+     * here, off this application's actions, which end with it ([releaseSignOutScope]), and the presenters are released
+     * at once; a host that ends the process waits for it ([releaseSignOut]). Once: a second call only releases what
+     * is left.
      */
     override fun release() {
-        if (!released) {
-            released = true
-            if (session.isOpen) releaseSignOut = releaseSignOutScope().launch { session.signOut() }
-        }
+        session.close()?.let { signOut -> releaseSignOut = releaseSignOutScope().launch { signOut() } }
         super.release()
     }
 
@@ -125,19 +117,24 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
 
     /**
      * The user signed in ([UserSession.signIn]), or a session was resumed: keeps who it is, and the persistent token,
-     * when there is one, for the next runs; then [sessionStarted]. After the release, it keeps nothing ([signOutLate]).
+     * when there is one, for the next runs; then [sessionStarted]. Once the application was released, it keeps
+     * nothing, and the persistent sign-in of [persistentToken] ends on the server ([endLate]).
+     *
+     * @param user who signed in, as the session's start says ([SignedIn.user])
+     * @param persistentToken the token of the persistent sign-in a new sign-in made ([SignedIn.persistentToken]);
+     *   `null` for a resume, which keeps the one it resumed with
      */
-    open suspend fun startSession(signedIn: SignedIn) {
-        if (released) return signOutLate(signedIn)
-        signedIn.persistentToken?.let { tokenStore.set(tokenKey, it) }
-        user = signedIn.user
-        sessionStarted(signedIn.user)
+    open suspend fun startSession(user: SessionUser, persistentToken: String?) {
+        if (session.isClosed) return endLate(persistentToken)
+        persistentToken?.let { tokenStore.set(tokenKey, it) }
+        this.user = user
+        sessionStarted(user)
         // released meanwhile, on the host's thread, before this was kept: no one is left to keep it either
-        if (released) {
-            user = null
-            tokenStore.remove(tokenKey)
+        if (session.isClosed) {
+            this.user = null
+            if (persistentToken != null) tokenStore.remove(tokenKey)
             sessionEnded(SessionEnd.UNDONE)
-            signOutLate(signedIn)
+            endLate(persistentToken)
         }
     }
 
@@ -152,7 +149,7 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
         resumeTried = true
         val token = tokenStore.get(tokenKey)
         if (token.isNullOrBlank()) return
-        val signedIn = try {
+        val resumed = try {
             session.resume(token)
         } catch (e: CancellationException) {
             throw e
@@ -160,39 +157,42 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
             LOG.warn("The session could not be resumed: {}", e.message)
             return
         }
-        if (signedIn == null) {
+        if (resumed == null) {
             LOG.info("The persistent token is no longer good")
             tokenStore.remove(tokenKey)
             return
         }
-        startSession(signedIn)
-        LOG.info("Session resumed for user: {}", signedIn.user.id)
+        startSession(resumed, null)
+        LOG.info("Session resumed for user: {}", resumed.id)
     }
 
     /**
-     * Undoes a sign-in whose first screen could not open: the server ends the session and the persistent sign-in, and
-     * the user is forgotten here and between runs; then [sessionEnded]. Once the application was released, only its
-     * session ends, and the persistent sign-in stays, for the next run.
+     * Undoes a sign-in whose first screen could not open: the user is forgotten, then [sessionEnded], then the server
+     * ends the session and the persistent sign-in, and the client forgets its token. Once the application was
+     * released, the session ended with it: the user is only forgotten, the application is told nothing (it has no
+     * presenters left to hear it), and what the client keeps stays, for the next run.
      */
     suspend fun undoSignIn() {
-        if (released) return session.signOut()
+        user = null
+        if (session.isClosed) return
         try {
-            session.signOut(tokenStore.get(tokenKey))
-        } finally {
-            forgetUser()
             sessionEnded(SessionEnd.UNDONE)
+        } finally {
+            forgetPersistentSignIn()
         }
     }
 
     /**
-     * The user signs out: the server ends the session and the persistent sign-in, the client forgets its token, and
-     * the user is forgotten; then [sessionEnded].
+     * The user signs out: the user is forgotten, then [sessionEnded], so the screen never waits for a server that may
+     * not answer; then the server ends the session and the persistent sign-in, and the client forgets its token.
      */
     suspend fun endSession() {
-        session.signOut(tokenStore.get(tokenKey))
         user = null
-        tokenStore.remove(tokenKey)
-        sessionEnded(SessionEnd.SIGNED_OUT)
+        try {
+            sessionEnded(SessionEnd.SIGNED_OUT)
+        } finally {
+            forgetPersistentSignIn()
+        }
     }
 
     /**
@@ -203,13 +203,12 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      */
     suspend fun sessionLost() {
         val lost = user
-        if (lost == null || released) return
+        if (lost == null || session.isClosed) return
         LOG.info("The session of user {} was lost", lost.id)
-        // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
-        val persistentToken = tokenStore.get(tokenKey)
-        forgetUser()
+        user = null
         try {
-            if (persistentToken != null) session.signOut(persistentToken)
+            // the persistent sign-in goes with it on the server too: forgotten here, it must not stay good there
+            forgetPersistentSignIn()
         } finally {
             sessionEnded(SessionEnd.LOST)
         }
@@ -224,6 +223,16 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      */
     suspend fun <O, R> call(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O =
         actions.run(action, progress)
+
+    /**
+     * Whether [caught] is the refusal of a session the server ended (`api.SESSION_EXPIRED`, the first [ApiException]
+     * among its causes), already lost here: [actions] loses the session ([sessionLost]) before such a refusal reaches
+     * its caller. For [alertUnexpectedError], which then shows nothing else: the user is on the way to the login.
+     */
+    protected fun endedTheSession(caught: Throwable): Boolean {
+        val refused = generateSequence(caught) { it.cause }.filterIsInstance<ApiException>().firstOrNull()
+        return refused?.error == Api.Error.SESSION_EXPIRED && user == null
+    }
 
     private suspend fun <O> guarded(action: ApiAction<O>, run: suspend () -> O): O = try {
         run()
@@ -245,37 +254,48 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
     protected open fun sessionEnded(how: SessionEnd) {}
 
     /**
-     * A renewal of the session answered [user], the one signed in, with the roles they hold now: in a turn of the
-     * application's actions, after [SessionApplication.user] took it. Nothing unless overridden.
+     * A renewal of the session answered [user], the one signed in, with the name and the roles they have now: in a
+     * turn of the application's actions, after [SessionApplication.user] took it. Nothing unless overridden.
      */
     protected open fun userRenewed(user: SessionUser) {}
 
     // :: Internals
 
-    /** Only when it is the signed-in user's: a session replaced meanwhile (another user's sign-in) does not touch it. */
-    private fun renewed(session: UserSession) {
+    /**
+     * The user a renewal answered becomes the application's, only when it is the signed-in user: a session replaced
+     * meanwhile (another user's sign-in) does not touch it.
+     */
+    private fun renewed(renewed: SessionUser) {
         val current = user ?: return
-        if (current.id != session.userId) return
-        val renewed = current.copy(roles = session.roles.sorted())
+        if (current.id != renewed.id) return
         user = renewed
         userRenewed(renewed)
     }
 
-    /**
-     * A session that opened after the application was released: nothing will use it, and no client is left to keep
-     * the persistent sign-in it made, so both end. Only a new sign-in makes one; a resume makes none, and the client
-     * keeps the token it resumed with.
-     */
-    private fun signOutLate(signedIn: SignedIn) {
-        val madeNow = signedIn.persistentToken
-        releaseSignOut = releaseSignOutScope().launch { session.signOut(madeNow) }
+    /** Forgets the persistent token here, and ends the session with it on the server ([UserSession.signOut]). */
+    private suspend fun forgetPersistentSignIn() {
+        tokenStore.remove(tokenKey)
+        session.signOut()
     }
 
-    /** Forgets who is signed in, the session and the persistent token. */
-    private fun forgetUser() {
-        user = null
-        session.clear()
-        tokenStore.remove(tokenKey)
+    /**
+     * A session that started after the application was released: the session ended with it, and no client is left to
+     * keep the persistent sign-in a new sign-in made ([persistentToken]), so it ends on the server too, after the
+     * sign-out the release started. A resume makes none, and the client keeps the token it resumed with.
+     */
+    private fun endLate(persistentToken: String?) {
+        if (persistentToken == null) return
+        val before = releaseSignOut
+        releaseSignOut = releaseSignOutScope().launch {
+            before?.join()
+            try {
+                runner.run(SignOut(null, persistentToken))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (failed: Exception) {
+                LOG.warn("The persistent sign-in could not be ended on the server: {}", failed.message)
+            }
+        }
     }
 
     companion object {

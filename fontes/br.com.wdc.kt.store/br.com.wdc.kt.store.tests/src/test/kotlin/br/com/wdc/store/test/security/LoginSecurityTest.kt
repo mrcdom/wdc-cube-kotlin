@@ -434,7 +434,10 @@ class InProcessLoginThrottleTest {
         try {
             val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
             assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
-            repeat(6) { assertNull(session.signIn(userName = "jdoe", password = "wrong-$it")) }
+            repeat(6) {
+                val wrong = assertFailsWith<ApiException> { session.signIn(userName = "jdoe", password = "wrong-$it") }
+                assertEquals(SessionStructs.Error.INVALID_CREDENTIALS, wrong.error)
+            }
             val e = assertFailsWith<ApiException> { session.signIn(userName = "jdoe", password = "jdoe") }
             assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
             assertNotNull(e.params["seconds"])

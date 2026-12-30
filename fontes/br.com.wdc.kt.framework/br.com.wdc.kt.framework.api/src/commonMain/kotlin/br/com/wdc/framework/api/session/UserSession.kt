@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.sync.Mutex
@@ -18,8 +19,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * It signs in ([signIn], SCRAM-SHA-256: the password never leaves this process, and the server must prove it holds
  * the user's verifier), starts again from a token kept between runs ([resume]), renews the access token when an
- * action refuses it ([renew]) and ends ([signOut]). The session's actions are public: they go on [actions] without a
- * token.
+ * action refuses it ([renew]), telling its application the user the renewal answered, and ends ([signOut], or with
+ * its application, [close]). The session's actions are public: they go on [actions] without a token.
  */
 class UserSession(private val actions: () -> ActionRunner) : ApiSession {
 
@@ -29,13 +30,17 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
         private set
 
     /**
-     * Told after each renewal that took, outside the renewal's lock: the roles it brought ([roles]) are the user's now,
-     * for the screens to offer what they allow.
+     * Told the user each renewal that took answered, outside the renewal's lock: the application takes them as its
+     * user, whose name and roles may have changed.
      */
-    var onRenewed: (suspend () -> Unit)? = null
+    var onRenewed: (suspend (SessionUser) -> Unit)? = null
 
     @Volatile
     private var refreshToken: String? = null
+
+    /** The persistent token the session started with, when the client keeps the user signed in: a sign-out ends it. */
+    @Volatile
+    private var persistentToken: String? = null
 
     /**
      * The names of the user's roles, as the server said at the sign-in or at the last renewal: a renewal brings the
@@ -50,6 +55,14 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
     var userId: Long? = null
         private set
 
+    /**
+     * Whether its application ended ([close]): from then on the session neither starts nor signs out, and a sign-in
+     * that finishes later is ended at once.
+     */
+    @Volatile
+    var isClosed: Boolean = false
+        private set
+
     /** One renewal at a time: the server replaces the refresh token on each, so a second with the same would be refused. */
     private val renewing = Mutex()
 
@@ -57,13 +70,16 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
     val isOpen: Boolean get() = refreshToken != null
 
     /**
-     * Signs [userName] in. `null` when the user or the password is wrong, or no user is named; too many failures for the user make it wait
-     * ([ApiException] `api.TOO_MANY_REQUESTS`). [IllegalStateException] when the server could not prove it holds the
-     * user's credentials (the session it opened is ended at once).
+     * Signs [userName] in, and returns the session's start: the user, and the token that remembers the sign-in. A
+     * blank name is the caller's to refuse, before it asks the server.
+     *
+     * @throws ApiException `session.INVALID_CREDENTIALS` when the user or the password is wrong; `api.TOO_MANY_REQUESTS`
+     *   when the user failed too often and must wait
+     * @throws IllegalStateException when the server could not prove it holds the user's credentials, or when the
+     *   session was closed ([close]) before the sign-in finished: either way the session the server opened, and its
+     *   persistent sign-in, are ended at once
      */
-    suspend fun signIn(userName: String, password: String): SignedIn? {
-        // nobody is named so: the server would refuse the request itself (`api.INVALID_INPUT`)
-        if (userName.isBlank()) return null
+    suspend fun signIn(userName: String, password: String): SignedIn {
         val challenge = actions().run(SignInChallenge(userName)).challenge
         val response = Scram.current().respond(
             userName = userName,
@@ -72,31 +88,40 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
             saltBase64 = challenge.salt,
             iterations = challenge.iterations,
         )
-        val signedIn = try {
-            actions().run(SignIn(SignIn.Credentials(userName, response.proof, challenge.nonce))).signedIn
-        } catch (refused: ApiException) {
-            if (refused.error == SessionStructs.Error.INVALID_CREDENTIALS) return null
-            throw refused
-        }
+        val signedIn = actions().run(SignIn(SignIn.Credentials(userName, response.proof, challenge.nonce))).signedIn
         if (!response.serverIsAuthentic(signedIn.serverSignature.orEmpty())) {
             // the persistent sign-in it made too: the client throws it away with the rest
             quietlySignOut(signedIn.refreshToken, signedIn.persistentToken)
             throw IllegalStateException("The server could not prove it holds the user's credentials")
         }
-        start(signedIn)
+        if (!start(signedIn, signedIn.persistentToken)) {
+            // no client is left to keep its persistent token: it goes with the session
+            quietlySignOut(signedIn.refreshToken, signedIn.persistentToken)
+            throw IllegalStateException(CLOSED)
+        }
         return signedIn
     }
 
-    /** Starts the session with the persistent token of an earlier sign-in; `null` when the token is no longer good. */
-    suspend fun resume(persistentToken: String): SignedIn? {
+    /**
+     * Starts the session with the persistent token of an earlier sign-in, and returns its user; `null` when the token
+     * is no longer good.
+     *
+     * @throws IllegalStateException when the session was closed ([close]) before the resume finished: the session
+     *   the server opened is ended at once, and the persistent sign-in stays, for the client that keeps its token
+     */
+    suspend fun resume(persistentToken: String): SessionUser? {
         val signedIn = try {
             actions().run(SessionResume(persistentToken)).signedIn
         } catch (refused: ApiException) {
             if (refused.error == SessionStructs.Error.INVALID_CREDENTIALS) return null
             throw refused
         }
-        start(signedIn)
-        return signedIn
+        if (!start(signedIn, persistentToken)) {
+            // the client still keeps its token: only the session ends
+            quietlySignOut(signedIn.refreshToken, null)
+            throw IllegalStateException(CLOSED)
+        }
+        return signedIn.user
     }
 
     /**
@@ -107,13 +132,16 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
      * with what there is now.
      */
     override suspend fun renew(refused: String): Boolean {
-        var renewedHere = false
-        val renewed = renewing.withLock { renewLocked(refused).also { renewedHere = it == RENEWED } } != ENDED
-        if (renewedHere) onRenewed?.invoke()
-        return renewed
+        var renewedFor: SessionUser? = null
+        val renewed = renewing.withLock {
+            renewLocked(refused) { renewedFor = it }
+        }
+        renewedFor?.let { user -> onRenewed?.invoke(user) }
+        return renewed != ENDED
     }
 
-    private suspend fun renewLocked(refused: String): Int {
+    private suspend fun renewLocked(refused: String, renewedFor: (SessionUser) -> Unit): Int {
+        if (isClosed) return ENDED
         val current = accessToken
         if (current != null && current != refused) return ALREADY
         val refresh = refreshToken ?: return ENDED
@@ -122,43 +150,93 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
         } catch (failed: ApiException) {
             if (failed.error == SessionStructs.Error.INVALID_CREDENTIALS || failed.error == Api.Error.SESSION_EXPIRED) {
                 if (refresh != refreshToken) return ALREADY
-                clear()
+                end()
                 return ENDED
             }
             throw failed
         }
+        if (isClosed) {
+            // closed while it renewed: no one uses the session it renewed
+            quietlySignOut(renewed.refreshToken, null)
+            return ENDED
+        }
         if (refresh != refreshToken) return ALREADY
-        start(renewed)
+        if (!start(renewed, persistentToken)) {
+            quietlySignOut(renewed.refreshToken, null)
+            return ENDED
+        }
+        renewedFor(renewed.user)
         return RENEWED
     }
 
     /**
-     * Ends the session and the persistent sign-in of [persistentToken], here and on the server; a server that cannot be
-     * reached leaves them to expire there. After a renewal under way, so that the session it renewed is the one ended.
+     * Ends the session, here and on the server, and the persistent sign-in it started with: a copy of its token kept
+     * elsewhere signs no one in afterwards. A server that cannot be reached leaves them to expire there. After a
+     * renewal under way, so that the session it renewed is the one ended. Once the session was closed ([close]) it
+     * does nothing: the persistent sign-in stays, for the client that keeps it.
      */
-    suspend fun signOut(persistentToken: String? = null) {
+    suspend fun signOut() {
+        if (isClosed) return
+        var persistent: String? = null
         val refresh = renewing.withLock {
-            refreshToken.also { clear() }
+            if (isClosed) return
+            persistent = persistentToken
+            refreshToken.also { forget() }
         }
-        if (refresh != null || persistentToken != null) quietlySignOut(refresh, persistentToken)
+        if (refresh != null || persistent != null) quietlySignOut(refresh, persistent)
     }
 
-    /** Forgets the session here only: for one the server already ended. */
-    fun clear() {
+    /**
+     * Closes the session when its application ends: it is forgotten here at once, and from then on it neither starts
+     * nor signs out. Returns the sign-out of its session on the server, for the caller to run where it outlives the
+     * application; `null` when no session was open. The persistent sign-in it started with stays, for the client that
+     * keeps its token to sign in with it again. A sign-in still on its way is ended when it comes ([signIn]).
+     * Once: a second call does nothing.
+     */
+    fun close(): (suspend () -> Unit)? {
+        if (isClosed) return null
+        isClosed = true
+        val refresh = refreshToken
+        forget()
+        return refresh?.let { { quietlySignOut(it, null) } }
+    }
+
+    // :: Internal
+
+    /**
+     * Starts the session; `false`, starting nothing, once it was closed. A [close] at the same time is seen by one of
+     * the two at least: the tokens are written before [isClosed] is read here, and [close] writes it before it reads
+     * them.
+     */
+    private fun start(signedIn: SignedIn, persistent: String?): Boolean {
+        if (isClosed) return false
+        accessToken = signedIn.accessToken
+        refreshToken = signedIn.refreshToken
+        persistentToken = persistent
+        roles = signedIn.user.roles.toSet()
+        userId = signedIn.user.id
+        if (isClosed) {
+            forget()
+            return false
+        }
+        return true
+    }
+
+    /** The server ended the session: what it carries is forgotten, and the persistent sign-in stays, for a sign-out. */
+    private fun end() {
         accessToken = null
         refreshToken = null
         roles = emptySet()
         userId = null
     }
 
-    private fun start(signedIn: SignedIn) {
-        accessToken = signedIn.accessToken
-        refreshToken = signedIn.refreshToken
-        roles = signedIn.user.roles.toSet()
-        userId = signedIn.user.id
+    /** Forgets everything here, the persistent token included. */
+    private fun forget() {
+        end()
+        persistentToken = null
     }
 
-    private suspend fun quietlySignOut(refresh: String?, persistentToken: String? = null) {
+    private suspend fun quietlySignOut(refresh: String?, persistentToken: String?) {
         try {
             actions().run(SignOut(refresh, persistentToken))
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
@@ -170,6 +248,8 @@ class UserSession(private val actions: () -> ActionRunner) : ApiSession {
 
     private companion object {
         val LOG = Log.getLogger("UserSession")
+
+        const val CLOSED = "The application was released: the session was not started"
 
         /** What a renewal came to: the token renewed here, already replaced meanwhile, or the session over. */
         const val RENEWED = 0

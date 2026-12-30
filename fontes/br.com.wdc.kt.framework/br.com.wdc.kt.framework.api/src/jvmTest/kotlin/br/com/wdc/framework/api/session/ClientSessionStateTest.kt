@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
@@ -16,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -87,25 +89,19 @@ class ClientSessionStateTest {
     }
 
     @Test
-    fun aRefusedProof_isNoSignIn_andHavingToWait_isToldAsSuch() = runBlocking {
+    fun aRefusedProof_isARefusalWithItsCode_andHavingToWait_isToldAsSuch() = runBlocking {
         val server = ScriptedServer()
         val session = UserSession { server }
 
         server.answer = scripted { throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS) }
-        assertNull(session.signIn("jdoe", "wrong"))
+        val wrong = assertFailsWith<ApiException> { session.signIn("jdoe", "wrong") }
+        assertEquals(SessionStructs.Error.INVALID_CREDENTIALS, wrong.error)
         assertFalse(session.isOpen)
 
         server.answer = { throw ApiException(Api.Error.TOO_MANY_REQUESTS, "Wait", mapOf("seconds" to "30")) }
         val wait = assertFailsWith<ApiException> { session.signIn("jdoe", "jdoe") }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, wait.error)
         assertEquals("30", wait.params["seconds"])
-    }
-
-    @Test
-    fun nobodyNamed_isNoSignIn_andNothingIsAsked() = runBlocking {
-        val server = ScriptedServer()
-        assertNull(UserSession { server }.signIn("  ", "x"))
-        assertEquals(emptyList(), server.calls)
     }
 
     @Test
@@ -118,7 +114,7 @@ class ClientSessionStateTest {
         assertFalse(session.isOpen)
 
         server.answer = { SessionResume.Outcome(signedIn(), NO_TIME) }
-        assertEquals(2L, session.resume("good-token")!!.user.id)
+        assertEquals(2L, session.resume("good-token")!!.id)
         assertEquals("access-1", session.accessToken)
     }
 
@@ -132,8 +128,64 @@ class ClientSessionStateTest {
         server.answer = { throw ApiException(Api.Error.UNAVAILABLE) }
         session.signOut()
 
-        assertEquals("refresh-1", (server.calls.last() as SignOut).refreshToken)
+        val signOut = server.calls.last() as SignOut
+        assertEquals("refresh-1", signOut.refreshToken)
+        assertEquals("token", signOut.persistentToken, "the persistent sign-in it started with ends too")
         assertFalse(session.isOpen)
         assertNull(session.accessToken)
+    }
+
+    @Test
+    fun aClosedSession_isForgottenAtOnce_andItsSignOutLeavesThePersistentSignIn() = runBlocking {
+        val server = ScriptedServer()
+        val session = UserSession { server }
+        server.answer = { action -> if (action is SignOut) SignOut.Outcome(NO_TIME) else SessionResume.Outcome(signedIn(), NO_TIME) }
+        session.resume("token")
+
+        val signOut = assertNotNull(session.close(), "a session was open")
+        assertTrue(session.isClosed)
+        assertFalse(session.isOpen)
+        assertNull(session.accessToken)
+        assertEquals(listOf("SessionResume"), server.calls.map { it::class.simpleName }, "nothing is asked yet")
+
+        signOut()
+        assertEquals(SignOut("refresh-1", null), server.calls.last(), "only the session ends")
+
+        session.signOut()
+        assertNull(session.close(), "once")
+        assertEquals(2, server.calls.size, "a closed session signs nothing out")
+    }
+
+    @Test
+    fun aSignInThatFinishesOnAClosedSession_isEndedAtOnce_withThePersistentSignInItMade() = runBlocking {
+        val server = ScriptedServer()
+        val session = UserSession { server }
+        // the server holds jdoe's verifier: it signs as the client expects
+        val signature = Scram.current().respond("jdoe", "jdoe", CHALLENGE.challenge.nonce, CHALLENGE.challenge.salt, 4096)
+            .expectedServerSignature
+        server.answer = scripted {
+            // the application ends while the server answers
+            assertNull(session.close(), "no session yet")
+            SignIn.Outcome(signedIn(serverSignature = signature).copy(persistentToken = "made-now"), NO_TIME)
+        }
+
+        val failed = assertFailsWith<IllegalStateException> { session.signIn("jdoe", "jdoe") }
+
+        assertTrue("released" in failed.message.orEmpty(), "the server proved itself: the closed session refused it")
+        assertFalse(session.isOpen)
+        assertEquals(SignOut("refresh-1", "made-now"), server.calls.last())
+    }
+
+    @Test
+    fun aResumeThatFinishesOnAClosedSession_endsOnlyTheSession() = runBlocking {
+        val server = ScriptedServer()
+        val session = UserSession { server }
+        session.close()
+        server.answer = { action -> if (action is SignOut) SignOut.Outcome(NO_TIME) else SessionResume.Outcome(signedIn(), NO_TIME) }
+
+        assertFailsWith<IllegalStateException> { session.resume("token") }
+
+        assertFalse(session.isOpen)
+        assertEquals(SignOut("refresh-1", null), server.calls.last(), "the client keeps its token, which stays good")
     }
 }

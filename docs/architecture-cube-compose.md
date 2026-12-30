@@ -249,10 +249,10 @@ sequenceDiagram
     SCH->>CR: snapshot change → recomposition
     Note over View: Renders: spinner + disabled fields
 
-    P->>API: app.signIn(userName, password) — the session's actions, SCRAM over /api/auth
+    P->>API: app.session.signIn(userName, password) — the session's actions, SCRAM over /api/auth
     API-->>P: SignedIn: the user (id, name, roles) and the session's tokens
 
-    P->>P: app.startSession(signedIn), then HomeKeys(app).flip()
+    P->>P: app.startSession(signedIn.user, signedIn.persistentToken), then HomeKeys(app).flip()
     P->>S: scope.loading = false
     Note over P: CubeNavigation commit → HomePresenter created,<br/>LoginPresenter released
     Note over View: RootScope.content = HomeScope → RenderSlot draws HomeView.<br/>LoginView leaves the composition and takes its updater back
@@ -525,7 +525,7 @@ fun MainViewController(baseUrl: String): UIViewController {
 
 The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`UserSession`, `StoreApplication.session`), the same way on every platform:
 
-- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `UserSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`UserSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StorageKeys.AUTH_TOKEN`), to resume the session on the next run;
+- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `UserSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal hands the user as they are now, name and roles, to the application, which takes them as its user (`UserSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StorageKeys.AUTH_TOKEN`), to resume the session on the next run;
 - **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`StoreApplication.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.signin.sessionEnded`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
@@ -596,21 +596,21 @@ stateDiagram-v2
 ```kotlin
 private suspend fun onEnter(userName: String?, password: String) {
     scope.userName = userName
+    if (userName.isNullOrBlank()) return alertUserOrPasswordNotRecognize()  // nobody named: the server is not asked
     scope.loading = true  // → UI shows spinner (the view is the scope's updater)
 
     try {
-        val signedIn = app.signIn(userName = userName ?: "", password = password)
+        val signedIn = app.session.signIn(userName = userName, password = password)
         scope.loading = false
-
-        if (signedIn != null) {
-            app.startSession(signedIn)
-            HomeKeys(app).flip()
-        } else {
+        app.startSession(signedIn.user, signedIn.persistentToken)
+        HomeKeys(app).flip()
+    } catch (caught: ApiException) {
+        scope.loading = false
+        if (caught.error == SessionStructs.Error.INVALID_CREDENTIALS) {
             alertUserOrPasswordNotRecognize()  // scope.error = ScopeError(1, Message.errorSigninUnrecognized())
+        } else {
+            alertConnectionError(caught)  // scope.error = ScopeError(5, Message.errorConnection())
         }
-    } catch (caught: Exception) {
-        scope.loading = false
-        alertConnectionError(caught)  // scope.error = ScopeError(5, Message.errorConnection())
     }
 }
 ```

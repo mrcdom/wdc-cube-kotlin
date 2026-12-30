@@ -41,7 +41,7 @@ class CheckoutTransactionTest {
     private fun product(id: Long, price: Double) = ProductInfo(id = id, name = "p$id", price = price)
 
     /** The app of a signed-in jdoe: its checkout is the server's action, run here for him. */
-    private fun jdoe() = StoreApplicationMock().apply { runBlocking { startSession(session.signIn("jdoe", "jdoe")!!) } }
+    private fun jdoe() = StoreApplicationMock().apply { runBlocking { session.signIn("jdoe", "jdoe").let { startSession(it.user, it.persistentToken) } } }
 
     private suspend fun purchases() = env.purchaseRepo.count(PurchaseCriteria())
 

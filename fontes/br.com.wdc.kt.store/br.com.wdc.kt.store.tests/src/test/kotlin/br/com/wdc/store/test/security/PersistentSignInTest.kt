@@ -142,7 +142,7 @@ class PersistentSignInTest {
         server.complete(Unit)
         entering.join()
 
-        assertNotNull(app.releaseSignOut, "the session that opened after the release").join()
+        assertNull(app.releaseSignOut, "the sign-in ended the session it opened itself, before it failed")
         assertNull(app.subject, "no one is signed in on the released application")
         assertNull(login.scope.error, "and the login reports no failure")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
@@ -162,7 +162,7 @@ class PersistentSignInTest {
         nextRun.release()
         nextRun.resumeSession()
 
-        assertNotNull(nextRun.releaseSignOut, "the session that opened after the release").join()
+        assertNull(nextRun.releaseSignOut, "the resume ended the session it opened itself, before it failed")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(1, persistentSignInsOfJdoe(), "the persistent sign-in stays")
         assertEquals(token, persistentStore.get(StorageKeys.AUTH_TOKEN))

@@ -4,6 +4,7 @@ public abstract class br/com/wdc/framework/cube/session/SessionApplication : br/
 	public final fun call (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun call (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun endSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected final fun endedTheSession (Ljava/lang/Throwable;)Z
 	public final fun getActions ()Lbr/com/wdc/framework/api/ActionRunner;
 	public final fun getReleaseSignOut ()Lkotlinx/coroutines/Job;
 	protected abstract fun getRunner ()Lbr/com/wdc/framework/api/ActionRunner;
@@ -15,7 +16,7 @@ public abstract class br/com/wdc/framework/cube/session/SessionApplication : br/
 	protected fun sessionEnded (Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;)V
 	public final fun sessionLost (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected fun sessionStarted (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun startSession (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun startSession (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun undoSignIn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected fun userRenewed (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;)V
 }

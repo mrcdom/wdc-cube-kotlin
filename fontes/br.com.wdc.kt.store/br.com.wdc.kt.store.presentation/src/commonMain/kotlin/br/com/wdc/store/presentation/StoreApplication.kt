@@ -1,6 +1,5 @@
 package br.com.wdc.store.presentation
 
-import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
@@ -110,10 +109,10 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
     /**
      * Logs the failure with its stack trace and shows the user only what failed and the cause's message. A call
      * refused because the session was lost is not shown: the user is already on the way to the login
-     * ([sessionLost]).
+     * ([sessionLost], [endedTheSession]).
      */
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
-        if (e is ApiException && e.error == Api.Error.SESSION_EXPIRED && subject == null) {
+        if (endedTheSession(e)) {
             logger.info("{}: the session was lost", message)
             return
         }
@@ -265,11 +264,14 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
     }
 
     /**
-     * A renewal brought the roles the user has now: the screens offer what they allow, as a change of the state, only
-     * when it is the subject's.
+     * A renewal brought the user as they are now, their name and their roles: the screens greet them so and offer
+     * what the roles allow, only when it is the subject's.
      */
     override fun userRenewed(user: SessionUser) {
-        subject?.takeIf { it.id == user.id }?.roles = user.roles.toSet()
+        subject?.takeIf { it.id == user.id }?.let {
+            it.nickName = user.name
+            it.roles = user.roles.toSet()
+        }
     }
 
     private suspend fun goToLoginExpired() {

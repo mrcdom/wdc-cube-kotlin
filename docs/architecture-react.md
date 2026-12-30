@@ -168,7 +168,7 @@ sequenceDiagram
     participant Flush as RemoteApplicationSupport (flushDirtyViews)
     Note over Flush: flushed at once (flushSoon, ≥ 16 ms apart), while the events run:<br/>the loading goes out, under the last request answered
     Flush-->>Browser: scope with loading: true
-    Presenter->>Repo: app.signIn(user, pass)
+    Presenter->>Repo: app.session.signIn(user, pass)
     Note over Repo: SCRAM exchange in the same JVM<br/>no network round trip
     Repo-->>Presenter: SignedIn
     Presenter->>ViewImpl: update() via markDirty (the scope asks)
@@ -604,11 +604,11 @@ sequenceDiagram
     Disp->>LView: submit(eventCode=1, formData)
     LView->>LPres: scope.dispatch(1, formData) → onEnter(userName, app.decipherClientValue(AES))<br/>scope.userName = admin
 
-    LPres->>URepo: app.signIn(admin, password)
+    LPres->>URepo: app.session.signIn(admin, password)
     Note over URepo: SCRAM exchange in the same JVM<br/>no intermediate REST; the session it opens is the app's
     URepo-->>LPres: SignedIn (user, tokens)
 
-    LPres->>LPres: app.startSession(signedIn)
+    LPres->>LPres: app.startSession(signedIn.user, signedIn.persistentToken)
     LPres->>LPres: HomeKeys(app).flip()
 
     Note over LPres: Creates HomePresenter, whose panels are segments of HomeScope;<br/>once the navigation is accepted, the products load off the turn<br/>(a Delivery: actions.run(ProductListQuery()), an action run in process on Dispatchers.IO)<br/>and come in a later turn of their own

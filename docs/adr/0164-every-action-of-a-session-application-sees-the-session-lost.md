@@ -1,7 +1,7 @@
 # 0164. Every action of a session application sees the session lost
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) (where the session is lost) and closes three gaps of its sign-in.
+- **Status:** Accepted. Amends [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) (where the session is lost) and closes three gaps of its sign-in. Amended by [0172](0172-the-client-session-keeps-its-token-and-knows-it-is-closed.md): the session keeps its token and knows it is closed.
 
 ## Context
 

@@ -321,18 +321,22 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
     // the password is the event's argument: no scope ever holds it
     private suspend fun onEnter(userName: String?, password: String) {
         scope.userName = userName
+        // nobody named: refused here, the server is not asked; a code and a key, which the view translates
+        if (userName.isNullOrBlank()) return run { scope.error = ScopeError(1, Message.errorSigninUnrecognized()) }
         scope.loading = true
 
         // the sign-in: the session's actions (SCRAM-SHA-256); the answer carries who the user is
-        val signedIn = app.signIn(userName = userName ?: "", password = password)
-        scope.loading = false
-
-        if (signedIn != null) {
-            app.startSession(signedIn) // the user; the persistent token, kept between runs
-            HomeKeys(app).flip()
-        } else {
-            scope.error = ScopeError(1, Message.errorSigninUnrecognized()) // a code and a key; the view translates it
+        val signedIn = try {
+            app.session.signIn(userName = userName, password = password)
+        } catch (refused: ApiException) {
+            scope.loading = false
+            // a wrong user or password is a refusal with its code
+            if (refused.error == SessionStructs.Error.INVALID_CREDENTIALS) scope.error = ScopeError(1, Message.errorSigninUnrecognized())
+            return
         }
+        scope.loading = false
+        app.startSession(signedIn.user, signedIn.persistentToken) // the user; the persistent token, kept between runs
+        HomeKeys(app).flip()
     }
 }
 ```
@@ -588,12 +592,12 @@ sequenceDiagram
     LP->>LP: scope.loading = true (the scope asks for the repaint)
     Note over LV: Recomposes: spinner + disabled fields
 
-    LP->>LS: app.signIn(admin, ***) → session.signIn
+    LP->>LS: app.session.signIn(admin, ***)
     LS->>API: POST /api/auth/challenge, POST /api/auth/login (SCRAM-SHA-256)
     API-->>LS: SignedIn: user (id, name, roles) + tokens + server signature (checked)
     LS-->>LP: SignedIn
 
-    LP->>LP: app.startSession(signedIn): the subject, the persistent token
+    LP->>LP: app.startSession(signedIn.user, signedIn.persistentToken): the subject, the persistent token
 
     LP->>Keys: HomeKeys(app).flip()
     Keys->>Nav: app.flip(HOME): steps ROOT, RESTRICTED, HOME (its path)

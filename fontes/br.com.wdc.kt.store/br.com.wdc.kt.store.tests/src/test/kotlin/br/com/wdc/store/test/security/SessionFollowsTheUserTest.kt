@@ -12,6 +12,7 @@ import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
@@ -67,7 +68,7 @@ class SessionFollowsTheUserTest {
         assertEquals(setOf("MANAGER"), rolesOf(renewed.accessToken))
     }
 
-    /** The client learns them too: a renewal brings the roles the screens offer by ([UserSession.roles]). */
+    /** The client learns them too: a renewal brings the roles the screens offer by ([UserSession.roles]), and hands its user on. */
     @Test
     fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
         val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
@@ -76,9 +77,13 @@ class SessionFollowsTheUserTest {
 
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
 
+        var renewedFor: SessionUser? = null
+        session.onRenewed = { renewedFor = it }
+
         assertTrue(session.renew(session.accessToken!!))
         assertEquals(setOf("MANAGER"), session.roles)
-        session.clear()
+        assertEquals(listOf("MANAGER"), renewedFor?.roles, "the application is handed the user the renewal answered")
+        session.signOut()
         assertEquals(emptySet<String>(), session.roles)
     }
 
