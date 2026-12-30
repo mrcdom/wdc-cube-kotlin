@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
@@ -22,6 +23,7 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import org.jooq.Condition
+import org.jooq.Field
 import org.jooq.SortField
 import org.jooq.impl.DSL
 
@@ -36,6 +38,15 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         if (userName != null && (userName.length > LoginKey.MAX_LENGTH || LoginKey.of(userName).length > LoginKey.MAX_LENGTH)) {
             throw InvalidRequestException("The login is longer than ${LoginKey.MAX_LENGTH} characters")
         }
+    }
+
+    /**
+     * The columns a login is written in: the login as it is typed, and its key — which goes wherever the login goes:
+     * it is what keeps the login one user's, and what a sign-in finds.
+     */
+    private fun loginColumns(userName: String?): Map<Field<*>, Any?> {
+        requireLoginThatSignsIn(userName)
+        return mapOf(EN_USER.USERNAME to userName, EN_USER.USERNAME_KEY to userName?.let(LoginKey::of))
     }
 
     override suspend fun insert(bean: User, projection: User?): Boolean {
@@ -54,40 +65,15 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) User() else null
 
-        val step = dsl().update(EN_USER).set(EN_USER.ID, id)
-        var hasChanges = false
-        // what the user's sessions were made with: a change of it ends them
-        var endsSessions = false
-        if (changed(newBean, base, prj) { it.userName }) {
-            requireLoginThatSignsIn(newBean.userName)
-            step.set(EN_USER.USERNAME, newBean.userName)
-            // the key goes wherever the login goes: it is what keeps the login one user's, and what a sign-in finds
-            step.set(EN_USER.USERNAME_KEY, newBean.userName?.let(LoginKey::of))
-            hasChanges = true
-            endsSessions = true
-        }
+        val columns = ChangedColumns(dsl(), EN_USER, newBean, base, prj)
+        val loginChanged = columns.setAll(User::userName, ::loginColumns)
         // no value never clears the password (the column requires one): it is left as it is
-        val password = newBean.password
-        if (password != null && changed(newBean, base, prj) { it.password }) {
-            requireVerifier(password)
-            step.set(EN_USER.PASSWORD, password)
-            hasChanges = true
-            endsSessions = true
-        }
-        if (changed(newBean, base, prj) { it.name }) {
-            step.set(EN_USER.NAME, newBean.name)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.roles }) {
-            step.set(EN_USER.ROLES, newBean.roles)
-            hasChanges = true
-            endsSessions = true
-        }
-        if (!hasChanges) {
-            return false
-        }
-        val updated = step.where(EN_USER.ID.eq(id)).execute() > 0
-        if (updated && endsSessions) endSessionsOf(id)
+        val passwordChanged = columns.setIfNotNull(EN_USER.PASSWORD, User::password) { it.also(::requireVerifier) }
+        columns.set(EN_USER.NAME, User::name)
+        val rolesChanged = columns.set(EN_USER.ROLES, User::roles)
+        val updated = columns.execute(EN_USER.ID.eq(id))
+        // what the user's sessions were made with: a change of it ends them
+        if (updated && (loginChanged || passwordChanged || rolesChanged)) endSessionsOf(id)
         return updated
     }
 

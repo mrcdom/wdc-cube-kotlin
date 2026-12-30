@@ -120,6 +120,19 @@ interface Repository<E, C, K> : ReadOnlyRepository<E, C, K> {
 All four WDC Store entities have a full repository.
 
 - **`update` is partial.** The `projection` says which fields to consider, and a marked field with a null value clears the column. With `oldBean`, only the fields that changed are included. With neither, only fields with a value, as in `insert`: a bean read with a narrow projection and handed back does not erase what it didn't read. To clear a column, mark it in a projection.
+  Each repository writes it with `ChangedColumns` (`framework-jooq`, [ADR 0158](adr/0158-an-update-sets-the-columns-whose-fields-changed.md)), one call per column, and the `UPDATE` goes out only when a column was set; with none, the update answers `false` and sends nothing:
+
+  ```kotlin
+  val columns = ChangedColumns(dsl(), EN_USER, newBean, base, prj)
+  val loginChanged = columns.setAll(User::userName, ::loginColumns)        // the login and its key
+  val passwordChanged = columns.setIfNotNull(EN_USER.PASSWORD, User::password) { it.also(::requireVerifier) }
+  columns.set(EN_USER.NAME, User::name)
+  val rolesChanged = columns.set(EN_USER.ROLES, User::roles)
+  val updated = columns.execute(EN_USER.ID.eq(id))                         // false, and no UPDATE, when none was set
+  if (updated && (loginChanged || passwordChanged || rolesChanged)) endSessionsOf(id)
+  ```
+
+  A field may be derived (a related entity's id), compared by content when it is bytes; a conversion runs only for a column that is set, and never on a `null` (`DataGuard::decimal`, `DataGuard.timestamp`, `ProductDescriptions::sanitized`), so a check it makes checks what is written; each `set` answers whether it set its column, for what the update does after it; `changed(field)` asks the same of a field no column holds, and `put(column, value)` sets one for a rule that reads more than one field (`PurchaseItemRepositoryImpl`: the price, taken from the product when the product or the price changes). The statement goes through the `DataGuard` like any other.
 - **`insert` also accepts a projection.** It says which fields go into the `INSERT`; whatever is left out gets the column default. Without a projection, the fields that have a value go in (null ones are left out). The bean comes back complete: the generated key and whatever the database filled in.
 - **`insertOrUpdate`** inserts when `oldBean` is `null` and updates otherwise — it doesn't query the database to decide. The projection applies to both.
 - **`fetch`**: `0` in `offset` or `limit` means "no skip" and "no limit". Watch the positional order: `fetch(c, 10)` skips ten rows; to limit, name the argument — `fetch(c, limit = 10)`.

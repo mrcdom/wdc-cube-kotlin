@@ -4,6 +4,7 @@ import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.exception.NotFoundException
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
@@ -40,29 +41,13 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Product() else null
 
-        val step = dsl().update(EN_PRODUCT).set(EN_PRODUCT.ID, id)
-        var hasChanges = false
-        if (changed(newBean, base, prj) { it.name }) {
-            step.set(EN_PRODUCT.NAME, newBean.name)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PRODUCT.PRICE, newBean.price?.let(DataGuard::decimal))
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.description }) {
-            step.set(EN_PRODUCT.DESCRIPTION, ProductDescriptions.sanitized(newBean.description))
-            hasChanges = true
-        }
-        val imageWritten = changed(newBean, base, prj) { it.image }
-        if (imageWritten) {
-            step.set(EN_PRODUCT.IMAGE, newBean.image?.takeIf { it.isNotEmpty() }) // an empty image is no image
-            hasChanges = true
-        }
-        if (!hasChanges) {
-            return false
-        }
-        val updated = step.where(EN_PRODUCT.ID.eq(id)).execute() > 0
+        val columns = ChangedColumns(dsl(), EN_PRODUCT, newBean, base, prj)
+        columns.set(EN_PRODUCT.NAME, Product::name)
+        columns.set(EN_PRODUCT.PRICE, Product::price, DataGuard::decimal)
+        columns.set(EN_PRODUCT.DESCRIPTION, Product::description, ProductDescriptions::sanitized)
+        // an empty image is no image
+        val imageWritten = columns.set(EN_PRODUCT.IMAGE, Product::image) { it.takeIf(ByteArray::isNotEmpty) }
+        val updated = columns.execute(EN_PRODUCT.ID.eq(id))
         if (updated && imageWritten) imageChanged(id)
         return updated
     }

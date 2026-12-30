@@ -5,6 +5,7 @@ import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
@@ -101,20 +102,10 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Purchase() else null
 
-        val step = dsl().update(EN_PURCHASE).set(EN_PURCHASE.ID, id)
-        var hasChanges = false
-        if (changed(newBean, base, prj) { it.userId }) {
-            step.set(EN_PURCHASE.USERID, newBean.userId)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.buyDate }) {
-            step.set(EN_PURCHASE.BUYDATE, newBean.buyDate?.let(::toColumn))
-            hasChanges = true
-        }
-        if (!hasChanges) {
-            return false
-        }
-        return step.where(EN_PURCHASE.ID.eq(id)).execute() > 0
+        val columns = ChangedColumns(dsl(), EN_PURCHASE, newBean, base, prj)
+        columns.set(EN_PURCHASE.USERID, Purchase::userId)
+        columns.set(EN_PURCHASE.BUYDATE, Purchase::buyDate, ::toColumn)
+        return columns.execute(EN_PURCHASE.ID.eq(id))
     }
 
     /** Removes the purchases matching the criteria and, before them, their items. */

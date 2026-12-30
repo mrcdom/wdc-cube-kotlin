@@ -33,6 +33,20 @@ public final class br/com/wdc/framework/jooq/AggregateSpec$Order {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/jooq/ChangedColumns {
+	public fun <init> (Lorg/jooq/DSLContext;Lorg/jooq/Table;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
+	public final fun changed (Lkotlin/jvm/functions/Function1;)Z
+	public final fun execute (Lorg/jooq/Condition;)Z
+	public final fun isEmpty ()Z
+	public final fun put (Lorg/jooq/Field;Ljava/lang/Object;)V
+	public final fun put (Lorg/jooq/Field;Lorg/jooq/Field;)V
+	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;)Z
+	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
+	public final fun setAll (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
+	public final fun setIfNotNull (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;)Z
+	public final fun setIfNotNull (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
+}
+
 public final class br/com/wdc/framework/jooq/CriterionTranslator {
 	public static final field INSTANCE Lbr/com/wdc/framework/jooq/CriterionTranslator;
 	public final fun and (Ljava/util/List;)Lorg/jooq/Condition;

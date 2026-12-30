@@ -163,5 +163,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0155](0155-pages-count-from-1-where-a-person-reads-them.md) | Pages count from 1 where a person reads them | Accepted |
 | [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) | A day, a moment and a time travel as ISO text, typed in every client | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) and [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) |
 | [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) | A form's checks run together, and each mark is declared next to its field | Accepted |
+| [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) | An update sets the columns whose fields changed, in a list with no condition per column | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

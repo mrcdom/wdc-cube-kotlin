@@ -2,6 +2,7 @@ package br.com.wdc.store.persistence.repository.purchaseitem
 
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
@@ -33,36 +34,21 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) PurchaseItem() else null
 
-        val step = dsl().update(EN_PURCHASEITEM).set(EN_PURCHASEITEM.ID, id)
-        var hasChanges = false
-        if (changed(newBean, base, prj) { it.purchaseId }) {
-            step.set(EN_PURCHASEITEM.PURCHASEID, newBean.purchaseId)
-            hasChanges = true
-        }
-        val productChanged = changed(newBean, base, prj) { it.productId }
-        if (productChanged) {
-            step.set(EN_PURCHASEITEM.PRODUCTID, newBean.productId)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.amount }) {
-            newBean.amount?.let(::checkAmount)
-            step.set(EN_PURCHASEITEM.AMOUNT, newBean.amount)
-            hasChanges = true
-        }
+        val columns = ChangedColumns(dsl(), EN_PURCHASEITEM, newBean, base, prj)
+        columns.set(EN_PURCHASEITEM.PURCHASEID, PurchaseItem::purchaseId)
+        val productChanged = columns.set(EN_PURCHASEITEM.PRODUCTID, PurchaseItem::productId)
+        columns.set(EN_PURCHASEITEM.AMOUNT, PurchaseItem::amount) { it.also(::checkAmount) }
         // The price is the product's, here too: an update that touches the price or the product takes it from the
         // product the row ends up with, on every path — in process as through the API. The value sent is not used,
         // but it is read: one no column holds is refused.
-        val priceChanged = changed(newBean, base, prj) { it.price }
+        val priceChanged = columns.changed(PurchaseItem::price)
         if (priceChanged) newBean.price?.let(DataGuard::decimal)
         if (productChanged || priceChanged) {
             val productId = if (productChanged) DSL.`val`(newBean.productId) else EN_PURCHASEITEM.PRODUCTID
-            step.set(EN_PURCHASEITEM.PRICE, DSL.field(DSL.select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(productId))))
-            hasChanges = true
+            val price = DSL.select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(productId))
+            columns.put(EN_PURCHASEITEM.PRICE, DSL.field(price))
         }
-        if (!hasChanges) {
-            return false
-        }
-        return step.where(EN_PURCHASEITEM.ID.eq(id)).execute() > 0
+        return columns.execute(EN_PURCHASEITEM.ID.eq(id))
     }
 
     override suspend fun delete(criteria: PurchaseItemCriteria): Int {
