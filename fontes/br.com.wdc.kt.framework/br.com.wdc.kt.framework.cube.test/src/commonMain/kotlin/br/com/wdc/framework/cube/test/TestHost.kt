@@ -40,8 +40,9 @@ import kotlinx.coroutines.launch
  * - The client's storages are in memory: [sessionStore] and [persistentStore], given to a second application to stand
  *   for a page reloaded on the same browser. The client's address is `null` unless the test sets it.
  * - The clock is fixed at [NOW] and the client is [LOCALE], for the application's `clock`, `timeZone` and
- *   `clientLocale`; a test sets others on the application. An application whose actions run in-process passes them
- *   on to its runner, as it would its client's.
+ *   `clientLocale`; a test sets others on the application (`app.setClock(null)` gives back the system's). An
+ *   application whose actions run in-process passes them on to its runner, as it would its client's, the clock
+ *   included (`LocalActionRunner`'s `clock = { clock }`): the presentation and its actions share one "now".
  *
  * Make the host in the application's constructor: the locale is set then, as an action of the application, which
  * runs at once only while no action is in progress (and `clientLocaleChanged` runs before the subclass's own fields

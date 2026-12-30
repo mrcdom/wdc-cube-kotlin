@@ -1,11 +1,15 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.lang.Coded
+import br.com.wdc.framework.commons.lang.IsoText
 import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.util.QueryStringBuilder
 import br.com.wdc.framework.cube.util.QueryStringParser
 import br.com.wdc.framework.cube.util.elementsOf
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /** A parameter that is not a number gives the default, and the log says so. */
 private val logger = Log.getLogger("CubeIntent")
@@ -189,6 +193,50 @@ class CubeIntent {
         return text.split(',').mapNotNull { SortTerm.ofCode(it, fields) }.distinctBy { it.field }.take(max)
     }
 
+    /**
+     * Sets a list's page, counted from 1 as a person counts: the first page, and any before it, takes the parameter
+     * away, so the address of the first page names none.
+     */
+    fun setPageParameter(name: String, page: Int) = setParameter(name, page.takeIf { it > 1 } as Any?)
+
+    /**
+     * The page the parameter holds, counted from 1: 1 when there is none, or a text that is no page (`0`, `-2`, `x`,
+     * `1.5`). A number too large for an [Int] is [Int.MAX_VALUE], a page past any list as `99999999` is: a page past
+     * the list's last is the list's to bring back to its last ([br.com.wdc.framework.commons.util.PageCount.clamp]),
+     * however large. An address is the user's to type.
+     */
+    fun getParameterAsPage(name: String): Int {
+        val digits = getParameterAsString(name)?.trimStart('0') ?: return 1
+        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return 1
+        // more digits than a Long holds is past any list too
+        if (digits.length > MAX_PAGE_DIGITS) return Int.MAX_VALUE
+        return digits.toLong().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    /** Sets a day, ISO 8601 (`2026-12-29`, [IsoText]); `null` takes the parameter away. */
+    fun setParameter(name: String, value: LocalDate?) = setParameter(name, IsoText.of(value) as Any?)
+
+    /** Sets a moment of a day, with its seconds (`2026-12-29T09:30:00`); `null` takes the parameter away. */
+    fun setParameter(name: String, value: LocalDateTime?) = setParameter(name, IsoText.of(value) as Any?)
+
+    /** Sets a time of day, with its seconds (`09:30:00`); `null` takes the parameter away. */
+    fun setParameter(name: String, value: LocalTime?) = setParameter(name, IsoText.of(value) as Any?)
+
+    /**
+     * The day the parameter holds (`2026-12-29`); [defaultValue] when there is none, or a text that is no real day
+     * (`2026-13-45`): an address is the user's to type.
+     */
+    fun getParameterAsDate(name: String, defaultValue: LocalDate? = null): LocalDate? =
+        IsoText.date(getParameterAsString(name)) ?: defaultValue
+
+    /** The moment the parameter holds, its seconds optional; [defaultValue] for none, or a text that is no moment. */
+    fun getParameterAsDateTime(name: String, defaultValue: LocalDateTime? = null): LocalDateTime? =
+        IsoText.dateTime(getParameterAsString(name)) ?: defaultValue
+
+    /** The time the parameter holds, its seconds optional; [defaultValue] for none, or a text that is no time. */
+    fun getParameterAsTime(name: String, defaultValue: LocalTime? = null): LocalTime? =
+        IsoText.time(getParameterAsString(name)) ?: defaultValue
+
     /** The parameters as the address writes them, after its `?` (`name=value&…`, [QueryStringBuilder]): empty with none. */
     val queryString: String
         get() = if (parameters.isEmpty()) "" else QueryStringBuilder().apply { append(parameters) }.toString()
@@ -240,3 +288,6 @@ private class GenericPlace(
     override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter =
         throw AssertionError("Must not be invoked")
 }
+
+/** The digits a page of an address may have and still be read as a `Long`: more is past any list. */
+private const val MAX_PAGE_DIGITS = 18

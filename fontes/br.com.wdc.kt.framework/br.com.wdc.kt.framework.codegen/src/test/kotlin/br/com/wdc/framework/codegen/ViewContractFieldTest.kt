@@ -66,8 +66,52 @@ class ViewContractFieldTest {
     }
 
     @Test
+    fun aDayAMomentAndATime_areTheirIsoTypesInTypeScript() {
+        val file = "ts/AddressScope.ts"
+        val content = files.content(file)
+        assertTrue(content.contains("import type { IsoDate } from './iso'\n"), content)
+        assertTrue(content.contains("import type { IsoDateTime } from './iso'\n"), content)
+        assertTrue(content.contains("  movesOn?: IsoDate\n"), content)
+        assertTrue(content.contains("  madeAt?: IsoDateTime\n"), content)
+        assertTrue(content.contains("  opensAt?: IsoTime\n"), content)
+        assertTrue(section(file, "  readonly onMoveTo = ", "  }\n").contains("(day: IsoDate | null): void"))
+        assertTrue(section(file, "  readonly movesOn = ", "  }\n").contains("(movesOn: IsoDate | null): void"))
+        val iso = files.content("ts/iso.ts")
+        assertTrue(iso.contains("export type IsoDate = string & { readonly __iso: 'date' }"), iso)
+        assertTrue(iso.contains("export const IsoDate = {"), iso)
+        assertTrue(iso.contains("""/^(\d{4})-(\d{2})-(\d{2})$/"""), "the patterns as the client reads them: $iso")
+    }
+
+    @Test
+    fun aDayAMomentAndATime_areTheKotlinxTypesInKotlin_readByTheBridge_andSentAsIsoText() {
+        val file = "kt/form/contract/AddressScope.kt"
+        val content = files.content(file)
+        assertTrue(content.contains("import kotlinx.datetime.LocalDate\n"), content)
+        assertTrue(content.contains("val madeAt: LocalDateTime? get() = scope.dateTime(\"madeAt\")"), content)
+        assertTrue(content.contains("val opensAt: LocalTime? get() = scope.time(\"opensAt\")"), content)
+        val moveTo = section(file, "    fun onMoveTo(", "    }\n")
+        assertTrue(moveTo.contains("(day: LocalDate?)"), moveTo)
+        assertTrue(moveTo.contains("bridge.setFormField(vsid, \"p.day\", IsoText.of(day))"), moveTo)
+        val movesOn = section(file, "    fun movesOn(", "    }\n")
+        assertTrue(movesOn.contains("bridge.setField(vsid, \"movesOn\", IsoText.of(movesOn))"), movesOn)
+    }
+
+    @Test
     fun aFormFieldHoldsAScalarOrAnEnum_sinceItsWriterKeepsTheStateWithTheValueItSends() {
         val failure = assertFailsWith<IllegalStateException> { GenerateViewContract.render(config(TagsApp::class)) }
         assertTrue(failure.message!!.contains("TagsScope.tags: a form field holds"), failure.message)
+    }
+
+    @Test
+    fun aMark_isAPropOfTheState_documentedAsTheMarkOfItsField() {
+        val ts = files.content("ts/AddressScope.ts")
+        val tsMark = "  /** The mark of `postalCode`: what is wrong with its value, none when nothing is. " +
+            "Shown under the field. */\n  postalCodeError?: string\n"
+        assertTrue(ts.contains(tsMark), ts)
+        assertFalse(ts.contains("readonly postalCodeError"), "a mark has no writer: the presenter sets it")
+
+        val kt = files.content("kt/form/contract/AddressScope.kt")
+        assertTrue(kt.contains("The mark of `postalCode`: what is wrong with its value, none when nothing is."), kt)
+        assertTrue(kt.contains("val postalCodeError: String? get() = scope.string(\"postalCodeError\")"), kt)
     }
 }

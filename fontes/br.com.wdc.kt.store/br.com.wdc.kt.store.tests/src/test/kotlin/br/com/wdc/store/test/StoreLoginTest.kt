@@ -124,7 +124,7 @@ class StoreLoginTest : BasePresentationTest() {
         assertEquals(0, restrictedView.scope.cartItemCount)
 
         // Pagination metadata
-        assertEquals(0, purchasesState.page)
+        assertEquals(1, purchasesState.page, "pages count from 1")
         assertEquals(3, purchasesState.pageSize)
         assertEquals(2, purchasesState.totalCount)
 

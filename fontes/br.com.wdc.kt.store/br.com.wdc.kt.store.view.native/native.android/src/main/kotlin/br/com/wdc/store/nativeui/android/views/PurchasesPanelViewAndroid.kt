@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.android.views
 
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.store.i18n.homeItemCountOne
 import br.com.wdc.store.i18n.homeItemCountOther
 import br.com.wdc.store.i18n.homeNoPurchases
@@ -33,6 +34,7 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
 
     private var lastPurchases: List<PurchaseInfo>? = null
     private var lastPage = -1
+    private var lastPageSize = 0
     private var lastTotalCount = -1
     private var lastCapacity = -1
     private var lastStackHeight = -1
@@ -276,24 +278,28 @@ class PurchasesPanelViewAndroid(app: AndroidNativeStoreApplication, scope: Purch
             }
         }
 
-        if (totalCount != lastTotalCount) {
-            lastTotalCount = totalCount
+        // both guards read the total from before this redraw: it is taken only after them
+        val totalChanged = totalCount != lastTotalCount
+        if (totalChanged) {
             headerBadge.text = if (totalCount == 1) messages.homeItemCountOne(totalCount) else messages.homeItemCountOther(totalCount)
         }
 
-        if (page != lastPage || totalCount != lastTotalCount) {
+        if (page != lastPage || totalChanged || pageSize != lastPageSize) {
             lastPage = page
-            val totalPages = if (pageSize > 0) ((totalCount + pageSize - 1) / pageSize) else 1
+            lastTotalCount = totalCount
+            lastPageSize = pageSize
+            // the page size is unknown (-1) until the panel measured itself: one page meanwhile
+            val totalPages = PageCount.pagesOf(totalCount.toLong(), pageSize)
             if (totalPages > 1) {
                 paginationContainer.visibility = View.VISIBLE
                 pageLabel.text = messages.homePageOf(
-                    page = page + 1,
+                    page = page,
                     pages = totalPages,
                 )
-                prevButton.isEnabled = page > 0
-                prevButton.alpha = if (page > 0) 1f else 0.4f
-                nextButton.isEnabled = page < totalPages - 1
-                nextButton.alpha = if (page < totalPages - 1) 1f else 0.4f
+                prevButton.isEnabled = page > 1
+                prevButton.alpha = if (page > 1) 1f else 0.4f
+                nextButton.isEnabled = page < totalPages
+                nextButton.alpha = if (page < totalPages) 1f else 0.4f
             } else {
                 paginationContainer.visibility = View.GONE
             }
@@ -390,7 +396,7 @@ private class PurchaseCardView(app: AndroidNativeStoreApplication, scope: Purcha
         if (p.id == lastPurchaseId) return
         lastPurchaseId = p.id
 
-        dateLabel.text = ViewUtils.formatDate(messages, p.date)
+        dateLabel.text = p.date?.let { ViewUtils.formatDate(messages, it) }.orEmpty()
         totalLabel.text = "\$${ViewUtils.formatPrice(p.total)}"
         itemsLabel.text = p.items.joinToString(", ")
     }

@@ -18,6 +18,7 @@ public abstract class br/com/wdc/framework/cube/AbstractPresenter : br/com/wdc/f
 	public fun commitComputedState ()V
 	protected final fun delivery (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/cube/Delivery;
 	public static synthetic fun delivery$default (Lbr/com/wdc/framework/cube/AbstractPresenter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/Delivery;
+	protected final fun formChecks ()Lbr/com/wdc/framework/cube/FormChecks;
 	public fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getScope ()Lbr/com/wdc/framework/cube/Scope;
 	public final fun isReleased ()Z
@@ -219,6 +220,10 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public static synthetic fun getParameterAsByte$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Byte;ILjava/lang/Object;)Ljava/lang/Byte;
 	public final fun getParameterAsCharacter (Ljava/lang/String;Ljava/lang/Character;)Ljava/lang/Character;
 	public static synthetic fun getParameterAsCharacter$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Character;ILjava/lang/Object;)Ljava/lang/Character;
+	public final fun getParameterAsDate (Ljava/lang/String;Lkotlinx/datetime/LocalDate;)Lkotlinx/datetime/LocalDate;
+	public static synthetic fun getParameterAsDate$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lkotlinx/datetime/LocalDate;ILjava/lang/Object;)Lkotlinx/datetime/LocalDate;
+	public final fun getParameterAsDateTime (Ljava/lang/String;Lkotlinx/datetime/LocalDateTime;)Lkotlinx/datetime/LocalDateTime;
+	public static synthetic fun getParameterAsDateTime$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lkotlinx/datetime/LocalDateTime;ILjava/lang/Object;)Lkotlinx/datetime/LocalDateTime;
 	public final fun getParameterAsDouble (Ljava/lang/String;Ljava/lang/Double;)Ljava/lang/Double;
 	public static synthetic fun getParameterAsDouble$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Ljava/lang/Double;
 	public final fun getParameterAsFloat (Ljava/lang/String;Ljava/lang/Float;)Ljava/lang/Float;
@@ -227,11 +232,14 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public static synthetic fun getParameterAsInteger$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/lang/Integer;
 	public final fun getParameterAsLong (Ljava/lang/String;Ljava/lang/Long;)Ljava/lang/Long;
 	public static synthetic fun getParameterAsLong$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Ljava/lang/Long;
+	public final fun getParameterAsPage (Ljava/lang/String;)I
 	public final fun getParameterAsShort (Ljava/lang/String;Ljava/lang/Short;)Ljava/lang/Short;
 	public static synthetic fun getParameterAsShort$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/Short;ILjava/lang/Object;)Ljava/lang/Short;
 	public final fun getParameterAsSort (Ljava/lang/String;Ljava/util/List;I)Ljava/util/List;
 	public final fun getParameterAsString (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public static synthetic fun getParameterAsString$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public final fun getParameterAsTime (Ljava/lang/String;Lkotlinx/datetime/LocalTime;)Lkotlinx/datetime/LocalTime;
+	public static synthetic fun getParameterAsTime$default (Lbr/com/wdc/framework/cube/CubeIntent;Ljava/lang/String;Lkotlinx/datetime/LocalTime;ILjava/lang/Object;)Lkotlinx/datetime/LocalTime;
 	public final fun getParameterValue (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getQueryString ()Ljava/lang/String;
@@ -240,8 +248,12 @@ public final class br/com/wdc/framework/cube/CubeIntent {
 	public final fun removeAttribute (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun removeParameter (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun setAttribute (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun setPageParameter (Ljava/lang/String;I)V
 	public final fun setParameter (Ljava/lang/String;Ljava/lang/Enum;)V
 	public final fun setParameter (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun setParameter (Ljava/lang/String;Lkotlinx/datetime/LocalDate;)V
+	public final fun setParameter (Ljava/lang/String;Lkotlinx/datetime/LocalDateTime;)V
+	public final fun setParameter (Ljava/lang/String;Lkotlinx/datetime/LocalTime;)V
 	public final fun setPlace (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun setScopeSlot (Ljava/lang/String;Lbr/com/wdc/framework/cube/ScopeSlot;)V
 	public final fun setSortParameter (Ljava/lang/String;Ljava/util/List;)V
@@ -373,6 +385,20 @@ public final class br/com/wdc/framework/cube/EventOf3 : br/com/wdc/framework/cub
 	public fun isBound ()Z
 }
 
+public final class br/com/wdc/framework/cube/FormChecks {
+	public final fun atOnce (Lkotlin/reflect/KMutableProperty0;Lkotlin/reflect/KMutableProperty0;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/FormChecks;
+	public final fun changedIn (Lkotlin/reflect/KMutableProperty0;)Lbr/com/wdc/framework/cube/FormChecks;
+	public final fun check ()V
+	public final fun getChanged ()Z
+	public final fun getSubmitted ()Z
+	public final fun markChanged ()V
+	public final fun onSubmit (Lkotlin/reflect/KMutableProperty0;Lkotlin/reflect/KMutableProperty0;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/FormChecks;
+	public final fun reset ()V
+	public final fun submit ()Z
+	public final fun tracks ([Lkotlin/reflect/KMutableProperty0;)Lbr/com/wdc/framework/cube/FormChecks;
+	public final fun valid ()Z
+}
+
 public final class br/com/wdc/framework/cube/FormParam {
 	public static final field Companion Lbr/com/wdc/framework/cube/FormParam$Companion;
 	public static final field MAX_FILES I
@@ -384,10 +410,13 @@ public final class br/com/wdc/framework/cube/FormParam {
 }
 
 public final class br/com/wdc/framework/cube/FormParam$Companion {
+	public final fun asDate (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asDateTime (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asInt (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asLong (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asSort (Ljava/lang/String;Ljava/util/List;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun asString (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
+	public final fun asTime (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun ciphered (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun file (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
 	public final fun files (Ljava/lang/String;)Lbr/com/wdc/framework/cube/FormParam;
@@ -442,6 +471,7 @@ public abstract class br/com/wdc/framework/cube/Scope {
 	protected final fun keptProp (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
 	public static synthetic fun keptProp$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun liveField (ILbr/com/wdc/framework/cube/FormParam;Ljava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final fun markOf (Lkotlin/reflect/KProperty0;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun prop (Ljava/lang/Object;Z)Lkotlin/properties/PropertyDelegateProvider;
 	public static synthetic fun prop$default (Lbr/com/wdc/framework/cube/Scope;Ljava/lang/Object;ZILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
 	protected final fun scopes ()Lkotlin/properties/PropertyDelegateProvider;

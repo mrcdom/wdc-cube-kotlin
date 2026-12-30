@@ -108,7 +108,7 @@ val ReceiptView = FC<RemoteViewProps> { props ->
                     }
                     receipt.date?.let { date ->
                         Chip {
-                            label = ReactNode(formatDate(date.toDouble()))
+                            label = ReactNode(formatDate(date))
                             size = Size.small
                             sx { backgroundColor = StoreColors.SurfaceVariant.unsafeCast<BackgroundColor>() }
                         }

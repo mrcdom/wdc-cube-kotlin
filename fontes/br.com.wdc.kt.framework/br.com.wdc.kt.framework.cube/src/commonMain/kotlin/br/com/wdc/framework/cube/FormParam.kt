@@ -1,7 +1,11 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.lang.CoerceUtils
+import br.com.wdc.framework.commons.lang.IsoText
 import br.com.wdc.framework.commons.lang.SortTerm
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /**
  * One value an event reads from the form data a remote view sends with it: the name it goes by and how it converts.
@@ -49,6 +53,25 @@ class FormParam<T> private constructor(
         fun asLong(name: String): FormParam<Long?> = of(name) { CoerceUtils.asLong(it) }
         fun asInt(name: String): FormParam<Int?> = of(name) { CoerceUtils.asInteger(it) }
         fun asString(name: String): FormParam<String?> = of(name) { CoerceUtils.asString(it) }
+
+        /**
+         * A day, as the view contract sends it (`2026-12-29`, [IsoText]). An absent value, `null` and `""` read as
+         * `null`: none, as a cleared `<input type="date">` sends; a text that is no real day does not convert.
+         */
+        fun asDate(name: String): FormParam<LocalDate?> = iso(name, "day", IsoText::date)
+
+        /** A moment of a day (`2026-12-29T09:30:00`, its seconds optional), read as [asDate] reads a day. */
+        fun asDateTime(name: String): FormParam<LocalDateTime?> = iso(name, "moment of a day", IsoText::dateTime)
+
+        /** A time of day (`09:30:00`, its seconds optional), read as [asDate] reads a day. */
+        fun asTime(name: String): FormParam<LocalTime?> = iso(name, "time of day", IsoText::time)
+
+        private fun <T : Any> iso(name: String, what: String, read: (String) -> T?): FormParam<T?> = of(name) { value ->
+            val text = CoerceUtils.asString(value)
+            if (text.isNullOrEmpty()) return@of null
+            // the text is the client's: shown in the failure, it is cut short
+            read(text) ?: throw IllegalArgumentException("'${text.take(40)}' is no $what")
+        }
 
         /**
          * The files the user chose in one gesture, as the client tells them ([ChosenFile]): a list of

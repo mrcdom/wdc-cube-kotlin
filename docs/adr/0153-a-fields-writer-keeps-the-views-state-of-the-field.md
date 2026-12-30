@@ -1,7 +1,7 @@
 # 0153. A field's writer keeps the view's state of the field
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md)
+- **Status:** Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md); amended by [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md)
 
 ## Context
 

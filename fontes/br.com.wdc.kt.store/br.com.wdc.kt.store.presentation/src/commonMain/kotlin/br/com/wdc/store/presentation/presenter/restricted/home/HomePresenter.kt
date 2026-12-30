@@ -3,6 +3,7 @@ package br.com.wdc.store.presentation.presenter.restricted.home
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Delivery
@@ -31,7 +32,6 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
-import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 
 class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, HomeScope>(app, HomeScope()) {
@@ -141,7 +141,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 
     private suspend fun onCartCommited() {
         loadProducts()
-        changePage(0)
+        changePage(1)
     }
 
     private fun onCartChanged() {
@@ -305,14 +305,14 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
      * the first capacity.
      */
     private fun restorePage(page: Int) {
-        val requested = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
+        val requested = page.coerceIn(1, HomeKeys.MAX_PURCHASES_PAGE)
         if (requested == purchases.page) return
         purchases.page = requested
         if (purchases.pageSize > 0) loadPurchases()
     }
 
     private fun changePage(page: Int) {
-        purchases.page = page.coerceIn(0, HomeKeys.MAX_PURCHASES_PAGE)
+        purchases.page = page.coerceIn(1, HomeKeys.MAX_PURCHASES_PAGE)
         loadPurchases()
     }
 
@@ -320,14 +320,17 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val newPageSize = capacity.coerceIn(1, MAX_PAGE_SIZE)
         if (newPageSize != purchases.pageSize) {
             // the first capacity keeps the page the address asked for; a later change goes back to the first page
-            if (purchases.pageSize > 0) purchases.page = 0
+            if (purchases.pageSize > 0) purchases.page = 1
             purchases.pageSize = newPageSize
             loadPurchases()
         }
     }
 
-    /** The page shown and what the server answered for it. */
+    /** The page shown, counted from 1, and what the server answered for it. */
     private class PurchasesPage(val index: Int, val page: Page<PurchaseInfo>)
+
+    /** The client's time zone changed: the purchases' days are made in it, so the page shown is read again. */
+    internal fun timeZoneChanged() = loadPurchases()
 
     /**
      * Loads the page the panel asks for, with the size its view told; what the call needs is read here, as it starts,
@@ -337,16 +340,18 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         if (app.subject == null || purchases.pageSize <= 0) return
         val asked = purchases.page
         val pageSize = purchases.pageSize
+        val zone = app.timeZone
         purchasesLoad.start {
-            val page = app.fetchPurchases(asked, pageSize)
-            // the server says how many pages there are; with no purchase there are none, and the first is shown
-            val last = max(0, page.totalPages - 1)
-            if (page.page <= last) {
-                PurchasesPage(page.page, page)
+            // the panel counts from 1, as a person does; the action from 0, as its query does
+            val page = app.fetchPurchases(asked - 1, pageSize, zone)
+            // with no purchase there is one page, the empty one
+            val last = PageCount(page.totalItems.toLong(), pageSize).pages
+            if (asked <= last) {
+                PurchasesPage(asked, page)
             } else {
                 // the page asked for is past the end (the view capacity changed, or purchases disappeared): show the
                 // last one, with its items — the answer above is the one of the page that does not exist
-                PurchasesPage(last, app.fetchPurchases(last, pageSize))
+                PurchasesPage(last, app.fetchPurchases(last - 1, pageSize, zone))
             }
         }
     }

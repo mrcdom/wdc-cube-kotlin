@@ -187,7 +187,7 @@ class FormFieldTest {
             var files: List<ChosenFile> by field(FormParam.files("files"), emptyList())
         }
         val files = assertFailsWith<IllegalArgumentException> { Files() }
-        assertTrue(files.message!!.contains("holds a text, a number, a boolean or an enum"), files.message)
+        assertTrue(files.message!!.contains("holds a text, a number, a boolean, an enum, a day"), files.message)
 
         class Order : Scope() {
             var order: List<br.com.wdc.framework.commons.lang.SortTerm<AlertSeverity>> by

@@ -6,6 +6,8 @@ import platform.Foundation.NSURLSession
 import platform.Foundation.dataTaskWithURL
 import platform.UIKit.*
 import kotlin.math.roundToLong
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 /**
  * Non-theme utility helpers: formatting, network, and image loading.
@@ -33,36 +35,9 @@ object ViewUtils {
         return "$sign$whole.${(abs % 100).toString().padStart(2, '0')}"
     }
 
-    /**
-     * Formats epoch millis as the civil date in UTC, in the format of [messages]' language.
-     */
-    fun formatDate(epochMs: Long, messages: Messages): String {
-        val totalSeconds = epochMs / 1000
-        val days = (totalSeconds / 86400).toInt()
-        var y = 1970
-        var remaining = days
-        while (true) {
-            val daysInYear = if (isLeapYear(y)) 366 else 365
-            if (remaining < daysInYear) break
-            remaining -= daysInYear
-            y++
-        }
-        val monthDays = if (isLeapYear(y))
-            intArrayOf(31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        else
-            intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-
-        var m = 0
-        while (m < 12 && remaining >= monthDays[m]) {
-            remaining -= monthDays[m]
-            m++
-        }
-        val d = remaining + 1
-        return messages.date(year = y, month = m + 1, day = d)
-    }
-
-    private fun isLeapYear(year: Int): Boolean =
-        (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+    /** Formats the client's [date] in the format of [messages]' language. */
+    fun formatDate(date: LocalDate, messages: Messages): String =
+        messages.date(year = date.year, month = date.month.number, day = date.day)
 
     /**
      * Strip HTML tags, convert <li> to bullet points.

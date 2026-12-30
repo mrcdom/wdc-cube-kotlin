@@ -17,21 +17,22 @@ open class HomeKeys protected constructor(app: StoreApplication, intent: CubeInt
         val PLACE: CubeTreePlace = RestrictedKeys.PLACE.child("home", ::HomePresenter)
 
         /**
-         * The last page an address may ask for. An address is user input: far beyond any statement, and small
-         * enough for page × page size to stay an `Int`. A page past the end shows the last one that exists.
+         * The last page an address may ask for, counted from 1. An address is user input: far beyond any statement,
+         * and small enough for page × page size to stay an `Int`. A page past the end shows the last one that exists.
          */
         const val MAX_PURCHASES_PAGE = 1_000_000
     }
 
     private object P {
-        /** The page of the purchases panel (0 is the first). */
+        /** The page of the purchases panel, counted from 1 as a person counts; the first is left out. */
         const val PURCHASES_PAGE = "$PREFIX-page"
     }
 
     /**
-     * The page of the purchases panel: 0 to [MAX_PURCHASES_PAGE]; the first page (the default) leaves the address.
+     * The page of the purchases panel, counted from 1 (`hm-page=2` is the second): 1 to [MAX_PURCHASES_PAGE]; 1 when
+     * the address carries none it can use. The first page (the default) leaves the address.
      */
     var purchasesPage: Int
-        get() = intent.getParameterAsInteger(P.PURCHASES_PAGE)?.takeIf { it > 0 }?.coerceAtMost(MAX_PURCHASES_PAGE) ?: 0
-        set(value) = intent.setParameter(P.PURCHASES_PAGE, value.takeIf { it > 0 }?.coerceAtMost(MAX_PURCHASES_PAGE))
+        get() = intent.getParameterAsPage(P.PURCHASES_PAGE).coerceAtMost(MAX_PURCHASES_PAGE)
+        set(value) = intent.setPageParameter(P.PURCHASES_PAGE, value.coerceAtMost(MAX_PURCHASES_PAGE))
 }

@@ -138,7 +138,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0130](0130-the-typescript-projects-are-one-pnpm-workspace.md) | The TypeScript projects are one pnpm workspace | Accepted |
 | [0131](0131-a-load-reports-how-far-it-got.md) | A load reports how far it got | Accepted; extended by [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) |
 | [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
-| [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted |
+| [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md) |
 | [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a text has plural and select | Accepted |
 | [0135](0135-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
 | [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted |
@@ -157,7 +157,11 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) | A scope's enum keeps its constants in the view contract | Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md); amended by [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) |
 | [0150](0150-a-catalogs-language-is-found-by-its-tag-or-matched.md) | A catalog's language is found by its tag, or matched to one | Accepted |
 | [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) | A list's order is typed terms, from the address to the criteria | Accepted; amends [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) |
-| [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) | A form field is one declaration of the scope | Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) |
-| [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) | A field's writer keeps the view's state of the field | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) |
+| [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) | A form field is one declaration of the scope | Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) and [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) |
+| [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) | A field's writer keeps the view's state of the field | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md); amended by [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) |
+| [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md) | An action run in the process reads the application's clock | Accepted; amends [0133](0133-the-client-tells-its-language-and-time-zone.md) |
+| [0155](0155-pages-count-from-1-where-a-person-reads-them.md) | Pages count from 1 where a person reads them | Accepted |
+| [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md) | A day, a moment and a time travel as ISO text, typed in every client | Accepted; amends [0152](0152-a-form-field-is-one-declaration-of-the-scope.md) and [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md) |
+| [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) | A form's checks run together, and each mark is declared next to its field | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

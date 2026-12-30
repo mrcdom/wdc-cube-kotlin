@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.store.design.StoreTokens
 import br.com.wdc.store.presentation.presenter.restricted.home.PurchasesPanelScope
 import br.com.wdc.store.view.compose.bridge.useScope
@@ -131,7 +132,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        formatDate(epochMs = purchase.date, messages = messages),
+                                        purchase.date?.let { formatDate(date = it, messages = messages) }.orEmpty(),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -166,7 +167,8 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
 
         // Pagination
         if (scope.totalCount > scope.pageSize && scope.pageSize > 0) {
-            val totalPages = (scope.totalCount + scope.pageSize - 1) / scope.pageSize
+            // the scope counts pages from 1, as the view shows them
+            val totalPages = PageCount.pagesOf(scope.totalCount.toLong(), scope.pageSize)
             Spacer(Modifier.height(StoreTokens.Spacing.Sm.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -175,13 +177,13 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
             ) {
                 FilledTonalIconButton(
                     onClick = { safeCall { scope.onPageChange(scope.page - 1) } },
-                    enabled = scope.page > 0,
+                    enabled = scope.page > 1,
                     modifier = Modifier.size(36.dp)
                 ) { Text("‹", fontWeight = FontWeight.Bold) }
 
                 Spacer(Modifier.width(StoreTokens.Spacing.Lg.dp))
                 Text(
-                    messages.homePageOf(page = scope.page + 1, pages = totalPages),
+                    messages.homePageOf(page = scope.page, pages = totalPages),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -189,7 +191,7 @@ fun PurchasesPanelView(scope: PurchasesPanelScope) {
 
                 FilledTonalIconButton(
                     onClick = { safeCall { scope.onPageChange(scope.page + 1) } },
-                    enabled = scope.page < totalPages - 1,
+                    enabled = scope.page < totalPages,
                     modifier = Modifier.size(36.dp)
                 ) { Text("›", fontWeight = FontWeight.Bold) }
             }

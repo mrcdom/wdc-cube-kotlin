@@ -1,7 +1,7 @@
 # 0152. A form field is one declaration of the scope
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md): a field's writer keeps the view's state of the field, which holds a text, a number, a boolean or an enum
+- **Status:** Accepted; amended by [0153](0153-a-fields-writer-keeps-the-views-state-of-the-field.md): a field's writer keeps the view's state of the field, which holds a text, a number, a boolean or an enum; and by [0156](0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md): a day, a moment or a time too
 
 ## Context
 

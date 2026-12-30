@@ -56,13 +56,14 @@ class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<Remo
      * Inside the server: each action runs here, for the user the session's access token names — as it would over
      * HTTP: an expired token is refused the same way, and the runner renews the session the same way, once. The
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
-     * Each runs in the language and time zone the browser told ([clientLocale]).
+     * Each runs in the language and time zone the browser told ([clientLocale]), at the application's [clock].
      */
     override val actions = LocalActionRunner(
         StoreApiImpls.invoker,
         session = { session },
         clientAddress = { clientAddress },
         locale = { clientLocale },
+        clock = { clock },
     ) { token ->
         StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
     }

@@ -13,6 +13,7 @@ import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -56,7 +57,9 @@ class ApiInvoker<P : Any>(
     /**
      * Does [action] for [caller]. [told] is the language and time zone the client told (`Accept-Language` and
      * [Api.TIME_ZONE_HEADER] over REST); [locales] makes the call's of them. What the implementation of an action that
-     * reports gives ([ApiContext.progress]) goes to [progress].
+     * reports gives ([ApiContext.progress]) goes to [progress]. The action runs at [clock], read in the call's time
+     * zone: the clock of the application that runs it in its process ([LocalActionRunner]); `null` for the server's
+     * ([ApiLocales.clock]).
      */
     suspend fun invoke(
         contract: ActionContract<*, *, *>,
@@ -65,13 +68,18 @@ class ApiInvoker<P : Any>(
         clientAddress: String?,
         told: ClientLocale = ClientLocale.UNKNOWN,
         progress: ProgressSink<Any?> = ProgressSink.none(),
+        clock: Clock? = null,
     ): Answer {
         val entry = registry.entry(contract)
         val start = TimeSource.Monotonic.markNow()
         if (!contract.public && caller == null) {
             throw ApiException(Api.Error.SESSION_EXPIRED)
         }
-        val context = ApiContext(if (contract.public) null else caller, clientAddress, locales, told, progress)
+        val resolving = locales
+        val context = ApiContext(
+            if (contract.public) null else caller, clientAddress, resolving.resolve(told), clock ?: resolving.clock,
+            progress,
+        )
         val body = try {
             // the service read here, inside: one that cannot be had is a failure of the call like any other
             val service = if (contract.method.isWrite && !entry.ownTransactions) transactions() else null

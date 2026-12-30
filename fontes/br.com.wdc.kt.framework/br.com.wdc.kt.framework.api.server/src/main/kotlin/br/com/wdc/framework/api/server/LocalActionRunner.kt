@@ -15,6 +15,7 @@ import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
+import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 /**
@@ -35,6 +36,11 @@ import kotlin.time.TimeSource
  * An action that reports how far it got, run with a sink, hands each report to the sink as the implementation gives
  * it, in the implementation's coroutine (with [throughCodecs], through the contract's codec of a report); the
  * implementation's `wanted` is the sink's.
+ *
+ * Given the application's [clock], an action runs at it ([ApiContext.clock], [ApiContext.today], in the call's time
+ * zone): the presentation and the actions it runs in its process agree on "now", a test's fixed moment included.
+ * Without one, at the server's ([ApiLocales.clock]). A runner over REST leaves it to the server: the client's clock
+ * never travels.
  */
 class LocalActionRunner<P : Any>(
     private val invoker: ApiInvoker<P>,
@@ -52,6 +58,11 @@ class LocalActionRunner<P : Any>(
      * call's of them): an application gives its own. Unknown, the default, for the server's.
      */
     private val locale: () -> ClientLocale = { ClientLocale.UNKNOWN },
+    /**
+     * The application's clock, asked at each call, so a clock a test fixes after the runner was made counts: an
+     * application gives its own (`clock = { clock }`). `null`, the default, for the server's.
+     */
+    private val clock: () -> Clock? = { null },
     /** Who the token names (`null` for none, or for one that names no one): asked only for an action that is not public. */
     private val caller: (token: String?) -> P?,
 ) : ActionRunner {
@@ -83,11 +94,12 @@ class LocalActionRunner<P : Any>(
         val token = if (contract.public) null else current.accessToken
         val address = clientAddress()
         val told = locale()
+        val now = clock()
         val answer = try {
-            invoker.invoke(contract, received, callerOf(contract, token), address, told, progress)
+            invoker.invoke(contract, received, callerOf(contract, token), address, told, progress, now)
         } catch (refused: ApiException) {
             if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
-            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told, progress)
+            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told, progress, now)
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's

@@ -1,5 +1,6 @@
 package br.com.wdc.framework.codegen
 
+import br.com.wdc.framework.commons.lang.IsoText
 import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ChosenFile
@@ -27,6 +28,9 @@ import kotlin.reflect.full.isSubclassOf
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 import kotlin.streams.toList
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /**
  * Generates the remote views' contract for the React clients, TypeScript and Kotlin/JS, from the presentation's
@@ -41,7 +45,8 @@ import kotlin.streams.toList
  * - one writer per field of a form (`Scope.field`, `Scope.liveField`), named after its property, after the events: it
  *   keeps the value in the form data and in the view's state of the field (`setField`), so the view shows what was
  *   typed and a value the host writes back is a change it sees; a live one also submits its code, silently. A field
- *   holds a text, a number, a boolean or an enum, whose value the state carries as the writer sends it;
+ *   holds a text, a number, a boolean, an enum, a day, a moment or a time, whose value the state carries as the
+ *   writer sends it;
  * - its `CLASS_ID`, under which a view registers; in TypeScript the emitter also declares its scope's state
  *   (`declare readonly state: CartState`, a type with no value), so that registering and binding a view by its emitter
  *   gives it both.
@@ -58,6 +63,13 @@ import kotlin.streams.toList
  * it does not know as none; in TypeScript the type does not cover one, so a view guards it. A constant that is no
  * identifier in both clients, or a word reserved there, is refused; so are two files on one path, and two types of
  * one name that would meet in one file or one Kotlin package.
+ *
+ * A day, a moment of a day and a time of day (`LocalDate`, `LocalDateTime`, `LocalTime`) go as one ISO text each, the
+ * seconds always written ([IsoText]), and every client types them: in TypeScript `IsoDate`, `IsoDateTime` and
+ * `IsoTime`, branded strings written in `iso.ts` at the contract's root, each with `of(text)` (the same reading as
+ * [IsoText], `null` for none), so a view can put no other text where a day goes; in Kotlin/JS the kotlinx-datetime
+ * types themselves, read by the bridge (`RemoteScope.date`) and sent as [IsoText] writes them. An event's value of
+ * them may be none.
  *
  * A term of a list's order ([SortTerm]) goes out over the enum of its fields, which becomes a type of the contract as
  * any other: in TypeScript `{ field: ProductSort; descending: boolean }`, in Kotlin/JS the framework's own
@@ -142,6 +154,7 @@ object GenerateViewContract {
         }
         val ts = config.typeScript
         val kt = config.kotlin
+        if (ts != null) put(ts.resolve("$ISO_FILE.ts"), "the ISO types of the contract") { Ts.iso() }
         for ((unit, scopes) in model.units) {
             val source = "the scopes of $unit"
             if (ts != null) put(ts.resolve(model.pathOf(unit) + ".ts"), source) { Ts(model, docs).unit(unit, scopes) }
@@ -188,7 +201,19 @@ object GenerateViewContract {
     sealed interface WireType
 
     data class Scalar(val kind: Kind) : WireType {
-        enum class Kind { STRING, INT, LONG, DOUBLE, BOOLEAN }
+        /**
+         * The kinds of scalar. [Kind.DATE], [Kind.DATE_TIME] and [Kind.TIME] go as an ISO text with its seconds
+         * ([IsoText]): a branded string in TypeScript, the kotlinx-datetime type in Kotlin/JS.
+         */
+        enum class Kind {
+            STRING, INT, LONG, DOUBLE, BOOLEAN, DATE, DATE_TIME, TIME;
+
+            /** Whether it goes as a text: a string, a day, a moment or a time. */
+            val isText: Boolean get() = this == STRING || isIso
+
+            /** Whether it is a day, a moment or a time. */
+            val isIso: Boolean get() = this == DATE || this == DATE_TIME || this == TIME
+        }
     }
 
     data class ListOf(val item: WireType) : WireType
@@ -222,6 +247,8 @@ object GenerateViewContract {
         val nullable: Boolean = false,
         /** Its text, when no KDoc tells it (a field the wire has and the class does not). */
         val doc: String? = null,
+        /** The form field this one is the mark of ([br.com.wdc.framework.cube.Scope.markOf]); `null` for any other. */
+        val marks: String? = null,
     )
 
     /** One value an event reads: its form name, its type, whether the client ciphers it, and whether it may be none. */
@@ -375,12 +402,17 @@ object GenerateViewContract {
             private fun scopeOf(type: KClass<out Scope>, message: KClass<*>): ScopeDef? {
                 val classId = classIdOf(type.java) ?: return null
                 val properties = type.memberProperties.associateBy { it.name }
+                // each mark ([Scope.markOf]) with the field it is the mark of
+                val markedBy = DeclaredFields.of(type.java).mapNotNull { f -> f.mark?.let { it to f.name } }.toMap()
                 val fields = DeclaredProps.of(type.java).filter { it.sent }.map { declared ->
                     val kType = properties.getValue(declared.name).returnType
                     when {
                         declared.scopes -> WireField(declared.name + "ViewIds", declared.name, ListOf(Scalar(Scalar.Kind.STRING)), false)
                         isScope(kType.classifier) -> WireField(declared.name + "ViewId", declared.name, Scalar(Scalar.Kind.STRING), false)
-                        else -> WireField(declared.name, declared.name, wireOf(kType, "${type.simpleName}.${declared.name}", message), false, kType.isMarkedNullable)
+                        else -> WireField(
+                            declared.name, declared.name, wireOf(kType, "${type.simpleName}.${declared.name}", message),
+                            required = false, nullable = kType.isMarkedNullable, marks = markedBy[declared.name],
+                        )
                     }
                 }
                 val events = DeclaredEvents.of(type.java).values.map { declared ->
@@ -405,7 +437,7 @@ object GenerateViewContract {
                     val wire = wireOf(kType, where, message)
                     // the writer keeps the view's state of the field with the value it sends: the same only for these
                     check(wire is Scalar || wire is EnumRef) {
-                        "$where: a form field holds a text, a number, a boolean or an enum"
+                        "$where: a form field holds a text, a number, a boolean, an enum, a day, a moment or a time"
                     }
                     val value = WireParam(declared.name, wire, ciphered = false, nullable = kType.isMarkedNullable)
                     EventDef(
@@ -434,7 +466,8 @@ object GenerateViewContract {
                 return Struct(type, names.map { name ->
                     val kType = properties.getValue(name).returnType
                     val wire = wireOf(kType, "${type.simpleName}.$name", message)
-                    WireField(name, name, wire, !kType.isMarkedNullable && wire is Scalar && wire.kind != Scalar.Kind.STRING, kType.isMarkedNullable)
+                    val required = !kType.isMarkedNullable && wire is Scalar && !wire.kind.isText
+                    WireField(name, name, wire, required, kType.isMarkedNullable)
                 })
             }
 
@@ -448,6 +481,9 @@ object GenerateViewContract {
                     classifier == Long::class -> Scalar(Scalar.Kind.LONG)
                     classifier == Double::class || classifier == Float::class -> Scalar(Scalar.Kind.DOUBLE)
                     classifier == Boolean::class -> Scalar(Scalar.Kind.BOOLEAN)
+                    classifier == LocalDate::class -> Scalar(Scalar.Kind.DATE)
+                    classifier == LocalDateTime::class -> Scalar(Scalar.Kind.DATE_TIME)
+                    classifier == LocalTime::class -> Scalar(Scalar.Kind.TIME)
                     classifier == ChosenFile::class -> FileRef
                     classifier == Download::class -> StructRef(Download::class)
                     classifier == SortTerm::class -> {
@@ -608,6 +644,11 @@ object GenerateViewContract {
 
     private class Ts(private val model: Model, private val docs: Docs) {
 
+        companion object {
+            /** The ISO types of the contract, at its root: a branded string each, and how to make one from a text. */
+            fun iso(): String = "// $GENERATED\n" + ISO_TS
+        }
+
         fun unit(unit: String, scopes: List<ScopeDef>): String {
             val here = model.pathOf(unit)
             val body = StringBuilder()
@@ -619,7 +660,7 @@ object GenerateViewContract {
                 doc(body, "", docs.of(scope.type))
                 body.append("export type ${name}State = {\n")
                 for (field in scope.fields) {
-                    doc(body, "  ", docs.of(scope.type, field.property))
+                    doc(body, "  ", fieldDoc(docs, scope, field))
                     body.append("  ${field.name}?: ${type(field.type, here, imports)}\n")
                 }
                 body.append("}\n\n")
@@ -634,8 +675,9 @@ object GenerateViewContract {
                     body.append('\n')
                     doc(body, "  ", docs.of(scope.type, event.property))
                     val arguments = event.params.joinToString(", ") {
-                        // a field's writer clears it with null
-                        val none = if (event.field && it.nullable && it.type is Scalar) " | null" else ""
+                        // a field's writer clears it with null (a day, a moment or a time says so itself)
+                        val plain = it.type is Scalar && !isIso(it.type)
+                        val none = if (event.field && it.nullable && plain) " | null" else ""
                         "${it.argument}: ${paramType(it, here, imports)}$none"
                     }
                     body.append("  readonly ${event.property} = ($arguments): void => {\n")
@@ -693,7 +735,7 @@ object GenerateViewContract {
         }
 
         private fun type(type: WireType, here: String, imports: MutableMap<String, String>): String = when (type) {
-            is Scalar -> scalar(type)
+            is Scalar -> scalar(type, here, imports)
             is ListOf -> type(type.item, here, imports) + "[]"
             AnyMap -> "Record<string, unknown>"
             is StructRef -> imported(type.type, here, imports)
@@ -720,7 +762,8 @@ object GenerateViewContract {
         /** An event value's type: a file the user chose is the browser's own; an enum may be none, sent as `null`. */
         private fun paramType(param: WireParam, here: String, imports: MutableMap<String, String>): String =
             when (val type = param.type) {
-                is Scalar -> scalar(type)
+                // a day, a moment or a time may be none: a cleared input
+                is Scalar -> scalar(type, here, imports) + if (type.kind.isIso && param.nullable) " | null" else ""
                 is EnumRef -> imported(type.type, here, imports) + if (param.nullable) " | null" else ""
                 is SortOf -> type(type, here, imports) + if (param.nullable) " | null" else ""
                 is ListOf if type.item is SortOf -> type(type, here, imports)
@@ -742,10 +785,20 @@ object GenerateViewContract {
         /** A term as an event sends it: `NAME` or `NAME:desc`. */
         private fun termText(term: String): String = "($term.descending ? $term.field + ':desc' : $term.field)"
 
-        private fun scalar(type: Scalar): String = when (type.kind) {
+        private fun scalar(type: Scalar, here: String, imports: MutableMap<String, String>): String = when (type.kind) {
             Scalar.Kind.STRING -> "string"
             Scalar.Kind.BOOLEAN -> "boolean"
+            Scalar.Kind.DATE -> isoType("IsoDate", here, imports)
+            Scalar.Kind.DATE_TIME -> isoType("IsoDateTime", here, imports)
+            Scalar.Kind.TIME -> isoType("IsoTime", here, imports)
             else -> "number"
+        }
+
+        /** A type of `iso.ts`, at the contract's root, imported. */
+        private fun isoType(name: String, here: String, imports: MutableMap<String, String>): String {
+            check(name !in declared) { "$here.ts declares $name, a type of the contract's $ISO_FILE.ts" }
+            imports[name] = relative(here, ISO_FILE)
+            return name
         }
 
         private fun relative(from: String, to: String): String {
@@ -773,7 +826,8 @@ object GenerateViewContract {
                 "br.com.wdc.framework.cube.remote.bridge.react.useView",
                 "react.useRequired",
             )
-            declared += imports.map { it.substringAfterLast('.') } + "Blob" + "SortTerm"
+            declared += imports.map { it.substringAfterLast('.') } +
+                listOf("Blob", "SortTerm", "IsoText", "LocalDate", "LocalDateTime", "LocalTime")
             scopes.forEach { declared += listOf("${baseName(it.type)}State", "${baseName(it.type)}Emitter") }
             val body = StringBuilder()
             for (scope in scopes) {
@@ -782,7 +836,7 @@ object GenerateViewContract {
                 doc(body, "", docs.of(scope.type))
                 body.append("class ${name}State(val scope: RemoteScope) {\n")
                 for (field in scope.fields) {
-                    doc(body, "    ", docs.of(scope.type, field.property))
+                    doc(body, "    ", fieldDoc(docs, scope, field))
                     body.append("    val ${field.name}: ${reader(field, pkg, imports)}\n")
                 }
                 body.append("}\n\n")
@@ -797,8 +851,9 @@ object GenerateViewContract {
                     val files = event.params.any { it.type == FileRef || it.type == ListOf(FileRef) }
                     if (files) imports += "org.w3c.files.Blob"
                     val arguments = event.params.joinToString(", ") {
-                        // a field's writer clears it with null
-                        val none = if (event.field && it.nullable && it.type is Scalar) "?" else ""
+                        // a field's writer clears it with null; a day, a moment or a time may be none in any event
+                        val iso = (it.type as? Scalar)?.kind?.isIso == true
+                        val none = if (it.nullable && it.type is Scalar && (event.field || iso)) "?" else ""
                         "${it.argument}: ${paramType(it, pkg, imports)}$none"
                     }
                     body.append("    fun ${event.property}($arguments) {\n")
@@ -811,9 +866,16 @@ object GenerateViewContract {
                         }
                         val maybe = if (event.field && param.nullable) "?" else ""
                         val value = when (val type = param.type) {
-                            // a Kotlin/JS Long is an object, not a JS number: it goes as one
-                            is Scalar -> if (type.kind == Scalar.Kind.LONG) "${param.argument}$maybe.toDouble()"
-                            else param.argument
+                            // a Kotlin/JS Long is an object, not a JS number: it goes as one; a day, a moment or a
+                            // time as its ISO text, the seconds written
+                            is Scalar -> when {
+                                type.kind == Scalar.Kind.LONG -> "${param.argument}$maybe.toDouble()"
+                                type.kind.isIso -> {
+                                    imports += ISO_TEXT
+                                    "IsoText.of(${param.argument})"
+                                }
+                                else -> param.argument
+                            }
                             // an enum goes as its constant's name
                             is EnumRef -> if (param.nullable) "${param.argument}?.name" else "${param.argument}.name"
                             // an order goes as its terms' names, comma-separated, as FormParam.asSort reads it
@@ -846,7 +908,8 @@ object GenerateViewContract {
         fun struct(struct: Struct): String {
             val pkg = model.ktPackageOf(struct.type.java.packageName)
             val imports = sortedSetOf("br.com.wdc.framework.cube.remote.bridge.RemoteScope")
-            declared += listOf("RemoteScope", "SortTerm", struct.type.simpleName!!)
+            declared += listOf("RemoteScope", "SortTerm", "LocalDate", "LocalDateTime", "LocalTime")
+            declared += struct.type.simpleName!!
             val body = StringBuilder("\n")
             doc(body, "", struct.doc ?: docs.of(struct.type))
             body.append("class ${struct.type.simpleName}(val scope: RemoteScope) {\n")
@@ -896,6 +959,10 @@ object GenerateViewContract {
                     Scalar.Kind.LONG -> required("Long", "scope.long(\"$name\")")
                     Scalar.Kind.DOUBLE -> required("Double", "scope.double(\"$name\")")
                     Scalar.Kind.BOOLEAN -> "Boolean get() = scope.boolean(\"$name\")"
+                    Scalar.Kind.DATE, Scalar.Kind.DATE_TIME, Scalar.Kind.TIME -> {
+                        imports += ktIsoClass(type.kind)
+                        "${scalar(type)}? get() = scope.${ktIsoReader(type.kind)}(\"$name\")"
+                    }
                 }
                 is ListOf -> when (val item = type.item) {
                     is Scalar -> {
@@ -949,7 +1016,10 @@ object GenerateViewContract {
         /** An event value's type: a file the user chose is the browser's own; an enum may be none, sent as `null`. */
         private fun paramType(param: WireParam, pkg: String, imports: MutableSet<String>): String =
             when (val type = param.type) {
-                is Scalar -> scalar(type)
+                is Scalar -> {
+                    if (type.kind.isIso) imports += ktIsoClass(type.kind)
+                    scalar(type)
+                }
                 is EnumRef -> {
                     imports += importOf(type.type, pkg)
                     type.type.simpleName!! + if (param.nullable) "?" else ""
@@ -997,6 +1067,19 @@ object GenerateViewContract {
             Scalar.Kind.LONG -> "Long"
             Scalar.Kind.DOUBLE -> "Double"
             Scalar.Kind.BOOLEAN -> "Boolean"
+            Scalar.Kind.DATE -> "LocalDate"
+            Scalar.Kind.DATE_TIME -> "LocalDateTime"
+            Scalar.Kind.TIME -> "LocalTime"
+        }
+
+        /** The kotlinx-datetime class of a day, a moment or a time, to import. */
+        private fun ktIsoClass(kind: Scalar.Kind): String = "kotlinx.datetime." + scalar(Scalar(kind))
+
+        /** The bridge's reader of a day, a moment or a time. */
+        private fun ktIsoReader(kind: Scalar.Kind): String = when (kind) {
+            Scalar.Kind.DATE -> "date"
+            Scalar.Kind.DATE_TIME -> "dateTime"
+            else -> "time"
         }
     }
 
@@ -1005,8 +1088,85 @@ object GenerateViewContract {
     /** The framework's term of a list's order, which the Kotlin/JS client has through the bridge. */
     private const val SORT_TERM = "br.com.wdc.framework.commons.lang.SortTerm"
 
+    /** How the Kotlin/JS client writes a day, a moment or a time, as the host does. */
+    private const val ISO_TEXT = "br.com.wdc.framework.commons.lang.IsoText"
+
+    /** The file of the ISO types, at the root of the TypeScript contract. */
+    private const val ISO_FILE = "iso"
+
+    private fun isIso(type: WireType): Boolean = type is Scalar && type.kind.isIso
+
+    /** The ISO types of the TypeScript contract: the reading of [IsoText], in the client. */
+    private val ISO_TS = """
+        |// A day, a moment of a day and a time of day as the scopes carry them: ISO 8601, the seconds always written.
+        |
+        |/** A day, ISO 8601: `2026-12-29`. */
+        |export type IsoDate = string & { readonly __iso: 'date' }
+        |
+        |/** A moment of a day, with its seconds: `2026-12-29T09:30:00`. */
+        |export type IsoDateTime = string & { readonly __iso: 'dateTime' }
+        |
+        |/** A time of day, with its seconds: `09:30:00`. */
+        |export type IsoTime = string & { readonly __iso: 'time' }
+        |
+        |export const IsoDate = {
+        |  /** The day a text names (an `<input type="date">`'s), or null for one that is no real day. */
+        |  of(text: string | null | undefined): IsoDate | null {
+        |    return text == null ? null : (isoDay(text) as IsoDate | null)
+        |  },
+        |}
+        |
+        |export const IsoDateTime = {
+        |  /** The moment a text names, its seconds optional (an `<input type="datetime-local">`'s), or null. */
+        |  of(text: string | null | undefined): IsoDateTime | null {
+        |    if (text == null) return null
+        |    const at = text.indexOf('T')
+        |    if (at < 0) return null
+        |    const day = isoDay(text.substring(0, at))
+        |    const time = isoTime(text.substring(at + 1))
+        |    return day == null || time == null ? null : (`${'$'}{day}T${'$'}{time}` as IsoDateTime)
+        |  },
+        |}
+        |
+        |export const IsoTime = {
+        |  /** The time a text names, its seconds optional (an `<input type="time">`'s), or null. */
+        |  of(text: string | null | undefined): IsoTime | null {
+        |    return text == null ? null : (isoTime(text) as IsoTime | null)
+        |  },
+        |}
+        |
+        |/** The day's own text when it names a real day (`2026-02-30` does not). */
+        |function isoDay(text: string): string | null {
+        |  const m = /^(\d{4})-(\d{2})-(\d{2})${'$'}/.exec(text)
+        |  if (!m) return null
+        |  const y = Number(m[1])
+        |  const mo = Number(m[2])
+        |  const d = Number(m[3])
+        |  const day = new Date(Date.UTC(2000, mo - 1, d))
+        |  day.setUTCFullYear(y)
+        |  return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d ? text : null
+        |}
+        |
+        |/** The time written with its seconds, and its fraction without trailing zeros; null for no time of day. */
+        |function isoTime(text: string): string | null {
+        |  const m = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?${'$'}/.exec(text)
+        |  if (!m) return null
+        |  if (Number(m[1]) > 23 || Number(m[2]) > 59 || Number(m[3] ?? '0') > 59) return null
+        |  const fraction = (m[4] ?? '').replace(/0+${'$'}/, '')
+        |  return `${'$'}{m[1]}:${'$'}{m[2]}:${'$'}{m[3] ?? '00'}${'$'}{fraction ? '.' + fraction : ''}`
+        |}
+        |""".trimMargin()
+
     /** `CartScope` → `Cart`: the base of the state's and the sender's names. */
     private fun baseName(type: KClass<*>): String = type.simpleName!!.removeSuffix("Scope")
+
+    /** A scope field's text: its KDoc, after what it is for a form field's mark ([WireField.marks]). */
+    private fun fieldDoc(docs: Docs, scope: ScopeDef, field: WireField): String? {
+        val own = docs.of(scope.type, field.property)
+        val marks = field.marks ?: return own
+        val mark = "The mark of `$marks`: what is wrong with its value, none when nothing is."
+        return if (own == null) mark else "$mark $own"
+    }
 
     private fun doc(out: StringBuilder, indent: String, text: String?) {
         if (text != null) out.append("$indent/** ${text.replace("*/", "*\\/")} */\n")

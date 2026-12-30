@@ -100,7 +100,7 @@ remote.react.kotlin/
         ├── theme/StoreTheme.kt   MUI theme from the design tokens (`StoreTokens`)
         ├── contract/         generated from the scopes (./gradlew :store-scripts:generateViewContract):
         │                     XState, XEmitter and useXScope per scope, and the structures they carry
-        ├── util/Format.kt    prices, dates (in the page's language, UTC), product image path, HTML to text
+        ├── util/Format.kt    prices, days (the scope's, in the page's language), product image path, HTML to text
         ├── util/PageMessages.kt  the page's Messages (navigator.language), Message.text() and ScopeError.text()
         └── views/
             ├── StoreViews.kt     the views' registration, by their emitters' CLASS_ID; useBridge()

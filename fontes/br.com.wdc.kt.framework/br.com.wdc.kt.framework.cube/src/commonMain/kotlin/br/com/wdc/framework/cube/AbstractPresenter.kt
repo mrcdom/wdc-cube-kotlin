@@ -220,6 +220,14 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     }
 
     /**
+     * The checks of the form this presenter's scope holds, run as one ([FormChecks]): made once, in a field, with each
+     * field's checks. They run after each input of a checked field, guarded as the field's reaction; a released
+     * presenter lets go of them.
+     */
+    protected fun formChecks(): FormChecks =
+        FormChecks(scope, guard = { guard(it) }, onRelease = { unbinders += it })
+
+    /**
      * Binds the event to [fn] with no guard: it runs outside the turn of the actions and does not republish the
      * address. For what is no step of the user's (a remote view's keep-alive).
      */

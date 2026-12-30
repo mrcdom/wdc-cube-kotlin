@@ -148,7 +148,7 @@ class StoreWorkflowTest : BasePresentationTest() {
         val panel = PurchasesPanelViewMock.cast(restrictedView.scope.purchasesPanel?.let(app::viewOf))
         panel.scope.pageSize = 1
         panel.scope.onPageChange(50) // admin has two purchases: page 50 does not exist
-        assertEquals(1, panel.scope.page, "adjusted to the last one")
+        assertEquals(2, panel.scope.page, "adjusted to the last one")
         assertEquals(1, panel.scope.purchases.size, "with the items of the adjusted page")
     }
 

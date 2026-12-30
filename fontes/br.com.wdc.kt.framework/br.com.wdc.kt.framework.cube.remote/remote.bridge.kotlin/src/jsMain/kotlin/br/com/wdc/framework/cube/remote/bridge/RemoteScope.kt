@@ -1,5 +1,10 @@
 package br.com.wdc.framework.cube.remote.bridge
 
+import br.com.wdc.framework.commons.lang.IsoText
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+
 /**
  * The values of a scope the host sent, read by name: what a view paints. The host writes each field of the scope as
  * itself, a nested scope as `"<name>ViewId"` (the id of its view) and a list of them as `"<name>ViewIds"`; a field
@@ -27,6 +32,18 @@ class RemoteScope internal constructor(internal val values: dynamic) {
     fun double(name: String): Double? = if (has(name)) (values[name] as Number).toDouble() else null
 
     fun boolean(name: String): Boolean = values[name] == true
+
+    /** A day, sent as ISO text (`2026-12-29`, [IsoText]); `null` when absent, or for a text that is no real day. */
+    fun date(name: String): LocalDate? = IsoText.date(text(name))
+
+    /** A moment of a day (`2026-12-29T09:30:00`); `null` when absent, or for a text that is no moment. */
+    fun dateTime(name: String): LocalDateTime? = IsoText.dateTime(text(name))
+
+    /** A time of day (`09:30:00`); `null` when absent, or for a text that is no time. */
+    fun time(name: String): LocalTime? = IsoText.time(text(name))
+
+    /** The value of [name] when it is a text: a day sent as a number is none. */
+    private fun text(name: String): String? = values[name] as? String
 
     /** The id of the view of the scope in field [name] (sent as `"<name>ViewId"`). */
     fun viewId(name: String): String? = string("${name}ViewId")

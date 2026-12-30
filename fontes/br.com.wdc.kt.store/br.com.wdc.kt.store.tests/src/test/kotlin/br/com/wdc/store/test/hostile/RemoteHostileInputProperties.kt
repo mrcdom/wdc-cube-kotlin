@@ -92,7 +92,7 @@ class RemoteHostileInputProperties {
         private val PATHS = listOf(
             "", "home", "login", "cart", "product?pr-id=1", "product?pr-id=abc", "product?pr-id=1&sign=AAAA",
             "receipt?rc-id=1", "../../x", "?", "&&&", "%zz", "product?pr-id=${Long.MAX_VALUE}", "home?hm-page=-1",
-            "a".repeat(5000),
+            "home?hm-page=0", "a".repeat(5000),
         )
     }
 

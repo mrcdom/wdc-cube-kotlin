@@ -28,8 +28,8 @@ public final class br/com/wdc/framework/api/server/ApiInvoker {
 	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
 	public final fun getContracts ()Ljava/util/List;
 	public final fun getLocales ()Lbr/com/wdc/framework/api/server/ApiLocales;
-	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun invoke$default (Lbr/com/wdc/framework/api/server/ApiInvoker;Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/time/Clock;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lbr/com/wdc/framework/api/server/ApiInvoker;Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/time/Clock;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun requireExactly (Ljava/util/Collection;)V
 	public final fun setLocales (Lbr/com/wdc/framework/api/server/ApiLocales;)V
 }
@@ -71,8 +71,8 @@ public final class br/com/wdc/framework/api/server/DatabaseOutage {
 }
 
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

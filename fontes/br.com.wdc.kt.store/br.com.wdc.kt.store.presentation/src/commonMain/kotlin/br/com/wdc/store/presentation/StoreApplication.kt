@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.CubePresenter
 import br.com.wdc.framework.cube.session.SessionApplication
 import br.com.wdc.framework.cube.CubeTreePlace
 import br.com.wdc.framework.cube.Dialogs
@@ -27,6 +28,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomePresenter
 import br.com.wdc.store.presentation.presenter.restricted.products.ProductKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
+import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptPresenter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -204,6 +206,18 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      * and native web clients do, and read it after each sign-in.
      */
     protected open val signsItsAddresses: Boolean get() = false
+
+    /**
+     * The client told another time zone (a remote page tells its own after the Home may have loaded): the days the
+     * screens show are made in it, so the purchases and the receipt on screen are read again.
+     */
+    override suspend fun clientLocaleChanged(previous: ClientLocale) {
+        if (previous.timeZone == clientLocale.timeZone) return
+        val live = mutableListOf<CubePresenter>()
+        forEachPresenter { live += it }
+        live.filterIsInstance<HomePresenter>().forEach { it.timeZoneChanged() }
+        live.filterIsInstance<ReceiptPresenter>().forEach { it.timeZoneChanged() }
+    }
 
     /**
      * The user signed in, or a session was resumed: the screens greet them, and a client that signs its addresses

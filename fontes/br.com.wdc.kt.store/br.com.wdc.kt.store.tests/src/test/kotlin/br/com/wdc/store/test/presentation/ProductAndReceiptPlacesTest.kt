@@ -20,6 +20,7 @@ import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -205,7 +206,8 @@ class ProductAndReceiptPlacesTest {
             val purchase = env.purchaseRepo.fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID)!!
             val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
                 .sortedBy { it.id }
-            assertEquals(purchase.buyDate!!.toEpochMilliseconds(), receipt.date)
+            val day = purchase.buyDate!!.toLocalDateTime(app.timeZone).date
+            assertEquals(day, receipt.date, "the day where the client is")
             assertEquals(items.map { it.id }, receipt.items.map { it.id })
             assertEquals(items.map { it.amount }, receipt.items.map { it.quantity })
             assertEquals(items.map { it.price }, receipt.items.map { it.value })

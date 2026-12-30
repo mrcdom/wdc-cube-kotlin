@@ -372,6 +372,30 @@ final class br.com.wdc.framework.commons.util/Defer : kotlin/AutoCloseable { // 
     final fun run() // br.com.wdc.framework.commons.util/Defer.run|run(){}[0]
 }
 
+final class br.com.wdc.framework.commons.util/PageCount { // br.com.wdc.framework.commons.util/PageCount|null[0]
+    constructor <init>(kotlin/Long, kotlin/Int) // br.com.wdc.framework.commons.util/PageCount.<init>|<init>(kotlin.Long;kotlin.Int){}[0]
+
+    final val pages // br.com.wdc.framework.commons.util/PageCount.pages|{}pages[0]
+        final fun <get-pages>(): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.pages.<get-pages>|<get-pages>(){}[0]
+    final val size // br.com.wdc.framework.commons.util/PageCount.size|{}size[0]
+        final fun <get-size>(): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.size.<get-size>|<get-size>(){}[0]
+    final val total // br.com.wdc.framework.commons.util/PageCount.total|{}total[0]
+        final fun <get-total>(): kotlin/Long // br.com.wdc.framework.commons.util/PageCount.total.<get-total>|<get-total>(){}[0]
+
+    final fun clamp(kotlin/Int): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.clamp|clamp(kotlin.Int){}[0]
+    final fun component1(): kotlin/Long // br.com.wdc.framework.commons.util/PageCount.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.component2|component2(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Int = ...): br.com.wdc.framework.commons.util/PageCount // br.com.wdc.framework.commons.util/PageCount.copy|copy(kotlin.Long;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.commons.util/PageCount.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.hashCode|hashCode(){}[0]
+    final fun offsetOf(kotlin/Int): kotlin/Long // br.com.wdc.framework.commons.util/PageCount.offsetOf|offsetOf(kotlin.Int){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.commons.util/PageCount.toString|toString(){}[0]
+
+    final object Companion { // br.com.wdc.framework.commons.util/PageCount.Companion|null[0]
+        final fun pagesOf(kotlin/Long, kotlin/Int): kotlin/Int // br.com.wdc.framework.commons.util/PageCount.Companion.pagesOf|pagesOf(kotlin.Long;kotlin.Int){}[0]
+    }
+}
+
 final object br.com.wdc.framework.commons.codec/Base62 { // br.com.wdc.framework.commons.codec/Base62|null[0]
     final fun decode(kotlin/ByteArray): kotlin/ByteArray // br.com.wdc.framework.commons.codec/Base62.decode|decode(kotlin.ByteArray){}[0]
     final fun decodeFromString(kotlin/String?): kotlin/ByteArray? // br.com.wdc.framework.commons.codec/Base62.decodeFromString|decodeFromString(kotlin.String?){}[0]
@@ -406,6 +430,15 @@ final object br.com.wdc.framework.commons.lang/CoerceUtils { // br.com.wdc.frame
     final fun asString(kotlin/Any?, kotlin/String? = ...): kotlin/String? // br.com.wdc.framework.commons.lang/CoerceUtils.asString|asString(kotlin.Any?;kotlin.String?){}[0]
     final fun asTrimmedString(kotlin/Any?, kotlin/String? = ...): kotlin/String? // br.com.wdc.framework.commons.lang/CoerceUtils.asTrimmedString|asTrimmedString(kotlin.Any?;kotlin.String?){}[0]
     final fun asUpperCaseString(kotlin/Any?, kotlin/String? = ...): kotlin/String? // br.com.wdc.framework.commons.lang/CoerceUtils.asUpperCaseString|asUpperCaseString(kotlin.Any?;kotlin.String?){}[0]
+}
+
+final object br.com.wdc.framework.commons.lang/IsoText { // br.com.wdc.framework.commons.lang/IsoText|null[0]
+    final fun date(kotlin/String?): kotlinx.datetime/LocalDate? // br.com.wdc.framework.commons.lang/IsoText.date|date(kotlin.String?){}[0]
+    final fun dateTime(kotlin/String?): kotlinx.datetime/LocalDateTime? // br.com.wdc.framework.commons.lang/IsoText.dateTime|dateTime(kotlin.String?){}[0]
+    final fun of(kotlinx.datetime/LocalDate?): kotlin/String? // br.com.wdc.framework.commons.lang/IsoText.of|of(kotlinx.datetime.LocalDate?){}[0]
+    final fun of(kotlinx.datetime/LocalDateTime?): kotlin/String? // br.com.wdc.framework.commons.lang/IsoText.of|of(kotlinx.datetime.LocalDateTime?){}[0]
+    final fun of(kotlinx.datetime/LocalTime?): kotlin/String? // br.com.wdc.framework.commons.lang/IsoText.of|of(kotlinx.datetime.LocalTime?){}[0]
+    final fun time(kotlin/String?): kotlinx.datetime/LocalTime? // br.com.wdc.framework.commons.lang/IsoText.time|time(kotlin.String?){}[0]
 }
 
 final object br.com.wdc.framework.commons.serialization/InputCoerceUtils { // br.com.wdc.framework.commons.serialization/InputCoerceUtils|null[0]

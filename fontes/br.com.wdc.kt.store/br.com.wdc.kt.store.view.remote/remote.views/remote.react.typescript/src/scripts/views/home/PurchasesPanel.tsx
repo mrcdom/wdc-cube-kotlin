@@ -108,13 +108,13 @@ export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter>
         {/* Pagination */}
         {(scope.totalCount ?? 0) > (scope.pageSize ?? 0) && (scope.pageSize ?? 0) > 0 && (
           <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', alignItems: 'center', mt: 1 }}>
-            <IconButton disabled={(scope.page ?? 0) <= 0} onClick={this.emitPreviousPage}>
+            <IconButton disabled={(scope.page ?? 1) <= 1} onClick={this.emitPreviousPage}>
               <ChevronLeftIcon />
             </IconButton>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-              {messages.text('home.pageOf', { page: (scope.page ?? 0) + 1, pages: this.totalPages })}
+              {messages.text('home.pageOf', { page: scope.page ?? 1, pages: this.totalPages })}
             </Typography>
-            <IconButton disabled={(scope.page ?? 0) >= this.totalPages - 1} onClick={this.emitNextPage}>
+            <IconButton disabled={(scope.page ?? 1) >= this.totalPages} onClick={this.emitNextPage}>
               <ChevronRightIcon />
             </IconButton>
           </Stack>
@@ -130,11 +130,11 @@ export default class PurchasesPanel extends BaseViewClass<PurchasesPanelEmitter>
   }
 
   readonly emitNextPage = () => {
-    this.emitPageChange((this.scope.page ?? 0) + 1)
+    this.emitPageChange((this.scope.page ?? 1) + 1)
   }
 
   readonly emitPreviousPage = () => {
-    this.emitPageChange((this.scope.page ?? 0) - 1)
+    this.emitPageChange((this.scope.page ?? 1) - 1)
   }
 }
 

@@ -122,9 +122,11 @@ class StoreApplicationMock(
             StoreApiImpls.invoker,
             throughCodecs = true,
             session = { session },
-            // the client's address and locale the host stands for, as a remote view passes its client's
+            // the client's address and locale the host stands for, as a remote view passes its client's, and the
+            // application's clock: an action's "now" is the presentation's, the test host's fixed moment
             clientAddress = { clientAddress },
             locale = { clientLocale },
+            clock = { clock },
             caller = caller,
         )
 

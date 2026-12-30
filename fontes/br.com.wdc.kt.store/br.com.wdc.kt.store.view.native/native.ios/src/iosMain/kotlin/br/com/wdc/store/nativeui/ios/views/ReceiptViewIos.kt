@@ -213,7 +213,7 @@ class ReceiptViewIos(app: IosNativeStoreApplication, scope: ReceiptScope) : Abst
         if (receipt != null) {
             // Date in badge format
             val date = receipt.date
-            dateLabel.text = if (date != null) "  ${ViewUtils.formatDate(epochMs = date, messages = messages)}  " else ""
+            dateLabel.text = if (date != null) "  ${ViewUtils.formatDate(date = date, messages = messages)}  " else ""
 
             // Items
             itemsStack.arrangedSubviews.forEach { (it as? UIView)?.removeFromSuperview() }

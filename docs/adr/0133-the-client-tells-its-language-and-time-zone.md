@@ -1,7 +1,7 @@
 # 0133. The client tells its language and time zone
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md)
 
 ## Context
 

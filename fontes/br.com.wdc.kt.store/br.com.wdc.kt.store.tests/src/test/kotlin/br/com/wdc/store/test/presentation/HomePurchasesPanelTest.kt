@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -21,6 +22,8 @@ import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -68,17 +71,17 @@ class HomePurchasesPanelTest {
     fun untilTheViewTellsItsCapacity_nothingIsLoaded_andTheFirstCapacityKeepsThePageOfTheAddress() {
         runBlocking {
             signInAsAdmin()
-            HomeKeys(app).apply { purchasesPage = 1 }.flip()
+            HomeKeys(app).apply { purchasesPage = 2 }.flip()
 
             val panel = panel()
-            assertEquals(1, panel.page, "the page the address asked for")
+            assertEquals(2, panel.page, "the page the address asked for")
             assertTrue(panel.purchases.isEmpty(), "how many fit is not known yet")
             assertEquals(0, panel.totalCount)
 
             panel.onItemSizeCapacityChanged(1)
 
             assertEquals(1, panel.pageSize)
-            assertEquals(1, panel.page, "the first capacity does not turn the page")
+            assertEquals(2, panel.page, "the first capacity does not turn the page")
             assertEquals(2, panel.totalCount)
             val onTheSecondPage = panel.purchases.single().id
 
@@ -86,7 +89,7 @@ class HomePurchasesPanelTest {
             panel.onItemSizeCapacityChanged(2)
 
             assertEquals(2, panel.pageSize)
-            assertEquals(0, panel.page)
+            assertEquals(1, panel.page)
             assertEquals(seededPurchases, panel.purchases.map { it.id }.toSet())
             assertEquals(onTheSecondPage, panel.purchases[1].id, "the same order, cut in pages")
         }
@@ -97,25 +100,25 @@ class HomePurchasesPanelTest {
         runBlocking {
             signInAsAdmin()
             panel().onItemSizeCapacityChanged(1)
-            assertEquals(0, panel().page)
+            assertEquals(1, panel().page)
             val onTheFirstPage = panel().purchases.single().id
 
             // the address of a product, with the page of the panel behind it
             ProductKeys(app).apply {
                 productId = DBReset.WILSON_BALL_ID
-                purchasesPage = 1
+                purchasesPage = 2
             }.flip()
 
             assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
-            assertEquals(1, panel().page)
+            assertEquals(2, panel().page)
             val onTheSecondPage = panel().purchases.single().id
             assertEquals(seededPurchases, setOf(onTheFirstPage, onTheSecondPage))
 
             // and an address without a page is the first one (a navigation made inside the app starts from the
             // address it is at, page included: the page is taken out)
-            HomeKeys(app).apply { purchasesPage = 0 }.flip()
+            HomeKeys(app).apply { purchasesPage = 1 }.flip()
 
-            assertEquals(0, panel().page)
+            assertEquals(1, panel().page)
             assertEquals(onTheFirstPage, panel().purchases.single().id)
         }
     }
@@ -126,16 +129,16 @@ class HomePurchasesPanelTest {
             signInAsAdmin()
             val panel = panel()
 
-            // two purchases, one per page: pages 0 and 1
+            // two purchases, one per page: pages 1 and 2
             panel.onItemSizeCapacityChanged(1)
-            panel.onPageChange(2)
-            assertEquals(1, panel.page)
+            panel.onPageChange(3)
+            assertEquals(2, panel.page)
             assertEquals(1, panel.purchases.size)
 
-            // two purchases, two per page: page 0 alone
+            // two purchases, two per page: page 1 alone
             panel.onItemSizeCapacityChanged(2)
-            panel.onPageChange(1)
-            assertEquals(0, panel.page)
+            panel.onPageChange(2)
+            assertEquals(1, panel.page)
             assertEquals(2, panel.purchases.size)
             assertEquals(2, panel.totalCount)
         }
@@ -152,13 +155,16 @@ class HomePurchasesPanelTest {
             panel.onItemSizeCapacityChanged(null)
             assertEquals(before, panel.pageSize, "a capacity the view did not name changes nothing")
 
-            panel.onPageChange(1)
-            assertEquals(1, panel.page)
+            panel.onPageChange(2)
+            assertEquals(2, panel.page)
             panel.onPageChange(null)
-            assertEquals(1, panel.page, "a page the view did not name changes nothing")
+            assertEquals(2, panel.page, "a page the view did not name changes nothing")
 
             panel.onPageChange(-3)
-            assertEquals(0, panel.page)
+            assertEquals(1, panel.page)
+            panel.onPageChange(2)
+            panel.onPageChange(0)
+            assertEquals(1, panel.page, "pages count from 1: page 0 is none, and the first is shown")
             assertEquals(1, panel.purchases.size)
 
             panel.onItemSizeCapacityChanged(-5)
@@ -209,7 +215,7 @@ class HomePurchasesPanelTest {
                 override suspend fun <O> run(action: ApiAction<O>): O =
                     if (action is PurchasesPageQuery) throw ApiException(Api.Error.UNAVAILABLE) else real.run(action)
             }
-            panel.onPageChange(1)
+            panel.onPageChange(2)
 
             assertEquals(shown, panel.purchases)
             assertEquals(errors, app.rootScope.errorSeq, "no toast")
@@ -228,13 +234,14 @@ class HomePurchasesPanelTest {
             for (info in shown) {
                 val purchase = env.purchaseRepo.fetchById(info.id)!!
                 val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(info.id))
-                assertEquals(purchase.buyDate!!.toEpochMilliseconds(), info.date, "purchase ${info.id}")
+                // the day of the purchase where the client is
+                assertEquals(purchase.buyDate!!.toLocalDateTime(app.timeZone).date, info.date, "purchase ${info.id}")
                 assertEquals(items.sumOf { it.price!! * it.amount!! }, info.total, 1e-9, "purchase ${info.id}")
                 assertEquals(items.size, info.items.size, "one name per item: ${info.items}")
                 assertTrue(info.items.none { it.isBlank() }, "${info.items}")
             }
             // the most recent first
-            assertTrue(shown[0].date >= shown[1].date, "${shown.map { it.date }}")
+            assertTrue(shown[0].date!! >= shown[1].date!!, "${shown.map { it.date }}")
         }
     }
 
@@ -243,8 +250,8 @@ class HomePurchasesPanelTest {
         runBlocking {
             signInAsAdmin()
             panel().onItemSizeCapacityChanged(1)
-            panel().onPageChange(1)
-            assertEquals(1, panel().page)
+            panel().onPageChange(2)
+            assertEquals(2, panel().page)
 
             home().getProductsPanelScope().onOpenProduct(DBReset.THREAD_SEAL_TAPE_ID)
             ProductViewMock.cast(home().contentView).scope.onAddToCart(2)
@@ -252,7 +259,7 @@ class HomePurchasesPanelTest {
             ReceiptViewMock.cast(home().contentView)
 
             val panel = panel()
-            assertEquals(0, panel.page)
+            assertEquals(1, panel.page)
             assertEquals(3, panel.totalCount)
             assertFalse(panel.purchases.single().id in seededPurchases, "the purchase just made is the most recent")
         }
@@ -264,15 +271,19 @@ class HomePurchasesPanelTest {
             signInAsAdmin()
             panel().onItemSizeCapacityChanged(1)
 
-            // an address is whatever the user types
-            assertTrue(app.flip("home?hm-page=${Int.MAX_VALUE}"))
+            // an address is whatever the user types: a number past the most, or too large for one, is the same
+            for (page in listOf("99999999", "${Int.MAX_VALUE}", "2147483648", "9".repeat(30))) {
+                panel().onPageChange(1)
+                assertTrue(app.flip("home?hm-page=$page"), page)
 
-            assertEquals(1, panel().page, "two purchases, one per page: the second page is the last")
-            assertEquals(1, panel().purchases.size)
-            assertEquals(2, panel().totalCount)
+                assertEquals(2, panel().page, "two purchases, one per page: the second page is the last ($page)")
+                assertEquals(1, panel().purchases.size, page)
+                assertEquals(2, panel().totalCount, page)
 
-            // and the address the application publishes from now on is one it can open again
-            assertEquals(1, HomeKeys(app).purchasesPage)
+                // and the address the application publishes from now on is one it can open again
+                assertEquals(2, HomeKeys(app).purchasesPage, page)
+                assertEquals("home?hm-page=2", app.newIntent().toString(), page)
+            }
         }
     }
 
@@ -288,7 +299,7 @@ class HomePurchasesPanelTest {
 
             panel().onPageChange(Int.MAX_VALUE)
 
-            assertEquals(0, panel().page, "both purchases fit the first page: it is the last one")
+            assertEquals(1, panel().page, "both purchases fit the first page: it is the last one")
             assertEquals(seededPurchases, panel().purchases.map { it.id }.toSet())
             assertNull(home().scope.error)
             assertEquals(null, app.rootScope.errorMessage)
@@ -337,9 +348,52 @@ class HomePurchasesPanelTest {
 
             panel.onItemSizeCapacityChanged(1)
             panel.onPageChange(3)
-            assertEquals(0, panel.page)
+            assertEquals(1, panel.page)
             assertTrue(panel.purchases.isEmpty())
             assertEquals(0, panel.totalCount)
+        }
+    }
+
+    /** An address is whatever the user types: a page that is none is the first, never an error. */
+    @Test
+    fun aPageThatIsNone_inTheAddress_isTheFirst() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(1)
+            for (page in listOf("0", "-1", "abc", "1e3", "")) {
+                panel().onPageChange(2)
+                assertTrue(app.flip("home?hm-page=$page"), page)
+                assertEquals(1, panel().page, "hm-page=$page")
+                assertEquals(1, panel().purchases.size, "hm-page=$page")
+                assertEquals("home", app.newIntent().toString(), "hm-page=$page")
+                assertNull(home().scope.error, "hm-page=$page")
+            }
+        }
+    }
+
+    /**
+     * The days are the client's: a page that tells its time zone after the Home loaded has the purchases and the
+     * receipt read again in it. Admin's second purchase was made at 9:15 a.m. UTC on 04/03/2011: 11:15 p.m. the day
+     * before in Honolulu.
+     */
+    @Test
+    fun aTimeZoneToldLater_madeTheDaysOnScreenAgain() {
+        runBlocking {
+            signInAsAdmin()
+            panel().onItemSizeCapacityChanged(10)
+            fun shownDay() = panel().purchases.single { it.id == DBReset.ADMIN_SECOND_PURCHASE_ID }.date
+            assertEquals(LocalDate(2011, 4, 3), shownDay(), "the test host's client is in UTC")
+
+            app.setClientLocale(ClientLocale(null, "Pacific/Honolulu"))
+            assertEquals(LocalDate(2011, 4, 2), shownDay())
+
+            home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
+            val receipt = ReceiptViewMock.cast(home().contentView).scope
+            assertEquals(LocalDate(2011, 4, 2), receipt.receipt!!.date)
+
+            app.setClientLocale(ClientLocale(null, "UTC"))
+            assertEquals(LocalDate(2011, 4, 3), receipt.receipt!!.date, "the receipt on screen is read again")
+            assertEquals(LocalDate(2011, 4, 3), shownDay())
         }
     }
 }

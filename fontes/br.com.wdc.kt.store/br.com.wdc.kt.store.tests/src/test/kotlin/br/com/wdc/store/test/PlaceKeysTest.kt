@@ -79,8 +79,14 @@ class PlaceKeysTest : BasePresentationTest() {
 
         fun pageOf(query: String) = HomeKeys(app, CubeIntent.parse("home?$query")).purchasesPage
         assertEquals(2, pageOf("hm-page=2"))
-        assertEquals(0, pageOf("hm-page=abc"))
-        assertEquals(0, pageOf("hm-page=-2"))
+        // pages count from 1: no page, or one that is none, is the first
+        assertEquals(1, pageOf(""))
+        assertEquals(1, pageOf("hm-page=0"))
+        assertEquals(1, pageOf("hm-page=abc"))
+        assertEquals(1, pageOf("hm-page=-2"))
+        assertEquals(HomeKeys.MAX_PURCHASES_PAGE, pageOf("hm-page=2147483648"), "past any list: the most")
+        assertEquals(HomeKeys.MAX_PURCHASES_PAGE, pageOf("hm-page=99999999"))
+        assertEquals(1, pageOf("hm-page=1.5"))
 
         // the default leaves the address
         val keys = ProductKeys(app, CubeIntent.parse("product?pr-id=7"))
@@ -123,28 +129,28 @@ class PlaceKeysTest : BasePresentationTest() {
     fun thePurchasesPage_isInTheAddress_andComesBackFromIt() = runBlocking {
         signIn()
         // the address brings page 1 before the panel knows its capacity: the first capacity keeps it
-        app.flip("home?hm-page=1")
+        app.flip("home?hm-page=2")
         val panel = PurchasesPanelViewMock.cast(home().scope.purchasesPanel?.let(app::viewOf))
         panel.scope.onItemSizeCapacityChanged(1) // admin has two purchases: one per page
-        assertEquals(1, panel.scope.page)
+        assertEquals(2, panel.scope.page)
         assertEquals(listOf(DBReset.ADMIN_FIRST_PURCHASE_ID), panel.scope.purchases.map { it.id }, "the older purchase, on the second page")
-        assertEquals("home?hm-page=1", app.newIntent().toString())
+        assertEquals("home?hm-page=2", app.newIntent().toString())
 
         // changing page is published; the first page is the default and leaves the address
-        panel.scope.onPageChange(0)
+        panel.scope.onPageChange(1)
         assertEquals("home", app.newIntent().toString())
 
         // a later capacity change goes back to the first page, as before
-        panel.scope.onPageChange(1)
+        panel.scope.onPageChange(2)
         panel.scope.onItemSizeCapacityChanged(2)
-        assertEquals(0, panel.scope.page)
+        assertEquals(1, panel.scope.page)
 
         // the page survives a trip to another place and back
         panel.scope.onItemSizeCapacityChanged(1)
-        panel.scope.onPageChange(1)
+        panel.scope.onPageChange(2)
         ProductKeys(app).apply { productId = DBReset.FLASH_DRIVE_2GB_ID }.flip()
-        assertTrue(app.newIntent().toString().contains("hm-page=1"), app.newIntent().toString())
+        assertTrue(app.newIntent().toString().contains("hm-page=2"), app.newIntent().toString())
         HomeKeys(app).flip()
-        assertEquals(1, PurchasesPanelViewMock.cast(home().scope.purchasesPanel?.let(app::viewOf)).scope.page)
+        assertEquals(2, PurchasesPanelViewMock.cast(home().scope.purchasesPanel?.let(app::viewOf)).scope.page)
     }
 }

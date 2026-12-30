@@ -10,9 +10,6 @@ import br.com.wdc.store.i18n.receiptQuantity
 import br.com.wdc.store.i18n.receiptTotal
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import br.com.wdc.store.presentation.util.priceText
-import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 /** A receipt as a text file, in the user's language: a line per item, and the total; prices in US dollars. */
 internal object ReceiptFile {
@@ -22,10 +19,9 @@ internal object ReceiptFile {
         val id = receipt.purchaseId ?: 0
         val out = StringBuilder()
         out.append(texts.receiptFileTitle(id)).append('\n')
-        receipt.date?.let { date ->
-            // the day of the purchase as the receipt on screen tells it: in UTC
-            val day = Instant.fromEpochMilliseconds(date).toLocalDateTime(TimeZone.UTC).date.toString()
-            out.append(texts.receiptDate()).append(' ').append(texts.dateText(day)).append('\n')
+        receipt.date?.let { day ->
+            // the day of the purchase as the receipt on screen tells it: the client's
+            out.append(texts.receiptDate()).append(' ').append(texts.dateText(day.toString())).append('\n')
         }
         out.append('\n')
             .append(row(texts.receiptItem(), texts.receiptQuantity(), texts.receiptPrice()))

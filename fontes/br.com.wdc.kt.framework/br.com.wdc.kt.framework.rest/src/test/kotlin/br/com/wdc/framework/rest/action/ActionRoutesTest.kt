@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -99,6 +100,27 @@ class ActionRoutesTest {
         assertEquals("pt-BR", local.language)
         assertEquals(TimeZone.of("America/Sao_Paulo"), local.zone)
         assertEquals(LocalDate(2026, 12, 25), local.today(), "the day in the client's zone, not in UTC")
+    }
+
+    @Test
+    fun theApplicationsClock_isTheContextsInTheProcess_inTheCallsZone() = runBlocking<Unit> {
+        val moment = kotlin.time.Instant.parse("2026-12-31T23:30:00Z")
+        val fixed = object : kotlin.time.Clock {
+            override fun now() = moment
+        }
+        val told = ClientLocale(null, "Asia/Tokyo")
+
+        LocalActionRunner(shop.invoker, locale = { told }, clock = { fixed }) { "jane" }.run(CatalogQuery())
+        val local = assertNotNull(shop.lastContext)
+        assertEquals(moment, local.clock.now(), "the application's moment")
+        assertEquals(TimeZone.of("Asia/Tokyo"), local.zone, "in the call's zone")
+        assertEquals(LocalDate(2027, 1, 1), local.today())
+
+        LocalActionRunner(shop.invoker, locale = { told }) { "jane" }.run(CatalogQuery())
+        assertNotEquals(moment, assertNotNull(shop.lastContext).clock.now(), "no clock given: the server's")
+
+        telling(null, told).run(CatalogQuery())
+        assertNotEquals(moment, assertNotNull(shop.lastContext).clock.now(), "over REST: the server's, always")
     }
 
     @Test

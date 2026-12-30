@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.web.views
 
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.nativeui.web.util.messages
 import br.com.wdc.store.design.StoreTokens
@@ -177,7 +178,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                                             Typography {
                                                 variant = TypographyVariant.caption
                                                 sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                                                +formatDate(purchase.date)
+                                                +purchase.date?.let { formatDate(it) }.orEmpty()
                                             }
                                             Typography {
                                                 variant = TypographyVariant.body2
@@ -208,7 +209,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
 
         // Pagination
         if (scope.totalCount > scope.pageSize && scope.pageSize > 0) {
-            val totalPages = (scope.totalCount + scope.pageSize - 1) / scope.pageSize
+            val totalPages = PageCount.pagesOf(scope.totalCount.toLong(), scope.pageSize)
 
             Stack {
                 direction = responsive(StackDirection.row)
@@ -220,7 +221,7 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                 spacing = responsive(2)
 
                 IconButton {
-                    disabled = scope.page <= 0
+                    disabled = scope.page <= 1
                     onClick = onPreviousPage
                     ChevronLeft {}
                 }
@@ -228,11 +229,11 @@ val PurchasesPanelView = FC<ScopeProps<PurchasesPanelScope>> { props ->
                 Typography {
                     variant = TypographyVariant.body2
                     sx { fontWeight = FontWeight.bold }
-                    +messages.homePageOf(scope.page + 1, totalPages)
+                    +messages.homePageOf(scope.page, totalPages)
                 }
 
                 IconButton {
-                    disabled = scope.page >= totalPages - 1
+                    disabled = scope.page >= totalPages
                     onClick = onNextPage
                     ChevronRight {}
                 }

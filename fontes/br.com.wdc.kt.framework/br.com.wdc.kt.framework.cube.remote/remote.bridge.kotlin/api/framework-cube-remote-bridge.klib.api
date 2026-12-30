@@ -128,6 +128,8 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteBridge { // br.com.wdc
 
 final class br.com.wdc.framework.cube.remote.bridge/RemoteScope { // br.com.wdc.framework.cube.remote.bridge/RemoteScope|null[0]
     final fun boolean(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/RemoteScope.boolean|boolean(kotlin.String){}[0]
+    final fun date(kotlin/String): kotlinx.datetime/LocalDate? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.date|date(kotlin.String){}[0]
+    final fun dateTime(kotlin/String): kotlinx.datetime/LocalDateTime? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.dateTime|dateTime(kotlin.String){}[0]
     final fun double(kotlin/String): kotlin/Double? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.double|double(kotlin.String){}[0]
     final fun get(kotlin/String): dynamic // br.com.wdc.framework.cube.remote.bridge/RemoteScope.get|get(kotlin.String){}[0]
     final fun has(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.remote.bridge/RemoteScope.has|has(kotlin.String){}[0]
@@ -138,6 +140,7 @@ final class br.com.wdc.framework.cube.remote.bridge/RemoteScope { // br.com.wdc.
     final fun objects(kotlin/String): kotlin.collections/List<br.com.wdc.framework.cube.remote.bridge/RemoteScope> // br.com.wdc.framework.cube.remote.bridge/RemoteScope.objects|objects(kotlin.String){}[0]
     final fun string(kotlin/String): kotlin/String? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.string|string(kotlin.String){}[0]
     final fun strings(kotlin/String): kotlin.collections/List<kotlin/String> // br.com.wdc.framework.cube.remote.bridge/RemoteScope.strings|strings(kotlin.String){}[0]
+    final fun time(kotlin/String): kotlinx.datetime/LocalTime? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.time|time(kotlin.String){}[0]
     final fun viewId(kotlin/String): kotlin/String? // br.com.wdc.framework.cube.remote.bridge/RemoteScope.viewId|viewId(kotlin.String){}[0]
     final fun viewIds(kotlin/String): kotlin.collections/List<kotlin/String> // br.com.wdc.framework.cube.remote.bridge/RemoteScope.viewIds|viewIds(kotlin.String){}[0]
 }

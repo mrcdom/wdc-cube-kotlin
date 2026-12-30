@@ -26,6 +26,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.TimeZone
 
 /*
  * What the presenters ask the server, in the presentation's terms: each runs one action of the Store's API
@@ -83,15 +84,21 @@ suspend fun StoreApplication.fetchPrices(productIds: Collection<Long>): Map<Long
     return call(ProductPricesQuery(productIds.distinct())).prices.associate { it.productId to it.price }
 }
 
-/** One page of the user's statement, from the most recent purchase to the oldest. */
-suspend fun StoreApplication.fetchPurchases(page: Int, pageSize: Int): Page<PurchaseInfo> {
+/**
+ * One page of the user's statement, from the most recent purchase to the oldest: [page] counted from 0, as the action
+ * counts it. Each purchase's day is the one it was in [zone], the client's.
+ */
+suspend fun StoreApplication.fetchPurchases(page: Int, pageSize: Int, zone: TimeZone): Page<PurchaseInfo> {
     val answer = call(PurchasesPageQuery(page, pageSize)).page
-    return Page(answer.items.map(PurchaseInfo::of), answer.page, answer.totalPages, answer.totalItems)
+    return Page(answer.items.map { PurchaseInfo.of(it, zone) }, answer.page, answer.totalPages, answer.totalItems)
 }
 
-/** The receipt of one of the user's purchases, or `null`: someone else's is the same as one that does not exist. */
-suspend fun StoreApplication.fetchReceipt(purchaseId: Long): ReceiptForm? = try {
-    ReceiptForm.of(call(ReceiptQuery(purchaseId)).receipt)
+/**
+ * The receipt of one of the user's purchases, its day the one it was in [zone], or `null`: someone else's is the same
+ * as one that does not exist.
+ */
+suspend fun StoreApplication.fetchReceipt(purchaseId: Long, zone: TimeZone): ReceiptForm? = try {
+    ReceiptForm.of(call(ReceiptQuery(purchaseId)).receipt, zone)
 } catch (caught: ApiException) {
     if (caught.error == PurchaseStructs.Error.NOT_FOUND) null else throw caught
 }
