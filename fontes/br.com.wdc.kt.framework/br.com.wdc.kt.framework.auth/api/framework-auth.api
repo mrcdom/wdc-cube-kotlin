@@ -1,0 +1,314 @@
+public final class br/com/wdc/framework/auth/AccessContext : br/com/wdc/framework/domain/security/SecurityContext {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/util/Set;Ljava/time/Instant;Ljava/lang/String;)V
+	public final fun getExpiresAt ()Ljava/time/Instant;
+	public final fun getRefreshToken ()Ljava/lang/String;
+	public fun getRoles ()Ljava/util/Set;
+	public final fun getSessionId ()Ljava/lang/String;
+	public fun getUserId ()Ljava/lang/Long;
+	public fun getUserName ()Ljava/lang/String;
+	public fun readExternal (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)V
+	public fun writeExternal (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)V
+}
+
+public final class br/com/wdc/framework/auth/AccessContextCache {
+	public static final field Companion Lbr/com/wdc/framework/auth/AccessContextCache$Companion;
+	public fun <init> (Lbr/com/wdc/framework/auth/AuthSettings;Ljava/time/Clock;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/auth/AuthSettings;Ljava/time/Clock;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun createSession (JLjava/lang/String;Ljava/util/Set;)Lbr/com/wdc/framework/auth/AccessContext;
+	public final fun endSessions (Ljava/util/Collection;)V
+	public final fun endSessionsOf (J)Ljava/util/Set;
+	public final fun evictExpired ()V
+	public final fun getBySessionId (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AccessContext;
+	public final fun getJwtSecret ()Ljava/lang/String;
+	public final fun getLiveSessions ()I
+	public final fun refresh (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AccessContext;
+	public final fun removeByRefreshToken (Ljava/lang/String;)Z
+	public final fun removeBySessionId (Ljava/lang/String;)V
+	public final fun tellUserSessionsEnded (J)V
+}
+
+public final class br/com/wdc/framework/auth/AccessContextCache$Companion {
+}
+
+public abstract interface class br/com/wdc/framework/auth/AuthMeters {
+	public static final field Companion Lbr/com/wdc/framework/auth/AuthMeters$Companion;
+	public fun changedElsewhere ()V
+	public fun refused ()V
+	public fun renewed ()V
+	public fun signedIn ()V
+	public fun throttled ()V
+}
+
+public final class br/com/wdc/framework/auth/AuthMeters$Companion {
+	public final fun getNONE ()Lbr/com/wdc/framework/auth/AuthMeters;
+}
+
+public final class br/com/wdc/framework/auth/AuthMeters$DefaultImpls {
+	public static fun changedElsewhere (Lbr/com/wdc/framework/auth/AuthMeters;)V
+	public static fun refused (Lbr/com/wdc/framework/auth/AuthMeters;)V
+	public static fun renewed (Lbr/com/wdc/framework/auth/AuthMeters;)V
+	public static fun signedIn (Lbr/com/wdc/framework/auth/AuthMeters;)V
+	public static fun throttled (Lbr/com/wdc/framework/auth/AuthMeters;)V
+}
+
+public final class br/com/wdc/framework/auth/AuthSettings {
+	public fun <init> (Lbr/com/wdc/framework/auth/AuthUsers;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun getDsl ()Lkotlin/jvm/functions/Function0;
+	public final fun getEvents ()Lbr/com/wdc/framework/auth/SessionEvents;
+	public final fun getJwtSecret ()Ljava/lang/String;
+	public final fun getMeters ()Lbr/com/wdc/framework/auth/AuthMeters;
+	public final fun getRefreshTokenTtl ()Ljava/time/Duration;
+	public final fun getTables ()Lbr/com/wdc/framework/auth/AuthTables;
+	public final fun getThrottle ()Lbr/com/wdc/framework/auth/LoginThrottle$Policy;
+	public final fun getUsers ()Lbr/com/wdc/framework/auth/AuthUsers;
+	public final fun withEvents (Lbr/com/wdc/framework/auth/SessionEvents;)Lbr/com/wdc/framework/auth/AuthSettings;
+	public final fun withMeters (Lbr/com/wdc/framework/auth/AuthMeters;)Lbr/com/wdc/framework/auth/AuthSettings;
+	public final fun withRefreshTokenTtl (Ljava/time/Duration;)Lbr/com/wdc/framework/auth/AuthSettings;
+	public final fun withTables (Lbr/com/wdc/framework/auth/AuthTables;)Lbr/com/wdc/framework/auth/AuthSettings;
+	public final fun withThrottle (Lbr/com/wdc/framework/auth/LoginThrottle$Policy;)Lbr/com/wdc/framework/auth/AuthSettings;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables {
+	public static final field Companion Lbr/com/wdc/framework/auth/AuthTables$Companion;
+	public static final field NONCE_WIDTH I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getAuthNonce ()Lbr/com/wdc/framework/auth/AuthTables$AuthNonce;
+	public final fun getLoginFailure ()Lbr/com/wdc/framework/auth/AuthTables$LoginFailure;
+	public final fun getPersistentLogin ()Lbr/com/wdc/framework/auth/AuthTables$PersistentLogin;
+	public final fun getPrefix ()Ljava/lang/String;
+	public final fun getUserSession ()Lbr/com/wdc/framework/auth/AuthTables$UserSession;
+	public final fun migration (Ljava/sql/Connection;)Lbr/com/wdc/framework/migration/Migration;
+	public final fun withUsers (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/auth/AuthTables;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables$AuthNonce {
+	public final fun getExpiresAt ()Lorg/jooq/Field;
+	public final fun getNonce ()Lorg/jooq/Field;
+	public final fun getTable ()Lorg/jooq/Table;
+	public final fun getUserName ()Lorg/jooq/Field;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables$Companion {
+	public final fun getDEFAULT ()Lbr/com/wdc/framework/auth/AuthTables;
+	public final fun prefixed (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AuthTables;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables$LoginFailure {
+	public final fun getFailures ()Lorg/jooq/Field;
+	public final fun getLastFailure ()Lorg/jooq/Field;
+	public final fun getTable ()Lorg/jooq/Table;
+	public final fun getUserName ()Lorg/jooq/Field;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables$PersistentLogin {
+	public final fun getExpiresAt ()Lorg/jooq/Field;
+	public final fun getStamp ()Lorg/jooq/Field;
+	public final fun getTable ()Lorg/jooq/Table;
+	public final fun getTokenHash ()Lorg/jooq/Field;
+	public final fun getUserId ()Lorg/jooq/Field;
+}
+
+public final class br/com/wdc/framework/auth/AuthTables$UserSession {
+	public final fun getExpiresAt ()Lorg/jooq/Field;
+	public final fun getRefreshToken ()Lorg/jooq/Field;
+	public final fun getRoles ()Lorg/jooq/Field;
+	public final fun getSessionId ()Lorg/jooq/Field;
+	public final fun getTable ()Lorg/jooq/Table;
+	public final fun getUserId ()Lorg/jooq/Field;
+	public final fun getUserName ()Lorg/jooq/Field;
+}
+
+public final class br/com/wdc/framework/auth/AuthUser {
+	public fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/Set;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;)Lbr/com/wdc/framework/auth/AuthUser;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/auth/AuthUser;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/auth/AuthUser;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()J
+	public final fun getLogin ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRoles ()Ljava/util/Set;
+	public final fun getStamp ()Ljava/lang/String;
+	public final fun getVerifier ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class br/com/wdc/framework/auth/AuthUsers {
+	public static final field Companion Lbr/com/wdc/framework/auth/AuthUsers$Companion;
+	public abstract fun byId (J)Lbr/com/wdc/framework/auth/AuthUser;
+	public abstract fun byLogin (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AuthUser;
+}
+
+public final class br/com/wdc/framework/auth/AuthUsers$Companion {
+	public final fun stamp ([Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/auth/AuthenticationServiceImpl : br/com/wdc/framework/domain/security/AuthenticationService {
+	public static final field Companion Lbr/com/wdc/framework/auth/AuthenticationServiceImpl$Companion;
+	public fun <init> (Lbr/com/wdc/framework/auth/AuthSettings;)V
+	public fun challenge (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun endSessionsOf (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun evictExpired ()V
+	public final fun getLiveSessions ()I
+	public final fun getUsers ()Lbr/com/wdc/framework/auth/AuthUsers;
+	public fun login (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun loginWithPersistentToken (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun logout (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun onNoticesMissed (Lkotlin/jvm/functions/Function0;)Ljava/lang/AutoCloseable;
+	public final fun onUserSessionsEnded (Lkotlin/jvm/functions/Function1;)Ljava/lang/AutoCloseable;
+	public fun refresh (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun resolveToken (Ljava/lang/String;)Lbr/com/wdc/framework/domain/security/SecurityContext;
+	public final fun startCleanup (Ljava/util/concurrent/ScheduledExecutorService;JJ)Ljava/lang/AutoCloseable;
+	public static synthetic fun startCleanup$default (Lbr/com/wdc/framework/auth/AuthenticationServiceImpl;Ljava/util/concurrent/ScheduledExecutorService;JJILjava/lang/Object;)Ljava/lang/AutoCloseable;
+}
+
+public final class br/com/wdc/framework/auth/AuthenticationServiceImpl$Companion {
+}
+
+public final class br/com/wdc/framework/auth/JwtUtil {
+	public static final field INSTANCE Lbr/com/wdc/framework/auth/JwtUtil;
+	public final fun create (Ljava/lang/String;JLjava/lang/String;Ljava/time/Instant;Ljava/lang/String;)Ljava/lang/String;
+	public final fun validate (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/auth/JwtUtil$Claims;
+}
+
+public final class br/com/wdc/framework/auth/JwtUtil$Claims {
+	public fun <init> (Ljava/lang/String;JLjava/lang/String;Ljava/time/Instant;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/time/Instant;
+	public final fun copy (Ljava/lang/String;JLjava/lang/String;Ljava/time/Instant;)Lbr/com/wdc/framework/auth/JwtUtil$Claims;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/auth/JwtUtil$Claims;Ljava/lang/String;JLjava/lang/String;Ljava/time/Instant;ILjava/lang/Object;)Lbr/com/wdc/framework/auth/JwtUtil$Claims;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpiresAt ()Ljava/time/Instant;
+	public final fun getSessionId ()Ljava/lang/String;
+	public final fun getUserId ()J
+	public final fun getUserName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/auth/LoginThrottle {
+	public static final field Companion Lbr/com/wdc/framework/auth/LoginThrottle$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Lbr/com/wdc/framework/auth/LoginThrottle$Policy;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Lbr/com/wdc/framework/auth/LoginThrottle$Policy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun attempt (Ljava/lang/String;)V
+	public final fun evictExpired ()V
+	public final fun succeeded (Ljava/lang/String;)V
+}
+
+public final class br/com/wdc/framework/auth/LoginThrottle$Companion {
+}
+
+public final class br/com/wdc/framework/auth/LoginThrottle$Policy {
+	public static final field Companion Lbr/com/wdc/framework/auth/LoginThrottle$Policy$Companion;
+	public fun <init> ()V
+	public fun <init> (ILjava/time/Duration;Ljava/time/Duration;Ljava/time/Duration;Ljava/time/Clock;)V
+	public synthetic fun <init> (ILjava/time/Duration;Ljava/time/Duration;Ljava/time/Duration;Ljava/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/time/Duration;
+	public final fun component3 ()Ljava/time/Duration;
+	public final fun component4 ()Ljava/time/Duration;
+	public final fun component5 ()Ljava/time/Clock;
+	public final fun copy (ILjava/time/Duration;Ljava/time/Duration;Ljava/time/Duration;Ljava/time/Clock;)Lbr/com/wdc/framework/auth/LoginThrottle$Policy;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/auth/LoginThrottle$Policy;ILjava/time/Duration;Ljava/time/Duration;Ljava/time/Duration;Ljava/time/Clock;ILjava/lang/Object;)Lbr/com/wdc/framework/auth/LoginThrottle$Policy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClock ()Ljava/time/Clock;
+	public final fun getFirstWait ()Ljava/time/Duration;
+	public final fun getForgetAfter ()Ljava/time/Duration;
+	public final fun getFreeFailures ()I
+	public final fun getMaxWait ()Ljava/time/Duration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/auth/LoginThrottle$Policy$Companion {
+	public final fun getDEFAULT ()Lbr/com/wdc/framework/auth/LoginThrottle$Policy;
+}
+
+public final class br/com/wdc/framework/auth/NonceStore {
+	public static final field Companion Lbr/com/wdc/framework/auth/NonceStore$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Ljava/time/Clock;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Ljava/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun consume (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun evictExpired ()V
+	public final fun expiresAt (Ljava/lang/String;)Ljava/time/Instant;
+	public final fun generate (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/auth/NonceStore$Companion {
+}
+
+public final class br/com/wdc/framework/auth/PersistentLogins {
+	public static final field Companion Lbr/com/wdc/framework/auth/PersistentLogins$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Ljava/time/Duration;Ljava/time/Clock;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;Ljava/time/Duration;Ljava/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun create (JLjava/lang/String;)Ljava/lang/String;
+	public final fun evictExpired ()V
+	public final fun find (Ljava/lang/String;)Lbr/com/wdc/framework/auth/PersistentLogins$Entry;
+	public final fun remove (Ljava/lang/String;)V
+	public final fun removeAllOf (J)V
+}
+
+public final class br/com/wdc/framework/auth/PersistentLogins$Companion {
+	public final fun getDEFAULT_TTL ()Ljava/time/Duration;
+}
+
+public final class br/com/wdc/framework/auth/PersistentLogins$Entry {
+	public fun <init> (JLjava/lang/String;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (JLjava/lang/String;)Lbr/com/wdc/framework/auth/PersistentLogins$Entry;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/auth/PersistentLogins$Entry;JLjava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/auth/PersistentLogins$Entry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStamp ()Ljava/lang/String;
+	public final fun getUserId ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class br/com/wdc/framework/auth/SessionEvents {
+	public static final field Companion Lbr/com/wdc/framework/auth/SessionEvents$Companion;
+	public abstract fun listen (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public fun sessionChanged (Ljava/lang/String;)V
+	public abstract fun sessionEnded (Ljava/lang/String;)V
+	public abstract fun userSessionsEnded (J)V
+}
+
+public final class br/com/wdc/framework/auth/SessionEvents$Companion {
+	public final fun getLOCAL ()Lbr/com/wdc/framework/auth/SessionEvents;
+}
+
+public final class br/com/wdc/framework/auth/SessionEvents$DefaultImpls {
+	public static fun sessionChanged (Lbr/com/wdc/framework/auth/SessionEvents;Ljava/lang/String;)V
+}
+
+public final class br/com/wdc/framework/auth/SessionStore {
+	public static final field Companion Lbr/com/wdc/framework/auth/SessionStore$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/auth/AuthTables;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun deleteByRefreshToken (Ljava/lang/String;)V
+	public final fun deleteBySessionId (Ljava/lang/String;)V
+	public final fun deleteByUser (J)V
+	public final fun deleteExpired (Ljava/time/Instant;)V
+	public final fun findByRefreshToken (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AccessContext;
+	public final fun findBySessionId (Ljava/lang/String;)Lbr/com/wdc/framework/auth/AccessContext;
+	public final fun renew (Lbr/com/wdc/framework/auth/AccessContext;Ljava/lang/String;)Z
+	public final fun save (Lbr/com/wdc/framework/auth/AccessContext;)V
+	public final fun sessionIdsOf (J)Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/auth/SessionStore$Companion {
+}
+
+public final class br/com/wdc/framework/auth/api/SessionApiImpls {
+	public static final field INSTANCE Lbr/com/wdc/framework/auth/api/SessionApiImpls;
+	public final fun register (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+}
+

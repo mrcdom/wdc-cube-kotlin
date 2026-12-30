@@ -4,12 +4,12 @@ import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiTiming
-import br.com.wdc.store.api.session.SessionRenew
-import br.com.wdc.store.api.session.SessionResume
-import br.com.wdc.store.api.session.SessionStructs
-import br.com.wdc.store.api.session.SessionStructs.SessionUser
-import br.com.wdc.store.api.session.SessionStructs.SignedIn
-import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.framework.api.session.SessionRenew
+import br.com.wdc.framework.api.session.SessionResume
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.UserSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -53,7 +53,7 @@ class SessionRenewalTest {
     @Test
     fun callsRefusedTogether_renewTheSessionOnce_andAllGoOn() = runBlocking {
         val server = FakeServer()
-        val session = StoreSession { server }
+        val session = UserSession { server }
         session.resume("persistent")
 
         val renewed = List(3) { async { session.renew("old") } }.awaitAll()
@@ -67,7 +67,7 @@ class SessionRenewalTest {
     @Test
     fun aCallRefusedWithATokenAlreadyReplaced_goesAgainWithoutRenewing() = runBlocking {
         val server = FakeServer()
-        val session = StoreSession { server }
+        val session = UserSession { server }
         session.resume("persistent")
         assertTrue(session.renew("old"))
 
@@ -78,7 +78,7 @@ class SessionRenewalTest {
     @Test
     fun aRenewalTheServerRefuses_endsTheSession() = runBlocking {
         val server = FakeServer()
-        val session = StoreSession { server }
+        val session = UserSession { server }
         session.resume("persistent")
         server.run(SessionRenew("r1")) // the refresh token was spent elsewhere
 

@@ -11,10 +11,10 @@ import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.session.SessionStructs
-import br.com.wdc.store.api.session.SessionStructs.SignedIn
-import br.com.wdc.store.api.session.SignIn
-import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.SignIn
+import br.com.wdc.framework.api.session.SignInChallenge
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.StoreConfig
@@ -23,9 +23,9 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.LoginThrottle
-import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.LoginThrottle
+import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -36,6 +36,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -43,6 +44,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /** A clock the test moves. */
 private class MovableClock(var now: Instant = Instant.parse("2026-11-25T10:00:00Z")) : Clock() {
@@ -66,7 +69,7 @@ class LoginThrottleTest {
     }
 
     private val clock = MovableClock()
-    private val throttle = LoginThrottle(clock = clock)
+    private val throttle = LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(clock = clock))
 
     @Test
     fun attemptsSentTogether_areHeldToTheSameCount_asOneAfterTheOther() {
@@ -78,7 +81,7 @@ class LoginThrottleTest {
             Thread.ofVirtual().start {
                 start.await()
                 try {
-                    LoginThrottle(clock = clock).attempt("jdoe")
+                    LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(clock = clock)).attempt("jdoe")
                     passed.incrementAndGet()
                 } catch (_: TooManyRequestsException) {
                     refused.incrementAndGet()
@@ -145,7 +148,7 @@ class LoginThrottleTest {
 
     @Test
     fun failuresOnTwoInstances_countAsOne() {
-        val other = LoginThrottle(clock = clock)
+        val other = LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(clock = clock))
         repeat(3) { throttle.attempt("jdoe") }
         repeat(3) { other.attempt("jdoe") }
 
@@ -160,7 +163,7 @@ class LoginThrottleTest {
     fun failuresAtTheSameTime_areAllCounted() {
         // all free, so none is refused for the wait; eight at once fit in the rounds an attempt reads the row again
         val threads = (1..8).map {
-            Thread.ofVirtual().start { LoginThrottle(freeFailures = 20, clock = clock).attempt("jdoe") }
+            Thread.ofVirtual().start { LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(freeFailures = 20, clock = clock)).attempt("jdoe") }
         }
         threads.forEach { it.join() }
 
@@ -373,7 +376,7 @@ class ScramLoginTest {
     fun aChallengeAnsweredByOneInstance_isTakenByAnother_once(): Unit = runBlocking {
         // two backend instances on the same database: the nonce is there, not in one instance's memory
         val instanceA = AuthenticationService.BEAN.get()
-        val instanceB = AuthenticationServiceImpl(jwtSecret = "scram-login-secret-0123456789-0123")
+        val instanceB = AuthenticationServiceImpl(authSettings("scram-login-secret-0123456789-0123"))
         val challenge = instanceA.challenge("jdoe")
         val proof = Scram(JceCryptoProvider()).respond("jdoe", "jdoe", challenge).proof
 
@@ -424,9 +427,9 @@ class InProcessLoginThrottleTest {
     fun theSignIn_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
-        AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123")))
         try {
-            val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
+            val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
             assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
             repeat(6) { assertNull(session.signIn(userName = "jdoe", password = "wrong-$it")) }
             val e = assertFailsWith<ApiException> { session.signIn(userName = "jdoe", password = "jdoe") }
@@ -438,11 +441,28 @@ class InProcessLoginThrottleTest {
     }
 
     @Test
+    fun aSignInServiceNotTheFrameworks_isRefusedBeforeASessionOpens(): Unit = runBlocking {
+        // who a session is for comes from the users of the framework's service: without it, no session is left behind
+        CryptoProvider.BEAN.set(JceCryptoProvider())
+        val previous = AuthenticationService.BEAN.get()
+        val dsl = StoreDSLContext.BEAN.get()
+        val sessionsBefore = dsl.fetchCount(EN_USER_SESSION)
+        AuthenticationService.BEAN.set(object : AuthenticationService by previous {})
+        try {
+            val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) { null } }
+            assertFails { session.signIn(userName = "jdoe", password = "jdoe") }
+            assertEquals(sessionsBefore, dsl.fetchCount(EN_USER_SESSION), "no session opened and not handed out")
+        } finally {
+            AuthenticationService.BEAN.set(previous)
+        }
+    }
+
+    @Test
     fun theSignIns_inTheServersProcess_countAgainstTheAddressOfTheClient(): Unit = runBlocking {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
         val limitBefore = StoreConfig.authRequestsPerMinute
-        AuthenticationService.BEAN.set(AuthenticationServiceImpl(jwtSecret = "in-process-secret-0123456789-0123"))
+        AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123")))
         StoreConfig.Internals.setAuthRequestsPerMinute(3)
         try {
             // the limit counts per clock minute: the count must not straddle one

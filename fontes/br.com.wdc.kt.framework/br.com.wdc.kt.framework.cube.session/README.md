@@ -1,0 +1,37 @@
+# cube.session
+
+An application with a signed-in user: the cycle of its session, on top of the cube ([ADR 0138](../../../docs/adr/0138-sign-in-and-sessions-are-modules-of-the-framework.md)). Multiplatform, with the targets of `framework-cube`.
+
+```kotlin
+dependencies {
+    implementation("io.github.mrcdom.wdc.kt:framework-cube-session:0.6.0")
+}
+```
+
+## The application
+
+```kotlin
+abstract class PetShopApplication : SessionApplication(PLACES, tokenKey = "auth.token") {
+
+    override suspend fun sessionStarted(user: SessionUser) {
+        // what the application keeps of its user beyond id, name and roles, read with an action of its own
+    }
+
+    override fun sessionEnded(how: SessionEnd) {
+        if (how == SessionEnd.LOST) launchNavigation { LoginKeys(this).flip() }
+    }
+}
+```
+
+Each platform gives the runner of the actions (`actions`), over the application's `session` (`UserSession`, of `framework-api`).
+
+- `startSession(signedIn)`, after a sign-in: keeps the user (`user`) and the persistent token, in the client's secure persistent storage under `tokenKey`.
+- `resumeSession()`: once per run, signs in again with that token.
+- `undoSignIn()`: a sign-in whose first screen could not open.
+- `endSession()`: the user signs out.
+- `sessionLost()`: the server stopped taking the session.
+- `call(action)`: runs an action for the session; a non-public action refused with `api.SESSION_EXPIRED` loses the session.
+
+The hooks are `sessionStarted(user)`, `sessionEnded(how)` and `userRenewed(user)`. Once the application is released, its session ends on the server, and the token the client keeps stays, for the next run.
+
+The tests: `SessionApplicationTest`, on a `TestHost` of `framework-cube-test`.

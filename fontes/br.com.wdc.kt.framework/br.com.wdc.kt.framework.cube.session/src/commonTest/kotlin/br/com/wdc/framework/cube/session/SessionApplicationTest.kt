@@ -1,0 +1,173 @@
+package br.com.wdc.framework.cube.session
+
+import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.session.SessionResume
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.SessionStructs.SessionUser
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.SignOut
+import br.com.wdc.framework.cube.AbstractCubePresenter
+import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.EmptyScope
+import br.com.wdc.framework.cube.test.TestHost
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlinx.coroutines.test.runTest
+
+/** The cycle of a session: what the application keeps, what the client keeps, what the server is told, the hooks. */
+class SessionApplicationTest {
+
+    private class Root(app: App) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope())
+
+    /** The server: answers a resume with the user, or refuses it; records each action by its name. */
+    private class Server : ActionRunner {
+        var tokenGood = true
+        val calls = ArrayList<String>()
+
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun <O> run(action: ApiAction<O>): O {
+            calls += action::class.simpleName!!
+            return when (action) {
+                is SessionResume ->
+                    if (tokenGood) SessionResume.Outcome(signedIn(), NO_TIME) as O
+                    else throw ApiException(SessionStructs.Error.INVALID_CREDENTIALS)
+                is SignOut -> SignOut.Outcome(NO_TIME) as O
+                else -> throw AssertionError("unexpected $action")
+            }
+        }
+    }
+
+    private class App(server: Server) : SessionApplication(listOf(ROOT), TOKEN_KEY) {
+        val host = TestHost(this)
+        val hooks = ArrayList<String>()
+
+        override val actions: ActionRunner = server
+
+        init {
+            useHost(host)
+        }
+
+        override suspend fun sessionStarted(user: SessionUser) {
+            hooks += "started ${user.name}"
+        }
+
+        override fun sessionEnded(how: SessionEnd) {
+            hooks += "ended $how" + if (user == null) "" else " with a user"
+        }
+
+        fun token(): String? = clientPersistentStore().secure().get(TOKEN_KEY)
+
+        fun keepToken(token: String) = clientPersistentStore().secure().set(TOKEN_KEY, token)
+    }
+
+    private companion object {
+        const val TOKEN_KEY = "auth.token"
+        val JDOE = SessionUser(1, "John Doe", listOf("CUSTOMER"))
+        val NO_TIME = ApiTiming(Duration.ZERO, Duration.ZERO)
+        val ROOT = CubeTreePlace.root("root") { app: App -> Root(app) }
+
+        fun signedIn(persistentToken: String? = null) =
+            SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z", persistentToken = persistentToken)
+    }
+
+    @Test
+    fun aSignIn_keepsTheUserAndTheToken_andTellsTheApplication() = runTest {
+        val app = App(Server())
+
+        app.startSession(signedIn("persistent"))
+
+        assertEquals(JDOE, app.user)
+        assertEquals("persistent", app.token())
+        assertEquals(listOf("started John Doe"), app.hooks)
+    }
+
+    @Test
+    fun theNextRun_resumesWithTheToken_once() = runTest {
+        val server = Server()
+        val app = App(server)
+        app.keepToken("persistent")
+
+        app.resumeSession()
+        app.resumeSession()
+
+        assertEquals(JDOE, app.user)
+        assertEquals(listOf("SessionResume"), server.calls)
+        assertEquals(listOf("started John Doe"), app.hooks)
+        assertEquals("persistent", app.token(), "a resume makes no new token: the one it resumed with stays")
+    }
+
+    @Test
+    fun aTokenNoLongerGood_isForgotten_andNoOneSignsIn() = runTest {
+        val server = Server()
+        server.tokenGood = false
+        val app = App(server)
+        app.keepToken("stale")
+
+        app.resumeSession()
+
+        assertNull(app.user)
+        assertNull(app.token())
+        assertEquals(emptyList(), app.hooks)
+    }
+
+    @Test
+    fun signingOut_forgetsTheUserAndTheToken_andTellsTheServer() = runTest {
+        val server = Server()
+        val app = App(server)
+        app.keepToken("persistent")
+        app.resumeSession()
+
+        app.endSession()
+
+        assertNull(app.user)
+        assertNull(app.token())
+        assertEquals(listOf("started John Doe", "ended SIGNED_OUT"), app.hooks)
+        assertEquals(listOf("SessionResume", "SignOut"), server.calls)
+    }
+
+    @Test
+    fun aLostSession_endsOnce_andWithoutAUserNothingHappens() = runTest {
+        val app = App(Server())
+        app.sessionLost()
+        app.startSession(signedIn("persistent"))
+
+        app.sessionLost()
+        app.sessionLost()
+
+        assertNull(app.user)
+        assertNull(app.token())
+        assertEquals(listOf("started John Doe", "ended LOST"), app.hooks)
+    }
+
+    @Test
+    fun onceTheApplicationEnded_anUndoneSignIn_keepsWhatTheClientKeeps() = runTest {
+        val app = App(Server())
+        app.startSession(signedIn("persistent"))
+
+        app.release()
+        app.undoSignIn()
+
+        assertEquals("persistent", app.token(), "the persistent sign-in stays, for the next run")
+        assertEquals(listOf("started John Doe"), app.hooks, "the application is gone: nothing more is told to it")
+    }
+
+    @Test
+    fun aSignInThatOpensAfterTheRelease_isSignedOutAsItOpens_withTheTokenItMade() = runTest {
+        val server = Server()
+        val app = App(server)
+        app.release()
+
+        app.startSession(signedIn("made-now"))
+        app.releaseSignOut?.join()
+
+        assertNull(app.user)
+        assertNull(app.token(), "no client is left to keep it")
+        assertEquals(emptyList(), app.hooks)
+        assertEquals(listOf("SignOut"), server.calls)
+    }
+}

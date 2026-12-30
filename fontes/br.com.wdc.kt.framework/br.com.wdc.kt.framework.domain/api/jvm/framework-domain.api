@@ -366,6 +366,13 @@ public final class br/com/wdc/framework/domain/security/ChallengeResult {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/domain/security/LoginKey {
+	public static final field COLUMN_WIDTH I
+	public static final field INSTANCE Lbr/com/wdc/framework/domain/security/LoginKey;
+	public static final field MAX_LENGTH I
+	public final fun of (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public abstract interface class br/com/wdc/framework/domain/security/SecurityContext : br/com/wdc/framework/commons/serialization/Externalizable {
 	public abstract fun getRoles ()Ljava/util/Set;
 	public abstract fun getUserId ()Ljava/lang/Long;

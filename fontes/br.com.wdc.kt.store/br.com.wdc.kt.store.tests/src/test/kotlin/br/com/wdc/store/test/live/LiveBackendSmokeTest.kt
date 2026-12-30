@@ -14,7 +14,7 @@ import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
-import br.com.wdc.store.api.session.SessionQuery
+import br.com.wdc.framework.api.session.SessionQuery
 import br.com.wdc.store.test.util.TestSession
 import java.net.URI
 import java.net.http.HttpClient

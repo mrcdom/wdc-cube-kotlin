@@ -13,7 +13,7 @@ import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
+import br.com.wdc.framework.api.CodecFields
 import kotlin.io.encoding.Base64
 import kotlin.reflect.typeOf
 

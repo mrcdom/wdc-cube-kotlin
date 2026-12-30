@@ -1,0 +1,32 @@
+public abstract class br/com/wdc/framework/cube/session/SessionApplication : br/com/wdc/framework/cube/CubeApplication {
+	public static final field Companion Lbr/com/wdc/framework/cube/session/SessionApplication$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public final fun call (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun endSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getActions ()Lbr/com/wdc/framework/api/ActionRunner;
+	public final fun getReleaseSignOut ()Lkotlinx/coroutines/Job;
+	public final fun getSession ()Lbr/com/wdc/framework/api/session/UserSession;
+	public final fun getUser ()Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public fun release ()V
+	protected fun releaseSignOutScope ()Lkotlinx/coroutines/CoroutineScope;
+	public final fun resumeSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected fun sessionEnded (Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;)V
+	public final fun sessionLost (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected fun sessionStarted (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun startSession (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun undoSignIn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected fun userRenewed (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;)V
+}
+
+public final class br/com/wdc/framework/cube/session/SessionApplication$Companion {
+}
+
+public final class br/com/wdc/framework/cube/session/SessionApplication$SessionEnd : java/lang/Enum {
+	public static final field LOST Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;
+	public static final field SIGNED_OUT Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;
+	public static final field UNDONE Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;
+	public static fun values ()[Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;
+}
+

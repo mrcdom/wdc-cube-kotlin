@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
-import br.com.wdc.store.persistence.security.LoginThrottle
+import br.com.wdc.framework.auth.LoginThrottle
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.test.Test
@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /** A name longer than the column that counts its failures is counted by its hash: each name still has its own count. */
 class LoginThrottleNamesTest {
@@ -23,7 +24,7 @@ class LoginThrottleNamesTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private val throttle = LoginThrottle()
+    private val throttle = LoginThrottle(STORE_DSL)
 
     private fun storedNames(): List<String?> =
         StoreDSLContext.BEAN.get().select(EN_LOGIN_FAILURE.USERNAME).from(EN_LOGIN_FAILURE).fetch(EN_LOGIN_FAILURE.USERNAME)

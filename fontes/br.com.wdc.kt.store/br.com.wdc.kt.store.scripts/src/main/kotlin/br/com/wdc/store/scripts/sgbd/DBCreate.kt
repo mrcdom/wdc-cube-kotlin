@@ -1,9 +1,10 @@
 package br.com.wdc.store.scripts.sgbd
 
+import br.com.wdc.framework.auth.AuthTables
 import br.com.wdc.framework.jooq.JsonDialect
 import br.com.wdc.framework.migration.MigrationLog
 import br.com.wdc.framework.migration.MigrationRunner
-import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.framework.domain.security.LoginKey
 import java.sql.Connection
 import java.sql.SQLException
 import org.jooq.SQLDialect
@@ -156,59 +157,11 @@ class DBCreate {
             )
         }
 
-        if ("EN_USER_SESSION" !in existing) {
-            conn.execute(
-                """
-                CREATE TABLE EN_USER_SESSION (
-                    SESSION_ID VARCHAR(36) NOT NULL,
-                    USERID BIGINT NOT NULL,
-                    USERNAME VARCHAR(255) NOT NULL,
-                    REFRESH_TOKEN VARCHAR(36) NOT NULL,
-                    EXPIRES_AT TIMESTAMP NOT NULL,
-                    ROLES VARCHAR(255),
-                    CONSTRAINT PK_USER_SESSION PRIMARY KEY (SESSION_ID),
-                    CONSTRAINT UK_USER_SESSION_REFRESH UNIQUE (REFRESH_TOKEN),
-                    CONSTRAINT FK_USER_SESSION_USER FOREIGN KEY (USERID) REFERENCES EN_USER(ID)
-                )""",
-                // a user's sessions are ended by it
-                "CREATE INDEX IX_USER_SESSION_USER ON EN_USER_SESSION (USERID)",
-                // the expired ones are purged by it
-                "CREATE INDEX IX_USER_SESSION_EXPIRES ON EN_USER_SESSION (EXPIRES_AT)",
-            )
-        }
-
-        if ("EN_PERSISTENT_LOGIN" !in existing) {
-            conn.execute(PERSISTENT_LOGIN_TABLE, PERSISTENT_LOGIN_INDEX, "CREATE INDEX IX_PERSISTENT_LOGIN_EXPIRES ON EN_PERSISTENT_LOGIN (EXPIRES_AT)")
-        }
-
-        if ("EN_AUTH_NONCE" !in existing) {
-            conn.execute(
-                """
-                CREATE TABLE EN_AUTH_NONCE (
-                    NONCE VARCHAR(64) NOT NULL,
-                    USERNAME VARCHAR(${LoginKey.MAX_LENGTH}) NOT NULL,
-                    EXPIRES_AT TIMESTAMP NOT NULL,
-                    CONSTRAINT PK_AUTH_NONCE PRIMARY KEY (NONCE)
-                )""",
-                "CREATE INDEX IX_AUTH_NONCE_EXPIRES ON EN_AUTH_NONCE (EXPIRES_AT)",
-            )
-        }
-
-        if ("EN_LOGIN_FAILURE" !in existing) {
-            conn.execute(
-                """
-                CREATE TABLE EN_LOGIN_FAILURE (
-                    USERNAME VARCHAR(${LoginKey.MAX_LENGTH}) NOT NULL,
-                    FAILURES INTEGER NOT NULL,
-                    LAST_FAILURE TIMESTAMP NOT NULL,
-                    CONSTRAINT PK_LOGIN_FAILURE PRIMARY KEY (USERNAME)
-                )""",
-                "CREATE INDEX IX_LOGIN_FAILURE_LAST ON EN_LOGIN_FAILURE (LAST_FAILURE)",
-            )
-        }
-
-        // The migrations bring databases created by earlier versions to the schema above; on a new database they change nothing.
+        // The migrations bring databases created by earlier versions to the schema above; on a new database they change
+        // nothing. First the sign-in and session tables of the framework (AuthTables), which refer to EN_USER: on a
+        // database made before them, the Store's own migrations below bring them up to date.
         MigrationRunner(conn)
+            .run(AuthTables.DEFAULT.migration(conn))
             .run(Migration_0001_AddUserRoles(conn))
             .run(Migration_0002_PurchaseBuyDateToTimestamp(conn))
             .run(Migration_0003_CreateSecurityTables(conn))

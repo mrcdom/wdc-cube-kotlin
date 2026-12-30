@@ -451,3 +451,12 @@ final object br.com.wdc.framework.domain.repository/RowCap { // br.com.wdc.frame
     final fun queryLimit(kotlin/Int, kotlin/Int): kotlin/Int // br.com.wdc.framework.domain.repository/RowCap.queryLimit|queryLimit(kotlin.Int;kotlin.Int){}[0]
     final fun requireLimit(kotlin.collections/Collection<*>?, kotlin/String, kotlin/Int) // br.com.wdc.framework.domain.repository/RowCap.requireLimit|requireLimit(kotlin.collections.Collection<*>?;kotlin.String;kotlin.Int){}[0]
 }
+
+final object br.com.wdc.framework.domain.security/LoginKey { // br.com.wdc.framework.domain.security/LoginKey|null[0]
+    final const val COLUMN_WIDTH // br.com.wdc.framework.domain.security/LoginKey.COLUMN_WIDTH|{}COLUMN_WIDTH[0]
+        final fun <get-COLUMN_WIDTH>(): kotlin/Int // br.com.wdc.framework.domain.security/LoginKey.COLUMN_WIDTH.<get-COLUMN_WIDTH>|<get-COLUMN_WIDTH>(){}[0]
+    final const val MAX_LENGTH // br.com.wdc.framework.domain.security/LoginKey.MAX_LENGTH|{}MAX_LENGTH[0]
+        final fun <get-MAX_LENGTH>(): kotlin/Int // br.com.wdc.framework.domain.security/LoginKey.MAX_LENGTH.<get-MAX_LENGTH>|<get-MAX_LENGTH>(){}[0]
+
+    final fun of(kotlin/String): kotlin/String // br.com.wdc.framework.domain.security/LoginKey.of|of(kotlin.String){}[0]
+}

@@ -6,10 +6,10 @@ import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AccessContext
-import br.com.wdc.store.persistence.security.AccessContextCache
+import br.com.wdc.framework.auth.AccessContext
+import br.com.wdc.framework.auth.AccessContextCache
 import br.com.wdc.store.persistence.security.IntentSecretStore
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -28,6 +28,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * What an instance holds of the sessions in its memory: a session that ended — renewed, signed out, revoked, expired,
@@ -77,12 +78,7 @@ class SessionCacheTest {
         clock: Clock = Clock.systemUTC(),
         secret: String = SECRET,
         events: SessionEvents = SessionEvents.LOCAL,
-    ) = AccessContextCache(
-        jwtSecret = secret,
-        refreshTokenTtlDays = 7,
-        clock = clock,
-        events = events,
-    )
+    ) = AccessContextCache(authSettings(secret).withEvents(events), clock = clock)
 
     private fun AccessContextCache.signIn(
         userId: Long = DBReset.JOHN_DOE_ID,

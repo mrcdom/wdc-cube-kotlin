@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.store.persistence.security.JwtUtil
+import br.com.wdc.framework.auth.JwtUtil
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test

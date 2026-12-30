@@ -5,10 +5,10 @@ import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_AUTH_NONCE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AccessContextCache
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.LoginThrottle
-import br.com.wdc.store.persistence.security.NonceStore
+import br.com.wdc.framework.auth.AccessContextCache
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.LoginThrottle
+import br.com.wdc.framework.auth.NonceStore
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -27,6 +27,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /**
  * What sign-ins leave behind and nobody comes back for — sessions past their window, challenges never answered,
@@ -61,16 +63,11 @@ class SignInCleanupTest {
 
     private fun dsl() = StoreDSLContext.BEAN.get()
 
-    private fun service() = AuthenticationServiceImpl(
-        jwtSecret = SECRET,
-    )
+    private fun service() = AuthenticationServiceImpl(authSettings(SECRET))
 
     private fun ago(time: Duration): Clock = Clock.fixed(Instant.now().minus(time), ZoneOffset.UTC)
 
-    private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(
-        jwtSecret = SECRET,
-        clock = clock,
-    )
+    private fun sessions(clock: Clock = Clock.systemUTC()) = AccessContextCache(authSettings(SECRET), clock = clock)
 
     private fun AccessContextCache.signIn() = createSession(
         userId = DBReset.JOHN_DOE_ID,
@@ -97,10 +94,10 @@ class SignInCleanupTest {
     @Test
     fun aDatabaseReset_leavesNoFailedSignIn_noChallenge_andNoSession_behind() {
         val session = sessions().signIn()
-        val nonce = NonceStore().generate("jdoe")
-        repeat(6) { LoginThrottle().attempt("jdoe") }
+        val nonce = NonceStore(STORE_DSL).generate("jdoe")
+        repeat(6) { LoginThrottle(STORE_DSL).attempt("jdoe") }
         assertFailsWith<TooManyRequestsException>("six attempts in a row make the next one wait") {
-            LoginThrottle().attempt("jdoe")
+            LoginThrottle(STORE_DSL).attempt("jdoe")
         }
 
         env.resetDatabase()
@@ -109,9 +106,9 @@ class SignInCleanupTest {
         assertEquals(0, dsl().fetchCount(EN_AUTH_NONCE))
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION))
         assertFalse(isStored(session.sessionId))
-        assertNull(NonceStore().expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
+        assertNull(NonceStore(STORE_DSL).expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
         // the demo user is new again: nobody waits for what was typed wrong before the reset
-        LoginThrottle().attempt("jdoe")
+        LoginThrottle(STORE_DSL).attempt("jdoe")
     }
 
     @Test
@@ -126,17 +123,17 @@ class SignInCleanupTest {
     fun evictExpired_dropsOldSessions_unansweredChallenges_andForgottenFailures_andNothingElse() {
         val oldSession = sessions(ago(Duration.ofDays(9))).signIn()
         val session = sessions().signIn()
-        val oldNonce = NonceStore(ago(Duration.ofMinutes(5))).generate("jdoe")
-        val nonce = NonceStore().generate("jdoe")
-        LoginThrottle(clock = ago(Duration.ofHours(2))).attempt("jdoe")
-        LoginThrottle().attempt("jroe")
+        val oldNonce = NonceStore(STORE_DSL, clock = ago(Duration.ofMinutes(5))).generate("jdoe")
+        val nonce = NonceStore(STORE_DSL).generate("jdoe")
+        LoginThrottle(STORE_DSL, policy = LoginThrottle.Policy(clock = ago(Duration.ofHours(2)))).attempt("jdoe")
+        LoginThrottle(STORE_DSL).attempt("jroe")
 
         service().evictExpired()
 
         assertFalse(isStored(oldSession.sessionId), "a session whose refresh token can no longer be used")
         assertTrue(isStored(session.sessionId))
-        assertNull(NonceStore().expiresAt(oldNonce), "a challenge nobody answered in time")
-        assertNotNull(NonceStore().expiresAt(nonce))
+        assertNull(NonceStore(STORE_DSL).expiresAt(oldNonce), "a challenge nobody answered in time")
+        assertNotNull(NonceStore(STORE_DSL).expiresAt(nonce))
         assertEquals(0, failuresOf("jdoe"), "a failure older than what the throttle remembers")
         assertEquals(1, failuresOf("jroe"))
     }

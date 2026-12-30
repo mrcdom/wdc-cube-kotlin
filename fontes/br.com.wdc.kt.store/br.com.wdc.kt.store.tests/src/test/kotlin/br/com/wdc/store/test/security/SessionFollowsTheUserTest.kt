@@ -11,7 +11,7 @@ import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
-import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -66,10 +66,10 @@ class SessionFollowsTheUserTest {
         assertEquals(setOf("MANAGER"), rolesOf(renewed.accessToken))
     }
 
-    /** The client learns them too: a renewal brings the roles the screens offer by ([StoreSession.roles]). */
+    /** The client learns them too: a renewal brings the roles the screens offer by ([UserSession.roles]). */
     @Test
     fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
-        val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
         assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
         assertEquals(setOf("CUSTOMER"), session.roles)
 

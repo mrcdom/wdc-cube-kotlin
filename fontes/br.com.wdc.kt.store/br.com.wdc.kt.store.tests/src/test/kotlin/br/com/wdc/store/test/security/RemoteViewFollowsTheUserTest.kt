@@ -10,7 +10,7 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset

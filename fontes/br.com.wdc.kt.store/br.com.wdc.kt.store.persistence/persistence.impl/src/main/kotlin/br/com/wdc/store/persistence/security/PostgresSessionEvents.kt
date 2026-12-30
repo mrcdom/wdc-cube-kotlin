@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence.security
 
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.store.persistence.StoreDSLContext
 import org.postgresql.PGConnection

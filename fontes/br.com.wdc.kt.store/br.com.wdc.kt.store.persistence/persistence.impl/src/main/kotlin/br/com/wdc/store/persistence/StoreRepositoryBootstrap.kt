@@ -14,9 +14,15 @@ import br.com.wdc.store.persistence.repository.product.ProductRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchaseitem.PurchaseItemRepositoryImpl
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthSettings
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.SessionEvents
+import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.store.persistence.security.IntentSecretStore
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.store.persistence.security.StoreAuthUsers
+import br.com.wdc.store.persistence.security.StoreSecurityMeters
+import java.time.Duration
 import java.sql.Connection
 import javax.sql.DataSource
 import org.jooq.ConnectionProvider
@@ -107,8 +113,19 @@ object StoreRepositoryBootstrap {
     }
 
     /**
-     * Turns authentication on: registers the [AuthenticationService], which the actions resolve their caller with, and
-     * which the user repository tells when a user's sessions must end.
+     * The settings of the framework's sign-in for the Store: its users in `EN_USER`, the tables with the default names,
+     * and the database of the current scope. The rest is the framework's default until a `withX` changes it.
+     */
+    fun authSettings(jwtSecret: String): AuthSettings =
+        AuthSettings(StoreAuthUsers(), jwtSecret, STORE_DSL)
+
+    /** The database of the current scope, as the framework's sign-in classes take it. */
+    val STORE_DSL: () -> DSLContext = { StoreDSLContext.BEAN.get() }
+
+    /**
+     * Turns authentication on: registers the framework's [AuthenticationService] over the Store's users
+     * ([StoreAuthUsers]), which the actions resolve their caller with, and which the user repository tells when a
+     * user's sessions must end; and the keys that sign the web clients' addresses ([IntentSignKeys]).
      *
      * The backend instances tell each other of the sessions that end: by [events] when given (the servers' own
      * mesh); otherwise, on PostgreSQL, through the database ([PostgresSessionEvents], listening until [cleanUp]); on
@@ -119,12 +136,17 @@ object StoreRepositoryBootstrap {
     fun initializeSecurity(jwtSecret: String, refreshTokenTtlDays: Int = 7, cleanUp: Defer, events: SessionEvents? = null) {
         val sessionEvents = events ?: sessionEvents(cleanUp)
         val service = AuthenticationServiceImpl(
-            jwtSecret = jwtSecret,
-            refreshTokenTtlDays = refreshTokenTtlDays,
-            sessionEvents = sessionEvents,
+            authSettings(jwtSecret)
+                .withRefreshTokenTtl(Duration.ofDays(refreshTokenTtlDays.toLong()))
+                .withEvents(sessionEvents)
+                .withMeters(StoreSecurityMeters),
         )
         AuthenticationService.BEAN.set(service)
-        cleanUp.push { AuthenticationService.BEAN.set(null) }
+        IntentSignKeys.BEAN.set(IntentSecretStore())
+        cleanUp.push {
+            IntentSignKeys.BEAN.set(null)
+            AuthenticationService.BEAN.set(null)
+        }
     }
 
     private fun sessionEvents(cleanUp: Defer): SessionEvents {

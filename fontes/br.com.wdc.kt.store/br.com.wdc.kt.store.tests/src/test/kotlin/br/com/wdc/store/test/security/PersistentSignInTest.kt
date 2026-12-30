@@ -3,12 +3,12 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
-import br.com.wdc.store.api.session.SignIn
+import br.com.wdc.framework.api.session.SignIn
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.PersistentLoginStore
+import br.com.wdc.framework.auth.PersistentLogins
 import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -32,6 +32,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /**
  * The persistent sign-in: a random token the client keeps between runs, which the server knows only by its digest
@@ -223,7 +224,7 @@ class PersistentSignInTest {
 
     @Test
     fun anExpiredToken_isRefused_andForgotten() {
-        val expired = PersistentLoginStore(ttl = Duration.ofSeconds(-1))
+        val expired = PersistentLogins(STORE_DSL, ttl = Duration.ofSeconds(-1))
         val token = expired.create(DBReset.JOHN_DOE_ID, "stamp")
 
         assertNull(expired.find(token))

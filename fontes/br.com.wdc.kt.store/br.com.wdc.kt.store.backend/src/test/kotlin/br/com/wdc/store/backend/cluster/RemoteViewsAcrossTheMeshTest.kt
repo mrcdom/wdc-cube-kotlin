@@ -17,7 +17,7 @@ import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBCreate
@@ -37,6 +37,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 import org.h2.jdbcx.JdbcConnectionPool
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * Two backend instances on one database, joined by their mesh, with real servers on free ports. Instance A ends a
@@ -62,10 +63,7 @@ class RemoteViewsAcrossTheMeshTest {
 
     private class Node(val cluster: StoreCluster, val server: Javalin) {
         val address: String get() = "ws://127.0.0.1:${server.port()}"
-        val auth = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = cluster.sessionEvents,
-        )
+        val auth = AuthenticationServiceImpl(authSettings(SECRET).withEvents(cluster.sessionEvents))
 
         fun stop() {
             cluster.mesh.close()

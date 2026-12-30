@@ -4,7 +4,7 @@ import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -28,7 +28,7 @@ class SecuredLoginTest {
     }
 
     private fun login(userName: String, password: String = userName) = runBlocking {
-        StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
+        UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
             .signIn(userName, password)?.user
     }
 

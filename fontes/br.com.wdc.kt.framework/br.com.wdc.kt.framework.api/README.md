@@ -18,6 +18,8 @@ The contract of the actions a presentation asks of its server, shared by the cli
 | `HttpActionRunner` | Runs over REST, under `/api` unless told otherwise, through an `ActionTransport` the application implements over its HTTP client (`send(ApiCall): ApiAnswer`: the call's token as `Authorization: Bearer`, its `requestId` as `X-Request-Id` on a write — made once per call, so the call sent again after a renewal is the same call —, and the client's `X-Client-Id`, `Api.CLIENT_ID_HEADER`, at most 64 characters), for the `ApiSession` it is given: it puts the session's access token in each call that is not public and, when one is refused as `api.SESSION_EXPIRED`, asks the session to renew (`ApiSession.renew`) and sends the call once more ([ADR 0066](../../../docs/adr/0066-the-runner-renews-the-session.md)). A failure comes back as the same `ApiException` when the action declares its code or it is one of `Api.Error`. An answer without a code (the server's pipeline refused before the action) becomes the `Api.Error` of its status. A code the contract does not declare is `api.INTERNAL`, with the code and the server's message in its message; a failure without a code of no `Api.Error` status is `api.UNAVAILABLE` for a gateway's 502 or 504 and `api.INTERNAL` otherwise ([ADR 0054](../../../docs/adr/0054-a-failure-the-action-does-not-declare-is-api-internal.md)). A 429 names its wait from the failure's `seconds`, or else from `Retry-After` when it is a whole number of seconds; a date or anything else names none ([ADR 0102](../../../docs/adr/0102-a-token-expires-with-its-session-and-the-api-says-its-bounds.md)). |
 | `security.Scram`, `security.ScramVerifier` | The sign-in's SCRAM-SHA-256 ([RFC 7677](https://www.rfc-editor.org/rfc/rfc7677)), shared by the server and its clients: the client's side (`respond(userName, password, nonce, saltBase64, iterations)`, which refuses a challenge out of bounds with `IllegalArgumentException`, and `ClientResponse.serverIsAuthentic`) and the server's (`verifier`, `verifyProof`, `serverSignature`). `ScramVerifier` is the stored form, in PostgreSQL's encoding (`encode`, `parse`). `PasswordUtil.hashPassword` is the old MD5 digest the key derivation starts from ([ADR 0071](../../../docs/adr/0071-the-sign-in-s-scram-is-in-the-framework.md)). |
 | `security.CryptoProvider` | The hashing SCRAM needs (MD5, SHA-256, HMAC-SHA256), with the process's provider in `CryptoProvider.BEAN`. `JceCryptoProvider` on the JVM and Android; `PortableCryptoProvider`, in pure Kotlin, elsewhere (JS, wasmJs, iOS). On the JVM and Android, `PasswordVerifiers` makes a verifier with a fresh random salt (`fromPassword`, `fromDigest`). |
+| `CodecFields` | Reads the fields of one JSON object a codec is given, by name, each refused with what it is for when missing or of the wrong type. |
+| `session.*` | The session's six actions, the same for every application ([ADR 0138](../../../docs/adr/0138-sign-in-and-sessions-are-modules-of-the-framework.md)): `SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew` and `SignOut` (public, under `/auth`) and `SessionQuery` (`GET /session`), listed in `SessionApi.ALL`, with their structures (`SessionStructs`; the user is id, name and roles). `UserSession` is the client session over them, an `ApiSession`: it signs in with SCRAM, checks the server's signature, renews its token once for the calls refused together, resumes with a persistent token and signs out. `framework-auth` implements the actions on the server. |
 | `doc.ApiDoc` | Documents a type or a field for the OpenAPI description `framework-rest` generates: its text, an example, and a field's `pattern`, `minimum` and `maximum` (moved here from `framework-domain` in 0.6.0). |
 
 ## Example
@@ -71,11 +73,15 @@ src/commonMain/kotlin/br/com/wdc/framework/api/
 ├── ApiError.kt         # ApiError, Api (Api.Error, the header names), ApiException, ApiErrorBody
 ├── ApiSession.kt       # ApiSession: the access token, and its renewal
 ├── ApiTiming.kt        # ApiTiming, ApiReply
+├── CodecFields.kt      # CodecFields: the fields of one object, read by name
 ├── JsonCodec.kt        # JsonCodec, Codecs
-└── doc/
-    └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI generator of framework-rest
+├── doc/
+│   └── ApiDoc.kt       # @ApiDoc, read by the OpenAPI generator of framework-rest
+└── session/            # The session's actions (SessionApi.ALL), SessionStructs, and UserSession
 src/commonTest/kotlin/br/com/wdc/framework/api/
 ├── Orders.kt           # A small contract of a shop's orders, for the tests
 ├── ActionContractTest.kt
 └── HttpActionRunnerRenewalTest.kt
+src/jvmTest/kotlin/br/com/wdc/framework/api/session/
+└── ClientSessionStateTest.kt  # What UserSession keeps, forgets and refuses, against a scripted server
 ```

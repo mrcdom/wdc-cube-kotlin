@@ -9,7 +9,7 @@ import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
 import br.com.wdc.framework.domain.security.AuthenticationService
-import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.framework.domain.security.LoginKey
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
@@ -21,9 +21,6 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.util.Base64
 import org.jooq.Condition
 import org.jooq.SortField
 import org.jooq.impl.DSL
@@ -177,46 +174,6 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         private val INSERT: JsonQuery<User, EnUser> = mapping()
             .addStr("userNameKey", { user -> user.userName?.let(LoginKey::of) }, { _, _ -> }, { it.USERNAME_KEY })
             .build()
-
-        /** The verifier the user has now; `null` when there is no such user. */
-        fun verifierOf(userId: Long): String? =
-            dsl().select(EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId)).fetchOne()?.value1()
-
-        /**
-         * What a user's sessions stand on — login, roles and verifier — digested into one value that changes when any
-         * of them does: what a persistent sign-in keeps of the user it was given to. It never leaves the server.
-         */
-        fun sessionStampOf(userName: String?, roles: String?, verifier: String?): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            for (value in listOf(userName, roles, verifier)) {
-                // each part with its length: a login that ends as another's roles begin gives another digest
-                val bytes = (value ?: "").toByteArray(StandardCharsets.UTF_8)
-                digest.update("${bytes.size}:".toByteArray(StandardCharsets.UTF_8))
-                digest.update(bytes)
-            }
-            return Base64.getEncoder().encodeToString(digest.digest())
-        }
-
-        /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
-        fun findByLogin(userName: String): User? = findWhere(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
-
-        /** The user [userId]: the row's id, login, verifier, roles and name; `null` when there is no such user. */
-        fun findById(userId: Long): User? = findWhere(EN_USER.ID.eq(userId))
-
-        private fun findWhere(condition: org.jooq.Condition): User? =
-            dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES, EN_USER.NAME)
-                .from(EN_USER)
-                .where(condition)
-                .fetchOne()
-                ?.let { row ->
-                    User().apply {
-                        id = row.value1()
-                        this.userName = row.value2()
-                        password = row.value3()
-                        roles = row.value4()
-                        name = row.value5()
-                    }
-                }
 
         /**
          * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in

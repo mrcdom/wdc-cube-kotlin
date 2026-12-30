@@ -18,7 +18,7 @@ import br.com.wdc.store.domain.config.AppConfig
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions

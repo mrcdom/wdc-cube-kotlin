@@ -123,9 +123,10 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
         // The credentials are checked apart from the way to the home: the home may fail to open (the navigation is
         // then undone, and the login is back as it was), and then the sign-in is undone too, and the login says so.
-        // The fields stay disabled (loading) until the home opened or the sign-in was undone.
-        app.startSession(signedIn)
+        // The fields stay disabled (loading) until the home opened or the sign-in was undone. The start of the session
+        // is inside: what the application reads for its user there may fail too, and the sign-in is undone the same way.
         try {
+            app.startSession(signedIn)
             HomeKeys(app).flip()
             scope.loading = false
         } catch (caught: Throwable) {

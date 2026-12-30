@@ -1,7 +1,7 @@
 package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.cube.remote.RemoteHosting
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 
 /**
  * Makes the remote views follow their user: when a user's sessions are ended — the password, the roles or the login

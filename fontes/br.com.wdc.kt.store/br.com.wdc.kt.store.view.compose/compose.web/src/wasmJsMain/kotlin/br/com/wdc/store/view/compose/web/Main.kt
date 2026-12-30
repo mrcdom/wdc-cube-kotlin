@@ -24,7 +24,6 @@ import br.com.wdc.store.api.client.StoreApiClient
 import br.com.wdc.store.api.client.WasmHttpTransport
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.StoreApplication
-import br.com.wdc.store.presentation.presenter.StoreSession
 import br.com.wdc.store.view.compose.bridge.ViewUpdateScheduler
 import br.com.wdc.store.view.compose.theme.StoreTheme
 import br.com.wdc.store.view.compose.views.*
@@ -34,12 +33,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Fixed HMAC key used for signing intents when no user is authenticated.
- * After login, the user's secret, which the server gives at sign-in, is used instead.
+ * After login, the user's secret, which the app reads from the server after the sign-in, is used instead.
  */
 private const val ANONYMOUS_SIGN_KEY = "wdc-store-anonymous-intent-key"
 
-/** The app's API session: the key that signs the addresses is the signed-in user's. */
-private lateinit var signingSession: StoreSession
+/** The app: the key that signs the addresses is its signed-in user's ([StoreApplication.intentSignKey]). */
+private lateinit var signingApp: StoreApplication
 
 /** Where the app keeps what it keeps in the browser: apart from what other pages of the site keep. */
 private const val STORAGE_NAMESPACE = "store.compose-web:"
@@ -49,6 +48,8 @@ private class ComposeStoreApplication(
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
 ) : StoreApplication() {
+    override val signsItsAddresses get() = true
+
 
     /**
      * The address of a step back the app asked the browser for and the browser has not made yet (`history.back()`
@@ -129,7 +130,7 @@ private fun start(session: ClientStorage, persistent: ClientStorage) {
     val actions = initializePlatform(baseUrl, { app.session }) { app.clientLocale }
 
     app = ComposeStoreApplication(actions, session, persistent)
-    signingSession = app.session
+    signingApp = app
     ViewUpdateScheduler.initialize { app }
 
     // The session first (the persistent token of the last sign-in): the address may be signed with the user's key.
@@ -219,7 +220,7 @@ private external fun jsOnHashChange(callback: () -> Unit)
  * or the fixed anonymous key otherwise.
  */
 private fun getSigningKey(): String {
-    return signingSession.intentSignKey ?: ANONYMOUS_SIGN_KEY
+    return signingApp.intentSignKey ?: ANONYMOUS_SIGN_KEY
 }
 
 /**

@@ -155,7 +155,7 @@ sequenceDiagram
     participant Dispatch as RemoteApplicationSupport (dispatch)
     participant ViewImpl as RemoteViewImpl (login)
     participant Presenter as LoginPresenter
-    participant Repo as StoreSession → session's actions (in process)
+    participant Repo as UserSession → session's actions (in process)
     participant Response as RemoteApplicationSupport (respond)
 
     Browser->>WS: JSON with event and formData

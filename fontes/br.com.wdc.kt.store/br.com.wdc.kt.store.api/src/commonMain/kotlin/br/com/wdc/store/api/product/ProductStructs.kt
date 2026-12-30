@@ -5,7 +5,7 @@ import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
+import br.com.wdc.framework.api.CodecFields
 
 /** What more than one action of the products uses. */
 object ProductStructs {

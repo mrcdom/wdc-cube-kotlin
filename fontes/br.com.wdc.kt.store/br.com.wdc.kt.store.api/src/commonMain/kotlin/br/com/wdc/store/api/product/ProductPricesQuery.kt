@@ -13,7 +13,7 @@ import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
+import br.com.wdc.framework.api.CodecFields
 
 /**
  * What the products cost now, for a cart to check its total before it buys: a product that is not there left the

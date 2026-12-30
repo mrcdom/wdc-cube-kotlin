@@ -7,7 +7,6 @@ import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
-import br.com.wdc.store.domain.security.IntentSignKeys
 import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
@@ -52,7 +51,7 @@ class SignInAndOutTest {
     private class UnreadableUsers(
         private val real: AuthenticationService,
         private val failure: () -> Throwable,
-    ) : AuthenticationService by real, IntentSignKeys by (real as IntentSignKeys) {
+    ) : AuthenticationService by real {
         override suspend fun challenge(userName: String): ChallengeResult = throw failure()
     }
 

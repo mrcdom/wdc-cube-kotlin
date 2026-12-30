@@ -13,7 +13,7 @@ import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
+import br.com.wdc.framework.api.CodecFields
 
 /** The receipt of one of the caller's purchases; `purchase.NOT_FOUND` for someone else's, as for one that does not exist. */
 data class ReceiptQuery(val purchaseId: Long) : ApiAction<ReceiptQuery.Outcome> {

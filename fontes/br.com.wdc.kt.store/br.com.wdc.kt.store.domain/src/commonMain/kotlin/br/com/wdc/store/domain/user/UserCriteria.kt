@@ -4,6 +4,7 @@ import br.com.wdc.framework.domain.criteria.ComparableCriterion
 import br.com.wdc.framework.domain.criteria.Criteria
 import br.com.wdc.framework.domain.criteria.Criterion
 import br.com.wdc.framework.domain.criteria.TextCriterion
+import br.com.wdc.framework.domain.security.LoginKey
 
 /**
  * Search criteria for [User].

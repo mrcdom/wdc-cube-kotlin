@@ -6,12 +6,12 @@ import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.store.api.client.HttpTransport
-import br.com.wdc.store.api.session.SessionRenew
-import br.com.wdc.store.api.session.SessionStructs
-import br.com.wdc.store.api.session.SessionStructs.SignedIn
-import br.com.wdc.store.api.session.SignIn
-import br.com.wdc.store.api.session.SignInChallenge
-import br.com.wdc.store.api.session.SignOut
+import br.com.wdc.framework.api.session.SessionRenew
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.api.session.SignIn
+import br.com.wdc.framework.api.session.SignInChallenge
+import br.com.wdc.framework.api.session.SignOut
 import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.security.respond
 import kotlin.time.Instant
@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * A client's session for the tests that talk to the API over HTTP: signed in through the session's actions, its tokens
- * in view (the app's [br.com.wdc.store.presentation.presenter.StoreSession] keeps them to itself). Its runner
+ * in view (the app's [br.com.wdc.framework.api.session.UserSession] keeps them to itself). Its runner
  * ([actions]) carries the token on every call and renews it once when it is refused as expired, as the app's does; a
  * test may also renew it by hand ([renew]).
  */

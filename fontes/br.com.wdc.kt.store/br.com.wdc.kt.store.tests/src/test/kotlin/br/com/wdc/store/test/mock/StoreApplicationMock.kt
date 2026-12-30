@@ -43,11 +43,13 @@ import kotlin.reflect.KClass
  * The store with no view and no server: its client is a [TestHost] (the calls off the turn, the history, the storages,
  * a fixed clock and locale), and each scope is drawn by a view mock, made the first time a test asks for it.
  * [sessionStore] is the tab's storage and [persistentStore] the one kept across runs: a page reload is a new
- * application on the same storages.
+ * application on the same storages. With [signsItsAddresses] it stands for a web client that signs its addresses, which
+ * reads the user's key for that after each sign-in.
  */
 class StoreApplicationMock(
     sessionStore: ClientStorage = InMemoryClientStorage(),
     persistentStore: ClientStorage = InMemoryClientStorage(),
+    override val signsItsAddresses: Boolean = false,
 ) : StoreApplication() {
 
     /**

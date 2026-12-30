@@ -1,0 +1,47 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.mrcdom.wdc.kt:framework-cube-session>
+abstract class br.com.wdc.framework.cube.session/SessionApplication : br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framework.cube.session/SessionApplication|null[0]
+    constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace>, kotlin/String) // br.com.wdc.framework.cube.session/SessionApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubeTreePlace>;kotlin.String){}[0]
+
+    abstract val actions // br.com.wdc.framework.cube.session/SessionApplication.actions|{}actions[0]
+        abstract fun <get-actions>(): br.com.wdc.framework.api/ActionRunner // br.com.wdc.framework.cube.session/SessionApplication.actions.<get-actions>|<get-actions>(){}[0]
+    final val session // br.com.wdc.framework.cube.session/SessionApplication.session|{}session[0]
+        final fun <get-session>(): br.com.wdc.framework.api.session/UserSession // br.com.wdc.framework.cube.session/SessionApplication.session.<get-session>|<get-session>(){}[0]
+
+    final var releaseSignOut // br.com.wdc.framework.cube.session/SessionApplication.releaseSignOut|{}releaseSignOut[0]
+        final fun <get-releaseSignOut>(): kotlinx.coroutines/Job? // br.com.wdc.framework.cube.session/SessionApplication.releaseSignOut.<get-releaseSignOut>|<get-releaseSignOut>(){}[0]
+    final var user // br.com.wdc.framework.cube.session/SessionApplication.user|{}user[0]
+        final fun <get-user>(): br.com.wdc.framework.api.session/SessionStructs.SessionUser? // br.com.wdc.framework.cube.session/SessionApplication.user.<get-user>|<get-user>(){}[0]
+
+    final suspend fun <#A1: kotlin/Any?> call(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.cube.session/SessionApplication.call|call(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
+    final suspend fun endSession() // br.com.wdc.framework.cube.session/SessionApplication.endSession|endSession(){}[0]
+    final suspend fun resumeSession() // br.com.wdc.framework.cube.session/SessionApplication.resumeSession|resumeSession(){}[0]
+    final suspend fun sessionLost() // br.com.wdc.framework.cube.session/SessionApplication.sessionLost|sessionLost(){}[0]
+    final suspend fun undoSignIn() // br.com.wdc.framework.cube.session/SessionApplication.undoSignIn|undoSignIn(){}[0]
+    open fun release() // br.com.wdc.framework.cube.session/SessionApplication.release|release(){}[0]
+    open fun releaseSignOutScope(): kotlinx.coroutines/CoroutineScope // br.com.wdc.framework.cube.session/SessionApplication.releaseSignOutScope|releaseSignOutScope(){}[0]
+    open fun sessionEnded(br.com.wdc.framework.cube.session/SessionApplication.SessionEnd) // br.com.wdc.framework.cube.session/SessionApplication.sessionEnded|sessionEnded(br.com.wdc.framework.cube.session.SessionApplication.SessionEnd){}[0]
+    open fun userRenewed(br.com.wdc.framework.api.session/SessionStructs.SessionUser) // br.com.wdc.framework.cube.session/SessionApplication.userRenewed|userRenewed(br.com.wdc.framework.api.session.SessionStructs.SessionUser){}[0]
+    open suspend fun sessionStarted(br.com.wdc.framework.api.session/SessionStructs.SessionUser) // br.com.wdc.framework.cube.session/SessionApplication.sessionStarted|sessionStarted(br.com.wdc.framework.api.session.SessionStructs.SessionUser){}[0]
+    open suspend fun startSession(br.com.wdc.framework.api.session/SessionStructs.SignedIn) // br.com.wdc.framework.cube.session/SessionApplication.startSession|startSession(br.com.wdc.framework.api.session.SessionStructs.SignedIn){}[0]
+
+    final enum class SessionEnd : kotlin/Enum<br.com.wdc.framework.cube.session/SessionApplication.SessionEnd> { // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd|null[0]
+        enum entry LOST // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.LOST|null[0]
+        enum entry SIGNED_OUT // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.SIGNED_OUT|null[0]
+        enum entry UNDONE // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.UNDONE|null[0]
+
+        final val entries // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.cube.session/SessionApplication.SessionEnd> // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): br.com.wdc.framework.cube.session/SessionApplication.SessionEnd // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<br.com.wdc.framework.cube.session/SessionApplication.SessionEnd> // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.values|values#static(){}[0]
+    }
+
+    final object Companion // br.com.wdc.framework.cube.session/SessionApplication.Companion|null[0]
+}

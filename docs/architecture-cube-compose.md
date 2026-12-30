@@ -523,9 +523,9 @@ fun MainViewController(baseUrl: String): UIViewController {
 
 ### A session that ends
 
-The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`StoreSession`, `StoreApplication.session`), the same way on every platform:
+The server may stop renewing a session (it expired, or the user's sessions were ended: the role or the login changed, the user was removed). Every application holds its API session in the presentation (`UserSession`, `StoreApplication.session`), the same way on every platform:
 
-- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `StoreSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`StoreSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StorageKeys.AUTH_TOKEN`), to resume the session on the next run;
+- **renewed** — an action refused for its access token (`api.SESSION_EXPIRED`) renews the session and goes once more: the app's action runner does it, over the session it was given (`ApiSession.renew`, `UserSession.renew`; [ADR 0066](adr/0066-the-runner-renews-the-session.md)), and a renewal brings the user's roles now (`UserSession.onRenewed`); the tokens live in memory, and only the persistent token is kept, in the secure view of the persistent client storage (`clientPersistentStore().secure()`, `StorageKeys.AUTH_TOKEN`), to resume the session on the next run;
 - **lost** — when the server will not renew, the user, the session and the persistent token are forgotten and the application goes to the login (`StoreApplication.sessionLost`, a `launchNavigation` after the call that found it out), where `LoginScope.error` says that the session expired (`error.signin.sessionEnded`). The call that was refused shows no unexpected-error alert, and the saved cart (in the session's client storage, `clientSessionStore()`) stays for the same user to find after signing in.
 
 No view takes part: the login view draws the message like any other of its scope.
@@ -561,7 +561,7 @@ An address change runs as an action of the application (`launchNavigation`): it 
 
 The HMAC signature ensures that manually tampered URLs are rejected: an address whose signature does not verify is replaced by the current one. The signing secret is:
 - **Before login:** a fixed anonymous key
-- **After login:** the user's secret, received from the server with the session's tokens (`app.session.intentSignKey`); a reload resumes the session from the persistent token before the first navigation, so the address it opens is verified with the user's key
+- **After login:** the user's secret, which the application reads from the server after the sign-in (`GET /api/session/intent-key`) and keeps in memory (`app.intentSignKey`); a reload resumes the session from the persistent token before the first navigation, so the address it opens is verified with the user's key
 
 ---
 

@@ -1,6 +1,6 @@
 package br.com.wdc.store.test.fault
 
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.framework.persistence.transaction.TransactionScope
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.Product

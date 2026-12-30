@@ -2,7 +2,7 @@ package br.com.wdc.store.test
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
-import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.framework.api.session.SignInChallenge
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock

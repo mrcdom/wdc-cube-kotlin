@@ -5,9 +5,9 @@ import br.com.wdc.framework.domain.projection.ProjectionValues
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * Two backend instances on the same database. Instance A answers the API, where a user is changed; instance B holds
@@ -120,14 +121,8 @@ class RemoteViewOnAnotherInstanceTest {
      * remote views follow B.
      */
     private fun twoInstances(eventsA: SessionEvents, eventsB: SessionEvents) {
-        val instanceA = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = eventsA,
-        )
-        instanceB = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = eventsB,
-        )
+        val instanceA = AuthenticationServiceImpl(authSettings(SECRET).withEvents(eventsA))
+        instanceB = AuthenticationServiceImpl(authSettings(SECRET).withEvents(eventsB))
         AuthenticationService.BEAN.set(instanceA)
         closing += RemoteUserSessions(hostingB).follow(instanceB)
     }

@@ -5,9 +5,9 @@ import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.domain.security.AuthResult
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.security.respond
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.persistence.security.PostgresSessionEvents
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * Two backend instances on the same database: a session ended on one stops being accepted by the other, which had
@@ -50,10 +51,7 @@ class SessionEventsTest {
         assumeTrue(TestDatabase.postgres, "LISTEN/NOTIFY: PostgreSQL only")
         val instanceA = AuthenticationService.BEAN.get()
         PostgresSessionEvents(env.dataSource).start().use { events ->
-            val instanceB = AuthenticationServiceImpl(
-                jwtSecret = SECRET,
-                sessionEvents = events,
-            )
+            val instanceB = AuthenticationServiceImpl(authSettings(SECRET).withEvents(events))
             delay(500) // B's listener is on
 
             val session = signIn(instanceA)
@@ -73,10 +71,7 @@ class SessionEventsTest {
     fun withoutEvents_anotherInstanceKeepsAcceptingIt(): Unit = runBlocking {
         // why the events exist: with none, B keeps the session in memory after A ended it
         val instanceA = AuthenticationService.BEAN.get()
-        val instanceB = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = SessionEvents.LOCAL,
-        )
+        val instanceB = AuthenticationServiceImpl(authSettings(SECRET).withEvents(SessionEvents.LOCAL))
         val session = signIn(instanceA)
         assertNotNull(instanceB.resolveToken(session.accessToken))
 

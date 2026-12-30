@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
-import br.com.wdc.store.persistence.security.LoginThrottle
+import br.com.wdc.framework.auth.LoginThrottle
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import java.time.LocalDateTime
@@ -17,6 +17,7 @@ import org.jooq.ExecuteListener
 import org.jooq.Select
 import org.jooq.impl.DefaultExecuteListenerProvider
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /** An attempt whose row others keep changing reads it again a few times, and is then told to wait, not left spinning. */
 class LoginThrottleRoundsTest {
@@ -34,7 +35,7 @@ class LoginThrottleRoundsTest {
     @Test
     fun anAttemptWhoseRowKeepsChanging_isToldToWait_afterAFewRounds() {
         val name = "rounds-${System.nanoTime()}"
-        LoginThrottle().attempt(name)
+        LoginThrottle(STORE_DSL).attempt(name)
         var reads = 0
         // one instant for all the changes: each read moves the row a second further back from it, so no two changes
         // write the same value (one taken from the clock could, when a second ticks between two reads)
@@ -57,7 +58,7 @@ class LoginThrottleRoundsTest {
         val before = configuration.executeListenerProviders()
         configuration.set(*before, DefaultExecuteListenerProvider(changer))
         val refused = try {
-            assertFailsWith<TooManyRequestsException> { LoginThrottle().attempt(name) }
+            assertFailsWith<TooManyRequestsException> { LoginThrottle(STORE_DSL).attempt(name) }
         } finally {
             configuration.set(*before)
         }

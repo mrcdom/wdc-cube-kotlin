@@ -407,6 +407,70 @@
         ]
       }
     },
+    "/session/intent-key": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "The caller's key for signing the addresses of their web client",
+        "operationId": "IntentKeyQuery",
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Something went wrong on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/auth/challenge": {
       "post": {
         "tags": [
@@ -1585,6 +1649,16 @@
           }
         }
       },
+      "IntentKey": {
+        "type": "object",
+        "description": "The key that signs the addresses of the caller's web client",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key, the same for the user from the first call on (Base64)"
+          }
+        }
+      },
       "UserName": {
         "type": "object",
         "description": "Who a sign-in is for, in a request body",
@@ -1659,10 +1733,6 @@
           "expiresAt": {
             "type": "string",
             "description": "When the access token expires (ISO-8601, UTC)"
-          },
-          "intentSignKey": {
-            "type": "string",
-            "description": "The key that signs the web client's addresses for this user"
           },
           "serverSignature": {
             "type": "string",

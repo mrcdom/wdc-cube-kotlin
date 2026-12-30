@@ -13,7 +13,7 @@ import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
+import br.com.wdc.framework.api.CodecFields
 
 /** One page of the caller's purchases, from the most recent to the oldest. */
 data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<PurchasesPageQuery.Outcome> {

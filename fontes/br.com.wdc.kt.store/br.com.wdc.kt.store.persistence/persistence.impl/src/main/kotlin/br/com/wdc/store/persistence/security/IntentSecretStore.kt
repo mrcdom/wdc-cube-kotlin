@@ -2,6 +2,7 @@ package br.com.wdc.store.persistence.security
 
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.store.domain.security.IntentSignKeys
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import java.security.SecureRandom
@@ -17,13 +18,15 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The secret is permanent — once created, it is never changed.
  */
-class IntentSecretStore {
+class IntentSecretStore : IntentSignKeys {
 
     companion object {
         private val LOG = Log.getLogger("IntentSecretStore")
     }
 
     private val cache = ConcurrentHashMap<Long, String>()
+
+    override fun of(userId: Long): String = getOrCreate(userId)
 
     /**
      * Returns the intent signing secret for [userId].

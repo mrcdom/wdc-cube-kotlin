@@ -1,13 +1,14 @@
 package br.com.wdc.store.presentation.presenter
 
 import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.session.SessionQuery
+import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.pagination.Page
-import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductImageUpdate
+import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPriceUpdate
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -16,8 +17,7 @@ import br.com.wdc.store.api.purchase.PurchaseCreate
 import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
-import br.com.wdc.store.api.session.SessionQuery
-import br.com.wdc.store.api.session.SessionStructs.SignedIn
+import br.com.wdc.store.api.session.IntentKeyQuery
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
@@ -103,11 +103,14 @@ suspend fun StoreApplication.checkout(checkoutId: String, items: List<CartItem>)
 }
 
 /**
- * Signs [userName] in ([StoreSession.signIn]); `null` when the user or the password is wrong. A server that cannot reach
+ * Signs [userName] in ([UserSession.signIn]); `null` when the user or the password is wrong. A server that cannot reach
  * its data is an [ApiException] `api.UNAVAILABLE`; too many attempts `api.TOO_MANY_REQUESTS`, with the seconds to
  * wait in its `seconds` parameter.
  */
 suspend fun StoreApplication.signIn(userName: String, password: String): SignedIn? = session.signIn(userName, password)
+
+/** The caller's key for signing the addresses of their web client ([IntentKeyQuery]). */
+suspend fun StoreApplication.readIntentSignKey(): String = call(IntentKeyQuery()).key.key
 
 /**
  * Signs the user out unless the session still stands, as the same user: for when the user's sessions were ended — the password, the
@@ -129,20 +132,6 @@ suspend fun StoreApplication.signOutIfChanged() {
     } catch (e: Exception) {
         LOG.warn("The signed-in user could not be checked: {}", e.message)
     }
-}
-
-/**
- * Runs [action] for the session. The runner renews a token refused as expired once, and goes again
- * ([br.com.wdc.framework.api.ApiSession.renew], [StoreSession.renew]); an action still refused for its session — the
- * server would not renew it, or ended it meanwhile — takes the user to the login ([StoreApplication.sessionLost]), and
- * fails with the [ApiException] `api.SESSION_EXPIRED`.
- */
-private suspend fun <O> StoreApplication.call(action: ApiAction<O>): O = try {
-    actions.run(action)
-} catch (refused: ApiException) {
-    // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
-    if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
-    throw refused
 }
 
 /** Whether this failure is the action's answer [error]: what a presenter asks of a failure. */

@@ -6,8 +6,8 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.product.ProductApiImpls
 import br.com.wdc.store.api.impl.purchase.PurchaseApiImpls
-import br.com.wdc.store.api.impl.session.AddressRateLimit
-import br.com.wdc.store.api.impl.session.SessionApiImpls
+import br.com.wdc.framework.auth.api.SessionApiImpls
+import br.com.wdc.store.api.impl.session.IntentKeyApiImpls
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.i18n.Language
@@ -21,12 +21,13 @@ object StoreApiImpls {
 
     /**
      * The implementations, checked against [StoreApi.ALL]. Each registry counts the sign-ins per client address on its
-     * own ([AddressRateLimit]); the server has one, in [invoker].
+     * own (the framework's [SessionApiImpls]); the server has one, in [invoker].
      */
     fun registry(): ApiRegistry<StoreCaller> = ApiRegistry<StoreCaller>().apply {
         ProductApiImpls.register(this)
         PurchaseApiImpls.register(this)
-        SessionApiImpls.register(this, AddressRateLimit(perMinute = { StoreConfig.authRequestsPerMinute }))
+        IntentKeyApiImpls.register(this)
+        SessionApiImpls.register(this, signInsPerMinute = { StoreConfig.authRequestsPerMinute }) { it.userId }
         requireExactly(StoreApi.ALL)
     }
 

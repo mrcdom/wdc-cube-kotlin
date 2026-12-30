@@ -14,7 +14,7 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.repository.product.ProductImageCache
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import java.nio.file.Paths
 

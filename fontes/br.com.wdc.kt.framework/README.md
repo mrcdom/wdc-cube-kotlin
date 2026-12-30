@@ -7,8 +7,10 @@ Reusable base libraries, independent of the WDC Store application.
 - [br.com.wdc.kt.framework.commons/](br.com.wdc.kt.framework.commons/) — Utilities and base types (KMP)
 - [br.com.wdc.kt.framework.cube/](br.com.wdc.kt.framework.cube/) — Cube MVP engine (KMP)
 - [br.com.wdc.kt.framework.cube.test/](br.com.wdc.kt.framework.cube.test/) — Test support for presenters: the client of an application under test, its history, view mocks and dialogs (KMP)
-- [br.com.wdc.kt.framework.api/](br.com.wdc.kt.framework.api/) — The actions' contract: REST routes, codecs without reflection, declared errors, outcomes with timing, the runner over HTTP (KMP)
+- [br.com.wdc.kt.framework.cube.session/](br.com.wdc.kt.framework.cube.session/) — An application with a signed-in user: the cycle of its session, with hooks (KMP)
+- [br.com.wdc.kt.framework.api/](br.com.wdc.kt.framework.api/) — The actions' contract: REST routes, codecs without reflection, declared errors, outcomes with timing, the runner over HTTP, the session's actions and the client session (KMP)
 - [br.com.wdc.kt.framework.api.server/](br.com.wdc.kt.framework.api.server/) — The server side of the actions: registry, invoker, in-process runner (JVM)
+- [br.com.wdc.kt.framework.auth/](br.com.wdc.kt.framework.auth/) — The server side of the sign-in and the sessions: the service, the session actions, the stores and the migration of their tables (JVM)
 - [br.com.wdc.kt.framework.domain/](br.com.wdc.kt.framework.domain/) — Data access contracts: repository, criteria, projection, transaction (KMP)
 - [br.com.wdc.kt.framework.persistence/](br.com.wdc.kt.framework.persistence/) — Transactions over JDBC, with propagation, coroutine-aware (JVM)
 - [br.com.wdc.kt.framework.jooq/](br.com.wdc.kt.framework.jooq/) — Declarative queries over jOOQ, for H2 and PostgreSQL (JVM)
@@ -19,15 +21,17 @@ Reusable base libraries, independent of the WDC Store application.
 
 ## Using as a dependency
 
-Ten Kotlin modules are on Maven Central (0.5.0); the four `framework-cube-remote-*` came with 0.5.0, and 0.6.0 adds `framework-api`, `framework-api-server`, `framework-codegen`, `framework-migration` and `framework-cube-test`. All are under the [MIT](LICENSE) license, in the group `io.github.mrcdom.wdc.kt`. All ship with the same version.
+Ten Kotlin modules are on Maven Central (0.5.0); the four `framework-cube-remote-*` came with 0.5.0, and 0.6.0 adds `framework-api`, `framework-api-server`, `framework-codegen`, `framework-migration`, `framework-cube-test`, `framework-auth` and `framework-cube-session`. All are under the [MIT](LICENSE) license, in the group `io.github.mrcdom.wdc.kt`. All ship with the same version.
 
 | Artifact | Platforms | Brings along |
 |---|---|---|
 | `framework-commons` | JVM, Android, JS, WasmJS, iOS | — |
 | `framework-cube` | JVM, Android, JS, WasmJS, iOS | `framework-commons` |
 | `framework-cube-test` | JVM, Android, JS, WasmJS, iOS | `framework-cube` |
-| `framework-api` | JVM, Android, JS, WasmJS, iOS | `framework-commons` |
+| `framework-api` | JVM, Android, JS, WasmJS, iOS | `framework-commons`, `kotlinx-coroutines` (from 0.6.0) |
 | `framework-api-server` | JVM | `framework-api`, `framework-domain` |
+| `framework-auth` | JVM | `framework-api-server`, `framework-persistence`, `framework-migration`, jOOQ |
+| `framework-cube-session` | JVM, Android, JS, WasmJS, iOS | `framework-cube`, `framework-api` |
 | `framework-domain` | JVM, Android, JS, WasmJS, iOS | `framework-commons` |
 | `framework-persistence` | JVM | `framework-domain` |
 | `framework-jooq` | JVM | `framework-persistence`, jOOQ |
@@ -180,6 +184,7 @@ Not yet published. 0.5.1 was never published: what it held comes with 0.6.0, in 
 | `framework-commons` | Dependency: `com.ionspin.kotlin:bignum` 0.4.0 (was 0.3.10). | No, unless the consumer pins another version of it | Nothing. |
 | `framework-cube`, `framework-cube-remote-backend` | **The client is one host, and the framework makes the remote sessions** ([ADR 0136](../../docs/adr/0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md)): `ClientHost` holds the client's hooks (`startOffTurn`, `requestClientFile`, `deliveriesSettled`, `decipherClientValue`, the two storages, `updateHistory`, `clientAddress`), installed once with `CubeApplication.useHost`; without one each hook keeps its default. A file kept with `keepClientFile` is read on the application, with a host or without one. `RemoteApplicationSupport.clientHost()` is a remote session's, and `release()` runs once (answers `Boolean`). `RemoteHosting<A>(security, make)` makes the registry and each session: `attach(app, id, content)`, `release(app) { … }`, `withLimits`, `whenMade`, `forEachApplication`; a failed making is released. `RemoteSigningKey.from(secret, label)`. `RemoteApplicationRegistry(security, make)` takes `make(id, request)`, and `maxSessions` is a property. | **Yes**, for a remote application and for code that makes a registry | Make the application's support with `hosting.attach(this, id, content)`, install `useHost(remote.clientHost())` in its constructor and drop the hook overrides that forwarded to the support; release with `hosting.release(this) { super.release() }`. Serve `hosting.registry()`, and set the limits with `withLimits`. |
 | `framework-cube-test` (new) | **Presenters are tested on a test host** ([ADR 0137](../../docs/adr/0137-presenters-are-tested-on-a-test-host.md)): `TestHost` is the client of an application under test, which installs it (`useHost`). The calls off the turn run at once, or wait for the test after `hold()` (`runHeld`, `runHeldOffTurn`, `runAllHeld`). The history it publishes is recorded (`TestHistory`, `startAt`, `back`). The storages are in memory, the clock is fixed at `NOW`, and the locale is `en-US`, UTC. `TestViews` gives the view of each scope, by its class, and `TestDialogs` answers or closes the dialog on screen. | No | For a test application: add `framework-cube-test` to the test scope, install a `TestHost`, and drop what it now does. |
+| `framework-api`, `framework-auth` (new), `framework-cube-session` (new), `framework-domain` | **Sign-in and sessions are modules of the framework** ([ADR 0138](../../docs/adr/0138-sign-in-and-sessions-are-modules-of-the-framework.md)). `framework-api` gains the six session actions (`SignInChallenge`, `SignIn`, `SessionResume`, `SessionRenew`, `SignOut`, `SessionQuery`, listed in `SessionApi.ALL`), `SessionStructs`, `CodecFields` and the client session, `UserSession`. `framework-auth` (new, JVM) is the server side: `AuthenticationServiceImpl(AuthSettings)` over the application's users (`AuthUsers`: `byLogin`, `byId`, `stamp`), the session actions (`SessionApiImpls.register`, with the limit per client address), the stores of sessions, challenges, failed sign-ins and persistent sign-ins, and `AuthTables.migration(connection)`, which makes their four tables under a prefix of the application's; `AuthMeters` is the hook to count with. `framework-cube-session` (new) is the cycle of a session on top of the cube: `SessionApplication` (`startSession`, `resumeSession`, `undoSignIn`, `endSession`, `sessionLost`, `call`, and the hooks `sessionStarted`, `sessionEnded`, `userRenewed`). `framework-domain` gains `LoginKey`. The session's answer carries only id, name and roles. | No | To sign users in: implement `AuthUsers`, run `AuthTables.migration`, install `AuthenticationServiceImpl` and register `SessionApiImpls`; the presentation extends `SessionApplication`. |
 
 ## 0.5.0 release notes
 

@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AccessContextCache
+import br.com.wdc.framework.auth.AccessContextCache
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /** Sessions on the server: the refresh token's window and its single use. */
 class SessionSecurityTest {
@@ -45,7 +46,7 @@ class SessionSecurityTest {
     }
 
     private fun cache(clock: Clock = Clock.systemUTC()) =
-        AccessContextCache(SECRET, refreshTokenTtlDays = 7, clock = clock)
+        AccessContextCache(authSettings(SECRET), clock = clock)
 
     private fun storedRefreshToken(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)

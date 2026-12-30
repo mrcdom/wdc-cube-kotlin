@@ -143,5 +143,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0135](0135-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
 | [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted |
 | [0137](0137-presenters-are-tested-on-a-test-host.md) | Presenters are tested on a test host | Accepted |
+| [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
