@@ -15,6 +15,7 @@ import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
 import br.com.wdc.framework.cube.remote.RemoteHosting
@@ -217,8 +218,9 @@ class HostConformanceTest {
         val registry = ConformanceApplication.hosting().registry()
         val dispatcher = RemoteDispatcher(registry)
         val appId = TEST_SECURITY.newSessionId()
+        val route = RemoteAppSecurity.routeOf(appId)!!
         val connection = TestConnection()
-        dispatcher.connected(appId, connection)
+        dispatcher.connected(route, connection)
         val matcher = FixtureMatcher()
         try {
             fixture["steps"].asJsonArray.forEachIndexed { index, element ->
@@ -227,8 +229,14 @@ class HostConformanceTest {
                 val closesBefore = connection.closes.size
                 var fetched: JsonObject? = null
                 when {
-                    step.has("send") -> dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
-                    step.has("sendBinary") -> dispatcher.receivedBinary(appId, connection, frameOf(matcher.substitute(step["sendBinary"]).asJsonObject))
+                    step.has("send") ->
+                        dispatcher.received(
+                            route, connection, withClientKey(matcher.substitute(step["send"]), appId).toString(),
+                        )
+                    step.has("sendBinary") ->
+                        dispatcher.receivedBinary(
+                            route, connection, frameOf(matcher.substitute(step["sendBinary"]).asJsonObject),
+                        )
                     step.has("fetch") -> fetched = fetch(registry.get(appId), matcher.substitute(step["fetch"]).asString)
                 }
                 var answers = connection.sent.drop(sentBefore)
@@ -285,9 +293,13 @@ class HostConformanceTest {
         return out
     }
 
-    /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
-    private fun withClientKey(message: JsonElement): JsonElement {
+    /**
+     * `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake; `"$appId"`: the session id the
+     * socket proves its session with.
+     */
+    private fun withClientKey(message: JsonElement, appId: String): JsonElement {
         val obj = message.asJsonObject
+        if (obj["appId"]?.takeIf { it.isJsonPrimitive }?.asString == "\$appId") obj.addProperty("appId", appId)
         if (obj["clientKey"]?.asString == "\$clientKey") obj.addProperty("clientKey", newClientKey())
         return obj
     }

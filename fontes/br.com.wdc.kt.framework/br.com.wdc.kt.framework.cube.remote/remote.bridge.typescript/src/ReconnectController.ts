@@ -12,9 +12,12 @@ export class ReconnectController {
     this.app = app
   }
 
-  /** The session's socket address; read when a connection opens, once the session id is known. */
+  /**
+   * The session's socket address, read when a connection opens, once the session id is known: it carries only the
+   * id's route, the part before the dot, which opens nothing; the handshake proves the session with the whole id.
+   */
   get url() {
-    return this.app.getBaseWebSocketUrl() + '/dispatcher/' + this.app.id
+    return this.app.getBaseWebSocketUrl() + '/dispatcher/' + routeOf(this.app.id)
   }
 
   close() {
@@ -120,4 +123,10 @@ export class ReconnectController {
     delete browserScope.error
     browserView.forceUpdate()
   }
+}
+
+/** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+export function routeOf(sessionId: string): string {
+  const dot = sessionId.indexOf('.')
+  return dot < 0 ? sessionId : sessionId.substring(0, dot)
 }

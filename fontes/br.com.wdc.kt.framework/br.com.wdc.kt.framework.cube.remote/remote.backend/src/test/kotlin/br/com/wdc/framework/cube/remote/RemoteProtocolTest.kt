@@ -453,8 +453,11 @@ class RemoteProtocolTest {
 
         // the client reconnects: what was sent to the old socket may never have arrived
         val second = client.open()
-        assertEquals(listOf(RemoteProtocol.CLOSE_SESSION_REPLACED), first.closes.toList(), "the socket it replaced is closed")
+        assertEquals(listOf(), first.closes.toList(), "a socket takes nothing over before its handshake")
         assertTrue(client.hello(requestId = 0.0))
+        assertEquals(
+            listOf(RemoteProtocol.CLOSE_SESSION_REPLACED), first.closes.toList(), "the socket it replaced is closed",
+        )
         assertTrue(app.remote.wsSession === second)
         val scopes = JsonParser.parseString(second.sent.single()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject["#"].asString }
         assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, "0123456789ab:1"), scopes.toSet(), "every view, though none changed")

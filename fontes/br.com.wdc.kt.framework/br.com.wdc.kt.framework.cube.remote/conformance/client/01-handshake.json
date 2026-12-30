@@ -1,5 +1,5 @@
 {
-  "description": "A client starts with the handshake — its key and version, and that its page is a new one, on a new socket — and sends nothing else before the host answers it. Then the requests that waited go out (the browser's start, with the page's address), and the scopes the answer brought are the client's.",
+  "description": "A client starts with the handshake — its key and version, the session id it proves the session with (the socket's path carries only its route), and that its page is a new one, on a new socket — and sends nothing else before the host answers it. Then the requests that waited go out (the browser's start, with the page's address), and the scopes the answer brought are the client's.",
   "steps": [
     { "start": { "hash": "" } },
     {
@@ -7,7 +7,8 @@
         "requestId": -1,
         "newPage": true,
         "clientKey": "$string",
-        "protocol": 2,
+        "appId": "$string",
+        "protocol": 3,
         "event": "$absent"
       }
     },
@@ -16,7 +17,7 @@
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2,
+        "protocol": 3,
         "uri": "start?sign=abc",
         "scopes": [
           { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },

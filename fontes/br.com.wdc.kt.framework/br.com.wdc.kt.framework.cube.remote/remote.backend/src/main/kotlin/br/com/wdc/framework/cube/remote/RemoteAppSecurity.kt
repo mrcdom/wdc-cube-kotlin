@@ -48,7 +48,39 @@ class RemoteAppSecurity(secret: ByteArray) {
          * take the session, so it never goes to a log whole; this is enough to tell sessions apart.
          */
         fun logName(id: String): String = id.substringBefore('.').take(8) + "…"
+
+        /** The most characters a route has: the Base62 of 32 bytes takes 43 at most. */
+        private const val MAX_ROUTE_LENGTH = 64
+
+        /**
+         * The route of a session id: its random part, before the dot, which the socket's path and a download's
+         * address carry and a proxy hashes to keep the session on one instance. It opens nothing: the session is
+         * taken with the whole id, signature included, which the client sends in the handshake and no path carries.
+         * `null` when the text is no session id's shape.
+         */
+        fun routeOf(sessionId: String?): String? {
+            if (sessionId == null) return null
+            val dot = sessionId.indexOf('.')
+            if (dot <= 0 || dot != sessionId.lastIndexOf('.')) return null
+            return sessionId.substring(0, dot).takeIf(::isRoute)
+        }
+
+        /** Whether [route] has a route's shape: Base62, not empty, at most [MAX_ROUTE_LENGTH] characters. */
+        fun isRoute(route: String?): Boolean =
+            route != null && route.isNotEmpty() && route.length <= MAX_ROUTE_LENGTH &&
+                route.all { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' }
     }
+
+    /**
+     * The session id whose route is [route]: the host signs the route again. For a lookup only, by an address whose
+     * own signature authorizes it (a download's); never to accept a client, which proves the session with the whole
+     * id. It turns a route, which URLs and logs show, into the session's credential: what it returns must never reach
+     * a client or a log. It is public only because a web server's adapter, in another module, finds the session of a
+     * download by it (`DownloadController`, in `remote.backend.javalin`), and checks the download's own signature
+     * before it serves anything.
+     */
+    fun sessionIdOfRoute(route: String?): String? =
+        if (isRoute(route)) "$route.${signature(SESSION_ID_PURPOSE, route!!)}" else null
 
     private val key: SecretKeySpec
 

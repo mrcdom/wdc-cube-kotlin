@@ -16,7 +16,7 @@
       "expectSent": {
         "requestId": -1,
         "clientKey": "$string",
-        "protocol": 2,
+        "protocol": 3,
         "storage": "$absent"
       }
     },
@@ -27,7 +27,7 @@
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2
+        "protocol": 3
       }
     },
     {

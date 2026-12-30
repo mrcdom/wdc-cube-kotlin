@@ -58,6 +58,19 @@
 # no limit.
 # maxSessions = 1000
 
+# Per client address (as trustedProxies resolves it): the most sessions alive at once (a socket that would make one more
+# closes with 4003), and the most session ids it takes a minute (GET /api/session/init answers 429 with Retry-After past
+# it). A client that loops asking for ids and opening sockets fills its own share, not the host. Set them high enough
+# for the clients behind one NAT; 0 = no limit.
+# sessionsPerAddress = 50
+# sessionInitsPerMinute = 60
+
+# Whether a remote view's socket must come over TLS (its own, or X-Forwarded-Proto from a trusted proxy); a client on
+# this machine may always come. The socket's key is agreed by an unauthenticated ECDH, which only TLS keeps from an
+# active attacker on the way: turn it on in production. A socket whose Origin header is not this host's own, nor one
+# the CORS settings allow, is refused with 403 before the upgrade. Default false.
+# requireTls = true
+
 # How long a remote-view session of a signed-in user waits for its page once its socket closed: a page that comes back
 # within it finds its screen as it was. 0 releases every session as its socket closes, after the 30 seconds' grace for a
 # network that drops for a moment. None, or a negative number: 180 seconds.

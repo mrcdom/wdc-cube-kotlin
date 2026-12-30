@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube.remote
 
+import br.com.wdc.framework.commons.concurrent.PerMinuteLimit
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
@@ -31,6 +32,30 @@ class RemoteApplicationRegistry(
      */
     @Volatile
     var maxSessions: Int = UNLIMITED
+
+    /**
+     * The most sessions alive at once of one client address, as the host resolves it ([UNLIMITED], or any number
+     * below 1, for no limit): one more is refused to that address alone ([CapacityExceededException]), as a host at
+     * capacity, and every other client goes on. Set it high enough for the clients that share one address (an office
+     * behind its NAT), before the host takes sessions ([RemoteHosting.withAddressLimits]).
+     */
+    @Volatile
+    var sessionsPerAddress: Int = UNLIMITED
+
+    /**
+     * The most session ids one client address takes per minute ([UNLIMITED], or any number below 1, for no limit):
+     * [admitSessionInit] counts them.
+     */
+    @Volatile
+    var sessionInitsPerMinute: Int = UNLIMITED
+
+    private val sessionInits = PerMinuteLimit({ sessionInitsPerMinute })
+
+    /**
+     * Counts a session id that [address] asks for: `0` when it may take one, or else the seconds it waits
+     * ([sessionInitsPerMinute]). An unknown address (`null`) is not counted.
+     */
+    fun admitSessionInit(address: String?): Long = sessionInits.count(address)
 
     companion object {
         private val LOG = Log.getLogger("RemoteApplicationRegistry")
@@ -106,27 +131,39 @@ class RemoteApplicationRegistry(
 
     /**
      * The session [id], made from the first message after its client's handshake ([request], which [RemoteDispatcher]
-     * gives the handshake's `path`): the application goes where the client is ([initialPath]) with that message, which
-     * brings what the client kept in its storage. A host with its most sessions alive makes no more
-     * ([CapacityExceededException]).
+     * gives the handshake's `path`) for a client at [address] when it is not here: the application goes where the
+     * client is ([initialPath]) with that message, which brings what the client kept in its storage. A host with its
+     * most sessions alive makes no more, and neither does an address with its own share ([sessionsPerAddress]): both
+     * refuse with [CapacityExceededException]. An unknown address (`null`) has no share of its own.
      */
-    fun getOrCreate(id: String, request: Map<String, Any?>): RemoteApplication {
+    fun getOrCreate(id: String, request: Map<String, Any?>, address: String? = null): RemoteApplication {
         apps[id]?.let { return it }
         var created = false
-        val app = if (maxSessions < 1) {
+        val perAddress = if (address == null) UNLIMITED else sessionsPerAddress
+        val app = if (maxSessions < 1 && perAddress < 1) {
             apps.computeIfAbsent(id) { create(id, request).also { created = true } }
         } else {
             // one at a time: two made at once would both find a place left, and pass the limit
             synchronized(creating) {
                 apps[id] ?: run {
                     if (isFull) throw CapacityExceededException(maxSessions)
-                    apps.computeIfAbsent(id) { create(id, request).also { created = true } }
+                    if (perAddress > 0 && aliveAt(address!!) >= perAddress) {
+                        throw CapacityExceededException.perAddress(address, perAddress)
+                    }
+                    // counted from here, in the same step as the check: the next one from that address sees it
+                    apps.computeIfAbsent(id) {
+                        create(id, request).also { it.remote.madeFor = address; created = true }
+                    }
                 }
             }
         }
         if (created) tellCreated(id)
         return app
     }
+
+    /** The sessions alive now that were made for a client at [address]. */
+    private fun aliveAt(address: String): Int =
+        apps.values.count { !it.remote.isReleased && it.remote.madeFor == address }
 
     /** Whether the host has its most sessions alive ([maxSessions]): it makes no more, and hands out no id. */
     val isFull: Boolean get() = maxSessions >= 1 && apps.size >= maxSessions
@@ -292,6 +329,9 @@ class RemoteApplicationRegistry(
         LOG.info("Flushing every {}ms", FLUSH_INTERVAL_MS)
         return AutoCloseable { stop(work) }
     }
+
+    /** The scheduler of the start in force, for what the host runs later (a socket's wait for its handshake). */
+    internal val scheduler: ScheduledExecutor? get() = work?.scheduler
 
     /** One start: its scheduler and its two tasks. A start's result stops that start only. */
     private class Work(val scheduler: ScheduledExecutor, val sweeping: Registration, val expiring: Registration)

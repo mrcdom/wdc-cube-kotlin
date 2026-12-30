@@ -11,6 +11,13 @@ public final class br/com/wdc/framework/commons/concurrent/ConcurrentMutableMapK
 	public static final fun concurrentMutableMapOf ()Ljava/util/Map;
 }
 
+public final class br/com/wdc/framework/commons/concurrent/PerMinuteLimit {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/time/Clock;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun count (Ljava/lang/String;)J
+	public final fun getSize ()I
+}
+
 public abstract interface class br/com/wdc/framework/commons/concurrent/ProgressSink {
 	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ProgressSink$Companion;
 	public fun from (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;

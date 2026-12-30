@@ -314,6 +314,7 @@ export class FlushRequestContext {
                 newPage: !this.pageAnswered,
                 path: app.path,
                 clientKey,
+                appId: app.id,
                 protocol: PROTOCOL_VERSION,
               }),
             )

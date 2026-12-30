@@ -1,7 +1,7 @@
 # 0061. A scope goes as a patch of what changed
 
 - **Date:** 2026-12-22
-- **Status:** Accepted; amended by [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md); amends [0016](0016-versioned-remote-protocol.md): the remote protocol is version 2
+- **Status:** Accepted; amended by [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md); amends [0016](0016-versioned-remote-protocol.md): the remote protocol is version 2. Amended by [0147](0147-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md): version 3, with the session id in the handshake
 
 ## Context
 

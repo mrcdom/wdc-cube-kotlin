@@ -8,6 +8,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteHosting
@@ -122,7 +123,8 @@ class DispatcherControllerTest {
         private val text = StringBuilder()
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
             .apply { headers.forEach { (name, value) -> header(name, value) } }
-            .buildAsync(URI("ws://127.0.0.1:$port$route/$sessionId"), this).get(5, TimeUnit.SECONDS)
+            .buildAsync(URI("ws://127.0.0.1:$port$route/${RemoteAppSecurity.routeOf(sessionId)}"), this)
+            .get(5, TimeUnit.SECONDS)
 
         override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
             text.append(data)
@@ -146,7 +148,7 @@ class DispatcherControllerTest {
         fun hello(requestId: Int = -1) {
             val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
-            send("""{"requestId":$requestId,"clientKey":"$clientKey","protocol":2}""")
+            send("""{"requestId":$requestId,"clientKey":"$clientKey","appId":"$sessionId","protocol":3}""")
         }
 
         fun next(): String? = received.poll(5, TimeUnit.SECONDS)
@@ -288,11 +290,14 @@ class DispatcherControllerTest {
         first.start()
         val session = assertNotNull(app())
 
-        // a second socket takes the session's place and closes without a word; the first one's close comes after
+        // a second socket of the session's route closes without a word: with no handshake, it took nothing
+        val attached = session.remote.wsSession
         val second = Client()
-        waitUntil("the replaced connection is let go of") { session.remote.wsSession == null }
         second.close()
+        Thread.sleep(300)
+        assertSame(attached, session.remote.wsSession, "a socket takes the session over only by its handshake")
         first.close()
+        waitUntil("the connection is let go of") { session.remote.wsSession == null }
         Thread.sleep(300)
         assertNull(session.remote.wsSession, "nothing attached: the session can expire")
         assertSame(session, app(), "and it waits for its client, as a signed-in user's does")
@@ -393,8 +398,10 @@ class DispatcherControllerTest {
         first.send("""{"requestId":0,"event":["7b32e816a191:0:2"],"storage":{}}""")
         assertTrue(making.await(5, TimeUnit.SECONDS))
 
-        // meanwhile a second socket takes the session's place: the first one is closed
+        // meanwhile a second socket takes the session's place with its handshake: the first one is closed
         val second = Client()
+        second.hello()
+        assertNotNull(second.next())
         assertEquals(4004, first.closed.poll(5, TimeUnit.SECONDS))
 
         // the making goes on, and leaves the session with no connection: the first socket is no longer the session's;
@@ -419,7 +426,7 @@ class DispatcherControllerTest {
         client.send("""{"requestId":0,"event":["7b32e816a191:0:-1"],"7b32e816a191:0":{"p.path":"anywhere"},"path":"anywhere"}""")
 
         val answer = assertNotNull(client.next())
-        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
+        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[3]""" in answer, answer)
         assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "a client the host cannot talk to is closed")
         assertNull(app(), "a connection that has not said who it is makes no session")
 
@@ -437,17 +444,18 @@ class DispatcherControllerTest {
     fun aHandshakeOfAVersionTheHostDoesNotSpeak_isRefused_andItsSocketClosed() {
         val client = Client()
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        client.send("""{"requestId":-1,"clientKey":"${Base64.getEncoder().encodeToString(key.public.encoded)}","protocol":1}""")
+        val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
+        client.send("""{"requestId":-1,"clientKey":"$clientKey","appId":"$sessionId","protocol":1}""")
 
         val answer = assertNotNull(client.next())
-        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[2]""" in answer, answer)
+        assertTrue(""""error":"unsupported-protocol"""" in answer && """"protocols":[3]""" in answer, answer)
         assertEquals(4002, client.closed.poll(5, TimeUnit.SECONDS), "the page is out of date: it is not left waiting")
     }
 
     @Test
     fun aHandshakeWithAKeyTheHostCannotRead_closesItsSocket_asOfASessionToTakeAnew() {
         val client = Client()
-        client.send("""{"requestId":-1,"clientKey":"bm90IGEga2V5","protocol":2}""")
+        client.send("""{"requestId":-1,"clientKey":"bm90IGEga2V5","appId":"$sessionId","protocol":3}""")
 
         assertEquals(4001, client.closed.poll(5, TimeUnit.SECONDS), "the page takes a new session")
         assertTrue(client.received.none { "serverKey" in it }, "no key is agreed on: ${client.received}")
@@ -455,7 +463,7 @@ class DispatcherControllerTest {
     }
 
     @Test
-    fun aSocketOfAnIdTheHostDidNotSign_isClosed() {
+    fun aSocketOnAPathThatIsNoRoute_isClosed() {
         val forged = HttpClient.newHttpClient().newWebSocketBuilder()
         val closed = LinkedBlockingQueue<Int>()
         forged.buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/forged-id"), object : WebSocket.Listener {

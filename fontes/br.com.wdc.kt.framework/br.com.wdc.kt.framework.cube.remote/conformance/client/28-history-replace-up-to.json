@@ -2,12 +2,12 @@
   "description": "An address with \"uriReplace\": true and \"uriReplaceUnder\" (the places a record's entries are of) takes the place of the current entry and of the entries just before it of those places: when it is the entry before them (the list the record was opened from), the client goes back to it; otherwise it goes back to the earliest of them and writes the address there. Either way it tells the host nothing of that Back, and Back from there goes to the entry before the record, never to the record or its pages.",
   "steps": [
     { "start": { "hash": "opened" } },
-    { "expectSent": { "protocol": 2 } },
+    { "expectSent": { "protocol": 3 } },
     {
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2,
+        "protocol": 3,
         "scopes": [
           { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
           { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }

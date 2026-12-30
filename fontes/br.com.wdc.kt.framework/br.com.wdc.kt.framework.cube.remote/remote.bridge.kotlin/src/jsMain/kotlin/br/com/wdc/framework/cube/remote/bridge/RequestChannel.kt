@@ -287,6 +287,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 hello.newPage = !pageAnswered
                 hello.path = bridge.path
                 hello.clientKey = clientKey
+                hello.appId = bridge.id
                 hello.protocol = RemoteBridge.PROTOCOL_VERSION
                 try {
                     ws.send(JSON.stringify(hello))

@@ -13,6 +13,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# It reads the repository, and asks for an OIDC token; each action is pinned to the commit of its release (the tag in
+# a comment), and Dependabot proposes the next one.
 permissions:
   contents: read
   # without it there is no OIDC token to exchange
@@ -26,14 +28,14 @@ jobs:
   publish:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # the TypeScript projects are one pnpm workspace (fontes/pnpm-workspace.yaml), its version in fontes/package.json
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: fontes/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
           registry-url: 'https://registry.npmjs.org'

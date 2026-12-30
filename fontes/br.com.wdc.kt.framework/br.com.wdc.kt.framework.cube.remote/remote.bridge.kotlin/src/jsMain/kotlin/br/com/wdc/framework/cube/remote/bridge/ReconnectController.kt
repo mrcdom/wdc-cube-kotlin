@@ -9,8 +9,11 @@ import kotlinx.browser.window
  */
 internal class ReconnectController(private val bridge: RemoteBridge) {
 
-    /** The session's socket address; read when a connection opens, once the session id is known. */
-    val url: String get() = bridge.baseWebSocketUrl + "/dispatcher/" + bridge.id
+    /**
+     * The session's socket address, read when a connection opens, once the session id is known: it carries only the
+     * id's route, the part before the dot, which opens nothing; the handshake proves the session with the whole id.
+     */
+    val url: String get() = bridge.baseWebSocketUrl + "/dispatcher/" + routeOf(bridge.id)
 
     var count = 0
         private set
@@ -79,3 +82,6 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
         bridge.viewMap[RemoteBridge.BROWSER_VSID]?.set("error", error)
     }
 }
+
+/** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+internal fun routeOf(sessionId: String): String = sessionId.substringBefore('.')

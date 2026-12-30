@@ -70,6 +70,9 @@ internal class TestClient(
         val GSON: Gson = GsonBuilder().serializeNulls().create()
     }
 
+    /** The route of the session: what the socket's path carries ([RemoteAppSecurity.routeOf]). */
+    val route: String = RemoteAppSecurity.routeOf(appId) ?: appId
+
     /** The connection the client is on: the last one it opened. */
     lateinit var connection: WebSocketConnection
         private set
@@ -87,9 +90,12 @@ internal class TestClient(
     /** Makes the session now, before any handshake: one the host already has when the client connects. */
     fun makeSession(): RemoteApplication = registry.getOrCreate(appId, emptyMap())
 
-    /** Opens a socket of the session on [connection]: it takes the session over from the one before. */
+    /**
+     * Opens a socket of the session's route on [connection]: it waits for its handshake, which takes the session over
+     * from the one before.
+     */
     fun <C : WebSocketConnection> open(connection: C): C {
-        dispatcher.connected(appId, connection)
+        dispatcher.connected(route, connection)
         this.connection = connection
         return connection
     }
@@ -98,8 +104,9 @@ internal class TestClient(
     fun open(also: MutableCollection<String>? = null): TestConnection = open(TestConnection(also))
 
     /**
-     * The handshake on [on]: [clientKey] and the version the client speaks ([protocol], none if `null`), with
-     * [requestId] the last request it saw answered, and [newPage] when given.
+     * The handshake on [on]: [clientKey], the session id it proves the session with ([sessionId], none if `null`) and
+     * the version the client speaks ([protocol], none if `null`), with [requestId] the last request it saw answered,
+     * and [newPage] when given.
      *
      * @return whether the dispatcher carried it out
      */
@@ -109,8 +116,10 @@ internal class TestClient(
         newPage: Boolean? = null,
         clientKey: String = newClientKey(),
         on: WebSocketConnection = connection,
+        sessionId: String? = appId,
     ): Boolean {
         val request = linkedMapOf<String, Any?>("requestId" to requestId, "clientKey" to clientKey)
+        if (sessionId != null) request["appId"] = sessionId
         if (protocol != null) request["protocol"] = protocol
         if (newPage != null) request["newPage"] = newPage
         return send(request, on)
@@ -122,10 +131,10 @@ internal class TestClient(
     /** Sends [text] on [on]; returns whether the dispatcher carried it out. */
     fun sendText(text: String, on: WebSocketConnection = connection): Boolean {
         carriedOut.remove()
-        dispatcher.received(appId, on, text)
+        dispatcher.received(route, on, text)
         return carriedOut.get() ?: false
     }
 
     /** The socket [on] closed. */
-    fun close(on: WebSocketConnection = connection) = dispatcher.closed(appId, on)
+    fun close(on: WebSocketConnection = connection) = dispatcher.closed(route, on)
 }

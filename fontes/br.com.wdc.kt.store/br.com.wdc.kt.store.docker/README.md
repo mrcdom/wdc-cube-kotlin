@@ -30,6 +30,8 @@ Then open http://localhost:8080: the landing page, with every web client. Sign i
 - **Startup order:** the first instance creates the tables and loads the demo data on an empty database, and the second waits for it to be healthy.
 - **The backends believe nginx's `X-Real-IP`, and only nginx's** (`STORE_TRUSTED_PROXIES`, written to `server.trustedProxies`; ADR 0091). nginx has a fixed address, `172.30.0.10`, on a network with a fixed range, `172.30.0.0/24`. Trusting the whole range would trust its gateway too, and the direct ports (8081, 8082) come in through it, so a client there could tell any address it likes. If that range collides with a network of your machine, change the subnet, nginx's address and `STORE_TRUSTED_PROXIES` together.
 - **The backends' own `/api/auth` limit is off** (at the root and under each context) (`auth.requestsPerMinute = 0`). Each backend would count only what reaches it, so nginx limits per client address for both together.
+- **The remote view's limits per client address** are each backend's: `STORE_SESSIONS_PER_ADDRESS` (default 50) and `STORE_SESSION_INITS_PER_MINUTE` (default 60), written to `server.sessionsPerAddress` and `server.sessionInitsPerMinute`; `0` turns one off. `STORE_REQUIRE_TLS` (default `false`, since the setup is plain HTTP) writes `server.requireTls`: behind a TLS proxy, turn it on.
+- **nginx passes the `Host` the browser sent, port included** (`$http_host`), and the scheme in `X-Forwarded-Proto`: the backend refuses a socket whose `Origin` is not its own host and port, and, with `requireTls`, one that did not come over TLS.
 
 ## What `check.py` checks
 

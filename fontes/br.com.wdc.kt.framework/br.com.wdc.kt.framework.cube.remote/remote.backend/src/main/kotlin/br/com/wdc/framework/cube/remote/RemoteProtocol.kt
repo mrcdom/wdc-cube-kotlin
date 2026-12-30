@@ -4,17 +4,19 @@ package br.com.wdc.framework.cube.remote
  * The version of the remote protocol: the messages between the host and its clients (handshake, form data and events,
  * scopes, released views). It goes up only when the wire changes in a way an older side cannot read.
  *
- * The client sends its version in the handshake (`"protocol": 2`, with its `clientKey`); the host answers with the
- * version it speaks (with its `serverKey`). The handshake may also say whether the page is a new one (`"newPage"`,
+ * The client sends its version in the handshake (`"protocol": 3`, with its `clientKey` and the session id it proves the
+ * session with, `appId`: the socket's path carries only the id's route); the host answers with the version it speaks
+ * (with its `serverKey`). The handshake may also say whether the page is a new one (`"newPage"`,
  * optional: a field added without a new version, since a side that does not know it loses nothing it had). A handshake
- * with a version the host does not speak — or with none — and any message before an accepted handshake are answered with [UNSUPPORTED] and the versions the host speaks:
- * `{"requestId": …, "error": "unsupported-protocol", "protocols": [2]}`. The client then tells the user the page is out
+ * with a version the host does not speak — or with none — and any message before an accepted handshake are answered
+ * with [UNSUPPORTED] and the versions the host speaks: `{"requestId": …, "error": "unsupported-protocol",
+ * "protocols": [3]}`. The client then tells the user the page is out
  * of date. A message that is not one of the protocol's ([malformed]) is discarded. The shared conformance fixtures (`conformance/` of the remote framework) describe it message by message.
  */
 object RemoteProtocol {
 
     /** The version this host speaks. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /** The versions this host accepts in a handshake. */
     val SUPPORTED: List<Int> = listOf(VERSION)
@@ -51,6 +53,12 @@ object RemoteProtocol {
      */
     const val CLOSE_SESSION_NOT_MADE = 1011
 
+    /**
+     * The close code of a socket the host does not take: one that sent no handshake within
+     * [RemoteDispatcher.HANDSHAKE_TIMEOUT]. The client connects again, as after any drop.
+     */
+    const val CLOSE_POLICY_VIOLATION = 1008
+
     /** The largest request id: the largest integer every client represents exactly (a JavaScript number's). */
     const val MAX_REQUEST_ID = (1L shl 53) - 1
 
@@ -79,6 +87,12 @@ object RemoteProtocol {
         return d.toInt()
     }
 
+    /**
+     * The session id a handshake proves the session with (`"appId"`): the whole id, signature included, which no path
+     * carries. `null` when it brings none.
+     */
+    fun sessionIdOf(handshake: Map<String, Any?>): String? = (handshake["appId"] as? String)?.takeIf { it.isNotBlank() }
+
     /** Whether [request] is a handshake: a message with a `clientKey`. */
     fun isHandshake(request: Map<String, Any?>): Boolean = (request["clientKey"] as? String)?.isNotBlank() == true
 
@@ -106,12 +120,14 @@ object RemoteProtocol {
     /**
      * Why [request] is not a message of the protocol, or `null` when it is one: a JSON object whose `requestId` is an
      * id ([requestIdOf]; [NEW_PAGE] in a handshake, a message with a `clientKey`), whose `event` is a list of strings,
-     * whose `newPage` is a boolean and whose `clientKey` is a string. Such a message is the client's mistake: the host discards it with a
-     * line in the log — it is not a failure of the host, and nothing the user did.
+     * whose `newPage` is a boolean and whose `clientKey` and `appId` are strings. Such a message is the client's
+     * mistake: the host discards it with a line in the log — it is not a failure of the host, and nothing the user
+     * did.
      */
     fun malformed(request: Map<String, Any?>?): String? {
         if (request == null) return "not a JSON object"
         if (request.containsKey("clientKey") && request["clientKey"] !is String) return "its clientKey is not a string"
+        if (request.containsKey("appId") && request["appId"] !is String) return "its appId is not a string"
         val id = request["requestId"]
         val handshake = (request["clientKey"] as? String)?.isNotBlank() == true
         val newPage = handshake && (id as? Number)?.toDouble() == NEW_PAGE.toDouble()

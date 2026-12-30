@@ -2,7 +2,7 @@
   "description": "An address the application publishes in the place of the history's current entry and of the entries before it under a place (flipReplacing(upTo)) comes with \"uriReplace\": true and \"uriReplaceUnder\": the names of the application's places under that one, itself among them; the client goes back over the entries of those places. Event 9 of the root scope goes to the tab p.tab in the place of the entries under the place record, whose child is dialog; the place other, beside record, is not among them. A later address replacing the current entry alone has no uriReplaceUnder.",
   "steps": [
     {
-      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
       "expect": { "scopes": "$absent" }
     },
     {

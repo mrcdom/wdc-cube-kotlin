@@ -1,0 +1,10 @@
+{
+  "description": "The socket's path carries only the session's route, which opens nothing: the handshake proves the session with the whole id. One that brings no id — or one that is not the host's, or not of the socket's route — is not answered, and the socket is closed with 4001, as for an id the host did not make.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 3 },
+      "expectNothing": true,
+      "expectClosed": 4001
+    }
+  ]
+}

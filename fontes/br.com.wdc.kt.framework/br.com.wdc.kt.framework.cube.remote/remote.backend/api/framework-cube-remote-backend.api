@@ -23,8 +23,14 @@ public final class br/com/wdc/framework/cube/remote/BrowserScope$Companion {
 }
 
 public final class br/com/wdc/framework/cube/remote/CapacityExceededException : java/lang/IllegalStateException {
+	public static final field Companion Lbr/com/wdc/framework/cube/remote/CapacityExceededException$Companion;
 	public fun <init> (I)V
+	public final fun getAddress ()Ljava/lang/String;
 	public final fun getMaxSessions ()I
+}
+
+public final class br/com/wdc/framework/cube/remote/CapacityExceededException$Companion {
+	public final fun perAddress (Ljava/lang/String;I)Lbr/com/wdc/framework/cube/remote/CapacityExceededException;
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
@@ -33,6 +39,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 	public fun <init> ([B)V
 	public final fun isSessionId (Ljava/lang/String;)Z
 	public final fun newSessionId ()Ljava/lang/String;
+	public final fun sessionIdOfRoute (Ljava/lang/String;)Ljava/lang/String;
 	public final fun signAddress (Ljava/lang/String;)Ljava/lang/String;
 	public final fun signDownload (Ljava/lang/String;Ljava/lang/String;J)Ljava/lang/String;
 	public final fun verifyAddress (Ljava/lang/String;Ljava/lang/String;)Z
@@ -40,8 +47,10 @@ public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity {
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteAppSecurity$Companion {
+	public final fun isRoute (Ljava/lang/String;)Z
 	public final fun logName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun newKey ()[B
+	public final fun routeOf (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class br/com/wdc/framework/cube/remote/RemoteApplication {
@@ -60,14 +69,18 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public static final field FLUSH_INTERVAL_MS J
 	public static final field UNLIMITED I
 	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function2;)V
+	public final fun admitSessionInit (Ljava/lang/String;)J
 	public final fun applications ()Ljava/util/List;
 	public final fun arrived (Ljava/lang/String;)V
 	public final fun get (Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getActiveSessionCount ()I
 	public final fun getMaxSessions ()I
-	public final fun getOrCreate (Ljava/lang/String;Ljava/util/Map;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
+	public final fun getOrCreate (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
+	public static synthetic fun getOrCreate$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/remote/RemoteApplication;
 	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
+	public final fun getSessionInitsPerMinute ()I
 	public final fun getSessionLifeSpan-UwyO8pc ()J
+	public final fun getSessionsPerAddress ()I
 	public final fun isFull ()Z
 	public final fun isImmediateRelease ()Z
 	public final fun messageHandled (JZ)V
@@ -78,7 +91,9 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun removeExpireds (J)V
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
 	public final fun setMaxSessions (I)V
+	public final fun setSessionInitsPerMinute (I)V
 	public final fun setSessionLifeSpan-LRDsOJo (J)V
+	public final fun setSessionsPerAddress (I)V
 	public final fun start-HG0u8IE (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;J)Ljava/lang/AutoCloseable;
 	public static synthetic fun start-HG0u8IE$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JILjava/lang/Object;)Ljava/lang/AutoCloseable;
 }
@@ -183,6 +198,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteDispatcher {
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteDispatcher$Companion {
+	public final fun getHANDSHAKE_TIMEOUT-UwyO8pc ()J
 	public final fun isDisconnection (Ljava/lang/Throwable;)Z
 }
 
@@ -193,11 +209,13 @@ public final class br/com/wdc/framework/cube/remote/RemoteHosting {
 	public final fun registry ()Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;
 	public final fun release (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/jvm/functions/Function0;)V
 	public final fun whenMade (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
+	public final fun withAddressLimits (II)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
 	public final fun withLimits (II)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 	public static final field CLOSE_CAPACITY_EXCEEDED I
+	public static final field CLOSE_POLICY_VIOLATION I
 	public static final field CLOSE_SESSION_INVALID I
 	public static final field CLOSE_SESSION_NOT_MADE I
 	public static final field CLOSE_SESSION_REPLACED I
@@ -213,6 +231,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteProtocol {
 	public final fun isNewPage (Ljava/util/Map;)Z
 	public final fun malformed (Ljava/util/Map;)Ljava/lang/String;
 	public final fun requestIdOf (Ljava/lang/Object;)Ljava/lang/Long;
+	public final fun sessionIdOf (Ljava/util/Map;)Ljava/lang/String;
 	public final fun versionOf (Ljava/lang/Object;)Ljava/lang/Integer;
 }
 

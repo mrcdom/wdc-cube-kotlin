@@ -73,6 +73,19 @@ class Cors private constructor(private val options: CorsOptions, private val exp
             }
         }
 
+        /**
+         * Whether [origin], a request's `Origin`, is one of [entries] (allowed origins, as [refusalOf] reads them): for
+         * what else a page of another site may reach, as the remote view's socket. An entry that is no origin allows
+         * nothing.
+         */
+        fun allows(origin: String, entries: Collection<String>): Boolean {
+            val parsed = parse(origin) ?: return false
+            return entries.any { entry ->
+                refusalOf(entry) == null &&
+                    parse(if ("://" in entry) entry else "https://$entry", asEntry = true)?.matches(parsed) == true
+            }
+        }
+
         private fun parse(text: String, asEntry: Boolean = false): Origin? {
             if (text == "null") return null
             // "*." is not a valid host for URI: parse a stand-in and put the wildcard back

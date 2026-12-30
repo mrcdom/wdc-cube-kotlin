@@ -26,7 +26,7 @@ export const ON_KEEP_ALIVE = 2
 export const CLIENT_ALERT_ID = -1
 
 /** The version of the remote protocol this client speaks: it goes in the handshake (`protocol`). */
-export const PROTOCOL_VERSION = 2
+export const PROTOCOL_VERSION = 3
 
 /** What the user is told when the host does not speak this client's version. */
 export const OUTDATED_MESSAGE = 'This page is out of date. Reload it to continue.'

@@ -1,5 +1,5 @@
 /**
- * The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host.
+ * The bridge's connection lifecycle around the handshake (protocol version 3), driven through a fake host.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -50,7 +50,7 @@ function newApp() {
 
 /** Answers a hello as the host does: the last request it ran (none new), and its key. */
 function answerHello(socket: FakeWebSocket, host: HostKeys, hello: Record<string, unknown>) {
-  socket.hostSend({ requestId: hello.requestId, serverKey: host.serverKey, protocol: 2 })
+  socket.hostSend({ requestId: hello.requestId, serverKey: host.serverKey, protocol: 3 })
 }
 
 /** Opens a connection to the host and answers its handshake; returns the connection key. */
@@ -80,9 +80,9 @@ test('requests made before the handshake answer wait, and go out after it in ord
   app.submit('aaaaaaaaaaaa:1', 4)
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([
-    ['clientKey', 'newPage', 'path', 'protocol', 'requestId'],
+    ['appId', 'clientKey', 'newPage', 'path', 'protocol', 'requestId'],
   ])
-  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 2 })
+  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 3 })
 
   const hello = socket.sent[0]
   const host = new HostKeys()
@@ -159,7 +159,7 @@ test('no keep-alive goes out before the handshake answer', async () => {
     await waitFor(() => socket.sent[0])
     await vi.advanceTimersByTimeAsync(60_000)
     expect(socket.sent).toHaveLength(1)
-    expect(socket.sent[0].protocol).toBe(2)
+    expect(socket.sent[0].protocol).toBe(3)
   } finally {
     vi.useRealTimers()
   }
@@ -357,7 +357,9 @@ function heldSessionIds() {
   vi.stubGlobal('fetch', (url: string) =>
     String(url).endsWith('/api/session/init')
       ? new Promise<Response>((resolve) =>
-          waiting.push(() => resolve(new Response(JSON.stringify({ appId: `held-${++ids}` }), { status: 200 }))),
+          waiting.push(() =>
+            resolve(new Response(JSON.stringify({ appId: `held-${++ids}.sig${ids}` }), { status: 200 })),
+          ),
         )
       : Promise.resolve(new Response('', { status: 404 })),
   )
@@ -380,7 +382,7 @@ test('a page stopped while its session id is on its way neither connects nor lis
   app.onStop()
   await host.answer()
 
-  expect(app.id).toBe('held-1')
+  expect(app.id).toBe('held-1.sig1')
   expect(FakeWebSocket.instances).toHaveLength(0)
   expect(listen).not.toHaveBeenCalledWith('popstate', expect.anything())
 })
@@ -397,7 +399,10 @@ test('a connection asked for before the session id comes opens nothing; the star
 
   await host.answer()
   const socket = await waitFor(() => FakeWebSocket.latest())
-  expect(socket.url).toContain('/dispatcher/held-1')
+  expect(socket.url).toMatch(/\/dispatcher\/held-1$/)
+  socket.hostOpen()
+  const hello = await waitFor(() => socket.sent[0] ?? null)
+  expect(hello).toMatchObject({ appId: 'held-1.sig1', protocol: 3 })
 })
 
 test('a host that answers no session id is told in the console, and asked again', async () => {
@@ -490,7 +495,7 @@ test('a first message that is no answer to the hello closes the socket, and noth
   await waitFor(() => socket.sent[0])
 
   // no key: no host this page can talk to
-  socket.hostSend({ requestId: -1, protocol: 2 })
+  socket.hostSend({ requestId: -1, protocol: 3 })
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
   expect(sentAfterHandshake(socket)).toEqual([])

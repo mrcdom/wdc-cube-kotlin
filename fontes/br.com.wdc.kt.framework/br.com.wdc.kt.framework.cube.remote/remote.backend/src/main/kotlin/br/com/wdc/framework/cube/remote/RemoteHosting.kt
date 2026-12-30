@@ -82,6 +82,23 @@ class RemoteHosting<A>(
     }
 
     /**
+     * The limits of one client address, as configuration gives them: at most [sessionsPerAddress] sessions alive at
+     * once, and [sessionInitsPerMinute] session ids a minute (`0` or less: no limit, each). A client that loops asking
+     * for ids and opening sockets then fills its own share, not the host.
+     */
+    fun withAddressLimits(sessionsPerAddress: Int, sessionInitsPerMinute: Int): RemoteHosting<A> {
+        registry.sessionsPerAddress = sessionsPerAddress
+        registry.sessionInitsPerMinute = sessionInitsPerMinute
+        if (sessionsPerAddress > 0 || sessionInitsPerMinute > 0) {
+            LOG.info(
+                "Limits per client address: sessionsPerAddress={}, sessionInitsPerMinute={}",
+                sessionsPerAddress, sessionInitsPerMinute,
+            )
+        }
+        return this
+    }
+
+    /**
      * Runs [made] for each application made, once it started and before the registry has it: while the registry makes
      * the session, so [made] must not ask the registry for the same id.
      */

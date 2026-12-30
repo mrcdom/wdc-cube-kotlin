@@ -188,6 +188,14 @@ class RemoteApplicationSupport(
     @Volatile
     private var lastClientAddress: String? = null
 
+    /**
+     * The client address the session was made for ([RemoteApplicationRegistry.getOrCreate]), set in the same step as
+     * the registry's check of that address's share, before any connection is attached: what the share counts. `null`
+     * for a session made with no address.
+     */
+    @Volatile
+    internal var madeFor: String? = null
+
     /** [clientAddress], or `127.0.0.1` when there is none: for the log. */
     val clientIp: String get() = clientAddress ?: "127.0.0.1"
 
@@ -353,6 +361,9 @@ class RemoteApplicationSupport(
         SupervisorJob() + Dispatchers.IO +
             CoroutineExceptionHandler { _, failure -> LOG.error("A call off the turn failed", failure) }
     )
+
+    /** Whether the session was let go of ([release]). */
+    internal val isReleased: Boolean get() = releaseDone.get()
 
     /**
      * Lets go of the session — once: the calls off the turn its host started stop, the files asked for fail, the

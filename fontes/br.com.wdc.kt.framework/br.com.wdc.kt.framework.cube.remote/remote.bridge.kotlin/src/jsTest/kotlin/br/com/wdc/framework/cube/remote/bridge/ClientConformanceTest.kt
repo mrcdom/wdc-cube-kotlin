@@ -35,7 +35,9 @@ class ClientConformanceTest {
             function FakeWebSocket(url, protocols) {
                 var me = this;
                 this.url = url; this.readyState = 0; this.sent = [];
-                if (globalThis.__retired.some(function (id) { return url.endsWith('/dispatcher/' + id); })) return;
+                // a socket's path names its session by the id's route, the part before the dot
+                var retired = function (id) { return url.endsWith('/dispatcher/' + id.split('.')[0]); };
+                if (globalThis.__retired.some(retired)) return;
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
@@ -64,12 +66,13 @@ class ClientConformanceTest {
             };
             FakeWebSocket.CONNECTING = 0; FakeWebSocket.OPEN = 1; FakeWebSocket.CLOSING = 2; FakeWebSocket.CLOSED = 3;
             globalThis.WebSocket = FakeWebSocket;
-            // the host's /api/session/init: another id at each call, as the host signs them
+            // the host's /api/session/init: another id at each call, `<route>.<signature>` as the host signs them
             globalThis.__RealFetch = globalThis.__RealFetch || globalThis.fetch;
             globalThis.__sessionIds = globalThis.__sessionIds || 0;
             globalThis.fetch = function (url) {
                 if (String(url).endsWith('/api/session/init')) {
-                    var body = JSON.stringify({ appId: 'session-' + (++globalThis.__sessionIds) });
+                    var n = ++globalThis.__sessionIds;
+                    var body = JSON.stringify({ appId: 'route-' + n + '.sig' + n });
                     return Promise.resolve(new Response(body, { status: 200 }));
                 }
                 return Promise.resolve(new Response('', { status: 404 }));
@@ -105,20 +108,28 @@ class ClientConformanceTest {
         val second = RemoteBridge()
         first.start()
         second.start()
+        val sockets: dynamic = js("globalThis.__sockets")
+        // each socket opened, and its handshake went out
         for (attempt in 0 until 250) {
-            if (socketCount() >= before + 2) break
+            val opened = socketCount() >= before + 2
+            if (opened && (before until before + 2).all { (sockets[it].sent.length as Int) > 0 }) break
             delay(20)
         }
         first.stop()
         second.stop()
 
         val ids = "${first.id}, ${second.id}"
-        assertTrue(first.id.isNotEmpty() && second.id.isNotEmpty() && first.id != second.id, "the tabs' ids: $ids")
-        val sockets: dynamic = js("globalThis.__sockets")
+        assertTrue(first.id.contains('.') && second.id.contains('.') && first.id != second.id, "the tabs' ids: $ids")
         val urls = (before until socketCount()).map { sockets[it].url as String }
+        // the path names the session by its route only; the whole id goes in the handshake
         val each = urls.size == 2 &&
-            urls[0].endsWith("/dispatcher/${first.id}") && urls[1].endsWith("/dispatcher/${second.id}")
+            urls[0].endsWith("/dispatcher/${first.id.substringBefore('.')}") &&
+            urls[1].endsWith("/dispatcher/${second.id.substringBefore('.')}")
         assertTrue(each, "the sockets: $urls")
+        val hellos = (before until before + 2).map {
+            JSON.parse<dynamic>(sockets[it].sent[0] as String).appId as String?
+        }
+        assertTrue(hellos == listOf(first.id, second.id), "the handshakes' appId: $hellos, the ids: $ids")
     }
 
     @OptIn(DelicateCoroutinesApi::class)

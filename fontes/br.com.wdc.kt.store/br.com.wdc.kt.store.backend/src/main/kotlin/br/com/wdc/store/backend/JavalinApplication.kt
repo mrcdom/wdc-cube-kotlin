@@ -203,6 +203,13 @@ class JavalinApplication(
      * for the REST and the remote view alike; none by default, and then the connection's address is the client's.
      */
     private val trustedProxies = TrustedProxies(config.getList("server.trustedProxies"))
+
+    /**
+     * Whether a remote view's socket must come over TLS (`server.requireTls`, off by default): its own, or a trusted
+     * proxy's that ended it (`X-Forwarded-Proto: https`); a client on this machine may always come. A host in
+     * production turns it on.
+     */
+    private val requireTls = config.getBoolean("server.requireTls", false)
     private val staticFilesSettings = resolveStaticFilesSettings()
     private val deployedContexts: List<String>
     private val app: Javalin
@@ -323,14 +330,16 @@ class JavalinApplication(
             ctx.status(500).contentType("application/json").result(ExceptionMapping.apiErrorBodyOf(500, null).json)
         }
 
-        // a download's path carries the session id, which lets whoever has it take the session: it is not logged
+        // a path under /dispatcher/ carries a session's route, and a download's signed address: neither goes to the log
         config.routes.before { ctx ->
             if ("/dispatcher/" !in ctx.path()) LOG.debug("HTTP {} {}", ctx.method(), ctx.path())
         }
 
         // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
         // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
-        SessionInitController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
+        SessionInitController.configure(
+            config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT, trustedProxies = trustedProxies,
+        )
 
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
         // by a relative address: after the session's id, whose route the API's own answer for an unknown path under
@@ -403,12 +412,15 @@ class JavalinApplication(
             config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
         }
 
-        // the remote clients' socket and session id, at the root and under the Kotlin client's context
+        // the remote clients' socket, at the root and under the Kotlin client's context: a page of another site opens
+        // one only from an origin CORS allows
         DispatcherController.configure(
             config,
             businessContext.remoteApps,
             REMOTE_KOTLIN_CONTEXT,
             trustedProxies = trustedProxies,
+            allowedOrigins = { origin -> cors.allowAll || Cors.allows(origin, cors.allowedHosts) },
+            requireTls = requireTls,
         )
         // the files the sessions offer their clients, by the signed addresses they wrote
         DownloadController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)

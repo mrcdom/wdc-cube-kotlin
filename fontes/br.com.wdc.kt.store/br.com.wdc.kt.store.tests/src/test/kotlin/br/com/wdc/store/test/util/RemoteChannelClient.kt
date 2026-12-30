@@ -55,7 +55,8 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = TEST_SE
     private lateinit var key: SecretKeySpec
 
     val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder()
-        .buildAsync(URI("ws://127.0.0.1:$port/dispatcher/$sessionId"), this).get(5, TimeUnit.SECONDS)
+        .buildAsync(URI("ws://127.0.0.1:$port/dispatcher/${sessionId.substringBefore('.')}"), this)
+        .get(5, TimeUnit.SECONDS)
 
     override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
         text.append(data)
@@ -126,7 +127,7 @@ class RemoteChannelClient(private val port: Int, val sessionId: String = TEST_SE
         val pair: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val clientKey = Base64.getEncoder().encodeToString(pair.public.encoded)
         val page = if (newPage == null) "" else ""","newPage":$newPage"""
-        send("""{"requestId":$lastSeen,"clientKey":"$clientKey","protocol":2$page}""")
+        send("""{"requestId":$lastSeen,"clientKey":"$clientKey","appId":"$sessionId","protocol":3$page}""")
         while (true) {
             val message = next() ?: error("the host did not answer the handshake")
             val answer = JsonParser.parseString(message).asJsonObject

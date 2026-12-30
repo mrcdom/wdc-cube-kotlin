@@ -289,7 +289,8 @@ class VirtualClient(
         val wsUrl = config.baseUrl
             .replace("http://", "ws://")
             .replace("https://", "wss://") +
-            "${config.contextPath}/dispatcher/${appId}"
+            // the session's route only: the whole id goes in the handshake
+            "${config.contextPath}/dispatcher/${appId.substringBefore('.')}"
 
         val request = Request.Builder()
             .url(wsUrl)
@@ -356,6 +357,7 @@ class VirtualClient(
             // each connection of a virtual client is a new page (it takes a new session with it): none of its requests ran
             "newPage" to true,
             "clientKey" to startHandshake(),
+            "appId" to appId,
             "protocol" to RemoteProtocol.VERSION,
             "path" to "/",
         )

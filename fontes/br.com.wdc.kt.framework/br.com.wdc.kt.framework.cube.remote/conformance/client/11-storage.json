@@ -4,7 +4,7 @@
     { "start": { "hash": "", "kept": { "session": { "cart": "[1]" }, "persistent": { "lang": "en-US" } } } },
     { "expectSent": { "requestId": -1, "clientKey": "$string", "storage": "$absent" } },
     { "expectNothingSent": true },
-    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 2 } },
+    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 3 } },
     {
       "expectSent": {
         "requestId": "$capture:start",
@@ -35,7 +35,7 @@
     { "closeSocket": 1006 },
     { "expectReconnect": true },
     { "expectSent": { "requestId": "${start}", "clientKey": "$string", "storage": "$absent" } },
-    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 2 } },
+    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 3 } },
     {
       "expectSent": {
         "storage": { "session": "$absent", "persistent": { "lang": "pt-BR" }, "persistent-secure": { "token": "t-1" } }

@@ -2,7 +2,7 @@
   "description": "An address the application publishes in the place of the history's current entry comes with \"uriReplace\": true, in the message that carries it; a later address does not, unless it replaces too. Event 4 of the root scope goes to the tab p.tab (its field tab), event 5 does the same in the place of the current entry; the tab \"moved\" goes on to \"there\" inside its navigation, which still replaces.",
   "steps": [
     {
-      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
       "expect": { "scopes": "$absent" }
     },
     {

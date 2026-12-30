@@ -17,6 +17,12 @@ x-store: &store
     STORE_TRUSTED_PROXIES: 172.30.0.10
     # nginx limits /api/auth per client address, for both instances together
     STORE_AUTH_REQUESTS_PER_MINUTE: "0"
+    # the remote view's share of each client address (0 = no limit), and whether its socket must come over TLS;
+    # the defaults are production's, and a run of many clients from one address (the CI's browser tests) sets
+    # the limits to 0 in its own environment
+    STORE_SESSIONS_PER_ADDRESS: ${STORE_SESSIONS_PER_ADDRESS:-50}
+    STORE_SESSION_INITS_PER_MINUTE: ${STORE_SESSION_INITS_PER_MINUTE:-60}
+    STORE_REQUIRE_TLS: ${STORE_REQUIRE_TLS:-false}
   healthcheck:
     test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/ready"]
     interval: 5s

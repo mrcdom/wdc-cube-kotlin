@@ -117,6 +117,11 @@ class BusinessContext(private val config: AppConfig) {
             val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
             remoteHosting = RemoteStoreApplication.hosting(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))
                 .withLimits(config.getInt("server.maxSessions", -1), config.getInt("server.sessionTtlSeconds", -1))
+                // one client address fills its own share of the sessions, not the host
+                .withAddressLimits(
+                    config.getInt("server.sessionsPerAddress", 50),
+                    config.getInt("server.sessionInitsPerMinute", 60),
+                )
             remoteApps = remoteHosting.registry()
 
             // first, so that what the rest counts from its start reaches /metrics

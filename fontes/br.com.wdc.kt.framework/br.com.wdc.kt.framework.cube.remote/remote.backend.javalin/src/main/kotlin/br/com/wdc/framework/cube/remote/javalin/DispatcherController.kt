@@ -15,9 +15,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * The WebSocket of the remote clients, `ws://…/dispatcher/{id}` (and `/<context>/dispatcher/{id}`), on Javalin: it hands each socket, each message and
- * each close to the [RemoteDispatcher] of [registry], which holds the protocol. What is Javalin's stays here: the
- * route, the automatic pings, and one [JavalinWebSocketConnection] per socket, handed over for each of its callbacks.
+ * The WebSocket of the remote clients, `ws://…/dispatcher/{route}` (and `/<context>/dispatcher/{route}`), on Javalin:
+ * the route of the session's id ([RemoteAppSecurity.routeOf]), which opens nothing. It hands each socket, each message
+ * and each close to the [RemoteDispatcher] of [registry], which holds the protocol and takes the session once the
+ * handshake proves its whole id. What is Javalin's stays here: the route, the check before the upgrade
+ * ([UpgradePolicy]: a socket it refuses never opens), the automatic pings, and one [JavalinWebSocketConnection] per
+ * socket, handed over for each of its callbacks.
  */
 class DispatcherController(
     registry: RemoteApplicationRegistry,
@@ -32,16 +35,27 @@ class DispatcherController(
          * [contextPaths] (a client served behind a proxy that forwards only its context). A
          * socket's client address is its `X-Real-IP` only when it comes from one of [trustedProxies]
          * ([JavalinWebSocketConnection.clientIp]), as the REST's (`ClientAddress`).
+         *
+         * Before the upgrade, a socket is refused with `403` when its `Origin` names neither the request's own host
+         * nor one [allowedOrigins] accepts (an app's own origin, `tauri://localhost`, or a WebView's; a client that
+         * is no browser sends none, and passes), and, with [requireTls], when it came neither over TLS nor through a
+         * trusted proxy that ended TLS (`X-Forwarded-Proto: https`); a client on this machine always passes. The
+         * connection's key is agreed by an unauthenticated ECDH: only TLS keeps an active attacker on the way from
+         * reading and changing it, so a host in production requires it.
          */
         fun configure(
             config: JavalinConfig,
             registry: RemoteApplicationRegistry,
             vararg contextPaths: String,
             trustedProxies: TrustedProxies = TrustedProxies.NONE,
+            allowedOrigins: (String) -> Boolean = { false },
+            requireTls: Boolean = false,
         ) {
             val controller = DispatcherController(registry, trustedProxies)
+            val policy = UpgradePolicy(trustedProxies, allowedOrigins, requireTls)
             for (path in listOf("") + contextPaths.map { "/$it" }) {
-                config.routes.ws("$path/dispatcher/{id}") { ws ->
+                config.routes.wsBeforeUpgrade("$path/dispatcher/{route}") { ctx -> policy.check(ctx) }
+                config.routes.ws("$path/dispatcher/{route}") { ws ->
                     ws.onConnect { ctx -> controller.onConnect(ctx) }
                     ws.onMessage { ctx -> controller.onMessage(ctx) }
                     ws.onBinaryMessage { ctx -> controller.onBinaryMessage(ctx) }
@@ -62,7 +76,7 @@ class DispatcherController(
             val connection = JavalinWebSocketConnection(ctx, trustedProxies)
             connections[ctx.sessionId()] = connection
             ctx.enableAutomaticPings(15, TimeUnit.SECONDS)
-            dispatcher.connected(ctx.pathParam("id"), connection)
+            dispatcher.connected(ctx.pathParam("route"), connection)
         } catch (e: Exception) {
             LOG.error("Error during WebSocket connect", e)
             try {
@@ -77,7 +91,7 @@ class DispatcherController(
         try {
             // a message of a socket already closed finds no connection
             val connection = connections[ctx.sessionId()] ?: return
-            dispatcher.received(ctx.pathParam("id"), connection, ctx.message())
+            dispatcher.received(ctx.pathParam("route"), connection, ctx.message())
         } catch (e: Exception) {
             LOG.error("Error during WebSocket message", e)
         }
@@ -87,7 +101,7 @@ class DispatcherController(
     private fun onBinaryMessage(ctx: WsBinaryMessageContext) {
         try {
             val connection = connections[ctx.sessionId()] ?: return
-            dispatcher.receivedBinary(ctx.pathParam("id"), connection, ctx.data())
+            dispatcher.receivedBinary(ctx.pathParam("route"), connection, ctx.data())
         } catch (e: Exception) {
             LOG.error("Error during WebSocket binary message", e)
         }
@@ -97,7 +111,7 @@ class DispatcherController(
         try {
             ctx.disableAutomaticPings()
             val connection = connections.remove(ctx.sessionId()) ?: return
-            dispatcher.closed(ctx.pathParam("id"), connection)
+            dispatcher.closed(ctx.pathParam("route"), connection)
         } catch (e: Exception) {
             LOG.warn("Error during WebSocket close", e)
         }
@@ -112,11 +126,11 @@ class DispatcherController(
         try {
             ctx.disableAutomaticPings()
             val error = ctx.error()
-            val appId = RemoteAppSecurity.logName(ctx.pathParam("id"))
+            val session = RemoteAppSecurity.logName(ctx.pathParam("route"))
             if (RemoteDispatcher.isDisconnection(error)) {
-                LOG.debug("WebSocket closed abruptly for session {}: {}", appId, error?.message)
+                LOG.debug("WebSocket closed abruptly for session {}: {}", session, error?.message)
             } else {
-                LOG.warn("WebSocket error for session {}: {}", appId, error?.toString())
+                LOG.warn("WebSocket error for session {}: {}", session, error?.toString())
             }
         } catch (e: Exception) {
             LOG.error("Error in WebSocket error handler", e)

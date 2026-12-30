@@ -27,6 +27,9 @@ reset = true
 
 [server]
 port = $PORT
+# every page of the suite comes from this one address: its share of the remote sessions is off
+sessionsPerAddress = 0
+sessionInitsPerMinute = 0
 
 [security]
 jwt.secret = "$(openssl rand -hex 32)"

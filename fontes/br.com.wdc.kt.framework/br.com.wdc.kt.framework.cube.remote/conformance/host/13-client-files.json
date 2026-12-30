@@ -2,7 +2,7 @@
   "description": "The client's files: an event tells what the user chose (\"p.files\", each with its id, name, size and type), and the presenter reads what it wants of them. The host asks for each read in its next message (\"fileRequests\": the request's number, the file's id, the most bytes it takes, and \"head\" for only the first bytes), and the client answers in binary frames: four bytes (big-endian) with the length of a JSON header ({\"request\", \"last\"} or {\"request\", \"failed\"}), the header, then the piece. Event 6 of the counter reads files of at most 8 bytes and event 7 the first 2 bytes of one; what they read goes in its field files, \"<name>=<content>\", \"<name>^<head>\" or \"<name>:<reason>\". A file larger than the limit is refused without asking for it, a file that turns out larger fails when its pieces pass the limit, a client that cannot read the file says so, and a frame of a request the host did not make is dropped.",
   "steps": [
     {
-      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
       "expect": { "scopes": "$absent" }
     },
     {
