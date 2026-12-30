@@ -26,6 +26,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -62,6 +63,11 @@ class ActionTasksTest {
     @Volatile
     private var stoppedUnwanted = false
 
+    /** Whether an import waits where it cannot be cancelled, asking only whether it is still wanted. */
+    @Volatile
+    private var blocking = false
+    private val blockingStarted = CountDownLatch(1)
+
     @Volatile
     private var validTokens = setOf(TOKEN, OTHER_TOKEN)
 
@@ -80,6 +86,13 @@ class ActionTasksTest {
             // the implementation's own cancellation: a failure of the action, not the server going away
             if (total == -2) throw CancellationException("the import gave up")
             if (total < 0) throw ApiException(Api.Error.INVALID_INPUT, "rows is at least 0")
+            if (blocking) {
+                blockingStarted.countDown()
+                // as a JDBC loop would: no suspension, only the question
+                while (progress.wanted) Thread.sleep(5)
+                stoppedUnwanted = true
+                throw ApiException(Api.Error.UNAVAILABLE)
+            }
             for (row in 1..total) {
                 if (gated) gate.receive()
                 if (!progress.wanted) {
@@ -358,6 +371,17 @@ class ActionTasksTest {
         val refused = post(rows = 1, prefer = Api.RESPOND_ASYNC)
         assertEquals(503, refused.status, refused.body)
         assertEquals(0, rowsDone.get(), "the cancelled task did not go on")
+    }
+
+    @Test
+    fun closed_aTaskThatCannotBeCancelled_isToldItIsNoLongerWanted() {
+        blocking = true
+        assertNotNull(post(rows = 1, prefer = Api.RESPOND_ASYNC).header("Location"))
+        assertTrue(blockingStarted.await(5, TimeUnit.SECONDS))
+
+        tasks.close()
+
+        assertTrue(stoppedUnwanted, "the task saw it was no longer wanted, and the close waited for it")
     }
 
     @Test

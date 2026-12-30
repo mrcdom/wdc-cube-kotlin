@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 
 /** A notes application, outside the framework, tested with no mock application of its own. */
@@ -205,6 +206,22 @@ class TestHostTest {
 
         assertEquals("203.0.113.9", app.clientAddress)
         assertEquals("secret", app.decipherClientValue("terces"))
+    }
+
+    @Test
+    fun aCallOffTheTurnThatFails_failsTheTest_atOnceOrAtTheNextCall() = runTest {
+        val app = NotesApp()
+
+        assertFailsWith<IllegalStateException> { app.host.startOffTurn { error("the call broke") } }
+
+        val gate = CompletableDeferred<Unit>()
+        app.host.startOffTurn {
+            gate.await()
+            error("the call broke later")
+        }
+        gate.complete(Unit)
+        val later = assertFailsWith<IllegalStateException> { app.host.runAllHeld() }
+        assertEquals("the call broke later", later.message)
     }
 
     @Test

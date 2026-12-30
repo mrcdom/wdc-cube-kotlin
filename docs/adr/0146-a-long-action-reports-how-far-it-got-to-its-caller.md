@@ -1,7 +1,7 @@
 # 0146. A long action reports how far it got to its caller
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Extends [0131](0131-a-load-reports-how-far-it-got.md)
+- **Status:** Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) (the close tells the tasks they are no longer wanted, `ProgressSink.listens`, a 30-second cap on a refused look). Extends [0131](0131-a-load-reports-how-far-it-got.md)
 
 ## Context
 

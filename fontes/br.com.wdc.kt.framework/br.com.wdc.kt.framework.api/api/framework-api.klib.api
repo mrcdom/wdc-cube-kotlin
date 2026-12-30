@@ -768,6 +768,8 @@ final class br.com.wdc.framework.api/HttpActionRunner : br.com.wdc.framework.api
 
         final val FIRST_LOOK // br.com.wdc.framework.api/HttpActionRunner.Companion.FIRST_LOOK|{}FIRST_LOOK[0]
             final fun <get-FIRST_LOOK>(): kotlin.time/Duration // br.com.wdc.framework.api/HttpActionRunner.Companion.FIRST_LOOK.<get-FIRST_LOOK>|<get-FIRST_LOOK>(){}[0]
+        final val LONGEST_RETRY // br.com.wdc.framework.api/HttpActionRunner.Companion.LONGEST_RETRY|{}LONGEST_RETRY[0]
+            final fun <get-LONGEST_RETRY>(): kotlin.time/Duration // br.com.wdc.framework.api/HttpActionRunner.Companion.LONGEST_RETRY.<get-LONGEST_RETRY>|<get-LONGEST_RETRY>(){}[0]
         final val POLL_INTERVAL // br.com.wdc.framework.api/HttpActionRunner.Companion.POLL_INTERVAL|{}POLL_INTERVAL[0]
             final fun <get-POLL_INTERVAL>(): kotlin.time/Duration // br.com.wdc.framework.api/HttpActionRunner.Companion.POLL_INTERVAL.<get-POLL_INTERVAL>|<get-POLL_INTERVAL>(){}[0]
     }

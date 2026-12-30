@@ -14,6 +14,7 @@ public final class br/com/wdc/framework/commons/concurrent/ConcurrentMutableMapK
 public abstract interface class br/com/wdc/framework/commons/concurrent/ProgressSink {
 	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ProgressSink$Companion;
 	public fun from (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public fun getListens ()Z
 	public fun getWanted ()Z
 	public abstract fun report (Ljava/lang/Object;)V
 }
@@ -24,6 +25,7 @@ public final class br/com/wdc/framework/commons/concurrent/ProgressSink$Companio
 
 public final class br/com/wdc/framework/commons/concurrent/ProgressSink$DefaultImpls {
 	public static fun from (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public static fun getListens (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)Z
 	public static fun getWanted (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)Z
 }
 

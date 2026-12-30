@@ -12,6 +12,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,12 @@ class TestHost(
 
         /** The language and time zone of the client of an application under test. */
         val LOCALE: ClientLocale = ClientLocale("en-US", "UTC")
+
+        /** What a call started off the turn is while it runs, before [startOffTurn] returns. */
+        private val RUNNING = Any()
+
+        /** What it is once [startOffTurn] returned: a failure from then on waits for the next call. */
+        private val RETURNED = Any()
     }
 
     private val history = TestHistory()
@@ -140,6 +147,7 @@ class TestHost(
      * of the actions, as it would. Its failure is the caller's.
      */
     suspend fun runHeld(index: Int) {
+        throwFailedCall()
         val call = heldCall(index)
         CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) { call() }.await()
     }
@@ -149,6 +157,7 @@ class TestHost(
      * context goes with it), and waits for it; its failure is the caller's.
      */
     suspend fun runHeldOffTurn(index: Int) {
+        throwFailedCall()
         val call = heldCall(index)
         CoroutineScope(Dispatchers.Default).async { call() }.await()
     }
@@ -158,6 +167,7 @@ class TestHost(
      * until none is left; the calls go on being held afterwards.
      */
     suspend fun runAllHeld() {
+        throwFailedCall()
         while (true) {
             val started = ran.load()
             val index = (0 until heldCount).firstOrNull { it !in started } ?: return
@@ -180,12 +190,38 @@ class TestHost(
 
     // :: ClientHost
 
+    /**
+     * Runs [call] on the caller's thread until it first suspends, unless calls are held ([hold]). Its failure is the
+     * caller's when it fails before it suspends; one that comes later is thrown by the next call the application, or
+     * the test, makes to the host's calls ([startOffTurn], [runHeld], [runHeldOffTurn], [runAllHeld]): a failure off
+     * the turn fails the test, as it would fail the application.
+     */
     override fun startOffTurn(call: suspend () -> Unit) {
+        throwFailedCall()
         while (true) {
             val calls = held.load() ?: break
             if (held.compareAndSet(calls, calls + call)) return
         }
-        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) { call() }
+        val outcome = AtomicReference<Any?>(RUNNING)
+        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                call()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // before startOffTurn returned, the failure is its caller's; later, it waits for the next call
+                if (!outcome.compareAndSet(RUNNING, e) && failedCall.load() == null) failedCall.store(e)
+            }
+        }
+        val failure = outcome.exchange(RETURNED)
+        if (failure is Throwable) throw failure
+    }
+
+    /** A call not held that failed after it suspended, until the next call to the host's calls throws it. */
+    private val failedCall = AtomicReference<Throwable?>(null)
+
+    private fun throwFailedCall() {
+        failedCall.exchange(null)?.let { throw it }
     }
 
     /** The test keeps the files the user chose on the application; a file not kept there is gone. */

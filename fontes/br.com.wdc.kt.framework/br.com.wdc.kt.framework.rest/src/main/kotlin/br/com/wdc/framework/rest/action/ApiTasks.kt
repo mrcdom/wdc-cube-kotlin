@@ -102,6 +102,8 @@ class ApiTasks(
             closed = true
         }
         sweep.remove()
+        // what checks whether its answer is still wanted stops there too, also where it cannot be cancelled
+        tasks.values.forEach { it.wanted = false }
         scope.cancel()
         runBlocking { withTimeoutOrNull(closingWait) { job.join() } }
         dispatcher.close()

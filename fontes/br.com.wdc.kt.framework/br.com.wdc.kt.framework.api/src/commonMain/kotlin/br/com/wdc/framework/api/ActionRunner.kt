@@ -143,7 +143,7 @@ class HttpActionRunner(
         val reports = if (progress == null) null else contract.progress as ActionProgress<R>?
         val start = TimeSource.Monotonic.markNow()
         // a sink that listens to nothing asks for no task: the action answers when it is done
-        val prefersTask = reports != null && progress !== ProgressSink.none<R>()
+        val prefersTask = reports != null && progress!!.listens
         var answer = exchange(contract, contract.method, uri, request.bodyJson, requestId, told, prefersTask)
         if (prefersTask) answer = follow(contract, reports!!, progress!!, answer, told)
         val total = start.elapsedNow()
@@ -244,10 +244,10 @@ class HttpActionRunner(
         return if (location != null && mount >= 0) location.substring(mount) else "$basePath${Api.TASKS_ROUTE}/$id"
     }
 
-    /** The wait a refused look names in `Retry-After` (whole seconds, at most a minute); none, zero. */
+    /** The wait a refused look names in `Retry-After` (whole seconds, at most [LONGEST_RETRY]); none, zero. */
     private fun retryAfterOf(answer: ApiAnswer): Duration {
         val seconds = answer.header("Retry-After")?.trim()?.takeIf { RETRY_AFTER_SECONDS.matches(it) }?.toLong()
-        return (seconds ?: 0L).coerceAtMost(60L).seconds
+        return (seconds ?: 0L).seconds.coerceAtMost(LONGEST_RETRY)
     }
 
     /** Tells the server the task is no longer wanted; one that cannot be told drops the task once it is done. */
@@ -353,6 +353,9 @@ class HttpActionRunner(
 
         /** How many looks at a task in a row may be refused for now (`429`, `503`) before the refusal is the answer. */
         const val LOOKS_REFUSED = 5
+
+        /** The longest wait a refused look's `Retry-After` is taken for: a longer one is waited this long. */
+        val LONGEST_RETRY: Duration = 30.seconds
 
         /** What a look at a task may be answered while the server, or a proxy, asks to wait. */
         private val REFUSED_FOR_NOW = setOf(429, 503)

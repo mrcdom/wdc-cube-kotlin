@@ -27,6 +27,8 @@ final enum class br.com.wdc.framework.commons.serialization/SerializationToken :
 }
 
 abstract fun interface <#A: in kotlin/Any?> br.com.wdc.framework.commons.concurrent/ProgressSink { // br.com.wdc.framework.commons.concurrent/ProgressSink|null[0]
+    open val listens // br.com.wdc.framework.commons.concurrent/ProgressSink.listens|{}listens[0]
+        open fun <get-listens>(): kotlin/Boolean // br.com.wdc.framework.commons.concurrent/ProgressSink.listens.<get-listens>|<get-listens>(){}[0]
     open val wanted // br.com.wdc.framework.commons.concurrent/ProgressSink.wanted|{}wanted[0]
         open fun <get-wanted>(): kotlin/Boolean // br.com.wdc.framework.commons.concurrent/ProgressSink.wanted.<get-wanted>|<get-wanted>(){}[0]
 

@@ -1,14 +1,30 @@
 package br.com.wdc.framework.commons.concurrent
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 
 class ThreadScheduledExecutorTest {
+
+    @Test
+    fun aCancelledTask_leavesTheQueueAtOnce() {
+        val pool = ScheduledThreadPoolExecutor(1)
+        ThreadScheduledExecutor(pool).use { scheduler ->
+            val registration = scheduler.schedule({}, 1.hours)
+            assertEquals(1, pool.queue.size)
+
+            registration.remove()
+
+            // not kept, with what it holds, until its hour comes
+            assertEquals(0, pool.queue.size)
+        }
+    }
 
     @Test
     fun aTaskRunsOnAVirtualThread_namedAfterTheScheduler() {

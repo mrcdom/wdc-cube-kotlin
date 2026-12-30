@@ -145,13 +145,13 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0137](0137-presenters-are-tested-on-a-test-host.md) | Presenters are tested on a test host | Accepted |
 | [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
 | [0139](0139-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
-| [0140](0140-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
+| [0140](0140-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) |
 | [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) |
 | [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day, a wall-clock time and a time of day as they are | Accepted |
 | [0143](0143-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 | [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
 | [0145](0145-the-parameters-of-an-address-come-in-the-order-of-the-path.md) | The parameters of an address come in the order of the path | Accepted |
-| [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
+| [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) |
 | [0147](0147-a-socket-proves-its-session-in-the-handshake-and-the-host-guards-the-upgrade.md) | A socket proves its session in the handshake, and the host guards the upgrade | Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md) and [0011](0011-remote-channel-security.md) |
 | [0148](0148-a-page-takes-no-event-while-its-connection-is-down.md) | A page takes no event while its connection is down | Accepted |
 | [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) | A scope's enum keeps its constants in the view contract | Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md); amended by [0151](0151-a-lists-order-is-typed-terms-from-the-address-to-the-criteria.md) |
@@ -170,5 +170,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0162](0162-every-field-of-a-criteria-is-set-by-its-with.md) | Every field of a criteria is set by its `withXxx` | Accepted |
 | [0163](0163-every-implementation-is-an-object-made-for-each-call.md) | Every implementation is an object made for each call | Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md), [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0066](0066-the-runner-renews-the-session.md), [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md) and [0133](0133-the-client-tells-its-language-and-time-zone.md) |
 | [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) | Every action of a session application sees the session lost | Accepted; amends [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) |
+| [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) | A task learns it is no longer wanted, and a cancelled one leaves the queue | Accepted; amends [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) and [0140](0140-the-background-work-gets-its-scheduler.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

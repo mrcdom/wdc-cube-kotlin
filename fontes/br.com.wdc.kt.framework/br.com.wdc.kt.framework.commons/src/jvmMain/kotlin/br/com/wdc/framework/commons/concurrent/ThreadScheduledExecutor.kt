@@ -10,10 +10,15 @@ import kotlin.time.Duration
 /**
  * A [ScheduledExecutor] over a [ScheduledExecutorService]: the scheduler a server hands to its background work (the
  * remote sessions' registry, the authentication service). Removing a registration cancels its task, without
- * interrupting one that is running; [close] stops the service: a delayed task that has not started does not run,
- * and a run in progress is waited for.
+ * interrupting one that is running, and takes it out of the queue at once (a [ScheduledThreadPoolExecutor]'s, which
+ * otherwise keeps it until its time comes); [close] stops the service: a delayed task that has not started does not
+ * run, and a run in progress is waited for.
  */
 class ThreadScheduledExecutor(private val service: ScheduledExecutorService) : ScheduledExecutor, AutoCloseable {
+
+    init {
+        (service as? ScheduledThreadPoolExecutor)?.removeOnCancelPolicy = true
+    }
 
     override fun execute(command: () -> Unit): Registration {
         val future = service.schedule(command, 0, TimeUnit.MILLISECONDS)

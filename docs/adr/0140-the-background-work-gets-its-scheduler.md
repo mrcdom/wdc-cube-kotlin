@@ -1,7 +1,7 @@
 # 0140. The background work gets its scheduler
 
 - **Date:** 2026-12-30
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) (a cancelled task leaves the queue at once)
 
 ## Context
 

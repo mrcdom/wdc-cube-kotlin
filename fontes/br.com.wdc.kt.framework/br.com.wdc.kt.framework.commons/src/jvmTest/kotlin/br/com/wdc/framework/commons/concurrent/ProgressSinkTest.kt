@@ -12,6 +12,13 @@ class ProgressSinkTest {
         val none = ProgressSink.none<String>()
         none.report("anything")
         assertTrue(none.wanted)
+        assertFalse(none.listens)
+    }
+
+    @Test
+    fun aSinkMadeFromOneThatDoesNotListen_doesNotListenEither() {
+        assertFalse(ProgressSink.none<Int>().from<String> { it.length }.listens)
+        assertTrue(ProgressSink<Int> {}.from<String> { it.length }.listens)
     }
 
     @Test
@@ -41,5 +48,6 @@ class ProgressSinkTest {
         sink.report("one")
         assertEquals(listOf("one"), reports)
         assertTrue(sink.wanted)
+        assertTrue(sink.listens)
     }
 }

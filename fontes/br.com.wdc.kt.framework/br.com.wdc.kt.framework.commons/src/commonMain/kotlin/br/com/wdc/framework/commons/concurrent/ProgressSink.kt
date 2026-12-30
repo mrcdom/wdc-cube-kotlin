@@ -19,6 +19,12 @@ fun interface ProgressSink<in P> {
     val wanted: Boolean get() = true
 
     /**
+     * Whether anything takes the reports: `false` for [none], and for a sink made [from] it. A runner asks for no
+     * task, and no reports, for a sink that does not listen.
+     */
+    val listens: Boolean get() = true
+
+    /**
      * A sink that takes values of another kind and reports them here, each turned by [map]; it is wanted while this
      * one is.
      */
@@ -28,6 +34,8 @@ fun interface ProgressSink<in P> {
             override fun report(value: Q) = target.report(map(value))
 
             override val wanted: Boolean get() = target.wanted
+
+            override val listens: Boolean get() = target.listens
         }
     }
 
@@ -41,5 +49,7 @@ fun interface ProgressSink<in P> {
         override fun report(value: Any?) {
             // nobody listens
         }
+
+        override val listens: Boolean get() = false
     }
 }

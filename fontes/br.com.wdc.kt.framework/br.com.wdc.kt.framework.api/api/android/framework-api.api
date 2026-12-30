@@ -305,6 +305,7 @@ public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framew
 
 public final class br/com/wdc/framework/api/HttpActionRunner$Companion {
 	public final fun getFIRST_LOOK-UwyO8pc ()J
+	public final fun getLONGEST_RETRY-UwyO8pc ()J
 	public final fun getPOLL_INTERVAL-UwyO8pc ()J
 }
 
