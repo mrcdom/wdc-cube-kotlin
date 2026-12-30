@@ -477,10 +477,35 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         for (settle in unsettled) settle()
     }
 
+    /**
+     * Asks each presenter alive to write what it shows in [intent], from the root down to the deepest (the last
+     * place's path), each in the order it writes: the address's parameters come in an order that depends on the path
+     * alone, whatever order the map of the presenters keeps.
+     */
     fun publishParameters(intent: CubeIntent) {
-        for (presenter in presenterMap.values) {
+        for (presenter in presentersFromTheRoot()) {
             presenter.publishParameters(intent)
         }
+    }
+
+    /**
+     * The presenters alive, from the root down to the deepest: those of the last place's path in its order, then any
+     * other (none, once a navigation is accepted) by its place's id.
+     */
+    private fun presentersFromTheRoot(): List<CubePresenter> {
+        val alive = presenterMap
+        val ordered = ArrayList<CubePresenter>(alive.size)
+        val onThePath = HashSet<Int>()
+        val path = (lastPlace as? CubeTreePlace)?.path ?: listOfNotNull(lastPlace)
+        for (place in path) {
+            val presenter = alive[place.id] ?: continue
+            ordered += presenter
+            onThePath += place.id
+        }
+        if (ordered.size < alive.size) {
+            alive.entries.filter { it.key !in onThePath }.sortedBy { it.key }.mapTo(ordered) { it.value }
+        }
+        return ordered
     }
 
     fun newIntent(): CubeIntent {

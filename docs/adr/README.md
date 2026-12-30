@@ -150,5 +150,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) | A mapping reads a day, a wall-clock time and a time of day as they are | Accepted |
 | [0143](0143-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 | [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
+| [0145](0145-the-parameters-of-an-address-come-in-the-order-of-the-path.md) | The parameters of an address come in the order of the path | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
