@@ -72,10 +72,7 @@ internal open class TestRemoteApplication(id: String) : CubeApplication(listOf(T
         super.commitComputedState()
     }
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
 /** A remote application whose client went away is released once past its life; a connected one gets more life. */
@@ -86,7 +83,7 @@ class ExpiredApplicationsTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
 
     private val ids = mutableListOf<String>()
 
@@ -108,7 +105,7 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatSignsWithAnotherKeyThanItsRegistry_isRefused() {
         // the id is checked with the registry's key, the session's addresses with its own: they must be one
-        val other = RemoteHosting(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }.registry()
+        val other = RemoteHosting(RemoteAppSecurity(RemoteAppSecurity.newKey())) { _, id -> TestRemoteApplication(id) }.registry()
         assertFailsWith<IllegalStateException> { other.getOrCreate("another-key", emptyMap()) }
         assertNull(other.get("another-key"), "the registry keeps no session it refused")
     }
@@ -183,16 +180,13 @@ class ExpiredApplicationsTest {
         override val remote = RemoteApplicationSupport(id, this, content = TestRemoteApplication.PageScope(), security = TEST_SECURITY)
         override fun keepsSessionWithoutConnection() = true
         override fun updateHistory() = remote.updateHistory()
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
     @Test
     fun theRegistrysLifeSpan_isTheLifeOfTheSessionsItMakes() {
         for (lifeSpan in listOf(20.seconds, 10.minutes)) {
-            val registry = RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().apply { sessionLifeSpan = lifeSpan }
             val before = System.currentTimeMillis()
             val app = registry.getOrCreate("lives-$lifeSpan", emptyMap())
             try {
@@ -208,13 +202,13 @@ class ExpiredApplicationsTest {
                 app.release()
             }
         }
-        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().sessionLifeSpan)
+        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().sessionLifeSpan)
     }
 
     @Test
     fun aLifeSpanOfZero_keepsNoSessionWithoutItsConnection_evenOneTheApplicationWouldKeep() {
         for ((lifeSpan, kept) in listOf(RemoteApplicationSupport.DEFAULT_LIFE_SPAN to true, Duration.ZERO to false)) {
-            val registry = RemoteHosting(TEST_SECURITY, ::KeptApplication).registry().apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().apply { sessionLifeSpan = lifeSpan }
             val app = registry.getOrCreate("kept-$kept", emptyMap())
             try {
                 assertEquals(kept, registry.keepsWithoutConnection(app), "life span $lifeSpan")
@@ -298,15 +292,14 @@ class ExpiredApplicationsTest {
 
         override fun release() {
             released = true
-            remote.release()
-            super.release()
+            remote.release { super.release() }
         }
     }
 
     @Test
     fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
         val made = ArrayList<StuckApplication>()
-        val stuck = RemoteHosting(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }.registry()
+        val stuck = RemoteHosting(TEST_SECURITY) { _, id -> StuckApplication(id).also { made += it } }.registry()
 
         // made for the handshake, it starts with the first message after it
         val client = TestClient(stuck)

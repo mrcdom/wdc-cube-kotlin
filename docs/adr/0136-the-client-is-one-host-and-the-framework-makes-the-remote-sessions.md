@@ -1,7 +1,7 @@
 # 0136. The client is one host, and the framework makes the remote sessions
 
 - **Date:** 2026-12-29
-- **Status:** Accepted. Amends [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md), [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) and [0135](0135-files-go-over-the-remote-channel.md).
+- **Status:** Accepted. Amends [0051](0051-a-remote-client-holds-a-navigation-until-its-loads-come.md), [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md) and [0135](0135-files-go-over-the-remote-channel.md). Amended by [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md): the factory gets the hosting and the id, and the session's support releases (`remote.release { … }`).
 
 ## Context
 

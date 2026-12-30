@@ -61,8 +61,7 @@ class PendingLoadsTest {
 
         override fun release() {
             offTurn.cancel()
-            remote.release()
-            super.release()
+            remote.release { super.release() }
         }
     }
 
@@ -73,7 +72,7 @@ class PendingLoadsTest {
         val extra = delivery<String> {}.complementary()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::LoadingApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> LoadingApplication(id) }.registry()
     private val work = RegistryWork(registry)
     private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<LoadingApplication>()

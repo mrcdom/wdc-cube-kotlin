@@ -295,7 +295,7 @@ Each page keeps its keys under a namespace, so that pages of the same origin kee
 Presenters do not create views; the framework knows only scopes. The remote backend (`framework-cube-remote-backend`) is a rendering technology of its own. An application becomes remote by implementing `RemoteApplication` and holding a `RemoteApplicationSupport`, which does the session's work: the view of each scope on the client's screen, one `RemoteViewImpl` per scope, carrying the id of the client component that paints it. Each scope declares that id (`companion object { const val CLASS_ID = "c677cda52d14" }`), and the host reads it by reflection the first time it draws the class, so there is no catalog to keep; the framework's dialogs declare theirs. A class that declares the id another class was drawn under, or the browser's, is refused, per session, naming both, and a scope that declares none is refused by name; the Store's `ScopeClassIdTest` walks every scope of the presentation and finds either at build time ([ADR 0077](adr/0077-each-scope-declares-the-id-of-its-client-component.md)). No scope has a view class of its own:
 
 ```kotlin
-class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<RemoteStoreApplication>) :
+class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreApplication>) :
     StoreApplication(), RemoteApplication {
 
     companion object {
@@ -311,7 +311,7 @@ class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<Remo
     init { useHost(remote.clientHost()) }
 
     override fun keepsSessionWithoutConnection() = subject != null   // a signed-in user's session waits for the client
-    override fun release() = hosting.release(this) { super.release() }   // once: the session, then the application
+    override fun release() = remote.release { super.release() }   // once: the session, then the application
     // alertUnexpectedError: the root's, as in every technology — RootScope.errorMessage (a catalog message) and
     // errorSeq, which both clients show as a toast, one per error; StoreApplication.release signs the session out on
     // the server (the persistent sign-in stays, in the browser)

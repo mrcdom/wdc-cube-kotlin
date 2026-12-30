@@ -366,12 +366,37 @@ class RemoteApplicationSupport(
     internal val isReleased: Boolean get() = releaseDone.get()
 
     /**
+     * Lets go of the application once, whatever comes to it first (a close, the expiry, its client gone elsewhere):
+     * the session first, which leaves the registry with it, then [releaseApp], which releases the application itself
+     * (its presenters, what it holds on the server). A session whose release fails still has its application
+     * released. The application's [RemoteApplication.release] calls it: `remote.release { super.release() }`.
+     */
+    fun release(releaseApp: () -> Unit) {
+        val first = try {
+            releaseSession()
+        } catch (caught: Exception) {
+            // it was let go of: what failed in it does not keep the application from being released
+            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(id), caught)
+            true
+        }
+        if (!first) return
+        try {
+            releaseApp()
+        } catch (caught: Exception) {
+            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(id), caught)
+        } finally {
+            // the release of its calls may have marked it for a flush again
+            registry?.forget(this)
+        }
+    }
+
+    /**
      * Lets go of the session — once: the calls off the turn its host started stop, the files asked for fail, the
      * browser's view (and with it every view) and the browser are released, and the session leaves the registry.
      *
      * @return `true` the first time; `false` when it was released already, and the caller has nothing to do
      */
-    fun release(): Boolean {
+    private fun releaseSession(): Boolean {
         if (!releaseDone.compareAndSet(false, true)) return false
         try {
             offTurn.cancel()

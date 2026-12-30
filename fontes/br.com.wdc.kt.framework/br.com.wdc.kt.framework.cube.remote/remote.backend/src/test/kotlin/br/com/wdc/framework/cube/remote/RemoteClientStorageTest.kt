@@ -50,7 +50,7 @@ class RemoteClientStorageTest {
         override fun updateHistory() = remote.updateHistory()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::StoringApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> StoringApplication(id) }.registry()
 
     /** The page, through the host's dispatcher: each handshake on a socket of its own. */
     private val page = TestClient(registry)

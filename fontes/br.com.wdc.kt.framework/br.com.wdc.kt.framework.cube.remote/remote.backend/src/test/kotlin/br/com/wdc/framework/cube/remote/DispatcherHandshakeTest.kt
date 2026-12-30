@@ -24,7 +24,7 @@ class DispatcherHandshakeTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
     private val dispatcher = RemoteDispatcher(registry)
     private val appId = TEST_SECURITY.newSessionId()
     private val route = RemoteAppSecurity.routeOf(appId)!!
@@ -150,7 +150,7 @@ class DispatcherHandshakeTest {
     fun aSessionMadeWhileItsConnectionIsReplaced_goesToTheNewConnection() {
         val making = CountDownLatch(1)
         val finish = CountDownLatch(1)
-        val slow = RemoteHosting(TEST_SECURITY) { id ->
+        val slow = RemoteHosting(TEST_SECURITY) { _, id ->
             TestRemoteApplication(id).also {
                 it.remote.clientStorage.persistent().set("note", "written while the session is made")
                 making.countDown()

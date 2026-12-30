@@ -28,7 +28,7 @@ class FlushTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
     private val work = RegistryWork(registry)
     private val dispatcher = RemoteDispatcher(registry)
     private val apps = ArrayList<TestRemoteApplication>()

@@ -44,7 +44,7 @@ import org.junit.jupiter.api.TestFactory
  * field `note` goes with the next event, and event `11` copies it into `saved`; the form field `amount` goes at once,
  * as event `10`, kept at most 100, and `doubled` follows it.
  */
-internal class ConformanceApplication(id: String, private val hosting: RemoteHosting<ConformanceApplication>) :
+internal class ConformanceApplication(id: String, hosting: RemoteHosting<ConformanceApplication>) :
     CubeApplication(listOf(ROOT, RECORD, DIALOG, OTHER)), RemoteApplication {
 
     companion object {
@@ -57,11 +57,8 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
         val OTHER = ROOT.child("other") { app: ConformanceApplication -> LeafPresenter(app) }
 
         /** The sessions of the conformance application, signed with [TEST_SECURITY]. */
-        fun hosting(): RemoteHosting<ConformanceApplication> {
-            lateinit var hosting: RemoteHosting<ConformanceApplication>
-            hosting = RemoteHosting(TEST_SECURITY) { id -> ConformanceApplication(id, hosting) }
-            return hosting
-        }
+        fun hosting(): RemoteHosting<ConformanceApplication> =
+            RemoteHosting(TEST_SECURITY) { hosting, id -> ConformanceApplication(id, hosting) }
     }
 
     /** The counter's place and its one name, the tab it shows (`ct-tab`). */
@@ -200,7 +197,7 @@ internal class ConformanceApplication(id: String, private val hosting: RemoteHos
         useHost(remote.clientHost())
     }
 
-    override fun release() = hosting.release(this) { super.release() }
+    override fun release() = remote.release { super.release() }
 }
 
 /**

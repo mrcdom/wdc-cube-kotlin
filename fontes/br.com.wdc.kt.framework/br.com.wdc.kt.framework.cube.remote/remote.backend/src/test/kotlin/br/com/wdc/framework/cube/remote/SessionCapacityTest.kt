@@ -23,7 +23,7 @@ class SessionCapacityTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).withLimits(2, -1).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.withLimits(2, -1).registry()
 
     @AfterTest
     fun release() = registry.applications().forEach { it.release() }
@@ -48,7 +48,7 @@ class SessionCapacityTest {
 
     @Test
     fun sessionsAskedForAtOnce_areMadeUpToTheLimit_andNoMore() {
-        val wide = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).withLimits(5, -1).registry()
+        val wide = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.withLimits(5, -1).registry()
         val pool = Executors.newFixedThreadPool(16)
         val go = CountDownLatch(1)
         try {
@@ -74,7 +74,7 @@ class SessionCapacityTest {
 
     @Test
     fun withNoLimit_theHostIsNeverFull() {
-        val open = RemoteHosting(TEST_SECURITY, ::TestRemoteApplication).registry()
+        val open = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
         try {
             repeat(10) { open.getOrCreate("session-$it", emptyMap()) }
             assertFalse(open.isFull)
@@ -93,7 +93,7 @@ class SessionCapacityTest {
 
     @Test
     fun aSessionWaitingForItsClient_isReleasedPastTheWait_butOneSignedInMeanwhile_getsItsWholeLife() {
-        val waits = RemoteHosting(TEST_SECURITY, ::SigningInApplication).withLimits(3, -1).registry()
+        val waits = RemoteHosting(TEST_SECURITY) { _, id -> SigningInApplication(id) }.withLimits(3, -1).registry()
         try {
             val anonymous = waits.getOrCreate("anonymous", emptyMap())
             val signingIn = waits.getOrCreate("signing-in", emptyMap()) as SigningInApplication

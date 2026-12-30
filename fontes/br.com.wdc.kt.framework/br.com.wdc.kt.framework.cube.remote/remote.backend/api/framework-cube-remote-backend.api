@@ -132,7 +132,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationSupport : b
 	public fun nextInstanceId ()I
 	public final fun receive (Lbr/com/wdc/framework/cube/remote/WebSocketConnection;Ljava/util/Map;)Z
 	public final fun receiveFile (Ljava/nio/ByteBuffer;)V
-	public final fun release ()Z
+	public final fun release (Lkotlin/jvm/functions/Function0;)V
 	public fun removeView (Ljava/lang/String;)V
 	public final fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public final fun safeGo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -203,11 +203,10 @@ public final class br/com/wdc/framework/cube/remote/RemoteDispatcher$Companion {
 }
 
 public final class br/com/wdc/framework/cube/remote/RemoteHosting {
-	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;Lkotlin/jvm/functions/Function2;)V
 	public final fun attach (Lbr/com/wdc/framework/cube/CubeApplication;Ljava/lang/String;Lbr/com/wdc/framework/cube/Scope;)Lbr/com/wdc/framework/cube/remote/RemoteApplicationSupport;
 	public final fun forEachApplication (Lkotlin/jvm/functions/Function1;)V
 	public final fun registry ()Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;
-	public final fun release (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/jvm/functions/Function0;)V
 	public final fun whenMade (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
 	public final fun withAddressLimits (II)Lbr/com/wdc/framework/cube/remote/RemoteHosting;
 	public final fun withLimits (II)Lbr/com/wdc/framework/cube/remote/RemoteHosting;

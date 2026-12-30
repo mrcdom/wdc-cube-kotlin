@@ -71,10 +71,7 @@ class DispatcherControllerTest {
             if (failsToStart) throw IllegalStateException("nowhere to go", startFailureCause)
         }
 
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
     /** Whether the sessions made from now on outlive their connection. */
@@ -89,7 +86,7 @@ class DispatcherControllerTest {
     /** Runs when a session is about to be made: a test holds the making back with it. */
     private var beforeMaking: () -> Unit = {}
 
-    private val registry = RemoteHosting(TEST_SECURITY) { id ->
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id ->
         beforeMaking()
         TestApplication(
             id = id,

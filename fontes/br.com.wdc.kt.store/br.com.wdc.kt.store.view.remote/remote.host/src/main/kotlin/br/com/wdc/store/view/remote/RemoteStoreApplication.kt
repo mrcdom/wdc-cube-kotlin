@@ -22,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
  * sessions are ended ([RemoteUserSessions]), and that its actions run here. It holds an API session like any client
  * ([session]): its actions run for the user its access token names.
  */
-class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<RemoteStoreApplication>) :
+class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreApplication>) :
     StoreApplication(), RemoteApplication {
 
     companion object {
@@ -33,11 +33,8 @@ class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<Remo
          * The Store's remote sessions, signed with [security]: one hosting per host, whose registry the controllers
          * serve. Its limits come from the configuration ([RemoteHosting.withLimits]).
          */
-        fun hosting(security: RemoteAppSecurity): RemoteHosting<RemoteStoreApplication> {
-            lateinit var hosting: RemoteHosting<RemoteStoreApplication>
-            hosting = RemoteHosting(security) { id -> RemoteStoreApplication(id, hosting) }
-            return hosting
-        }
+        fun hosting(security: RemoteAppSecurity): RemoteHosting<RemoteStoreApplication> =
+            RemoteHosting(security) { hosting, id -> RemoteStoreApplication(id, hosting) }
     }
 
     /**
@@ -94,7 +91,7 @@ class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<Remo
      * The page is gone for good, once: its loads stop, and [StoreApplication.release] ends its session on the server,
      * keeping the persistent sign-in in the user's browser for the next visit.
      */
-    override fun release() = hosting.release(this) { super.release() }
+    override fun release() = remote.release { super.release() }
 
     override fun releaseSignOutScope(): CoroutineScope = SIGN_OUTS
 

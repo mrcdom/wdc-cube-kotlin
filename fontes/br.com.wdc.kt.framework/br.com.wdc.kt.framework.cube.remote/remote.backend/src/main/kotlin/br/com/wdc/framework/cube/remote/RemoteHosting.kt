@@ -15,14 +15,9 @@ import kotlin.time.Duration.Companion.seconds
  *     ShopApplication(), RemoteApplication {
  *
  *     companion object {
- *         fun hosting(security: RemoteAppSecurity): RemoteHosting<ShopRemoteApplication> {
- *             lateinit var hosting: RemoteHosting<ShopRemoteApplication>
- *             hosting = RemoteHosting(security) { id -> ShopRemoteApplication(id, hosting) }
- *             return hosting
- *         }
+ *         fun hosting(security: RemoteAppSecurity): RemoteHosting<ShopRemoteApplication> =
+ *             RemoteHosting(security) { hosting, id -> ShopRemoteApplication(id, hosting) }
  *     }
- *
- *     private val hosting = hosting
  *
  *     override val remote = hosting.attach(this, id, content = rootScope)
  *
@@ -35,17 +30,20 @@ import kotlin.time.Duration.Companion.seconds
  *     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) =
  *         remote.browser.alertUnexpectedError(logger, message, e)
  *
- *     override fun release() = hosting.release(this) { super.release() }
+ *     override fun release() = remote.release { super.release() }
  * }
  * ```
  *
+ * Whoever makes the hosting keeps it, as part of the host: nothing of it is static, so two hostings in one process
+ * stay apart.
+ *
  * @param A the application: a [CubeApplication] that is a [RemoteApplication]
  * @param security what signs the session ids and ciphers the connections
- * @param make makes the application of a new session id; its constructor calls [attach]
+ * @param make makes the application of a new session id, handed this hosting: its constructor calls [attach]
  */
 class RemoteHosting<A>(
     security: RemoteAppSecurity,
-    private val make: (id: String) -> A,
+    private val make: (hosting: RemoteHosting<A>, id: String) -> A,
 ) where A : CubeApplication, A : RemoteApplication {
 
     private companion object {
@@ -109,36 +107,12 @@ class RemoteHosting<A>(
 
     /**
      * The support of [app], made in its constructor: it draws [content] (the application's root scope) in the browser's
-     * tab, and its session is in this registry. The application keeps it ([RemoteApplication.remote]) and installs
-     * [RemoteApplicationSupport.clientHost]; once the application is made, the hosting starts it where the client is.
+     * tab, and its session is in this registry. The application keeps it ([RemoteApplication.remote]), installs
+     * [RemoteApplicationSupport.clientHost] and is let go of through it ([RemoteApplicationSupport.release]); once the
+     * application is made, the hosting starts it where the client is.
      */
     fun attach(app: A, id: String, content: Scope): RemoteApplicationSupport =
         RemoteApplicationSupport(id, app, content, registry.security)
-
-    /**
-     * Lets go of [app] once, whatever comes to it first (a close, the expiry, its client gone elsewhere): the session
-     * first, which leaves the registry with it, then [releaseApp], which releases the application itself (its
-     * presenters, what it holds on the server). A session whose release fails still has its application released.
-     */
-    fun release(app: A, releaseApp: () -> Unit) {
-        val session = app.remote
-        val first = try {
-            session.release()
-        } catch (caught: Exception) {
-            // it was let go of: what failed in it does not keep the application from being released
-            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(session.id), caught)
-            true
-        }
-        if (!first) return
-        try {
-            releaseApp()
-        } catch (caught: Exception) {
-            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(session.id), caught)
-        } finally {
-            // the release of its calls may have marked it for a flush again
-            registry.forget(session)
-        }
-    }
 
     /**
      * Runs [action] for each live application, for what the host has to ask of each one — to sign out the ones of a
@@ -165,7 +139,7 @@ class RemoteHosting<A>(
      * connection closes.
      */
     private fun create(id: String, request: Map<String, Any?>): A {
-        val app = make(id)
+        val app = make(this, id)
         try {
             val session = app.remote
             check(session.id == id) { "The application of session $id says it is ${session.id}" }

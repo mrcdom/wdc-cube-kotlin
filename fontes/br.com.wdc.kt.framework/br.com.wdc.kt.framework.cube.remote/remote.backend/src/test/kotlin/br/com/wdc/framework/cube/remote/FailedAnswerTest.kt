@@ -81,13 +81,10 @@ class FailedAnswerTest {
 
         override fun updateHistory() = remote.updateHistory()
 
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::PageApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> PageApplication(id) }.registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as PageApplication
     private val line = client.open()

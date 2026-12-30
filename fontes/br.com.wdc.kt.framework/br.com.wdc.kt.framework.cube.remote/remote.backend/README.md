@@ -21,16 +21,13 @@ class OrderScope : Scope() {
 ```
 
 ```kotlin
-class ShopRemoteApplication(id: String, private val hosting: RemoteHosting<ShopRemoteApplication>) :
+class ShopRemoteApplication(id: String, hosting: RemoteHosting<ShopRemoteApplication>) :
     ShopApplication(), RemoteApplication {
 
     companion object {
         /** One per host: the ids it hands out, and the addresses of its sessions, are signed with [security]. */
-        fun hosting(security: RemoteAppSecurity): RemoteHosting<ShopRemoteApplication> {
-            lateinit var hosting: RemoteHosting<ShopRemoteApplication>
-            hosting = RemoteHosting(security) { id -> ShopRemoteApplication(id, hosting) }
-            return hosting
-        }
+        fun hosting(security: RemoteAppSecurity): RemoteHosting<ShopRemoteApplication> =
+            RemoteHosting(security) { hosting, id -> ShopRemoteApplication(id, hosting) }
     }
 
     override val remote = hosting.attach(this, id, content = rootScope)
@@ -49,7 +46,7 @@ class ShopRemoteApplication(id: String, private val hosting: RemoteHosting<ShopR
         remote.browser.alertUnexpectedError(logger, message, e)
 
     // once, whatever comes first: the session (out of the registry with it), then the application
-    override fun release() = hosting.release(this) { super.release() }
+    override fun release() = remote.release { super.release() }
 }
 
 // in the server (the routes: framework-cube-remote-backend-javalin, or your own over another web server)

@@ -97,10 +97,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
 
     override fun updateHistory() = remote.updateHistory()
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
 /** The address a remote client shows: signed by the host, and followed back only with that signature. */
@@ -111,7 +108,7 @@ class RemoteAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::LibraryApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> LibraryApplication(id) }.registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as LibraryApplication
     private val sent = client.open().sent

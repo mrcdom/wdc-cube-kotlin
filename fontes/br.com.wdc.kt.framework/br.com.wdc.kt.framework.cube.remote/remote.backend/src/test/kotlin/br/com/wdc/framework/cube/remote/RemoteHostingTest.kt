@@ -31,7 +31,7 @@ class RemoteHostingTest {
         }
     }
 
-    private class HostedApp(id: String, private val hosting: RemoteHosting<HostedApp>) :
+    private class HostedApp(id: String, hosting: RemoteHosting<HostedApp>) :
         CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
         @Volatile
@@ -46,17 +46,14 @@ class RemoteHostingTest {
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) =
             remote.browser.alertUnexpectedError(logger, message, e)
 
-        override fun release() = hosting.release(this) {
+        override fun release() = remote.release {
             releases++
             super.release()
         }
     }
 
-    private fun hosting(security: RemoteAppSecurity = TEST_SECURITY): RemoteHosting<HostedApp> {
-        lateinit var hosting: RemoteHosting<HostedApp>
-        hosting = RemoteHosting(security) { id -> HostedApp(id, hosting) }
-        return hosting
-    }
+    private fun hosting(security: RemoteAppSecurity = TEST_SECURITY): RemoteHosting<HostedApp> =
+        RemoteHosting(security) { hosting, id -> HostedApp(id, hosting) }
 
     @Test
     fun aSessionMade_hasTheHostInstalled_andIsReleasedOnce() {
@@ -97,8 +94,8 @@ class RemoteHostingTest {
     fun anApplicationOfAnotherKey_isRefused_andReleased() {
         val other = RemoteAppSecurity(RemoteAppSecurity.newKey())
         lateinit var app: HostedApp
-        // the application signs with the test's key; its registry with another
-        val refusing = RemoteHosting(other) { id -> HostedApp(id, hosting()).also { app = it } }
+        // the application signs with the test's key, attached to a hosting of its own; its registry with another
+        val refusing = RemoteHosting(other) { _, id -> HostedApp(id, hosting()).also { app = it } }
 
         assertFailsWith<IllegalStateException> { refusing.registry().getOrCreate("another-key", emptyMap()) }
 

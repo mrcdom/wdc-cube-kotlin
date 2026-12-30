@@ -141,7 +141,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md); amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md) |
 | [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a text has plural and select | Accepted |
 | [0135](0135-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
-| [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted |
+| [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted; amended by [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) |
 | [0137](0137-presenters-are-tested-on-a-test-host.md) | Presenters are tested on a test host | Accepted |
 | [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
 | [0139](0139-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
@@ -173,5 +173,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) | A task learns it is no longer wanted, and a cancelled one leaves the queue | Accepted; amends [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) and [0140](0140-the-background-work-gets-its-scheduler.md) |
 | [0166](0166-the-purchases-api-counts-its-pages-from-1.md) | The purchases API counts its pages from 1 | Accepted; amends [0155](0155-pages-count-from-1-where-a-person-reads-them.md) and [0159](0159-a-page-past-the-last-is-the-last.md) |
 | [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) | A day and a wall-clock time bind with no zone, by the column's type | Accepted; amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) |
+| [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

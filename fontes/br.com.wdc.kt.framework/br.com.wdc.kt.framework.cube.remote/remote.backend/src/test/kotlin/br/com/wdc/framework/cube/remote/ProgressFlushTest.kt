@@ -122,10 +122,7 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
         super.commitComputedState()
     }
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
 private val SLOW_ROOT = CubeTreePlace.root("slow") { app: SlowApplication -> SlowApplication.SlowPresenter(app) }
@@ -142,7 +139,7 @@ class ProgressFlushTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteHosting(TEST_SECURITY, ::SlowApplication).registry()
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> SlowApplication(id) }.registry()
     private val work = RegistryWork(registry)
     private lateinit var app: SlowApplication
 
