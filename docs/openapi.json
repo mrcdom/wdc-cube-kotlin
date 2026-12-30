@@ -3,7 +3,7 @@
   "info": {
     "title": "WDC Store API",
     "version": "1.0.0",
-    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api`\n(`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}`\n(`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones\n(`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,\n`api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included\n(`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call\nagain), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and\naddress (and, without a token, body), so a call your HTTP client sends again gets the first one's\nanswer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The\nsign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without\nit, with a key the server makes once and keeps in its work directory: security is always on."
+    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api`\n(`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}`\n(`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones\n(`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,\n`api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included\n(`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call\nagain), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and\naddress (and, without a token, body), so a call your HTTP client sends again gets the first one's\nanswer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The\nsign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Tasks.** An action that reports how far it got (the change of a product's image) takes\n`Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and\n`{\"task\", \"progress\"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then\nthe action's own answer, as it would have come without the preference, kept for two minutes;\n`DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same\nuser (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or\nit is `404`; a look at your own task does not count in a per-minute limit. A user holds at most four\ntasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,\nthe action answers when it is done.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without\nit, with a key the server makes once and keeps in its work directory: security is always on."
   },
   "servers": [
     {
@@ -22,9 +22,201 @@
     {
       "name": "session",
       "description": "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for."
+    },
+    {
+      "name": "task",
+      "description": "Following an action that reports how far it got, asked with `Prefer: respond-async`."
     }
   ],
   "paths": {
+    "/tasks/{task}": {
+      "get": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Follows a task",
+        "description": "While it runs, `202` with its last report. Once done, the answer of its action, success or failure, as it would have come without `Prefer`, kept for 2 minutes",
+        "operationId": "TaskFollow",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The task's id, from the answer that started it"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Still running",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProductImageUpdateTask"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Done; no answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`product.INVALID_IMAGE`: The image must be a PNG or a JPEG of at most 2 MB.\n\n`api.INVALID_INPUT`: The request has an invalid value.\n\n`api.INVALID_INPUT`: an `X-Client-Id` longer than 64",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`api.FORBIDDEN`: You may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`product.NOT_FOUND`: No such product.\n\n`api.NOT_FOUND`: no such task of the caller's, or no longer kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Something went wrong on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Says a task is no longer wanted",
+        "description": "Its action is told it is no longer wanted, and may stop; a task already done is dropped",
+        "operationId": "TaskStop",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The task's id, from the answer that started it"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; no answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`api.INVALID_INPUT`: an `X-Client-Id` longer than 64",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`api.NOT_FOUND`: no such task of the caller's, or no longer kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/products": {
       "get": {
         "tags": [
@@ -1213,6 +1405,17 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "description": "`respond-async` answers at once, `202`, with a task to follow at `Location`: its reports while it runs, then this answer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "respond-async"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -1234,6 +1437,36 @@
                 "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Asked with `Prefer: respond-async`: the task to follow",
+            "headers": {
+              "Location": {
+                "description": "Where the task is followed",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Preference-Applied": {
+                "description": "`respond-async`: the preference was applied",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductImageUpdateTask"
                 }
               }
             }
@@ -1280,6 +1513,16 @@
           },
           "409": {
             "description": "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests. Wait and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1888,6 +2131,33 @@
               "type": "string"
             },
             "description": "The values the message speaks of, by name (`seconds` to wait, on a 429)"
+          }
+        }
+      },
+      "ProductImageUpdateTask": {
+        "type": "object",
+        "description": "A task of ProductImageUpdate: its id, and its last report",
+        "required": [
+          "task",
+          "progress"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The task's id"
+          },
+          "progress": {
+            "nullable": true,
+            "description": "The step the server reached: the last; null for none yet",
+            "allOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CHECKING",
+                  "SAVING"
+                ]
+              }
+            ]
           }
         }
       }

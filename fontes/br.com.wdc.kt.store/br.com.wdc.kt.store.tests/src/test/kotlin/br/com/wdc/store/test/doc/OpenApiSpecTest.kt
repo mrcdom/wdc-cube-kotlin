@@ -1,9 +1,11 @@
 package br.com.wdc.store.test.doc
 
 import br.com.wdc.framework.codegen.GenerateOpenApi
+import br.com.wdc.framework.rest.action.ApiTasks
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.scripts.codegen.StoreCodegen
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import com.google.gson.JsonObject
@@ -20,7 +22,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 /**
  * The OpenAPI description keeps telling the truth: it is valid JSON, it does not point to what does not exist, and the
  * routes it documents are the ones the server serves — each action's, at its method and route, and the products'
- * images —, and nothing else.
+ * images and the tasks a long action is followed at —, and nothing else.
  */
 class OpenApiSpecTest {
 
@@ -35,10 +37,16 @@ class OpenApiSpecTest {
 
         /** The route of the products' images, as the document writes it. */
         private const val IMAGE = "GET /image/product/{productId}.png"
+
+        /** The operations of the tasks a long action is followed at, with the security of the action they follow. */
+        private val TASKS = listOf("GET /tasks/{task}", "DELETE /tasks/{task}")
     }
 
+    /** The routes as the environment's server builds them: with the tasks a long action is followed at. */
+    private fun api(context: String? = null) = StoreApiRoutes.create(context, tasks = ApiTasks(NeverScheduled))
+
     /** The API document as the environment's server builds it. */
-    private fun json(): String = StoreApiRoutes.create().openApiJson!!
+    private fun json(): String = api().openApiJson!!
 
     private fun spec(): JsonObject = JsonParser.parseString(json()).asJsonObject
 
@@ -65,7 +73,7 @@ class OpenApiSpecTest {
      */
     @Test
     fun theCommittedContract_matchesTheCode() {
-        val document = GenerateOpenApi.render(StoreCodegen.openApi(StoreApiRoutes.create()))
+        val document = GenerateOpenApi.render(StoreCodegen.openApi(api()))
         if (System.getProperty("store.test.openapi.accept") == "true") document.write() else document.assertFresh()
     }
 
@@ -98,7 +106,7 @@ class OpenApiSpecTest {
     @Test
     fun documentsEachActionAndTheImage_andNothingElse() {
         // from the contracts, not from a list written here: a fixed list would age together with the document
-        val served = StoreApi.ALL.map { nameOf(it.method, it.route) } + IMAGE
+        val served = StoreApi.ALL.map { nameOf(it.method, it.route) } + IMAGE + TASKS
         assertEquals(served.sorted(), operations().keys.sorted())
     }
 
@@ -122,7 +130,7 @@ class OpenApiSpecTest {
 
     @Test
     fun underADeployedContext_everyRouteAndTheDocumentAreUnderIt() {
-        val api = StoreApiRoutes.create("native")
+        val api = api("native")
         val spec = JsonParser.parseString(api.openApiJson!!).asJsonObject
         assertEquals("/native/api", spec.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
         val image = spec.getAsJsonObject("paths").getAsJsonObject("/native" + IMAGE.removePrefix("GET "))

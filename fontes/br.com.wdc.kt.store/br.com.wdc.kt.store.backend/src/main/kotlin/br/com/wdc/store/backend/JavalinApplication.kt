@@ -335,7 +335,7 @@ class JavalinApplication(
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
         // by a relative address: after the session's id, whose route the API's own answer for an unknown path under
         // /<context>/api would take, and before the context's files, whose route would take theirs
-        for (context in deployedContexts) StoreApiRoutes.configure(config, context)
+        for (context in deployedContexts) StoreApiRoutes.configure(config, context, tasks = businessContext.apiTasks)
 
         // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
         for (context in deployedContexts) {
@@ -390,8 +390,8 @@ class JavalinApplication(
         // times every request; /metrics (with management.token) and the health checks
         businessContext.observability.configure(config)
 
-        // the actions and the products' images
-        StoreApiRoutes.configure(config)
+        // the actions and the products' images; an action that reports may be followed as a task
+        StoreApiRoutes.configure(config, tasks = businessContext.apiTasks)
 
         // the landing page: what the demo is, and which client to open
         val landing = LandingPage(availableClients())

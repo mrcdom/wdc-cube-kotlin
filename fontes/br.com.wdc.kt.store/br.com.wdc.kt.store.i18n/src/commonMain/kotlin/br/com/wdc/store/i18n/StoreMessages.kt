@@ -137,6 +137,7 @@ object MessageKeys {
     const val ProductChangePrice = "product.changePrice"
     const val ProductChangePriceQuestion = "product.changePriceQuestion"
     const val ProductImageChanged = "product.imageChanged"
+    const val ProductImageChecking = "product.imageChecking"
     const val ProductImageReading = "product.imageReading"
     const val ProductImageSaving = "product.imageSaving"
     const val ProductLoading = "product.loading"
@@ -503,6 +504,9 @@ fun Messages.productChangePriceQuestion(product: Any?, from: Any?, to: Any?): St
 /** The image of {product} was replaced. */
 fun Messages.productImageChanged(product: Any?): String = text(MessageKeys.ProductImageChanged, "product" to product)
 
+/** Checking the image... */
+fun Messages.productImageChecking(): String = text(MessageKeys.ProductImageChecking)
+
 /** Reading the image... */
 fun Messages.productImageReading(): String = text(MessageKeys.ProductImageReading)
 
@@ -695,6 +699,7 @@ private val EnUsCatalog: Map<String, String> = mapOf(
     "product.changePrice" to "Change price",
     "product.changePriceQuestion" to "Change the price of {product} from {from} to {to}?",
     "product.imageChanged" to "The image of {product} was replaced.",
+    "product.imageChecking" to "Checking the image...",
     "product.imageReading" to "Reading the image...",
     "product.imageSaving" to "Saving the image...",
     "product.loading" to "Loading product...",
@@ -832,6 +837,7 @@ private val PtBrCatalog: Map<String, String> = mapOf(
     "product.changePrice" to "Alterar preço",
     "product.changePriceQuestion" to "Mudar o preço de {product} de {from} para {to}?",
     "product.imageChanged" to "A imagem de {product} foi trocada.",
+    "product.imageChecking" to "Conferindo a imagem...",
     "product.imageReading" to "Lendo a imagem...",
     "product.imageSaving" to "Salvando a imagem...",
     "product.loading" to "Carregando produto...",

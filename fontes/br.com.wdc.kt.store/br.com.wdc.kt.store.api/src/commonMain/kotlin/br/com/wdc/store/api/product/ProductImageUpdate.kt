@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.api.ParamType
@@ -21,11 +22,30 @@ import kotlin.reflect.typeOf
  * Replaces the image of a product. Only a user holding one of [ROLES] may: anyone else is refused with
  * `api.FORBIDDEN`, before anything is read. The image is judged by its bytes, never by a name or a type the client
  * gives: a PNG or a JPEG signature, and at most [MAX_IMAGE] bytes, or `product.INVALID_IMAGE`.
+ *
+ * It reports the [Step] the server reached while it carries the change out: a client that prefers a task over REST
+ * (`Prefer: respond-async`) follows it under `/api/tasks`.
  */
-class ProductImageUpdate(val productId: Long, val image: ByteArray) : ApiAction<ProductImageUpdate.Outcome> {
+class ProductImageUpdate(val productId: Long, val image: ByteArray) :
+    ApiAction.Reporting<ProductImageUpdate.Outcome, ProductImageUpdate.Step> {
     override val contract get() = Contract
 
     data class Outcome(val timing: ApiTiming)
+
+    /** The step the server reached: what it reports while it carries the change out. */
+    @ApiDoc("The step the server reached")
+    enum class Step {
+        /** Checking that the image is a PNG or a JPEG within the size. */
+        CHECKING,
+
+        /** Saving it in the product. */
+        SAVING,
+        ;
+
+        companion object {
+            val Codec: JsonCodec<Step> = Codecs.enumOf(Step::valueOf)
+        }
+    }
 
     override fun equals(other: Any?): Boolean =
         other is ProductImageUpdate && other.productId == productId && other.image.contentEquals(image)
@@ -63,6 +83,10 @@ class ProductImageUpdate(val productId: Long, val image: ByteArray) : ApiAction<
 
         private val productId = path("productId", ParamType.LONG, "The product")
         private val newImage = body(NewImage, typeOf<NewImage>(), "The new image")
+
+        init {
+            reports(Step.Codec, typeOf<Step>(), "The step the server reached")
+        }
 
         override fun write(request: ActionRequest, action: ProductImageUpdate) {
             request[productId] = action.productId

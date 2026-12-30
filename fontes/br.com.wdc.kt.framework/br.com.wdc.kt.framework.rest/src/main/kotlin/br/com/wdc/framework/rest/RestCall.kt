@@ -38,6 +38,9 @@ class RestCall internal constructor(
     val request: RequestContext,
     private val api: RestApi,
 ) {
+    /** Counts this call in its caller's per-minute limit, on a route that does not count its calls itself. */
+    internal fun countInTheLimit() = api.countInTheLimit(request)
+
     /** The Javalin request, for what [RestCall] doesn't cover. */
     val http: Context get() = request.http
 

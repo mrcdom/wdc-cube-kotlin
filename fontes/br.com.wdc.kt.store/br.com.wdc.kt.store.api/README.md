@@ -12,7 +12,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
 | `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
 | `ProductPriceUpdate(productId, price)` | `PUT /products/{productId}/price` (body `{"price"}`) | The product with its new price; **roles `ADMIN` or `MANAGER`** (`ROLES`). The price is more than zero, at most `MAX_PRICE` (1,000,000), in whole cents (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_PRICE` |
-| `ProductImageUpdate(productId, image)` | `PUT /products/{productId}/image` (body `{"image"}`, Base64) | Nothing; **roles `ADMIN` or `MANAGER`** (`ROLES`). The image is a PNG or a JPEG, by its first bytes, of at most `MAX_IMAGE` (2 MB) (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_IMAGE` |
+| `ProductImageUpdate(productId, image)` | `PUT /products/{productId}/image` (body `{"image"}`, Base64) | Nothing; **roles `ADMIN` or `MANAGER`** (`ROLES`). The image is a PNG or a JPEG, by its first bytes, of at most `MAX_IMAGE` (2 MB) (`isValid`). It reports the `Step` it reached (`CHECKING`, `SAVING`; an `ApiAction.Reporting`, [ADR 0146](../../../docs/adr/0146-a-long-action-reports-how-far-it-got-to-its-caller.md)) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_IMAGE` |
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
@@ -45,7 +45,7 @@ src/commonMain/kotlin/br/com/wdc/store/api/
 │   ├── ProductListQuery.kt
 │   ├── ProductQuery.kt
 │   ├── ProductPricesQuery.kt  # with ProductPrice
-│   ├── ProductImageUpdate.kt  # with NewImage; ROLES, MAX_IMAGE, isValid
+│   ├── ProductImageUpdate.kt  # with NewImage and Step; ROLES, MAX_IMAGE, isValid
 │   └── ProductPriceUpdate.kt  # with NewPrice; ROLES, MAX_PRICE, isValid
 └── purchase/
     ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND

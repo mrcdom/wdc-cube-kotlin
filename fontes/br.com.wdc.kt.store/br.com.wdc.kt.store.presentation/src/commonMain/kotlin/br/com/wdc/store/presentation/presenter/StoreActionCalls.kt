@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.session.SessionQuery
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.pagination.Page
 import br.com.wdc.store.api.product.ProductImageUpdate
@@ -63,10 +64,14 @@ suspend fun StoreApplication.changePrice(productId: Long, price: Double): Produc
 /**
  * Replaces the image of a product with [image]. Only a user holding one of [ProductImageUpdate.ROLES] may: anyone
  * else is refused with an [ApiException] `api.FORBIDDEN`. The server judges the bytes (`product.INVALID_IMAGE`), and a
- * product that does not exist is `product.NOT_FOUND`.
+ * product that does not exist is `product.NOT_FOUND`. The steps the server reaches go to [progress] while it works.
  */
-suspend fun StoreApplication.changeImage(productId: Long, image: ByteArray) {
-    call(ProductImageUpdate(productId, image))
+suspend fun StoreApplication.changeImage(
+    productId: Long,
+    image: ByteArray,
+    progress: ProgressSink<ProductImageUpdate.Step> = ProgressSink.none(),
+) {
+    call(ProductImageUpdate(productId, image), progress)
 }
 
 /** The products by name, without their descriptions. */

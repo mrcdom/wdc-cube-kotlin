@@ -29,9 +29,10 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
 
     /**
      * Sends the action, with this client's id ([Api.CLIENT_ID_HEADER]) and, on a write, the call's id
-     * ([ApiCall.requestId], [Api.REQUEST_ID_HEADER]), and the call's token ([ApiCall.accessToken]), which the runner
-     * leaves out of a public action. A copy the HTTP client sends by itself, when the connection drops, and the call the
-     * runner sends again after a renewal keep the id: the server carries the write out once.
+     * ([ApiCall.requestId], [Api.REQUEST_ID_HEADER]), the call's token ([ApiCall.accessToken]), which the runner
+     * leaves out of a public action, and [Api.PREFER_HEADER]: [Api.RESPOND_ASYNC] when the call
+     * [prefers a task][ApiCall.prefersTask]. A copy the HTTP client sends by itself, when the connection drops, and
+     * the call the runner sends again after a renewal keep the id: the server carries the write out once.
      */
     override suspend fun send(call: ApiCall): ApiAnswer {
         val body = call.body?.encodeToByteArray()
@@ -43,6 +44,7 @@ abstract class BaseHttpTransport(private val baseUrl: String) : HttpTransport {
         call.locale.language?.let { headers["Accept-Language"] = it }
         call.locale.timeZone?.let { headers[Api.TIME_ZONE_HEADER] = it }
         headers["Accept"] = if (call.acceptsBytes) OCTET_CONTENT_TYPE else JSON_CONTENT_TYPE
+        if (call.prefersTask) headers[Api.PREFER_HEADER] = Api.RESPOND_ASYNC
         val answer = exchange(call.method.name, baseUrl + call.uri, headers, body)
         return ApiAnswer(answer.status, answer.body, answer.headers)
     }

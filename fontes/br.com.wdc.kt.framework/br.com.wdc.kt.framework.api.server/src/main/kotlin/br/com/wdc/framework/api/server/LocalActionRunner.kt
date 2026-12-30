@@ -2,6 +2,7 @@ package br.com.wdc.framework.api.server
 
 import kotlin.coroutines.cancellation.CancellationException
 import br.com.wdc.framework.api.ActionContract
+import br.com.wdc.framework.api.ActionProgress
 import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
@@ -10,6 +11,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
@@ -29,6 +31,10 @@ import kotlin.time.TimeSource
  * with no copy. With
  * [throughCodecs], both are copies made by the contract — the action read back from its request, the answer through
  * its codec —: a test runs in the process and still proves them.
+ *
+ * An action that reports how far it got, run with a sink, hands each report to the sink as the implementation gives
+ * it, in the implementation's coroutine (with [throughCodecs], through the contract's codec of a report); the
+ * implementation's `wanted` is the sink's.
  */
 class LocalActionRunner<P : Any>(
     private val invoker: ApiInvoker<P>,
@@ -50,7 +56,22 @@ class LocalActionRunner<P : Any>(
     private val caller: (token: String?) -> P?,
 ) : ActionRunner {
 
-    override suspend fun <O> run(action: ApiAction<O>): O {
+    override suspend fun <O> run(action: ApiAction<O>): O = runWith(action, ProgressSink.none())
+
+    override suspend fun <O, R> run(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O {
+        @Suppress("UNCHECKED_CAST")
+        val reports = action.contract.progress as ActionProgress<R>?
+        val sink: ProgressSink<R> = when {
+            reports == null -> ProgressSink.none()
+            throughCodecs -> progress.from { value: R -> copyOf(reports, value) }
+            else -> progress
+        }
+        // the implementation reports values of the action's own type: it is given the sink of that type
+        @Suppress("UNCHECKED_CAST")
+        return runWith(action, sink as ProgressSink<Any?>)
+    }
+
+    private suspend fun <O> runWith(action: ApiAction<O>, progress: ProgressSink<Any?>): O {
         @Suppress("UNCHECKED_CAST")
         val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
         val start = TimeSource.Monotonic.markNow()
@@ -63,10 +84,10 @@ class LocalActionRunner<P : Any>(
         val address = clientAddress()
         val told = locale()
         val answer = try {
-            invoker.invoke(contract, received, callerOf(contract, token), address, told)
+            invoker.invoke(contract, received, callerOf(contract, token), address, told, progress)
         } catch (refused: ApiException) {
             if (refused.error != Api.Error.SESSION_EXPIRED || token == null || !current.renew(token)) throw refused
-            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told)
+            invoker.invoke(contract, received, callerOf(contract, current.accessToken), address, told, progress)
         }
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's
@@ -99,6 +120,13 @@ class LocalActionRunner<P : Any>(
         request.query.forEach { (name, value) -> received.queryValue(name, value) }
         received.bodyJson = request.bodyJson
         return contract.read(received)
+    }
+
+    /** [value] as the other end of REST reads it: written and read with the codec of a report. */
+    private fun <R> copyOf(reports: ActionProgress<R>, value: R): R {
+        val out = JsonStreamWriter()
+        reports.codec.write(out, value)
+        return reports.codec.read(JsonStreamReader(out.result()))
     }
 
     private fun copyAnswer(contract: ActionContract<*, Any?, *>, body: Any?): Any? {

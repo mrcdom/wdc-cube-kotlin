@@ -1,7 +1,7 @@
 # 0131. A load reports how far it got
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md)
+- **Status:** Accepted. Amends [0050](0050-a-load-runs-off-the-turn-of-the-actions.md); extended by [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md): the action reports too, and its reports reach the delivery's `Progress`, a `ProgressSink`
 
 ## Context
 

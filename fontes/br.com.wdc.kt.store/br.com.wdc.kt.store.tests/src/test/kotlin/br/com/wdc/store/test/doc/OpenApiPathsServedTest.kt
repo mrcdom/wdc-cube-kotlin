@@ -74,8 +74,11 @@ class OpenApiPathsServedTest {
                     val response = http.send(request, HttpResponse.BodyHandlers.ofString())
                     val status = response.statusCode()
                     val call = "${method.uppercase()} $path${if (token == null) "" else " (signed in)"} -> $status"
-                    // a 404 of a route the server does not have says so in its code; an action's own says its own
-                    if (status == 405 || (status == 404 && UNKNOWN_ROUTE in response.body())) {
+                    // a 404 of a route the server does not have says so in its code; an action's own says its own.
+                    // A task no longer held answers the same code: its path is served when a method it does not
+                    // take there is 405, and the 404 is then the operation's own
+                    val unknownRoute = status == 404 && UNKNOWN_ROUTE in response.body() && !servesThePath(http, url)
+                    if (status == 405 || unknownRoute) {
                         missing += "$call ${response.body()}"
                         continue
                     }
@@ -87,6 +90,13 @@ class OpenApiPathsServedTest {
 
         assertEquals(emptyList(), missing, "documented but not served")
         assertEquals(emptyList(), undocumented, "answered with a status the contract does not document")
+    }
+
+    /** Whether the server has a route at [url]: a method that none of its operations take is refused, `405`. */
+    private fun servesThePath(http: HttpClient, url: String): Boolean {
+        val probe = HttpRequest.newBuilder(URI.create(url))
+            .method("PATCH", HttpRequest.BodyPublishers.ofString("{}")).build()
+        return http.send(probe, HttpResponse.BodyHandlers.ofString()).statusCode() == 405
     }
 
     private fun JsonObject.serverUrl(): String? = getAsJsonArray("servers")?.get(0)?.asJsonObject?.get("url")?.asString

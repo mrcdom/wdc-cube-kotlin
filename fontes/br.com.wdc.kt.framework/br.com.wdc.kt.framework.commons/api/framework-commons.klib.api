@@ -26,6 +26,18 @@ final enum class br.com.wdc.framework.commons.serialization/SerializationToken :
     final fun values(): kotlin/Array<br.com.wdc.framework.commons.serialization/SerializationToken> // br.com.wdc.framework.commons.serialization/SerializationToken.values|values#static(){}[0]
 }
 
+abstract fun interface <#A: in kotlin/Any?> br.com.wdc.framework.commons.concurrent/ProgressSink { // br.com.wdc.framework.commons.concurrent/ProgressSink|null[0]
+    open val wanted // br.com.wdc.framework.commons.concurrent/ProgressSink.wanted|{}wanted[0]
+        open fun <get-wanted>(): kotlin/Boolean // br.com.wdc.framework.commons.concurrent/ProgressSink.wanted.<get-wanted>|<get-wanted>(){}[0]
+
+    abstract fun report(#A) // br.com.wdc.framework.commons.concurrent/ProgressSink.report|report(1:0){}[0]
+    open fun <#A1: kotlin/Any?> from(kotlin/Function1<#A1, #A>): br.com.wdc.framework.commons.concurrent/ProgressSink<#A1> // br.com.wdc.framework.commons.concurrent/ProgressSink.from|from(kotlin.Function1<0:0,1:0>){0§<kotlin.Any?>}[0]
+
+    final object Companion { // br.com.wdc.framework.commons.concurrent/ProgressSink.Companion|null[0]
+        final fun <#A2: kotlin/Any?> none(): br.com.wdc.framework.commons.concurrent/ProgressSink<#A2> // br.com.wdc.framework.commons.concurrent/ProgressSink.Companion.none|none(){0§<kotlin.Any?>}[0]
+    }
+}
+
 abstract fun interface br.com.wdc.framework.commons.function/Registration { // br.com.wdc.framework.commons.function/Registration|null[0]
     abstract fun remove() // br.com.wdc.framework.commons.function/Registration.remove|remove(){}[0]
 

@@ -349,6 +349,9 @@ fun Message.Companion.productChangePriceQuestion(product: Any, from: Any, to: An
 /** The image of {product} was replaced. */
 fun Message.Companion.productImageChanged(product: Any): Message = Message(MessageKeys.ProductImageChanged, mapOf("product" to (product as? Message ?: product.toString())))
 
+/** Checking the image... */
+fun Message.Companion.productImageChecking(): Message = Message(MessageKeys.ProductImageChecking)
+
 /** Reading the image... */
 fun Message.Companion.productImageReading(): Message = Message(MessageKeys.ProductImageReading)
 

@@ -37,5 +37,11 @@ class RestRoute internal constructor(
      */
     internal var anonymous: Boolean = false
 
+    /**
+     * The call counts in the caller's per-minute limit before the handler runs. A route that counts only some of its
+     * calls turns it off and counts those itself ([RestCall.countInTheLimit]): a look at the caller's own task.
+     */
+    internal var counted: Boolean = true
+
     override fun toString(): String = "$method $path"
 }

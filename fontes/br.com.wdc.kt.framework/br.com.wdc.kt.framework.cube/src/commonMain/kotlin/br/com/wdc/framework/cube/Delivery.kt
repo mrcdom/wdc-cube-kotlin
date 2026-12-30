@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -133,11 +134,14 @@ class Delivery<T> internal constructor(
 
     /**
      * Where a call reports how far it got. A report is applied in a turn of the actions, guarded as the answer is;
-     * reports that come before their turn are merged, the newest wins. Safe to use from any thread.
+     * reports that come before their turn are merged, the newest wins. Safe to use from any thread. It is a
+     * [ProgressSink]: the call hands it to an action that reports (`actions.run(action, progress)`), and the action's
+     * reports come here; [ProgressSink.from] turns them into what the presenter shows.
      *
      * @param P what the call reports
      */
-    class Progress<P> internal constructor(private val delivery: Delivery<*>, private val token: Long) {
+    class Progress<P> internal constructor(private val delivery: Delivery<*>, private val token: Long) :
+        ProgressSink<P> {
 
         /** The newest report not yet applied; set while a turn to apply it is on its way. */
         private val latest = AtomicReference<Report<P>?>(null)
@@ -146,10 +150,10 @@ class Delivery<T> internal constructor(
          * Whether the answer is still wanted: `false` once a later start (even one whose navigation then fails),
          * [Delivery.cancel], the answer or the presenter's release made it stale. A long call checks it and stops early.
          */
-        val wanted: Boolean get() = delivery.wanted(token)
+        override val wanted: Boolean get() = delivery.wanted(token)
 
         /** Reports [value]; it replaces a report not yet applied. Nothing is reported once the call is not wanted. */
-        fun report(value: P) {
+        override fun report(value: P) {
             if (!wanted) return
             // a turn is on its way while a report waits: only a report that finds the box empty asks for one
             if (latest.exchange(Report(value)) != null) return

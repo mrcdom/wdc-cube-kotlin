@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -107,6 +108,28 @@ class DeliveryProgressTest {
         runCurrent()
         assertEquals(listOf("100 rows", "200 rows", "5 rows refused"), p.shown)
         assertEquals(emptyList(), app.alerts)
+    }
+
+    @Test
+    fun theProgress_isTheSinkAnActionReportsTo_turnedByFrom() = runTest {
+        val app = appAtTheImport()
+        val p = app.import
+        val end = CompletableDeferred<String>()
+        var action: ProgressSink<String>? = null
+        p.load.start { progress ->
+            // what a runner gets: the action reports its own values, and the presenter shows its own
+            val sink = progress.from<String> { it.toInt() }
+            action = sink
+            sink.report("100")
+            end.await()
+        }
+        runCurrent()
+        assertEquals(listOf("100 rows"), p.shown)
+        assertTrue(action!!.wanted, "wanted while the delivery's call is")
+        end.complete("done")
+        runCurrent()
+        assertEquals(listOf("100 rows", "done"), p.shown)
+        assertFalse(action!!.wanted, "answered: the action is no longer wanted either")
     }
 
     @Test

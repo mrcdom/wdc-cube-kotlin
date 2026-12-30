@@ -136,7 +136,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0128](0128-a-child-presenter-takes-care-of-a-piece-with-state-of-its-own.md) | A child presenter takes care of a piece with state of its own | Accepted |
 | [0129](0129-the-typescript-bridge-has-a-solid-side.md) | The TypeScript bridge has a Solid side | Accepted |
 | [0130](0130-the-typescript-projects-are-one-pnpm-workspace.md) | The TypeScript projects are one pnpm workspace | Accepted |
-| [0131](0131-a-load-reports-how-far-it-got.md) | A load reports how far it got | Accepted |
+| [0131](0131-a-load-reports-how-far-it-got.md) | A load reports how far it got | Accepted; extended by [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) |
 | [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md) | An address may take the place of the current history entry | Accepted |
 | [0133](0133-the-client-tells-its-language-and-time-zone.md) | The client tells its language and time zone | Accepted |
 | [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) | The generators and the migrations are modules of the framework, and a text has plural and select | Accepted |
@@ -151,5 +151,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0143](0143-a-relation-whose-key-is-null-reads-as-no-bean.md) | A relation whose key is NULL reads as no bean, by either path | Accepted |
 | [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) | An address may take the place of the entries back to where a place began | Accepted |
 | [0145](0145-the-parameters-of-an-address-come-in-the-order-of-the-path.md) | The parameters of an address come in the order of the path | Accepted |
+| [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) | A long action reports how far it got to its caller | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.ActionContract
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -19,6 +20,9 @@ import kotlin.time.Clock
  * The [locale] holds both, always: the client's, as [ApiLocales] resolves them, or the server's defaults. They are the
  * client's input, for what the action shows — texts in the language, the day "today" is — and never for what it may
  * do.
+ *
+ * An action that reports how far it got reports through [progress]: the caller's sink, or one that drops every report
+ * when nobody listens.
  */
 class ApiContext<P : Any>(
     val caller: P?,
@@ -26,11 +30,18 @@ class ApiContext<P : Any>(
     val locale: ClientLocale = ApiLocales.DEFAULT.resolve(ClientLocale.UNKNOWN),
     /** The clock of "now"; [today] reads it in the call's [zone]. */
     val clock: Clock = ApiLocales.DEFAULT.clock,
+    /** Where the implementation's reports go ([progress]): the caller's, or [ProgressSink.none] when nobody listens. */
+    private val reports: ProgressSink<Any?> = ProgressSink.none(),
 ) {
 
     /** A context in what [locales] makes of what the client [told]. */
-    constructor(caller: P?, clientAddress: String?, locales: ApiLocales, told: ClientLocale) :
-        this(caller, clientAddress, locales.resolve(told), locales.clock)
+    constructor(
+        caller: P?,
+        clientAddress: String?,
+        locales: ApiLocales,
+        told: ClientLocale,
+        reports: ProgressSink<Any?> = ProgressSink.none(),
+    ) : this(caller, clientAddress, locales.resolve(told), locales.clock, reports)
 
     /** The call's language: one tag. */
     val language: String get() = locale.language ?: "en-US"
@@ -53,6 +64,14 @@ class ApiContext<P : Any>(
 
     /** The caller, for an implementation that needs one. Without one, [Api.Error.SESSION_EXPIRED]. */
     fun requireCaller(): P = caller ?: throw ApiException(Api.Error.SESSION_EXPIRED)
+
+    /**
+     * Where an action that reports how far it got reports, typed by the action: what it reports reaches the
+     * caller that runs it with a sink — a presenter's delivery, in the same process, or a task over REST — and
+     * nothing when the caller listens to nothing. [ProgressSink.wanted] is `false` once the caller no longer wants
+     * the answer: a long implementation checks it and may stop, by throwing, which undoes a write's transaction.
+     */
+    fun <R> progress(@Suppress("UNUSED_PARAMETER") action: ApiAction.Reporting<*, R>): ProgressSink<R> = reports
 }
 
 /**
@@ -108,15 +127,38 @@ class ApiRegistry<P : Any> {
         val missing = declared.filter { it !in impls }.map { it.toString() }
         val extra = impls.keys.filter { it !in declared }.map { it.toString() }
         val twice = declared.groupBy { "${it.method} ${it.route.replace(VARIABLE, "{}")}" }.filterValues { it.size > 1 }.keys
-        check(missing.isEmpty() && extra.isEmpty() && twice.isEmpty()) {
+        // an action reports what its contract declares, and the route of the tasks is no action's
+        val reports = declared.filter { disagreesOnReports(it) }.map { it.toString() }
+        val underTasks = declared
+            .filter { it.route == Api.TASKS_ROUTE || it.route.startsWith(Api.TASKS_ROUTE + "/") }
+            .map { it.toString() }
+        check(missing.isEmpty() && extra.isEmpty() && twice.isEmpty() && reports.isEmpty() && underTasks.isEmpty()) {
             buildString {
                 append("The implementations do not match the declared actions.")
                 if (missing.isNotEmpty()) append(" Without an implementation: ").append(missing.sorted())
                 if (extra.isNotEmpty()) append(" Not declared: ").append(extra.sorted())
                 if (twice.isNotEmpty()) append(" The same method and route twice: ").append(twice.sorted())
+                if (reports.isNotEmpty()) {
+                    append(" An ApiAction.Reporting whose contract declares no reports, or reports declared by an")
+                    append(" action that is not one: ").append(reports.sorted())
+                }
+                if (underTasks.isNotEmpty()) {
+                    append(" A route under ${Api.TASKS_ROUTE}, where the tasks are followed: ")
+                    append(underTasks.sorted())
+                }
             }
         }
         started = true
+    }
+
+    /**
+     * Whether [contract] and its action disagree on the reports: an [ApiAction.Reporting] (the class the contract is
+     * the companion of) whose contract declares none, or a contract that declares them for an action that is not one.
+     */
+    private fun disagreesOnReports(contract: ActionContract<*, *, *>): Boolean {
+        val action = contract::class.java.enclosingClass
+        val reporting = action != null && ApiAction.Reporting::class.java.isAssignableFrom(action)
+        return reporting != (contract.progress != null)
     }
 
     internal fun entry(contract: ActionContract<*, *, *>): Entry<P> =

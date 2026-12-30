@@ -11,6 +11,22 @@ public final class br/com/wdc/framework/commons/concurrent/ConcurrentMutableMapK
 	public static final fun concurrentMutableMapOf ()Ljava/util/Map;
 }
 
+public abstract interface class br/com/wdc/framework/commons/concurrent/ProgressSink {
+	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ProgressSink$Companion;
+	public fun from (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public fun getWanted ()Z
+	public abstract fun report (Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ProgressSink$Companion {
+	public final fun none ()Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ProgressSink$DefaultImpls {
+	public static fun from (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public static fun getWanted (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)Z
+}
+
 public abstract interface class br/com/wdc/framework/commons/concurrent/ScheduledExecutor {
 	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor$Companion;
 	public abstract fun execute (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/commons/function/Registration;

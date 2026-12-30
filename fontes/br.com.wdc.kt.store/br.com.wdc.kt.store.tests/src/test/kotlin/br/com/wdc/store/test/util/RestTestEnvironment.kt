@@ -11,6 +11,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.framework.rest.action.ApiTasks
 import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
@@ -118,6 +119,9 @@ class RestTestEnvironment(
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
         StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp)
 
+        val tasks = ApiTasks(executor)
+        cleanUp.push { tasks.close() }
+
         // Starts Javalin on a random port
         val gson = Gson()
         val gsonMapper = object : JsonMapper {
@@ -139,8 +143,9 @@ class RestTestEnvironment(
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            // an invoker of its own: each test server counts the sign-ins per address from zero
-            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker())
+            // an invoker of its own: each test server counts the sign-ins per address from zero; tasks for the
+            // actions that report, as the backend has
+            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker(), tasks = tasks)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

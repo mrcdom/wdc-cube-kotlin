@@ -103,7 +103,8 @@ class RestTransactions {
 
     private fun encoded(text: String): String = java.net.URLEncoder.encode(text, Charsets.UTF_8)
 
-    private fun clientOf(request: RequestContext): String? {
+    /** The client's id ([clientHeader]), or `null`; one longer than [Api.CLIENT_ID_MAX_LENGTH] is refused (400). */
+    internal fun clientOf(request: RequestContext): String? {
         val client = request.header(clientHeader)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (client.length > Api.CLIENT_ID_MAX_LENGTH) {
             throw RequestParameterException(clientHeader, "$clientHeader is longer than ${Api.CLIENT_ID_MAX_LENGTH}")

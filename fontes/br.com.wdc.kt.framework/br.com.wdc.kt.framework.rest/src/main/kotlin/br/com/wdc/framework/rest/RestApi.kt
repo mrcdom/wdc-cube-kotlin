@@ -184,7 +184,7 @@ class RestApi private constructor(builder: Builder) {
                     befores.forEach { (matcher, filter) -> if (matcher == null || matcher.matches(request.method, request.path)) filter(request) }
                     val urlPublic = route.public || security?.isPublic(request.method, request.path) == true
                     if (!route.anonymous) authenticate(request, urlPublic)
-                    request.principal?.let { rateLimiter?.check(it) }
+                    if (route.counted) countInTheLimit(request)
                     authorize(route, request, urlPublic)
                     val call = RestCall(request, this@RestApi)
                     val result = if (route.transactional) {
@@ -204,6 +204,11 @@ class RestApi private constructor(builder: Builder) {
                 }
             }
         }
+    }
+
+    /** Counts the call in its caller's per-minute limit, when there is one: above it, a `RateLimitedException`. */
+    internal fun countInTheLimit(request: RequestContext) {
+        request.principal?.let { rateLimiter?.check(it) }
     }
 
     private suspend fun authenticate(request: RequestContext, urlPublic: Boolean) {

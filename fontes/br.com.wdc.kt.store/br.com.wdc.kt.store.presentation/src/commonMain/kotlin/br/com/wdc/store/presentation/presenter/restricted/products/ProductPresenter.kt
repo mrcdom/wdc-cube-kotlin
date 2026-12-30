@@ -22,6 +22,7 @@ import br.com.wdc.store.presentation.i18n.errorProductImageInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productImageChanged
+import br.com.wdc.store.presentation.i18n.productImageChecking
 import br.com.wdc.store.presentation.i18n.productImageReading
 import br.com.wdc.store.presentation.i18n.productImageSaving
 import br.com.wdc.store.presentation.i18n.productPriceChanged
@@ -190,10 +191,16 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             progress.report(Message.productImageReading())
             val image = read()
             if (!progress.wanted) return@start null
-            progress.report(Message.productImageSaving())
-            app.changeImage(productId, image)
+            // the server's steps come as the presenter's own
+            app.changeImage(productId, image, progress.from(::messageOf))
             ProductImageUpdate(productId, image)
         }
+    }
+
+    /** What the screen says of a step the server reached. */
+    private fun messageOf(step: ProductImageUpdate.Step): Message = when (step) {
+        ProductImageUpdate.Step.CHECKING -> Message.productImageChecking()
+        ProductImageUpdate.Step.SAVING -> Message.productImageSaving()
     }
 
     /** The image was saved: says so, if that product is still on screen. */

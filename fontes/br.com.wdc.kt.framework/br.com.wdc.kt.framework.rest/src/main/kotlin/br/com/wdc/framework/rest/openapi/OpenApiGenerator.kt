@@ -41,10 +41,15 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
         val tags = LinkedHashMap<String, String?>(config.tags)
         api.routes.flatMap { it.doc?.tags ?: emptyList() }.forEach { tags.putIfAbsent(it, null) }
 
+        // the operations' own schemas, their types made schemas before the components are named
+        val routeSchemas = LinkedHashMap<String, Any?>()
+        api.routes.forEach { route ->
+            route.doc?.schemas?.forEach { (name, schema) -> routeSchemas.putIfAbsent(name, typed(schema)) }
+        }
         val components = LinkedHashMap<String, Any?>()
         val allSchemas = LinkedHashMap<String, Any?>(config.schemas)
         schemas.components.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) }
-        api.routes.forEach { route -> route.doc?.schemas?.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) } }
+        routeSchemas.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) }
         if (allSchemas.isNotEmpty()) components["schemas"] = allSchemas
         if (config.parameters.isNotEmpty()) components["parameters"] = config.parameters
         config.securityScheme?.let { (name, scheme) -> components["securitySchemes"] = mapOf(name to scheme) }
@@ -143,10 +148,19 @@ internal class OpenApiGenerator(private val api: RestApi, private val config: Op
 
     @Suppress("UNCHECKED_CAST")
     private fun schema(value: Any): Any? = when (value) {
-        is Map<*, *> -> value
+        is Map<*, *> -> typed(value)
         is Type -> schemas.schemaOf(value)
         is kotlin.reflect.KClass<*> -> schemas.schemaOf(value.java)
         else -> throw IllegalArgumentException("Unrecognized schema: $value")
+    }
+
+    /** A schema written as it goes, with each type in it (a value of a map or of a list) made its schema. */
+    private fun typed(value: Any?): Any? = when (value) {
+        is Map<*, *> -> value.mapValuesTo(LinkedHashMap()) { typed(it.value) }
+        is List<*> -> value.map { typed(it) }
+        is Type -> schemas.schemaOf(value)
+        is kotlin.reflect.KClass<*> -> schemas.schemaOf(value.java)
+        else -> value
     }
 
     companion object {

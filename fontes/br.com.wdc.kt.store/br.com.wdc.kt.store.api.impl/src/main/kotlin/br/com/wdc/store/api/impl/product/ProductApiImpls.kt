@@ -58,7 +58,10 @@ object ProductApiImpls {
             // the role first: a user who may not change images learns nothing about the products either; the image is
             // judged by its bytes, never by a name or a type the client gives
             requireRole(ProductImageUpdate.ROLES)
+            val progress = progress(action)
+            progress.report(ProductImageUpdate.Step.CHECKING)
             if (!ProductImageUpdate.isValid(action.image)) throw ApiException(ProductStructs.Error.INVALID_IMAGE)
+            progress.report(ProductImageUpdate.Step.SAVING)
             if (!products.updateImage(action.productId, action.image)) throw ApiException(ProductStructs.Error.NOT_FOUND)
         }
         register(ProductPricesQuery) { action ->

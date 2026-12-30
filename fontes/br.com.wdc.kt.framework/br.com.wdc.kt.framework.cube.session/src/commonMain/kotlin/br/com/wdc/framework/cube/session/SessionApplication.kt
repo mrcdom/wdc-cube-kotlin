@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.api.session.UserSession
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeTreePlace
@@ -207,8 +208,17 @@ abstract class SessionApplication(places: List<CubeTreePlace>, private val token
      * not renew it, or ended it meanwhile) loses the session ([sessionLost], in a turn of the actions), and fails with
      * the [ApiException] `api.SESSION_EXPIRED`. Any other failure is the caller's, as it came.
      */
-    suspend fun <O> call(action: ApiAction<O>): O = try {
-        actions.run(action)
+    suspend fun <O> call(action: ApiAction<O>): O = guarded(action) { actions.run(action) }
+
+    /**
+     * Runs [action], which reports how far it got, as [call] does, handing its reports to [progress]: a delivery's
+     * (`Delivery.Progress`), turned into what the presenter shows with [ProgressSink.from].
+     */
+    suspend fun <O, R> call(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O =
+        guarded(action) { actions.run(action, progress) }
+
+    private suspend fun <O> guarded(action: ApiAction<O>, run: suspend () -> O): O = try {
+        run()
     } catch (refused: ApiException) {
         // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
         if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }

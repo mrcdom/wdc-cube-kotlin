@@ -50,6 +50,18 @@ enum class HttpMethod {
  */
 interface ApiAction<O> {
     val contract: ActionContract<*, *, O>
+
+    /**
+     * An action whose implementation reports how far it got while it runs: a value of type [R], which its contract
+     * declares (`reports(codec, type, doc)`). The implementation reports through `progress(action)` of its context; a
+     * caller that wants the reports runs it with [ActionRunner.run] and a sink: in the server's process they come as
+     * the implementation gives them, over REST as a task the runner follows. Run without a sink, it answers as any
+     * action does, and its reports go nowhere.
+     *
+     * @param O the action's `Outcome`
+     * @param R what the implementation reports
+     */
+    interface Reporting<O, R> : ApiAction<O>
 }
 
 /**
@@ -97,6 +109,13 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     var body: ActionBody<*>? = null
         private set
 
+    /**
+     * What it reports while it runs; `null` when it reports nothing. Over REST, a request that prefers an answer later
+     * ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]) is then answered with a task that carries the reports.
+     */
+    var progress: ActionProgress<*>? = null
+        private set
+
     /** Puts [action]'s fields where they go: `request[param] = value`, `request.body(body, value)`. */
     abstract fun write(request: ActionRequest, action: A)
 
@@ -122,6 +141,15 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     protected fun <T> body(codec: JsonCodec<T>, type: KType, doc: String? = null): ActionBody<T> {
         check(body == null) { "$this has a body already" }
         return ActionBody(codec, type, doc).also { body = it }
+    }
+
+    /**
+     * What the action reports while it runs: one JSON value of [type] per report. Declared by an action that is
+     * [ApiAction.Reporting], of the same type; once.
+     */
+    protected fun <R> reports(codec: JsonCodec<R>, type: KType, doc: String? = null): ActionProgress<R> {
+        check(progress == null) { "$this reports already" }
+        return ActionProgress(codec, type, doc).also { progress = it }
     }
 
     private fun <P : ActionParam<*>> add(param: P): P {
@@ -186,6 +214,20 @@ inline fun <reified B> answer(codec: JsonCodec<B>): ActionAnswer<B> = ActionAnsw
 
 /** The body of an action. */
 class ActionBody<T>(val codec: JsonCodec<T>, val type: KType, val doc: String?)
+
+/**
+ * What an action reports while it runs ([ApiAction.Reporting]): one JSON value per report, written and read with its
+ * [codec], which a task over REST carries (`{"task": "...", "progress": ...}`).
+ *
+ * @param R the type of a report
+ */
+class ActionProgress<R> internal constructor(
+    val codec: JsonCodec<R>,
+    /** The type of a report, for the API's description. */
+    val type: KType,
+    /** What it is, for the API's description; `null` for nothing said. */
+    val doc: String?,
+)
 
 /** Where a parameter goes. */
 enum class ParamLocation { PATH, QUERY }

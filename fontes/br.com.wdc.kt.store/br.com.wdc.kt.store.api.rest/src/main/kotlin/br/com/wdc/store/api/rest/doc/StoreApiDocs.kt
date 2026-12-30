@@ -25,6 +25,16 @@ object StoreApiDocs {
         answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The
         sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.
 
+        **Tasks.** An action that reports how far it got (the change of a product's image) takes
+        `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and
+        `{"task", "progress"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then
+        the action's own answer, as it would have come without the preference, kept for two minutes;
+        `DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same
+        user (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or
+        it is `404`; a look at your own task does not count in a per-minute limit. A user holds at most four
+        tasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,
+        the action answers when it is done.
+
         **Security.** The server always runs with a JWT secret: every action requires
         `Authorization: Bearer <accessToken>`, except the session's, which give the token
         (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),
@@ -45,6 +55,7 @@ object StoreApiDocs {
         )
         config.tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         config.tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
+        config.tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
         // the actions answer under /api; each one that is not public says it carries the token
         config.basePath = "/api"
     }

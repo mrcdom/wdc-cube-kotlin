@@ -353,9 +353,10 @@ public final class br/com/wdc/framework/cube/Delivery {
 	public final fun start (Lkotlin/jvm/functions/Function1;)V
 }
 
-public final class br/com/wdc/framework/cube/Delivery$Progress {
-	public final fun getWanted ()Z
-	public final fun report (Ljava/lang/Object;)V
+public final class br/com/wdc/framework/cube/Delivery$Progress : br/com/wdc/framework/commons/concurrent/ProgressSink {
+	public fun from (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public fun getWanted ()Z
+	public fun report (Ljava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/cube/Delivery$Reporting {

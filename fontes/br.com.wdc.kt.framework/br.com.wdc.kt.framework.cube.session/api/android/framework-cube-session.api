@@ -1,6 +1,7 @@
 public abstract class br/com/wdc/framework/cube/session/SessionApplication : br/com/wdc/framework/cube/CubeApplication {
 	public static final field Companion Lbr/com/wdc/framework/cube/session/SessionApplication$Companion;
 	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public final fun call (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun call (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun endSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getActions ()Lbr/com/wdc/framework/api/ActionRunner;

@@ -242,8 +242,23 @@ public final class br/com/wdc/framework/rest/ServerTimingOptions {
 }
 
 public final class br/com/wdc/framework/rest/action/ActionRoutesKt {
-	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun actions (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun actions$default (Lbr/com/wdc/framework/rest/RestApi$Routes;Lbr/com/wdc/framework/api/server/ApiInvoker;Ljava/util/Collection;Ljava/lang/String;Lbr/com/wdc/framework/rest/action/ApiTasks;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/rest/action/ApiTasks : java/lang/AutoCloseable {
+	public static final field Companion Lbr/com/wdc/framework/rest/action/ApiTasks$Companion;
+	public static final field HELD_PER_OWNER I
+	public static final field MAX_TASKS I
+	public synthetic fun <init> (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun getSize ()I
+}
+
+public final class br/com/wdc/framework/rest/action/ApiTasks$Companion {
+	public final fun getCLOSING_WAIT-UwyO8pc ()J
+	public final fun getKEPT-UwyO8pc ()J
 }
 
 public final class br/com/wdc/framework/rest/error/ErrorResponse {

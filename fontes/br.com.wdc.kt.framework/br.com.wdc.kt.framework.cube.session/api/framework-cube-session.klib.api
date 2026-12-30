@@ -19,6 +19,7 @@ abstract class br.com.wdc.framework.cube.session/SessionApplication : br.com.wdc
     final var user // br.com.wdc.framework.cube.session/SessionApplication.user|{}user[0]
         final fun <get-user>(): br.com.wdc.framework.api.session/SessionStructs.SessionUser? // br.com.wdc.framework.cube.session/SessionApplication.user.<get-user>|<get-user>(){}[0]
 
+    final suspend fun <#A1: kotlin/Any?, #B1: kotlin/Any?> call(br.com.wdc.framework.api/ApiAction.Reporting<#A1, #B1>, br.com.wdc.framework.commons.concurrent/ProgressSink<#B1>): #A1 // br.com.wdc.framework.cube.session/SessionApplication.call|call(br.com.wdc.framework.api.ApiAction.Reporting<0:0,0:1>;br.com.wdc.framework.commons.concurrent.ProgressSink<0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> call(br.com.wdc.framework.api/ApiAction<#A1>): #A1 // br.com.wdc.framework.cube.session/SessionApplication.call|call(br.com.wdc.framework.api.ApiAction<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun endSession() // br.com.wdc.framework.cube.session/SessionApplication.endSession|endSession(){}[0]
     final suspend fun resumeSession() // br.com.wdc.framework.cube.session/SessionApplication.resumeSession|resumeSession(){}[0]

@@ -322,7 +322,7 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.cube/Delivery { // br.com.wdc
         final fun start(kotlin.coroutines/SuspendFunction1<br.com.wdc.framework.cube/Delivery.Progress<#B1>, #A1>) // br.com.wdc.framework.cube/Delivery.Reporting.start|start(kotlin.coroutines.SuspendFunction1<br.com.wdc.framework.cube.Delivery.Progress<1:1>,1:0>){}[0]
     }
 
-    final class <#A1: kotlin/Any?> Progress { // br.com.wdc.framework.cube/Delivery.Progress|null[0]
+    final class <#A1: kotlin/Any?> Progress : br.com.wdc.framework.commons.concurrent/ProgressSink<#A1> { // br.com.wdc.framework.cube/Delivery.Progress|null[0]
         final val wanted // br.com.wdc.framework.cube/Delivery.Progress.wanted|{}wanted[0]
             final fun <get-wanted>(): kotlin/Boolean // br.com.wdc.framework.cube/Delivery.Progress.wanted.<get-wanted>|<get-wanted>(){}[0]
 

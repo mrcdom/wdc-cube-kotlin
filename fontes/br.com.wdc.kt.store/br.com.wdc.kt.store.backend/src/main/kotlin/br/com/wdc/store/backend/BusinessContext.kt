@@ -9,6 +9,7 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteHosting
+import br.com.wdc.framework.rest.action.ApiTasks
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -51,6 +52,13 @@ class BusinessContext(private val config: AppConfig) {
 
     /** The server's scheduler, set by [start]: the background work runs on it. */
     private lateinit var scheduler: ThreadScheduledExecutor
+
+    /**
+     * The tasks of the actions that report how far they got, asked over REST with `Prefer: respond-async`; set by
+     * [start]. Those done are dropped on the [scheduler] once their time is up.
+     */
+    lateinit var apiTasks: ApiTasks
+        private set
 
     /** The remote sessions' background work, from [startRemoteViews] to [stopRemoteViews]. */
     private var remoteViews: AutoCloseable? = null
@@ -134,6 +142,13 @@ class BusinessContext(private val config: AppConfig) {
                 val remoteUsers = RemoteUserSessions(remoteHosting).follow(auth)
                 cleanUp.push { remoteUsers.close() }
             }
+
+            // an action that reports runs as a task for a client that prefers one. Made last, so that it closes first:
+            // its tasks are cancelled and waited for while the data source, the repositories, the authentication
+            // and the scheduler they run on are still there
+            val apiTasks = ApiTasks(scheduler)
+            cleanUp.push { apiTasks.close() }
+            this.apiTasks = apiTasks
 
             LOG.info("WDC Store backend context initialized with database {}", dataSourceSupport.jdbcUrl)
         } catch (e: Exception) {
