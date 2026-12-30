@@ -6,6 +6,9 @@ import br.com.wdc.framework.domain.criteria.TextCriterion
 import br.com.wdc.framework.domain.repository.QueryAmbient
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -20,7 +23,8 @@ import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
 // A small catalog of titles and their publishers, for the persistence a repository relies on (PersistenceParityTest):
-// a translated name, a city to search folded, a genre to group by, a publisher joined on demand.
+// a translated name, a city to search folded, a genre to group by, a publisher joined on demand; and the dates of a
+// title (DatesTest): its release day, when it entered the catalog (a wall-clock time), the hour of its signing.
 
 class TTitle(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
     TableImpl<Record>(alias, null, aliased) {
@@ -36,6 +40,17 @@ class TTitle(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
     val PRICE: TableField<Record, BigDecimal?> = createField(DSL.name("PRICE"), SQLDataType.NUMERIC(10, 2), this)
     val COPIES: TableField<Record, Int?> = createField(DSL.name("COPIES"), SQLDataType.INTEGER, this)
     val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this)
+
+    /** When the title entered the catalog: a wall-clock time, with no zone. */
+    val CATALOGUED: TableField<Record, LocalDateTime?> =
+        createField(DSL.name("CATALOGUED"), SQLDataType.LOCALDATETIME(6), this)
+
+    /** The hour of the title's signing session. */
+    val SIGNING: TableField<Record, LocalTime?> = createField(DSL.name("SIGNING"), SQLDataType.LOCALTIME(6), this)
+
+    /** When the title was last stocked: an instant, kept in UTC. */
+    val STOCKED: TableField<Record, LocalDateTime?> =
+        createField(DSL.name("STOCKED"), SQLDataType.LOCALDATETIME(6), this)
     val PUBLISHER_ID: TableField<Record, Long?> = createField(DSL.name("PUBLISHER_ID"), SQLDataType.BIGINT, this)
 
     override fun getPrimaryKey(): UniqueKey<Record> =
@@ -69,6 +84,12 @@ class Title(
     var price: BigDecimal? = null,
     var copies: Int? = null,
     var publisherId: Long? = null,
+    var released: LocalDate? = null,
+    var catalogued: LocalDateTime? = null,
+    var signing: LocalTime? = null,
+    var stocked: OffsetDateTime? = null,
+    /** A title released on the same day, with its signing hour: a relation keyed by a day and a time. */
+    var sameDay: Title? = null,
     /** The publisher's name: a column of a join on demand. */
     var publisherName: String? = null,
 )
@@ -113,12 +134,42 @@ class Catalog(private val dsl: () -> DSLContext) {
         .addDec("price", { it.price }, { b, v -> b.price = v }, { it.PRICE })
         .addI32("copies", { it.copies }, { b, v -> b.copies = v }, { it.COPIES })
         .addI64("publisherId", { it.publisherId }, { b, v -> b.publisherId = v }, { it.PUBLISHER_ID })
+        .addDay("released", { it.released }, { b, v -> b.released = v }, { it.RELEASED })
+        .addLdt("catalogued", { it.catalogued }, { b, v -> b.catalogued = v }, { it.CATALOGUED })
+        .addTim("signing", { it.signing }, { b, v -> b.signing = v }, { it.SIGNING })
         .addStr("publisherName", { it.publisherName }, { b, v -> b.publisherName = v }) { t, ctx ->
             ctx.join(t, BY_PUBLISHER).NAME
         }
         .build()
 
+    /** The dated fields only, an instant in UTC among them, and a relation keyed by a day and a time. */
+    val datedQuery: JsonQuery<Title, TTitle> = JsonQueryBuilder<Title, TTitle>()
+        .setAlias("d").setBeanFactory(::Title).setTableFactory(TITLE::`as`).setDSLContextSupplier(dsl)
+        .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+        .addDay("released", { it.released }, { b, v -> b.released = v }, { it.RELEASED })
+        .addTim("signing", { it.signing }, { b, v -> b.signing = v }, { it.SIGNING })
+        .addUtc("stocked", { it.stocked }, { b, v -> b.stocked = v }, { it.STOCKED })
+        .lazy { qb ->
+            qb.addBeanField(
+                "sameDay", { it.sameDay }, { b, v -> b.sameDay = v }, dayQuery,
+                { cq ->
+                    cq.where().and(cq.childTable.RELEASED.eq(cq.superTable.RELEASED))
+                        .and(cq.childTable.SIGNING.eq(cq.superTable.SIGNING))
+                },
+                { key -> key.addDay("released") { it.RELEASED }.addTim("signing") { it.SIGNING } },
+            )
+        }
+        .build()
+
     companion object {
+        /** A day and its signing hour, the other side of [datedQuery]'s relation. */
+        private val dayQuery: JsonQuery<Title, TTitle> = JsonQueryBuilder<Title, TTitle>()
+            .setAlias("s").setBeanFactory(::Title).setTableFactory(TITLE::`as`)
+            .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+            .addDay("released", { it.released }, { b, v -> b.released = v }, { it.RELEASED })
+            .addTim("signing", { it.signing }, { b, v -> b.signing = v }, { it.SIGNING })
+            .build()
+
         /** The publisher of the title's row, joined on demand. */
         val BY_PUBLISHER = JsonJoin<TTitle, TPublisher>("publisher") { t, _, alias ->
             val p = PUBLISHER.`as`(alias)
@@ -136,5 +187,70 @@ class Catalog(private val dsl: () -> DSLContext) {
         /** The titles of a genre, or every title. */
         fun genre(genre: String?): JsonConditions<TTitle> =
             { t, _ -> if (genre == null) DSL.noCondition() else t.GENRE.eq(genre) }
+    }
+}
+
+/**
+ * The catalog in a fresh schema of [database]: the folded-text functions and indexes, the two tables, and six titles
+ * of three publishers. Each title released on a day entered the catalog that day at 09:30:15 and has its signing at
+ * (7 + id):30:15, both with `id` microseconds.
+ */
+class CatalogFixture(val database: TestDatabase) {
+
+    val dsl: DSLContext =
+        DSL.using(TransactionAwareConnectionProvider(database.dataSource), database.dialect, database.settings)
+    val catalog: Catalog
+
+    init {
+        database.dataSource.connection.use { connection ->
+            FoldedText.migration(connection).steps().forEach { it.work() }
+        }
+        listOf(
+            "DROP TABLE IF EXISTS TITLE",
+            "DROP TABLE IF EXISTS PUBLISHER",
+            "CREATE TABLE PUBLISHER (ID BIGINT PRIMARY KEY, NAME VARCHAR(100))",
+            """CREATE TABLE TITLE (ID BIGINT PRIMARY KEY, NAME VARCHAR(2000), NAME_PT VARCHAR(100), GENRE VARCHAR(30),
+               CITY VARCHAR(60), PRICE NUMERIC(10,2), COPIES INT, RELEASED DATE, PUBLISHER_ID BIGINT,
+               CATALOGUED TIMESTAMP(6), SIGNING TIME(6), STOCKED TIMESTAMP(6))""",
+        ).forEach { dsl.execute(it) }
+        database.dataSource.connection.use { connection ->
+            FoldedText.foldIndex(connection, "IX_TITLE_CITY_FOLD", "TITLE", "CITY").work()
+            FoldedText.wordsIndex(connection, "IX_TITLE_NAME_WORDS", "TITLE", "NAME").work()
+        }
+        catalog = Catalog { dsl }
+
+        publisher(1, "Zélia Books")
+        publisher(2, "Ana Press")
+        publisher(3, "Bruno House")
+        title(1, "Dawn", "", "novel", "São Paulo", "30.50", 5, "2020-03-01", 1)
+        title(2, "The Mirror", "O Espelho", "poetry", "SÃO PAULO", "4.20", 3, "2022-01-10", 2)
+        title(3, "Farmácia São José", null, "novel", "Sorocaba", "12.00", 8, "2017-07-15", 2)
+        title(4, "Foam", "Espuma", "essay", null, "0.10", 1, null, 3)
+        title(5, "Straße", null, "poetry", "São José dos Campos", "5.75", 7, "2018-11-30", null)
+        title(6, "Thor", null, "novel", "Santos", "25.00", null, "2019-05-05", 1)
+    }
+
+    private fun publisher(id: Long, name: String) {
+        dsl.insertInto(PUBLISHER).set(PUBLISHER.ID, id).set(PUBLISHER.NAME, name).execute()
+    }
+
+    fun title(
+        id: Long, name: String, namePt: String?, genre: String, city: String?, price: String, copies: Int?,
+        released: String?, publisher: Long?,
+    ) {
+        val day = released?.let(LocalDate::parse)
+        dsl.insertInto(TITLE)
+            .set(TITLE.ID, id).set(TITLE.NAME, name).set(TITLE.NAME_PT, namePt).set(TITLE.GENRE, genre)
+            .set(TITLE.CITY, city).set(TITLE.PRICE, BigDecimal(price)).set(TITLE.COPIES, copies)
+            .set(TITLE.RELEASED, day).set(TITLE.PUBLISHER_ID, publisher)
+            .set(TITLE.CATALOGUED, day?.let { cataloguedOf(id, it) })
+            .set(TITLE.SIGNING, day?.let { signingOf(id) })
+            .execute()
+    }
+
+    companion object {
+        fun cataloguedOf(id: Long, day: LocalDate): LocalDateTime = day.atTime(9, 30, 15, id.toInt() * 1_000)
+
+        fun signingOf(id: Long): LocalTime = LocalTime.of(7 + id.toInt(), 30, 15, id.toInt() * 1_000)
     }
 }

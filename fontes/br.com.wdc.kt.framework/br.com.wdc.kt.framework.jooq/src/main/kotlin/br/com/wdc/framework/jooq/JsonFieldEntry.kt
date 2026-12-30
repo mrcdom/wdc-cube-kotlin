@@ -16,6 +16,12 @@ enum class JsonFieldType {
     /** TIMESTAMP, TIMESTAMPTZ — serialized as an ISO-8601 string. */
     DATETIME,
 
+    /** DATE — serialized as an ISO-8601 string (`2026-01-15`). */
+    DATE,
+
+    /** TIME — serialized as an ISO-8601 string (`08:30:00`). */
+    TIME,
+
     /** BINARY/BLOB — serialized as a Base64 string. */
     BINARY,
 

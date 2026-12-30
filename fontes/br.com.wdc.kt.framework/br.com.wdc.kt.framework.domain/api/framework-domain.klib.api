@@ -555,6 +555,10 @@ final object br.com.wdc.framework.domain.projection/ProjectionValues { // br.com
         final fun <get-instant>(): kotlin.time/Instant // br.com.wdc.framework.domain.projection/ProjectionValues.instant.<get-instant>|<get-instant>(){}[0]
     final val localDate // br.com.wdc.framework.domain.projection/ProjectionValues.localDate|{}localDate[0]
         final fun <get-localDate>(): kotlinx.datetime/LocalDate // br.com.wdc.framework.domain.projection/ProjectionValues.localDate.<get-localDate>|<get-localDate>(){}[0]
+    final val localDateTime // br.com.wdc.framework.domain.projection/ProjectionValues.localDateTime|{}localDateTime[0]
+        final fun <get-localDateTime>(): kotlinx.datetime/LocalDateTime // br.com.wdc.framework.domain.projection/ProjectionValues.localDateTime.<get-localDateTime>|<get-localDateTime>(){}[0]
+    final val localTime // br.com.wdc.framework.domain.projection/ProjectionValues.localTime|{}localTime[0]
+        final fun <get-localTime>(): kotlinx.datetime/LocalTime // br.com.wdc.framework.domain.projection/ProjectionValues.localTime.<get-localTime>|<get-localTime>(){}[0]
     final val str // br.com.wdc.framework.domain.projection/ProjectionValues.str|{}str[0]
         final fun <get-str>(): kotlin/String // br.com.wdc.framework.domain.projection/ProjectionValues.str.<get-str>|<get-str>(){}[0]
 

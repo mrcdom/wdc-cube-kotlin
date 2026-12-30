@@ -16,6 +16,7 @@ import java.io.StringReader
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import org.jooq.InsertReturningStep
@@ -311,19 +312,22 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         parseTimestamp(it.nextString())
     }
 
-    /** TIMESTAMP column **without** time zone, read as `OffsetDateTime` in UTC (and written in UTC). */
-    fun addLdt(
+    /**
+     * An instant kept in a TIMESTAMP column **without** time zone as UTC: an `OffsetDateTime` in the domain, read in
+     * UTC and written in UTC. Reading accepts full ISO-8601 and H2's form (`yyyy-MM-dd HH:mm:ss[.n]`).
+     */
+    fun addUtc(
         fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
         column: (T) -> Field<out LocalDateTime?>,
-    ) = ldt(fn, getter, setter, Column.Plain(column))
+    ) = utc(fn, getter, setter, Column.Plain(column))
 
-    /** [addLdt] with the column read in the query's context: `{ t, ctx -> column }`. */
-    fun addLdt(
+    /** [addUtc] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addUtc(
         fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
         column: (T, QueryContext) -> Field<out LocalDateTime?>,
-    ) = ldt(fn, getter, setter, Column.InContext(column))
+    ) = utc(fn, getter, setter, Column.InContext(column))
 
-    private fun ldt(
+    private fun utc(
         fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit, column: Column<T>,
     ) = scalar(
         fn, getter, setter, OffsetDateTime.MIN, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
@@ -331,6 +335,55 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     ) {
         parseTimestamp(it.nextString())
     }
+
+    /**
+     * [LocalDateTime] field (TIMESTAMP without time zone): the wall-clock time, with no zone, read and written as it
+     * is to the microsecond. The insert cuts it to the microsecond and refuses a year outside 1 to 9999
+     * ([DataGuard.timestamp]); the JSON is the ISO form (`2026-01-15T09:30:00.000001`; H2's space before the time is
+     * accepted), read back exactly.
+     */
+    fun addLdt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit,
+        column: (T) -> Field<out LocalDateTime?>,
+    ) = ldt(fn, getter, setter, Column.Plain(column))
+
+    /** [addLdt] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addLdt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalDateTime?>,
+    ) = ldt(fn, getter, setter, Column.InContext(column))
+
+    private fun ldt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit, column: Column<T>,
+    ) = scalar(
+        fn, getter, setter, LOCAL_DATE_TIME_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
+        toColumn = { DataGuard.timestamp(it) },
+    ) {
+        LocalDateTime.parse(it.nextString().replace(' ', 'T'))
+    }
+
+    /**
+     * [LocalTime] field (TIME): a time of day, with no date and no zone (opening hours). The insert cuts it to the
+     * microsecond ([DataGuard.time]), so a `TIME(6)` column never rounds it up to `24:00:00`; the JSON is the ISO
+     * form (`08:30:00`, `08:30:15.000001`), read back exactly to the microsecond.
+     */
+    fun addTim(
+        fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit, column: (T) -> Field<out LocalTime?>,
+    ) = tim(fn, getter, setter, Column.Plain(column))
+
+    /** [addTim] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addTim(
+        fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalTime?>,
+    ) = tim(fn, getter, setter, Column.InContext(column))
+
+    private fun tim(fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit, column: Column<T>) =
+        scalar(
+            fn, getter, setter, LocalTime.MIDNIGHT, JsonFieldType.TIME, column, { it == JsonToken.STRING },
+            toColumn = { DataGuard.time(it) },
+        ) {
+            LocalTime.parse(it.nextString())
+        }
 
     /**
      * DATE column (day, no time) mapped to [LocalDate]. The database writes it in JSON as ISO text (`2024-01-15`);
@@ -347,7 +400,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     ) = day(fn, getter, setter, Column.InContext(column))
 
     private fun day(fn: String, getter: (B) -> LocalDate?, setter: (B, LocalDate) -> Unit, column: Column<T>) =
-        scalar(fn, getter, setter, LOCAL_DATE_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING }) {
+        scalar(fn, getter, setter, LOCAL_DATE_SENTINEL, JsonFieldType.DATE, column, { it == JsonToken.STRING }) {
             LocalDate.parse(it.nextString().take(10))
         }
 
@@ -722,7 +775,13 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 if (!wanted && !(name in primaryKey && value != null)) continue
                 val column = target.field(name) ?: continue
                 if (values[column] != null) continue
-                values[column] = value?.let { DSL.`val`(field.toColumn(it), column).value }
+                values[column] = value?.let {
+                    // a wall-clock time bound as it is: jOOQ's own binding passes it through the JVM's zone
+                    when (val written = DSL.`val`(field.toColumn(it), column).value) {
+                        is java.time.LocalDateTime -> WallClock.value(written)
+                        else -> written
+                    }
+                }
             }
 
             // Back to the bean goes every column, as the database holds it: column defaults, identity, triggers, and
@@ -1079,6 +1138,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
         val INSTANT_SENTINEL: Instant = Instant.fromEpochMilliseconds(0L)
         val LOCAL_DATE_SENTINEL: LocalDate = LocalDate.of(1970, 1, 1)
+        val LOCAL_DATE_TIME_SENTINEL: LocalDateTime = LocalDateTime.of(1970, 1, 1, 0, 0)
         val UUID_SENTINEL: UUID = UUID(0L, 0L)
 
         /**

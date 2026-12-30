@@ -23,10 +23,14 @@ The scalar field adders have three letters after `add`, so declarations line up:
 |---|---|---|
 | `addI64`, `addI32`, `addF64`, `addDec` | `Long`, `Int`, `Double`, `BigDecimal` | numeric |
 | `addStr`, `addBit`, `addBin` | `String`, `Boolean`, `ByteArray` | text, boolean, binary |
-| `addOdt`, `addLdt` | `OffsetDateTime` | `TIMESTAMP WITH TIME ZONE`, `TIMESTAMP` (in UTC) |
+| `addOdt`, `addUtc` | `OffsetDateTime` | `TIMESTAMP WITH TIME ZONE`, `TIMESTAMP` (in UTC) |
 | `addIzt`, `addIlt` | `Instant` | `TIMESTAMP WITH TIME ZONE`, `TIMESTAMP` (in UTC) |
+| `addLdt` | `LocalDateTime` | `TIMESTAMP` (the wall-clock time, as it is) |
 | `addDay` | `LocalDate` | `DATE` |
+| `addTim` | `LocalTime` | `TIME` |
 | `addUid` | `UUID` | `UUID` |
+
+The date and time adders take `java.time`'s types (`addIzt` and `addIlt` take a `kotlin.time.Instant`). A day, a wall-clock time and a time of day never pass through a zone between the database and the bean; their JSON is the ISO form, read back exactly to the microsecond: the insert cuts a `LocalDateTime` and a `LocalTime` to the microsecond (never rounding up into year 10000 or `24:00:00`) and refuses years outside 1 to 9999. `WallClock` binds a `LocalDateTime` with no zone (jOOQ's own binding goes through the JVM's zone, where a daylight-saving gap moves it an hour): the insert, the criteria and the aggregates use it, and a condition written by hand takes `WallClock.value(at)`. Aggregates read days and times in their own type (`row.get("oldest", LocalDate::class)`), and `distinctValues` lists the days of an `addDay` field and the times of an `addTim` field (a timestamp, which has about as many values as rows, is refused). `RelationKey` takes `addDay` and `addTim` keys too. In 0.6.0 `addLdt` changed meaning: what it did, an instant kept in a `TIMESTAMP` as UTC read as an `OffsetDateTime`, is `addUtc` ([ADR 0142](../../../docs/adr/0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md)).
 
 In 0.4.0, `addLocalDate`, `addUuid`, `addInstantFromOdt` and `addInstantFromLdt` became `addDay`, `addUid`, `addIzt` and `addIlt` (the old names are still there, deprecated, and go away in a later version). In `RelationKey`, `addLocalDate` and `addUuid` are gone for good: use `addDay` and `addUid`.
 

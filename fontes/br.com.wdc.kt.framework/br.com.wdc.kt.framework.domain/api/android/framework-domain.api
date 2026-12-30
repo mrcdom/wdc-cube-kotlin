@@ -255,6 +255,8 @@ public final class br/com/wdc/framework/domain/projection/ProjectionValues {
 	public final fun getI8 ()B
 	public final fun getInstant ()Lkotlin/time/Instant;
 	public final fun getLocalDate ()Lkotlinx/datetime/LocalDate;
+	public final fun getLocalDateTime ()Lkotlinx/datetime/LocalDateTime;
+	public final fun getLocalTime ()Lkotlinx/datetime/LocalTime;
 	public final fun getStr ()Ljava/lang/String;
 	public final fun singletonList (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;)Lbr/com/wdc/framework/domain/projection/ProjectionList;
 	public static synthetic fun singletonList$default (Lbr/com/wdc/framework/domain/projection/ProjectionValues;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lbr/com/wdc/framework/domain/projection/ProjectionList;

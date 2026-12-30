@@ -10,6 +10,8 @@ import org.jooq.ExecuteListener
 import org.jooq.Query
 import java.time.DateTimeException
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.time.ZoneOffset
 import kotlin.time.Instant
 
@@ -56,6 +58,25 @@ class DataGuard : ExecuteListener {
             if (dateTime.year !in 1..9999) throw InvalidRequestException("A date is out of the years 1 to 9999: $instant")
             return dateTime
         }
+
+        /**
+         * [dateTime] for a `TIMESTAMP` column, as it is: to the microsecond the column keeps, **cut**, not rounded
+         * (the database would round `9999-12-31T23:59:59.999999999` up into year 10000, which no reader of the row
+         * parses back). A date-time outside years 1 to 9999 is the request's fault.
+         */
+        fun timestamp(dateTime: LocalDateTime): LocalDateTime {
+            if (dateTime.year !in 1..9999) {
+                throw InvalidRequestException("A date is out of the years 1 to 9999: $dateTime")
+            }
+            return dateTime.truncatedTo(ChronoUnit.MICROS)
+        }
+
+        /**
+         * [time] for a `TIME` column: to the microsecond, **cut** (the database would round `23:59:59.9999999` up to
+         * `24:00:00`, which is no `LocalTime`). It assumes a column that keeps microseconds (`TIME(6)`); one that
+         * keeps less rounds on its own.
+         */
+        fun time(time: LocalTime): LocalTime = time.truncatedTo(ChronoUnit.MICROS)
 
         /** Whether [dsl] has a data guard: a statement run past jOOQ (straight JDBC) then applies it by hand. */
         fun isOn(dsl: DSLContext): Boolean =

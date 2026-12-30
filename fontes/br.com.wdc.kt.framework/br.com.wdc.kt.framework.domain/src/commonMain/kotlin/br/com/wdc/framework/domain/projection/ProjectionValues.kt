@@ -4,6 +4,8 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.ionspin.kotlin.bignum.integer.BigInteger
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /**
  * Sentinel values for building projections.
@@ -25,6 +27,8 @@ object ProjectionValues {
     val bInt: BigInteger = BigInteger.ONE
     val bDec: BigDecimal = BigDecimal.ONE
     val localDate: LocalDate = LocalDate(1970, 1, 1)
+    val localDateTime: LocalDateTime = LocalDateTime(1970, 1, 1, 0, 0)
+    val localTime: LocalTime = LocalTime(0, 0)
     val instant: Instant = Instant.fromEpochMilliseconds(0L)
 
     /**

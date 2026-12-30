@@ -57,6 +57,8 @@ public final class br/com/wdc/framework/jooq/DataGuard$Companion {
 	public final fun check (Lorg/jooq/Query;)V
 	public final fun decimal (D)Ljava/math/BigDecimal;
 	public final fun isOn (Lorg/jooq/DSLContext;)Z
+	public final fun time (Ljava/time/LocalTime;)Ljava/time/LocalTime;
+	public final fun timestamp (Ljava/time/LocalDateTime;)Ljava/time/LocalDateTime;
 	public final fun timestamp (Lkotlin/time/Instant;)Ljava/time/LocalDateTime;
 	public final fun translating (ZLkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public final fun violationOf (Ljava/sql/SQLException;)Lbr/com/wdc/framework/domain/exception/InvalidRequestException;
@@ -127,10 +129,12 @@ public final class br/com/wdc/framework/jooq/JsonFieldEntry {
 public final class br/com/wdc/framework/jooq/JsonFieldType : java/lang/Enum {
 	public static final field BINARY Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static final field BOOLEAN Lbr/com/wdc/framework/jooq/JsonFieldType;
+	public static final field DATE Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static final field DATETIME Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static final field NUMBER Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static final field RAW_JSON Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static final field STRING Lbr/com/wdc/framework/jooq/JsonFieldType;
+	public static final field TIME Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/jooq/JsonFieldType;
 	public static fun values ()[Lbr/com/wdc/framework/jooq/JsonFieldType;
@@ -229,8 +233,12 @@ public final class br/com/wdc/framework/jooq/JsonQueryBuilder {
 	public final fun addOdt (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun addStr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun addStr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
+	public final fun addTim (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
+	public final fun addTim (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun addUid (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun addUid (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
+	public final fun addUtc (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
+	public final fun addUtc (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun addUuid (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
 	public final fun build ()Lbr/com/wdc/framework/jooq/JsonQuery;
 	public final fun lazy (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/JsonQueryBuilder;
@@ -323,6 +331,7 @@ public final class br/com/wdc/framework/jooq/RelationKey {
 	public final fun addLdt (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/RelationKey;
 	public final fun addOdt (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/RelationKey;
 	public final fun addStr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/RelationKey;
+	public final fun addTim (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/RelationKey;
 	public final fun addUid (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/RelationKey;
 }
 
@@ -330,6 +339,12 @@ public final class br/com/wdc/framework/jooq/TransactionAwareConnectionProvider 
 	public fun <init> (Ljavax/sql/DataSource;)V
 	public fun acquire ()Ljava/sql/Connection;
 	public fun release (Ljava/sql/Connection;)V
+}
+
+public final class br/com/wdc/framework/jooq/WallClock {
+	public static final field INSTANCE Lbr/com/wdc/framework/jooq/WallClock;
+	public final fun getTYPE ()Lorg/jooq/DataType;
+	public final fun value (Ljava/time/LocalDateTime;)Lorg/jooq/Field;
 }
 
 public final class br/com/wdc/framework/jooq/dialect/H2JsonDialect : br/com/wdc/framework/jooq/JsonDialect {

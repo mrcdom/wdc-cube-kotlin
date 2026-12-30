@@ -5,7 +5,6 @@ import br.com.wdc.framework.domain.criteria.Words
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.repository.DistinctValues
 import java.math.BigDecimal
-import java.time.LocalDate
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,54 +24,19 @@ import org.jooq.impl.DSL
  */
 abstract class PersistenceParityTest(private val database: TestDatabase) {
 
-    private lateinit var dsl: DSLContext
-    private lateinit var catalog: Catalog
-    private val query get() = catalog.titleQuery
+    private lateinit var fixture: CatalogFixture
+    private val dsl: DSLContext get() = fixture.dsl
+    private val query get() = fixture.catalog.titleQuery
 
     @BeforeTest
     fun setUp() {
-        dsl = DSL.using(TransactionAwareConnectionProvider(database.dataSource), database.dialect, database.settings)
-        database.dataSource.connection.use { connection ->
-            FoldedText.migration(connection).steps().forEach { it.work() }
-        }
-        listOf(
-            "DROP TABLE IF EXISTS TITLE",
-            "DROP TABLE IF EXISTS PUBLISHER",
-            "CREATE TABLE PUBLISHER (ID BIGINT PRIMARY KEY, NAME VARCHAR(100))",
-            """CREATE TABLE TITLE (ID BIGINT PRIMARY KEY, NAME VARCHAR(2000), NAME_PT VARCHAR(100), GENRE VARCHAR(30),
-               CITY VARCHAR(60), PRICE NUMERIC(10,2), COPIES INT, RELEASED DATE, PUBLISHER_ID BIGINT)""",
-        ).forEach { dsl.execute(it) }
-        database.dataSource.connection.use { connection ->
-            FoldedText.foldIndex(connection, "IX_TITLE_CITY_FOLD", "TITLE", "CITY").work()
-            FoldedText.wordsIndex(connection, "IX_TITLE_NAME_WORDS", "TITLE", "NAME").work()
-        }
-        catalog = Catalog { dsl }
-
-        publisher(1, "Zélia Books")
-        publisher(2, "Ana Press")
-        publisher(3, "Bruno House")
-        title(1, "Dawn", "", "novel", "São Paulo", "30.50", 5, "2020-03-01", 1)
-        title(2, "The Mirror", "O Espelho", "poetry", "SÃO PAULO", "4.20", 3, "2022-01-10", 2)
-        title(3, "Farmácia São José", null, "novel", "Sorocaba", "12.00", 8, "2017-07-15", 2)
-        title(4, "Foam", "Espuma", "essay", null, "0.10", 1, null, 3)
-        title(5, "Straße", null, "poetry", "São José dos Campos", "5.75", 7, "2018-11-30", null)
-        title(6, "Thor", null, "novel", "Santos", "25.00", null, "2019-05-05", 1)
-    }
-
-    private fun publisher(id: Long, name: String) {
-        dsl.insertInto(PUBLISHER).set(PUBLISHER.ID, id).set(PUBLISHER.NAME, name).execute()
+        fixture = CatalogFixture(database)
     }
 
     private fun title(
         id: Long, name: String, namePt: String?, genre: String, city: String?, price: String, copies: Int?,
         released: String?, publisher: Long?,
-    ) {
-        dsl.insertInto(TITLE)
-            .set(TITLE.ID, id).set(TITLE.NAME, name).set(TITLE.NAME_PT, namePt).set(TITLE.GENRE, genre)
-            .set(TITLE.CITY, city).set(TITLE.PRICE, BigDecimal(price)).set(TITLE.COPIES, copies)
-            .set(TITLE.RELEASED, released?.let(LocalDate::parse)).set(TITLE.PUBLISHER_ID, publisher)
-            .execute()
-    }
+    ) = fixture.title(id, name, namePt, genre, city, price, copies, released, publisher)
 
     private fun names(titles: List<Title>) = titles.map { it.name }
 
