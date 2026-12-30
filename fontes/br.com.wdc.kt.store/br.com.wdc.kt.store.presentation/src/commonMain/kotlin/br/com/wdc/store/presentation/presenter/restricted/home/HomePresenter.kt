@@ -2,6 +2,7 @@ package br.com.wdc.store.presentation.presenter.restricted.home
 
 
 import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -9,7 +10,11 @@ import br.com.wdc.framework.cube.Delivery
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.framework.cube.ScopeSlot
-import br.com.wdc.framework.domain.pagination.Page
+import br.com.wdc.store.api.StoreApi
+import br.com.wdc.store.api.product.ProductListQuery
+import br.com.wdc.store.api.product.ProductQuery
+import br.com.wdc.store.api.product.ProductStructs
+import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
@@ -20,10 +25,6 @@ import br.com.wdc.store.presentation.i18n.errorHomeProductRequired
 import br.com.wdc.store.presentation.i18n.errorHomeReceiptNotFound
 import br.com.wdc.store.presentation.i18n.errorHomeReceiptRequired
 import br.com.wdc.store.presentation.i18n.homeSignOutQuestion
-import br.com.wdc.store.presentation.presenter.fetchProduct
-import br.com.wdc.store.presentation.presenter.fetchProducts
-import br.com.wdc.store.presentation.presenter.fetchPurchases
-import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartManager
@@ -40,8 +41,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         private val NOOP: () -> Unit = {}
 
 
-        /** The most purchases a page of the panel asks for, whatever capacity its view tells. */
-        const val MAX_PAGE_SIZE = 1_000
+        /** The most purchases a page of the panel asks for, whatever capacity its view tells: what a list action answers. */
+        const val MAX_PAGE_SIZE = StoreApi.MAX_ROWS
     }
 
     // :: Public Instance Fields
@@ -71,9 +72,9 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     private val purchasesLoad = delivery<PurchasesPage>(
         failed = { caught -> loadFailed("purchases", caught) },
     ) { shown ->
-        purchases.page = shown.index
-        purchases.totalCount = shown.page.totalItems
-        purchases.purchases = shown.page.items
+        purchases.page = shown.page
+        purchases.totalCount = shown.totalCount
+        purchases.purchases = shown.purchases
     }.complementary()
 
     init {
@@ -159,13 +160,18 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         if (snapshot.userId != app.subject?.id) return
         for ((productId, quantity) in snapshot.quantities) {
             try {
-                cart!!.addProduct(app.fetchProduct(productId), quantity)
-            } catch (_: ProductNotFoundException) {
-                LOG.info("restoreCart: product {} is no longer available", productId)
+                val product = app.actions.run(ProductQuery(productId)).product
+                cart!!.addProduct(ProductInfo.of(product), quantity)
+            } catch (caught: ApiException) {
+                when (caught.error) {
+                    Api.Error.SESSION_EXPIRED -> throw caught
+                    ProductStructs.Error.NOT_FOUND -> LOG.info("restoreCart: product {} is no longer available", productId)
+                    // the cart is a convenience: a product that cannot be read now does not keep the user out of the Home
+                    else -> LOG.warn("restoreCart: product {} could not be read: {}", productId, caught.code)
+                }
             } catch (caught: CancellationException) {
                 throw caught
             } catch (caught: Exception) {
-                if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
                 LOG.warn("restoreCart: product {} could not be read: {}", productId, caught.message)
             }
         }
@@ -285,7 +291,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
     // :: Products panel
 
     private fun loadProducts() {
-        productsLoad.start { app.fetchProducts() }
+        val actions = app.actions
+        productsLoad.start { actions.run(ProductListQuery()).products.map(ProductInfo::of) }
     }
 
     /**
@@ -293,7 +300,7 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
      * still signs the user out.
      */
     private fun loadFailed(what: String, caught: Exception) {
-        if (caught.hasApiError(Api.Error.SESSION_EXPIRED)) throw caught
+        if (caught is ApiException && caught.error == Api.Error.SESSION_EXPIRED) throw caught
         LOG.error("Failed to load {}", what, caught)
     }
 
@@ -325,8 +332,8 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
     }
 
-    /** The page shown, counted from 1, and what the server answered for it. */
-    private class PurchasesPage(val index: Int, val page: Page<PurchaseInfo>)
+    /** A page of purchases as the panel shows it: the page the server answered, counted from 1, and its purchases. */
+    private class PurchasesPage(val page: Int, val totalCount: Int, val purchases: List<PurchaseInfo>)
 
     /** The client's time zone changed: the purchases' days are made in it, so the page shown is read again. */
     internal fun timeZoneChanged() = loadPurchases()
@@ -340,12 +347,13 @@ class HomePresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         val asked = purchases.page
         val pageSize = purchases.pageSize
         val zone = app.timeZone
+        val actions = app.actions
         purchasesLoad.start {
             // the panel and the action count from 1, as a person does. A page past the last one (the view capacity
             // changed, or purchases went) comes back as the last one, and with no purchase at all as the first: the
-            // page shown is the one answered
-            val page = app.fetchPurchases(asked, pageSize, zone)
-            PurchasesPage(page.page + 1, page)
+            // page shown is the one answered, each purchase's day the one it was in the client's time zone
+            val answer = actions.run(PurchasesPageQuery(asked, pageSize)).page
+            PurchasesPage(answer.page, answer.totalItems, answer.items.map { PurchaseInfo.of(it, zone) })
         }
     }
 }

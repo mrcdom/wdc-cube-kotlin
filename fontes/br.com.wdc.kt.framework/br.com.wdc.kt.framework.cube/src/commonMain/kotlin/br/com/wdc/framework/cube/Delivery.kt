@@ -9,7 +9,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
 /**
  * A call that runs off the turn of the actions — a load from the server — and whose answer comes back in a turn of its
  * own, to the presenter that started it. Made by the presenter ([AbstractPresenter.delivery]), once, in a field,
- * and started as often as the screen needs: `purchasesLoad.start { app.fetchPurchases(page, size) }`.
+ * and started as often as the screen needs: `purchasesLoad.start { actions.run(PurchasesPageQuery(page, size)) }`.
  *
  * While the call runs, the screen keeps answering: the other actions, Back, another start. The answer is applied as
  * an action is — guarded, one at a time with the others ([CubeApplication.runAction]), the address republished — and

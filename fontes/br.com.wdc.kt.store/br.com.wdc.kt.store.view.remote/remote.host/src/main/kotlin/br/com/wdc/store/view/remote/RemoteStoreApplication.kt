@@ -8,7 +8,6 @@ import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.impl.StoreCaller
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
-import br.com.wdc.store.presentation.presenter.signOutIfChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,20 +71,21 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
 
     /**
      * The sessions of [userId] were ended: if that is the user here, and their session no longer stands, the user is
-     * forgotten and the page goes to the login, saying the session expired ([signOutIfChanged]). As an action of this
-     * application, after the one in progress — a sign-in that started before the change is checked once it ends. The
-     * browser sees it at the registry's next flush.
+     * forgotten and the page goes to the login, saying the session expired (the root presenter's
+     * [signOutIfChanged][br.com.wdc.store.presentation.presenter.RootPresenter.signOutIfChanged]). As an action of
+     * this application, after the one in progress — a sign-in that started before the change is checked once it ends.
+     * The browser sees it at the registry's next flush.
      *
      * The notice names a user, not a moment, and may arrive late (another instance's link that was down; on
      * PostgreSQL, this instance's own notice coming back): a page signed in after the change has a session of its
      * own, which still stands, and stays signed in.
      */
     fun signOutUser(userId: Long): Job = launchNavigation {
-        if (subject?.id == userId) signOutIfChanged()
+        if (subject?.id == userId) rootPresenter?.signOutIfChanged()
     }
 
     /** Signs the user out unless their session still stands: for when a notice that their sessions ended may have been missed. */
-    fun signOutUserIfChanged(): Job = launchNavigation { signOutIfChanged() }
+    fun signOutUserIfChanged(): Job = launchNavigation { rootPresenter?.signOutIfChanged() }
 
     /**
      * The page is gone for good, once: its loads stop, and [StoreApplication.release] ends its session on the server,

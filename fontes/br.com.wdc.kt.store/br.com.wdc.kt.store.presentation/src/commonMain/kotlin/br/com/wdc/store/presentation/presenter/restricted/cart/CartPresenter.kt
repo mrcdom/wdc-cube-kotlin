@@ -9,6 +9,7 @@ import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.AlertSeverity
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
+import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.i18n.Message
@@ -20,8 +21,6 @@ import br.com.wdc.store.presentation.i18n.errorCartQuantityAboveMaximum
 import br.com.wdc.store.presentation.i18n.errorCartQuantityBelowOne
 import br.com.wdc.store.presentation.i18n.errorCartQuantityMalformed
 import br.com.wdc.store.presentation.i18n.errorDatabaseOffline
-import br.com.wdc.store.presentation.presenter.fetchPrices
-import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptKeys
 import kotlin.math.roundToLong
@@ -183,10 +182,12 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
 
         val shown = cents(scope.total)
+        // what each product costs now, by product id: a product that no longer exists is not in the answer
         val prices = try {
-            app.fetchPrices(cart.getCartItems().map { it.id })
+            val productIds = cart.getCartItems().map { it.id }.distinct()
+            app.actions.run(ProductPricesQuery(productIds)).prices.associate { it.productId to it.price }
         } catch (caught: ApiException) {
-            if (!caught.hasApiError(Api.Error.UNAVAILABLE)) throw caught
+            if (caught.error != Api.Error.UNAVAILABLE) throw caught
             alertDatabaseOffline()
             LOG.error("onBuy.alertDatabaseOffline: {}", scope.error?.message, caught)
             return
@@ -205,7 +206,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
         }
 
         val purchaseId = try {
-            cart.commit(app)
+            cart.commit(app.actions)
         } catch (caught: ApiException) {
             when (caught.error) {
                 PurchaseStructs.Error.INVALID_ITEM -> {

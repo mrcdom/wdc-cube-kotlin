@@ -22,6 +22,9 @@ import br.com.wdc.store.api.session.IntentKeyQuery
  */
 object StoreApi {
 
+    /** The most rows a list action answers: the cap the server's reads have (its `RowCap.MAX_ROWS`). */
+    const val MAX_ROWS: Int = 1000
+
     /** Every action, for the server to serve and to check it does each: the Store's, then the session's ([SessionApi]). */
     val ALL: List<ActionContract<*, *, *>> = listOf(
         ProductListQuery.Contract,

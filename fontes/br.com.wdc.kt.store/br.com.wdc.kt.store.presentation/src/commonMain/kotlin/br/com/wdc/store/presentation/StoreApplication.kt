@@ -10,14 +10,14 @@ import br.com.wdc.framework.cube.session.SessionApplication
 import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Dialogs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
+import br.com.wdc.store.api.session.IntentKeyQuery
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.store.presentation.i18n.errorUnexpected
 import br.com.wdc.store.presentation.i18n.errorUnexpectedWithCause
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.RootScope
-import br.com.wdc.store.presentation.presenter.hasApiError
-import br.com.wdc.store.presentation.presenter.readIntentSignKey
+import br.com.wdc.store.presentation.presenter.RootPresenter
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.presentation.presenter.open.login.structs.Subject
@@ -94,6 +94,14 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      */
     val rootScope = RootScope()
 
+    /** The presenter of the page frame, which every navigation goes through; `null` before the first one made it. */
+    val rootPresenter: RootPresenter?
+        get() {
+            var root: RootPresenter? = null
+            forEachPresenter { if (it is RootPresenter) root = it }
+            return root
+        }
+
     /** The confirmations and alerts the presenters ask for, one at a time over the screen. */
     val dialogs = Dialogs<Message>(this) { rootScope.dialog = it }
 
@@ -105,7 +113,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      * ([sessionLost]).
      */
     override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
-        if (e.hasApiError(Api.Error.SESSION_EXPIRED) && subject == null) {
+        if (e is ApiException && e.error == Api.Error.SESSION_EXPIRED && subject == null) {
             logger.info("{}: the session was lost", message)
             return
         }
@@ -194,7 +202,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
     // :: Session
 
     /**
-     * The key that signs this client's addresses for its user ([readIntentSignKey]); `null` without a user, in a
+     * The key that signs this client's addresses for its user ([IntentKeyQuery]); `null` without a user, in a
      * client that signs none ([signsItsAddresses]), or when it could not be read: the client then signs with its
      * anonymous key.
      */
@@ -231,7 +239,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
         }
         if (signsItsAddresses) {
             intentSignKey = try {
-                readIntentSignKey()
+                actions.run(IntentKeyQuery()).key.key
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

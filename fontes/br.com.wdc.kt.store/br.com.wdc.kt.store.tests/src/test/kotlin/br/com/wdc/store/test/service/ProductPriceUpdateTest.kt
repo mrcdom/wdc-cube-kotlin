@@ -15,10 +15,8 @@ import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -87,7 +85,7 @@ class ProductPriceUpdateTest {
 
     @Test
     fun aPriceOutOfRange_isRefused_andLeavesThePrice() {
-        // NaN and the infinities cannot be written as JSON: no request carries them (the test of the valid prices covers them)
+        // NaN and the infinities cannot be written as JSON: no request carries them (the implementation's test of the valid prices covers them)
         for (price in listOf(0.0, -0.01, 1_000_000.01, 19.999)) {
             assertSame(
                 ProductStructs.Error.INVALID_PRICE, errorOf(admin, ProductPriceUpdate(DBReset.WILSON_BALL_ID, price)),
@@ -100,14 +98,5 @@ class ProductPriceUpdateTest {
     @Test
     fun aProductThatDoesNotExist_isNotFound_forAnAdmin() {
         assertSame(ProductStructs.Error.NOT_FOUND, errorOf(admin, ProductPriceUpdate(987_654L, 10.0)))
-    }
-
-    @Test
-    fun theValidPrices_areMoreThanZero_atMostAMillion_inWholeCents() {
-        for (price in listOf(0.01, 0.29, 19.99, 45.3, 100.0, 999_999.99, 1_000_000.0)) assertTrue(ProductPriceUpdate.isValid(price), "$price")
-        // a fraction of a cent, however small, is refused: no tolerance lets it through
-        for (price in listOf(0.0, 0.001, 19.995, 1.0000001, 19.990000001, 1_000_000.01, Double.NaN, Double.NEGATIVE_INFINITY)) {
-            assertFalse(ProductPriceUpdate.isValid(price), "$price")
-        }
     }
 }

@@ -19,8 +19,12 @@ interface ProductRepository : Repository<Product, ProductCriteria, Long> {
     override suspend fun fetchById(id: Long, projection: Product?): Product? =
         fetch(ProductCriteria().withProductId(id).withProjection(projection ?: ownFieldsProjection()), 0, 1).firstOrNull()
 
-    /** The product image, or `null` if it has none. A nonexistent product is an error. */
-    suspend fun fetchImage(productId: Long): ByteArray?
+    /**
+     * The product's image, or `null` if it has none; with [size], scaled to that many pixels on its longer side (one
+     * already within it as it is), from 1. A nonexistent product is an error. The repository keeps what it read, the
+     * original and each size, until the image changes.
+     */
+    suspend fun fetchImage(productId: Long, size: Int? = null): ByteArray?
 
     suspend fun updateImage(productId: Long, image: ByteArray): Boolean
 

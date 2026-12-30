@@ -14,9 +14,7 @@ import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.i18n.errorSigninTooMany
 import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
 import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
-import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
-import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -92,7 +90,8 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
         scope.error = null
 
         val signedIn = try {
-            app.signIn(userName = userName ?: "", password = password)
+            // `null` when the user or the password is wrong
+            app.session.signIn(userName ?: "", password)
         } catch (caught: CancellationException) {
             scope.loading = false
             throw caught
@@ -102,10 +101,10 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             throw caught
         } catch (caught: Exception) {
             scope.loading = false
-            when {
-                caught.hasApiError(Api.Error.UNAVAILABLE) -> alertDatabaseIsOffline()
-                caught.hasApiError(Api.Error.TOO_MANY_REQUESTS) ->
-                    alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
+            when ((caught as? ApiException)?.error) {
+                Api.Error.UNAVAILABLE -> alertDatabaseIsOffline()
+                // the seconds to wait come with the refusal
+                Api.Error.TOO_MANY_REQUESTS -> alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
                 else -> {
                     LOG.error("onEnter", caught)
                     alertConnectionError(caught)

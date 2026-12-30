@@ -112,7 +112,7 @@ class CheckoutTransactionTest {
             // the screen refuses a quantity below one; the cart itself keeps to its range whoever asks
             modifyProductQuantity(DBReset.FLASH_DRIVE_2GB_ID, 0)
         }
-        val purchaseId = cart.commit(jdoe())
+        val purchaseId = cart.commit(jdoe().actions)
 
         val amounts = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchaseId)).map { it.amount }
         assertEquals(listOf(1, 1), amounts)
@@ -124,7 +124,7 @@ class CheckoutTransactionTest {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
             addProduct(product(DBReset.FLASH_DRIVE_2GB_ID, 16.25), 3)
         }
-        val purchaseId = cart.commit(jdoe())
+        val purchaseId = cart.commit(jdoe().actions)
 
         assertNotNull(purchaseId)
         assertEquals(DBReset.JOHN_DOE_ID, env.purchaseRepo.fetchById(purchaseId!!)!!.userId)
@@ -137,7 +137,7 @@ class CheckoutTransactionTest {
         val cart = aCart()
 
         withACheckoutThatFailsAfterItsWrites {
-            assertThrows(ApiException::class.java) { runBlocking { cart.commit(jdoe()) } }
+            assertThrows(ApiException::class.java) { runBlocking { cart.commit(jdoe().actions) } }
                 .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
         }
 
@@ -153,7 +153,7 @@ class CheckoutTransactionTest {
         StoreTransactions.BEAN.set(NoTransactions)
         try {
             withACheckoutThatFailsAfterItsWrites {
-                assertThrows(ApiException::class.java) { runBlocking { aCart().commit(jdoe()) } }
+                assertThrows(ApiException::class.java) { runBlocking { aCart().commit(jdoe().actions) } }
                     .also { assertSame(Api.Error.INTERNAL, it.error, "a failure the action does not declare is the server's") }
             }
         } finally {
@@ -214,11 +214,11 @@ class CheckoutTransactionTest {
         }
         val cart = aCart()
 
-        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app) } }
+        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app.actions) } }
         assertEquals(3, purchases(), "the server made the purchase")
         assertEquals(2, cart.getSize(), "the cart, told of a failure, is still full")
 
-        val purchaseId = cart.commit(app)
+        val purchaseId = cart.commit(app.actions)
         assertEquals(3, purchases(), "tried again: the purchase it made, not another")
         assertEquals(5, items())
         assertEquals(DBReset.JOHN_DOE_ID, env.purchaseRepo.fetchById(purchaseId)!!.userId)
@@ -242,10 +242,10 @@ class CheckoutTransactionTest {
             }
         }
         val cart = aCart()
-        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app) } }
+        assertThrows(OfflineException::class.java) { runBlocking { cart.commit(app.actions) } }
 
         cart.addProduct(product(DBReset.WILSON_BALL_ID, 45.30), 1)
-        cart.commit(app)
+        cart.commit(app.actions)
         assertEquals(4, purchases(), "the changed cart was bought too")
     }
 

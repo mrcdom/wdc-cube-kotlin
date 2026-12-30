@@ -1,11 +1,11 @@
-package br.com.wdc.store.test
+package br.com.wdc.framework.commons.serialization
 
-import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-class JsonStreamWriterTest {
+/** Writing the structure of a document: objects, arrays, their nesting and their names. */
+class JsonStreamWriterStructureTest {
 
     // ── Empty structures ──
 
@@ -23,77 +23,6 @@ class JsonStreamWriterTest {
         assertEquals("[]", w.result())
     }
 
-    // ── Primitive values at root ──
-
-    @Test
-    fun stringValueAtRoot() {
-        val w = JsonStreamWriter()
-        w.value("hello")
-        assertEquals("\"hello\"", w.result())
-    }
-
-    @Test
-    fun booleanTrueAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(true)
-        assertEquals("true", w.result())
-    }
-
-    @Test
-    fun booleanFalseAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(false)
-        assertEquals("false", w.result())
-    }
-
-    @Test
-    fun nullValueAtRoot() {
-        val w = JsonStreamWriter()
-        w.nullValue()
-        assertEquals("null", w.result())
-    }
-
-    @Test
-    fun longValueAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(42L)
-        assertEquals("42", w.result())
-    }
-
-    @Test
-    fun doubleValueAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(3.14)
-        assertEquals("3.14", w.result())
-    }
-
-    @Test
-    fun numberValueAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(99 as Number)
-        assertEquals("99", w.result())
-    }
-
-    @Test
-    fun nullNumberAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(null as Number?)
-        assertEquals("null", w.result())
-    }
-
-    @Test
-    fun nullStringAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(null as String?)
-        assertEquals("null", w.result())
-    }
-
-    @Test
-    fun nullByteArrayAtRoot() {
-        val w = JsonStreamWriter()
-        w.value(null as ByteArray?)
-        assertEquals("null", w.result())
-    }
 
     // ── Object with properties ──
 
@@ -127,6 +56,7 @@ class JsonStreamWriterTest {
         assertEquals("""{"x":null,"y":null}""", w.result())
     }
 
+
     // ── name(id, name) ──
 
     @Test
@@ -156,6 +86,7 @@ class JsonStreamWriterTest {
         assertEquals("""{"7":true}""", w.result())
     }
 
+
     // ── Array with elements ──
 
     @Test
@@ -181,6 +112,7 @@ class JsonStreamWriterTest {
             .endArray()
         assertEquals("""["hello",42,true,null,3.14]""", w.result())
     }
+
 
     // ── Nested structures ──
 
@@ -243,137 +175,6 @@ class JsonStreamWriterTest {
         assertEquals("""{"emptyObj":{},"emptyArr":[]}""", w.result())
     }
 
-    // ── String escaping ──
-
-    @Test
-    fun stringWithQuotes() {
-        val w = JsonStreamWriter()
-        w.value("say \"hello\"")
-        assertEquals(""""say \"hello\""""", w.result())
-    }
-
-    @Test
-    fun stringWithBackslash() {
-        val w = JsonStreamWriter()
-        w.value("path\\to\\file")
-        assertEquals(""""path\\to\\file"""", w.result())
-    }
-
-    @Test
-    fun stringWithNewlineAndTab() {
-        val w = JsonStreamWriter()
-        w.value("line1\nline2\ttab")
-        assertEquals(""""line1\nline2\ttab"""", w.result())
-    }
-
-    @Test
-    fun stringWithCarriageReturn() {
-        val w = JsonStreamWriter()
-        w.value("cr\r")
-        assertEquals(""""cr\r"""", w.result())
-    }
-
-    @Test
-    fun stringWithBackspace() {
-        val w = JsonStreamWriter()
-        w.value("bs\b")
-        assertEquals(""""bs\b"""", w.result())
-    }
-
-    @Test
-    fun stringWithFormFeed() {
-        val w = JsonStreamWriter()
-        w.value("ff\u000C")
-        assertEquals(""""ff\f"""", w.result())
-    }
-
-    @Test
-    fun stringWithControlCharacters() {
-        val w = JsonStreamWriter()
-        w.value("ctrl\u0001\u001F")
-        assertEquals(""""ctrl\u0001\u001f"""", w.result())
-    }
-
-    @Test
-    fun emptyString() {
-        val w = JsonStreamWriter()
-        w.value("")
-        assertEquals("\"\"", w.result())
-    }
-
-    @Test
-    fun stringWithUnicode() {
-        val w = JsonStreamWriter()
-        w.value("café ☕ 日本語")
-        assertEquals("\"café ☕ 日本語\"", w.result())
-    }
-
-    // ── ByteArray / Base64 ──
-
-    @Test
-    fun byteArrayBase64() {
-        val w = JsonStreamWriter()
-        w.value("Hello".encodeToByteArray())
-        assertEquals("\"SGVsbG8=\"", w.result())
-    }
-
-    @Test
-    fun emptyByteArrayBase64() {
-        val w = JsonStreamWriter()
-        w.value(ByteArray(0))
-        assertEquals("\"\"", w.result())
-    }
-
-    @Test
-    fun singleByteBase64() {
-        val w = JsonStreamWriter()
-        w.value(byteArrayOf(0x41)) // 'A'
-        assertEquals("\"QQ==\"", w.result())
-    }
-
-    @Test
-    fun twoBytesBase64() {
-        val w = JsonStreamWriter()
-        w.value(byteArrayOf(0x41, 0x42)) // 'AB'
-        assertEquals("\"QUI=\"", w.result())
-    }
-
-    @Test
-    fun threeBytesBase64NoPadding() {
-        val w = JsonStreamWriter()
-        w.value(byteArrayOf(0x41, 0x42, 0x43)) // 'ABC'
-        assertEquals("\"QUJD\"", w.result())
-    }
-
-    // ── Double edge cases ──
-
-    @Test
-    fun doubleZero() {
-        val w = JsonStreamWriter()
-        w.value(0.0)
-        assertEquals("0.0", w.result())
-    }
-
-    @Test
-    fun negativeDouble() {
-        val w = JsonStreamWriter()
-        w.value(-1.5)
-        assertEquals("-1.5", w.result())
-    }
-
-    @Test
-    fun longMaxValue() {
-        val w = JsonStreamWriter()
-        w.value(Long.MAX_VALUE)
-        assertEquals("9223372036854775807", w.result())
-    }
-
-    @Test
-    fun longMinValue() {
-        val w = JsonStreamWriter()
-        w.value(Long.MIN_VALUE)
-        assertEquals("-9223372036854775808", w.result())
-    }
 
     // ── Error: value without name in object ──
 
@@ -385,6 +186,7 @@ class JsonStreamWriterTest {
             w.value("oops")
         }
     }
+
 
     // ── Scope stack growth ──
 
@@ -400,6 +202,7 @@ class JsonStreamWriterTest {
         assertTrue(result.endsWith("]".repeat(depth)))
         assertTrue(result.contains("1"))
     }
+
 
     // ── Complex realistic structure ──
 
@@ -433,30 +236,5 @@ class JsonStreamWriterTest {
         w.value(1 as Number).value(2.5 as Number).value(null as Number?)
         w.endArray().name("count").value(3L as Number).endObject()
         assertEquals("""{"list":[1,2.5,null],"count":3}""", w.result())
-    }
-
-    // ── What JSON cannot hold is refused ──
-
-    @Test
-    fun numbersJsonCannotHold_areRefused() {
-        for (n in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
-            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(n) }
-            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(n as Number) }
-        }
-        assertThrows<IllegalArgumentException> { JsonStreamWriter().value(Float.NaN as Number) }
-    }
-
-    @Test
-    fun halfOfASurrogatePair_isRefused() {
-        for (text in listOf("\uD800", "a\uDC00", "\uD83Dx", "x\uDE00\uD83D")) {
-            assertThrows<IllegalArgumentException> { JsonStreamWriter().value(text) }
-        }
-    }
-
-    @Test
-    fun anEmoji_goesAndComesBack() {
-        val w = JsonStreamWriter()
-        w.value("a\uD83D\uDE00b")
-        assertEquals("a\uD83D\uDE00b", br.com.wdc.framework.commons.serialization.JsonStreamReader(w.result()).nextString())
     }
 }

@@ -3,7 +3,7 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.api.security.ScramVerifier
-import br.com.wdc.store.domain.security.respond
+import br.com.wdc.store.test.util.respond
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse

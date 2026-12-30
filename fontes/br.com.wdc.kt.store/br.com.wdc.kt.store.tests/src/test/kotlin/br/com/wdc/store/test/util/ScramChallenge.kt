@@ -1,4 +1,4 @@
-package br.com.wdc.store.domain.security
+package br.com.wdc.store.test.util
 
 import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.domain.security.ChallengeResult

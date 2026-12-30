@@ -17,7 +17,7 @@ import br.com.wdc.framework.api.session.SignInChallenge
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.ChallengeResult
 import br.com.wdc.store.domain.StoreConfig
-import br.com.wdc.store.domain.security.respond
+import br.com.wdc.store.test.util.respond
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER

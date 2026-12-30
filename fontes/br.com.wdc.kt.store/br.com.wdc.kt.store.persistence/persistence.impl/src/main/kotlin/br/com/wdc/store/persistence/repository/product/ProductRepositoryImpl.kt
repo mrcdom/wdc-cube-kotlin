@@ -94,12 +94,37 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         )
     }
 
-    override suspend fun fetchImage(productId: Long): ByteArray? {
+    /**
+     * Outside a transaction, what was read is kept in [ProductImageCache], and read from it the next time: the original
+     * once, and each size it was resized to. Inside one, the database alone: the transaction may have written the
+     * image itself, and the cache keeps only what was committed. A product with no image is not kept: it is read again.
+     */
+    override suspend fun fetchImage(productId: Long, size: Int?): ByteArray? {
+        if (size != null && size < 1) throw InvalidRequestException("An image is resized to 1 pixel or more, not $size")
+        if (inTransaction()) {
+            val original = readImage(productId) ?: return null
+            return if (size == null) original else ProductImageScaling.scaled(original, size)
+        }
+
+        ProductImageCache[productId, size]?.let { return it }
+        // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
+        val generation = ProductImageCache.generation()
+        val original = ProductImageCache[productId]
+            ?: readImage(productId)?.also { ProductImageCache.put(productId, null, it, generation) }
+            ?: return null
+        if (size == null) return original
+        return ProductImageScaling.scaled(original, size).also { ProductImageCache.put(productId, size, it, generation) }
+    }
+
+    /** The image as the database has it; [NotFoundException] when there is no such product. */
+    private suspend fun readImage(productId: Long): ByteArray? {
         val projection = Product().apply { id = 0L; image = ByteArray(0) }
         val product = QUERY.fetchOne(projection) { t, q -> q.where(t.ID.eq(productId)) }
             ?: throw NotFoundException("Product not found: $productId")
         return product.image
     }
+
+    private suspend fun inTransaction(): Boolean = StoreTransactions.BEAN.getOrNull()?.supports { it.isActive() } ?: false
 
     /** An empty [image] is no image: the column goes back to `NULL`, and [fetchImage] answers `null`. */
     override suspend fun updateImage(productId: Long, image: ByteArray): Boolean {

@@ -69,7 +69,7 @@ object ProductApiImpls {
     }
 
     /** A product's new price, for the roles that may change it. */
-    private class ProductPriceUpdateImpl(context: ApiContext<StoreCaller>) : ApiCall<ProductPriceUpdate, ProductItem> {
+    internal class ProductPriceUpdateImpl(context: ApiContext<StoreCaller>) : ApiCall<ProductPriceUpdate, ProductItem> {
 
         init {
             context.requireRole(ProductPriceUpdate.ROLES)
@@ -78,7 +78,7 @@ object ProductApiImpls {
         private val products by lazy { ProductRepository.BEAN.get() }
 
         override suspend fun run(action: ProductPriceUpdate): ProductItem {
-            if (!ProductPriceUpdate.isValid(action.price)) throw ApiException(ProductStructs.Error.INVALID_PRICE)
+            if (!isValid(action.price)) throw ApiException(ProductStructs.Error.INVALID_PRICE)
             val changed = products.update(
                 Product().apply { id = action.productId; price = action.price },
                 null,
@@ -87,13 +87,23 @@ object ProductApiImpls {
             if (!changed) throw ApiException(ProductStructs.Error.NOT_FOUND)
             return products.itemOf(action.productId)
         }
+
+        companion object {
+            /** Whether [price] may be a product's: more than zero, at most [ProductPriceUpdate.MAX_PRICE], in whole cents. */
+            fun isValid(price: Double): Boolean {
+                if (!price.isFinite() || price <= 0.0 || price > ProductPriceUpdate.MAX_PRICE) return false
+                // whole cents exactly: the price is the double nearest to some number of cents over 100, which is the
+                // double a text such as "0.29" reads as, and no fraction of a cent is let through by a tolerance
+                return kotlin.math.round(price * 100) / 100 == price
+            }
+        }
     }
 
     /**
      * A product's new image, for the roles that may change it, reporting each step: the image is judged by its bytes,
      * never by a name or a type the client gives.
      */
-    private class ProductImageUpdateImpl(private val context: ApiContext<StoreCaller>) :
+    internal class ProductImageUpdateImpl(private val context: ApiContext<StoreCaller>) :
         ApiCall<ProductImageUpdate, Unit> {
 
         init {
@@ -105,9 +115,22 @@ object ProductApiImpls {
         override suspend fun run(action: ProductImageUpdate) {
             val progress = context.progress(action)
             progress.report(ProductImageUpdate.Step.CHECKING)
-            if (!ProductImageUpdate.isValid(action.image)) throw ApiException(ProductStructs.Error.INVALID_IMAGE)
+            if (!isValid(action.image)) throw ApiException(ProductStructs.Error.INVALID_IMAGE)
             progress.report(ProductImageUpdate.Step.SAVING)
             if (!products.updateImage(action.productId, action.image)) throw ApiException(ProductStructs.Error.NOT_FOUND)
+        }
+
+        companion object {
+            /** Whether [image] may be a product's: at most [ProductImageUpdate.MAX_IMAGE] bytes, and a PNG or a JPEG by its first bytes. */
+            fun isValid(image: ByteArray): Boolean {
+                if (image.size < 4 || image.size > ProductImageUpdate.MAX_IMAGE) return false
+                return isPng(image) || isJpeg(image)
+            }
+
+            private fun isPng(b: ByteArray): Boolean =
+                b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() && b[3] == 'G'.code.toByte()
+
+            private fun isJpeg(b: ByteArray): Boolean = b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
         }
     }
 

@@ -96,14 +96,5 @@ class ProductImageUpdate(val productId: Long, val image: ByteArray) :
         override fun read(request: ActionRequest) = ProductImageUpdate(request[productId], request.body(newImage).image)
 
         override fun outcome(reply: ApiReply<Unit>) = Outcome(reply.timing)
-
-        /** Whether [image] may be a product's: at most [MAX_IMAGE] bytes, and a PNG or a JPEG by its first bytes. */
-        fun isValid(image: ByteArray): Boolean {
-            if (image.size < 4 || image.size > MAX_IMAGE) return false
-            val isPng = image[0] == 0x89.toByte() && image[1] == 'P'.code.toByte() && image[2] == 'N'.code.toByte() &&
-                image[3] == 'G'.code.toByte()
-            val isJpeg = image[0] == 0xFF.toByte() && image[1] == 0xD8.toByte() && image[2] == 0xFF.toByte()
-            return isPng || isJpeg
-        }
     }
 }

@@ -14,6 +14,7 @@ import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.api.CodecFields
+import br.com.wdc.store.api.StoreApi
 
 /**
  * One page of the caller's purchases, from the most recent to the oldest: [page] counted from 1, as a person counts it;
@@ -85,7 +86,8 @@ data class PurchasesPageQuery(val page: Int, val pageSize: Int) : ApiAction<Purc
         answer = answer(PurchasePage),
     ) {
         private val page = query("page", ParamType.INT, "The page, from 1; 1 when absent, the last past it").atLeast(1)
-        private val pageSize = query("pageSize", ParamType.INT, "How many purchases a page has, 1 to 1000; $DEFAULT_PAGE_SIZE when absent").atLeast(1).atMost(1000)
+        private val pageSize = query("pageSize", ParamType.INT, "How many purchases a page has, 1 to ${StoreApi.MAX_ROWS}; $DEFAULT_PAGE_SIZE when absent")
+            .atLeast(1).atMost(StoreApi.MAX_ROWS)
 
         override fun write(request: ActionRequest, action: PurchasesPageQuery) {
             request[page] = action.page

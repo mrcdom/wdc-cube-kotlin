@@ -9,20 +9,14 @@ import br.com.wdc.framework.rest.RestCall
 import br.com.wdc.framework.rest.RestResponse
 import br.com.wdc.framework.rest.openapi.OperationDoc
 import br.com.wdc.store.domain.product.ProductRepository
-import br.com.wdc.store.persistence.repository.product.ProductImageCache
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
-import javax.imageio.ImageIO
 
 /**
  * A product's image, for a page to show: `GET /image/product/{productId}.png`, public. It is not an action: a page
  * points an `<img>` at it, and what an image needs — its own content type, `ETag` and `304`, a size to scale it to
  * (`?size=`, 16 to 1024 pixels on the longer side; a number outside is brought into it, anything else is refused)
- * — is HTTP's, not an action's. What was read, original and scaled, is kept in [ProductImageCache], which the
- * repository clears when the image changes.
+ * — is HTTP's, not an action's. The image comes from the repository ([ProductRepository.fetchImage]), which keeps
+ * what it read, original and scaled, until the image changes.
  *
  * `204` when the product has no image. A failure goes through the API's exception map and has its code, in an
  * [br.com.wdc.framework.api.ApiErrorBody]: `400` (`api.INVALID_INPUT`) when the address names no number or `size`
@@ -65,21 +59,8 @@ internal object ProductImageRoute {
         val size = call.query("size")?.takeIf { it.isNotBlank() }?.let {
             (it.trim().toIntOrNull() ?: throw RequestParameterException("size", "size is not a number")).coerceIn(16, 1024)
         }
-        val cacheKey = if (size != null) "${id}_$size" else "$id"
-
-        // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
-        val generation = ProductImageCache.generation()
-        val resultBytes: ByteArray? = ProductImageCache[cacheKey] ?: try {
-            val originalBytes = ProductImageCache["$id"] ?: repo().fetchImage(id)?.also { bytes ->
-                ProductImageCache.put("$id", bytes, generation)
-            }
-            if (originalBytes != null && size != null) {
-                val resized = resizeImage(originalBytes, size)
-                ProductImageCache.put(cacheKey, resized, generation)
-                resized
-            } else {
-                originalBytes
-            }
+        val resultBytes: ByteArray? = try {
+            repo().fetchImage(id, size)
         } catch (e: NotFoundException) {
             throw e // 404: the product doesn't exist (204 is "no image")
         } catch (e: Exception) {
@@ -102,25 +83,5 @@ internal object ProductImageRoute {
     private fun etagOf(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return "\"" + digest.take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') } + "\""
-    }
-
-    private fun resizeImage(originalBytes: ByteArray, targetSize: Int): ByteArray {
-        val original = ImageIO.read(ByteArrayInputStream(originalBytes))
-            ?: return originalBytes
-        val w = original.width
-        val h = original.height
-        val scale = targetSize.toDouble() / maxOf(w, h)
-        if (scale >= 1.0) return originalBytes
-        val newW = (w * scale).toInt().coerceAtLeast(1)
-        val newH = (h * scale).toInt().coerceAtLeast(1)
-        val resized = BufferedImage(newW, newH, BufferedImage.TYPE_INT_ARGB)
-        val g = resized.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        g.drawImage(original, 0, 0, newW, newH, null)
-        g.dispose()
-        val out = ByteArrayOutputStream()
-        ImageIO.write(resized, "PNG", out)
-        return out.toByteArray()
     }
 }

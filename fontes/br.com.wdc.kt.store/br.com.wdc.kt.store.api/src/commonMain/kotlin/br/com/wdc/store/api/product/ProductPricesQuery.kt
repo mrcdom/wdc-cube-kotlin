@@ -14,10 +14,11 @@ import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.api.CodecFields
+import br.com.wdc.store.api.StoreApi
 
 /**
  * What the products cost now, for a cart to check its total before it buys: a product that is not there left the
- * catalog. At most 1000 at once.
+ * catalog. At most [StoreApi.MAX_ROWS] at once.
  */
 data class ProductPricesQuery(val productIds: List<Long>) : ApiAction<ProductPricesQuery.Outcome> {
     override val contract get() = Contract

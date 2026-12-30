@@ -8,6 +8,7 @@ import br.com.wdc.framework.domain.exception.BusinessException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductCriteria.OrderBy
+import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.scripts.sgbd.DBReset
 import kotlinx.coroutines.runBlocking
@@ -583,16 +584,16 @@ abstract class AbstractProductRepositoryTest {
         repo().insert(keyboard)
         repo().insert(mouse)
         for (id in listOf(keyboard.id!!, mouse.id!!, ball)) {
-            ProductImageCache.put("$id", byteArrayOf(1), ProductImageCache.generation())
+            ProductImageCache.put(id, null, byteArrayOf(1), ProductImageCache.generation())
         }
         val told = mutableListOf<Long?>()
         ProductImageCache.onChanged { told += it }.use {
             assertEquals(2, repo().delete(ProductCriteria().withProductId { it.isIn(keyboard.id!!, mouse.id!!, Long.MAX_VALUE) }))
         }
         assertEquals(setOf<Long?>(keyboard.id, mouse.id), told.toSet())
-        assertNull(ProductImageCache["${keyboard.id}"])
-        assertNull(ProductImageCache["${mouse.id}"])
-        assertNotNull(ProductImageCache["$ball"])
+        assertNull(ProductImageCache[keyboard.id!!])
+        assertNull(ProductImageCache[mouse.id!!])
+        assertNotNull(ProductImageCache[ball])
         assertEquals(4, repo().count(ProductCriteria()))
     }
 
@@ -625,22 +626,60 @@ abstract class AbstractProductRepositoryTest {
 
     @Test
     fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runBlocking {
-        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
-        assertNotNull(ProductImageCache["$coffeeMaker"])
+        ProductImageCache.put(coffeeMaker, null, byteArrayOf(1, 2, 3), ProductImageCache.generation())
+        assertNotNull(ProductImageCache[coffeeMaker])
 
         // outside a transaction too: the refused delete leaves the row, and no image goes from the cache
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().delete(ProductCriteria().withProductId(coffeeMaker)) }
         }
         assertNotNull(repo().fetchById(coffeeMaker, null))
-        assertNotNull(ProductImageCache["$coffeeMaker"])
+        assertNotNull(ProductImageCache[coffeeMaker])
     }
 
     @Test
     fun anImageWrittenToNoProduct_dropsNothingFromTheCache() = runBlocking {
-        ProductImageCache.put("$coffeeMaker", byteArrayOf(1, 2, 3), ProductImageCache.generation())
+        ProductImageCache.put(coffeeMaker, null, byteArrayOf(1, 2, 3), ProductImageCache.generation())
 
         assertFalse(repo().updateImage(Long.MAX_VALUE, byteArrayOf(9)))
-        assertNotNull(ProductImageCache["$coffeeMaker"])
+        assertNotNull(ProductImageCache[coffeeMaker])
+    }
+
+    // :: the image cache
+
+    @Test
+    fun anImageRead_isKept_theOriginalAndEachSize_andTheNextReadIsTheKeptOne() = runBlocking {
+        val original = repo().fetchImage(coffeeMaker)!!
+        assertArrayEquals(original, ProductImageCache[coffeeMaker], "the original, as read")
+        val small = repo().fetchImage(coffeeMaker, 32)!!
+        assertArrayEquals(small, ProductImageCache[coffeeMaker, 32], "and the size asked for, made from it")
+        assertTrue(small.size < original.size, "scaled down")
+
+        // what is kept is what is answered: the database is not read again
+        ProductImageCache.put(coffeeMaker, 32, byteArrayOf(7), ProductImageCache.generation())
+        assertArrayEquals(byteArrayOf(7), repo().fetchImage(coffeeMaker, 32))
+    }
+
+    @Test
+    fun insideATransaction_theImageIsTheDatabases_andIsNotKept() = runBlocking {
+        ProductImageCache.put(ball, null, byteArrayOf(7), ProductImageCache.generation())
+        StoreTransactions.BEAN.get().required {
+            assertNotNull(repo().fetchImage(coffeeMaker))
+            assertFalse(repo().fetchImage(ball).contentEquals(byteArrayOf(7)), "the database's, not the kept one")
+        }
+        assertNull(ProductImageCache[coffeeMaker], "what a transaction read is not kept")
+    }
+
+    @Test
+    fun anImageIsResized_toOnePixelOrMore() {
+        assertThrows(InvalidRequestException::class.java) { runBlocking { repo().fetchImage(coffeeMaker, 0) } }
+    }
+
+    @Test
+    fun aProductWithoutAnImage_isReadAgain_notKept() = runBlocking {
+        assertTrue(repo().updateImage(tape, ByteArray(0)))
+        assertNull(repo().fetchImage(tape, 64))
+        assertNull(ProductImageCache[tape])
+        assertNull(ProductImageCache[tape, 64])
     }
 }
