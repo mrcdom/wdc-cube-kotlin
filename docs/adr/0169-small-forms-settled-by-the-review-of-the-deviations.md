@@ -24,7 +24,7 @@ A review compared each solution of the framework with the other form it could ta
 - **A place is one class, `CubePlace`**: `CubePlace.root(...)`, `child`, `path`, `contains`, and `isUnresolved` for an address that names no declared place. `CubeTreePlace` is gone, and the presenter's factory is internal.
 - **The invoker refuses a call before its registry has started**, with an `IllegalStateException` that says so.
 - **`UnauthenticatedException` is removed.** A session no longer valid is the API's `SESSION_EXPIRED`.
-- **One test contract of the actions, one action per file**, in `framework-api/src/sample`, shared by the tests of `framework-api` and the test fixtures of `framework-api-server`.
+- **One test contract of the actions, one action per file**, in `framework-api-sample`, an unpublished module ([ADR 0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md)), shared by the tests of `framework-api` and the test fixtures of `framework-api-server`.
 - **Every bridge hears Back and Forward through `popstate`.**
 
 ## Consequences

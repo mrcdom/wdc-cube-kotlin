@@ -6,14 +6,12 @@ import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
-import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonField
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.framework.api.CodecFields
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import kotlin.reflect.typeOf
 
@@ -30,27 +28,13 @@ data class SignIn(val credentials: Credentials) : ApiAction<SignIn.Outcome> {
 
     /** The proof of a sign-in. */
     @ApiDoc("A user's answer to the challenge: the proof that they know the password, which itself never leaves the client")
+    @JsonRecord
     data class Credentials(
-        @ApiDoc("Who signs in: the login, as sent to the challenge") val userName: String,
-        @ApiDoc("The SCRAM client proof (Base64)") val proof: String,
-        @ApiDoc("The nonce of the challenge made for `userName`") val nonce: String,
+        @ApiDoc("Who signs in: the login, as sent to the challenge") @JsonField(required = true) val userName: String,
+        @ApiDoc("The SCRAM client proof (Base64)") @JsonField(required = true) val proof: String,
+        @ApiDoc("The nonce of the challenge made for `userName`") @JsonField(required = true) val nonce: String,
     ) {
-        companion object Codec : JsonCodec<Credentials> {
-            override fun write(out: ExtensibleObjectOutput, value: Credentials) {
-                out.beginObject()
-                out.name("userName").value(Codecs.required(value.userName, "userName", WHAT))
-                out.name("proof").value(Codecs.required(value.proof, "proof", WHAT))
-                out.name("nonce").value(Codecs.required(value.nonce, "nonce", WHAT))
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): Credentials {
-                val fields = CodecFields(input, WHAT)
-                return Credentials(fields.requiredString("userName"), fields.requiredString("proof"), fields.requiredString("nonce"))
-            }
-
-            private const val WHAT = "the credentials"
-        }
+        companion object Codec : JsonCodec<Credentials> by SignInCredentialsCodec
     }
 
     companion object Contract : ActionContract<SignIn, SignedIn, Outcome>(

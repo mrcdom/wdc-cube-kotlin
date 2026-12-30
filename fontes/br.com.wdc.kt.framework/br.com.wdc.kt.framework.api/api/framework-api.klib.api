@@ -21,6 +21,24 @@ open annotation class br.com.wdc.framework.api.doc/ApiDoc : kotlin/Annotation { 
         final fun <get-value>(): kotlin/String // br.com.wdc.framework.api.doc/ApiDoc.value.<get-value>|<get-value>(){}[0]
 }
 
+open annotation class br.com.wdc.framework.api/JsonField : kotlin/Annotation { // br.com.wdc.framework.api/JsonField|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // br.com.wdc.framework.api/JsonField.<init>|<init>(kotlin.String;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val name // br.com.wdc.framework.api/JsonField.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.api/JsonField.name.<get-name>|<get-name>(){}[0]
+    final val omitNull // br.com.wdc.framework.api/JsonField.omitNull|{}omitNull[0]
+        final fun <get-omitNull>(): kotlin/Boolean // br.com.wdc.framework.api/JsonField.omitNull.<get-omitNull>|<get-omitNull>(){}[0]
+    final val required // br.com.wdc.framework.api/JsonField.required|{}required[0]
+        final fun <get-required>(): kotlin/Boolean // br.com.wdc.framework.api/JsonField.required.<get-required>|<get-required>(){}[0]
+}
+
+open annotation class br.com.wdc.framework.api/JsonRecord : kotlin/Annotation { // br.com.wdc.framework.api/JsonRecord|null[0]
+    constructor <init>(kotlin/String = ...) // br.com.wdc.framework.api/JsonRecord.<init>|<init>(kotlin.String){}[0]
+
+    final val what // br.com.wdc.framework.api/JsonRecord.what|{}what[0]
+        final fun <get-what>(): kotlin/String // br.com.wdc.framework.api/JsonRecord.what.<get-what>|<get-what>(){}[0]
+}
+
 final enum class br.com.wdc.framework.api/HttpMethod : kotlin/Enum<br.com.wdc.framework.api/HttpMethod> { // br.com.wdc.framework.api/HttpMethod|null[0]
     enum entry DELETE // br.com.wdc.framework.api/HttpMethod.DELETE|null[0]
     enum entry GET // br.com.wdc.framework.api/HttpMethod.GET|null[0]
@@ -742,11 +760,19 @@ final class br.com.wdc.framework.api/ApiTiming { // br.com.wdc.framework.api/Api
 final class br.com.wdc.framework.api/CodecFields { // br.com.wdc.framework.api/CodecFields|null[0]
     constructor <init>(br.com.wdc.framework.commons.serialization/ExtensibleObjectInput, kotlin/String, kotlin.collections/Map<kotlin/String, br.com.wdc.framework.api/JsonCodec<*>> = ...) // br.com.wdc.framework.api/CodecFields.<init>|<init>(br.com.wdc.framework.commons.serialization.ExtensibleObjectInput;kotlin.String;kotlin.collections.Map<kotlin.String,br.com.wdc.framework.api.JsonCodec<*>>){}[0]
 
-    final fun <#A1: kotlin/Any?> nested(kotlin/String): #A1 // br.com.wdc.framework.api/CodecFields.nested|nested(kotlin.String){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any> nested(kotlin/String): #A1 // br.com.wdc.framework.api/CodecFields.nested|nested(kotlin.String){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any> nestedOrNull(kotlin/String): #A1? // br.com.wdc.framework.api/CodecFields.nestedOrNull|nestedOrNull(kotlin.String){0§<kotlin.Any>}[0]
+    final fun <#A1: kotlin/Any?> list(kotlin/String): kotlin.collections/List<#A1> // br.com.wdc.framework.api/CodecFields.list|list(kotlin.String){0§<kotlin.Any?>}[0]
+    final fun boolean(kotlin/String): kotlin/Boolean // br.com.wdc.framework.api/CodecFields.boolean|boolean(kotlin.String){}[0]
+    final fun booleanOrNull(kotlin/String): kotlin/Boolean? // br.com.wdc.framework.api/CodecFields.booleanOrNull|booleanOrNull(kotlin.String){}[0]
     final fun bytes(kotlin/String): kotlin/ByteArray // br.com.wdc.framework.api/CodecFields.bytes|bytes(kotlin.String){}[0]
+    final fun bytesOrNull(kotlin/String): kotlin/ByteArray? // br.com.wdc.framework.api/CodecFields.bytesOrNull|bytesOrNull(kotlin.String){}[0]
     final fun double(kotlin/String): kotlin/Double // br.com.wdc.framework.api/CodecFields.double|double(kotlin.String){}[0]
+    final fun doubleOrNull(kotlin/String): kotlin/Double? // br.com.wdc.framework.api/CodecFields.doubleOrNull|doubleOrNull(kotlin.String){}[0]
     final fun int(kotlin/String): kotlin/Int // br.com.wdc.framework.api/CodecFields.int|int(kotlin.String){}[0]
+    final fun intOrNull(kotlin/String): kotlin/Int? // br.com.wdc.framework.api/CodecFields.intOrNull|intOrNull(kotlin.String){}[0]
     final fun long(kotlin/String): kotlin/Long // br.com.wdc.framework.api/CodecFields.long|long(kotlin.String){}[0]
+    final fun longOrNull(kotlin/String): kotlin/Long? // br.com.wdc.framework.api/CodecFields.longOrNull|longOrNull(kotlin.String){}[0]
     final fun requiredString(kotlin/String): kotlin/String // br.com.wdc.framework.api/CodecFields.requiredString|requiredString(kotlin.String){}[0]
     final fun string(kotlin/String): kotlin/String // br.com.wdc.framework.api/CodecFields.string|string(kotlin.String){}[0]
     final fun stringOrNull(kotlin/String): kotlin/String? // br.com.wdc.framework.api/CodecFields.stringOrNull|stringOrNull(kotlin.String){}[0]
@@ -999,6 +1025,7 @@ final object br.com.wdc.framework.api/Codecs { // br.com.wdc.framework.api/Codec
     final val VOID // br.com.wdc.framework.api/Codecs.VOID|{}VOID[0]
         final fun <get-VOID>(): br.com.wdc.framework.api/JsonCodec<kotlin/Unit> // br.com.wdc.framework.api/Codecs.VOID.<get-VOID>|<get-VOID>(){}[0]
 
+    final fun <#A1: kotlin/Any> listOf(br.com.wdc.framework.api/JsonCodec<#A1>, kotlin/String, kotlin/String): br.com.wdc.framework.api/JsonCodec<kotlin.collections/List<#A1>?> // br.com.wdc.framework.api/Codecs.listOf|listOf(br.com.wdc.framework.api.JsonCodec<0:0>;kotlin.String;kotlin.String){0§<kotlin.Any>}[0]
     final fun <#A1: kotlin/Any> nullable(br.com.wdc.framework.api/JsonCodec<#A1>): br.com.wdc.framework.api/JsonCodec<#A1?> // br.com.wdc.framework.api/Codecs.nullable|nullable(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any>}[0]
     final fun <#A1: kotlin/Any?> listOf(br.com.wdc.framework.api/JsonCodec<#A1>): br.com.wdc.framework.api/JsonCodec<kotlin.collections/List<#A1>> // br.com.wdc.framework.api/Codecs.listOf|listOf(br.com.wdc.framework.api.JsonCodec<0:0>){0§<kotlin.Any?>}[0]
     final fun <#A1: kotlin/Enum<#A1>> enumOf(kotlin/Function1<kotlin/String, #A1>): br.com.wdc.framework.api/JsonCodec<#A1> // br.com.wdc.framework.api/Codecs.enumOf|enumOf(kotlin.Function1<kotlin.String,0:0>){0§<kotlin.Enum<0:0>>}[0]

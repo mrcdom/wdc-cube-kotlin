@@ -5,13 +5,11 @@ import br.com.wdc.framework.api.ActionRequest
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
-import br.com.wdc.framework.api.CodecFields
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
 /**
  * The caller's key for signing the addresses of their web client: one per user, made on the first call and kept. The
@@ -25,16 +23,9 @@ class IntentKeyQuery : ApiAction<IntentKeyQuery.Outcome> {
 
     /** The key. */
     @ApiDoc("The key that signs the addresses of the caller's web client")
+    @JsonRecord(what = "an intent key")
     data class IntentKey(@ApiDoc("The key, the same for the user from the first call on (Base64)") val key: String) {
-        companion object Codec : JsonCodec<IntentKey> {
-            override fun write(out: ExtensibleObjectOutput, value: IntentKey) {
-                out.beginObject()
-                out.name("key").value(value.key)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput) = IntentKey(CodecFields(input, "an intent key").string("key"))
-        }
+        companion object Codec : JsonCodec<IntentKey> by IntentKeyQueryIntentKeyCodec
     }
 
     override fun equals(other: Any?) = other is IntentKeyQuery

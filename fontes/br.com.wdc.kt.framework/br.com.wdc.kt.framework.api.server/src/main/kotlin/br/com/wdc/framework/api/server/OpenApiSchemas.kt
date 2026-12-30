@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server
 
+import br.com.wdc.framework.api.JsonField
 import br.com.wdc.framework.api.doc.ApiDoc
 import java.lang.reflect.Field
 import java.lang.reflect.GenericArrayType
@@ -162,8 +163,9 @@ internal class OpenApiSchemas {
         return chain.flatMap { c -> c.declaredFields.filter { !Modifier.isStatic(it.modifiers) && !Modifier.isTransient(it.modifiers) && !it.isSynthetic } }
     }
 
-    /** The field's name, as its codec writes it. */
-    private fun jsonName(field: Field): String = field.name
+    /** The field's name, as its codec writes it: its [JsonField.name] when it gives one. */
+    private fun jsonName(field: Field): String =
+        field.getAnnotation(JsonField::class.java)?.name?.takeIf { it.isNotBlank() } ?: field.name
 
     private fun scalar(type: Class<*>): Map<String, Any?>? = when (type) {
         String::class.java, Char::class.javaObjectType, Char::class.javaPrimitiveType -> mapOf("type" to "string")

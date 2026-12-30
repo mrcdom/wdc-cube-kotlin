@@ -272,11 +272,19 @@ public final class br/com/wdc/framework/api/ApiTransport$DefaultImpls {
 public final class br/com/wdc/framework/api/CodecFields {
 	public fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;)V
 	public synthetic fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun boolean (Ljava/lang/String;)Z
+	public final fun booleanOrNull (Ljava/lang/String;)Ljava/lang/Boolean;
 	public final fun bytes (Ljava/lang/String;)[B
+	public final fun bytesOrNull (Ljava/lang/String;)[B
 	public final fun double (Ljava/lang/String;)D
+	public final fun doubleOrNull (Ljava/lang/String;)Ljava/lang/Double;
 	public final fun int (Ljava/lang/String;)I
+	public final fun intOrNull (Ljava/lang/String;)Ljava/lang/Integer;
+	public final fun list (Ljava/lang/String;)Ljava/util/List;
 	public final fun long (Ljava/lang/String;)J
+	public final fun longOrNull (Ljava/lang/String;)Ljava/lang/Long;
 	public final fun nested (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun nestedOrNull (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun requiredString (Ljava/lang/String;)Ljava/lang/String;
 	public final fun string (Ljava/lang/String;)Ljava/lang/String;
 	public final fun stringOrNull (Ljava/lang/String;)Ljava/lang/String;
@@ -294,6 +302,7 @@ public final class br/com/wdc/framework/api/Codecs {
 	public final fun getVOID ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun isNull (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
+	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun nullable (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun required (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
@@ -332,6 +341,16 @@ public final class br/com/wdc/framework/api/HttpMethod : java/lang/Enum {
 public abstract interface class br/com/wdc/framework/api/JsonCodec {
 	public abstract fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
 	public abstract fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public abstract interface annotation class br/com/wdc/framework/api/JsonField : java/lang/annotation/Annotation {
+	public abstract fun name ()Ljava/lang/String;
+	public abstract fun omitNull ()Z
+	public abstract fun required ()Z
+}
+
+public abstract interface annotation class br/com/wdc/framework/api/JsonRecord : java/lang/annotation/Annotation {
+	public abstract fun what ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/ParamLocation : java/lang/Enum {

@@ -8,10 +8,9 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.ActionAnswer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.api.JsonCodec
-import br.com.wdc.framework.api.CodecFields
+import br.com.wdc.framework.api.JsonField
+import br.com.wdc.framework.api.JsonRecord
 import kotlin.reflect.typeOf
 
 /**
@@ -26,23 +25,13 @@ data class SignOut(val refreshToken: String?, val persistentToken: String? = nul
 
     /** What a sign-out ends. */
     @ApiDoc("What a sign-out ends: the session of the refresh token, and the persistent sign-in of the persistent token")
+    @JsonRecord(what = "the tokens of a sign-out")
     data class Tokens(
-        @ApiDoc("The refresh token of the session") val refreshToken: String?,
-        @ApiDoc("The persistent token of the sign-in, when the client kept one") val persistentToken: String?,
+        @ApiDoc("The refresh token of the session") @JsonField(omitNull = true) val refreshToken: String?,
+        @ApiDoc("The persistent token of the sign-in, when the client kept one") @JsonField(omitNull = true)
+        val persistentToken: String?,
     ) {
-        companion object Codec : JsonCodec<Tokens> {
-            override fun write(out: ExtensibleObjectOutput, value: Tokens) {
-                out.beginObject()
-                if (value.refreshToken != null) out.name("refreshToken").value(value.refreshToken)
-                if (value.persistentToken != null) out.name("persistentToken").value(value.persistentToken)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): Tokens {
-                val fields = CodecFields(input, "the tokens of a sign-out")
-                return Tokens(fields.stringOrNull("refreshToken"), fields.stringOrNull("persistentToken"))
-            }
-        }
+        companion object Codec : JsonCodec<Tokens> by SignOutTokensCodec
     }
 
     companion object Contract : ActionContract<SignOut, Unit, Outcome>(

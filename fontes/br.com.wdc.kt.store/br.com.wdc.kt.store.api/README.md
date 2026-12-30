@@ -25,7 +25,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 
 A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
 
-`StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
+`StoreApi.ALL` lists them, for the server to serve and to check it does each. Each structure an action sends or answers is a `@JsonRecord`: its codec is generated from its constructor by [`framework-api-processor`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.api.processor/README.md) (KSP, run once on the common code), and its companion hands it out. A field missing or of another kind is `api.INVALID_INPUT`, named by the structure (`@JsonRecord(what = "a line of the checkout")`).
 
 ```kotlin
 // in a presenter of :store-presentation
@@ -39,7 +39,6 @@ Depends on `framework-api` only. The implementations are the server's: [`:store-
 ```
 src/commonMain/kotlin/br/com/wdc/store/api/
 ├── StoreApi.kt                # StoreApi.ALL: every contract; MAX_ROWS, the most rows a list action answers
-├── CodecFields.kt             # The fields of one JSON object, for the codecs
 ├── product/
 │   ├── ProductStructs.kt      # product.NOT_FOUND, INVALID_PRICE, INVALID_IMAGE, ProductItem
 │   ├── ProductListQuery.kt

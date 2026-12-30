@@ -10,12 +10,9 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.framework.api.CodecFields
-import kotlin.io.encoding.Base64
 import kotlin.reflect.typeOf
 
 /**
@@ -56,18 +53,11 @@ class ProductImageUpdate(val productId: Long, val image: ByteArray) :
 
     /** A product's new image. */
     @ApiDoc("A product's new image")
+    @JsonRecord(what = "a new image")
     class NewImage(
         @ApiDoc("A PNG or a JPEG of at most 2 MB (Base64)") val image: ByteArray,
     ) {
-        companion object Codec : JsonCodec<NewImage> {
-            override fun write(out: ExtensibleObjectOutput, value: NewImage) {
-                out.beginObject()
-                out.name("image").value(Base64.encode(value.image))
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): NewImage = NewImage(CodecFields(input, "a new image").bytes("image"))
-        }
+        companion object Codec : JsonCodec<NewImage> by ProductImageUpdateNewImageCodec
     }
 
     companion object Contract : ActionContract<ProductImageUpdate, Unit, Outcome>(

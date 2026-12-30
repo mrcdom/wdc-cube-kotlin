@@ -8,12 +8,10 @@ import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.framework.api.CodecFields
 import br.com.wdc.store.api.product.ProductStructs.ProductItem
 import kotlin.reflect.typeOf
 
@@ -30,19 +28,12 @@ data class ProductPriceUpdate(val productId: Long, val price: Double) : ApiActio
 
     /** A product's new price. */
     @ApiDoc("A product's new price")
+    @JsonRecord(what = "a new price")
     data class NewPrice(
         @ApiDoc("In US dollars: more than zero, at most 1000000, in whole cents", minimum = "0.01", maximum = "1000000")
         val price: Double,
     ) {
-        companion object Codec : JsonCodec<NewPrice> {
-            override fun write(out: ExtensibleObjectOutput, value: NewPrice) {
-                out.beginObject()
-                out.name("price").value(value.price)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): NewPrice = NewPrice(CodecFields(input, "a new price").double("price"))
-        }
+        companion object Codec : JsonCodec<NewPrice> by ProductPriceUpdateNewPriceCodec
     }
 
     companion object Contract : ActionContract<ProductPriceUpdate, ProductItem, Outcome>(

@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.ksp)
 }
 
 kotlin {
@@ -41,11 +42,9 @@ kotlin {
             // the client session (UserSession) renews one call at a time
             implementation(libs.kotlinx.coroutines.core)
         }
-        commonTest {
-            // the shop's orders, the actions the tests call: shared with the tests of framework-api-server
-            kotlin.srcDir("src/sample/kotlin")
-        }
         commonTest.dependencies {
+            // the shop's orders, the actions the tests call: shared with the tests of framework-api-server
+            implementation(project(":framework-api-sample"))
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
@@ -54,4 +53,9 @@ kotlin {
             implementation(libs.junit.jupiter)
         }
     }
+}
+
+dependencies {
+    // the codecs of the session's structures (@JsonRecord), generated into the common code
+    add("kspCommonMainMetadata", project(":framework-api-processor"))
 }

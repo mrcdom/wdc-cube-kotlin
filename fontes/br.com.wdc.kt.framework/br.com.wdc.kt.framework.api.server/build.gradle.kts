@@ -1,12 +1,7 @@
 plugins {
     // the tests' contract (a shop's orders) is shared with the tests of the modules built on this one
     `java-test-fixtures`
-}
-
-// The shop's orders, the actions the tests call, are the ones the tests of framework-api call: one copy, in
-// framework-api's src/sample, compiled into these fixtures too, beside the implementations of the actions
-configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
-    sourceSets.named("testFixtures") { kotlin.srcDir(project(":framework-api").file("src/sample/kotlin")) }
+    alias(libs.plugins.ksp)
 }
 
 dependencies {
@@ -14,6 +9,13 @@ dependencies {
     api(project(":framework-domain"))
     // the tasks run in coroutines of their own, and a copy of a write waits for the first one
     implementation(libs.kotlinx.coroutines.core)
+
+    // the shop's orders, the actions the tests call, are the ones the tests of framework-api call: the fixtures hold
+    // the implementations of those actions
+    testFixturesApi(project(":framework-api-sample"))
+
+    // the codecs of the tests' structures (@JsonRecord)
+    kspTest(project(":framework-api-processor"))
 
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)

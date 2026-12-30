@@ -8,12 +8,10 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.framework.api.CodecFields
 import br.com.wdc.store.api.StoreApi
 
 /**
@@ -28,23 +26,12 @@ data class ProductPricesQuery(val productIds: List<Long>) : ApiAction<ProductPri
 
     /** What one product costs now. */
     @ApiDoc("What one product costs now")
+    @JsonRecord(what = "a product's price")
     data class ProductPrice(
         @ApiDoc("The product") val productId: Long,
         @ApiDoc("What one unit costs now, in US dollars") val price: Double,
     ) {
-        companion object Codec : JsonCodec<ProductPrice> {
-            override fun write(out: ExtensibleObjectOutput, value: ProductPrice) {
-                out.beginObject()
-                out.name("productId").value(value.productId)
-                out.name("price").value(value.price)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): ProductPrice {
-                val fields = CodecFields(input, "a product's price")
-                return ProductPrice(fields.long("productId"), fields.double("price"))
-            }
-        }
+        companion object Codec : JsonCodec<ProductPrice> by ProductPricesQueryProductPriceCodec
     }
 
     companion object Contract : ActionContract<ProductPricesQuery, List<ProductPrice>, Outcome>(

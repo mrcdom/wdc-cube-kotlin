@@ -180,5 +180,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0172](0172-the-client-session-keeps-its-token-and-knows-it-is-closed.md) | The client session keeps its token and knows it is closed | Accepted; amends [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
 | [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md) | One authenticator in the registry, and the session in the transport | Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md) |
 | [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md) | The framework serves the actions, and no REST toolkit | Accepted; amends [0047](0047-the-repositories-are-not-served-over-http.md) |
+| [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) | The structures of the actions get their codecs generated | Accepted; amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

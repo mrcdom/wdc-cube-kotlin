@@ -8,10 +8,9 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.answer
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import kotlin.reflect.typeOf
 
 /** Imports a number of rows, reporting each one done: an action that reports how far it got. */
@@ -22,30 +21,9 @@ data class ItemImport(val rows: Int?) : ApiAction.Reporting<ItemImport.Outcome, 
     data class Outcome(val imported: Long, val timing: ApiTiming)
 
     /** How far it got: [rows] done of [total]. */
+    @JsonRecord(what = "how far an import got")
     data class Done(val rows: Int, val total: Int) {
-        companion object Codec : JsonCodec<Done> {
-            override fun write(out: ExtensibleObjectOutput, value: Done) {
-                out.beginObject()
-                out.name("rows").value(value.rows.toLong())
-                out.name("total").value(value.total.toLong())
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): Done {
-                var rows = 0
-                var total = 0
-                input.beginObject()
-                while (input.hasNext()) {
-                    when (input.nextName()) {
-                        "rows" -> rows = input.nextInt()
-                        "total" -> total = input.nextInt()
-                        else -> input.skipValue()
-                    }
-                }
-                input.endObject()
-                return Done(rows, total)
-            }
-        }
+        companion object Codec : JsonCodec<Done> by ItemImportDoneCodec
     }
 
     companion object Contract : ActionContract<ItemImport, Long, Outcome>(
