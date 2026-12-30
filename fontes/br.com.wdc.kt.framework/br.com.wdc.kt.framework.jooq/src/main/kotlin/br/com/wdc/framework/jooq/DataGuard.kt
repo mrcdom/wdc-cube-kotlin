@@ -8,6 +8,7 @@ import org.jooq.DSLContext
 import org.jooq.DataType
 import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
+import org.jooq.Field
 import org.jooq.Query
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -28,11 +29,13 @@ import kotlin.time.Instant
  *   with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which no reader of the row
  *   could parse back;
  * - a moment or a time of day (`LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime`, `OffsetTime`) is cut at the
- *   fractional digits its column keeps, those its data type declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the
- *   millisecond), or the microsecond when it declares none (a value with no column), before the statement is
- *   written: the database would round it, and round `2026-12-30T23:59:59.7` in a `TIMESTAMP(0)` into the next day,
- *   `9999-12-31T23:59:59.9999999` into the year 10000 and `23:59:59.9999999` into `24:00:00`. The statement binds the
- *   value cut, so it reads back as it was written. The values of a batch are checked, not cut;
+ *   microsecond before the statement is written (PostgreSQL keeps no more, and H2 is given no more): the database
+ *   would round it, and round `9999-12-31T23:59:59.9999999` into the year 10000 and `23:59:59.9999999` into `24:00:00`. The statement binds the
+ *   value cut, so it reads back as it was written. The values of a batch are checked, not cut. The guard cuts no
+ *   value at the digits of a column that keeps fewer (`TIMESTAMP(0)`): a value compared with the column must stay
+ *   whole, or `AT >= 10:00:00.5` would become `AT >= 10:00:00` and find the row of 10:00:00. A value written to such
+ *   a column is cut at its digits where the write is made: [ChangedColumns] and [JsonQuery.insert] do it, and a write
+ *   made by hand passes its value through [cut] with the column;
  * - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a
  *   value, a value already taken) becomes a [ConstraintViolationException]: the request is wrong, not the server.
  */
@@ -59,10 +62,11 @@ class DataGuard : ExecuteListener {
         }
 
         /**
-         * The UTC date-time of [instant], for a `TIMESTAMP` column without time zone: to the microsecond the column
-         * keeps, **cut**, not rounded — the database would round `23:59:59.999999999` of the last day of year 9999 up
-         * into year 10000, which no reader of the row parses back: the row would fail every read of its table. An
-         * instant outside years 1 to 9999 is the request's fault.
+         * The UTC date-time of [instant], for a `TIMESTAMP` column without time zone: to the microsecond, **cut**, not
+         * rounded — the database would round `23:59:59.999999999` of the last day of year 9999 up into year 10000,
+         * which no reader of the row parses back: the row would fail every read of its table. An instant outside years
+         * 1 to 9999 is the request's fault. A column that keeps fewer digits cuts it at them where the write is made
+         * ([cut] with the column).
          */
         fun timestamp(instant: Instant): LocalDateTime {
             val dateTime = try {
@@ -75,9 +79,10 @@ class DataGuard : ExecuteListener {
         }
 
         /**
-         * [dateTime] for a `TIMESTAMP` column, as it is: to the microsecond the column keeps, **cut**, not rounded
-         * (the database would round `9999-12-31T23:59:59.999999999` up into year 10000, which no reader of the row
-         * parses back). A date-time outside years 1 to 9999 is the request's fault.
+         * [dateTime] for a `TIMESTAMP` column, as it is: to the microsecond, **cut**, not rounded (the database would
+         * round `9999-12-31T23:59:59.999999999` up into year 10000, which no reader of the row parses back). A
+         * date-time outside years 1 to 9999 is the request's fault. A column that keeps fewer digits cuts it at them
+         * where the write is made ([cut] with the column).
          */
         fun timestamp(dateTime: LocalDateTime): LocalDateTime {
             requireYears(dateTime)
@@ -86,8 +91,8 @@ class DataGuard : ExecuteListener {
 
         /**
          * [time] for a `TIME` column: to the microsecond, **cut** (the database would round `23:59:59.9999999` up to
-         * `24:00:00`, which is no `LocalTime`). It assumes a column that keeps microseconds (`TIME(6)`); one that
-         * keeps less rounds on its own.
+         * `24:00:00`, which is no `LocalTime`). A column that keeps fewer digits (`TIME(3)`) cuts it at them where the
+         * write is made ([cut] with the column).
          */
         fun time(time: LocalTime): LocalTime = time.truncatedTo(ChronoUnit.MICROS)
 
@@ -142,20 +147,33 @@ class DataGuard : ExecuteListener {
         }
 
         /**
-         * Binds to [query], in place of each moment and time of day it binds, the value cut at what its column keeps
-         * ([digitsOf] its data type); what [renderStart] does before jOOQ writes a statement, and a statement run past
-         * jOOQ (straight JDBC) does by hand.
+         * [value] as [column] keeps it: a moment or a time of day cut at the fractional digits of a second its data type
+         * declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the millisecond; the microsecond when it declares none, and
+         * at most), never rounded; any other value as it is.
+         *
+         * For a value written to the column. The writes the framework makes ([ChangedColumns], [JsonQuery.insert]) cut
+         * their values so; a write made by hand with jOOQ to a column that keeps fewer than six digits passes its value
+         * through it (`.set(VISIT.ARRIVED, DataGuard.cut(at, VISIT.ARRIVED))`), or the database rounds it, and rounds
+         * `23:59:59.7` in a `TIMESTAMP(0)` into the next day. Never for a value compared with the column: the database
+         * compares the column with the whole value, and cut, the value would find a row it should not.
+         */
+        @Suppress("UNCHECKED_CAST")
+        fun <V> cut(value: V, column: Field<*>): V = cut(value, digitsOf(column.dataType)) as V
+
+        /**
+         * Binds to [query], in place of each moment and time of day it binds, the value cut at the microsecond; what
+         * [renderStart] does before jOOQ writes a statement, and a statement run past jOOQ (straight JDBC) does by hand.
          */
         internal fun cut(query: Query) {
             val params = query.params.values.toList()
             for ((i, param) in params.withIndex()) {
                 val value = param.value
-                val cut = cut(value, digitsOf(param.dataType))
+                val cut = cut(value)
                 if (cut != value) query.bind(i + 1, cut)
             }
         }
 
-        /** The microsecond: what a moment's column keeps at most, and what one that declares nothing is cut at. */
+        /** The microsecond: the most of a second the guard keeps, and what it cuts every bound value at. */
         internal const val MICROSECOND_DIGITS = 6
 
         /** The fractional digits of a second that [type] keeps: those it declares, at most six; else six. */

@@ -4,6 +4,7 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -287,6 +288,21 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
         assertTrue(byHand.execute(TITLE_BY_HAND.ID.eq(1L)))
         assertEquals(later, row()[TITLE.RELEASED])
         assertEquals(BERLIN_GAP.plusMinutes(1), row()[TITLE.CATALOGUED])
+    }
+
+    @Test
+    fun aMomentAndATime_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
+        dsl.insertInto(VISIT).set(VISIT.ID, 1L).execute()
+        val lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000)
+        val newBean = Visit(id = 1, arrived = lastSecond, closes = LocalTime.MAX)
+        val columns = ChangedColumns(dsl, VISIT, newBean, null, Visit(arrived = LocalDateTime.MIN, closes = LocalTime.MIN))
+        assertTrue(columns.set(VISIT.ARRIVED, Visit::arrived))
+        assertTrue(columns.set(VISIT.CLOSES, Visit::closes))
+        assertTrue(columns.execute(VISIT.ID.eq(1L)))
+
+        val row = dsl.select(VISIT.ARRIVED, VISIT.CLOSES).from(VISIT).where(VISIT.ID.eq(1L)).fetchOne()!!
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
+        assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
     }
 }
 

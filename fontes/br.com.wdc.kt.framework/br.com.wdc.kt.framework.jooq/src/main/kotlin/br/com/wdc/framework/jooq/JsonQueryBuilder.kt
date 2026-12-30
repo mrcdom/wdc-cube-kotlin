@@ -339,9 +339,10 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
     /**
      * [LocalDateTime] field (TIMESTAMP without time zone): the wall-clock time, with no zone, read and written as it
-     * is to the microsecond. The insert cuts it to the microsecond and refuses a year outside 1 to 9999
-     * ([DataGuard.timestamp]); the JSON is the ISO form (`2026-01-15T09:30:00.000001`; H2's space before the time is
-     * accepted), read back exactly.
+     * is to the microsecond. The insert cuts it to the microsecond, and to the digits of a column that keeps fewer
+     * (`TIMESTAMP(0)`: the second), and refuses a year outside 1 to 9999 ([DataGuard.timestamp], [DataGuard.cut]);
+     * the JSON is the ISO form (`2026-01-15T09:30:00.000001`; H2's space before the time is accepted), read back
+     * exactly.
      */
     fun addLdt(
         fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit,
@@ -365,8 +366,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
     /**
      * [LocalTime] field (TIME): a time of day, with no date and no zone (opening hours). The insert cuts it to the
-     * microsecond ([DataGuard.time]), so a `TIME(6)` column never rounds it up to `24:00:00`; the JSON is the ISO
-     * form (`08:30:00`, `08:30:15.000001`), read back exactly to the microsecond.
+     * microsecond, and to the digits of a column that keeps fewer ([DataGuard.time], [DataGuard.cut]), so the column
+     * never rounds it up to `24:00:00`; the JSON is the ISO form (`08:30:00`, `08:30:15.000001`), read back exactly
+     * to the microsecond.
      */
     fun addTim(
         fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit, column: (T) -> Field<out LocalTime?>,
@@ -785,9 +787,10 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 val column = target.field(name) ?: continue
                 if (values[column] != null) continue
                 values[column] = value?.let {
-                    // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the
-                    // JVM's zone
-                    when (val written = DSL.`val`(field.toColumn(it), column).value) {
+                    // a moment or a time of day cut at the digits the column keeps, never rounded by the database
+                    // (23:59:59.7 into the next day in a TIMESTAMP(0)); a day or a wall-clock time bound as it is
+                    // (Zoneless): jOOQ's own binding passes it through the JVM's zone
+                    when (val written = DataGuard.cut(DSL.`val`(field.toColumn(it), column).value, column)) {
                         is LocalDateTime, is LocalDate -> DSL.`val`(written, Zoneless.of(column))
                         else -> written
                     }

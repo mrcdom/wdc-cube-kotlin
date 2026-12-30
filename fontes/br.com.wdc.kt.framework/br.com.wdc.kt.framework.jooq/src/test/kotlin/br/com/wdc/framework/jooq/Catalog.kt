@@ -25,8 +25,9 @@ import org.jooq.impl.TableImpl
 
 // A small catalog of titles and their publishers, for the persistence a repository relies on (PersistenceParityTest):
 // a translated name, a city to search folded, a genre to group by, a publisher joined on demand; and the dates of a
-// title (DatesTest): its release day, when it entered the catalog (a wall-clock time), the hour of its signing. The
-// tables are written as GenerateJooqSchema writes them: a DATE and a TIMESTAMP bound with no zone (Zoneless).
+// title (DatesTest): its release day, when it entered the catalog (a wall-clock time), the hour of its signing; and the
+// visits to a signing, whose columns keep fewer digits than the microsecond. The tables are written as
+// GenerateJooqSchema writes them: a DATE and a TIMESTAMP bound with no zone (Zoneless).
 
 class TTitle(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
     TableImpl<Record>(alias, null, aliased) {
@@ -89,8 +90,26 @@ class TTitleByHand(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = nu
     override fun `as`(alias: String): TTitleByHand = TTitleByHand(DSL.name(alias), this)
 }
 
+/**
+ * A visit to a title's signing: when the visitor arrived, kept to the second (`TIMESTAMP(0)`), and when the desk
+ * closes, to the millisecond (`TIME(3)`): columns that keep fewer digits than the microsecond, as generated.
+ */
+class TVisit(alias: Name = DSL.name("VISIT"), aliased: Table<Record>? = null) :
+    TableImpl<Record>(alias, null, aliased) {
+    val ID: TableField<Record, Long?> = createField(DSL.name("ID"), SQLDataType.BIGINT.nullable(false), this)
+    val ARRIVED: TableField<Record, LocalDateTime?> =
+        createField(DSL.name("ARRIVED"), SQLDataType.LOCALDATETIME(0), this, "", Zoneless.WallClockBinding())
+    val CLOSES: TableField<Record, LocalTime?> = createField(DSL.name("CLOSES"), SQLDataType.LOCALTIME(3), this)
+
+    override fun getPrimaryKey(): UniqueKey<Record> =
+        Internal.createUniqueKey(this, DSL.name("PK_VISIT"), arrayOf<TableField<Record, *>>(ID), true)
+
+    override fun `as`(alias: String): TVisit = TVisit(DSL.name(alias), this)
+}
+
 val TITLE = TTitle()
 val TITLE_BY_HAND = TTitleByHand()
+val VISIT = TVisit()
 val PUBLISHER = TPublisher()
 
 /** The language a query reads the translated names in. */
@@ -112,6 +131,12 @@ class Title(
     var sameDay: Title? = null,
     /** The publisher's name: a column of a join on demand. */
     var publisherName: String? = null,
+)
+
+class Visit(
+    var id: Long? = null,
+    var arrived: LocalDateTime? = null,
+    var closes: LocalTime? = null,
 )
 
 class TitleCriteria : Criteria {
@@ -193,6 +218,14 @@ class Catalog(private val dsl: () -> DSLContext) {
         .addLdt("catalogued", { it.catalogued }, { b, v -> b.catalogued = v }, { it.CATALOGUED })
         .build()
 
+    /** The visits, whose columns keep fewer digits than the microsecond. */
+    val visitQuery: JsonQuery<Visit, TVisit> = JsonQueryBuilder<Visit, TVisit>()
+        .setAlias("v").setBeanFactory(::Visit).setTableFactory(VISIT::`as`).setDSLContextSupplier(dsl)
+        .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+        .addLdt("arrived", { it.arrived }, { b, v -> b.arrived = v }, { it.ARRIVED })
+        .addTim("closes", { it.closes }, { b, v -> b.closes = v }, { it.CLOSES })
+        .build()
+
     companion object {
         /** A day and its signing hour, the other side of [datedQuery]'s relation. */
         private val dayQuery: JsonQuery<Title, TTitle> = JsonQueryBuilder<Title, TTitle>()
@@ -238,9 +271,11 @@ class CatalogFixture(val database: TestDatabase) {
             FoldedText.migration(connection).steps().forEach { it.work() }
         }
         listOf(
+            "DROP TABLE IF EXISTS VISIT",
             "DROP TABLE IF EXISTS TITLE",
             "DROP TABLE IF EXISTS PUBLISHER",
             "CREATE TABLE PUBLISHER (ID BIGINT PRIMARY KEY, NAME VARCHAR(100))",
+            "CREATE TABLE VISIT (ID BIGINT PRIMARY KEY, ARRIVED TIMESTAMP(0), CLOSES TIME(3))",
             """CREATE TABLE TITLE (ID BIGINT PRIMARY KEY, NAME VARCHAR(2000), NAME_PT VARCHAR(100), GENRE VARCHAR(30),
                CITY VARCHAR(60), PRICE NUMERIC(10,2), COPIES INT, RELEASED DATE, PUBLISHER_ID BIGINT,
                CATALOGUED TIMESTAMP(6), SIGNING TIME(6), STOCKED TIMESTAMP(6))""",

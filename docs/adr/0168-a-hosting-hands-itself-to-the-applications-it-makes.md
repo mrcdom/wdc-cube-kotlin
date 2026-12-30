@@ -14,13 +14,13 @@
 
 - **The factory gets the hosting and the id.** `RemoteHosting<A>(security, make: (hosting: RemoteHosting<A>, id: String) -> A)`, and the hosting calls `make(this, id)`. An application that does not need the hosting writes `{ _, id -> App(id) }`; Kotlin does not adapt a one-argument constructor reference to a two-argument factory.
 - **The support releases.** `RemoteApplicationSupport.release(releaseApp: () -> Unit)`:
-  1. it lets go of the session once (its calls off the turn, the files asked for, the browser's view and the browser). A failure there is logged and still counts as the first release, so the application is released anyway;
+  1. it lets go of the session once (its calls off the turn, the files asked for, the browser's view and the browser), and the session leaves the registry. A failure there is logged and still counts as the first release, so the application is released anyway;
   2. it runs `releaseApp`, which releases the application itself; a failure is logged;
-  3. finally it takes the session out of the registry, since releasing the application's calls may have marked it for a flush again.
+  3. finally it drops the session from the registry once more, since releasing the application may have marked it for a flush again. Both drops touch only this session, never one made again under the same id.
   
   A second call does nothing. An application releases with `override fun release() = remote.release { super.release() }`.
 - **`RemoteHosting.release(app, releaseApp)` is removed**, and the support's `release(): Boolean` is no longer public.
-- **Nothing of a hosting is static.** The server makes its hosting and hands it to what serves the sessions. In the Store, `BusinessContext` builds it from `RemoteStoreApplication.hosting(security)` and gives it to `RemoteUserSessions`; the application keeps it only to attach.
+- **A hosting is an instance the server holds.** `RemoteHosting` keeps nothing static, and the Store already worked this way: `BusinessContext` builds its hosting from `RemoteStoreApplication.hosting(security)` and hands it to `RemoteUserSessions`, and the application keeps it only to attach. The Store's one static on the remote side, `SIGN_OUTS`, is the scope that runs sign-outs on the database; it holds no hosting and no session.
 
 ## Consequences
 

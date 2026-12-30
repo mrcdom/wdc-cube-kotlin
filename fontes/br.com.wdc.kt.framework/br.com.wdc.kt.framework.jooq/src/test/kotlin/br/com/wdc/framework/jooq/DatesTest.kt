@@ -18,7 +18,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jooq.Condition
-import org.jooq.impl.SQLDataType
 import org.jooq.impl.DSL
 
 /**
@@ -275,28 +274,60 @@ abstract class DatesTest(private val database: TestDatabase) {
         assertEquals(gap, latest.single().get("latest", LocalDateTime::class))
     }
 
-    @Test
-    fun aMomentAndATime_areCutAtTheirColumnsDigits_neverRoundedIntoTheNextDay() {
-        // the types a generated TIMESTAMP(0) and TIME(3) column has
-        val at = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0).asConvertedDataType(Zoneless.WallClockBinding()))
-        val closes = DSL.field(DSL.unquotedName("closes"), SQLDataType.LOCALTIME(3))
-        val id = DSL.field(DSL.unquotedName("id"), SQLDataType.BIGINT)
-        val visit = DSL.table(DSL.unquotedName("visit_at"))
-        val guarded = DSL.using(fixture.dsl.configuration().derive(DataGuard()))
-        guarded.dropTableIfExists(visit).execute()
-        guarded.createTable(visit).column(id).column(at).column(closes).execute()
-        try {
-            val lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000)
-            guarded.insertInto(visit).columns(id, at, closes).values(1L, lastSecond, LocalTime.MAX).execute()
+    // :: A column that keeps fewer digits than the microsecond: a write is cut at them, a comparison is not
 
-            val row = guarded.select(at, closes).from(visit).where(id.eq(1L)).fetchOne()!!
-            assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
-            assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
-            // a condition over the column cuts its value the same way, so it finds what was written
-            assertEquals(1, guarded.fetchCount(visit, at.eq(lastSecond)))
-        } finally {
-            guarded.dropTable(visit).execute()
-        }
+    private val guarded by lazy { DSL.using(fixture.dsl.configuration().derive(DataGuard())) }
+
+    /** The last second of 2026-12-30, and seven tenths of it: what a `TIMESTAMP(0)` would round into the next day. */
+    private val lastSecond = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 700_000_000)
+
+    private fun visitRead(id: Long) = guarded.select(VISIT.ARRIVED, VISIT.CLOSES).from(VISIT).where(VISIT.ID.eq(id)).fetchOne()!!
+
+    @Test
+    fun aComparison_isMadeWithTheWholeValue_notCutAtTheColumnsDigits() {
+        val ten = LocalDateTime.of(2026, 12, 30, 10, 0)
+        guarded.insertInto(VISIT).set(VISIT.ID, 1L).set(VISIT.ARRIVED, ten).execute()
+        val halfPast = ten.plusNanos(500_000_000)
+
+        // cut at the second, 10:00:00.5 would be 10:00:00, and each of these would answer the other way
+        assertEquals(0, guarded.fetchCount(VISIT, VISIT.ARRIVED.ge(halfPast)), ">=")
+        assertEquals(1, guarded.fetchCount(VISIT, VISIT.ARRIVED.lt(halfPast)), "<")
+        assertEquals(0, guarded.fetchCount(VISIT, VISIT.ARRIVED.eq(halfPast)), "=")
+        assertEquals(1, guarded.fetchCount(VISIT, VISIT.ARRIVED.ne(halfPast)), "<>")
+        assertEquals(0, guarded.fetchCount(VISIT, VISIT.ARRIVED.`in`(halfPast, ten.plusSeconds(1))), "IN")
+        // through the mapping, as a repository asks it
+        val found = fixture.catalog.visitQuery.fetchToList(null) { t, q -> q.where(t.ARRIVED.ge(halfPast)) }
+        assertEquals(emptyList(), found.map { it.id })
+    }
+
+    @Test
+    fun theMappingsInsert_cutsAMomentAndATimeAtTheirColumnsDigits_neverRoundingIntoTheNextDay() {
+        // on H2, past jOOQ (straight JDBC), with the guard applied by hand
+        val visit = Visit(id = 2, arrived = lastSecond, closes = LocalTime.MAX)
+        assertTrue(Catalog { guarded }.visitQuery.insert(visit))
+
+        val row = visitRead(2)
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
+        assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
+        // the bean reads back what the row holds
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), visit.arrived)
+        assertEquals(LocalTime.of(23, 59, 59, 999_000_000), visit.closes)
+        // what was asked to be written is not what the row holds: a comparison with it does not find the row
+        assertEquals(0, guarded.fetchCount(VISIT, VISIT.ARRIVED.eq(lastSecond)))
+        assertEquals(1, guarded.fetchCount(VISIT, VISIT.ARRIVED.eq(LocalDateTime.of(2026, 12, 30, 23, 59, 59))))
+    }
+
+    @Test
+    fun aWriteByHand_isCutAtTheColumnsDigits_throughDataGuardCut() {
+        guarded.insertInto(VISIT)
+            .set(VISIT.ID, 3L)
+            .set(VISIT.ARRIVED, DataGuard.cut(lastSecond, VISIT.ARRIVED))
+            .set(VISIT.CLOSES, DataGuard.cut(LocalTime.MAX, VISIT.CLOSES))
+            .execute()
+
+        val row = visitRead(3)
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
+        assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
     }
 
     @Test

@@ -33,7 +33,8 @@ import org.jooq.impl.DSL
  * [changed] asks the same of a field no column holds.
  *
  * A value is bound with its column's type, a day or a wall-clock time as it is ([Zoneless]) even when the column was
- * declared with jOOQ's own types; an expression is set apart, by [putExpression], so no value is taken for one. The
+ * declared with jOOQ's own types, and a moment or a time of day cut at the digits its column keeps ([DataGuard.cut]):
+ * `23:59:59.7` set in a `TIMESTAMP(0)` is written `23:59:59`, never rounded into the next day. An expression is set apart, by [putExpression], so no value is taken for one. The
  * statement goes through the `DSLContext`'s listeners like any other, the [DataGuard] among them.
  *
  * @param E the entity
@@ -125,8 +126,11 @@ class ChangedColumns<E : Any>(
         return dsl.update(table).set(values).where(where).execute() > 0
     }
 
-    /** [value] as a bind value of [column]'s type; a day or a wall-clock time bound as it is ([Zoneless]). */
-    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(value, Zoneless.of(column))
+    /**
+     * [value] as a bind value of [column]'s type, cut at the digits the column keeps ([DataGuard.cut]); a day or a
+     * wall-clock time bound as it is ([Zoneless]).
+     */
+    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
 
     /** Equality of two field values; bytes (an image) by content — two arrays are never equal otherwise. */
     private fun sameValue(a: Any?, b: Any?): Boolean =

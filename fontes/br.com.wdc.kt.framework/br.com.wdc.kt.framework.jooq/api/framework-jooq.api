@@ -70,6 +70,7 @@ public final class br/com/wdc/framework/jooq/DataGuard : org/jooq/ExecuteListene
 
 public final class br/com/wdc/framework/jooq/DataGuard$Companion {
 	public final fun check (Lorg/jooq/Query;)V
+	public final fun cut (Ljava/lang/Object;Lorg/jooq/Field;)Ljava/lang/Object;
 	public final fun decimal (D)Ljava/math/BigDecimal;
 	public final fun isOn (Lorg/jooq/DSLContext;)Z
 	public final fun time (Ljava/time/LocalTime;)Ljava/time/LocalTime;

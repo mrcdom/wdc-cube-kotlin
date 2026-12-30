@@ -204,8 +204,17 @@ class DataGuardTest {
         val millisecond = DataGuard.digitsOf(SQLDataType.LOCALTIME(3))
         assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuard.cut(LocalTime.of(8, 0, 0, 987_654_321), millisecond))
         assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME), "none declared: the microsecond")
-        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME(9)), "no column keeps more than the microsecond")
+        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME(9)), "the guard cuts at the microsecond at most")
         assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuard.cut(moment))
+        // the helper for a write by hand: at the digits of the column, any other value as it is
+        val atTheSecond = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, atTheSecond))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, VISIT.ARRIVED), "a generated column")
+        assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuard.cut(LocalTime.of(8, 0, 0, 987_654_321), VISIT.CLOSES))
+        val untyped = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME)
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuard.cut(moment, untyped))
+        assertEquals("text", DataGuard.cut("text", atTheSecond))
+        assertNull(DataGuard.cut(null, atTheSecond))
         // a column declared with jOOQ's own type keeps its digits when it is bound with no zone
         val byHand = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0))
         assertEquals(0, DataGuard.digitsOf(Zoneless.of(byHand).dataType))
