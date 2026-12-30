@@ -4,7 +4,6 @@ import br.com.wdc.framework.domain.criteria.Criterion
 import br.com.wdc.framework.domain.criteria.Operator
 import br.com.wdc.framework.domain.criteria.TextCriterion
 import br.com.wdc.framework.domain.criteria.Words
-import java.time.LocalDateTime
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import org.jooq.Condition
 import org.jooq.Field
@@ -129,15 +128,15 @@ object CriterionTranslator {
         }
     }
 
-    private fun <A : Any> condition(column: Field<Any?>, predicate: Criterion.Predicate<A>, converter: ((A) -> Any)?): Condition? {
+    private fun <A : Any> condition(field: Field<Any?>, predicate: Criterion.Predicate<A>, converter: ((A) -> Any)?): Condition? {
+        // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the JVM's zone
+        val column = Zoneless.of(field)
         val op = predicate.operator
         if (op == Operator.IS_NULL) return column.isNull
         if (op == Operator.IS_NOT_NULL) return column.isNotNull
 
-        val converted: List<Any?> =
+        val values: List<Any?> =
             predicate.values.map { v -> if (v == null || converter == null) v else converter(v) }
-        // a wall-clock time bound as it is (WallClock): jOOQ's own binding passes it through the JVM's zone
-        val values: List<Any?> = converted.map { if (it is LocalDateTime) WallClock.value(it) else it }
         // Operator and values disagree: refuse. Ignoring it would drop the predicate from the SQL with the field still
         // counting as a given filter, and a delete "with criterion" would wipe the table. From the wire, Criterion.restore already refuses.
         require(op.accepts(values.size)) { "criterion: $op does not accept ${values.size} value(s)" }

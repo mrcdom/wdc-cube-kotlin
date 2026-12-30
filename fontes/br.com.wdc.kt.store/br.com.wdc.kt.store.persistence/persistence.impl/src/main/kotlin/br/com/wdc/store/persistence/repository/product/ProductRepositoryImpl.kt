@@ -43,10 +43,10 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
         val columns = ChangedColumns(dsl(), EN_PRODUCT, newBean, base, prj)
         columns.set(EN_PRODUCT.NAME, Product::name)
-        columns.set(EN_PRODUCT.PRICE, Product::price, DataGuard::decimal)
+        columns.set(EN_PRODUCT.PRICE, Product::price) { it?.let(DataGuard::decimal) }
         columns.set(EN_PRODUCT.DESCRIPTION, Product::description, ProductDescriptions::sanitized)
         // an empty image is no image
-        val imageWritten = columns.set(EN_PRODUCT.IMAGE, Product::image) { it.takeIf(ByteArray::isNotEmpty) }
+        val imageWritten = columns.set(EN_PRODUCT.IMAGE, Product::image) { it?.takeIf(ByteArray::isNotEmpty) }
         val updated = columns.execute(EN_PRODUCT.ID.eq(id))
         if (updated && imageWritten) imageChanged(id)
         return updated

@@ -2,6 +2,7 @@ package br.com.wdc.framework.jooq
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -147,29 +148,36 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun aConversion_runsOnlyForAColumnThatIsSet_andNeverOnANull() {
-        val converted = mutableListOf<String>()
-        val convert = { value: String -> converted += value; value.uppercase() }
+    fun aConversion_runsOnlyForAColumnThatIsSet() {
+        val converted = mutableListOf<String?>()
+        val convert = { value: String? -> converted += value; value?.uppercase() }
         val unchanged = columns(stored(), stored())
         assertFalse(unchanged.set(TITLE.NAME, Title::name, convert))
-        assertTrue(converted.isEmpty())
-
-        val cleared = columns(stored().apply { name = null }, stored())
-        assertTrue(cleared.set(TITLE.NAME, Title::name, convert))
         assertTrue(converted.isEmpty())
 
         val renamed = columns(stored().apply { name = "Dusk" }, stored())
         assertTrue(renamed.set(TITLE.NAME, Title::name, convert))
         assertTrue(renamed.execute(TITLE.ID.eq(1L)))
-        assertEquals(listOf("Dusk"), converted)
+        assertEquals(listOf<String?>("Dusk"), converted)
         assertEquals("DUSK", row()[TITLE.NAME])
+    }
+
+    @Test
+    fun aConversion_receivesANullToo_andMayGiveTheColumnsDefault() {
+        val cleared = columns(stored().apply { city = null; genre = null }, stored())
+        assertTrue(cleared.set(TITLE.CITY, Title::city) { it ?: "nowhere" })
+        // a conversion that keeps the null clears the column
+        assertTrue(cleared.set(TITLE.GENRE, Title::genre) { it?.uppercase() })
+        assertTrue(cleared.execute(TITLE.ID.eq(1L)))
+        assertEquals("nowhere", row()[TITLE.CITY])
+        assertNull(row()[TITLE.GENRE])
     }
 
     @Test
     fun aCheckInTheConversion_checksWhatIsWritten() {
         val columns = columns(stored().apply { copies = 0 }, stored())
         val failure = assertFailsWith<InvalidRequestException> {
-            columns.set(TITLE.COPIES, Title::copies) { if (it < 1) throw InvalidRequestException("none") else it }
+            columns.set(TITLE.COPIES, Title::copies) { if (it == null || it < 1) throw InvalidRequestException("none") else it }
         }
         assertEquals("none", failure.message)
     }
@@ -197,13 +205,15 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun put_setsAColumnByARuleOfItsOwn_anExpressionToo() {
+    fun put_setsAColumnByARuleOfItsOwn_andPutExpressionAnExpression() {
         val columns = columns(stored(), stored())
-        columns.put(TITLE.COPIES, TITLE.COPIES.plus(10))
+        columns.putExpression(TITLE.COPIES, TITLE.COPIES.plus(10))
         columns.put(TITLE.GENRE, "saga")
+        columns.put(TITLE.CITY, null)
         assertTrue(columns.execute(TITLE.ID.eq(1L)))
         assertEquals(15, row()[TITLE.COPIES])
         assertEquals("saga", row()[TITLE.GENRE])
+        assertNull(row()[TITLE.CITY])
     }
 
     @Test
@@ -226,9 +236,57 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
     fun aDateTime_isWrittenAsItsConversionCutsIt() {
         val newBean = stored().apply { catalogued = LocalDateTime.parse("2021-06-01T10:20:30.123456789") }
         val columns = columns(newBean, stored(), marking({ it.catalogued = LocalDateTime.MIN }))
-        assertTrue(columns.set(TITLE.CATALOGUED, Title::catalogued, DataGuard::timestamp))
+        assertTrue(columns.set(TITLE.CATALOGUED, Title::catalogued) { it?.let(DataGuard::timestamp) })
         assertTrue(columns.execute(TITLE.ID.eq(1L)))
         assertEquals(LocalDateTime.parse("2021-06-01T10:20:30.123456"), row()[TITLE.CATALOGUED])
+    }
+
+    // :: Dates, with no conversion
+
+    private val dates = marking({ it.released = LocalDate.MIN }, { it.catalogued = LocalDateTime.MIN })
+
+    @Test
+    fun theGuard_cutsAMomentAtTheMicrosecond_andRefusesTheYear10000() {
+        val last = LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_999)
+        val columns = columns(stored().apply { catalogued = last }, stored(), dates)
+        assertTrue(columns.set(TITLE.CATALOGUED, Title::catalogued))
+        // rounded, it would be the year 10000, which no reader of the row parses back
+        assertTrue(columns.execute(TITLE.ID.eq(1L)))
+        assertEquals(LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_000), row()[TITLE.CATALOGUED])
+
+        for (outside in listOf(LocalDateTime.of(10_000, 1, 1, 0, 0), LocalDateTime.of(0, 12, 31, 0, 0))) {
+            val refused = columns(stored().apply { catalogued = outside }, stored(), dates)
+            refused.set(TITLE.CATALOGUED, Title::catalogued)
+            assertFailsWith<InvalidRequestException>("$outside") { refused.execute(TITLE.ID.eq(1L)) }
+        }
+        val day = columns(stored().apply { released = LocalDate.of(10_000, 1, 1) }, stored(), dates)
+        day.set(TITLE.RELEASED, Title::released)
+        assertFailsWith<InvalidRequestException> { day.execute(TITLE.ID.eq(1L)) }
+        assertEquals(LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_000), row()[TITLE.CATALOGUED])
+    }
+
+    @Test
+    fun theFirstDay_andAWallClockTimeInADaylightSavingGap_areWrittenAsTheyAre() = inBerlin {
+        val first = LocalDate.of(1, 1, 1)
+        val newBean = stored().apply { released = first; catalogued = BERLIN_GAP }
+        val columns = columns(newBean, stored(), dates)
+        assertTrue(columns.set(TITLE.RELEASED, Title::released))
+        assertTrue(columns.set(TITLE.CATALOGUED, Title::catalogued))
+        assertTrue(columns.execute(TITLE.ID.eq(1L)))
+        assertEquals(first, row()[TITLE.RELEASED])
+        assertEquals(BERLIN_GAP, row()[TITLE.CATALOGUED])
+        // a condition written by hand over a generated column binds as the column does
+        assertEquals(1, dsl.fetchCount(TITLE, TITLE.CATALOGUED.eq(BERLIN_GAP).and(TITLE.RELEASED.eq(first))))
+
+        // a table declared by hand: its columns bound through Zoneless.of
+        val later = LocalDate.of(1, 1, 2)
+        val moved = stored().apply { released = later; catalogued = BERLIN_GAP.plusMinutes(1) }
+        val byHand = ChangedColumns(dsl, TITLE_BY_HAND, moved, newBean, dates)
+        assertTrue(byHand.set(TITLE_BY_HAND.RELEASED, Title::released))
+        assertTrue(byHand.set(TITLE_BY_HAND.CATALOGUED, Title::catalogued))
+        assertTrue(byHand.execute(TITLE_BY_HAND.ID.eq(1L)))
+        assertEquals(later, row()[TITLE.RELEASED])
+        assertEquals(BERLIN_GAP.plusMinutes(1), row()[TITLE.CATALOGUED])
     }
 }
 

@@ -10,7 +10,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.util.TimeZone
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +44,13 @@ abstract class DatesTest(private val database: TestDatabase) {
             listOf(
                 CriterionTranslator.translate(t.RELEASED, released),
                 CriterionTranslator.translate(t.SIGNING, signing),
+                CriterionTranslator.translate(t.CATALOGUED, catalogued),
+            )
+        )
+
+        fun conditions(t: TTitleByHand): Condition = CriterionTranslator.and(
+            listOf(
+                CriterionTranslator.translate(t.RELEASED, released),
                 CriterionTranslator.translate(t.CATALOGUED, catalogued),
             )
         )
@@ -244,32 +250,79 @@ abstract class DatesTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun aWallClockTimeInADaylightSavingGap_isWrittenAsItIs() {
-        // 2026-03-29 02:30 does not exist in Berlin: the clocks jump from 02:00 to 03:00
-        val gap = LocalDateTime.of(2026, 3, 29, 2, 30)
-        val zone = TimeZone.getDefault()
-        try {
-            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
-            val read = insertAndRead(Title(id = 11, catalogued = gap), dated)
-            assertEquals(gap, read.catalogued)
-            // through the criteria, an equality, a set and a range
-            for (criteria in listOf(
-                DatedCriteria().catalogued.eq(gap),
-                DatedCriteria().catalogued.isIn(listOf(gap)),
-                DatedCriteria().catalogued.between(gap, gap.plusMinutes(1)),
-            )) {
-                val found = query.fetchToList(null) { t, q -> q.where(criteria.conditions(t)) }
-                assertEquals(listOf<Long?>(11), found.map { it.id })
-            }
-            // a condition written by hand binds through WallClock
-            val byHand = query.fetchToList(null) { t, q -> q.where(t.CATALOGUED.eq(WallClock.value(gap))) }
-            assertEquals(listOf<Long?>(11), byHand.map { it.id })
-            // an aggregate reads it back as it is
-            val latest = query.aggregate(AggregateSpec<TTitle>().measure("latest", Measure.max("catalogued")))
-            assertEquals(gap, latest.single().get("latest", LocalDateTime::class))
-        } finally {
-            TimeZone.setDefault(zone)
+    fun aWallClockTimeInADaylightSavingGap_isWrittenAsItIs() = inBerlin {
+        val gap = BERLIN_GAP
+        val read = insertAndRead(Title(id = 11, catalogued = gap), dated)
+        assertEquals(gap, read.catalogued)
+        // through the criteria, an equality, a set and a range
+        for (criteria in listOf(
+            DatedCriteria().catalogued.eq(gap),
+            DatedCriteria().catalogued.isIn(listOf(gap)),
+            DatedCriteria().catalogued.between(gap, gap.plusMinutes(1)),
+        )) {
+            val found = query.fetchToList(null) { t, q -> q.where(criteria.conditions(t)) }
+            assertEquals(listOf<Long?>(11), found.map { it.id })
         }
+        // a condition written by hand over a generated column binds as the column does
+        val byHand = query.fetchToList(null) { t, q -> q.where(t.CATALOGUED.eq(gap)) }
+        assertEquals(listOf<Long?>(11), byHand.map { it.id })
+        // and so does jOOQ's own reading of the column
+        assertEquals(gap, fixture.dsl.select(TITLE.CATALOGUED).from(TITLE).where(TITLE.ID.eq(11L)).fetchOne()!!.value1())
+        // an aggregate reads it back as it is
+        val latest = query.aggregate(AggregateSpec<TTitle>().measure("latest", Measure.max("catalogued")))
+        assertEquals(gap, latest.single().get("latest", LocalDateTime::class))
+    }
+
+    @Test
+    fun theFirstDay_isWrittenAndReadAsItIs() {
+        // counted in the Julian calendar, as java.sql.Date counts it, 0001-01-01 would be 0000-12-30
+        val first = LocalDate.of(1, 1, 1)
+        val read = insertAndRead(Title(id = 13, released = first), Title(id = 0, released = LocalDate.MIN))
+        assertEquals(first, read.released)
+        assertEquals(first, fixture.dsl.select(TITLE.RELEASED).from(TITLE).where(TITLE.ID.eq(13L)).fetchOne()!!.value1())
+
+        val criteria = DatedCriteria().released.eq(first)
+        assertEquals(listOf<Long?>(13), query.fetchToList(null) { t, q -> q.where(criteria.conditions(t)) }.map { it.id })
+        val before = DatedCriteria().released.lt(LocalDate.of(1, 1, 2))
+        assertEquals(listOf<Long?>(13), query.fetchToList(null) { t, q -> q.where(before.conditions(t)) }.map { it.id })
+        val oldest = query.aggregate(AggregateSpec<TTitle>().measure("oldest", Measure.min("released")))
+        assertEquals(first, oldest.single().get("oldest", LocalDate::class))
+    }
+
+    // :: A table declared by hand: its dates bound through Zoneless.of
+
+    @Test
+    fun aTableDeclaredByHand_writesAndReadsItsDatesAsTheyAre() = inBerlin {
+        val byHand = fixture.catalog.byHandQuery
+        val first = LocalDate.of(1, 1, 1)
+        byHand.insert(Title(id = 14, released = first, catalogued = BERLIN_GAP), null)
+        val read = byHand.fetchToList(null) { t, q -> q.where(t.ID.eq(14L)) }.single()
+        assertEquals(first, read.released)
+        assertEquals(BERLIN_GAP, read.catalogued)
+
+        // the criteria and the aggregates take the column through Zoneless.of
+        for (criteria in listOf(
+            DatedCriteria().released.eq(first),
+            DatedCriteria().released.lt(LocalDate.of(1, 1, 2)),
+            DatedCriteria().catalogued.eq(BERLIN_GAP),
+            DatedCriteria().catalogued.isIn(listOf(BERLIN_GAP)),
+        )) {
+            val found = byHand.fetchToList(null) { t, q -> q.where(criteria.conditions(t)) }
+            assertEquals(listOf<Long?>(14), found.map { it.id })
+        }
+        val extremes = byHand.aggregate(
+            AggregateSpec<TTitleByHand>()
+                .measure("oldest", Measure.min("released"))
+                .measure("latest", Measure.max("catalogued"))
+        ).single()
+        assertEquals(first, extremes.get("oldest", LocalDate::class))
+        assertEquals(BERLIN_GAP, extremes.get("latest", LocalDateTime::class))
+
+        // a condition written by hand: the column through Zoneless.of, or the value through Zoneless.value
+        val t = TITLE_BY_HAND
+        assertEquals(1, fixture.dsl.fetchCount(t, Zoneless.of(t.CATALOGUED).eq(BERLIN_GAP)))
+        assertEquals(1, fixture.dsl.fetchCount(t, t.CATALOGUED.eq(Zoneless.value(BERLIN_GAP))))
+        assertEquals(1, fixture.dsl.fetchCount(t, t.RELEASED.eq(Zoneless.value(first))))
     }
 
     // :: An instant kept in UTC, and a relation keyed by a day and a time

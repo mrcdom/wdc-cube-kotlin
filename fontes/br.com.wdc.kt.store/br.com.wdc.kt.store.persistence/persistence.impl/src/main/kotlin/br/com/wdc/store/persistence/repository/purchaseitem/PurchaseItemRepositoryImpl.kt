@@ -37,7 +37,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
         val columns = ChangedColumns(dsl(), EN_PURCHASEITEM, newBean, base, prj)
         columns.set(EN_PURCHASEITEM.PURCHASEID, PurchaseItem::purchaseId)
         val productChanged = columns.set(EN_PURCHASEITEM.PRODUCTID, PurchaseItem::productId)
-        columns.set(EN_PURCHASEITEM.AMOUNT, PurchaseItem::amount) { it.also(::checkAmount) }
+        columns.set(EN_PURCHASEITEM.AMOUNT, PurchaseItem::amount) { it?.also(::checkAmount) }
         // The price is the product's, here too: an update that touches the price or the product takes it from the
         // product the row ends up with, on every path — in process as through the API. The value sent is not used,
         // but it is read: one no column holds is refused.
@@ -46,7 +46,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
         if (productChanged || priceChanged) {
             val productId = if (productChanged) DSL.`val`(newBean.productId) else EN_PURCHASEITEM.PRODUCTID
             val price = DSL.select(EN_PRODUCT.PRICE).from(EN_PRODUCT).where(EN_PRODUCT.ID.eq(productId))
-            columns.put(EN_PURCHASEITEM.PRICE, DSL.field(price))
+            columns.putExpression(EN_PURCHASEITEM.PRICE, DSL.field(price))
         }
         return columns.execute(EN_PURCHASEITEM.ID.eq(id))
     }

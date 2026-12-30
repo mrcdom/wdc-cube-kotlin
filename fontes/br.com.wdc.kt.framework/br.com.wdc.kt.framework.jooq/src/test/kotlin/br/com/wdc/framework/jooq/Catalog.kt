@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.util.TimeZone
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -24,7 +25,8 @@ import org.jooq.impl.TableImpl
 
 // A small catalog of titles and their publishers, for the persistence a repository relies on (PersistenceParityTest):
 // a translated name, a city to search folded, a genre to group by, a publisher joined on demand; and the dates of a
-// title (DatesTest): its release day, when it entered the catalog (a wall-clock time), the hour of its signing.
+// title (DatesTest): its release day, when it entered the catalog (a wall-clock time), the hour of its signing. The
+// tables are written as GenerateJooqSchema writes them: a DATE and a TIMESTAMP bound with no zone (Zoneless).
 
 class TTitle(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
     TableImpl<Record>(alias, null, aliased) {
@@ -39,18 +41,18 @@ class TTitle(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
     val CITY: TableField<Record, String?> = createField(DSL.name("CITY"), SQLDataType.VARCHAR(60), this)
     val PRICE: TableField<Record, BigDecimal?> = createField(DSL.name("PRICE"), SQLDataType.NUMERIC(10, 2), this)
     val COPIES: TableField<Record, Int?> = createField(DSL.name("COPIES"), SQLDataType.INTEGER, this)
-    val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this)
+    val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this, "", Zoneless.DayBinding())
 
     /** When the title entered the catalog: a wall-clock time, with no zone. */
     val CATALOGUED: TableField<Record, LocalDateTime?> =
-        createField(DSL.name("CATALOGUED"), SQLDataType.LOCALDATETIME(6), this)
+        createField(DSL.name("CATALOGUED"), SQLDataType.LOCALDATETIME(6), this, "", Zoneless.WallClockBinding())
 
     /** The hour of the title's signing session. */
     val SIGNING: TableField<Record, LocalTime?> = createField(DSL.name("SIGNING"), SQLDataType.LOCALTIME(6), this)
 
     /** When the title was last stocked: an instant, kept in UTC. */
     val STOCKED: TableField<Record, LocalDateTime?> =
-        createField(DSL.name("STOCKED"), SQLDataType.LOCALDATETIME(6), this)
+        createField(DSL.name("STOCKED"), SQLDataType.LOCALDATETIME(6), this, "", Zoneless.WallClockBinding())
     val PUBLISHER_ID: TableField<Record, Long?> = createField(DSL.name("PUBLISHER_ID"), SQLDataType.BIGINT, this)
 
     override fun getPrimaryKey(): UniqueKey<Record> =
@@ -70,7 +72,25 @@ class TPublisher(alias: Name = DSL.name("PUBLISHER"), aliased: Table<Record>? = 
     override fun `as`(alias: String): TPublisher = TPublisher(DSL.name(alias), this)
 }
 
+/**
+ * The dates of [TTitle] in a table declared by hand with jOOQ's own types, as an application without the generator
+ * would: what the mapping, the criteria, the aggregates and [ChangedColumns] bind through [Zoneless.of].
+ */
+class TTitleByHand(alias: Name = DSL.name("TITLE"), aliased: Table<Record>? = null) :
+    TableImpl<Record>(alias, null, aliased) {
+    val ID: TableField<Record, Long?> = createField(DSL.name("ID"), SQLDataType.BIGINT.nullable(false), this)
+    val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this)
+    val CATALOGUED: TableField<Record, LocalDateTime?> =
+        createField(DSL.name("CATALOGUED"), SQLDataType.LOCALDATETIME(6), this)
+
+    override fun getPrimaryKey(): UniqueKey<Record> =
+        Internal.createUniqueKey(this, DSL.name("PK_TITLE"), arrayOf<TableField<Record, *>>(ID), true)
+
+    override fun `as`(alias: String): TTitleByHand = TTitleByHand(DSL.name(alias), this)
+}
+
 val TITLE = TTitle()
+val TITLE_BY_HAND = TTitleByHand()
 val PUBLISHER = TPublisher()
 
 /** The language a query reads the translated names in. */
@@ -163,6 +183,14 @@ class Catalog(private val dsl: () -> DSLContext) {
                 { key -> key.addDay("released") { it.RELEASED }.addTim("signing") { it.SIGNING } },
             )
         }
+        .build()
+
+    /** The dates of [TTitleByHand], a table declared with jOOQ's own types. */
+    val byHandQuery: JsonQuery<Title, TTitleByHand> = JsonQueryBuilder<Title, TTitleByHand>()
+        .setAlias("h").setBeanFactory(::Title).setTableFactory(TITLE_BY_HAND::`as`).setDSLContextSupplier(dsl)
+        .addI64("id", { it.id }, { b, v -> b.id = v }, { it.ID })
+        .addDay("released", { it.released }, { b, v -> b.released = v }, { it.RELEASED })
+        .addLdt("catalogued", { it.catalogued }, { b, v -> b.catalogued = v }, { it.CATALOGUED })
         .build()
 
     companion object {
@@ -258,3 +286,20 @@ class CatalogFixture(val database: TestDatabase) {
         fun signingOf(id: Long): LocalTime = LocalTime.of(7 + id.toInt(), 30, 15, id.toInt() * 1_000)
     }
 }
+
+/**
+ * Runs [block] with the JVM's default zone set to Berlin, where `2026-03-29T02:30` does not exist (the clocks jump
+ * from 02:00 to 03:00), and sets the zone back after it.
+ */
+fun <R> inBerlin(block: () -> R): R {
+    val zone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+    try {
+        return block()
+    } finally {
+        TimeZone.setDefault(zone)
+    }
+}
+
+/** A wall-clock time in Berlin's daylight-saving gap of 2026. */
+val BERLIN_GAP: LocalDateTime = LocalDateTime.of(2026, 3, 29, 2, 30)

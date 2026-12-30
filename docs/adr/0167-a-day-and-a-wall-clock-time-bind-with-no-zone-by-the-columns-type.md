@@ -1,0 +1,37 @@
+# 0167. A day and a wall-clock time bind with no zone, by the column's type
+
+- **Date:** 2026-12-30
+- **Status:** Accepted. Amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) (`WallClock` gives way to `Zoneless`, given by the column) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (a conversion receives null; an expression is set with `putExpression`).
+
+## Context
+
+[0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) bound a `LocalDateTime` with no zone (`WallClock`) on the paths of the framework: the mapping's insert, the criteria and the aggregates. Four gaps stayed:
+
+- **A day was not covered.** jOOQ binds a `LocalDate` through `java.sql.Date`, which counts the days before 1582 in the Julian calendar: `0001-01-01` came back as `0000-12-29`.
+- **The columns had jOOQ's own types.** The generated tables (`SQLDataType.LOCALDATETIME(6)`) and `AuthTables`, so an update through `ChangedColumns` and a condition written by hand bound a `LocalDateTime` through `java.sql.Timestamp`, in the JVM's zone: a time in that zone's daylight-saving gap (`2026-03-29T02:30` in Berlin) was written an hour later.
+- **The guard on dates ran only where the mapping called it.** Cutting to the microsecond and refusing years outside 1 to 9999 were helpers of `DataGuard`; the listener looked only at text and floating numbers. A value set by hand, `9999-12-31T23:59:59.999999999`, was rounded up by the database to the year 10000, which no reader parses.
+- **A conversion of `ChangedColumns` never saw null.** A null field was written as null, so a `NOT NULL` column could not be given its default (an empty text, a zero) from it.
+
+## Decision
+
+- **`Zoneless`** (`framework-jooq`) replaces `WallClock`:
+  - **two types.** `DAY` is a `DATE` read as a `LocalDate`, and `WALL_CLOCK` is a `TIMESTAMP(6)` read as a `LocalDateTime`.
+  - **how they bind.** Both bind with `setObject` and read with `getObject` of the `java.time` class, which take no zone and no calendar, on H2 and PostgreSQL alike. An inlined value is written as `date '…'` or `timestamp '…'`; a bind value is typed, `cast(? as …)`, unless the cast mode says never.
+  - **the helpers.** `value(day)` and `value(dateTime)` make bind values. `of(field)` gives a field of either type these bindings, unless it has them already.
+- **The column carries the type.** `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column (without time zone) these bindings, and `AuthTables` declares its `TIMESTAMP` columns with `WALL_CLOCK`. Whatever uses such a column binds through them: an insert, an update, a criterion, a condition written by hand. The mapping's insert, the criteria, the aggregates and `ChangedColumns` take a column declared another way through `Zoneless.of`.
+- **The listener of `DataGuard` guards every bind value of a date or time.** It cuts a `LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime` or `OffsetTime` to the microsecond, never rounding up, and rewrites the bind value. It refuses a `LocalDate`, `LocalDateTime`, `OffsetDateTime` or `Instant` outside the years 1 to 9999. The values of a batch are checked, not cut.
+- **`ChangedColumns`:**
+  - **a conversion receives null.** `set(column, field, convert)` hands it the field's value, null included; a conversion that has nothing to do with null gives it back. `setIfNotNull` still leaves the column as it is.
+  - **values stay values.** Every value is bound as a value of its column (`DSL.val(value, Zoneless.of(column))`), so a value is never taken for an expression. An expression is set with `putExpression(column, expression)`. `put(column, value)` takes values only, and so does `setAll`.
+
+## Consequences
+
+- `WallClock` (new in 0.6.0) is gone. A condition written by hand on a generated column needs nothing; on a column declared by hand it takes `Zoneless.value(at)` or `Zoneless.of(column)`.
+- An application regenerates its jOOQ classes to give its columns the bindings. The Store's are regenerated: it has no `DATE` column, and its `TIMESTAMP` columns name `Zoneless.WallClockBinding`.
+- `framework-auth` depends on `framework-jooq` (`api`).
+- `put(column, someField)` written for an expression now binds the field object as a value: it is `putExpression`.
+- The tests run on H2 and on PostgreSQL:
+  - `DatesTest` and `ChangedColumnsTest` cover `0001-01-01` and the Berlin gap through the insert, the update, a criterion, an aggregate and a condition written by hand, on a generated table and on one declared by hand;
+  - `ChangedColumnsTest` covers the guard's cut and refusal, and a conversion that turns null into a default;
+  - `DataGuardTest` covers each type;
+  - `GenerateJooqSchemaTest` shows which columns get the bindings.

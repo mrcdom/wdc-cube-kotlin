@@ -4,6 +4,7 @@ import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Table
+import org.jooq.impl.DSL
 
 /**
  * The columns of one `update(newBean, oldBean, projection)`, each set only when its field changed, and the `UPDATE`
@@ -19,18 +20,21 @@ import org.jooq.Table
  * ```kotlin
  * val columns = ChangedColumns(dsl(), EN_PRODUCT, newBean, base, prj)
  * columns.set(EN_PRODUCT.NAME, Product::name)
- * columns.set(EN_PRODUCT.PRICE, Product::price, DataGuard::decimal)
- * val imageChanged = columns.set(EN_PRODUCT.IMAGE, Product::image) { it.takeIf(ByteArray::isNotEmpty) }
+ * columns.set(EN_PRODUCT.PRICE, Product::price) { it?.let(DataGuard::decimal) }
+ * val imageChanged = columns.set(EN_PRODUCT.IMAGE, Product::image) { it?.takeIf(ByteArray::isNotEmpty) }
  * val updated = columns.execute(EN_PRODUCT.ID.eq(id)) // false, and no UPDATE, when no column was set
  * ```
  *
  * A field may be any function of the entity, a value derived from it too (the id of a related entity): it is read
- * from the projection, the new bean and the old one alike. A conversion runs only for a column that is set, and only
- * on a value: a `null` is written as `null`. So a check the conversion makes checks what is written. Each `set`
+ * from the projection, the new bean and the old one alike. A conversion runs only for a column that is set, and gets
+ * a `null` too: it may give the column's own value for none (`{ it ?: "" }` for a text that is never null). So a check
+ * the conversion makes checks what is written. [setIfNotNull] leaves the column as it is for a `null`. Each `set`
  * answers whether it set its column, for what the update does after it (a cache dropped, the sessions ended);
  * [changed] asks the same of a field no column holds.
  *
- * The statement goes through the `DSLContext`'s listeners like any other, the [DataGuard] among them.
+ * A value is bound with its column's type, a day or a wall-clock time as it is ([Zoneless]) even when the column was
+ * declared with jOOQ's own types; an expression is set apart, by [putExpression], so no value is taken for one. The
+ * statement goes through the `DSLContext`'s listeners like any other, the [DataGuard] among them.
  *
  * @param E the entity
  */
@@ -54,17 +58,17 @@ class ChangedColumns<E : Any>(
     /** Sets [column] to the field's new value when the field changed; answers whether it did. */
     fun <V> set(column: Field<V>, field: (E) -> V): Boolean {
         if (!changed(field)) return false
-        values[column] = field(newBean)
+        values[column] = bound(column, field(newBean))
         return true
     }
 
     /**
      * Sets [column] to the field's new value made by [convert] when the field changed; answers whether it did.
-     * [convert] runs only then, and only on a value: a `null` is written as `null`.
+     * [convert] runs only then, and gets a `null` too: it may give the column's own value for none.
      */
-    fun <V : Any, C> set(column: Field<C?>, field: (E) -> V?, convert: (V) -> C?): Boolean {
+    fun <V, C> set(column: Field<C>, field: (E) -> V, convert: (V) -> C): Boolean {
         if (!changed(field)) return false
-        values[column] = field(newBean)?.let(convert)
+        values[column] = bound(column, convert(field(newBean)))
         return true
     }
 
@@ -81,27 +85,34 @@ class ChangedColumns<E : Any>(
     fun <V : Any, C> setIfNotNull(column: Field<C?>, field: (E) -> V?, convert: (V) -> C?): Boolean {
         if (!changed(field)) return false
         val value = field(newBean) ?: return false
-        values[column] = convert(value)
+        values[column] = bound(column, convert(value))
         return true
     }
 
     /**
      * Sets the columns [columns] makes from the field's new value (one value written in more than one column) when the
-     * field changed; answers whether it did. A column's value may be a [Field], an expression.
+     * field changed; answers whether it did. Each is a value, as [put] sets it.
      */
     fun <V> setAll(field: (E) -> V, columns: (V) -> Map<out Field<*>, Any?>): Boolean {
         if (!changed(field)) return false
-        values.putAll(columns(field(newBean)))
+        @Suppress("UNCHECKED_CAST")
+        columns(field(newBean)).forEach { (column, value) -> values[column] = bound(column as Field<Any?>, value) }
         return true
     }
 
-    /** Sets [column] to [value], for a rule of the repository's own (one reading several fields). */
+    /**
+     * Sets [column] to [value], for a rule of the repository's own (one reading several fields): a value, even a
+     * `null`, never an expression.
+     */
     fun <C> put(column: Field<C>, value: C) {
-        values[column] = value
+        values[column] = bound(column, value)
     }
 
-    /** Sets [column] to the expression [value], for a rule of the repository's own (one reading several fields). */
-    fun <C> put(column: Field<C>, value: Field<C>) {
+    /**
+     * Sets [column] to the expression [value] (`COPIES.plus(10)`, a subquery), for a rule of the repository's own; a
+     * name of its own, so that no value of an untyped column is taken for an expression.
+     */
+    fun <C> putExpression(column: Field<C>, value: Field<C>) {
         values[column] = value
     }
 
@@ -113,6 +124,9 @@ class ChangedColumns<E : Any>(
         if (values.isEmpty()) return false
         return dsl.update(table).set(values).where(where).execute() > 0
     }
+
+    /** [value] as a bind value of [column]'s type; a day or a wall-clock time bound as it is ([Zoneless]). */
+    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(value, Zoneless.of(column))
 
     /** Equality of two field values; bytes (an image) by content — two arrays are never equal otherwise. */
     private fun sameValue(a: Any?, b: Any?): Boolean =

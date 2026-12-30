@@ -9,8 +9,11 @@ import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
 import org.jooq.Query
 import java.time.DateTimeException
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.OffsetTime
 import java.time.temporal.ChronoUnit
 import java.time.ZoneOffset
 import kotlin.time.Instant
@@ -21,11 +24,20 @@ import kotlin.time.Instant
  *
  * - a value no column can hold is refused before the statement runs ([InvalidRequestException]): text with half of a
  *   surrogate pair, which a database may store and then fail to read back (H2 does: every listing of the table fails
- *   with it), and a NaN or infinite number;
+ *   with it), a NaN or infinite number, and a day or a moment outside the years 1 to 9999, which no reader of the row
+ *   could parse back;
+ * - a moment or a time of day (`LocalDateTime`, `OffsetDateTime`, `Instant`, `LocalTime`, `OffsetTime`) is cut at the
+ *   microsecond, what a column keeps, before the statement is written: the database would round it, and round
+ *   `9999-12-31T23:59:59.9999999` into the year 10000 and `23:59:59.9999999` into `24:00:00`. The statement binds the
+ *   value cut, so it reads back as it was written. The values of a batch are checked, not cut;
  * - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a
  *   value, a value already taken) becomes a [ConstraintViolationException]: the request is wrong, not the server.
  */
 class DataGuard : ExecuteListener {
+
+    override fun renderStart(ctx: ExecuteContext) {
+        ctx.query()?.let(::cut)
+    }
 
     override fun executeStart(ctx: ExecuteContext) {
         check(ctx.query())
@@ -65,9 +77,7 @@ class DataGuard : ExecuteListener {
          * parses back). A date-time outside years 1 to 9999 is the request's fault.
          */
         fun timestamp(dateTime: LocalDateTime): LocalDateTime {
-            if (dateTime.year !in 1..9999) {
-                throw InvalidRequestException("A date is out of the years 1 to 9999: $dateTime")
-            }
+            requireYears(dateTime)
             return dateTime.truncatedTo(ChronoUnit.MICROS)
         }
 
@@ -124,7 +134,46 @@ class DataGuard : ExecuteListener {
                 if (value is Double && !value.isFinite() || value is Float && !value.isFinite()) {
                     throw InvalidRequestException("A number must be finite: $value")
                 }
+                requireYears(value)
             }
+        }
+
+        /**
+         * Binds to [query], in place of each moment and time of day it binds, the value cut at the microsecond; what
+         * [renderStart] does before jOOQ writes a statement, and a statement run past jOOQ (straight JDBC) does by hand.
+         */
+        internal fun cut(query: Query) {
+            val params = query.params.values.toList()
+            for ((i, param) in params.withIndex()) {
+                val value = param.value
+                val cut = cut(value)
+                if (cut != value) query.bind(i + 1, cut)
+            }
+        }
+
+        /** A moment or a time of day cut at the microsecond; any other value as it is. */
+        private fun cut(value: Any?): Any? = when (value) {
+            is LocalDateTime -> value.truncatedTo(ChronoUnit.MICROS)
+            is OffsetDateTime -> value.truncatedTo(ChronoUnit.MICROS)
+            is java.time.Instant -> value.truncatedTo(ChronoUnit.MICROS)
+            is LocalTime -> value.truncatedTo(ChronoUnit.MICROS)
+            is OffsetTime -> value.truncatedTo(ChronoUnit.MICROS)
+            else -> value
+        }
+
+        private val FIRST: java.time.Instant = LocalDate.of(1, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
+        private val PAST_LAST: java.time.Instant = LocalDate.of(10_000, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
+
+        /** Refuses a day or a moment outside the years 1 to 9999; any other value passes. */
+        private fun requireYears(value: Any?) {
+            val within = when (value) {
+                is LocalDate -> value.year in 1..9999
+                is LocalDateTime -> value.year in 1..9999
+                is OffsetDateTime -> value.year in 1..9999
+                is java.time.Instant -> value >= FIRST && value < PAST_LAST
+                else -> true
+            }
+            if (!within) throw InvalidRequestException("A date is out of the years 1 to 9999: $value")
         }
 
         internal fun wellFormed(text: String): Boolean {

@@ -29,6 +29,7 @@ import kotlin.time.Instant
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.Param
 import org.jooq.Record1
 import org.jooq.SelectJoinStep
 import org.jooq.SelectQuery
@@ -784,9 +785,10 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 val column = target.field(name) ?: continue
                 if (values[column] != null) continue
                 values[column] = value?.let {
-                    // a wall-clock time bound as it is: jOOQ's own binding passes it through the JVM's zone
+                    // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the
+                    // JVM's zone
                     when (val written = DSL.`val`(field.toColumn(it), column).value) {
-                        is java.time.LocalDateTime -> WallClock.value(written)
+                        is LocalDateTime, is LocalDate -> DSL.`val`(written, Zoneless.of(column))
                         else -> written
                     }
                 }
@@ -803,7 +805,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
                 .let { if (onConflictDoNothing) it.onConflictDoNothing() else it } as InsertReturningStep<*>
             val ctx = QueryContext(dsl, ambient)
             val row = projection(ctx, inserted, readBack)
-            val writtenKey = values.entries.filter { it.key.name in primaryKey }.associate { it.key.name to it.value }
+            val writtenKey = values.entries.filter { it.key.name in primaryKey }
+                .associate { (column, value) -> column.name to if (value is Param<*>) value.value else value }
             val json = JsonDialect.of(dsl.dialect()).insertAndSelect(dsl, insert, inserted, INSERTED_ALIAS, row, writtenKey)
                 ?: return false
             val stored = parseJson(json)

@@ -1,7 +1,7 @@
 # 0158. An update sets the columns whose fields changed, in a list with no condition per column
 
 - **Date:** 2026-12-30
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (a conversion receives null; `putExpression`)
 
 ## Context
 

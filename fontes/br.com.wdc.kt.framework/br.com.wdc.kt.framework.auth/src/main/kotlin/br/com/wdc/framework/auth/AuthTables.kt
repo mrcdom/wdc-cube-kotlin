@@ -1,6 +1,7 @@
 package br.com.wdc.framework.auth
 
 import br.com.wdc.framework.domain.security.LoginKey
+import br.com.wdc.framework.jooq.Zoneless
 import br.com.wdc.framework.migration.Migration
 import java.sql.Connection
 import java.time.LocalDateTime
@@ -80,7 +81,7 @@ class AuthTables(prefix: String, usersTable: String, usersId: String) {
         val userName: Field<String> = DSL.field(unquotedName(name, "USERNAME"), SQLDataType.VARCHAR(255))
         val roles: Field<String> = DSL.field(unquotedName(name, "ROLES"), SQLDataType.VARCHAR(255))
         val refreshToken: Field<String> = DSL.field(unquotedName(name, "REFRESH_TOKEN"), SQLDataType.VARCHAR(36))
-        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), SQLDataType.LOCALDATETIME)
+        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), Zoneless.WALL_CLOCK)
     }
 
     /** `<prefix>AUTH_NONCE`. */
@@ -88,7 +89,7 @@ class AuthTables(prefix: String, usersTable: String, usersId: String) {
         val table: Table<Record> = DSL.table(unquotedName(name))
         val nonce: Field<String> = DSL.field(unquotedName(name, "NONCE"), SQLDataType.VARCHAR(NONCE_WIDTH))
         val userName: Field<String> = DSL.field(unquotedName(name, "USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH))
-        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), SQLDataType.LOCALDATETIME)
+        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), Zoneless.WALL_CLOCK)
     }
 
     /** `<prefix>LOGIN_FAILURE`. */
@@ -96,7 +97,7 @@ class AuthTables(prefix: String, usersTable: String, usersId: String) {
         val table: Table<Record> = DSL.table(unquotedName(name))
         val userName: Field<String> = DSL.field(unquotedName(name, "USERNAME"), SQLDataType.VARCHAR(LoginKey.MAX_LENGTH))
         val failures: Field<Int> = DSL.field(unquotedName(name, "FAILURES"), SQLDataType.INTEGER)
-        val lastFailure: Field<LocalDateTime> = DSL.field(unquotedName(name, "LAST_FAILURE"), SQLDataType.LOCALDATETIME)
+        val lastFailure: Field<LocalDateTime> = DSL.field(unquotedName(name, "LAST_FAILURE"), Zoneless.WALL_CLOCK)
     }
 
     /** `<prefix>PERSISTENT_LOGIN`. */
@@ -105,7 +106,7 @@ class AuthTables(prefix: String, usersTable: String, usersId: String) {
         val tokenHash: Field<String> = DSL.field(unquotedName(name, "TOKEN_HASH"), SQLDataType.VARCHAR(64))
         val userId: Field<Long> = DSL.field(unquotedName(name, "USERID"), SQLDataType.BIGINT)
         val stamp: Field<String> = DSL.field(unquotedName(name, "STAMP"), SQLDataType.VARCHAR(64))
-        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), SQLDataType.LOCALDATETIME)
+        val expiresAt: Field<LocalDateTime> = DSL.field(unquotedName(name, "EXPIRES_AT"), Zoneless.WALL_CLOCK)
     }
 
     // :: Internals

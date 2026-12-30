@@ -1,7 +1,7 @@
 # 0142. A mapping reads a day, a wall-clock time and a time of day as they are
 
 - **Date:** 2026-12-30
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (`Zoneless`, given by the column, in place of `WallClock`)
 
 ## Context
 

@@ -11,6 +11,7 @@ import kotlin.streams.toList
 import org.jooq.codegen.GenerationTool
 import org.jooq.meta.jaxb.Configuration
 import org.jooq.meta.jaxb.Database
+import org.jooq.meta.jaxb.ForcedType
 import org.jooq.meta.jaxb.Generate
 import org.jooq.meta.jaxb.Generator
 import org.jooq.meta.jaxb.Jdbc
@@ -19,7 +20,9 @@ import org.jooq.meta.jaxb.Target
 /**
  * Generates an application's jOOQ classes, in Kotlin, from a database: H2 made in memory for the occasion, unless a
  * JDBC URL says another (PostgreSQL, say). The classes hold what the application reads: tables, columns, sequences,
- * the primary keys and the relations between tables, without records, indexes or routines.
+ * the primary keys and the relations between tables, without records, indexes or routines. A `DATE` column and a
+ * `TIMESTAMP` without time zone are bound as they are, through the types of `br.com.wdc.framework.jooq.Zoneless`, so
+ * no value passes through the JVM's zone.
  *
  * A [preparation][Config.withPrepare] runs on the connection first: it makes the schema in the scratch database (the
  * DDL and the migrations). The driver comes with the application.
@@ -113,6 +116,19 @@ object GenerateJooqSchema {
                 .withIncludeForeignKeys(false)
                 .withIncludeIndexes(false)
                 .withIncludeRoutines(false)
+                // a day and a wall-clock time bound with no zone (framework-jooq's Zoneless); a schema may have none
+                .withForcedTypes(
+                    ForcedType()
+                        .withUserType("java.time.LocalDateTime")
+                        .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
+                        .withIncludeTypes("(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))? WITHOUT TIME ZONE")
+                        .withIgnoreUnused(true),
+                    ForcedType()
+                        .withUserType("java.time.LocalDate")
+                        .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
+                        .withIncludeTypes("(?i)DATE")
+                        .withIgnoreUnused(true),
+                )
             val generate = Generate()
                 .withDeprecated(false)
                 .withRecords(false)

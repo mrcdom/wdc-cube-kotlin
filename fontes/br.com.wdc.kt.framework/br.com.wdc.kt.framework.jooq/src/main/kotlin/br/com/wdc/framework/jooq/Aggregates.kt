@@ -2,7 +2,6 @@ package br.com.wdc.framework.jooq
 
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
-import java.time.LocalDateTime
 import org.jooq.AggregateFilterStep
 import org.jooq.Condition
 import org.jooq.Field
@@ -65,8 +64,8 @@ internal object Aggregates {
             base
         }
 
-        // a wall-clock time read as it is (WallClock): jOOQ's own reading passes it through the JVM's zone
-        val query = dsl.select(all.map { (name, field) -> wallClock(field).`as`(name) }).from(table).query
+        // a day or a wall-clock time read as it is (Zoneless): jOOQ's own reading passes it through the JVM's zone
+        val query = dsl.select(all.map { (name, field) -> Zoneless.of(field).`as`(name) }).from(table).query
         ctx.attachJoins(query, table)
         spec.where?.invoke(table, ctx)?.let(query::addConditions)
         query.addGroupBy(groups.values)
@@ -99,10 +98,6 @@ internal object Aggregates {
             AggregateRow(values)
         }
     }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun wallClock(field: Field<*>): Field<*> =
-        if (field.type == LocalDateTime::class.java) (field as Field<LocalDateTime>).coerce(WallClock.TYPE) else field
 
     /** Ascending with the nulls last, descending with the nulls first: the same on every database. */
     private fun sortOf(field: Field<*>, desc: Boolean): SortField<*> =

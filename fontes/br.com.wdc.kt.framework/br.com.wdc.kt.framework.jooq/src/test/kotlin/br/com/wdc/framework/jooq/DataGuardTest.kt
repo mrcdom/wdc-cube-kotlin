@@ -4,7 +4,11 @@ import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.sql.SQLException
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.OffsetTime
 import java.time.ZoneOffset
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -152,6 +156,44 @@ class DataGuardTest {
         assertFailsWith<InvalidRequestException> {
             DataGuard.check(dsl.select(DSL.`val`(Float.POSITIVE_INFINITY, SQLDataType.REAL)))
         }
+
+        // a day or a moment of the years 1 to 9999, and no other
+        DataGuard.check(dsl.select(Zoneless.value(LocalDate.of(1, 1, 1)), Zoneless.value(LocalDate.of(9999, 12, 31))))
+        val outside = listOf<Any>(
+            LocalDate.of(0, 12, 31), LocalDate.of(10_000, 1, 1), LocalDateTime.of(10_000, 1, 1, 0, 0),
+            OffsetDateTime.of(0, 12, 31, 23, 0, 0, 0, ZoneOffset.UTC), java.time.Instant.parse("+10000-01-01T00:00:00Z"),
+            java.time.Instant.parse("0000-12-31T23:59:59Z"),
+        )
+        for (value in outside) {
+            assertFailsWith<InvalidRequestException>("$value") { DataGuard.check(dsl.select(DSL.`val`(value))) }
+        }
+    }
+
+    @Test
+    fun cut_bindsEachMomentAndTimeOfDayCutAtTheMicrosecond_andLeavesTheRest() {
+        val nanos = 999_999_999
+        val query = DSL.using(SQLDialect.H2).select(
+            DSL.`val`(LocalDateTime.of(9999, 12, 31, 23, 59, 59, nanos)),
+            DSL.`val`(LocalTime.MAX),
+            DSL.`val`(OffsetDateTime.of(2026, 1, 15, 10, 0, 0, nanos, ZoneOffset.UTC)),
+            DSL.`val`(OffsetTime.of(10, 0, 0, nanos, ZoneOffset.UTC)),
+            DSL.`val`(java.time.Instant.parse("2026-01-15T10:00:00.999999999Z")),
+            DSL.`val`(LocalDate.of(2026, 1, 15)),
+            DSL.`val`("text"),
+        )
+        DataGuard.cut(query)
+        assertEquals(
+            listOf<Any>(
+                LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_000),
+                LocalTime.of(23, 59, 59, 999_999_000),
+                OffsetDateTime.of(2026, 1, 15, 10, 0, 0, 999_999_000, ZoneOffset.UTC),
+                OffsetTime.of(10, 0, 0, 999_999_000, ZoneOffset.UTC),
+                java.time.Instant.parse("2026-01-15T10:00:00.999999Z"),
+                LocalDate.of(2026, 1, 15),
+                "text",
+            ),
+            query.bindValues,
+        )
     }
 
     // :: Through jOOQ

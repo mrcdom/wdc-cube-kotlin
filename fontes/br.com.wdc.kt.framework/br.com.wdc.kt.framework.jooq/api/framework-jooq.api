@@ -39,7 +39,7 @@ public final class br/com/wdc/framework/jooq/ChangedColumns {
 	public final fun execute (Lorg/jooq/Condition;)Z
 	public final fun isEmpty ()Z
 	public final fun put (Lorg/jooq/Field;Ljava/lang/Object;)V
-	public final fun put (Lorg/jooq/Field;Lorg/jooq/Field;)V
+	public final fun putExpression (Lorg/jooq/Field;Lorg/jooq/Field;)V
 	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;)Z
 	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
 	public final fun setAll (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
@@ -65,6 +65,7 @@ public final class br/com/wdc/framework/jooq/DataGuard : org/jooq/ExecuteListene
 	public fun <init> ()V
 	public fun exception (Lorg/jooq/ExecuteContext;)V
 	public fun executeStart (Lorg/jooq/ExecuteContext;)V
+	public fun renderStart (Lorg/jooq/ExecuteContext;)V
 }
 
 public final class br/com/wdc/framework/jooq/DataGuard$Companion {
@@ -355,10 +356,35 @@ public final class br/com/wdc/framework/jooq/TransactionAwareConnectionProvider 
 	public fun release (Ljava/sql/Connection;)V
 }
 
-public final class br/com/wdc/framework/jooq/WallClock {
-	public static final field INSTANCE Lbr/com/wdc/framework/jooq/WallClock;
-	public final fun getTYPE ()Lorg/jooq/DataType;
+public final class br/com/wdc/framework/jooq/Zoneless {
+	public static final field INSTANCE Lbr/com/wdc/framework/jooq/Zoneless;
+	public final fun getDAY ()Lorg/jooq/DataType;
+	public final fun getWALL_CLOCK ()Lorg/jooq/DataType;
+	public final fun of (Lorg/jooq/Field;)Lorg/jooq/Field;
+	public final fun value (Ljava/time/LocalDate;)Lorg/jooq/Field;
 	public final fun value (Ljava/time/LocalDateTime;)Lorg/jooq/Field;
+}
+
+public final class br/com/wdc/framework/jooq/Zoneless$DayBinding : br/com/wdc/framework/jooq/Zoneless$Direct {
+	public fun <init> ()V
+	public synthetic fun literal (Ljava/lang/Object;)Ljava/lang/String;
+}
+
+public abstract class br/com/wdc/framework/jooq/Zoneless$Direct : org/jooq/Binding {
+	public synthetic fun <init> (Ljava/lang/Class;ILjava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun converter ()Lorg/jooq/Converter;
+	public fun get (Lorg/jooq/BindingGetResultSetContext;)V
+	public fun get (Lorg/jooq/BindingGetSQLInputContext;)V
+	public fun get (Lorg/jooq/BindingGetStatementContext;)V
+	public fun register (Lorg/jooq/BindingRegisterContext;)V
+	public fun set (Lorg/jooq/BindingSetSQLOutputContext;)V
+	public fun set (Lorg/jooq/BindingSetStatementContext;)V
+	public fun sql (Lorg/jooq/BindingSQLContext;)V
+}
+
+public final class br/com/wdc/framework/jooq/Zoneless$WallClockBinding : br/com/wdc/framework/jooq/Zoneless$Direct {
+	public fun <init> ()V
+	public synthetic fun literal (Ljava/lang/Object;)Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/jooq/dialect/H2JsonDialect : br/com/wdc/framework/jooq/JsonDialect {

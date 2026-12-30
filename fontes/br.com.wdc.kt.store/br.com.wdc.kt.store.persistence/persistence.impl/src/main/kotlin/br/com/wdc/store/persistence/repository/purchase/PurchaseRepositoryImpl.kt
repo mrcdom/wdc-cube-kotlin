@@ -104,7 +104,7 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
         val columns = ChangedColumns(dsl(), EN_PURCHASE, newBean, base, prj)
         columns.set(EN_PURCHASE.USERID, Purchase::userId)
-        columns.set(EN_PURCHASE.BUYDATE, Purchase::buyDate, ::toColumn)
+        columns.set(EN_PURCHASE.BUYDATE, Purchase::buyDate) { it?.let(::toColumn) }
         return columns.execute(EN_PURCHASE.ID.eq(id))
     }
 

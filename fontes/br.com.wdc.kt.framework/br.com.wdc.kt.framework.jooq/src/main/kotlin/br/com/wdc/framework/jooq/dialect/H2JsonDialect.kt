@@ -97,12 +97,15 @@ object H2JsonDialect : JsonDialect {
         row: Field<String>,
         writtenKey: Map<String, Any?>,
     ): String? {
+        // straight JDBC, past jOOQ's listeners: the data guard, when the DSLContext has one, is applied here by hand
+        val guarded = DataGuard.isOn(dsl)
+        if (guarded) {
+            DataGuard.cut(insert)
+            DataGuard.check(insert)
+        }
         val sql = insert.getSQL(ParamType.INDEXED)
         val binds = insert.bindValues
         val generated = HashMap<String, Any?>()
-        // straight JDBC, past jOOQ's listeners: the data guard, when the DSLContext has one, is applied here by hand
-        val guarded = DataGuard.isOn(dsl)
-        if (guarded) DataGuard.check(insert)
         val primaryKey = inserted.primaryKey?.fields
             ?: throw IllegalStateException("reading back the inserted row requires a primary key, and ${inserted.name} declares none")
         // the two round trips on one connection and, outside a transaction, as one unit: a read that fails must not
