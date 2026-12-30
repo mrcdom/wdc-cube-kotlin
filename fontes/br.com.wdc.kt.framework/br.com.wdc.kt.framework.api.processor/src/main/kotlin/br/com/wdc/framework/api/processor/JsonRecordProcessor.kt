@@ -119,8 +119,15 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
 
     private fun field(record: KSClassDeclaration, parameter: KSValueParameter, pkg: String): Field {
         val parameterName = parameter.name!!.asString()
-        if (!parameter.isVal && !parameter.isVar) {
-            throw Refused(parameter, "A parameter of a @JsonRecord is a val: its codec reads it back to write it")
+        if (!parameter.isVal) {
+            throw Refused(
+                parameter,
+                if (parameter.isVar) {
+                    "A parameter of a @JsonRecord is a val, not a var: a structure does not change once read"
+                } else {
+                    "A parameter of a @JsonRecord is a val: its codec reads it back to write it"
+                },
+            )
         }
         val property = record.getAllProperties().firstOrNull { it.simpleName.asString() == parameterName }
         val annotation = (parameter.annotations + (property?.annotations ?: emptySequence())).firstOrNull { isAnnotation(it, JSON_FIELD) }

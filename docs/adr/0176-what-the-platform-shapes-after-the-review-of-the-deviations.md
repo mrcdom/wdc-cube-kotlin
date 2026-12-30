@@ -1,7 +1,7 @@
 # 0176. What the platform shapes, after the review of the deviations
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Supersedes [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), whose lists it replaces; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) still adds its forms.
+- **Status:** Accepted. Supersedes [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), whose lists it replaces, with what [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) and [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) changed in them; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) still adds its forms.
 
 ## Context
 
@@ -39,7 +39,7 @@ This record holds both lists as they stand now.
 - **History of the schema.** The Store's migrations are the 20 numbered ones it went through, not a baseline: they are a published history. The runner records each step by its migration's name and its own, and never runs a recorded step again (`MigrationRunner`), so a database keeps what each step it ran did. A step is never rewritten once it is out; a change is a new migration.
 - **The texts.** The catalog is `common.json`, plus `kotlin.json` for the texts that are not common to every technology.
 - **The work directory.** Its folders are `config`, `data`, `log`, `tmp` and `deployment` (each subfolder of it a published context of static resources), named so for this backend.
-- **The configuration.** One file, `config/application.toml` in the work directory, local and not versioned. Its model, `application.example.toml`, is versioned, holds no secret, and leaves every key commented out ([ADR 0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md)).
+- **The configuration.** One file, `config/application.toml` in the work directory, local and not versioned. Its model, `application.example.toml`, is versioned, holds no secret, and leaves every key commented out ([ADR 0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md)). Beside the file, the backend reads only these overrides (`JavalinApplication`): the port, as a positional argument over `server.port` and as `SERVER_PORT` over both, and the folder of the static files, `-Dstore.staticFilesDir` or else `STORE_STATIC_FILES_DIR`.
 - **A write that opens its own transactions says so at its registration** (`ApiRegistry.register(…, ownTransactions = true)`), not on its class: it is a fact of the action, the same for every call, which the invoker reads from the registry without making an object ([ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md), [ADR 0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md)). It is a choice, not a form of the platform.
 - **The public API stays.** A public member of a published version is kept, and goes only when it is wrong, by a record that says why; its removal is then a breaking row of the release notes, with what to do instead. What 0.6.0 removed before it was published does not come back. The ABI dump of each published module (its `api/` folder, which `./gradlew check` compares with the code) keeps a removal from being an accident.
 

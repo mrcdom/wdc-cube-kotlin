@@ -124,7 +124,7 @@ class ActionContractTest {
 
     @Test
     fun aFailureWithoutACode_isTheApiErrorOfItsStatus() = runTest {
-        // the server's pipeline answered before the action: its per-minute limit, here
+        // something before the action answered without the API's body: a proxy's limit, here
         val runner = HttpActionRunner(FakeTransport { json(429, """{"error":"Too many"}""", mapOf("Retry-After" to "30")) })
         val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)

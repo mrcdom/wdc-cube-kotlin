@@ -246,6 +246,10 @@ class JsonRecordProcessorTest {
             refusalOf("id: Long"),
         )
         assertEquals(
+            listOf("A parameter of a @JsonRecord is a val, not a var: a structure does not change once read"),
+            refusalOf("var id: Long"),
+        )
+        assertEquals(
             listOf("Two parameters of a @JsonRecord go under the JSON name 'id'"),
             refusalOf("val id: Long, @JsonField(name = \"id\") val key: Long"),
         )

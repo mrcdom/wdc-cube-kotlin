@@ -24,9 +24,15 @@ object StoreApiDocs {
 
         **Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call
         again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and
-        address (and, without a token, body), so a call your HTTP client sends again gets the first one's
-        answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The
-        sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.
+        address (and, for a caller with no user id, body), so a call your HTTP client sends again gets the
+        first one's answer and is not made twice; one that arrives while the first still runs waits for it, up
+        to 30 seconds, and past that is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone
+        else's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy
+        runs again.
+
+        **Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's
+        answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds),
+        and a failure as `total;dur=…` only.
 
         **Tasks.** An action that reports how far it got (the change of a product's image) takes
         `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and

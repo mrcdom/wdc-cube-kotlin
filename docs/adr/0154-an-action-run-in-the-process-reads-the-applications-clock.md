@@ -1,11 +1,11 @@
 # 0154. An action run in the process reads the application's clock
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amends [0133](0133-the-client-tells-its-language-and-time-zone.md)
+- **Status:** Accepted; amends [0133](0133-the-client-tells-its-language-and-time-zone.md); amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): `setClock(clock)` fixes only the instant, and the zone is the client's
 
 ## Context
 
-An application has a clock of its own ([0133](0133-the-client-tells-its-language-and-time-zone.md)): `CubeApplication.clock`, `timeZone` and `today()`, which a test fixes with `setClock(clock, timeZone)`. An action has its own too: `ApiContext.clock`, the server's, which a test of the API fixes with `ApiLocales.withClock`.
+An application has a clock of its own ([0133](0133-the-client-tells-its-language-and-time-zone.md)): `CubeApplication.clock`, `timeZone` and `today()`, which a test fixed with `setClock(clock, timeZone)` (since [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md), `setClock(clock)`, which fixes only the instant: the zone is always the client's). An action has its own too: `ApiContext.clock`, the server's, which a test of the API fixes with `ApiLocales.withClock`.
 
 When the presenters run in the server's process (the remote view, the tests' `TestHost` and the Store's application mock), their actions run through a `LocalActionRunner`, and the action read the server's clock, not the application's. A test that fixed the application's day saw the presenter say one day and the action another: "today" was the fixed day on the screen and the real one in the answer. The time zone was already the application's (`locale`, asked at each call); the clock was not.
 

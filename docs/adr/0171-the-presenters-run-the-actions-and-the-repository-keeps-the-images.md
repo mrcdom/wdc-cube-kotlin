@@ -1,7 +1,7 @@
 # 0171. The presenters run the actions, and the repository keeps the images
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) (the image cache is the repository's).
+- **Status:** Accepted. Amends [0047](0047-the-repositories-are-not-served-over-http.md), [0113](0113-small-choices-settled-by-the-better-form.md) and [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) (the image cache is the product repository's), and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md), [0050](0050-a-load-runs-off-the-turn-of-the-actions.md), [0066](0066-the-runner-renews-the-session.md), [0081](0081-the-stores-screens-and-schema-take-clearer-names.md) and [0099](0099-a-presenter-reads-an-actions-failure-by-its-code.md) (`StoreActionCalls` is gone, and a presenter runs an action itself).
 
 ## Context
 

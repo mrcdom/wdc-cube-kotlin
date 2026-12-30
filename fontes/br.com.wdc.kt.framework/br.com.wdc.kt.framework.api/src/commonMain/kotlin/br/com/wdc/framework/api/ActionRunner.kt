@@ -281,7 +281,7 @@ class HttpActionRunner(
         } catch (e: RuntimeException) {
             null
         }
-        // the wait a 429 names in its header, when its body does not (the pipeline's per-minute limit): a number of
+        // the wait a 429 names in its header, when its body does not (a proxy's limit, before the server): a number of
         // seconds only; a date, or anything else, says nothing the presentation reads as a wait
         val retryAfter = answer.header("Retry-After")?.trim()?.takeIf { RETRY_AFTER_SECONDS.matches(it) }
         fun paramsOf(error: ApiError, params: Map<String, String>) =

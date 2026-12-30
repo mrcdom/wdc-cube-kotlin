@@ -1,7 +1,7 @@
 # 0170. The review of the deviations, in the persistence and the texts
 
 - **Date:** 2026-12-30
-- **Status:** Accepted.
+- **Status:** Accepted. Amends [0113](0113-small-choices-settled-by-the-better-form.md) (a delete of products removes the rows it read) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (`setIf`, and a change seen by `deepEquals`).
 
 ## Context
 

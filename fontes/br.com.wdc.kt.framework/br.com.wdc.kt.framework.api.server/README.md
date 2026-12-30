@@ -123,10 +123,10 @@ src/testFixtures/kotlin/br/com/wdc/framework/api/server/
 ├── CatalogQueryImpl.kt
 ├── LogoQueryImpl.kt
 ├── StubImpls.kt          # Answering and Failing, registered in place of a real implementation
-└── DirectTransactions.kt # A transaction service with no store behind it
-src/test/kotlin/br/com/wdc/framework/api/server/
+├── DirectTransactions.kt # A transaction service with no store behind it
 ├── Shop.kt               # The orders, the registry and the invoker, put together
-├── ItemImport.kt         # An action that reports, for the tests
+└── ItemImport.kt         # An action that reports how far it got (its codec generated: kspTestFixtures)
+src/test/kotlin/br/com/wdc/framework/api/server/
 ├── ApiInvokerTest.kt
 ├── ApiDispatcherTest.kt  # The dispatcher without a web server: the query and the body in a call, the ids, 404/405
 ├── IdempotentWritesTest.kt

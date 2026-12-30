@@ -12,6 +12,7 @@ import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customer
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
+import br.com.wdc.framework.api.server.ItemImport
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor

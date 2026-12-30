@@ -2,7 +2,7 @@ package br.com.wdc.framework.rest
 
 import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
-import br.com.wdc.framework.rest.action.Shop
+import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
 import java.io.ByteArrayOutputStream
 import java.io.InputStream

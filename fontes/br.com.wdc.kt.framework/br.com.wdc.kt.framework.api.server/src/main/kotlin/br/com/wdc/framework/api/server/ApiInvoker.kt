@@ -59,8 +59,10 @@ class ApiInvoker(
      * The user of [accessToken], told by the registry's [ApiAuthenticator]; `null` for no token, or one the server
      * does not know (expired, or its session ended).
      *
-     * @throws ApiException a failure translated as an action's is: [Api.Error.UNAVAILABLE] when the data is out of
-     *   reach ([DatabaseOutage]), [Api.Error.INTERNAL] for an unexpected one, whose detail stays in the log
+     * @throws ApiException the authenticator's own refusal as it is (an [Api.Error.SESSION_EXPIRED], say); for any other
+     *   failure, [Api.Error.UNAVAILABLE] when the data is out of reach ([DatabaseOutage]) and [Api.Error.INTERNAL]
+     *   otherwise, whose detail stays in the log. A failure of the domain is not translated as an action's would be:
+     *   no action declares, for the resolving of its token, a refusal the domain makes
      */
     fun callerOf(accessToken: String?): SecurityContext? {
         if (accessToken.isNullOrBlank()) return null
@@ -68,8 +70,16 @@ class ApiInvoker(
             registry.authenticator.resolve(accessToken)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ApiException) {
+            throw e
         } catch (e: Throwable) {
-            throw translated("The access token", e)
+            throw if (DatabaseOutage.isOutage(e)) {
+                LOG.warn("The access token: the sessions are out of reach", e)
+                ApiException(Api.Error.UNAVAILABLE, cause = e)
+            } else {
+                LOG.error("The access token could not be resolved", e)
+                ApiException(Api.Error.INTERNAL, cause = e)
+            }
         }
     }
 

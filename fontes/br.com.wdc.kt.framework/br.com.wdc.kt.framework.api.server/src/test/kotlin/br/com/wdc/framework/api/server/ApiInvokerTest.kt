@@ -180,6 +180,26 @@ class ApiInvokerTest {
     }
 
     @Test
+    fun anAuthenticatorsFailure_isItsOwnRefusal_orUnavailable_orInternal_neverADomainRefusal() {
+        fun failureOf(thrown: Throwable) =
+            assertFailsWith<ApiException> { Shop(authenticator = { throw thrown }).invoker.callerOf("jane") }
+
+        // its own refusal goes as it is
+        val expired = ApiException(Api.Error.SESSION_EXPIRED)
+        assertTrue(expired === failureOf(expired))
+        // the sessions out of reach: a dependency's failure
+        assertEquals(Api.Error.UNAVAILABLE, failureOf(OfflineException(IllegalStateException("down"))).error)
+        // a domain's refusal is no refusal an action declares for its token: the server's mistake
+        for (domain in listOf(
+            AccessDeniedException("no"),
+            NotFoundException("no such session"),
+            InvalidRequestException("bad token"),
+            TooManyRequestsException("slow down", 30),
+            IllegalStateException("a bug"),
+        )) assertEquals(Api.Error.INTERNAL, failureOf(domain).error, domain.toString())
+    }
+
+    @Test
     fun theCaller_isWhomTheRegistrysAuthenticatorTells_anyUserItTellsIncluded() = runTest {
         // a user without an id is still a caller: what it may do is the implementation's to decide
         val anonymousUser = Shop(authenticator = { token -> Customer("guest", userId = null).takeIf { token == "guest" } })

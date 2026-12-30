@@ -4,7 +4,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
-import br.com.wdc.framework.rest.action.Shop
+import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
 import br.com.wdc.framework.rest.testing.TestResponse
 import kotlin.test.AfterTest

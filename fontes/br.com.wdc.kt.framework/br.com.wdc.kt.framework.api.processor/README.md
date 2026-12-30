@@ -30,7 +30,7 @@ The code is plain Kotlin, with no reflection: one `out.name(…)` per parameter 
 
 `@JsonField(name = "…")` puts a parameter under another name, and the OpenAPI document of `framework-api-server` names its property so. `@JsonField(required = true)` on a `String` refuses a text missing, `null` or blank, when the codec writes and when it reads (`Codecs.required`); on a `List`, a list missing or `null` is refused rather than read as an empty one. A name the structure has no parameter for is skipped. `@JsonRecord(what = "…")` names the structure in the refusals; by default it is its name in words (`PurchaseLine` → "the purchase line").
 
-It refuses, with a compile error on the declaration that causes it: a `@JsonRecord` that is not a class, or is private, protected or generic; one without its codec companion (the message says what to declare); a constructor parameter that is not a `val`; a parameter of a type it has no codec for (a `Map`, a date…), whose structure then keeps a codec written by hand; a list of a nullable type; `required` on a nullable type or on a type other than `String` and `List`; `omitNull` on a type that is not nullable; and two parameters under one JSON name.
+It refuses, with a compile error on the declaration that causes it: a `@JsonRecord` that is not a class, or is private, protected or generic, or sits inside a private or protected type; one without a primary constructor, or without its codec companion (the message says what to declare); a constructor parameter that is not a `val` (a `var` included); a parameter whose type does not resolve; a parameter of a type it has no codec for (a `Map`, a date…), whose structure then keeps a codec written by hand; a list of a nullable type; `required` on a nullable type or on a type other than `String` and `List`; `omitNull` on a type that is not nullable; and two parameters under one JSON name.
 
 ## Wiring
 
@@ -47,7 +47,7 @@ dependencies {
 }
 ```
 
-A JVM module takes it as `ksp(project(":framework-api-processor"))`, or `kspTest(…)` for its tests' structures. KSP has no run for `commonTest`: a structure declared in the common tests keeps a codec written by hand.
+A JVM module takes it as `ksp(project(":framework-api-processor"))`, or `kspTest(…)` for its tests' structures (`kspTestFixtures(…)` for those of its test fixtures, as in `framework-api-server`). KSP has no run for `commonTest`: a structure declared in the common tests keeps a codec written by hand.
 
 ## Tests
 

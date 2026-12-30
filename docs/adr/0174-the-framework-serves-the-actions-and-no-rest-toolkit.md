@@ -1,11 +1,11 @@
 # 0174. The framework serves the actions, and no REST toolkit
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0047](0047-the-repositories-are-not-served-over-http.md) (what `framework-rest` holds).
+- **Status:** Accepted. Amends [0047](0047-the-repositories-are-not-served-over-http.md) (what `framework-rest` holds), and [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md), [0088](0088-a-405-says-the-methods-the-path-has.md), [0110](0110-the-api-names-its-tokens-and-its-calls-alike.md), [0116](0116-the-api-refuses-what-it-cannot-take-at-its-door.md), [0122](0122-what-a-request-must-have-is-said-alike.md) and [0134](0134-the-generators-and-the-migrations-are-modules-of-the-framework-and-a-text-has-plural-and-select.md) (`ApiDispatcher` and `JavalinApiRoutes` serve the actions, and `RestApi` and `RestCall` are gone).
 
 ## Context
 
-Since [0047](0047-the-repositories-are-not-served-over-http.md) the repositories are not served over HTTP: what reaches the network is the actions. `framework-rest` was still a general REST toolkit of 4,373 lines, made of:
+Since [0047](0047-the-repositories-are-not-served-over-http.md) the repositories are not served over HTTP: what reaches the network is the actions. `framework-rest` was still a general REST toolkit of 4,412 lines of main code, made of:
 
 - its own pipeline (`RestApi`, routes, calls, responses);
 - access rules and matchers;
@@ -24,11 +24,11 @@ The actions were one extension on top. A reader had to learn a framework the app
   - the caller, from the bearer token through the invoker's authenticator;
   - the copies of a write (`IdempotentWrites`) and the tasks (`ApiTasks`);
   - `Cache-Control: no-store` and `Server-Timing`;
-  - every failure as the API's error body, with `Retry-After` on a 429.
+  - every failure as the API's error body, with `Retry-After` on a 429 whose failure carries its `seconds`.
 - **The OpenAPI is written from the contracts:** `OpenApiWriter`, with `customize` for the routes beside the API. The Store adds its image route there.
 - **`framework-rest` is the thin Javalin binding:**
   - `JavalinApiRoutes.configure(config, dispatcher, base)` installs one route per contract and the tasks' routes;
-  - `beside(config, path)` serves a route next to the API with the same body limit, security headers and failure body;
+  - `beside(config, path)` adds, to a route the application serves itself next to the API, the API's before and after filters: the whole body received first, with a 413 in the API's failure body past the limit, and the security headers and `Server-Timing: total`. It serves no route, and any other failure of that route goes as the API's failure body only through `answerFailure`;
   - it also holds `document`, CORS, the client address and `RestTestServer`.
   
   It is a module of its own, so Javalin stays out of `framework-api-server`, as `framework-cube-remote-backend-javalin` does for the remote host.

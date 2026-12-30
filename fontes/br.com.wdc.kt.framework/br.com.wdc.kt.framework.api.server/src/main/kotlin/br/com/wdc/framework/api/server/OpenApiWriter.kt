@@ -366,7 +366,8 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         val BINARY: Map<String, Any?> = mapOf("type" to "string", "format" to "binary")
 
         val ACTION_TIMING: Map<String, Any?> = mapOf(
-            "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+            "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by " +
+                "the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
             "schema" to STRING,
         )
 

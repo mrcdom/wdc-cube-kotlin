@@ -16,6 +16,7 @@ import br.com.wdc.framework.api.server.ApiLocales
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.Failing
 import br.com.wdc.framework.api.server.LocalActionRunner
+import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.OpenApiWriter

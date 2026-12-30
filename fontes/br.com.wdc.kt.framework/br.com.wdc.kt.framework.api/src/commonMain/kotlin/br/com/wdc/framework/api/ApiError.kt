@@ -77,7 +77,7 @@ object Api {
 
     /**
      * The failures every application shares. A client takes any of them from any action: the framework answers them
-     * around the action too (no such route, a per-minute limit). An implementation answers one of
+     * around the action too (no such route, a body past the server's limit, a user past its tasks). An implementation answers one of
      * [declaredByTheAction] only when its action declares it: otherwise the server answers [INTERNAL].
      */
     enum class Error(override val status: Int, override val message: String, val declaredByTheAction: Boolean = false) : ApiError {

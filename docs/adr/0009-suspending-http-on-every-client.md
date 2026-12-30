@@ -1,7 +1,7 @@
 # 0009. HTTP suspends on every client; the remote transaction goes with the coroutine
 
 - **Date:** 2026-11-25
-- **Status:** Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md): there is no remote transaction to go with the coroutine; the HTTP still suspends; amended by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): what was common to the transports (headers, renewal of the session on 401) is the framework's `SessionTransport`, and `BaseHttpTransport` is gone; each platform gives only its `ApiTransport`
+- **Status:** Accepted; amended by [0047](0047-the-repositories-are-not-served-over-http.md): there is no remote transaction to go with the coroutine; the HTTP still suspends; amended by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): what was common to the transports (headers, renewal of the session on 401) is the framework's `SessionTransport`, and `BaseHttpTransport` is gone; each platform gives only its `ApiTransport`; amended by [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md) once the WDC Store had moved to actions, which [0047](0047-the-repositories-are-not-served-over-http.md) carried out
 
 ## Context
 

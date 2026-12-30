@@ -1,7 +1,7 @@
 # 0091. The client's address comes from a trusted proxy
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amended by [0094](0094-the-stores-rest-takes-the-better-form.md) (one count of sign-ins per address for the REST and the remote views)
+- **Status:** Accepted; amended by [0094](0094-the-stores-rest-takes-the-better-form.md) (one count of sign-ins per address for the REST and the remote views); amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the per-address limit also counts the remote view's challenge, sign-in, resume and renewal)
 
 ## Context
 

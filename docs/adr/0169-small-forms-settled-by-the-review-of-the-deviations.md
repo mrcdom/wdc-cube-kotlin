@@ -1,7 +1,7 @@
 # 0169. Small forms settled by the review of the deviations
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (a place is no longer an interface).
+- **Status:** Accepted. Amends [0003](0003-places-declared-by-keys-classes.md), [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) and [0090](0090-a-places-name-is-name.md) (a place is one class, `CubePlace`, and `CubeTreePlace` is gone), [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) (a place is no longer an interface), [0043](0043-the-presentation-calls-actions-the-repositories-stay-in-the-server.md), [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md), [0095](0095-the-store-takes-the-better-form.md) and [0099](0099-a-presenter-reads-an-actions-failure-by-its-code.md) (`UnauthenticatedException` is gone), [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md) and [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md) (every bridge hears Back and Forward through `popstate`), and [0133](0133-the-client-tells-its-language-and-time-zone.md) and [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md) (`setClock(clock)` fixes only the instant). [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md) holds the lists of 0098 with its change.
 
 ## Context
 

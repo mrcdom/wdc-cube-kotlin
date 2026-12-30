@@ -1,7 +1,7 @@
 # 0158. An update sets the columns whose fields changed, in a list with no condition per column
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (a conversion receives null; `putExpression`)
+- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (a conversion receives null; `putExpression`); amended by [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) (`setIf(column, field, accepts[, convert])`, of which `setIfNotNull` is the common case; a change is seen by `deepEquals`)
 
 ## Context
 
@@ -37,7 +37,7 @@ val updated = columns.execute(EN_PRODUCT.ID.eq(id)) // false, and no UPDATE, whe
 ```
 
 - `set(column, field)` and `set(column, field, convert)`: the column, when the field changed. The column comes first, as in jOOQ's `set` and SQL's `SET column = value`. The field may be any function of the entity, a property reference or a derived value; it is read from the projection, the new bean and the old one alike. The conversion runs only for a column that is set, and only on a value: a `null` is written as `null`, so a conversion takes the value's non-null type (`DataGuard::decimal`) and a check it makes checks what is written.
-- `setIfNotNull(column, field)` and its form with `convert`: the column, when the field changed and has a value; a `null` leaves it as it is (a required column an update never clears).
+- `setIfNotNull(column, field)` and its form with `convert`: the column, when the field changed and has a value; a `null` leaves it as it is (a required column an update never clears). Since [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) it is the common case of `setIf(column, field, accepts[, convert])`, which sets the column only when the predicate takes the value, and a change is seen by `deepEquals`.
 - `setAll(field) { value -> mapOf(...) }`: the columns one field is written in (the login and its key).
 - `put(column, value)` and `put(column, expression)`: a column for a rule of the repository's own, which reads more than one field.
 - Each `set` answers whether it set its column; `changed(field)` asks the same of a field no column holds. What the update does after it reads those answers.

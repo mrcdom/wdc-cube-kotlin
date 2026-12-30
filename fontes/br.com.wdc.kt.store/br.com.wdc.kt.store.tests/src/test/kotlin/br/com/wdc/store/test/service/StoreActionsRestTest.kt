@@ -70,6 +70,30 @@ class StoreActionsRestTest {
         )
     }
 
+    /**
+     * A checkout body whose `lines` is missing or `null` reads as no lines, and the action refuses an empty checkout:
+     * what any HTTP client sees is 400 `purchase.INVALID_ITEM`, not a refusal of the body.
+     */
+    @Test
+    fun aCheckoutWithoutLines_missingOrNull_isAnInvalidItem() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        fun post(body: String): HttpResponse<String> = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}/api/purchases"))
+                .header("Authorization", "Bearer $token")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        val missing = post("""{"checkoutId":"no-lines-missing"}""")
+        val asNull = post("""{"checkoutId":"no-lines-null","lines":null}""")
+        env.logout()
+        for (refused in listOf(missing, asNull)) {
+            assertEquals(400, refused.statusCode(), refused.body())
+            assertTrue(refused.body().contains("\"code\":\"purchase.INVALID_ITEM\""), refused.body())
+        }
+    }
+
     /** The answer of a checkout is lost and the client sends it again: over HTTP too, one purchase. */
     @Test
     fun theSameCheckoutTwice_isOnePurchase() = runBlocking {
