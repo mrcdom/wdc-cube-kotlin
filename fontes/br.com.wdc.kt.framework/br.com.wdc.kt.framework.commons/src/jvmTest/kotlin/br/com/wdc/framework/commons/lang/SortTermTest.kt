@@ -35,13 +35,18 @@ class SortTermTest {
     fun aTerm_reads_withTheDirectionAscendingWhenAbsent() {
         assertEquals(SortTerm.asc(ProductSort.NAME), SortTerm.ofWire("NAME", fields))
         assertEquals(SortTerm.asc(ProductSort.NAME), SortTerm.ofWire("NAME:asc", fields))
-        assertEquals(SortTerm.desc(ProductSort.UNIT_PRICE), SortTerm.ofWire(" UNIT_PRICE:desc ", fields))
+        assertEquals(SortTerm.desc(ProductSort.UNIT_PRICE), SortTerm.ofWire("UNIT_PRICE:desc", fields))
         assertEquals(SortTerm.desc(ProductSort.UNIT_PRICE), SortTerm.ofCode("unitPrice:desc", fields))
+        assertEquals(SortTerm.desc(ProductSort.UNIT_PRICE), SortTerm.ofCode(" unitPrice:desc ", fields))
     }
 
     @Test
     fun whatSaysNoTerm_readsAsNone() {
-        for (text in listOf(null, "", "PRICE", "name", "NAME:", "NAME:up", "NAME:DESC", ":desc", "NAME:desc:x")) {
+        for (text in listOf(
+                null, "", "PRICE", "name", "NAME:", "NAME:up", "NAME:DESC", ":desc", "NAME:desc:x",
+                // the spaces around a term: the caller that reads typed input trims them first
+                " NAME", "NAME:desc ", "\tNAME",
+            )) {
             assertNull(SortTerm.ofWire(text, fields), "$text")
         }
         // the address goes by code, not by name

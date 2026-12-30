@@ -250,7 +250,7 @@ class CubeIntent {
     fun goesThrough(place: CubePlace?): Boolean {
         val own = this.place ?: return false
         if (place == null) return false
-        return own == place || (own is CubeTreePlace && place in own.path)
+        return own == place || place in own.path
     }
 
     /**
@@ -269,24 +269,16 @@ class CubeIntent {
             val intent = CubeIntent()
             if (!placeStr.isNullOrBlank()) {
                 val parts = placeStr.split("?", limit = 2)
-                intent.place = GenericPlace(-1, parts[0])
+                intent.place = CubePlace.unresolved(parts[0])
                 if (parts.size > 1) {
                     QueryStringParser.parse(intent, parts[1])
                 }
             } else {
-                intent.place = GenericPlace(-1, "unknown")
+                intent.place = CubePlace.unresolved("unknown")
             }
             return intent
         }
     }
-}
-
-private class GenericPlace(
-    override val id: Int,
-    override val name: String,
-) : CubePlace {
-    override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter =
-        throw AssertionError("Must not be invoked")
 }
 
 /** The digits a page of an address may have and still be read as a `Long`: more is past any list. */

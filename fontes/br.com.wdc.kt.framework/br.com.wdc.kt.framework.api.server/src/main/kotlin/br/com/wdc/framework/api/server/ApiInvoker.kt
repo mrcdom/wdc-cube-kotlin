@@ -10,7 +10,6 @@ import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -61,6 +60,9 @@ class ApiInvoker<P : Any>(
      * reports gives ([ApiContext.progress]) goes to [progress]. The action runs at [clock], read in the call's time
      * zone: the clock of the application that runs it in its process ([LocalActionRunner]); `null` for the server's
      * ([ApiLocales.clock]).
+     *
+     * @throws IllegalStateException before the registry has started ([requireExactly]): what is done is what was
+     *   checked at start
      */
     suspend fun invoke(
         contract: ActionContract<*, *, *>,
@@ -110,7 +112,6 @@ class ApiInvoker<P : Any>(
         // the domain's failures go with the item's own text: the domain's may tell what the caller may not know. Only a
         // request it refuses keeps its detail, which says what to change in it. The domain's text goes to the log
         is AccessDeniedException -> refused(contract, e, ApiException(Api.Error.FORBIDDEN, cause = e))
-        is UnauthenticatedException -> ApiException(Api.Error.SESSION_EXPIRED, cause = e)
         is TooManyRequestsException -> refused(
             contract, e,
             ApiException(

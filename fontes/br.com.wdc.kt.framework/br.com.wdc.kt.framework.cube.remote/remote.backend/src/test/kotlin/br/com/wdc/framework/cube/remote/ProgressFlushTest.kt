@@ -6,7 +6,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonParser
@@ -125,7 +125,7 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
     override fun release() = remote.release { super.release() }
 }
 
-private val SLOW_ROOT = CubeTreePlace.root("slow") { app: SlowApplication -> SlowApplication.SlowPresenter(app) }
+private val SLOW_ROOT = CubePlace.root("slow") { app: SlowApplication -> SlowApplication.SlowPresenter(app) }
 private val SLOW_NEXT = SLOW_ROOT.child("next") { app: SlowApplication -> SlowApplication.NextPresenter(app) }
 
 /**

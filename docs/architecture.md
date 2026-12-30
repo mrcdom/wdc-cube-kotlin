@@ -480,7 +480,7 @@ graph TB
     style PUNF fill:#ffa726,color:#000
 ```
 
-A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)` ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `UnauthenticatedException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes.
+A presenter reads an action's failure by its code, `caught.hasApiError(Api.Error.UNAVAILABLE)` ([ADR 0099](adr/0099-a-presenter-reads-an-actions-failure-by-its-code.md)). Only a product or a purchase that does not exist is the presentation's own exception, the one a navigation fails with. The domain's exceptions (`OfflineException`, `TooManyRequestsException`) are the server's: its invoker turns them into these codes, and refuses an action called without the caller it needs with `api.SESSION_EXPIRED`.
 
 ### Handling Strategy
 
@@ -634,7 +634,7 @@ sequenceDiagram
 
 | Term                 | Definition |
 |----------------------|-----------|
-| **Place**            | Navigation destination with id, name and presenter factory; declared by the keys class of the place (`CubeTreePlace`, child of the place of the keys it extends) |
+| **Place**            | Navigation destination with id, name and presenter factory; declared by the keys class of the place (`CubePlace`, child of the place of the keys it extends) |
 | **CubeIntent**       | Container of parameters (serializable) and attributes (ephemeral) for a navigation transaction |
 | **ScopeSlot**        | Functional callback through which a child presenter hands its scope to the parent |
 | **Action**           | An entry point of a presenter kept in a field of its scope (`Action`, `ActionOf`, `ActionOf2`, `ActionOf3`), bound with a guard and, for remote views, an event code |

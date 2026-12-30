@@ -10,7 +10,7 @@ import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  * @param places the application's places, as in [CubeApplication]
  * @param tokenKey the key the persistent token is kept under, in the client's secure persistent storage
  */
-abstract class SessionApplication(places: List<CubeTreePlace>, private val tokenKey: String) : CubeApplication(places) {
+abstract class SessionApplication(places: List<CubePlace>, private val tokenKey: String) : CubeApplication(places) {
 
     /** How a session ended, for [sessionEnded]. */
     enum class SessionEnd {

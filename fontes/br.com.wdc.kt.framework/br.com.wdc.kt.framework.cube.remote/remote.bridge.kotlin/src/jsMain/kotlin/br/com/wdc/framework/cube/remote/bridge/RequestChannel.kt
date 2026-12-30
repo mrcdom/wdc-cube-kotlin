@@ -365,11 +365,6 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     }
 
     /**
-     * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
-     * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
-     * is drawn as in any message. Whether the answer is this connection's.
-     */
-    /**
      * The socket dropped: a page that was answered is down, and what its views set for an event that has not gone is
      * dropped, so that nothing the user did before the drop goes with an event after it.
      */
@@ -379,6 +374,11 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         bridge.dropForm()
     }
 
+    /**
+     * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
+     * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
+     * is drawn as in any message. Whether the answer is this connection's.
+     */
     private suspend fun handleHandshakeAnswer(ws: WebSocket, answer: dynamic): Boolean {
         if (jsTypeOf(answer.serverKey) != "string" || answer.protocol != RemoteBridge.PROTOCOL_VERSION ||
             jsTypeOf(answer.requestId) != "number"

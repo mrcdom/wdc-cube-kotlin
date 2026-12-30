@@ -3,7 +3,7 @@ package br.com.wdc.framework.cube.todomvc
 import br.com.wdc.framework.cube.Action
 import br.com.wdc.framework.cube.ActionOf
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Scope
 import kotlinx.coroutines.CancellationException
 

@@ -137,7 +137,9 @@ class FormParam<T> private constructor(
             val parts = text.split(',')
             require(parts.size <= MAX_SORT_TERMS) { "${parts.size} terms, more than $MAX_SORT_TERMS" }
             return parts.map { part ->
-                SortTerm.ofWire(part, fields) ?: throw IllegalArgumentException("'$part' is no term of the order")
+                // a view's typed input: the spaces around a term say nothing
+                SortTerm.ofWire(part.trim(), fields)
+                    ?: throw IllegalArgumentException("'$part' is no term of the order")
             }
         }
 

@@ -1,7 +1,7 @@
 package br.com.wdc.store.presentation.presenter.restricted.products
 
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
@@ -12,7 +12,7 @@ class ProductKeys(app: StoreApplication, intent: CubeIntent? = null) : HomeKeys(
     companion object {
         const val PREFIX = "pr"
 
-        val PLACE: CubeTreePlace = HomeKeys.PLACE.child("product", ::ProductPresenter)
+        val PLACE: CubePlace = HomeKeys.PLACE.child("product", ::ProductPresenter)
     }
 
     private object P {

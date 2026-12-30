@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.concurrent.ThreadLocalRef
 import br.com.wdc.framework.commons.lang.IsoText
 import br.com.wdc.framework.commons.lang.SortTerm
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -18,6 +19,7 @@ import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty0
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
+import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -581,22 +583,40 @@ abstract class Scope {
     /** The application this scope belongs to, once it is bound to one. */
     internal val application: CubeApplication? get() = app
 
+    /**
+     * The presenter that holds this scope: the one made with it, or, for a segment or a row, the one of the scope that
+     * first held it, until that one is released. What the user types in a form field runs under its guard ([input]).
+     * `null` while no [AbstractPresenter] holds it.
+     */
+    @Volatile
+    private var holder: AbstractPresenter<*, *>? = null
+
     /** The fields a failed navigation gives back (all but the kept ones), by name, with their values: for a probe. */
     internal fun journaledFields(): List<Pair<String, Any?>> = fields.filterNot { it.kept }.map { it.name to it.value }
 
-    /** Binds this scope, and every scope held in its fields, to [app]. */
-    internal fun attachTo(app: CubeApplication) {
-        if (this.app === app) return
+    /**
+     * Binds this scope, and every scope held in its fields, to [app]; it is held by [owner] unless a presenter not yet
+     * released holds it already (a presenter's own scope, set into its parent's field).
+     */
+    internal fun attachTo(app: CubeApplication, owner: AbstractPresenter<*, *>? = null) {
+        val current = holder
+        val adopted = owner != null && current !== owner && (current == null || current.isReleased)
+        if (this.app === app && !adopted) return
         this.app = app
+        if (adopted) holder = owner
         for (field in fields) adopt(field.value, field.scopes)
     }
 
-    /** A scope that comes into a field of a bound scope (a segment, a row) belongs to the same application. */
+    /**
+     * A scope that comes into a field of a bound scope (a segment, a row) belongs to the same application, and is
+     * held by the same presenter.
+     */
     private fun adopt(value: Any?, scopes: Boolean) {
         val app = app ?: return
+        val owner = holder
         when {
-            value is Scope -> value.attachTo(app)
-            scopes && value is List<*> -> value.forEach { (it as? Scope)?.attachTo(app) }
+            value is Scope -> value.attachTo(app, owner)
+            scopes && value is List<*> -> value.forEach { (it as? Scope)?.attachTo(app, owner) }
         }
     }
 
@@ -709,10 +729,34 @@ abstract class Scope {
             this.value = next
         }
 
-        /** What the user typed in a form field, in a turn of the application's actions ([Scope.input]). */
+        /**
+         * What the user typed in a form field ([Scope.input]): in a turn of the application's actions, under the guard
+         * of the presenter that holds the scope, so a released one takes nothing; the address is published again after
+         * it.
+         *
+         * @throws IllegalStateException if the scope belongs to no application
+         */
         suspend fun input(value: T) {
-            val app = owner.app
-            if (app == null) take(value) else app.runAction { take(value) }
+            val app = checkNotNull(owner.app) {
+                "${owner::class.simpleName}.$name: an input in a scope that belongs to no application"
+            }
+            val presenter = owner.holder
+            if (presenter != null) {
+                presenter.guard { take(value) }
+                return
+            }
+            // a presenter that implements CubePresenter itself has no guard: the failure goes as the guard's would
+            app.runAction {
+                try {
+                    take(value)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    app.alertUnexpectedError(log, "During the input of ${owner::class.simpleName}.$name", e)
+                } finally {
+                    app.updateHistory()
+                }
+            }
         }
 
         /** The value [formData] holds for this form field, converted, and what inputs it. */
@@ -721,7 +765,7 @@ abstract class Scope {
             return { input(value) }
         }
 
-        /** Held without a repaint and, when it changed, the reaction runs (guarded by the presenter that bound it). */
+        /** Held without a repaint and, when it changed, the reaction runs (guarded by its binder too). */
         private suspend fun take(value: T) {
             if (this.value == value) return
             setSilently(value)
@@ -739,6 +783,8 @@ abstract class Scope {
     }
 
     companion object {
+
+        private val log = Log.getLogger("Scope")
 
         /** The probe of [fieldOf] on each thread, and how many run: a field's read looks for one only while some do. */
         private val PROBE = ThreadLocalRef<Probe>()

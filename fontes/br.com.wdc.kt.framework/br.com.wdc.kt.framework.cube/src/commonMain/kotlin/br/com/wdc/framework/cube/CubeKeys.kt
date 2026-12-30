@@ -5,7 +5,7 @@ package br.com.wdc.framework.cube
  *
  * - **Each keys class declares its place**, in its companion, from the place of the keys it extends
  *   (`val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys declare the root, with
- *   [CubeTreePlace.root]). So
+ *   [CubePlace.root]). So
  *   the class tree is the place tree, and a deeper presenter reads, through inherited properties, what the levels
  *   above hand down. Every place has its keys, even one with no names of its own: the keys declare it and navigate
  *   to it.
@@ -23,7 +23,7 @@ abstract class CubeKeys<A : CubeApplication>(
     protected val app: A,
     intent: CubeIntent?,
     /** The place of these keys: where [flip] goes. */
-    val place: CubeTreePlace,
+    val place: CubePlace,
 ) {
 
     /** The intent these keys read and write. */
@@ -47,7 +47,7 @@ abstract class CubeKeys<A : CubeApplication>(
      * `CustomerListKeys(app).flipReplacing(CustomerDetailKeys.PLACE)`, and Back from the list does not return to the
      * record.
      */
-    suspend fun flipReplacing(upTo: CubeTreePlace): Boolean {
+    suspend fun flipReplacing(upTo: CubePlace): Boolean {
         app.replaceHistoryEntries(upTo)
         return flip()
     }

@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api.server
 
+import br.com.wdc.framework.api.sample.OrderStructs
 import br.com.wdc.framework.domain.exception.OfflineException
 
 /**

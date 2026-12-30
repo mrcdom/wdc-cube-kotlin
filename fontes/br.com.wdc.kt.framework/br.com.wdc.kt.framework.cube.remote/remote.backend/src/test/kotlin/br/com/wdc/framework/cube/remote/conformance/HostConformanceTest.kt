@@ -10,7 +10,7 @@ import br.com.wdc.framework.cube.ClientFileException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
@@ -49,7 +49,7 @@ internal class ConformanceApplication(id: String, hosting: RemoteHosting<Conform
 
     companion object {
         /** The application's one place: its presenter reads and publishes the tab the counter shows. */
-        val ROOT = CubeTreePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+        val ROOT = CubePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
 
         /** A place under the root whose entries a history replace may name, and its child; [OTHER] is beside it. */
         val RECORD = ROOT.child("record") { app: ConformanceApplication -> LeafPresenter(app) }

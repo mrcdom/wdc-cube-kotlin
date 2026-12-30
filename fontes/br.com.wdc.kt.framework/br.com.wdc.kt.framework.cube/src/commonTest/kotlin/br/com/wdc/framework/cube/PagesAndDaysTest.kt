@@ -97,6 +97,8 @@ class PagesAndDaysTest {
     @Test
     fun aFieldMayHoldADay_andAnEventThatSendsNoDayRunsNothing() = runTest {
         val scope = DiaryScope()
+        // what the user types goes to a scope of an application
+        scope.attachTo(object : CubeApplication() {})
         val moved = mutableListOf<LocalDate?>()
         scope.onMoveTo.bindBody { moved += it }
 

@@ -89,8 +89,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
                 val presenter = curPresenterMap[place.id] ?: newPresenterMap[place.id]
                 if (presenter == null) {
-                    val factory = place.presenterFactory<T>()
-                    val newPresenter = factory(app)
+                    val newPresenter = place.createPresenter(app)
                     // bound by an AbstractPresenter when it is made; bound here too for one that implements CubePresenter itself
                     newPresenter.scope.attachTo(app)
                     newPresenterMap[place.id] = newPresenter

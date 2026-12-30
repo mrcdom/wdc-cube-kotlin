@@ -3,7 +3,7 @@ package br.com.wdc.store.test
 import br.com.wdc.framework.codegen.PlaceKeysCheck
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootKeys
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -51,8 +51,8 @@ class PlaceKeysTest : BasePresentationTest() {
         }.toList()
 
     /** The `PLACE` a keys class declares in its companion (Kotlin keeps it in a static field of the class). */
-    private fun placeOf(keys: Class<*>): CubeTreePlace =
-        keys.getDeclaredField("PLACE").apply { isAccessible = true }.get(null) as CubeTreePlace
+    private fun placeOf(keys: Class<*>): CubePlace =
+        keys.getDeclaredField("PLACE").apply { isAccessible = true }.get(null) as CubePlace
 
     private fun keysOf(keys: Class<*>): CubeKeys<*> =
         keys.getConstructor(StoreApplication::class.java, CubeIntent::class.java).newInstance(app, CubeIntent()) as CubeKeys<*>

@@ -26,7 +26,7 @@ class CubeKeysTest {
         }
     }
 
-    private open class TopKeys protected constructor(app: TestApp, intent: CubeIntent?, place: CubeTreePlace) :
+    private open class TopKeys protected constructor(app: TestApp, intent: CubeIntent?, place: CubePlace) :
         CubeKeys<TestApp>(app, intent, place) {
 
         constructor(app: TestApp, intent: CubeIntent? = null) : this(app, intent, PLACE)
@@ -47,7 +47,7 @@ class CubeKeysTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("keys") { app: TestApp ->
+        val ROOT = CubePlace.root("keys") { app: TestApp ->
             TestRoot(app) { _, initialization, deepest ->
                 app.calls += "init=$initialization deepest=$deepest"
                 !app.stopHere
@@ -75,7 +75,7 @@ class CubeKeysTest {
     fun aNameThatWouldBreakTheAddress_isRefused() {
         for (name in listOf("", " ", "a b", "a\tb", "a?b", "a&b", "a#b", "a=b")) {
             assertFailsWith<IllegalArgumentException>(name) { TopKeys.PLACE.child(name) { app: TestApp -> TestPresenter(app) } }
-            assertFailsWith<IllegalArgumentException>(name) { CubeTreePlace.root(name) { app: TestApp -> TestPresenter(app) } }
+            assertFailsWith<IllegalArgumentException>(name) { CubePlace.root(name) { app: TestApp -> TestPresenter(app) } }
         }
     }
 
@@ -112,7 +112,7 @@ class CubeKeysTest {
     @Test
     fun theListOfPlaces_refusesARepeatedName_noRootOrTwo_andAPlaceOfAnotherTree() {
         val twin = ROOT.child("top") { app: TestApp -> TestPresenter(app) }
-        val otherRoot = CubeTreePlace.root("other-keys") { app: TestApp -> TestPresenter(app) }
+        val otherRoot = CubePlace.root("other-keys") { app: TestApp -> TestPresenter(app) }
         val stranger = otherRoot.child("stranger") { app: TestApp -> TestPresenter(app) }
         assertFailsWith<IllegalArgumentException> { object : CubeApplication(listOf(ROOT, TopKeys.PLACE, twin)) {} }
         assertFailsWith<IllegalArgumentException>("no root") { object : CubeApplication(listOf(TopKeys.PLACE)) {} }
@@ -123,7 +123,7 @@ class CubeKeysTest {
 
     @Test
     fun aPlaceOfAnotherTree_isNotNavigatedTo() = runTest {
-        val stranger = CubeTreePlace.root("stranger-keys") { app: TestApp -> TestPresenter(app) }
+        val stranger = CubePlace.root("stranger-keys") { app: TestApp -> TestPresenter(app) }
         assertFailsWith<IllegalArgumentException> { TestApp().flip(stranger) }
     }
 

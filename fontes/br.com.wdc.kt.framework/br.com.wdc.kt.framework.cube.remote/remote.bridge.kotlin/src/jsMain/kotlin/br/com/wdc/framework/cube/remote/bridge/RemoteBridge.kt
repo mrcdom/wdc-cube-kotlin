@@ -134,7 +134,8 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     /** The form data of each view for the next request, by vsid. */
     internal var formMap: dynamic = js("({})")
         private set
-    private var hashListener: ((dynamic) -> Unit)? = null
+    /** Listens to the browser's Back and Forward while the page is started (`popstate`). */
+    private var historyListener: ((dynamic) -> Unit)? = null
 
     /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
     @OptIn(DelicateCoroutinesApi::class)
@@ -292,11 +293,12 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
             if (start != starts) return@launch
             ensureConnected()
 
-            hashListener?.let { window.removeEventListener("hashchange", it) }
-            BrowserHistory.listen()
+            // the browser's Back and Forward (pushState and replaceState fire no popstate: no loop)
+            historyListener?.let { window.removeEventListener("popstate", it) }
+            BrowserHistory.reset()
             val listener: (dynamic) -> Unit = listener@{
-                // the bridge's own step back, which its `popstate` ends, before this event
-                if (BrowserHistory.steppingBack) return@listener
+                // the bridge's own step back over the entries an address took the place of
+                if (BrowserHistory.landed()) return@listener
                 val newPath = currentHash()
                 when {
                     newPath == path -> {}
@@ -305,8 +307,8 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
                     else -> onHistoryChange(newPath)
                 }
             }
-            hashListener = listener
-            window.addEventListener("hashchange", listener)
+            historyListener = listener
+            window.addEventListener("popstate", listener)
 
             path = currentHash()
             firstAddressDue = true
@@ -319,8 +321,8 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
 
     fun stop() {
         starts++
-        hashListener?.let { window.removeEventListener("hashchange", it) }
-        hashListener = null
+        historyListener?.let { window.removeEventListener("popstate", it) }
+        historyListener = null
     }
 
     /** Connects now, if not connected. */

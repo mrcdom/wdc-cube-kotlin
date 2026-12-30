@@ -90,7 +90,7 @@ class NavigationFailureTest {
         var outsideFails = false
 
         /** Where the guard sends whoever it does not let through. */
-        var wayOut: CubeTreePlace = OUTSIDE
+        var wayOut: CubePlace = OUTSIDE
 
         val place: String? get() = newIntent().place?.name
     }
@@ -163,7 +163,7 @@ class NavigationFailureTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("failure") { app: App -> TestRoot(app, app.scope) }
+        val ROOT = CubePlace.root("failure") { app: App -> TestRoot(app, app.scope) }
         val GUARD = ROOT.child("failure-guard") { app: App -> Guard(app) }
         val INSIDE = GUARD.child("failure-inside") { app: App ->
             Plain(

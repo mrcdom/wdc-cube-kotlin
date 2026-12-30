@@ -66,23 +66,34 @@ The mechanism was designed to handle a critical scenario: **redirects during nav
 
 ### CubePlace
 
-Represents a **navigation destination**. Each Place has:
+Represents a **navigation destination**: one class, a node of the application's place tree. Each place has:
 
 - **`id: Int`**: unique numeric identifier, used as the key in the presenter map
-- **`name: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`)
-- **`presenterFactory()`**: factory function that creates the associated `CubePresenter` instance
+- **`name: String`**: symbolic name for deep-linking (e.g. `"home"`, `"product"`), what the address carries, given as is
+- **`parent`** and **`path`**: the place it is nested in, and the places from the root down to it, the navigation that reaches it
+- the factory of its presenter, given when it is made
 
 ```kotlin
-interface CubePlace {
+class CubePlace private constructor(…) {
     val id: Int
     val name: String
-    fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter
+    val parent: CubePlace?
+    val path: List<CubePlace>
+    val root: CubePlace?
+    val isRoot: Boolean
+    val isUnresolved: Boolean
+    fun <A : CubeApplication> child(name: String, factory: (A) -> CubePresenter): CubePlace
+    operator fun contains(other: CubePlace): Boolean
+
+    companion object {
+        fun <A : CubeApplication> root(name: String, factory: (A) -> CubePresenter): CubePlace
+    }
 }
 ```
 
-IDs follow a **hierarchical convention**: lower IDs represent nodes closer to the root, and higher IDs represent leaves. The release order relies on this convention (leaf-first, i.e. higher IDs first).
+The tree hangs from a root, a place like the others with a presenter of its own — `CubePlace.root(name, factory)` — and the first step of every path (`path` starts with it; `place.root` is it). `root.child(name, factory)` makes a top-level place, and `place.child(name, factory)` nests a place in another. IDs follow a **hierarchical convention**: they grow in creation order and a child is always created after its parent, so lower IDs are closer to the root and higher IDs are leaves. The release order relies on this (leaf-first, i.e. higher IDs first). `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
 
-**`CubeTreePlace`** is the implementation applications use: a place that knows its `parent`, so its `path` from the root is the navigation that reaches it. The tree hangs from a root, a place like the others with a presenter of its own — `CubeTreePlace.root(name, factory)` — and the first step of every path (`path` starts with it; `place.root` is it). `root.child(name, factory)` makes a top-level place, and `place.child(name, factory)` nests a place in another. Ids grow in creation order and a child is always created after its parent, so the convention above holds by construction. `name` is what the address carries, given as is. `app.flip(place, intent)` steps through the path: it is what the keys classes call (next section).
+An address the application reads (`CubeIntent.parse`) names a place it has not resolved yet: an *unresolved* place, known only by its name, outside any tree (`isUnresolved`, id `-1`, an empty `path`, no root and no presenter). `app.flip(address)` resolves the name among the application's places (`placeOf`).
 
 ### CubePresenter
 
@@ -231,7 +242,7 @@ var street: String? by field(FormParam.asString("street"), "")              // w
 var postalCode: String? by liveField(5, FormParam.asString("postalCode"), "")  // at once, as a silent event
 ```
 
-It is read and set as any `prop`. Its form data name is the property's own name (the scope refuses another, and a ciphered one: a secret is an event's argument). A `field` goes with the page's next event, of any of its views: the remote host takes it before that message's events run (`Scope.sync(formData)`), so a value read only on a save costs no message of its own. A `liveField` goes at once, as a silent event with its code. The presenter binds a reaction only where it has one, once, in its constructor: `scope.onInput(scope::postalCode) { onPostalCode(it) }`; it runs guarded, as an event's body, and only when the value changed. What the user typed is held without a repaint (the view shows it) and outside any navigation's journal; what the presenter sets afterwards (a value normalized as it was typed) goes out as any change, and a value equal to what was typed does not. A local view writes with `scope.input(scope::street, text)` (a `suspend` call, in the turn of the actions); since it repaints nothing and runs in its turn, a local view keeps its own text for the field and draws from it, as with `setSilently`. A remote one writes through the writer its generated emitter has for the field (`send.street(text)`), which keeps the client's copy of the scope too, so a remote view binds the field directly (`value={scope.street}`, with no text of its own). A field holds a text, a number, a boolean, an enum, a day, a moment or a time (`LocalDate`, `LocalDateTime`, `LocalTime`, which go as ISO text: [ADR 0156](adr/0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md)): the scope refuses a field of files or of a list's order. Form data whose names are neither the view's fields nor values of its events, or whose values do not convert, is the client's mistake: none of that view's form data is taken, and none of its events in that message runs. A silent event stays for what a view measures (the Home's capacity).
+It is read and set as any `prop`. Its form data name is the property's own name (the scope refuses another, and a ciphered one: a secret is an event's argument). A `field` goes with the page's next event, of any of its views: the remote host takes it before that message's events run (`Scope.sync(formData)`), so a value read only on a save costs no message of its own. A `liveField` goes at once, as a silent event with its code. The presenter binds a reaction only where it has one, once, in its constructor: `scope.onInput(scope::postalCode) { onPostalCode(it) }`; it runs guarded, as an event's body, and only when the value changed. What the user typed is held without a repaint (the view shows it) and outside any navigation's journal; what the presenter sets afterwards (a value normalized as it was typed) goes out as any change, and a value equal to what was typed does not. Every input, from either kind of view, runs as an action of the presenter that holds the scope (the one made with it, or, for a segment or a row, the one of the scope that first held it): a released presenter takes nothing, the address is published again after it, and a scope of no application refuses it. A local view writes with `scope.input(scope::street, text)` (a `suspend` call, in the turn of the actions); since it repaints nothing and runs in its turn, a local view keeps its own text for the field and draws from it, as with `setSilently`. A remote one writes through the writer its generated emitter has for the field (`send.street(text)`), which keeps the client's copy of the scope too, so a remote view binds the field directly (`value={scope.street}`, with no text of its own). A field holds a text, a number, a boolean, an enum, a day, a moment or a time (`LocalDate`, `LocalDateTime`, `LocalTime`, which go as ISO text: [ADR 0156](adr/0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md)): the scope refuses a field of files or of a list's order. Form data whose names are neither the view's fields nor values of its events, or whose values do not convert, is the client's mistake: none of that view's form data is taken, and none of its events in that message runs. A silent event stays for what a view measures (the Home's capacity).
 
 **A form's checks run together, each mark declared next to its field** ([ADR 0157](adr/0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md)). A mark is declared beside its field, `var cardError: Message? by markOf(::card)` (`null` for nothing, its type the property's own), and the scope checks the link as it is made: named `<field>Error`, of a form field of the same scope declared before it, one per field. On the wire it is a plain prop under its own name, drawn by the view next to the field, and the generated contract documents it as the field's mark ("The mark of `card`"). The presenter declares the checks once, in order, over its scope; each names the field and its mark, which must be the one the scope declared:
 
@@ -318,7 +329,7 @@ The owner decides which children exist and which one is shown, and hands each it
 
 The names a place reads from and writes to the `CubeIntent` live in **one keys class per place**, named after it (`RootKeys`, `OpenKeys`, `LoginKeys`, `RestrictedKeys`, `HomeKeys`, `CartKeys`, `ProductKeys`, `ReceiptKeys`), with typed properties, on the framework's `CubeKeys` (the application, the intent and `flip()`). **The keys class declares its place**: presenters never use a literal name, and navigate through the keys of the destination (`CartKeys(app).flip()`). A place with no names of its own still has its keys (`OpenKeys`, `RestrictedKeys`): they declare the place, read its slot and navigate to it, and they are where its names will go.
 
-- **Each keys class declares its place**, in its companion, from the place of the keys it extends: `val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys declare the root, `CubeTreePlace.root("public") { app: StoreApplication -> RootPresenter(app) }` (so `OpenKeys` and `RestrictedKeys` declare `RootKeys.PLACE.child(...)`, and `LoginKeys` and `HomeKeys` hang from them). So the class tree is the place tree, by construction, and there is no separate table of places to keep in step. The application lists every place an address can name, by hand, in `StoreApplication.PLACES` (a place is created when its keys are first used; the list creates them all before the first navigation) and hands it to `CubeApplication(places)`, whose `flip(address)` resolves an address to its place by name (`placeOf`), or to the root (the root is in the list too: an address that names no place goes to the root, which goes on to the restricted area, and from there to the home or the login). `PlaceKeysTest` checks that each place is declared by one keys class, child of the place of the keys it extends, and that they are the places of the list.
+- **Each keys class declares its place**, in its companion, from the place of the keys it extends: `val PLACE = HomeKeys.PLACE.child("product", ::ProductPresenter)`; the root keys declare the root, `CubePlace.root("public") { app: StoreApplication -> RootPresenter(app) }` (so `OpenKeys` and `RestrictedKeys` declare `RootKeys.PLACE.child(...)`, and `LoginKeys` and `HomeKeys` hang from them). So the class tree is the place tree, by construction, and there is no separate table of places to keep in step. The application lists every place an address can name, by hand, in `StoreApplication.PLACES` (a place is created when its keys are first used; the list creates them all before the first navigation) and hands it to `CubeApplication(places)`, whose `flip(address)` resolves an address to its place by name (`placeOf`), or to the root (the root is in the list too: an address that names no place goes to the root, which goes on to the restricted area, and from there to the home or the login). `PlaceKeysTest` checks that each place is declared by one keys class, child of the place of the keys it extends, and that they are the places of the list.
 
 - **A two-letter prefix per class, unique in the application.** Every name the class declares starts with it (`pr-id`), in a private table: `P` for parameters, which go in the address, and `A` for attributes, which don't. To create a name, look only at your own file. `PlaceKeysTest` checks that the prefixes are unique, that no name repeats among a class's parameters or among its attributes (a parameter and an attribute may share one: the intent keeps them apart), and that only the keys read or write the intent by name, always by a name of their tables, never a literal.
 - **Inheritance is the place tree:** `RootKeys` → `OpenKeys` → `LoginKeys`, and `RootKeys` → `RestrictedKeys` → `HomeKeys` → `ProductKeys` (and `CartKeys`, `ReceiptKeys`). A name is declared once, in the keys of whoever publishes it, and the places below inherit it to read.
@@ -336,7 +347,7 @@ The names a place reads from and writes to the `CubeIntent` live in **one keys c
 class ProductKeys(app: StoreApplication, intent: CubeIntent? = null) : HomeKeys(app, intent, PLACE) {
     companion object {
         const val PREFIX = "pr"
-        val PLACE: CubeTreePlace = HomeKeys.PLACE.child("product", ::ProductPresenter)
+        val PLACE: CubePlace = HomeKeys.PLACE.child("product", ::ProductPresenter)
     }
 
     private object P { const val PRODUCT_ID = "$PREFIX-id" }
@@ -384,23 +395,23 @@ Abstract base class that holds the global application state:
 - **`afterCommit(effect)`**: runs an effect once the navigation in progress is accepted (at once when none runs); a navigation that fails never runs it (see Rollback)
 - **`startOffTurn(call)`**: where the call of a `Delivery` runs, off the turn of the actions (a coroutine of the application's own on `Dispatchers.Default` by default; overridable); at most `MAX_DELIVERIES_RUNNING` (4) run at once (see Rollback)
 - **`clientLocale`** and **`setClientLocale(told)`**: the language and the time zone of the application's client (`ClientLocale`, from `framework-commons`), unknown until told — a remote view's from its browser (the message's `locale`), a local view's from the device (the WDC Store's `useDeviceLocale`). A value told alone keeps the other; a change runs `clientLocaleChanged(previous)` as an action. The actions are sent with them, for what they show, never for what the client may do ([ADR 0133](adr/0133-the-client-tells-its-language-and-time-zone.md))
-- **`clock`**, **`timeZone`** and **`today()`**: the application's "now", in its client's zone (the system's while the client tells none); `setClock(clock, timeZone)` fixes them in a test, and the actions its presenters run in the process read the same clock (`LocalActionRunner(…, clock = { clock })`, [ADR 0154](adr/0154-an-action-run-in-the-process-reads-the-applications-clock.md))
+- **`clock`**, **`timeZone`** and **`today()`**: the application's "now", in its client's zone (the system's while the client tells none); `setClock(clock)` fixes the instant in a test, the zone always the client's (a test has the client tell another with `setClientLocale`), and the actions its presenters run in the process read the same clock (`LocalActionRunner(…, clock = { clock })`, [ADR 0154](adr/0154-an-action-run-in-the-process-reads-the-applications-clock.md))
 - **`alertUnexpectedError(logger, message, e)`**: where the guard of an action sends a failure nobody handled (only logged by default)
 - **`useHost(host)`** and **`clientAddress`**: an application whose client is elsewhere installs, once in its constructor, the one object that stands for it (`ClientHost`): from then on the client's hooks go to it — `startOffTurn`, the files the user chose (`requestClientFile`; a file a local view kept is still read here), `deliveriesSettled`, `decipherClientValue`, the two storages, `updateHistory` and the client's network address. Without a host each hook keeps its default, and an application may still override a hook itself; a second host is refused. A remote session's host is its support's `clientHost()` ([ADR 0136](adr/0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md)). An application under test installs a `TestHost` of `framework-cube-test`: the calls off the turn run at once or wait for the test, the history it publishes is recorded, and the clock and the locale are fixed ([ADR 0137](adr/0137-presenters-are-tested-on-a-test-host.md))
 - **`clientSessionStore()`** and **`clientPersistentStore()`**: what the application keeps on the client (`ClientStorage`, from `framework-commons`) — the session's, gone when the client closes (the browser's tab, the app's process), and the persistent one, kept across runs, whose `secure()` view is for what must be ciphered at rest. Both open, and in memory unless the application gives others: each platform's entry point gives what fits it, and a remote view's are kept in the user's browser ([ADR 0056](adr/0056-what-the-application-keeps-on-the-client.md)). The WDC Store keeps the persistent sign-in's token in `clientPersistentStore().secure()` and the cart in `clientSessionStore()`
 
 ```kotlin
-abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
-    val places: List<CubeTreePlace>
+abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
+    val places: List<CubePlace>
     internal var presenterMap: MutableMap<Int, CubePresenter>
     internal var lastPlace: CubePlace?
     internal var navigation: CubeNavigation<*>?
 
-    suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean
+    suspend fun flip(place: CubePlace, intent: CubeIntent = newIntent()): Boolean
     suspend fun flip(address: String): Boolean
     suspend fun flip(intent: CubeIntent): Boolean
-    val rootPlace: CubeTreePlace
-    fun placeOf(name: String?): CubeTreePlace
+    val rootPlace: CubePlace
+    fun placeOf(name: String?): CubePlace
     suspend fun <T> runAction(block: suspend () -> T): T
     suspend fun <T> await(answer: Deferred<T>): T
     fun afterCommit(effect: () -> Unit)
@@ -420,7 +431,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 }
 ```
 
-**The root of the place tree is a presenter like the others** (`CubeTreePlace.root(name, factory)`) and the first step of every navigation: its `applyParameters` runs first, in the same redirect-marked context as any other (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when the root is the target (`app.flip(app.rootPlace)`); `false` stops the navigation at the root. Being a presenter, the root has what every presenter has: a `Delivery`, a dialog it asks for, `isReleased`, and its place in the address. The WDC Store's root (`RootPresenter`, at `RootKeys.PLACE`) owns the page frame: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(app, intent).withParentSlot(contentSlot)`). Its scope is the application's `rootScope`, which a view layer binds before the first navigation ([ADR 0072](adr/0072-the-root-of-the-place-tree-is-a-presenter.md)).
+**The root of the place tree is a presenter like the others** (`CubePlace.root(name, factory)`) and the first step of every navigation: its `applyParameters` runs first, in the same redirect-marked context as any other (a navigation requested from in there is a redirect). `initialization` is `true` only the first time; `deepest` is `true` when the root is the target (`app.flip(app.rootPlace)`); `false` stops the navigation at the root. Being a presenter, the root has what every presenter has: a `Delivery`, a dialog it asks for, `isReleased`, and its place in the address. The WDC Store's root (`RootPresenter`, at `RootKeys.PLACE`) owns the page frame: it resumes the session on initialization (a new one from the persistent token of the last sign-in, if one is kept), goes on to the restricted area (`RestrictedKeys`, which then picks the home or the login) when the root itself is the target, and otherwise offers the slot of the first level (`RootKeys(app, intent).withParentSlot(contentSlot)`). Its scope is the application's `rootScope`, which a view layer binds before the first navigation ([ADR 0072](adr/0072-the-root-of-the-place-tree-is-a-presenter.md)).
 
 ### CubeNavigation
 

@@ -62,7 +62,7 @@ class UndoProbeTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("probe") { app: App ->
+        val ROOT = CubePlace.root("probe") { app: App ->
             TestRoot(app, app.scope) { intent, _, _ ->
                 // a method reference made again at each navigation
                 intent.setScopeSlot("slot") { app.scope.content = it }

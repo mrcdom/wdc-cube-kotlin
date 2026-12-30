@@ -111,7 +111,6 @@ DTOs go through the `GsonJsonMapper`, configured by `JsonOptions` (an action's i
 |---|---|
 | `InvalidRequestException`, including `RequestParameterException`, `RequestBodyException` and `ConstraintViolationException` (the data refuses the change, from `framework-jooq`'s `DataGuard`) | 400 |
 | `AuthenticationException` (no credential, or credential refused) | `unauthenticatedStatus` |
-| `UnauthenticatedException` (an action that needs a caller, called without one) | `unauthenticatedStatus` |
 | `ApiException` (an action's failure, `framework-api`) | its `error.status`, with its own body `{"code", "message", "params"}` (not `errorBody`), and `Retry-After` on a 429 whose `params` have `seconds` |
 | `AccessDeniedException` | 403 |
 | `NotFoundException` | 404 |

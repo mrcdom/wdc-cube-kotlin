@@ -73,7 +73,7 @@ class DeliveryProgressTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("progress") { app: App -> TestRoot(app, app.scope) }
+        val ROOT = CubePlace.root("progress") { app: App -> TestRoot(app, app.scope) }
         val IMPORT = ROOT.child("progress-import") { app: App -> ImportPresenter(app) }
         val OTHER = ROOT.child("progress-other") { app: App -> Other(app) }
     }

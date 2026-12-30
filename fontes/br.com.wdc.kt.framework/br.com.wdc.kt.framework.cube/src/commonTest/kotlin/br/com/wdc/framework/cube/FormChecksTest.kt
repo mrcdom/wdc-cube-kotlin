@@ -19,7 +19,7 @@ class FormChecksTest {
         JsonOutputFactory.installCommon()
     }
 
-    private class App(places: List<CubeTreePlace> = emptyList()) : CubeApplication(places) {
+    private class App(places: List<CubePlace> = emptyList()) : CubeApplication(places) {
         val alerts = mutableListOf<String>()
 
         override fun updateHistory() {}
@@ -256,7 +256,7 @@ class FormChecksTest {
 
     /** The form's place, and one inside it that submits the form, marks a field, changes the form and fails. */
     private companion object {
-        val ROOT = CubeTreePlace.root("checks") { app: App -> TestRoot(app) }
+        val ROOT = CubePlace.root("checks") { app: App -> TestRoot(app) }
         val FORM = ROOT.child("checks-form") { app: App -> MemberPresenter(app) }
         val BROKEN = FORM.child("checks-broken") { app: App ->
             object : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {

@@ -15,7 +15,7 @@ class NavigationSlotTest {
     private class App : CubeApplication(listOf(ROOT))
 
     private companion object {
-        val ROOT = CubeTreePlace.root("slot") { app: App -> TestRoot(app, EmptyScope()) { _, _, _ -> true } }
+        val ROOT = CubePlace.root("slot") { app: App -> TestRoot(app, EmptyScope()) { _, _, _ -> true } }
     }
 
     @Test

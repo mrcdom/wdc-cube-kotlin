@@ -7,7 +7,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubePresenter
 import br.com.wdc.framework.cube.session.SessionApplication
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Dialogs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.store.presentation.i18n.ApiErrorMessages
@@ -179,7 +179,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
          * this list creates them all before the first navigation. An address that names no place goes to the root
          * ([RootKeys.PLACE]), which goes on to the restricted area.
          */
-        val PLACES: List<CubeTreePlace> = listOf(
+        val PLACES: List<CubePlace> = listOf(
             RootKeys.PLACE,
             OpenKeys.PLACE,
             LoginKeys.PLACE,

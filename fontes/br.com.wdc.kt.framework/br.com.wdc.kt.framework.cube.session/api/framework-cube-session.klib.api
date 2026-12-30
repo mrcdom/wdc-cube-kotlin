@@ -7,7 +7,7 @@
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-cube-session>
 abstract class br.com.wdc.framework.cube.session/SessionApplication : br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framework.cube.session/SessionApplication|null[0]
-    constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace>, kotlin/String) // br.com.wdc.framework.cube.session/SessionApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubeTreePlace>;kotlin.String){}[0]
+    constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubePlace>, kotlin/String) // br.com.wdc.framework.cube.session/SessionApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubePlace>;kotlin.String){}[0]
 
     abstract val runner // br.com.wdc.framework.cube.session/SessionApplication.runner|{}runner[0]
         abstract fun <get-runner>(): br.com.wdc.framework.api/ActionRunner // br.com.wdc.framework.cube.session/SessionApplication.runner.<get-runner>|<get-runner>(){}[0]

@@ -1,16 +1,14 @@
 package br.com.wdc.framework.cube.navigation
 
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.CubePlace
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.*
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import kotlinx.coroutines.runBlocking
 
 /**
  * Tests for CubeNavigation lifecycle: commit, rollback, interrupt, redirect,
@@ -32,7 +30,7 @@ class CubeNavigationTest {
     private fun presenterOf(placeId: Int): TestPresenter? =
         app.getPresenter(placeId) as? TestPresenter
 
-    private suspend fun navigate(vararg places: TestPlace): Boolean {
+    private suspend fun navigate(vararg places: CubePlace): Boolean {
         val nav = app.navigate<TestApp>()
         val intent = CubeIntent()
         for (p in places) nav.step(p)
@@ -79,24 +77,11 @@ class CubeNavigationTest {
 
         // Navigate to ROOT, PRODUCTS where PRODUCTS throws
         val ex = RuntimeException("test error")
-        // We need to intercept the factory. Use a redirect place that throws.
-        // Actually, let's navigate directly and have the new presenter throw
-        // by configuring the place factory behavior.
-
-        // Since we can't pre-configure a not-yet-created presenter,
-        // we use a custom place with a throwing factory.
-        val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "THROWING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.throwOnApply = ex
-                p
-            }
-        }
+        // the presenter is not made yet: the application makes it throw
+        app.makes(TestPlace.PRODUCTS) { a -> TestPresenter(a, TestPlace.PRODUCTS.id).apply { throwOnApply = ex } }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(throwingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
         val caught = assertThrows(RuntimeException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
         assertSame(ex, caught)
 
@@ -121,19 +106,13 @@ class CubeNavigationTest {
 
         // Navigate to ROOT, PRODUCTS, PRODUCT_DETAIL
         // During PRODUCTS.applyParameters, redirect to ROOT, CART
-        val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.redirectTo = listOf(TestPlace.ROOT, TestPlace.CART)
-                p
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            TestPresenter(a, TestPlace.PRODUCTS.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.CART) }
         }
 
         val started = app.navigationsStarted
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(redirectingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
         // execute returns false because the original navigation was interrupted
         val result = nav.execute(CubeIntent())
         assertFalse(result)
@@ -165,29 +144,18 @@ class CubeNavigationTest {
         // Navigate to ROOT, PRODUCTS — PRODUCTS redirects to ROOT, THROWING_CART
         val createdPresenters = mutableListOf<TestPresenter>()
 
-        val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                createdPresenters.add(p)
-                // Redirect to ROOT + throwing CART
-                p.redirectTo = listOf(TestPlace.ROOT, object : br.com.wdc.framework.cube.CubePlace {
-                    override val id = TestPlace.CART.id
-                    override val name = "THROWING_CART"
-                    override fun <A2 : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A2) -> br.com.wdc.framework.cube.CubePresenter = { a2 ->
-                        val cp = TestPresenter(a2 as TestApp, this.id)
-                        createdPresenters.add(cp)
-                        cp.throwOnApply = RuntimeException("cart error")
-                        cp
-                    }
-                })
-                p
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            // Redirect to ROOT + throwing CART
+            TestPresenter(a, TestPlace.PRODUCTS.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.CART) }
+                .also { createdPresenters.add(it) }
+        }
+        app.makes(TestPlace.CART) { a ->
+            TestPresenter(a, TestPlace.CART.id).apply { throwOnApply = RuntimeException("cart error") }
+                .also { createdPresenters.add(it) }
         }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(redirectingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
 
         // The redirect's exception propagates
         assertThrows(RuntimeException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
@@ -219,19 +187,13 @@ class CubeNavigationTest {
         // PRODUCTS is created, then orphaned (redirect doesn't use it)
         val orphanedPresenters = mutableListOf<TestPresenter>()
 
-        val redirectingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                orphanedPresenters.add(p)
-                p.redirectTo = listOf(TestPlace.ROOT, TestPlace.HOME)
-                p
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            TestPresenter(a, TestPlace.PRODUCTS.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.HOME) }
+                .also { orphanedPresenters.add(it) }
         }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(redirectingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
         nav.execute(CubeIntent())
 
         // ROOT reused, HOME created, PRODUCTS orphaned and released
@@ -259,31 +221,17 @@ class CubeNavigationTest {
 
         val createdPresenters = mutableMapOf<Int, TestPresenter>()
 
-        val productsRedirecting = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "PRODUCTS_REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                createdPresenters[id] = p
-
-                val homeRedirecting = object : br.com.wdc.framework.cube.CubePlace {
-                    override val id = TestPlace.HOME.id
-                    override val name = "HOME_REDIRECTING"
-                    override fun <A2 : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A2) -> br.com.wdc.framework.cube.CubePresenter = { a2 ->
-                        val hp = TestPresenter(a2 as TestApp, this.id)
-                        createdPresenters[this.id] = hp
-                        hp.redirectTo = listOf(TestPlace.ROOT, TestPlace.CART)
-                        hp
-                    }
-                }
-
-                p.redirectTo = listOf(TestPlace.ROOT, homeRedirecting)
-                p
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            TestPresenter(a, TestPlace.PRODUCTS.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.HOME) }
+                .also { createdPresenters[TestPlace.PRODUCTS.id] = it }
+        }
+        app.makes(TestPlace.HOME) { a ->
+            TestPresenter(a, TestPlace.HOME.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.CART) }
+                .also { createdPresenters[TestPlace.HOME.id] = it }
         }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(productsRedirecting)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
         nav.execute(CubeIntent())
 
         // Final state: ROOT (reused), CART (new)
@@ -308,19 +256,11 @@ class CubeNavigationTest {
         val home = presenterOf(TestPlace.HOME.id)!!
 
         // Navigate ROOT, PRODUCTS, PRODUCT_DETAIL where PRODUCTS returns goAhead=false
-        val stoppingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "STOPPING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.goAhead = false
-                p
-            }
-        }
+        app.makes(TestPlace.PRODUCTS) { a -> TestPresenter(a, TestPlace.PRODUCTS.id).apply { goAhead = false } }
 
         val result = run {
             val nav = app.navigate<TestApp>()
-            nav.step(TestPlace.ROOT).step(stoppingPlace).step(TestPlace.PRODUCT_DETAIL)
+            nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS).step(TestPlace.PRODUCT_DETAIL)
             nav.execute(CubeIntent())
         }
 
@@ -352,27 +292,18 @@ class CubeNavigationTest {
         // PRODUCTS (created by A) should be reused by B, not created again
         val productsCreationCount = intArrayOf(0)
 
-        val productsPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "PRODUCTS"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                productsCreationCount[0]++
-                TestPresenter(a as TestApp, id)
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            productsCreationCount[0]++
+            TestPresenter(a, TestPlace.PRODUCTS.id)
         }
-
-        val detailRedirecting = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCT_DETAIL.id
-            override val name = "DETAIL_REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.redirectTo = listOf(TestPlace.ROOT, productsPlace, TestPlace.CART)
-                p
+        app.makes(TestPlace.PRODUCT_DETAIL) { a ->
+            TestPresenter(a, TestPlace.PRODUCT_DETAIL.id).apply {
+                redirectTo = listOf(TestPlace.ROOT, TestPlace.PRODUCTS, TestPlace.CART)
             }
         }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(productsPlace).step(detailRedirecting)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS).step(TestPlace.PRODUCT_DETAIL)
         nav.execute(CubeIntent())
 
         // PRODUCTS should have been created only once (reused by the redirect)
@@ -470,18 +401,12 @@ class CubeNavigationTest {
         home.applyCount = 0
 
         // Attempt navigation ROOT, THROWING — fails, rollback
-        val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.PRODUCTS.id
-            override val name = "THROWING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.throwOnApply = RuntimeException("fail")
-                p
-            }
+        app.makes(TestPlace.PRODUCTS) { a ->
+            TestPresenter(a, TestPlace.PRODUCTS.id).apply { throwOnApply = RuntimeException("fail") }
         }
 
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(throwingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.PRODUCTS)
         assertThrows(RuntimeException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
 
         // the way back walks no place again: ROOT was applied once by the failed navigation, HOME not at all
@@ -498,26 +423,20 @@ class CubeNavigationTest {
     @Test
     fun `scenario 12 - recursion limit prevents infinite redirects`() = runBlocking {
         // Create a place that always redirects to itself
-        val selfRedirecting: br.com.wdc.framework.cube.CubePlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.HOME.id
-            override val name = "SELF_REDIRECTING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.redirectTo = listOf(TestPlace.ROOT, this)
-                p
-            }
+        navigate(TestPlace.ROOT)
+        app.makes(TestPlace.HOME) { a ->
+            TestPresenter(a, TestPlace.HOME.id).apply { redirectTo = listOf(TestPlace.ROOT, TestPlace.HOME) }
         }
 
-        navigate(TestPlace.ROOT)
-
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(selfRedirecting)
+        nav.step(TestPlace.ROOT).step(TestPlace.HOME)
 
         val failure = assertThrows(IllegalStateException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
         assertEquals("Navigation recursion detected", failure.message)
 
         // the navigation that gave up is over: the application is where it was, and the next one runs
         assertEquals(1, app.presenterCount())
+        app.makes(TestPlace.HOME) { a -> TestPresenter(a, TestPlace.HOME.id) }
         assertTrue(kotlinx.coroutines.withTimeout(1000) { navigate(TestPlace.ROOT, TestPlace.HOME) })
         Unit // a test method that returns a value is not run by JUnit
     }
@@ -552,17 +471,11 @@ class CubeNavigationTest {
 
         // After rollback
         val countBeforeRollback = app.historyUpdateCount
-        val throwingPlace = object : br.com.wdc.framework.cube.CubePlace {
-            override val id = TestPlace.HOME.id
-            override val name = "THROWING"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter = { a ->
-                val p = TestPresenter(a as TestApp, id)
-                p.throwOnApply = RuntimeException("fail")
-                p
-            }
+        app.makes(TestPlace.HOME) { a ->
+            TestPresenter(a, TestPlace.HOME.id).apply { throwOnApply = RuntimeException("fail") }
         }
         val nav = app.navigate<TestApp>()
-        nav.step(TestPlace.ROOT).step(throwingPlace)
+        nav.step(TestPlace.ROOT).step(TestPlace.HOME)
         assertThrows(RuntimeException::class.java) { runBlocking { nav.execute(CubeIntent()) } }
         assertTrue(app.historyUpdateCount > countBeforeRollback, "updateHistory should be called after rollback")
     }
@@ -588,25 +501,21 @@ class CubeNavigationTest {
         override fun release() {}
     }
 
-    private fun slow(place: TestPlace, gate: kotlinx.coroutines.CompletableDeferred<Unit>, fail: Boolean = false) =
-        object : br.com.wdc.framework.cube.CubePlace {
-            override val id = place.id
-            override val name = "SLOW_${place.name}"
-            override fun <A : br.com.wdc.framework.cube.CubeApplication> presenterFactory(): (A) -> br.com.wdc.framework.cube.CubePresenter =
-                { a -> SlowPresenter(a as TestApp, gate, fail) }
-        }
-
-    private suspend fun navigateTo(vararg places: br.com.wdc.framework.cube.CubePlace): Boolean {
-        val nav = app.navigate<TestApp>()
-        for (p in places) nav.step(p)
-        return nav.execute(CubeIntent())
+    /** [place], whose presenter the application makes slow from now on. */
+    private fun slow(
+        place: CubePlace,
+        gate: kotlinx.coroutines.CompletableDeferred<Unit>,
+        fail: Boolean = false,
+    ): CubePlace {
+        app.makes(place) { a -> SlowPresenter(a, gate, fail) }
+        return place
     }
 
     @Test
     fun `outside request during a navigation waits for it instead of interrupting it`() = runBlocking {
         navigate(TestPlace.ROOT)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val running = async { navigateTo(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
+        val running = async { navigate(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
         yield()
         val click = async { navigate(TestPlace.ROOT, TestPlace.PRODUCTS) }
         yield()
@@ -622,7 +531,7 @@ class CubeNavigationTest {
     fun `only the last outside request waits, the earlier ones are dropped`() = runBlocking {
         navigate(TestPlace.ROOT)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val running = async { navigateTo(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
+        val running = async { navigate(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
         yield()
         val first = async { navigate(TestPlace.ROOT, TestPlace.PRODUCTS) }
         yield()
@@ -640,7 +549,7 @@ class CubeNavigationTest {
     fun `a failing navigation discards the request waiting for it`() = runBlocking {
         navigate(TestPlace.ROOT)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val running = async { runCatching { navigateTo(TestPlace.ROOT, slow(TestPlace.HOME, gate, fail = true)) } }
+        val running = async { runCatching { navigate(TestPlace.ROOT, slow(TestPlace.HOME, gate, fail = true)) } }
         yield()
         val click = async { navigate(TestPlace.ROOT, TestPlace.PRODUCTS) }
         yield()
@@ -655,7 +564,7 @@ class CubeNavigationTest {
     fun `many clicks during a slow load do not hit the recursion limit`() = runBlocking {
         navigate(TestPlace.ROOT)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val running = async { navigateTo(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
+        val running = async { navigate(TestPlace.ROOT, slow(TestPlace.HOME, gate)) }
         yield()
         val clicks = (1..15).map { async { navigate(TestPlace.ROOT, if (it % 2 == 0) TestPlace.PRODUCTS else TestPlace.CART) } }
         yield()

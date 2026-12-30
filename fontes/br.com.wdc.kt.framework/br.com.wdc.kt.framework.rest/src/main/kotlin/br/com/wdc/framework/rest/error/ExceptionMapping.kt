@@ -12,7 +12,6 @@ import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.exception.TransactionConflictException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.rest.RequestContext
 import br.com.wdc.framework.rest.security.AuthenticationException
 import br.com.wdc.framework.rest.security.RateLimitedException
@@ -36,7 +35,6 @@ fun interface ExceptionHandler<in E : Throwable> {
  * |---|---|
  * | `InvalidRequestException` (includes malformed parameters and bodies) | 400 |
  * | `AuthenticationException` (no credential, or credential refused) | `unauthenticatedStatus` (default 401) |
- * | `UnauthenticatedException` (an action that needs a caller, called without one) | `unauthenticatedStatus` |
  * | `ApiException` (an action's failure) | its `error.status`, with the body `{"code", "message", "params"}` (not [errorBody]) and `Retry-After` on a 429 with `seconds` |
  * | `AccessDeniedException` | 403 |
  * | `NotFoundException` | 404 |
@@ -94,7 +92,6 @@ class ExceptionMapping {
     init {
         status(InvalidRequestException::class.java, 400)
         on(AuthenticationException::class.java) { e, r -> ErrorResponse(unauthenticatedStatus, errorBody(unauthenticatedStatus, e.message, r)) }
-        on(UnauthenticatedException::class.java) { e, r -> ErrorResponse(unauthenticatedStatus, errorBody(unauthenticatedStatus, e.message, r)) }
         on(ApiException::class.java) { e, _ ->
             // an action's failure is its own body, whatever the API's errorBody: what the action's client reads
             val out = JsonStreamWriter()

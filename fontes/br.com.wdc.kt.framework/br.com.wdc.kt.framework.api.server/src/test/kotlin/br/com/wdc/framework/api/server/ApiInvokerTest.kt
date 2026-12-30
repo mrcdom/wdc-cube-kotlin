@@ -1,12 +1,19 @@
 package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.*
+import br.com.wdc.framework.api.sample.CatalogQuery
+import br.com.wdc.framework.api.sample.LogoQuery
+import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
+import br.com.wdc.framework.api.sample.OrderForget
+import br.com.wdc.framework.api.sample.OrderQuery
+import br.com.wdc.framework.api.sample.OrderStructs
+import br.com.wdc.framework.api.sample.OrdersQuery
+import br.com.wdc.framework.api.sample.PlaceOrder
 import br.com.wdc.framework.domain.exception.OfflineException
 import br.com.wdc.framework.domain.exception.AccessDeniedException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import java.sql.SQLException
 import java.sql.SQLNonTransientConnectionException
 import java.sql.SQLTransientConnectionException
@@ -34,6 +41,19 @@ class ApiInvokerTest {
         registry.requireExactly(listOf(CatalogQuery.Contract))
         assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract, { Answering(ByteArray(0)) }) }
         registry.requireExactly(listOf(CatalogQuery.Contract))
+    }
+
+    @Test
+    fun anInvoker_doesNothingBeforeItsRegistryStarted() = runTest {
+        val registry = ApiRegistry<String>()
+        registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
+        val catalog = LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { null }
+
+        val e = assertFailsWith<IllegalStateException> { catalog.run(CatalogQuery()) }
+        assertTrue("requireExactly" in e.message.orEmpty(), e.message)
+
+        registry.requireExactly(listOf(CatalogQuery.Contract))
+        assertEquals(listOf("ball"), catalog.run(CatalogQuery()).items)
     }
 
     @Test
@@ -94,7 +114,6 @@ class ApiInvokerTest {
         for ((domain, error) in listOf(
             NotFoundException(secret) to Api.Error.NOT_FOUND,
             AccessDeniedException(secret) to Api.Error.FORBIDDEN,
-            UnauthenticatedException(secret) to Api.Error.SESSION_EXPIRED,
             TooManyRequestsException(secret, retryAfterSeconds = 30) to Api.Error.TOO_MANY_REQUESTS,
         )) {
             val e = failure(domain)
@@ -118,7 +137,7 @@ class ApiInvokerTest {
             ApiException(Api.Error.FORBIDDEN),
         )) assertEquals(Api.Error.INTERNAL, failure(undeclared).error, undeclared.toString())
         // what the framework answers by itself needs no declaring
-        assertEquals(Api.Error.SESSION_EXPIRED, failure(UnauthenticatedException("signed out")).error)
+        assertEquals(Api.Error.SESSION_EXPIRED, failure(ApiException(Api.Error.SESSION_EXPIRED)).error)
         assertEquals(Api.Error.INVALID_INPUT, failure(InvalidRequestException("bad")).error)
     }
 
@@ -228,7 +247,10 @@ class ApiInvokerTest {
         var required = 0
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
-        val registry = ApiRegistry<String>().apply { register(PlaceOrder, { Answering(7L) }, ownTransactions = true) }
+        val registry = ApiRegistry<String>().apply {
+            register(PlaceOrder, { Answering(7L) }, ownTransactions = true)
+            requireExactly(listOf(PlaceOrder))
+        }
         val placed = LocalActionRunner(ApiInvoker(registry) { service }) { "jane" }.run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)
@@ -240,7 +262,10 @@ class ApiInvokerTest {
 
     @Test
     fun anAnswerMissing_whereTheActionPromisesOne_isRefused_asOverRest() = runTest {
-        val registry = ApiRegistry<String>().apply { register(PlaceOrder, { Answering(nothing<Long>()) }) }
+        val registry = ApiRegistry<String>().apply {
+            register(PlaceOrder, { Answering(nothing<Long>()) })
+            requireExactly(listOf(PlaceOrder))
+        }
         val e = assertFailsWith<IllegalStateException> { LocalActionRunner(ApiInvoker(registry) { countingTransactions {} }) { "jane" }.run(PlaceOrder(ball)) }
         assertTrue(e.message!!.contains("answered nothing"), e.message)
     }

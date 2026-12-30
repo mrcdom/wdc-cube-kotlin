@@ -35,11 +35,16 @@ data class SortTerm<F : Enum<F>>(
 
         /**
          * The term [text] says, in [wire]'s form (`NAME`, `NAME:asc` or `NAME:desc`), its field one of [fields] by
-         * name; `null` when it says none of them, or another direction.
+         * name; `null` when it says none of them, another direction, or has a space around it (the API publishes the
+         * pattern; a caller that reads typed input trims it first).
          */
-        fun <F : Enum<F>> ofWire(text: String?, fields: List<F>): SortTerm<F>? = parse(text, fields) { it.name }
+        fun <F : Enum<F>> ofWire(text: String?, fields: List<F>): SortTerm<F>? =
+            if (text == null || text != text.trim()) null else parse(text, fields) { it.name }
 
-        /** As [ofWire], the field by its [code][Coded.codeOf], as an address writes it ([code]). */
+        /**
+         * As [ofWire], the field by its [code][Coded.codeOf], as an address writes it ([code]); the spaces around it
+         * say nothing.
+         */
         fun <F : Enum<F>> ofCode(text: String?, fields: List<F>): SortTerm<F>? = parse(text, fields, Coded::codeOf)
 
         private fun <F : Enum<F>> parse(text: String?, fields: List<F>, nameOf: (F) -> String): SortTerm<F>? {

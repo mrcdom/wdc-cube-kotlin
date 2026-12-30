@@ -1,10 +1,10 @@
 package br.com.wdc.store.test.presentation
 
 import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.domain.exception.OfflineException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.presentation.StorageKeys
@@ -164,7 +164,7 @@ class FailedNavigationsTest {
             // the application starts again, and the session ended meanwhile: reading the cart's products says so
             ProductRepository.BEAN.set(object : ProductRepository by products {
                 override suspend fun fetchById(id: Long, projection: Product?): Product? =
-                    throw UnauthenticatedException("the session ended")
+                    throw ApiException(Api.Error.SESSION_EXPIRED)
             })
             val reopened = newApp()
 

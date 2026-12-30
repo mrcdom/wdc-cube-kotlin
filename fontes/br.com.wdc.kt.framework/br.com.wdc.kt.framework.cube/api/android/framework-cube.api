@@ -170,9 +170,9 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
 	protected fun deliveriesSettled ()V
 	public final fun flip (Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun flip (Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun flip (Lbr/com/wdc/framework/cube/CubePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flip (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun flip$default (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeTreePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun flip$default (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubePlace;Lbr/com/wdc/framework/cube/CubeIntent;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	protected final fun forEachPresenter (Lkotlin/jvm/functions/Function1;)V
 	public fun getClientAddress ()Ljava/lang/String;
 	protected final fun getClientHost ()Lbr/com/wdc/framework/cube/ClientHost;
@@ -183,21 +183,20 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getNavigationsStarted ()J
 	public final fun getPlaces ()Ljava/util/List;
-	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getTimeZone ()Lkotlinx/datetime/TimeZone;
 	public final fun isNavigating ()Z
 	public final fun keepClientFile (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/ChosenFile;
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
-	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public fun release ()V
-	public final fun replaceHistoryEntries (Lbr/com/wdc/framework/cube/CubeTreePlace;)V
+	public final fun replaceHistoryEntries (Lbr/com/wdc/framework/cube/CubePlace;)V
 	public final fun replaceHistoryEntry ()V
 	protected fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public final fun runAction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setClientLocale (Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setClock (Lkotlin/time/Clock;Lkotlinx/datetime/TimeZone;)V
-	public static synthetic fun setClock$default (Lbr/com/wdc/framework/cube/CubeApplication;Lkotlin/time/Clock;Lkotlinx/datetime/TimeZone;ILjava/lang/Object;)V
+	public final fun setClock (Lkotlin/time/Clock;)V
 	protected final fun setFragment (Ljava/lang/String;)V
 	protected fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
 	public final fun takeHistoryReplace ()Z
@@ -273,19 +272,31 @@ public final class br/com/wdc/framework/cube/CubeIntentJvmKt {
 }
 
 public abstract class br/com/wdc/framework/cube/CubeKeys {
-	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeIntent;Lbr/com/wdc/framework/cube/CubeTreePlace;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/cube/CubeIntent;Lbr/com/wdc/framework/cube/CubePlace;)V
 	public fun flip (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun flipReplacing (Lbr/com/wdc/framework/cube/CubeTreePlace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun flipReplacing (Lbr/com/wdc/framework/cube/CubePlace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flipReplacing (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun getApp ()Lbr/com/wdc/framework/cube/CubeApplication;
 	public final fun getIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
-	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun getPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 }
 
-public abstract interface class br/com/wdc/framework/cube/CubePlace {
-	public abstract fun getId ()I
-	public abstract fun getName ()Ljava/lang/String;
-	public abstract fun presenterFactory ()Lkotlin/jvm/functions/Function1;
+public final class br/com/wdc/framework/cube/CubePlace {
+	public static final field Companion Lbr/com/wdc/framework/cube/CubePlace$Companion;
+	public final fun child (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun contains (Lbr/com/wdc/framework/cube/CubePlace;)Z
+	public final fun getId ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getParent ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun getPath ()Ljava/util/List;
+	public final fun getRoot ()Lbr/com/wdc/framework/cube/CubePlace;
+	public final fun isRoot ()Z
+	public final fun isUnresolved ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/cube/CubePlace$Companion {
+	public final fun root (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubePlace;
 }
 
 public abstract interface class br/com/wdc/framework/cube/CubePresenter : br/com/wdc/framework/cube/PresenterBase {
@@ -297,24 +308,6 @@ public final class br/com/wdc/framework/cube/CubePresenter$DefaultImpls {
 	public static fun commitComputedState (Lbr/com/wdc/framework/cube/CubePresenter;)V
 	public static fun publishParameters (Lbr/com/wdc/framework/cube/CubePresenter;Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public static fun release (Lbr/com/wdc/framework/cube/CubePresenter;)V
-}
-
-public final class br/com/wdc/framework/cube/CubeTreePlace : br/com/wdc/framework/cube/CubePlace {
-	public static final field Companion Lbr/com/wdc/framework/cube/CubeTreePlace$Companion;
-	public final fun child (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
-	public final fun contains (Lbr/com/wdc/framework/cube/CubeTreePlace;)Z
-	public fun getId ()I
-	public fun getName ()Ljava/lang/String;
-	public final fun getParent ()Lbr/com/wdc/framework/cube/CubeTreePlace;
-	public final fun getPath ()Ljava/util/List;
-	public final fun getRoot ()Lbr/com/wdc/framework/cube/CubeTreePlace;
-	public final fun isRoot ()Z
-	public fun presenterFactory ()Lkotlin/jvm/functions/Function1;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/cube/CubeTreePlace$Companion {
-	public final fun root (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/CubeTreePlace;
 }
 
 public final class br/com/wdc/framework/cube/Delivery {
@@ -426,12 +419,12 @@ public final class br/com/wdc/framework/cube/FormParam$Companion {
 
 public final class br/com/wdc/framework/cube/HistoryReplace {
 	public static final field Companion Lbr/com/wdc/framework/cube/HistoryReplace$Companion;
-	public fun <init> (Lbr/com/wdc/framework/cube/CubeTreePlace;Ljava/util/Set;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/CubePlace;Ljava/util/Set;)V
 	public final fun covers (Ljava/lang/String;)Z
 	public final fun entriesBefore (Ljava/util/List;)I
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getPlacesUnder ()Ljava/util/Set;
-	public final fun getUpTo ()Lbr/com/wdc/framework/cube/CubeTreePlace;
+	public final fun getUpTo ()Lbr/com/wdc/framework/cube/CubePlace;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

@@ -16,7 +16,7 @@ import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.api.session.SignOut
 import br.com.wdc.framework.cube.AbstractCubePresenter
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.test.TestHost
 import kotlin.test.Test
@@ -95,7 +95,7 @@ class SessionApplicationTest {
         const val TOKEN_KEY = "auth.token"
         val JDOE = SessionUser(1, "John Doe", listOf("CUSTOMER"))
         val NO_TIME = ApiTiming(Duration.ZERO, Duration.ZERO)
-        val ROOT = CubeTreePlace.root("root") { app: App -> Root(app) }
+        val ROOT = CubePlace.root("root") { app: App -> Root(app) }
 
         fun signedIn(persistentToken: String? = null) =
             SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z", persistentToken = persistentToken)

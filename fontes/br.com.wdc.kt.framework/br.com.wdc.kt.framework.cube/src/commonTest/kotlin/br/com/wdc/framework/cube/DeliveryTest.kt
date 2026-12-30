@@ -83,7 +83,7 @@ class DeliveryTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("delivery") { app: App -> TestRoot(app, app.scope) }
+        val ROOT = CubePlace.root("delivery") { app: App -> TestRoot(app, app.scope) }
         val LIST = ROOT.child("delivery-list") { app: App -> ListPresenter(app) }
         val OTHER = ROOT.child("delivery-other") { app: App -> Other(app) }
     }

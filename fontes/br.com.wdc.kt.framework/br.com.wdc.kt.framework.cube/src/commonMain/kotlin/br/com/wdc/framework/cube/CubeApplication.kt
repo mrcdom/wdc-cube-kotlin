@@ -39,20 +39,20 @@ import kotlin.time.Clock
 /**
  * The application: the presenters alive and the navigation in progress, over a place tree.
  *
- * @param places every place of the tree, its root ([CubeTreePlace.root]) among them: an address names one of them
+ * @param places every place of the tree, its root ([CubePlace.root]) among them: an address names one of them
  *   ([flip] by address resolves names among them; an unknown name goes to the root). Listed by hand: a place declared
  *   in a keys class is only created when that class is first used, and listing it creates it before the first
  *   navigation.
  */
 @OptIn(ExperimentalAtomicApi::class)
-abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
+abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
 
     /** The places an address can name. */
-    val places: List<CubeTreePlace> = places.toList()
+    val places: List<CubePlace> = places.toList()
 
-    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.name }
+    private val placesByName: Map<String, CubePlace> = this.places.associateBy { it.name }
 
-    private val root: CubeTreePlace?
+    private val root: CubePlace?
 
     init {
         require(placesByName.size == this.places.size) { "Two places with the same name: ${this.places}" }
@@ -69,7 +69,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * The root of the place tree: the first step of every navigation, and where an unknown address goes. An
      * application without places (one that never navigates) has none.
      */
-    val rootPlace: CubeTreePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubeTreePlace.root)")
+    val rootPlace: CubePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubePlace.root)")
 
     /** The presenters alive. A commit puts a new map in its place at once, so it is read afresh each time. */
     @Volatile
@@ -496,7 +496,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         val alive = presenterMap
         val ordered = ArrayList<CubePresenter>(alive.size)
         val onThePath = HashSet<Int>()
-        val path = (lastPlace as? CubeTreePlace)?.path ?: listOfNotNull(lastPlace)
+        val path = lastPlace?.path.orEmpty()
         for (place in path) {
             val presenter = alive[place.id] ?: continue
             ordered += presenter
@@ -520,18 +520,18 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      *
      * What happens to a running navigation is decided in `execute`: requested from inside it (the presenter, in
      * its own `applyParameters`) it is a redirect and interrupts it; requested from outside (view action, history)
-     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubeTreePlace.path]
+     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubePlace.path]
      * ([flip]), so that no guard on the way can be left out.
      */
     internal fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
 
     /**
-     * Navigates to [place], stepping through its [path][CubeTreePlace.path] from the root, with [intent] (by default
+     * Navigates to [place], stepping through its [path][CubePlace.path] from the root, with [intent] (by default
      * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]).
      *
      * @return `true` if the whole path was accepted
      */
-    suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean {
+    suspend fun flip(place: CubePlace, intent: CubeIntent = newIntent()): Boolean {
         require(place.root === rootPlace) { "The place '$place' is not of this application's tree" }
         val navigation = navigate<CubeApplication>()
         for (step in place.path) navigation.step(step)
@@ -539,7 +539,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     }
 
     /** The place named [name] among [places], or [rootPlace] when none has it. */
-    fun placeOf(name: String?): CubeTreePlace = placesByName[name] ?: rootPlace
+    fun placeOf(name: String?): CubePlace = placesByName[name] ?: rootPlace
 
     /** Navigates to an address (`product?pr-id=7`): the place it names, with its parameters. See [placeOf]. */
     suspend fun flip(address: String): Boolean = flip(CubeIntent.parse(address))
@@ -674,7 +674,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      *
      * @throws IllegalArgumentException for a place the application does not list
      */
-    fun replaceHistoryEntries(upTo: CubeTreePlace) {
+    fun replaceHistoryEntries(upTo: CubePlace) {
         require(placesByName[upTo.name] === upTo) { "A place the application does not list: $upTo" }
         historyReplace = HistoryReplace(upTo, places.filter { it in upTo }.mapTo(mutableSetOf()) { it.name })
     }
@@ -726,28 +726,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     @Volatile
     private var fixedClock: Clock? = null
 
-    @Volatile
-    private var fixedTimeZone: TimeZone? = null
-
     /** The clock of "now" for the presentation: the one [setClock] fixed, else the system's. */
     val clock: Clock get() = fixedClock ?: Clock.System
 
-    /**
-     * The time zone of "today" for the presentation: the one [setClock] fixed, else the client's, or the system's when
-     * the client told none or one that is no zone.
-     */
-    val timeZone: TimeZone get() = fixedTimeZone ?: clientLocale.zoneOr(TimeZone.currentSystemDefault())
+    /** The time zone of "today" for the presentation: the client's, or the system's when it told none or no zone. */
+    val timeZone: TimeZone get() = clientLocale.zoneOr(TimeZone.currentSystemDefault())
 
     /** The day it is for the client: [clock]'s now, in [timeZone]. */
     fun today(): LocalDate = clock.todayIn(timeZone)
 
     /**
-     * Fixes the clock, and with it the time zone when given (a test's fixed instant and zone); `null` gives back the
-     * system's clock and the client's zone.
+     * Fixes the clock's instant (a test's fixed "now"); the zone is still the client's, as in production, so a test
+     * that needs another zone has the client tell it ([setClientLocale]). `null` gives back the system's clock.
      */
-    fun setClock(clock: Clock?, timeZone: TimeZone? = null) {
+    fun setClock(clock: Clock?) {
         fixedClock = clock
-        fixedTimeZone = if (clock == null) null else timeZone
     }
 
     private val inMemorySession by lazy { InMemoryClientStorage() }

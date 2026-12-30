@@ -1,23 +1,23 @@
 package br.com.wdc.framework.rest.action
 
+import br.com.wdc.framework.api.sample.CatalogQuery
+import br.com.wdc.framework.api.sample.LogoQuery
+import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
+import br.com.wdc.framework.api.sample.OrderForget
+import br.com.wdc.framework.api.sample.OrderQuery
+import br.com.wdc.framework.api.sample.OrdersQuery
+import br.com.wdc.framework.api.sample.PlaceOrder
 import br.com.wdc.framework.api.server.ApiCallFactory
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
-import br.com.wdc.framework.api.server.CatalogQuery
 import br.com.wdc.framework.api.server.CatalogQueryImpl
 import br.com.wdc.framework.api.server.DirectTransactions
-import br.com.wdc.framework.api.server.LogoQuery
 import br.com.wdc.framework.api.server.LogoQueryImpl
-import br.com.wdc.framework.api.server.ORDER_CONTRACTS
-import br.com.wdc.framework.api.server.OrderForget
 import br.com.wdc.framework.api.server.OrderForgetImpl
-import br.com.wdc.framework.api.server.OrderQuery
 import br.com.wdc.framework.api.server.OrderQueryImpl
 import br.com.wdc.framework.api.server.OrderStore
-import br.com.wdc.framework.api.server.OrdersQuery
 import br.com.wdc.framework.api.server.OrdersQueryImpl
-import br.com.wdc.framework.api.server.PlaceOrder
 import br.com.wdc.framework.api.server.PlaceOrderImpl
 
 /**

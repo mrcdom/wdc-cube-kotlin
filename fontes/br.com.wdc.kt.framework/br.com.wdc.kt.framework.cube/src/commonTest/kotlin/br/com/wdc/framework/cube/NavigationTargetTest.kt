@@ -51,7 +51,7 @@ class NavigationTargetTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("nt-root") { app: App -> Plain(app) }
+        val ROOT = CubePlace.root("nt-root") { app: App -> Plain(app) }
         val SIGN_IN = ROOT.child("nt-sign-in") { app: App -> SignIn(app) }
         val STORE = ROOT.child("nt-store") { app: App -> Guard(app) }
         val PRODUCTS = STORE.child("nt-products") { app: App -> Plain(app) }

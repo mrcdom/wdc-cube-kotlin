@@ -3,6 +3,12 @@ plugins {
     `java-test-fixtures`
 }
 
+// The shop's orders, the actions the tests call, are the ones the tests of framework-api call: one copy, in
+// framework-api's src/sample, compiled into these fixtures too, beside the implementations of the actions
+configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
+    sourceSets.named("testFixtures") { kotlin.srcDir(project(":framework-api").file("src/sample/kotlin")) }
+}
+
 dependencies {
     api(project(":framework-api"))
     api(project(":framework-domain"))

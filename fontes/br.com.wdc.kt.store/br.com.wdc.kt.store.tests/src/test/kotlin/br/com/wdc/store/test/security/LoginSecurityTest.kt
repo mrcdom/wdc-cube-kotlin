@@ -9,7 +9,6 @@ import br.com.wdc.framework.api.security.Scram
 import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.domain.exception.TooManyRequestsException
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
@@ -406,7 +405,10 @@ class ScramLoginTest {
 
     @Test
     fun theRefusalOfAWrongPassword_isTyped() {
-        assertFailsWith<UnauthenticatedException> { env.loginAs("jdoe", "not-the-password") }
+        assertEquals(
+            Api.Error.SESSION_EXPIRED,
+            assertFailsWith<ApiException> { env.loginAs("jdoe", "not-the-password") }.error,
+        )
     }
 }
 

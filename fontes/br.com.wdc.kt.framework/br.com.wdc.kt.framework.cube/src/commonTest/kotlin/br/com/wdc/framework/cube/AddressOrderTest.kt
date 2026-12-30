@@ -25,7 +25,7 @@ class AddressOrderTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("ao-root") { app: App -> Shows(app, "ro-a") }
+        val ROOT = CubePlace.root("ao-root") { app: App -> Shows(app, "ro-a") }
         val SECTION = ROOT.child("ao-section") { app: App -> Shows(app, "se-b") }
         val RECORD = SECTION.child("ao-record") { app: App -> Shows(app, "re-c") }
     }

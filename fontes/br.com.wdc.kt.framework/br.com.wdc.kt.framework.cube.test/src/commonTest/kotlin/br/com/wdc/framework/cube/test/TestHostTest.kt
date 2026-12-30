@@ -5,7 +5,7 @@ import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Dialogs
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.test.TestHistory.Change
@@ -87,7 +87,7 @@ class TestHostTest {
     }
 
     private companion object {
-        val NOTES = CubeTreePlace.root("notes") { app: NotesApp -> NotesPresenter(app) }
+        val NOTES = CubePlace.root("notes") { app: NotesApp -> NotesPresenter(app) }
         val NOTE = NOTES.child("note") { app: NotesApp -> NotePresenter(app) }
 
         fun noteAddress(id: Long): String {

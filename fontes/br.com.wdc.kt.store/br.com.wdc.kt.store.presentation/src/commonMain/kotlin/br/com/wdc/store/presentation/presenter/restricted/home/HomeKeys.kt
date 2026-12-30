@@ -1,12 +1,12 @@
 package br.com.wdc.store.presentation.presenter.restricted.home
 
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.restricted.RestrictedKeys
 
 /** The keys of the home and the places inside it. See [RootKeys]. */
-open class HomeKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubeTreePlace) :
+open class HomeKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubePlace) :
     RestrictedKeys(app, intent, place) {
 
     constructor(app: StoreApplication, intent: CubeIntent? = null) : this(app, intent, PLACE)
@@ -14,7 +14,7 @@ open class HomeKeys protected constructor(app: StoreApplication, intent: CubeInt
     companion object {
         const val PREFIX = "hm"
 
-        val PLACE: CubeTreePlace = RestrictedKeys.PLACE.child("home", ::HomePresenter)
+        val PLACE: CubePlace = RestrictedKeys.PLACE.child("home", ::HomePresenter)
 
         /**
          * The last page an address may ask for, counted from 1. An address is user input: far beyond any statement,

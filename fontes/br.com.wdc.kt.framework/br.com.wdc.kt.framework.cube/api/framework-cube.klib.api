@@ -71,15 +71,6 @@ abstract interface br.com.wdc.framework.cube/ClientHost { // br.com.wdc.framewor
     abstract fun updateHistory() // br.com.wdc.framework.cube/ClientHost.updateHistory|updateHistory(){}[0]
 }
 
-abstract interface br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework.cube/CubePlace|null[0]
-    abstract val id // br.com.wdc.framework.cube/CubePlace.id|{}id[0]
-        abstract fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubePlace.id.<get-id>|<get-id>(){}[0]
-    abstract val name // br.com.wdc.framework.cube/CubePlace.name|{}name[0]
-        abstract fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/CubePlace.name.<get-name>|<get-name>(){}[0]
-
-    abstract fun <#A1: br.com.wdc.framework.cube/CubeApplication> presenterFactory(): kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter> // br.com.wdc.framework.cube/CubePlace.presenterFactory|presenterFactory(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
-}
-
 abstract interface br.com.wdc.framework.cube/CubePresenter : br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.framework.cube/CubePresenter|null[0]
     abstract suspend fun applyParameters(br.com.wdc.framework.cube/CubeIntent, kotlin/Boolean, kotlin/Boolean): kotlin/Boolean // br.com.wdc.framework.cube/CubePresenter.applyParameters|applyParameters(br.com.wdc.framework.cube.CubeIntent;kotlin.Boolean;kotlin.Boolean){}[0]
     open fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubePresenter.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
@@ -131,22 +122,22 @@ abstract class <#A: br.com.wdc.framework.cube/CubeApplication, #B: br.com.wdc.fr
 }
 
 abstract class <#A: br.com.wdc.framework.cube/CubeApplication> br.com.wdc.framework.cube/CubeKeys { // br.com.wdc.framework.cube/CubeKeys|null[0]
-    constructor <init>(#A, br.com.wdc.framework.cube/CubeIntent?, br.com.wdc.framework.cube/CubeTreePlace) // br.com.wdc.framework.cube/CubeKeys.<init>|<init>(1:0;br.com.wdc.framework.cube.CubeIntent?;br.com.wdc.framework.cube.CubeTreePlace){}[0]
+    constructor <init>(#A, br.com.wdc.framework.cube/CubeIntent?, br.com.wdc.framework.cube/CubePlace) // br.com.wdc.framework.cube/CubeKeys.<init>|<init>(1:0;br.com.wdc.framework.cube.CubeIntent?;br.com.wdc.framework.cube.CubePlace){}[0]
 
     final val app // br.com.wdc.framework.cube/CubeKeys.app|{}app[0]
         final fun <get-app>(): #A // br.com.wdc.framework.cube/CubeKeys.app.<get-app>|<get-app>(){}[0]
     final val intent // br.com.wdc.framework.cube/CubeKeys.intent|{}intent[0]
         final fun <get-intent>(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeKeys.intent.<get-intent>|<get-intent>(){}[0]
     final val place // br.com.wdc.framework.cube/CubeKeys.place|{}place[0]
-        final fun <get-place>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeKeys.place.<get-place>|<get-place>(){}[0]
+        final fun <get-place>(): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubeKeys.place.<get-place>|<get-place>(){}[0]
 
     final suspend fun flipReplacing(): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flipReplacing|flipReplacing(){}[0]
-    final suspend fun flipReplacing(br.com.wdc.framework.cube/CubeTreePlace): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flipReplacing|flipReplacing(br.com.wdc.framework.cube.CubeTreePlace){}[0]
+    final suspend fun flipReplacing(br.com.wdc.framework.cube/CubePlace): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flipReplacing|flipReplacing(br.com.wdc.framework.cube.CubePlace){}[0]
     open suspend fun flip(): kotlin/Boolean // br.com.wdc.framework.cube/CubeKeys.flip|flip(){}[0]
 }
 
 abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framework.cube/CubeApplication|null[0]
-    constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> = ...) // br.com.wdc.framework.cube/CubeApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubeTreePlace>){}[0]
+    constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubePlace> = ...) // br.com.wdc.framework.cube/CubeApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubePlace>){}[0]
 
     final val clientHost // br.com.wdc.framework.cube/CubeApplication.clientHost|{}clientHost[0]
         final fun <get-clientHost>(): br.com.wdc.framework.cube/ClientHost? // br.com.wdc.framework.cube/CubeApplication.clientHost.<get-clientHost>|<get-clientHost>(){}[0]
@@ -157,9 +148,9 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final val isNavigating // br.com.wdc.framework.cube/CubeApplication.isNavigating|{}isNavigating[0]
         final fun <get-isNavigating>(): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.isNavigating.<get-isNavigating>|<get-isNavigating>(){}[0]
     final val places // br.com.wdc.framework.cube/CubeApplication.places|{}places[0]
-        final fun <get-places>(): kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> // br.com.wdc.framework.cube/CubeApplication.places.<get-places>|<get-places>(){}[0]
+        final fun <get-places>(): kotlin.collections/List<br.com.wdc.framework.cube/CubePlace> // br.com.wdc.framework.cube/CubeApplication.places.<get-places>|<get-places>(){}[0]
     final val rootPlace // br.com.wdc.framework.cube/CubeApplication.rootPlace|{}rootPlace[0]
-        final fun <get-rootPlace>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.rootPlace.<get-rootPlace>|<get-rootPlace>(){}[0]
+        final fun <get-rootPlace>(): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubeApplication.rootPlace.<get-rootPlace>|<get-rootPlace>(){}[0]
     final val timeZone // br.com.wdc.framework.cube/CubeApplication.timeZone|{}timeZone[0]
         final fun <get-timeZone>(): kotlinx.datetime/TimeZone // br.com.wdc.framework.cube/CubeApplication.timeZone.<get-timeZone>|<get-timeZone>(){}[0]
     open val clientAddress // br.com.wdc.framework.cube/CubeApplication.clientAddress|{}clientAddress[0]
@@ -180,11 +171,11 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
     final fun keepClientFile(kotlin/String, kotlin/String?, kotlin/Long, kotlin.coroutines/SuspendFunction0<kotlin/ByteArray>): br.com.wdc.framework.cube/ChosenFile // br.com.wdc.framework.cube/CubeApplication.keepClientFile|keepClientFile(kotlin.String;kotlin.String?;kotlin.Long;kotlin.coroutines.SuspendFunction0<kotlin.ByteArray>){}[0]
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
-    final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
+    final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
-    final fun replaceHistoryEntries(br.com.wdc.framework.cube/CubeTreePlace) // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntries|replaceHistoryEntries(br.com.wdc.framework.cube.CubeTreePlace){}[0]
+    final fun replaceHistoryEntries(br.com.wdc.framework.cube/CubePlace) // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntries|replaceHistoryEntries(br.com.wdc.framework.cube.CubePlace){}[0]
     final fun replaceHistoryEntry() // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntry|replaceHistoryEntry(){}[0]
-    final fun setClock(kotlin.time/Clock?, kotlinx.datetime/TimeZone? = ...) // br.com.wdc.framework.cube/CubeApplication.setClock|setClock(kotlin.time.Clock?;kotlinx.datetime.TimeZone?){}[0]
+    final fun setClock(kotlin.time/Clock?) // br.com.wdc.framework.cube/CubeApplication.setClock|setClock(kotlin.time.Clock?){}[0]
     final fun takeHistoryReplace(): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.takeHistoryReplace|takeHistoryReplace(){}[0]
     final fun takeHistoryReplacement(): br.com.wdc.framework.cube/HistoryReplace? // br.com.wdc.framework.cube/CubeApplication.takeHistoryReplacement|takeHistoryReplacement(){}[0]
     final fun today(): kotlinx.datetime/LocalDate // br.com.wdc.framework.cube/CubeApplication.today|today(){}[0]
@@ -193,7 +184,7 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final suspend fun <#A1: kotlin/Any?> await(kotlinx.coroutines/Deferred<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.await|await(kotlinx.coroutines.Deferred<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> runAction(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // br.com.wdc.framework.cube/CubeApplication.runAction|runAction(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
     final suspend fun flip(br.com.wdc.framework.cube/CubeIntent): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeIntent){}[0]
-    final suspend fun flip(br.com.wdc.framework.cube/CubeTreePlace, br.com.wdc.framework.cube/CubeIntent = ...): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubeTreePlace;br.com.wdc.framework.cube.CubeIntent){}[0]
+    final suspend fun flip(br.com.wdc.framework.cube/CubePlace, br.com.wdc.framework.cube/CubeIntent = ...): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(br.com.wdc.framework.cube.CubePlace;br.com.wdc.framework.cube.CubeIntent){}[0]
     final suspend fun flip(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube/CubeApplication.flip|flip(kotlin.String){}[0]
     final suspend fun setClientLocale(br.com.wdc.framework.commons.locale/ClientLocale) // br.com.wdc.framework.cube/CubeApplication.setClientLocale|setClientLocale(br.com.wdc.framework.commons.locale.ClientLocale){}[0]
     open fun alertUnexpectedError(br.com.wdc.framework.commons.log/Log, kotlin/String, kotlin/Throwable) // br.com.wdc.framework.cube/CubeApplication.alertUnexpectedError|alertUnexpectedError(br.com.wdc.framework.commons.log.Log;kotlin.String;kotlin.Throwable){}[0]
@@ -494,27 +485,28 @@ final class br.com.wdc.framework.cube/CubeIntent { // br.com.wdc.framework.cube/
     }
 }
 
-final class br.com.wdc.framework.cube/CubeTreePlace : br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework.cube/CubeTreePlace|null[0]
-    final val id // br.com.wdc.framework.cube/CubeTreePlace.id|{}id[0]
-        final fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubeTreePlace.id.<get-id>|<get-id>(){}[0]
-    final val isRoot // br.com.wdc.framework.cube/CubeTreePlace.isRoot|{}isRoot[0]
-        final fun <get-isRoot>(): kotlin/Boolean // br.com.wdc.framework.cube/CubeTreePlace.isRoot.<get-isRoot>|<get-isRoot>(){}[0]
-    final val name // br.com.wdc.framework.cube/CubeTreePlace.name|{}name[0]
-        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.name.<get-name>|<get-name>(){}[0]
-    final val parent // br.com.wdc.framework.cube/CubeTreePlace.parent|{}parent[0]
-        final fun <get-parent>(): br.com.wdc.framework.cube/CubeTreePlace? // br.com.wdc.framework.cube/CubeTreePlace.parent.<get-parent>|<get-parent>(){}[0]
-    final val path // br.com.wdc.framework.cube/CubeTreePlace.path|{}path[0]
-        final fun <get-path>(): kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace> // br.com.wdc.framework.cube/CubeTreePlace.path.<get-path>|<get-path>(){}[0]
-    final val root // br.com.wdc.framework.cube/CubeTreePlace.root|{}root[0]
-        final fun <get-root>(): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.root.<get-root>|<get-root>(){}[0]
+final class br.com.wdc.framework.cube/CubePlace { // br.com.wdc.framework.cube/CubePlace|null[0]
+    final val id // br.com.wdc.framework.cube/CubePlace.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // br.com.wdc.framework.cube/CubePlace.id.<get-id>|<get-id>(){}[0]
+    final val isRoot // br.com.wdc.framework.cube/CubePlace.isRoot|{}isRoot[0]
+        final fun <get-isRoot>(): kotlin/Boolean // br.com.wdc.framework.cube/CubePlace.isRoot.<get-isRoot>|<get-isRoot>(){}[0]
+    final val isUnresolved // br.com.wdc.framework.cube/CubePlace.isUnresolved|{}isUnresolved[0]
+        final fun <get-isUnresolved>(): kotlin/Boolean // br.com.wdc.framework.cube/CubePlace.isUnresolved.<get-isUnresolved>|<get-isUnresolved>(){}[0]
+    final val name // br.com.wdc.framework.cube/CubePlace.name|{}name[0]
+        final fun <get-name>(): kotlin/String // br.com.wdc.framework.cube/CubePlace.name.<get-name>|<get-name>(){}[0]
+    final val parent // br.com.wdc.framework.cube/CubePlace.parent|{}parent[0]
+        final fun <get-parent>(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubePlace.parent.<get-parent>|<get-parent>(){}[0]
+    final val path // br.com.wdc.framework.cube/CubePlace.path|{}path[0]
+        final fun <get-path>(): kotlin.collections/List<br.com.wdc.framework.cube/CubePlace> // br.com.wdc.framework.cube/CubePlace.path.<get-path>|<get-path>(){}[0]
+    final val root // br.com.wdc.framework.cube/CubePlace.root|{}root[0]
+        final fun <get-root>(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubePlace.root.<get-root>|<get-root>(){}[0]
 
-    final fun <#A1: br.com.wdc.framework.cube/CubeApplication> child(kotlin/String, kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.child|child(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
-    final fun <#A1: br.com.wdc.framework.cube/CubeApplication> presenterFactory(): kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter> // br.com.wdc.framework.cube/CubeTreePlace.presenterFactory|presenterFactory(){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
-    final fun contains(br.com.wdc.framework.cube/CubeTreePlace): kotlin/Boolean // br.com.wdc.framework.cube/CubeTreePlace.contains|contains(br.com.wdc.framework.cube.CubeTreePlace){}[0]
-    final fun toString(): kotlin/String // br.com.wdc.framework.cube/CubeTreePlace.toString|toString(){}[0]
+    final fun <#A1: br.com.wdc.framework.cube/CubeApplication> child(kotlin/String, kotlin/Function1<#A1, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubePlace.child|child(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
+    final fun contains(br.com.wdc.framework.cube/CubePlace): kotlin/Boolean // br.com.wdc.framework.cube/CubePlace.contains|contains(br.com.wdc.framework.cube.CubePlace){}[0]
+    final fun toString(): kotlin/String // br.com.wdc.framework.cube/CubePlace.toString|toString(){}[0]
 
-    final object Companion { // br.com.wdc.framework.cube/CubeTreePlace.Companion|null[0]
-        final fun <#A2: br.com.wdc.framework.cube/CubeApplication> root(kotlin/String, kotlin/Function1<#A2, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubeTreePlace // br.com.wdc.framework.cube/CubeTreePlace.Companion.root|root(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
+    final object Companion { // br.com.wdc.framework.cube/CubePlace.Companion|null[0]
+        final fun <#A2: br.com.wdc.framework.cube/CubeApplication> root(kotlin/String, kotlin/Function1<#A2, br.com.wdc.framework.cube/CubePresenter>): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubePlace.Companion.root|root(kotlin.String;kotlin.Function1<0:0,br.com.wdc.framework.cube.CubePresenter>){0§<br.com.wdc.framework.cube.CubeApplication>}[0]
     }
 }
 
@@ -565,12 +557,12 @@ final class br.com.wdc.framework.cube/FormChecks { // br.com.wdc.framework.cube/
 }
 
 final class br.com.wdc.framework.cube/HistoryReplace { // br.com.wdc.framework.cube/HistoryReplace|null[0]
-    constructor <init>(br.com.wdc.framework.cube/CubeTreePlace?, kotlin.collections/Set<kotlin/String>) // br.com.wdc.framework.cube/HistoryReplace.<init>|<init>(br.com.wdc.framework.cube.CubeTreePlace?;kotlin.collections.Set<kotlin.String>){}[0]
+    constructor <init>(br.com.wdc.framework.cube/CubePlace?, kotlin.collections/Set<kotlin/String>) // br.com.wdc.framework.cube/HistoryReplace.<init>|<init>(br.com.wdc.framework.cube.CubePlace?;kotlin.collections.Set<kotlin.String>){}[0]
 
     final val placesUnder // br.com.wdc.framework.cube/HistoryReplace.placesUnder|{}placesUnder[0]
         final fun <get-placesUnder>(): kotlin.collections/Set<kotlin/String> // br.com.wdc.framework.cube/HistoryReplace.placesUnder.<get-placesUnder>|<get-placesUnder>(){}[0]
     final val upTo // br.com.wdc.framework.cube/HistoryReplace.upTo|{}upTo[0]
-        final fun <get-upTo>(): br.com.wdc.framework.cube/CubeTreePlace? // br.com.wdc.framework.cube/HistoryReplace.upTo.<get-upTo>|<get-upTo>(){}[0]
+        final fun <get-upTo>(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/HistoryReplace.upTo.<get-upTo>|<get-upTo>(){}[0]
 
     final fun covers(kotlin/String?): kotlin/Boolean // br.com.wdc.framework.cube/HistoryReplace.covers|covers(kotlin.String?){}[0]
     final fun entriesBefore(kotlin.collections/List<kotlin/String>): kotlin/Int // br.com.wdc.framework.cube/HistoryReplace.entriesBefore|entriesBefore(kotlin.collections.List<kotlin.String>){}[0]

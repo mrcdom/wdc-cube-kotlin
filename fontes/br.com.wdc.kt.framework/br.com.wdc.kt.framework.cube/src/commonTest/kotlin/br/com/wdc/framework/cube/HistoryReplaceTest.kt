@@ -37,10 +37,10 @@ class HistoryReplaceTest {
         }
     }
 
-    private class Keys(app: App, place: CubeTreePlace) : CubeKeys<App>(app, null, place)
+    private class Keys(app: App, place: CubePlace) : CubeKeys<App>(app, null, place)
 
     private companion object {
-        val ROOT = CubeTreePlace.root("history") { app: App -> TestRoot(app, app.scope) }
+        val ROOT = CubePlace.root("history") { app: App -> TestRoot(app, app.scope) }
         val FORM = ROOT.child("history-form") { app: App -> Shown(app) }
         val RECORD = ROOT.child("history-record") { app: App -> Shown(app) }
         val PAGE = RECORD.child("history-page") { app: App -> Shown(app) }
@@ -108,7 +108,7 @@ class HistoryReplaceTest {
     @Test
     fun aPlaceTheApplicationDoesNotList_isRefused() {
         val app = App()
-        val stranger = CubeTreePlace.root("history-stranger") { a: App -> Shown(a) }
+        val stranger = CubePlace.root("history-stranger") { a: App -> Shown(a) }
         assertFailsWith<IllegalArgumentException> { app.replaceHistoryEntries(stranger) }
     }
 

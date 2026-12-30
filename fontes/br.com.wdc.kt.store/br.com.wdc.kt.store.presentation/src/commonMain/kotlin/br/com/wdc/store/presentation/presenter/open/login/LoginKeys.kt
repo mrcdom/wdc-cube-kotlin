@@ -1,7 +1,7 @@
 package br.com.wdc.store.presentation.presenter.open.login
 
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.OpenKeys
 
@@ -11,7 +11,7 @@ class LoginKeys(app: StoreApplication, intent: CubeIntent? = null) : OpenKeys(ap
     companion object {
         const val PREFIX = "lg"
 
-        val PLACE: CubeTreePlace = OpenKeys.PLACE.child("login", ::LoginPresenter)
+        val PLACE: CubePlace = OpenKeys.PLACE.child("login", ::LoginPresenter)
     }
 
     private object A {

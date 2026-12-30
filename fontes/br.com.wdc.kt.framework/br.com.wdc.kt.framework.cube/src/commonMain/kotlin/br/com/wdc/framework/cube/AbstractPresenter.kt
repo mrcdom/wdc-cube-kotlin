@@ -33,8 +33,9 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
 ) : PresenterBase {
 
     init {
-        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal
-        scope.attachTo(app)
+        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal;
+        // and to this presenter, under whose guard what the user types in it runs
+        scope.attachTo(app, this)
     }
 
     private val log by lazy { Log.getLogger(this::class.simpleName ?: "Presenter") }

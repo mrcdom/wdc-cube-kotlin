@@ -10,7 +10,7 @@ import br.com.wdc.framework.cube.ClientHost
 import br.com.wdc.framework.cube.ClientInputException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.HistoryReplace
 import br.com.wdc.framework.cube.Scope
@@ -571,7 +571,7 @@ class RemoteApplicationSupport(
     }
 
     /** The root of the application's places, where an address that names none goes; `null` for one without places. */
-    private fun rootOfTheApp(): CubeTreePlace? = app.places.firstOrNull { it.isRoot }
+    private fun rootOfTheApp(): CubePlace? = app.places.firstOrNull { it.isRoot }
 
     /** Navigates to [path] if its signature is the host's; otherwise stays where it is, and the client is corrected. */
     suspend fun safeGo(path: String?) {

@@ -19,8 +19,11 @@ class FormFieldTest {
 
     private class App : CubeApplication() {
         val alerts = mutableListOf<String>()
+        var published = 0
 
-        override fun updateHistory() {}
+        override fun updateHistory() {
+            published++
+        }
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
             alerts += "$message: ${e.message}"
@@ -212,9 +215,55 @@ class FormFieldTest {
     }
 
     @Test
-    fun aScopeNoPresenterHolds_holdsWhatWasTyped() = runTest {
+    fun aScopeOfNoApplication_takesNoInput() = runTest {
         val scope = AddressScope()
-        scope.input(scope::street, "Oak St")
-        assertEquals("Oak St", scope.street)
+        assertFailsWith<IllegalStateException> { scope.input(scope::street, "Oak St") }
+        assertEquals("", scope.street)
+    }
+
+    @Test
+    fun aReleasedPresenter_takesNothingTyped() = runTest {
+        val app = App()
+        val presenter = AddressPresenter(app)
+        presenter.letGo()
+
+        presenter.scope.input(presenter.scope::street, "Oak St")
+        presenter.scope.sync(mapOf("number" to "7"))
+
+        assertEquals("", presenter.scope.street)
+        assertNull(presenter.scope.number)
+        assertEquals(emptyList(), presenter.calls)
+    }
+
+    @Test
+    fun theAddressIsPublishedAgain_afterEveryInput() = runTest {
+        val app = App()
+        val presenter = AddressPresenter(app)
+
+        presenter.scope.input(presenter.scope::number, 7)
+        assertEquals(1, app.published, "a field with no reaction")
+        presenter.scope.input(presenter.scope::number, 7)
+        assertEquals(2, app.published, "a value that did not change")
+    }
+
+    @Test
+    fun aSegment_isHeldByThePresenterOfTheScopeThatHoldsIt() = runTest {
+        class PageScope : Scope() {
+            var address: AddressScope? by prop(null)
+        }
+
+        class PagePresenter(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
+            fun letGo() = leave()
+        }
+        val page = PagePresenter(App())
+        val segment = AddressScope()
+        page.scope.address = segment
+
+        segment.input(segment::street, "Oak St")
+        assertEquals("Oak St", segment.street)
+
+        page.letGo()
+        segment.input(segment::street, "Elm St")
+        assertEquals("Oak St", segment.street, "its presenter was released")
     }
 }

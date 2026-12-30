@@ -41,6 +41,10 @@ kotlin {
             // the client session (UserSession) renews one call at a time
             implementation(libs.kotlinx.coroutines.core)
         }
+        commonTest {
+            // the shop's orders, the actions the tests call: shared with the tests of framework-api-server
+            kotlin.srcDir("src/sample/kotlin")
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

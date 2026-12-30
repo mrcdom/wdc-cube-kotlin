@@ -11,7 +11,7 @@ package br.com.wdc.framework.cube
  */
 class HistoryReplace(
     /** The place whose entries go too; `null` for the current entry alone. */
-    val upTo: CubeTreePlace?,
+    val upTo: CubePlace?,
     placesUnder: Set<String>,
 ) {
 

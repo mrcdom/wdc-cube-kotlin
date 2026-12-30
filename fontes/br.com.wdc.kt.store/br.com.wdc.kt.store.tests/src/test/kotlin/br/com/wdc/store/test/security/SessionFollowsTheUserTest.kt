@@ -1,8 +1,9 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.framework.domain.security.AuthenticationService
@@ -135,7 +136,7 @@ class SessionFollowsTheUserTest {
             assertNotNull(rolesOf(jroeAccess), "another user's session goes on")
             assertNotNull(rolesOf(adminAccess), "and so does an admin's")
 
-            assertFailsWith<UnauthenticatedException> { env.loginAs("jdoe", "jdoe") }
+            assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { env.loginAs("jdoe", "jdoe") }.error)
             assertNotNull(rolesOf(sessionOf("jdoe", "n3w-password").first), "the user signs in again, with the new password")
         }
     }

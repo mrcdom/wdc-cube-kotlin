@@ -502,10 +502,6 @@ open class br.com.wdc.framework.domain.exception/TransactionConflictException : 
     constructor <init>(kotlin/String) // br.com.wdc.framework.domain.exception/TransactionConflictException.<init>|<init>(kotlin.String){}[0]
 }
 
-open class br.com.wdc.framework.domain.exception/UnauthenticatedException : kotlin/RuntimeException { // br.com.wdc.framework.domain.exception/UnauthenticatedException|null[0]
-    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.domain.exception/UnauthenticatedException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
-}
-
 open class br.com.wdc.framework.domain.transaction/TransactionException : kotlin/RuntimeException { // br.com.wdc.framework.domain.transaction/TransactionException|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // br.com.wdc.framework.domain.transaction/TransactionException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
 }

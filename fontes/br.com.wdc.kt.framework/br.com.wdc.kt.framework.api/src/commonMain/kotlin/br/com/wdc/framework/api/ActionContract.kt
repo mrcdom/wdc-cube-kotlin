@@ -371,10 +371,8 @@ class ParamType<T : Any>(
         fun <F : Enum<F>> sortOf(fields: List<F>): ParamType<SortTerm<F>> {
             require(fields.isNotEmpty()) { "an order takes at least one field" }
             val pattern = "^(" + fields.joinToString("|") { it.name } + ")(:(asc|desc))?$"
-            // exactly what the pattern says: no spaces around the term, which the address and an event allow
-            return ParamType("string", null, pattern, SortTerm<F>::wire) { text ->
-                SortTerm.ofWire(text, fields)?.takeIf { text == text.trim() }
-            }
+            // exactly what the pattern says: SortTerm.ofWire takes no spaces around the term
+            return ParamType("string", null, pattern, SortTerm<F>::wire) { SortTerm.ofWire(it, fields) }
         }
     }
 }

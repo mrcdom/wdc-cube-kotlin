@@ -125,7 +125,7 @@ class ChildPresenterTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("child-root") { app: App -> RootPresenter(app) }
+        val ROOT = CubePlace.root("child-root") { app: App -> RootPresenter(app) }
         val SCREEN = ROOT.child("child-screen") { app: App -> ScreenPresenter(app) }
         val OTHER = ROOT.child("child-other") { app: App -> RootPresenter(app) }
     }

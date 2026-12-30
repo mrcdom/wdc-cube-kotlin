@@ -18,9 +18,6 @@ internal object BrowserHistory {
      */
     private var steppingBackTo: String? = null
 
-    /** The `popstate` listener installed by [listen]; `null` before. */
-    private var listener: ((dynamic) -> Unit)? = null
-
     private fun trailOf(state: Any?): List<String> {
         val trail = state?.asDynamic()?.trail
         return if (js("Array").isArray(trail) as Boolean) trail.unsafeCast<Array<String>>().toList() else emptyList()
@@ -88,9 +85,7 @@ internal object BrowserHistory {
     /**
      * Whether this `popstate` ends a step back [showAddress] took: the newest address takes the place of the entry the
      * browser came to, when it is not that entry's already, and the host, which published it, is told nothing.
-     * `popstate` comes with every move through the history, also between two entries of the same address, which
-     * brings no `hashchange`; it comes before the `hashchange` of the same move, which then finds the page at its
-     * address.
+     * `popstate` comes with every move through the history, also between two entries of the same address.
      */
     fun landed(): Boolean {
         val address = steppingBackTo ?: return false
@@ -99,12 +94,8 @@ internal object BrowserHistory {
         return true
     }
 
-    /** Ends each step back at its `popstate` ([landed]), and forgets one still on its way: the page starts again. */
-    fun listen() {
+    /** Forgets a step back still on its way: the page starts again. */
+    fun reset() {
         steppingBackTo = null
-        if (listener != null) return
-        val onPopState: (dynamic) -> Unit = { landed() }
-        listener = onPopState
-        window.addEventListener("popstate", onPopState)
     }
 }

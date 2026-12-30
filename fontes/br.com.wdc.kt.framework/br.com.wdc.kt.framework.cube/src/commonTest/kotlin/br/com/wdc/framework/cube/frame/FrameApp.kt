@@ -1,7 +1,7 @@
 package br.com.wdc.framework.cube.frame
 
 import br.com.wdc.framework.cube.CubeApplication
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 
 /** Makes the [number]-th root presenter of a [FrameApp], writing the clicks it takes to `clicks`. */
 internal typealias FrameRootFactory = (app: FrameApp, number: Int, clicks: ClickLog) -> FrameRoot
@@ -26,6 +26,6 @@ internal class FrameApp(
     private fun nextRoot(): FrameRoot = nextRoots.removeFirst()(this, ++made, clicks)
 
     private companion object {
-        val ROOT = CubeTreePlace.root("frame") { app: FrameApp -> app.nextRoot() }
+        val ROOT = CubePlace.root("frame") { app: FrameApp -> app.nextRoot() }
     }
 }

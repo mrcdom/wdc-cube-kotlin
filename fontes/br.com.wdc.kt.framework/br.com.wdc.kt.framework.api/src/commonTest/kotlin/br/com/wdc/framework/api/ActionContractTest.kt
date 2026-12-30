@@ -1,5 +1,13 @@
 package br.com.wdc.framework.api
 
+import br.com.wdc.framework.api.sample.CatalogQuery
+import br.com.wdc.framework.api.sample.LogoQuery
+import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
+import br.com.wdc.framework.api.sample.OrderForget
+import br.com.wdc.framework.api.sample.OrderQuery
+import br.com.wdc.framework.api.sample.OrderStructs
+import br.com.wdc.framework.api.sample.OrdersQuery
+import br.com.wdc.framework.api.sample.PlaceOrder
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

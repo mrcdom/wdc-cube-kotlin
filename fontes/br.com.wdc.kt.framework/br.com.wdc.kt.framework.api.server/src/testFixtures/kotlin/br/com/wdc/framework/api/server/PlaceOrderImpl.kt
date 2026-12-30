@@ -1,6 +1,8 @@
 package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.sample.OrderStructs
+import br.com.wdc.framework.api.sample.PlaceOrder
 
 /**
  * Places an order for the caller, whoever the order names: never an empty one, nor one with an item sold out. The

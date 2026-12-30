@@ -394,11 +394,6 @@ export class FlushRequestContext {
   }
 
   /**
-   * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
-   * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
-   * is drawn as in any message. Returns whether the answer is this connection's.
-   */
-  /**
    * The socket dropped: a page that was answered is down, and what its views set for an event that has not gone is
    * dropped, so that nothing the user did before the drop goes with an event after it.
    */
@@ -408,6 +403,11 @@ export class FlushRequestContext {
     this.app.dropForm()
   }
 
+  /**
+   * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
+   * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
+   * is drawn as in any message. Returns whether the answer is this connection's.
+   */
   private async handleHandshakeAnswer(socket: WebSocket, answer: HostMessage & Record<string, unknown>) {
     if (
       answer.protocol !== PROTOCOL_VERSION ||

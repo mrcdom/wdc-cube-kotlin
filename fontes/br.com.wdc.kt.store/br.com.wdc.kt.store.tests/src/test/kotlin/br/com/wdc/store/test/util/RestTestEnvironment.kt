@@ -1,6 +1,8 @@
 package br.com.wdc.store.test.util
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
@@ -12,7 +14,6 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.rest.action.ApiTasks
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes
@@ -72,7 +73,8 @@ class RestTestEnvironment(
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
         val session = TestSession(transport)
-        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        runBlocking { session.signIn(userName, password) }
+            ?: throw ApiException(Api.Error.SESSION_EXPIRED, "Invalid credentials for $userName")
         this.session = session
     }
 
@@ -83,7 +85,8 @@ class RestTestEnvironment(
     fun actionsAs(userName: String, password: String = userName): ActionRunner {
         val transport = OkHttpTransport("http://127.0.0.1:$port")
         val session = TestSession(transport)
-        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        runBlocking { session.signIn(userName, password) }
+            ?: throw ApiException(Api.Error.SESSION_EXPIRED, "Invalid credentials for $userName")
         return session.actions
     }
 

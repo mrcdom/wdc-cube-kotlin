@@ -174,5 +174,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0166](0166-the-purchases-api-counts-its-pages-from-1.md) | The purchases API counts its pages from 1 | Accepted; amends [0155](0155-pages-count-from-1-where-a-person-reads-them.md) and [0159](0159-a-page-past-the-last-is-the-last.md) |
 | [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) | A day and a wall-clock time bind with no zone, by the column's type | Accepted; amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) |
 | [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) | A hosting hands itself to the applications it makes | Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) |
+| [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) | Small forms settled by the review of the deviations | Accepted; amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

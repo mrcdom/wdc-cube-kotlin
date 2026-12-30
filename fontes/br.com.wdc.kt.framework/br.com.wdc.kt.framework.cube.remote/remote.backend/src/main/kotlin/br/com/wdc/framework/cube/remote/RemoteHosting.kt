@@ -97,8 +97,9 @@ class RemoteHosting<A>(
     }
 
     /**
-     * Runs [made] for each application made, once it started and before the registry has it: while the registry makes
-     * the session, so [made] must not ask the registry for the same id.
+     * Runs [made] for each application made, once it is set to start where the client is and before the registry has
+     * it: while the registry makes the session, so [made] must not ask the registry for the same id. The application
+     * has not navigated yet: it starts with the first message after the handshake.
      */
     fun whenMade(made: (A) -> Unit): RemoteHosting<A> {
         this.made = made

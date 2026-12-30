@@ -1,7 +1,7 @@
 # 0098. What the platform shapes, and what is kept on purpose
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) adds the forms of the address, a navigation asked after a commit, the work off the turn, the fields not sent and how a scope writes itself; [ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md) amends what it says of an implementation
+- **Status:** Accepted; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) adds the forms of the address, a navigation asked after a commit, the work off the turn, the fields not sent and how a scope writes itself; [ADR 0163](0163-every-implementation-is-an-object-made-for-each-call.md) amends what it says of an implementation; [ADR 0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): a place is one class
 
 ## Context
 

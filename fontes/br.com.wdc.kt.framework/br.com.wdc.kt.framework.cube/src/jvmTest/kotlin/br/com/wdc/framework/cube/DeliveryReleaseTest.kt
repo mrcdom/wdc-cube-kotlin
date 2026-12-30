@@ -24,7 +24,7 @@ class DeliveryReleaseTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("delivery-release") { app: App -> TestRoot(app, EmptyScope()) { _, _, _ -> true } }
+        val ROOT = CubePlace.root("delivery-release") { app: App -> TestRoot(app, EmptyScope()) { _, _, _ -> true } }
     }
 
     @Test

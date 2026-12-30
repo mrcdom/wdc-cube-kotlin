@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
  * - The client's storages are in memory: [sessionStore] and [persistentStore], given to a second application to stand
  *   for a page reloaded on the same browser. The client's address is `null` unless the test sets it.
  * - The clock is fixed at [NOW] and the client is [LOCALE], for the application's `clock`, `timeZone` and
- *   `clientLocale`; a test sets others on the application (`app.setClock(null)` gives back the system's). An
+ *   `clientLocale`; a test sets others on the application: its clock (`app.setClock(null)` gives back the system's),
+ *   and the zone only as the client tells it (`app.setClientLocale(...)`), as in production. An
  *   application whose actions run in-process passes them on to its runner, as it would its client's, the clock
  *   included (`LocalActionRunner`'s `clock = { clock }`): the presentation and its actions share one "now".
  *
